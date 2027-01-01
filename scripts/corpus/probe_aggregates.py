@@ -43,7 +43,7 @@ _RM = "meta::pure::functions::math::mathUtility::rowMapper($x.v, $x.w)"
 # The oracle's two-column aggregates take ONE argument that is a list of pairs, mirroring what
 # rowMapper builds on the Pure side -- not two parallel lists.
 PAIRS = list(zip(V, W))
-_WM = "meta::pure::functions::math::mathUtility::wavgRowMapper($x.v, $x.w)"
+_WM = "meta::pure::functions::math::wavgUtility::wavgRowMapper($x.v, $x.w)"
 
 # (name, Pure return type, the aggregate expression, oracle args[, post])
 #

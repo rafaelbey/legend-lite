@@ -127,7 +127,8 @@ public record RowLoad(@Nullable String schema, String table, com.legend.sql.Name
      * ({@code true}, {@code false}, {@code 1}, {@code 0}, {@code y}, {@code n}, any case: upstream's H2 rule), any
      * other number there its digits; a date's, a date-time's and a time's their typed literal where the text is in its ISO shape,
      * any other text cast by the database (the user's ruling, 2026-11-10: as upstream's quoted cell, which its database
-     * parses); a semi-structured column's the text as JSON; text, or a column of no declared type, a string. A number or
+     * parses); a number's, a bit's or a time's cell that is the word {@code null}, any case, SQL's null, as upstream's
+     * raw token is; a semi-structured column's the text as JSON; text, or a column of no declared type, a string. A number or
      * a boolean the type cannot take is refused naming the table, the column and the value; a column of a type no load
      * writes yet (BINARY, VARBINARY, OTHER, DISTINCT, ARRAY, OBJECT) is refused as not implemented yet.
      */
@@ -136,6 +137,9 @@ public record RowLoad(@Nullable String schema, String table, com.legend.sql.Name
             return new SqlExpr.StringLit(text);
         }
         String t = text.strip();
+        if (t.equalsIgnoreCase("null") && writtenRaw(type)) {
+            return new SqlExpr.NullLit();
+        }
         return switch (type) {
             case SqlDdl.ColumnType.Sized s when s.kind().equalsIgnoreCase("VARCHAR")
                     || s.kind().equalsIgnoreCase("CHAR") -> new SqlExpr.StringLit(text);
@@ -202,6 +206,19 @@ public record RowLoad(@Nullable String schema, String table, com.legend.sql.Name
                 case JSON -> new SqlExpr.Cast(new SqlExpr.StringLit(text), com.legend.sql.SqlType.Scalar.JSON, SqlExpr.Reason.DECLARED);
                 case VARCHAR -> new SqlExpr.StringLit(text);
                 case OTHER, DISTINCT, ARRAY, OBJECT -> throw unsupported(c, p.kind().name());
+            };
+        };
+    }
+
+    /** Whether upstream writes a cell of the type as its raw text, unquoted, so that the word {@code null} is SQL's:
+     *  every type but text, a date, a date-time and a semi-structured one (convertValuesToCsv). */
+    private static boolean writtenRaw(SqlDdl.ColumnType type) {
+        return switch (type) {
+            case SqlDdl.ColumnType.Sized ignored -> false;
+            case SqlDdl.ColumnType.Scaled ignored -> true;
+            case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
+                case BIGINT, SMALLINT, TINYINT, INTEGER, FLOAT, DOUBLE, REAL, BIT, TIME -> true;
+                case DATE, TIMESTAMP, TIMESTAMP_NS, TIMESTAMP_FINEST, JSON, VARCHAR, OTHER, DISTINCT, ARRAY, OBJECT -> false;
             };
         };
     }

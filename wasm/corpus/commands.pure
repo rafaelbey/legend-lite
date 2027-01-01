@@ -1,0 +1,57 @@
+###Lakehouse
+Ingest feed::Trades Delta<CSV(parseHeader=true, quoteCharacter='"')> writeMode=AppendOnly
+[
+  TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1], PX: Decimal(18,4), AT: Timestamp ) pk=[ ID ];
+]
+
+Ingest feed::Positions Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
+[
+  POSITION( DESK: Varchar(8)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ DESK, SYMBOL ];
+  LIMITS( DESK: Varchar(8)[1], MOST: Double ) pk=[ DESK ];
+]
+
+Ingest feed::Views autoTrigger=true
+[
+  BY_SYMBOL( |#I{feed::Trades.TRADE}#->groupBy(~[SYMBOL], ~[TRADES: x | $x.ID : y | $y->count(), QTY: x | $x.QTY : y | $y->sum()]) )
+    pk=[ SYMBOL ] writeMode=BatchMilestoned;
+]
+
+Ingest feed::Large autoTrigger=true
+[ LARGE( |#I{feed::Views.BY_SYMBOL}#->latest()->filter(v|$v.QTY > 100)->select(~[SYMBOL]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]
+
+Deployment feed::OnFile { deploys: [ feed::Trades, feed::Positions, feed::Views, feed::Large, feed::Desk ]; history: feed::File; }
+Deployment feed::OnServer { deploys: [ feed::Trades, feed::Positions, feed::Views, feed::Large, feed::Desk ]; history: feed::Server; }
+Deployment feed::OnCloud { deploys: [ feed::Trades, feed::Positions, feed::Views, feed::Large, feed::Desk ]; history: feed::Cloud; }
+
+###DataProduct
+DataProduct feed::Desk
+{
+  title: 'Desk'
+  accessPoints: [
+    tables ('Its tables') [
+      trades ('Every trade'): LH(|#I{feed::Trades.TRADE}#),
+      trades_of ('The trades of a symbol'): LH(symbol: String[1]|#I{feed::Trades.TRADE}#->filter(t|$t.SYMBOL == $symbol)),
+      positions ('The positions now'): LH(|#I{feed::Positions.POSITION}#->latest())
+    ]
+  ]
+}
+
+###Relational
+Database feed::DB ( )
+
+###Connection
+RelationalDatabaseConnection feed::File
+{
+  store: feed::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test;
+}
+RelationalDatabaseConnection feed::Server
+{
+  store: feed::DB; type: Postgres; specification: Static { name: 'lake'; host: 'lake.test'; port: 5432; };
+  auth: UserNamePassword { baseVaultReference: 'LAKE_'; userNameVaultReference: 'USER'; passwordVaultReference: 'PASSWORD'; };
+}
+RelationalDatabaseConnection feed::Cloud
+{
+  store: feed::DB; type: Snowflake;
+  specification: Snowflake { name: 'LAKE'; account: 'a'; warehouse: 'w'; region: 'r'; cloudType: 'aws'; };
+  auth: SnowflakePublic { publicUserName: 'u'; privateKeyVaultReference: 'K'; passPhraseVaultReference: 'P'; };
+}

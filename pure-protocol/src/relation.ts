@@ -15,8 +15,8 @@ import { collection, fn, lambda as makeLambda, element, enumValue } from './buil
 import { ProtocolError } from './exact.ts';
 import { lit } from './literal.ts';
 import type {
-  AppliedFunction, ColSpec, ColSpecArrayInstance, ColSpecInstance, GenericType, Lambda,
-  RelationStoreAccessor, ValueSpecification,
+  AccessPointAccessor, AppliedFunction, ColSpec, ColSpecArrayInstance, ColSpecInstance, DatasetAccessor, GenericType,
+  Lambda, RelationStoreAccessor, ValueSpecification,
 } from './wire.ts';
 
 // ---- sources ----
@@ -29,6 +29,17 @@ export function accessor(database: string, schemaOrTable: string, table?: string
     if (/[.(){}|;=\n]/.test(part)) throw new ProtocolError(`'${part}' cannot be carried in #>{...}#`);
   }
   return { _type: 'classInstance', type: '>', value: { path } };
+}
+
+/** `#P{product.accessPoint(...)}#` -- a data product's access point, each parameter's value as its text (`$day`,
+ *  `%2026-12-22`). */
+export function accessPoint(product: string, id: string, values: readonly string[] = []): AccessPointAccessor {
+  return { _type: 'classInstance', type: 'P', value: { path: [product, id], parameters: values } };
+}
+
+/** `#I{ingest.DATASET}#` -- the rows an ingest's dataset keeps. */
+export function dataset(ingest: string, name: string): DatasetAccessor {
+  return { _type: 'classInstance', type: 'I', value: { path: [ingest, name], metadata: false } };
 }
 
 // ---- column specs ----

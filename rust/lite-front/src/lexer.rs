@@ -191,6 +191,11 @@ pub const LEXABLE_SECTIONS: &[&str] = &[
     "Deephaven",
     "Elasticsearch",
     "QueryPostProcessor",
+    // main e1ec68ff6f (`Lexer.java:352`, 24 -> 26): main lexes both sections' content. The walk REFUSES the two
+    // sections under the swap (rulings 71; model_parser.rs, `registered`); the lexer follows main all the same, so a
+    // header inside their content, the token door and the engine dialect's refusal read the text as main does
+    "Lakehouse",
+    "DataProduct",
 ];
 
 /// Every `###Section` header the lexer saw (Java's `TokenStream.SectionHeader`): its name, where the name starts,

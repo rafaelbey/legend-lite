@@ -18,9 +18,8 @@ public final class ConnectionResolver {
     }
 
     // The Lease (docs/CONNECTION_LEASE_DESIGN_2026_09_09.md) left 2026-10-30 (D70, the seam's step A): a session the
-    // store owns is handed out as a non-closing VIEW (Sessions.view: releasing it closes nothing, the one keeper owns it
-    // -- HandleStore until 2026-12-13, for the life of the process; now exec.Keeper, closed when idle and made again
-    // from its loads, PR #276's step 6), every other arm is an OWNED
+    // store owns is handed out as a non-closing VIEW (Sessions.view: releasing it closes nothing,
+    // exec.ConnectionPool keeps it), every other arm is an OWNED
     // session that closes its connection (before leases nobody closed them: 25 calls, 25 file descriptors, measured
     // by ConnectionLeaseTest). The contract is the same -- callers always close -- and the seam's session carries it.
 
@@ -47,14 +46,21 @@ public final class ConnectionResolver {
      *  ({@link LiteV1Planning.Runner}; the edge program's H7, 2026-11-17), its live sources fenced as the server's
      *  other runner's are. */
     public static LiteV1Planning.Runner liteRunner(@com.legend.base.Nullable String admittedSources) {
-        return liteRunner(admittedSources, com.legend.base.RunControl::new);
+        return liteRunner(admittedSources, com.legend.base.RunControl::new, () -> null);
     }
 
     /** {@link #liteRunner(String)}, each run under the control {@code control} hands it when the run starts (the
-     *  serving path's step 3: the server's request's, {@code Exchange#runControl}, which its transport stops). */
+     *  serving path's step 3: the server's request's, {@code Exchange#runControl}, which its transport stops),
+     *  for {@code caller}'s, null where nobody signed in: asked once the query is typed, before it is planned or
+     *  anything is opened, and forgotten after the run. */
     public static LiteV1Planning.Runner liteRunner(@com.legend.base.Nullable String admittedSources,
-            java.util.function.Supplier<com.legend.base.RunControl> control) {
-        return (query, runtime, values, output) -> com.legend.Execution.runOnProjectDatabases(query, runtime,
-                admittedSources, values, output, control.get());
+            java.util.function.Supplier<com.legend.base.RunControl> control,
+            java.util.function.Supplier<com.legend.caller.@com.legend.base.Nullable Caller> caller) {
+        return (query, runtime, values, output) -> {
+            try (com.legend.caller.Caller asking = caller.get()) {
+                com.legend.Execution.runOnProjectDatabases(query, runtime, admittedSources, values,
+                        asking == null ? null : new com.legend.caller.SignIn.Asking(asking), output, control.get());
+            }
+        };
     }
 }

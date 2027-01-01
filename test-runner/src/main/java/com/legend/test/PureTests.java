@@ -3,11 +3,13 @@
 
 package com.legend.test;
 
+import com.legend.compiler.element.ModelContext;
 import com.legend.model.ParsedModel;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.ImportScope;
 import com.legend.model.PackageableElement;
 import com.legend.model.StereotypeApplication;
+import com.legend.protocol.spec.ValueSpecification;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -106,6 +108,16 @@ public final class PureTests {
         }
         tests.sort((a, b) -> engineSuiteOrder(a.fqn(), b.fqn()));
         return new Discovery(tests, setupsByPackage);
+    }
+
+    /** The test's body as the compiled model holds it: its names resolved as any function's are, where the function's
+     *  own package ranks below its section's imports. */
+    public static List<ValueSpecification> body(ModelContext ctx, TestCase t) {
+        String id = ParsedModel.keyOf(t.fn());
+        return ctx.findFunction(t.fqn()).stream()
+                .filter(f -> f.id().qualified().equals(id))
+                .findFirst().flatMap(f -> f.statements())
+                .orElseThrow(() -> new IllegalStateException("the model holds no function " + id));
     }
 
     /** {@code PureTestBuilder.buildSuite}'s traversal as a comparator: compare

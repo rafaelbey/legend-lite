@@ -57,7 +57,7 @@ text                                                            [FRONTEND]
 | B | parse elements | `parser/`, then `door/` | `PmcdParser` (each `###Pure` element through `ElementParser`, every other section through its grammar), then `door.ModelFromText` | `Protocol.PureModelContextData` records; the door (`model.ModelFromProtocol`, the same one a JSON model goes through) makes them `model.PackageableElement`s (`ClassDefinition`, `MappingDefinition`, …) wrapped in `ParsedModel` |
 | C | parse specs | `parser/` | `SpecParser` | `protocol.spec.ValueSpecification` (`LambdaFunction`, `AppliedFunction`, `Variable`, `CString`, …) |
 | D | resolve names | `compiler/` | `NameResolver.resolve` (`:157`) | (same shapes, FQN-rewritten) |
-| E | normalize model | `normalizer/` | `ModelNormalizer.normalize` (`:98`) — `MappingNormalizer` is sub-slice E.1, not the entry | `PackageableElement` (mappings desugared into `FunctionDefinition`s) |
+| E | normalize model | `normalizer/` | `ModelNormalizer.normalize` (`:98`) — `MappingNormalizer` is sub-slice E.1, not the entry | `PackageableElement`; each legacy mapping's record checked here on every route, its expansion (a function for each set and each association, which the type-checker writes and types in one walk, with no Pure written in between) waiting in the index for the first lookup that needs it ([the normalizer on demand](../docs/designs/2026-12-16-normalizer-on-demand.md)) |
 | F | compile elements | `compiler/` | `PureModelContext.from` (`:84`) — there is no `ElementCompiler` class | `compiler.element.TypedElement` (`TypedClass`, `TypedMapping`, …) + `ModelContext` |
 | G | compile specs | `compiler/` | `SpecCompiler` | `compiler.spec.TypedSpec` (`TypedFilter`, `TypedProject`, …) + `Dependencies` |
 | G½ | inline user calls | `compiler/spec/` | `UserCallInliner` | `TypedSpec` (β-inlined) |
@@ -105,7 +105,8 @@ core/src/main/java/com/legend/
 │
 ├── normalizer/                        E. mapping desugar
 │   └── MappingNormalizer.java               PackageableElement → PackageableElement
-│                                              (MappingDefinition → synth FunctionDefinition)
+│                                              (a mapping → a function for each set and association,
+│                                               written and typed by G when it is first needed)
 │
 ├── compiler/                          F,G. parsed → typed
 │   ├── ElementCompiler.java                 F driver
@@ -180,6 +181,9 @@ core/src/main/java/com/legend/
 │       ├── SqlDialect.java + AnsiSqlRenderer.java
 │       ├── DuckDb.java
 │       └── Sqlite.java
+│
+├── caller/                            who a run is for: a person's Kerberos ticket (Caller.java), a library of its own
+│                                      that only exec, Execution and the server see (ArchitectureTest)
 │
 ├── exec/                              K. a plan + a session → typed rows to a sink (2026-10-29: the old
 │   ├── PlanRunner.java                      executor, Executor.java, and its materialized result are gone)
@@ -428,7 +432,7 @@ Constructs that exist in upstream FINOS `legend-engine` but are **not implemente
   - [x] C.6: `SpecParser` wired into element parsing &mdash; all value-expression bodies (`FunctionDefinition.body`, derived properties, constraints, `ServiceDefinition.functionBody`, M2M property RHS + `~filter`) parse eagerly into typed `ValueSpec` during deep-parse, driven per-element by `ModelOrchestrator` &rarr; `ElementParser.parseSingle` (so it is just-in-time per resolved element, implemented inside the element parser rather than as a separate orchestrator step). **Closes D-1.** The one remaining raw-text holdout is `testSuitesSource` (D-3) &mdash; a separate test-suite-grammar concern, not `SpecParser`.
 
 - [x] Phase D: NameResolver — now `compiler/NameResolver` + `model/ImportScope` (imports → FQN over def records). *Renamed and moved out of `parser/` since this line was written.*
-- [x] Phase E: normalize — entry point is `normalizer/ModelNormalizer.normalize`; `MappingNormalizer` is sub-slice E.1 (mappings desugared into `FunctionDefinition`s)
+- [x] Phase E: normalize — entry point is `normalizer/ModelNormalizer.normalize`; `MappingNormalizer` is sub-slice E.1 (a mapping becomes a function for each set and each association, which the type-checker writes and types when it is first needed)
 - [x] Phase F: `PureModelContext.from` + compiler/element (TypedElement family)
 - [x] Phase G: SpecCompiler + compiler/spec (TypedSpec family) + checkers (G½: UserCallInliner)
 - [x] Phase H: StoreResolver + resolver/ (see `docs/RELATIONAL_CORPUS.md` for the coverage ledger)

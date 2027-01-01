@@ -2,15 +2,16 @@
 // The risk store. Every table is RSK_, every join Rsk_ and every filter Rsk, so nothing here
 // can collide with another project in the graph.
 //
-// It INCLUDES both dependencies' stores, which is what lets a join in this file name
+// It INCLUDES its dependencies' stores, which is what lets a join in this file name
 // CI_INSTRUMENT and CPR_CONSENSUS_PRICE without redeclaring them. A sensitivity points at an
 // instrument in core-instrument and at the consensus mark in core-price, and those are joins
 // rather than copied columns.
 //
 // The element this project exists for is the VIEW at the bottom of the file.
 //
-// Datatypes: NUMERIC(24,8) for greeks, shocks, levels and money -- eight places because a
-// delta per basis point on a large notional is small and exact; FLOAT for percentages,
+// Datatypes: DOUBLE for what pricing computes or reads (the sensitivities' greeks, the scenario
+// shocks, the stress results), so its numbers are floating point from end to end;
+// NUMERIC(24,8) for the other levels, limits and money; FLOAT for percentages,
 // correlations and confidence levels, which are ratios and are allowed to be approximate;
 // SMALLINT wherever the number is bounded by construction (a bucket sequence, a tenor in
 // days, a scenario count, a severity); CHAR(3) for a currency. REAL is not used anywhere: it
@@ -19,6 +20,7 @@ Database risk_core::Store
 (
    include core_instrument::Store
    include core_price::Store
+   include market_data::Store
 
    // The factor master. One wide table for all six factor types, told apart by FACTOR_TYPE;
    // the type-specific columns are nullable because a delivery location means nothing to a
@@ -29,6 +31,7 @@ Database risk_core::Store
       FACTOR_TYPE VARCHAR(20) NOT NULL,
       FACTOR_NAME VARCHAR(120) NOT NULL,
       CURRENCY CHAR(3),
+      // a rates factor's curve: market-data's CURVE_ID
       CURVE_NAME VARCHAR(60),
       UNDERLYING_INSTRUMENT_ID VARCHAR(60),
       QUOTATION_UNIT VARCHAR(8),
@@ -112,7 +115,7 @@ Database risk_core::Store
 
    // The leg table -- the biggest table in the project by three orders of magnitude, and the
    // one the VIEW below groups. One row per leg per factor per date, carrying the whole
-   // greek vector at NUMERIC(24,8).
+   // greek vector.
    Table RSK_SENSITIVITY
    (
       SENSITIVITY_ID VARCHAR(48) PRIMARY KEY,
@@ -122,14 +125,14 @@ Database risk_core::Store
       POSITION_ID VARCHAR(48) NOT NULL,
       INSTRUMENT_ID VARCHAR(60) NOT NULL,
       CURRENCY CHAR(3),
-      DELTA_VALUE NUMERIC(24,8),
-      GAMMA_VALUE NUMERIC(24,8),
-      VEGA_VALUE NUMERIC(24,8),
-      THETA_VALUE NUMERIC(24,8),
-      RHO_VALUE NUMERIC(24,8),
+      DELTA_VALUE DOUBLE,
+      GAMMA_VALUE DOUBLE,
+      VEGA_VALUE DOUBLE,
+      THETA_VALUE DOUBLE,
+      RHO_VALUE DOUBLE,
       SHOCK_SIZE NUMERIC(24,8),
       CALC_METHOD VARCHAR(16),
-      TENOR_CODE VARCHAR(8),
+      TENOR_CODE VARCHAR(24),
       TENOR_DAYS SMALLINT,
       IS_MATERIAL BIT,
       CALCULATED_AT TIMESTAMP
@@ -242,6 +245,15 @@ Database risk_core::Store
       CURRENCY CHAR(3)
    )
 
+   // What is valued, whatever the scenario: a market, on the market's day, with what was known at a time.
+   Table RSK_VALUATION
+   (
+      VALUATION_ID VARCHAR(40) PRIMARY KEY,
+      MARKET_ID VARCHAR(40) NOT NULL,
+      VALUATION_TS TIMESTAMP NOT NULL
+   )
+
+   // A named set of shocks, and nothing about when or on what it is used: one scenario serves every valuation.
    Table RSK_STRESS_SCENARIO
    (
       SCENARIO_ID VARCHAR(32) PRIMARY KEY,
@@ -255,16 +267,31 @@ Database risk_core::Store
       APPROVED_ON DATE
    )
 
-   // One factor's move inside one scenario. A scenario says exactly one thing about each
-   // factor it touches, so the key is the pair.
+   // Scenarios valued together. A set's P&L is each scenario's value less its base scenario's.
+   Table RSK_SCENARIO_SET
+   (
+      SCENARIO_SET_ID VARCHAR(32) PRIMARY KEY,
+      SET_NAME VARCHAR(120) NOT NULL,
+      BASE_SCENARIO_ID VARCHAR(32) NOT NULL
+   )
+
+   Table RSK_SCENARIO_SET_MEMBER
+   (
+      SCENARIO_SET_ID VARCHAR(32) PRIMARY KEY,
+      SCENARIO_ID VARCHAR(32) PRIMARY KEY
+   )
+
+   // One factor's move inside one scenario. The pillar ALL moves the whole factor: every pillar its curve has in
+   // the market valued, or the one level of a factor that has no pillars. A factor has an ALL row or rows by pillar,
+   // never both.
    Table RSK_SCENARIO_SHOCK
    (
       SCENARIO_ID VARCHAR(32) PRIMARY KEY,
       FACTOR_ID VARCHAR(32) PRIMARY KEY,
-      SHOCK_TYPE VARCHAR(12),
-      SHOCK_VALUE NUMERIC(24,8),
-      SHOCK_UNIT VARCHAR(8),
-      IS_RELATIVE BIT
+      PILLAR VARCHAR(24) PRIMARY KEY,
+      SHOCK_TYPE VARCHAR(12) NOT NULL,
+      SHOCK_VALUE DOUBLE NOT NULL,
+      SHOCK_UNIT VARCHAR(8) NOT NULL
    )
 
    // Scenario times portfolio times date: re-running yesterday's scenario on today's book is
@@ -274,9 +301,9 @@ Database risk_core::Store
       SCENARIO_ID VARCHAR(32) PRIMARY KEY,
       PORTFOLIO_ID VARCHAR(24) PRIMARY KEY,
       COB_DATE DATE PRIMARY KEY,
-      PNL_IMPACT NUMERIC(24,8),
-      BASE_VALUE NUMERIC(24,8),
-      STRESSED_VALUE NUMERIC(24,8),
+      PNL_IMPACT DOUBLE,
+      BASE_VALUE DOUBLE,
+      STRESSED_VALUE DOUBLE,
       WORST_FACTOR_ID VARCHAR(32),
       CURRENCY CHAR(3),
       IS_BREACH BIT,
@@ -388,6 +415,9 @@ Database risk_core::Store
    // VaR's key minus the method.
    Join Rsk_VarShortfall(RSK_VAR_MEASURE.PORTFOLIO_ID = RSK_EXPECTED_SHORTFALL.PORTFOLIO_ID and RSK_VAR_MEASURE.COB_DATE = RSK_EXPECTED_SHORTFALL.COB_DATE and RSK_VAR_MEASURE.CONFIDENCE_PCT = RSK_EXPECTED_SHORTFALL.CONFIDENCE_PCT and RSK_VAR_MEASURE.HORIZON_DAYS = RSK_EXPECTED_SHORTFALL.HORIZON_DAYS)
    Join Rsk_ScenarioShock(RSK_SCENARIO_SHOCK.SCENARIO_ID = RSK_STRESS_SCENARIO.SCENARIO_ID)
+   Join Rsk_SetMember(RSK_SCENARIO_SET_MEMBER.SCENARIO_SET_ID = RSK_SCENARIO_SET.SCENARIO_SET_ID)
+   Join Rsk_MemberScenario(RSK_SCENARIO_SET_MEMBER.SCENARIO_ID = RSK_STRESS_SCENARIO.SCENARIO_ID)
+   Join Rsk_SetBaseScenario(RSK_SCENARIO_SET.BASE_SCENARIO_ID = RSK_STRESS_SCENARIO.SCENARIO_ID)
    Join Rsk_ShockFactor(RSK_SCENARIO_SHOCK.FACTOR_ID = RSK_RISK_FACTOR.FACTOR_ID)
    Join Rsk_ScenarioResult(RSK_STRESS_RESULT.SCENARIO_ID = RSK_STRESS_SCENARIO.SCENARIO_ID)
    Join Rsk_ResultPortfolio(RSK_STRESS_RESULT.PORTFOLIO_ID = RSK_PORTFOLIO.PORTFOLIO_ID)
@@ -396,7 +426,7 @@ Database risk_core::Store
    Join Rsk_LimitBreach(RSK_LIMIT_BREACH.LIMIT_ID = RSK_RISK_LIMIT.LIMIT_ID)
 
    // ---- joins that cross a project boundary ----
-   // Both endpoints are visible because this database includes both stores.
+   // Both endpoints are visible because this database includes their stores.
    Join Rsk_SensitivityInstrument(RSK_SENSITIVITY.INSTRUMENT_ID = CI_INSTRUMENT.INSTRUMENT_ID)
    Join Rsk_FactorInstrument(RSK_RISK_FACTOR.UNDERLYING_INSTRUMENT_ID = CI_INSTRUMENT.INSTRUMENT_ID)
    // The leg to the mark it was bumped around: two columns, which is exactly the consensus
@@ -406,6 +436,10 @@ Database risk_core::Store
    Join Rsk_FactorPrice(RSK_RISK_FACTOR.UNDERLYING_INSTRUMENT_ID = CPR_CONSENSUS_PRICE.INSTRUMENT_ID)
    // The risk side table hanging off the upstream instrument master.
    Join Rsk_InstrumentRiskAttr(CI_INSTRUMENT.INSTRUMENT_ID = RSK_INSTRUMENT_RISK.INSTRUMENT_ID)
+
+   // a curve has one row for each model that builds it
+   Join Rsk_FactorCurve(RSK_RISK_FACTOR.CURVE_NAME = MD_CURVE.CURVE_ID)
+   Join Rsk_ValuationMarket(RSK_VALUATION.MARKET_ID = MD_MARKET.MARKET_ID)
 
    // ---- filters ----
    // The six factor types. Each selects a real subset, which is what makes each subtype a

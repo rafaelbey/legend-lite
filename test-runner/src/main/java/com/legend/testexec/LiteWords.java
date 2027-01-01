@@ -5,6 +5,7 @@ package com.legend.testexec;
 
 import com.legend.base.Nullable;
 import com.legend.error.AssertKind;
+import com.legend.testexecutionplan.JsonOrder;
 import com.legend.values.PureDateLiteral;
 
 import java.math.BigDecimal;
@@ -125,7 +126,7 @@ public final class LiteWords {
     public static List<Object> variantTexts(List<Object> carried) {
         List<Object> out = new java.util.ArrayList<>(carried.size());
         for (Object v : carried) {
-            out.add(new VariantText(v == null ? "null" : v instanceof String s ? canonJson(s, false)
+            out.add(new VariantText(v == null ? "null" : v instanceof String s ? minified(s)
                     : com.legend.sql.Json.canonical(v)));
         }
         return out;
@@ -264,15 +265,42 @@ public final class LiteWords {
                 t.getMonthValue(), t.getDayOfMonth(), t.getHour(), t.getMinute(), t.getSecond(), t.getNano());
     }
 
-    /** A JSON document as the database judge's canon writes it in a message (the orchestrator's ruling, 2026-11-17:
-     *  both judges write the shared canon's JSON): minified -- whitespace outside strings dropped -- and, where the
-     *  root's order is incidental, the root array's elements in their texts' order, comma-joined. */
-    public static String canonJson(String json, boolean unorderedRoot) {
-        String min = minified(json);
-        if (!unorderedRoot || !min.startsWith("[") || !min.endsWith("]")) {
+    /** A JSON document as both judges write it in a message (the orchestrator's ruling, 2026-11-17): minified --
+     *  whitespace outside strings dropped -- and the elements of each array with no order of its own in their texts'
+     *  order. */
+    public static String canonJson(String json, JsonOrder order) {
+        return arranged(minified(json), order);
+    }
+
+    private static String arranged(String min, JsonOrder order) {
+        boolean array = min.startsWith("[");
+        if (order.written() || min.length() < 3 || !array && !min.startsWith("{")) {
             return min;
         }
-        List<String> elements = new java.util.ArrayList<>();
+        boolean free = array && order.free();
+        List<String> parts = new java.util.ArrayList<>();
+        for (String part : parts(min)) {
+            parts.add(array ? arranged(part, order.elements()) : arrangedMember(part, order));
+        }
+        if (free) {
+            java.util.Collections.sort(parts);
+        }
+        return min.charAt(0) + String.join(free ? ", " : ",", parts) + min.charAt(min.length() - 1);
+    }
+
+    private static String arrangedMember(String member, JsonOrder object) {
+        int end = 1;
+        while (member.charAt(end) != '"') {
+            end += member.charAt(end) == '\\' ? 2 : 1;
+        }
+        Object key = com.legend.sql.Json.parse(member.substring(0, end + 1));
+        return member.substring(0, end + 2) + arranged(member.substring(end + 2),
+                object.at(java.util.Objects.requireNonNull(key, "key")));
+    }
+
+    /** The elements of {@code min}, a minified array, or the members of an object. */
+    private static List<String> parts(String min) {
+        List<String> parts = new java.util.ArrayList<>();
         int depth = 0;
         boolean inString = false;
         int start = 1;
@@ -291,15 +319,12 @@ public final class LiteWords {
             } else if (c == '}' || c == ']') {
                 depth--;
             } else if (c == ',' && depth == 0) {
-                elements.add(min.substring(start, i));
+                parts.add(min.substring(start, i));
                 start = i + 1;
             }
         }
-        if (min.length() > 2) {
-            elements.add(min.substring(start, min.length() - 1));
-        }
-        java.util.Collections.sort(elements);
-        return "[" + String.join(", ", elements) + "]";
+        parts.add(min.substring(start, min.length() - 1));
+        return parts;
     }
 
     /** {@code json} with every whitespace character outside a string dropped. */
@@ -386,7 +411,7 @@ public final class LiteWords {
         }
         List<String> texts = new java.util.ArrayList<>();
         for (Object v : raw) {
-            texts.add(canonJson((String) v, false));
+            texts.add(minified((String) v));
         }
         return raw.size() == 1 && other.size() == 1 ? texts.get(0) : "[" + String.join(", ", texts) + "]";
     }

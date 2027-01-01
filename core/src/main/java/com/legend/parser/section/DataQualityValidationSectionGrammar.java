@@ -48,7 +48,7 @@ public final class DataQualityValidationSectionGrammar
 
     @Override
     public Protocol.Element parseOne(TokenStreamCursor c) {
-        String kind = c.safeText();
+        String kind = SectionParse.kind(c);
         return switch (kind) {
             case "DataQualityValidation" -> parseValidation(c);
             case "DataQualityRelationValidation" -> parseRelationValidation(c);
@@ -69,7 +69,7 @@ public final class DataQualityValidationSectionGrammar
         String ctxSecond = null;
         SourceInfo ctxSecondSpan = null;
         Protocol.PDqTreeNode tree = null;
-        com.legend.protocol.spec.ValueSpecification filter = null;
+        com.legend.protocol.spec.LambdaFunction filter = null;
         java.util.Set<String> seenKeys = new java.util.HashSet<>();
         while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
             String key = c.parseIdentifier();
@@ -80,29 +80,32 @@ public final class DataQualityValidationSectionGrammar
             c.expect(TokenType.COLON);
             switch (key) {
                 case "context" -> {
+                    if (!"fromMappingAndRuntime".equals(c.safeText()) && !"fromDataSpace".equals(c.safeText())) {
+                        throw c.error("Unexpected token '" + c.safeText()
+                                + "'. Valid alternatives: ['fromDataSpace', 'fromMappingAndRuntime']");
+                    }
                     ctxKind = c.parseIdentifier();
                     c.expect(TokenType.PAREN_OPEN);
                     int s = c.pos();
                     ctxPath = Protocol.unquotePath(c.parseQualifiedName());
                     ctxPathSpan = c.spanOf(s, c.pos() - 1);
-                    if (c.match(TokenType.COMMA)) {
+                    c.expect(TokenType.COMMA);
+                    // the runtime POINTER of fromMappingAndRuntime has a
+                    // span on the wire; fromDataSpace's context key is a
+                    // plain string, with none (leg 8 step 2)
+                    if ("fromMappingAndRuntime".equals(ctxKind)) {
                         int s2 = c.pos();
-                        ctxSecond = c.peek() == TokenType.STRING
-                                ? SectionParse.stringValue(c)
-                                : Protocol.unquotePath(c.parseQualifiedName());
-                        // the runtime POINTER of fromMappingAndRuntime has a
-                        // span on the wire; fromDataSpace's context key is a
-                        // plain string, with none (leg 8 step 2)
-                        if ("fromMappingAndRuntime".equals(ctxKind)) {
-                            ctxSecondSpan = c.spanOf(s2, c.pos() - 1);
-                        }
+                        ctxSecond = Protocol.unquotePath(c.parseQualifiedName());
+                        ctxSecondSpan = c.spanOf(s2, c.pos() - 1);
+                    } else {
+                        ctxSecond = SectionParse.stringValue(c);
                     }
                     c.expect(TokenType.PAREN_CLOSE);
                 }
                 case "validationTree" -> tree = parseTreeIsland(c);
                 case "filter" -> {
                     // duplicates legal, FIRST wins (probed dup wire)
-                    var f2 = SectionParse.specToSemicolon(c);
+                    var f2 = SectionParse.lambdaToSemicolon(c);
                     if (filter == null) {
                         filter = f2;
                     }
@@ -121,7 +124,7 @@ public final class DataQualityValidationSectionGrammar
         return new Protocol.PDataQualityValidation(h.pkg(), h.name(),
                 h.dec().stereotypes(), h.dec().taggedValues(), ctxKind,
                 ctxPath, java.util.Objects.requireNonNull(ctxPathSpan),
-                ctxSecond, ctxSecondSpan, tree, filter,
+                java.util.Objects.requireNonNull(ctxSecond), ctxSecondSpan, tree, filter,
                 c.spanOf(h.declStart(), c.pos() - 1));
     }
 
@@ -186,7 +189,7 @@ public final class DataQualityValidationSectionGrammar
         SectionParse.Head h = SectionParse.head(c,
                 "DataQualityRelationValidation", true);
         c.expect(TokenType.BRACE_OPEN);
-        com.legend.protocol.spec.ValueSpecification query = null;
+        com.legend.protocol.spec.LambdaFunction query = null;
         List<Protocol.PDqRelationCheck> validations = new ArrayList<>();
         List<Protocol.PDqTestSuite> testSuites = null;
         java.util.Set<String> seenKeys2 = new java.util.HashSet<>();
@@ -324,12 +327,13 @@ public final class DataQualityValidationSectionGrammar
     private static void parseChecks(TokenStreamCursor c,
             List<Protocol.PDqRelationCheck> out, int elementAnchor) {
         c.expect(TokenType.BRACKET_OPEN);
-        while (c.peek() != TokenType.BRACKET_CLOSE) {
+        // one at least (validations: BRACKET_OPEN validation (COMMA validation)* BRACKET_CLOSE)
+        do {
             c.expect(TokenType.BRACE_OPEN);
             String name = null;
             String description = null;
             String type = null;
-            com.legend.protocol.spec.ValueSpecification assertion = null;
+            com.legend.protocol.spec.LambdaFunction assertion = null;
             while (c.peek() != TokenType.BRACE_CLOSE) {
                 String k = c.parseIdentifier();
                 c.expect(TokenType.COLON);
@@ -338,7 +342,7 @@ public final class DataQualityValidationSectionGrammar
                     case "description" ->
                             description = SectionParse.stringValue(c);
                     case "assertion" ->
-                            assertion = SectionParse.specToSemicolon(c);
+                            assertion = SectionParse.lambdaToSemicolon(c);
                     case "type" -> {
                         type = c.parseIdentifier();
                         if (!"ROW_LEVEL".equals(type)
@@ -359,10 +363,7 @@ public final class DataQualityValidationSectionGrammar
             }
             out.add(new Protocol.PDqRelationCheck(name, description,
                     assertion, type));
-            if (!c.match(TokenType.COMMA)) {
-                break;
-            }
-        }
+        } while (c.match(TokenType.COMMA));
         c.expect(TokenType.BRACKET_CLOSE);
     }
 
@@ -371,8 +372,8 @@ public final class DataQualityValidationSectionGrammar
         SectionParse.Head h = SectionParse.head(c,
                 "DataQualityRelationComparison");
         c.expect(TokenType.BRACE_OPEN);
-        com.legend.protocol.spec.ValueSpecification source = null;
-        com.legend.protocol.spec.ValueSpecification target = null;
+        com.legend.protocol.spec.LambdaFunction source = null;
+        com.legend.protocol.spec.LambdaFunction target = null;
         List<String> keys = new ArrayList<>();
         List<String> columnsToCompare = new ArrayList<>();
         Double expectedMatch = null;

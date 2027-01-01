@@ -6,7 +6,7 @@ import java.util.Objects;
 /**
  * A typed element from one of the small keyed sections (ExternalFormat,
  * FileGeneration, the function-activator family, Text,
- * GenerationSpecification, DataQualityValidation, ServiceStore, MongoDB):
+ * GenerationSpecification, ServiceStore, MongoDB):
  * section + kind + qualified name, with keyed field values (or the raw
  * paren body for store-definition style elements) as written.
  *

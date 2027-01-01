@@ -33,7 +33,19 @@ final class TableReferenceChecker {
     private TableReferenceChecker() {
     }
 
-    static TypedSpec check(Typer t, AppliedFunction af, Env env) {
+    /** A table reference's names as written: its {@code database}; the table's name as the model keeps it,
+     *  {@code resolved} with its schema and {@code bare} without; whether the schema is the default one, spelled
+     *  ({@code strictDefault}); and whether it is the island form ({@code accessor}) or the native's call. */
+    record Named(String database, String resolved, String bare, boolean strictDefault, boolean accessor) {
+
+        /** The name a scan carries, and a view is found by: the default schema's tables by their bare names. */
+        String carried() {
+            return strictDefault ? bare : resolved;
+        }
+    }
+
+    /** The names {@code af} is written with; a call that is not a table reference's refused. */
+    static Named named(AppliedFunction af) {
         int n = af.parameters().size();
         // Two spellings: the #>{db.TABLE}# desugar (db, 'TABLE') and the
         // REAL engine 3-arg form (db, 'SCHEMA', 'TABLE') —
@@ -48,17 +60,24 @@ final class TableReferenceChecker {
                     "tableReference expects (database, ['SCHEMA',] 'TABLE'); got "
                     + af.parameters());
         }
+        return named(dbRef.fullPath(), n == 3 ? ((CString) af.parameters().get(1)).value() : null, tableName.value());
+    }
+
+    /** The names of a reference to the table {@code tableName} of {@code database}, in the schema {@code schema},
+     *  or where {@code schema} is null in the one its name says (the island form). */
+    static Named named(String database, @com.legend.base.Nullable String schema, String tableName) {
         // The names as the MODEL keeps them: bare, the quotes a spelling. The #>{db."my s"."my t"}#
         // desugar carries its parts as written (upstream keeps them quoted and compares the text);
         // they are read here as relational identifiers, as the Database declared them.
-        String tableBare = n == 3 ? com.legend.model.RelationalIdentifier.bare(tableName.value())
-                : String.join(".", com.legend.model.RelationalIdentifier.parts(tableName.value()).stream()
+        // (a name with no quote in it is its own parts, each bare as written)
+        String tableBare = schema != null ? com.legend.model.RelationalIdentifier.bare(tableName)
+                : tableName.indexOf('"') < 0 ? tableName
+                : String.join(".", com.legend.model.RelationalIdentifier.parts(tableName).stream()
                         .map(com.legend.model.RelationalIdentifier::bare).toList());
         String name = tableBare;
         boolean strictDefault = false;
-        if (n == 3) {
-            String schemaName = com.legend.model.RelationalIdentifier.bare(
-                    ((CString) af.parameters().get(1)).value());
+        if (schema != null) {
+            String schemaName = com.legend.model.RelationalIdentifier.bare(schema);
             if (schemaName.isEmpty() || "default".equals(schemaName)) {
                 // ENGINE: schema('default') = TOP-LEVEL tables only
                 // (audit 22b F4 — the bare-name lookup fell back to ANY
@@ -71,22 +90,24 @@ final class TableReferenceChecker {
                 name = schemaName + "." + name;
             }
         }
-        // Validate the call against the registered native signature — never
-        // ignored: upstream's tableReference(database:Database[1],
-        // schemaName:String[1], tableName:String[1]) — the #>{db.T}# desugar
-        // is the 'default' schema spelled once
-        // the island form carries two arguments and the native three (the default schema spelled once below),
-        // so the signature is the FORM's at arity 3, not the call's own record
-        InferenceKernel.Resolution sig = t.kernel().resolveOverload(
-                t.formCandidates(CoreFn.TABLE_REFERENCE, 3),
-                java.util.List.of(
-                        ExprType.one(new Type.ClassType(
-                                com.legend.compiler.element.type.PlatformTypes.DATABASE)),
-                        ExprType.one(Type.Primitive.STRING),
-                        ExprType.one(Type.Primitive.STRING)));
+        return new Named(database, name, tableBare, strictDefault, schema == null);
+    }
 
-        final String resolvedName = name;
-        java.util.Optional<Type.RelationType> table = t.model().findTable(dbRef.fullPath(), resolvedName);
+    /** The materialized view of an ingest that {@code named} reads, which has no table in the model since its columns
+     *  are its function's ({@link ViewReads}): found where a table of its ingest would be, in the one order a read's
+     *  name is looked up in ({@code StoreLookups.findDatasetOwner}). Null where the name is a table's, a relational
+     *  view's, or nothing the model has. */
+    static com.legend.model.IngestDefinition.@com.legend.base.Nullable View view(
+            com.legend.compiler.element.ModelContext model, Named named) {
+        return model.findIngestView(named.database(), named.resolved()).orElse(null);
+    }
+
+    /** {@code named} typed as a read of the table, or of the relational view, the model has by that name. */
+    static TypedSpec check(Typer t, Named named) {
+        String database = named.database();
+        final String resolvedName = named.resolved();
+        java.util.Optional<com.legend.compiler.element.TypedTable> table =
+                t.model().findTable(database, resolvedName);
         if (table.isEmpty()) {
             // #>{db.View}# — a VIEW is a lifted zero-arg relation function
             // (E.5, docs/VIEWS_COMPILED_ONCE_HOMEWORK_2026_09_22.md §7): its
@@ -95,9 +116,8 @@ final class TableReferenceChecker {
             // user-call splice) — every user call inlines, a view's too.
             // Reached through the include closure like a table (the lifted
             // function is named by the OWNING database).
-            String viewName = strictDefault ? tableBare : resolvedName;
             java.util.Optional<com.legend.compiler.element.TypedFunction> lifted =
-                    t.model().findViewFunction(dbRef.fullPath(), viewName);
+                    t.model().findViewFunction(database, named.carried());
             if (lifted.isPresent()) {
                 // a CALL to the lifted function, typed from its DECLARED
                 // signature like every call (the view's relation type, read
@@ -109,53 +129,41 @@ final class TableReferenceChecker {
                         lifted.get(), List.of(), new ExprType(
                                 lifted.get().returnType(), lifted.get().returnMultiplicity()));
             }
-            if (!t.model().isDatabase(dbRef.fullPath())) {
+            if (!t.model().isDatabase(database)) {
                 // the database itself is missing: said so, not as one of its tables. legend-engine words a mapping's
                 // table reference so (HelperRelationalBuilder.getDatabase: "Can't find database"), but a query's
                 // accessor #>{db.T}# as a missing STORE (PureModel.getStore, PureModel.java:1241; its REPL's
                 // TestCompleter.java:77). Both reach this one checker, which cannot tell them apart: the accessor's
                 // words stay a known difference (stage B's B1 audit, 2026-11-20; register S391, PROPOSED), to fix where the
                 // reference's origin is known
-                throw new TypeInferenceException(com.legend.error.CompileKind.MISSING, java.util.List.of("database", dbRef.fullPath()));
+                throw new TypeInferenceException(com.legend.error.CompileKind.MISSING, java.util.List.of("database", database));
             }
             throw new TypeInferenceException(
-                    "unknown table '" + resolvedName + "' in database '" + dbRef.fullPath() + "'");
+                    "unknown table '" + resolvedName + "' in database '" + database + "'");
         }
-        Type.RelationType schema = table.get();
-        String carried = strictDefault ? tableBare : resolvedName;
-        // the columns the DDL declared quoted: a spelling the SQL keeps
-        var def = t.model().findTableDefinition(dbRef.fullPath(), resolvedName);
-        java.util.Set<String> quoted = def
-                .<java.util.Set<String>>map(d -> d.columns().stream().filter(c -> c.quoted()).map(c -> c.name())
-                        .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new), java.util.Collections::unmodifiableSet)))
-                .orElse(java.util.Set.of());
-        // each column's DECLARED store type: what the database holds, which the relation type (the
-        // value as read) does not say -- the dialect reads what the platform cannot use as held
-        java.util.Map<String, com.legend.sql.SqlDdl.ColumnType> stored = def
-                // DECLARATION ORDER (W1.5): the record prints these, and an id hashes the print; a
-                // toUnmodifiableMap/Set iterates in an order the JVM salts
-                .<java.util.Map<String, com.legend.sql.SqlDdl.ColumnType>>map(d -> d.columns().stream().collect(
-                        java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toMap(
-                                c -> c.name(), c -> com.legend.compiler.element.StoreCompiler.declaredType(c.dataType()),
-                                (a, b) -> { throw new IllegalStateException("duplicate column name"); },
-                                java.util.LinkedHashMap::new), java.util.Collections::unmodifiableMap)))
-                .orElse(java.util.Map.of());
-        // a TABULAR FUNCTION is read as a call
-        boolean call = def.map(d -> d.function()).orElse(false);
-        return new TypedTableReference(dbRef.fullPath(), carried,
+        return reference(t, named, table.get());
+    }
+
+    private static TypedSpec reference(Typer t, Named named, com.legend.compiler.element.TypedTable typed) {
+        // Validate the call against the registered native signature — never
+        // ignored: upstream's tableReference(database:Database[1],
+        // schemaName:String[1], tableName:String[1]) — the #>{db.T}# desugar
+        // is the 'default' schema spelled once
+        // the island form carries two arguments and the native three (the default schema spelled once below),
+        // so the signature is the FORM's at arity 3, not the call's own record
+        InferenceKernel.Resolution sig = t.tableReferenceSignature();
+        String database = named.database();
+        return new TypedTableReference(database, named.carried(),
                 // the literal IS the store accessor (upstream: RelationStoreAccessor<T>
                 // extends Relation<T>) — every Relation<T> formal admits it through the
                 // declared hierarchy, and write's RelationElementAccessor<T> demands it
                 new ExprType(new Type.GenericType(
                         com.legend.compiler.element.type.PlatformTypes.RELATION_STORE_ACCESSOR,
-                        java.util.List.of(schema)), sig.output().multiplicity()),
-                n == 2, null, quoted, call, stored,
-                // the table's and its schema's names declared quoted: carried to the scan as data (NameQuoting)
-                def.map(d -> d.quoted()).orElse(false), def.map(d -> d.schemaQuoted()).orElse(false),
-                // its declared primary key, in declaration order (KeyedCounts)
-                def.<List<String>>map(d -> d.columns().stream()
-                        .filter(com.legend.model.DatabaseDefinition.ColumnDefinition::primaryKey)
-                        .map(com.legend.model.DatabaseDefinition.ColumnDefinition::name).toList()).orElse(List.of()));
+                        java.util.List.of(typed.rows())), sig.output().multiplicity()),
+                // a TABULAR FUNCTION is read as a call; the table's and its schema's names declared quoted are
+                // carried to the scan as data (NameQuoting); its declared primary key (KeyedCounts)
+                named.accessor(), null, typed.quotedColumns(), typed.function(), typed.storedTypes(), typed.quoted(),
+                typed.schemaQuoted(), typed.key(), database);
     }
 
     /**
@@ -192,10 +200,11 @@ final class TableReferenceChecker {
         // upstream's tableToTDS(table:Table[1]) takes the TABLE the accessor
         // denotes (RelationStoreAccessor.sourceElement), proven just above
         // to be a table reference — so the signature sees a Table[1]
-        t.kernel().resolveOverload(
+        InferenceKernel.Resolution chosen = t.kernel().resolveOverload(
                 t.formCandidates(CoreFn.TABLE_TO_TDS, 1),
                 List.of(ExprType.one(new Type.ClassType(
                         com.legend.compiler.element.type.PlatformTypes.RELATIONAL_TABLE))));
-        return table;
+        // it returns its declared TableTDS, a TabularDataSet: a legacy TDS, whose columns a legacy call names by strings
+        return LegacyTdsColumns.asDeclared(t.ctx(), chosen.chosen(), table);
     }
 }

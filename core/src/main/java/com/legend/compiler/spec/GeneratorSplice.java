@@ -575,6 +575,7 @@ public final class GeneratorSplice {
     private static boolean touchesTheDatabase(TypedSpec n) {
         return n instanceof com.legend.compiler.spec.typed.TypedGetAll
                 || n instanceof com.legend.compiler.spec.typed.TypedTableReference
+                || n instanceof com.legend.compiler.spec.typed.TypedDeployedRead
                 || n instanceof com.legend.compiler.spec.typed.TypedFrom
                 || n instanceof com.legend.compiler.spec.typed.TypedRawSqlRelation
                 || n instanceof TypedTestDataGen || n instanceof TypedPlannedValue

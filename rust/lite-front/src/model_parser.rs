@@ -174,8 +174,36 @@ fn listed(list: &[&str], name: &[u16]) -> bool {
 /// The sections the walk reads with a grammar of its own at every dialect -- [`BUILT_IN_SECTIONS`], then the tail
 /// grammars' ([`TAIL_SECTIONS`]): `SectionGrammarRegistry`'s built-in half, which every other name's routing
 /// (an overlay's, an unclaimed section, the engine's refusal) is decided against.
+///
+/// And, since main e1ec68ff6f, the two sections main reads through a registered grammar of its own at lite's and the
+/// platform's dialects alone ([`SWAP_REFUSED_SECTIONS`]): known to the registry and lexed, REFUSED by the walk.
 pub fn known_sections() -> Vec<&'static str> {
-    BUILT_IN_SECTIONS.iter().chain(TAIL_SECTIONS).copied().collect()
+    BUILT_IN_SECTIONS
+        .iter()
+        .chain(TAIL_SECTIONS)
+        .chain(SWAP_REFUSED_SECTIONS)
+        .copied()
+        .collect()
+}
+
+/// `###Lakehouse` and `###DataProduct` (main e1ec68ff6f: `LakehouseSectionGrammar`, `DataProductSectionGrammar`,
+/// registered lexable, neither built-in nor a tail grammar -- lite's and the platform's dialects read them through the
+/// registry, the engine's refuses them as any unknown section). The Rust parser has neither grammar: under the parser
+/// swap each is a placed refusal (the owner's ruling 71; [`crate::swap_refusal`]) at the dialects main reads it at.
+pub const SWAP_REFUSED_SECTIONS: &[&str] = &["Lakehouse", "DataProduct"];
+
+/// The refusal's area of a section of [`SWAP_REFUSED_SECTIONS`].
+fn swap_refused_section(name: &[u16]) -> Option<(&'static str, crate::swap_refusal::Area)> {
+    if eq(name, "Lakehouse") {
+        Some(("the ###Lakehouse section", crate::swap_refusal::Area::LakehouseSection))
+    } else if eq(name, "DataProduct") {
+        Some((
+            "the ###DataProduct section",
+            crate::swap_refusal::Area::DataProductSection,
+        ))
+    } else {
+        None
+    }
 }
 
 /// Site kinds (`PmcdParser`'s): 0 Class, 1 Enum, 2 Profile, 3 Association, 4 function, 5 Measure, 6 Runtime, 7
@@ -418,6 +446,17 @@ fn registered(
     let name_offset = bd.name_offset as usize;
     let grammar = overlays.iter().rev().find(|g| g.name == bd.name.as_slice());
     let Some(grammar) = grammar else {
+        // main reads these two through its own registered grammar here (lite's and the platform's dialects: this
+        // function's only callers); an overlay of the name, registered last, wins in main too and is found above.
+        // Placed where the unknown section's refusal below is: at the section's name
+        if let Some((what, area)) = swap_refused_section(&bd.name) {
+            return Err(crate::swap_refusal::refusal(
+                what,
+                area,
+                ts.line_of(name_offset) as i32,
+                ts.column_of(name_offset) as i32,
+            ));
+        }
         if dialect.refuses_platform_dialect() {
             return Err(JavaError::parse(
                 jcat!("'", bd.name, "' is not a known section parser"),

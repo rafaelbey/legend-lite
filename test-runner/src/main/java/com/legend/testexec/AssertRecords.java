@@ -136,9 +136,8 @@ final class AssertRecords {
                     report.e(), report.a());
             case IS_NOT_TAGGED -> negated("IS_NOT", untagged(e), untagged(a));
             case INSTANCE_OF_TAGGED -> notInstanceOf(e.isEmpty() ? null : untagged(e).get(0), (String) row.get(2));
-            case JSON, JSON_UNORDERED_ROOT -> jsonDiffers(String.valueOf(e.isEmpty() ? "" : e.get(0)),
-                    String.valueOf(a.isEmpty() ? "" : a.get(0)), report.family() == com.legend.testexecutionplan.RootLoop
-                            .Family.JSON_UNORDERED_ROOT);
+            case JSON -> jsonDiffers(String.valueOf(e.isEmpty() ? "" : e.get(0)),
+                    String.valueOf(a.isEmpty() ? "" : a.get(0)), java.util.Objects.requireNonNull(report.json()));
         };
         return report.index() >= 0 ? atIndex(failure, report.index()) : failure;
     }
@@ -363,9 +362,9 @@ final class AssertRecords {
                 e.size() == 1 ? e.get(0) : null, a.size() == 1 ? a.get(0) : null);
     }
 
-    static ErrorRecord jsonDiffers(String expected, String actual, boolean incidentalRoot) {
-        return record(AssertKind.JSON_EQUALS, "expected", LiteWords.canonJson(expected, incidentalRoot),
-                "actual", LiteWords.canonJson(actual, incidentalRoot));
+    static ErrorRecord jsonDiffers(String expected, String actual, com.legend.testexecutionplan.JsonOrder order) {
+        return record(AssertKind.JSON_EQUALS, "expected", LiteWords.canonJson(expected, order),
+                "actual", LiteWords.canonJson(actual, order));
     }
 
     /**

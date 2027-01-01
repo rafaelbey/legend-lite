@@ -3,10 +3,12 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.sql.OutputCol;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.sql.SqlType;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
@@ -14,8 +16,10 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -98,6 +102,32 @@ class CarrierDifferentialTest {
             assertEquals(one(st, nativeSql), one(st, portableSql),
                     "strategy divergence:\nnative:   " + nativeSql
                     + "\nportable: " + portableSql);
+        }
+    }
+
+    /** The values there are, joined: a missing one is left out, and none are nothing. */
+    @Test
+    void reduceOfTheValuesThereAreRowEqual() throws Exception {
+        OutputCol v = new OutputCol("v", SqlType.Scalar.VARCHAR, true);
+        SqlExpr missing = new SqlExpr.NullLit();
+        Map<String, List<SqlExpr>> joined = Map.of("a,b", List.of(new SqlExpr.StringLit("a"), missing,
+                new SqlExpr.StringLit("b")), "null", List.of(missing));
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:");
+                Statement st = c.createStatement()) {
+            for (var of : joined.entrySet()) {
+                SqlSelect collect = SqlSelect.starOf(new SqlSource.Values(of.getValue().stream().map(List::of).toList(),
+                                List.of("v"), "s", List.of(v)))
+                        .withProjections(List.of(new SqlSelect.Projection(new SqlAgg.Reducer(SqlAgg.Fn.LIST,
+                                List.of(new SqlExpr.Column("s", "v")), false, List.of()), null, null)));
+                SqlSelect q = SqlSelect.starOf(new SqlSource.Dual()).withProjections(List.of(new SqlSelect.Projection(
+                        new SqlExpr.ReduceCollection(SqlAgg.Fn.STRING_AGG, new SqlExpr.CompactList(
+                                new SqlExpr.ScalarSubquery(collect)), List.of(new SqlExpr.StringLit(","))), "joined",
+                        null)));
+                String portableSql = portable().render(q);
+                assertFalse(portableSql.contains("list_"), portableSql);
+                assertEquals(of.getKey(), one(st, portableSql));
+                assertEquals(of.getKey(), one(st, new DuckDb().render(q)));
+            }
         }
     }
 

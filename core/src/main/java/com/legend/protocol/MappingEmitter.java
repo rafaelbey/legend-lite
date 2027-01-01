@@ -94,35 +94,7 @@ final class MappingEmitter {
                         if (j > 0) {
                             b.append(',');
                         }
-                        Protocol.PRelationFnPropertyMapping pm =
-                                rf.propertyMappings().get(j);
-                        if (pm.nested() != null) {
-                            relationFnEmbedded(b, pm);
-                            continue;
-                        }
-                        if (pm.inlineSetId() != null) {
-                            // prop () Inline [set] (probe relation-inline)
-                            b.append("{\"_type\":\"relationFunction"
-                                    + "EmbeddedPropertyMapping\",\"id\":");
-                            str(b, pm.inlineSetId());
-                            b.append(",\"property\":{\"class\":");
-                            str(b, java.util.Objects.requireNonNull(
-                                    pm.ownerClass()));
-                            b.append(",\"property\":");
-                            str(b, pm.property());
-                            b.append(",\"sourceInformation\":");
-                            srcInfo(b, pm.propertySourceInformation());
-                            b.append("},\"propertyMappings\":[]");
-                            if (pm.source() != null) {
-                                b.append(",\"source\":");
-                                str(b, pm.source());
-                            }
-                            b.append(",\"sourceInformation\":");
-                            srcInfo(b, pm.sourceInformation());
-                            b.append('}');
-                            continue;
-                        }
-                        relationFnPm(b, pm);
+                        relationFnLine(b, rf.propertyMappings().get(j));
                     }
                     b.append(']');
                     if (rf.relationFunction() != null) {
@@ -996,29 +968,7 @@ final class MappingEmitter {
                 if (j > 0) {
                     b.append(',');
                 }
-                Protocol.PTestAssertion a = t.assertions().get(j);
-                switch (a.expected()) {
-                    case Protocol.PExternalFormatData ef -> {
-                        b.append("{\"_type\":\"equalToJson\","
-                                + "\"expected\":");
-                        externalFormatData(b, ef);
-                    }
-                    case Protocol.PRelationElement re -> {
-                        b.append("{\"_type\":\"equalToRelation\","
-                                + "\"expected\":");
-                        relationElement(b, re);
-                    }
-                    case Protocol.PEqualToValue ev -> {
-                        b.append("{\"_type\":\"equalTo\","
-                                + "\"expected\":");
-                        valueSpec(b, ev.value());
-                    }
-                }
-                b.append(",\"id\":");
-                str(b, a.id());
-                b.append(",\"sourceInformation\":");
-                srcInfo(b, a.sourceInformation());
-                b.append('}');
+                assertion(b, t.assertions().get(j));
             }
             b.append(']');
             if (t.doc() != null) {
@@ -1118,25 +1068,39 @@ final class MappingEmitter {
         }
     }
 
-    /** {@code prop ( street: COL, ... )} in a Relation mapping —
-     *  embedded with NESTED classless pms (probe relation-embedded). */
-    static void relationFnEmbedded(StringBuilder b,
-            Protocol.PRelationFnPropertyMapping pm) {
-        b.append("{\"_type\":\"relationFunctionEmbeddedPropertyMapping\","
-                + "\"property\":{\"class\":");
-        str(b, java.util.Objects.requireNonNull(pm.ownerClass()));
-        b.append(",\"property\":");
+    /** One property line of a Relation mapping: embedded, its own lines within it ({@code prop ( street: COL, ... )}),
+     *  inlined from another set ({@code prop () Inline [set]}, an {@code id}), or plain. */
+    private static void relationFnLine(StringBuilder b, Protocol.PRelationFnPropertyMapping pm) {
+        List<Protocol.PRelationFnPropertyMapping> nested = pm.nested();
+        String inlined = pm.inlineSetId();
+        if (nested == null && inlined == null) {
+            relationFnPm(b, pm);
+            return;
+        }
+        b.append("{\"_type\":\"relationFunctionEmbeddedPropertyMapping\",");
+        if (inlined != null) {
+            b.append("\"id\":");
+            str(b, inlined);
+            b.append(',');
+        }
+        b.append("\"property\":{");
+        if (pm.ownerClass() != null) {
+            b.append("\"class\":");
+            str(b, pm.ownerClass());
+            b.append(',');
+        }
+        b.append("\"property\":");
         str(b, pm.property());
         b.append(",\"sourceInformation\":");
         srcInfo(b, pm.propertySourceInformation());
         b.append("},\"propertyMappings\":[");
-        List<Protocol.PRelationFnPropertyMapping> nested =
-                java.util.Objects.requireNonNull(pm.nested());
-        for (int i = 0; i < nested.size(); i++) {
-            if (i > 0) {
-                b.append(',');
+        if (nested != null) {
+            for (int i = 0; i < nested.size(); i++) {
+                if (i > 0) {
+                    b.append(',');
+                }
+                relationFnLine(b, nested.get(i));
             }
-            relationFnPm(b, nested.get(i));
         }
         b.append(']');
         if (pm.source() != null) {
@@ -1209,6 +1173,29 @@ final class MappingEmitter {
             srcInfo(b, pm.exprLambdaSourceInformation());
             b.append('}');
         }
+        b.append('}');
+    }
+
+    /** A test's assertion, a mapping's, a service's or a function's alike. */
+    static void assertion(StringBuilder b, Protocol.PTestAssertion a) {
+        switch (a.expected()) {
+            case Protocol.PExternalFormatData ef -> {
+                b.append("{\"_type\":\"equalToJson\",\"expected\":");
+                externalFormatData(b, ef);
+            }
+            case Protocol.PRelationElement re -> {
+                b.append("{\"_type\":\"equalToRelation\",\"expected\":");
+                relationElement(b, re);
+            }
+            case Protocol.PEqualToValue ev -> {
+                b.append("{\"_type\":\"equalTo\",\"expected\":");
+                valueSpec(b, ev.value());
+            }
+        }
+        b.append(",\"id\":");
+        str(b, a.id());
+        b.append(",\"sourceInformation\":");
+        srcInfo(b, a.sourceInformation());
         b.append('}');
     }
 

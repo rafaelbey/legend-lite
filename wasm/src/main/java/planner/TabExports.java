@@ -21,6 +21,15 @@ public final class TabExports {
     private TabExports() {
     }
 
+    // ---- a Deephaven server's planning
+
+    /** {@link Boundary#deephaven}: a Deephaven server's planning alone -- its topics, a deployment's plan and
+     *  validation, what a runtime's servers hold (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8). */
+    @JSExport
+    public static String deephavenOrError(String op, String argsJson) {
+        return Folded.of(() -> Boundary.deephaven(op, argsJson));
+    }
+
     // ---- models held: the binding's cache (lite API v1 §7a)
 
     /** {@link Boundary#holdModel}: the handle, or the refusal of a model that does not compile. */
@@ -98,6 +107,24 @@ public final class TabExports {
         return Folded.of(() -> Boundary.queryPlan(request));
     }
 
+    /** {@code deployment/plan} ({@link Boundary#deploymentPlan}). */
+    @JSExport
+    public static String deploymentPlanOrError(String request) {
+        return Folded.of(() -> Boundary.deploymentPlan(request));
+    }
+
+    /** {@code deployment/rights} ({@link Boundary#deploymentRights}). */
+    @JSExport
+    public static String deploymentRightsOrError(String request) {
+        return Folded.of(() -> Boundary.deploymentRights(request));
+    }
+
+    /** {@code rule/query} ({@link Boundary#ruleQuery}). */
+    @JSExport
+    public static String ruleQueryOrError(String request) {
+        return Folded.of(() -> Boundary.ruleQuery(request));
+    }
+
     /** {@code model/createClass} ({@link Boundary#modelCreateClass}). */
     @JSExport
     public static String modelCreateClassOrError(String request) {
@@ -134,6 +161,12 @@ public final class TabExports {
     @JSExport
     public static String fileLoadOrError(String request) {
         return Folded.of(() -> Boundary.fileLoad(request));
+    }
+
+    /** {@link Boundary#fileLines}: the lines of a file the page holds, checked as they are about to be sent. */
+    @JSExport
+    public static String fileLinesOrError(String request, PageFile.Pieces file) {
+        return Folded.of(() -> Boundary.fileLines(request, new PageFile(file)));
     }
 
     /** {@link Boundary#remoteMount}: a remote file mounted, as a plan (B3's Q3). */
@@ -173,6 +206,12 @@ public final class TabExports {
     @JSExport
     public static String synthesizeOrError(String request) {
         return Folded.of(() -> Boundary.synthesize(request));
+    }
+
+    /** {@link Boundary#ingestPlans}: how datasets' rows land, as plans (an ingest's make, land and keep). */
+    @JSExport
+    public static String ingestPlansOrError(String request) {
+        return Folded.of(() -> Boundary.ingestPlans(request));
     }
 
     /** {@link Boundary#databaseFromCatalog}. */

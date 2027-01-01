@@ -17,6 +17,7 @@ use crate::names::{
     NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn, TaggedOrder,
 };
 use crate::stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
+use crate::swap_refusal::{Area, not_replayed, refusal};
 use lite_json::{Error, Node, Obj};
 
 /// Every expression tag MirJson writes, in its `ExprTag` order (main's at `8d6bc27c5`, merged 2026-11-30:
@@ -234,6 +235,11 @@ fn origin_or_null(o: &Obj) -> Result<Option<Origin>, Error> {
 }
 
 fn quoting(q: &Obj) -> Result<NameQuoting, Error> {
+    // main's NameQuoting.in at e1ec68ff6f (a catalog beside the connection's own database; written only when set):
+    // a LOUD TEMPORARY until step R3 replays it -- read by key it was dropped, and the table read in the wrong catalog
+    if q.get("in").is_some() {
+        return Err(not_replayed("quoting.in"));
+    }
     Ok(NameQuoting {
         schema: q.bool("schema")?,
         table: q.bool("table")?,
@@ -356,6 +362,21 @@ pub fn read_source(o: &Obj) -> Result<SqlSource, Error> {
             alias: alias()?,
             outputs: outputs()?,
         },
+        // main's two sources of e1ec68ff6f, refused under the swap (stage R; rulings 71 and 72), each a PLACED refusal
+        // the seam answers as Java's NotImplementedException: a table the session holds, which only main's Deephaven
+        // builds (`SqlDialect.keepsRelationLets`), and a query's read of what lite deployed
+        "held" => {
+            return Err(refusal(
+                "a read of a table the session holds (the source 'held', which only Deephaven's plans build)",
+                Area::Deephaven,
+            ));
+        }
+        "deployed" => {
+            return Err(refusal(
+                "a read of a deployed view or function (the source 'deployed')",
+                Area::DeployedRead,
+            ));
+        }
         other => return Err(unknown_tag("source", other)),
     })
 }
@@ -489,10 +510,17 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
             r#type,
         },
         // its fact read (Java's `readFact` of every expression) and dropped: a raise's text is always VARCHAR
-        "raiseText" => SqlExpr::RaiseText {
-            kind: named(RaiseKind::from_name, o.str("kind")?, "raise kind")?,
-            operands: exprs(o.arr("operands")?)?,
-        },
+        "raiseText" => {
+            // main's RaiseText.among at e1ec68ff6f (the texts an operand is among; written only when not empty): a
+            // LOUD TEMPORARY until step R3 replays it -- read by key it was dropped, and the site came back without it
+            if o.get("among").is_some() {
+                return Err(not_replayed("raiseText.among"));
+            }
+            SqlExpr::RaiseText {
+                kind: named(RaiseKind::from_name, o.str("kind")?, "raise kind")?,
+                operands: exprs(o.arr("operands")?)?,
+            }
+        }
         // the dialect seam's form (MirJson's `readSeamForm`, 2026-11-30): every component, in the order written
         "tagged" => SqlExpr::Tagged {
             tag: boxed(o, "tag")?,
@@ -863,6 +891,13 @@ pub fn read_column_type(o: &Obj) -> Result<ColumnType, Error> {
 
 /// Java's `readDdl`.
 pub fn read_ddl(o: &Obj) -> Result<SqlDdl, Error> {
+    // the two components main's SqlDdl gained at e1ec68ff6f, which the seam's codec writes only when set
+    // (core_rust SeamMirJson.members.java.txt): LOUD TEMPORARIES until step R3 replays them
+    match tag(o)? {
+        "createTable" if o.get("ifNotExists").is_some() => return Err(not_replayed("createTable.ifNotExists")),
+        "createSchema" if o.get("in").is_some() => return Err(not_replayed("createSchema.in")),
+        _ => {}
+    }
     Ok(match tag(o)? {
         "createTable" => SqlDdl::CreateTable {
             schema: string_or_null(o, "schema")?,

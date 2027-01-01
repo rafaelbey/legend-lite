@@ -1,12 +1,19 @@
-// DuckDB in a Node test (node-require.ts startNodeDuckDb): its extensions are the pinned ones every site serves the
-// tab, and no other -- one that is not pinned is refused, never fetched from extensions.duckdb.org. DuckDB's own fetch
-// waited forever where the network is closed, which is how eight tests hung in a cloud container (2026-10-17).
+// DuckDB in a Node test (node-database.ts startNodeDuckDb, over node-require.ts): its extensions are the pinned ones
+// every site serves the tab, and no other -- one that is not pinned is refused, never fetched from
+// extensions.duckdb.org. DuckDB's own fetch waited forever where the network is closed, which is how eight tests hung in
+// a cloud container (2026-10-17).
 
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
-import { startNodeDuckDb } from '../src/node-require.ts';
+import type { AsyncDuckDB } from '@duckdb/duckdb-wasm';
+
+import { connectDuckDbInTab } from '../src/duckdb-tab.ts';
+import { startPlainNodeDuckDb } from '../src/node-require.ts';
+import { startNodeDuckDb } from './node-database.ts';
+import { inRun } from '../src/run-frame.ts';
 import { runfilesFromEnv } from '../../tools/js/runfiles.mts';
+import { loadPlanner } from './planner.ts';
 
 interface Connection {
   query(sql: string): { toArray(): Array<Record<string, unknown>> };
@@ -14,9 +21,11 @@ interface Connection {
 }
 
 let conn: Connection;
+let planner: Awaited<ReturnType<typeof loadPlanner>>;
 
 before(async () => {
-  conn = (await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'))).connect() as Connection;
+  planner = await loadPlanner();
+  conn = (await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner)).connect() as Connection;
 });
 
 describe('DuckDB in a Node test', () => {
@@ -35,12 +44,12 @@ describe('DuckDB in a Node test', () => {
     // asked of the stand-in itself: DuckDB refuses an http:// path before it makes any request, so no query reaches this
     interface Request { open(method: string, url: string): void; send(): void; readonly status: number }
     const Stand = (globalThis as { XMLHttpRequest?: new () => Request }).XMLHttpRequest;
-    assert.ok(Stand, 'startNodeDuckDb defines one');
+    assert.ok(Stand, 'startPlainNodeDuckDb defines one');
     const other = new Stand();
     other.open('GET', 'http://127.0.0.1:9/rows.csv');
     assert.throws(() => other.send(), /DuckDB in Node makes no request: http:\/\/127\.0\.0\.1:9\/rows\.csv/);
     const unpinned = new Stand();
-    unpinned.open('GET', 'https://extensions.duckdb.org/v1.5.4/wasm_eh/spatial.duckdb_extension.wasm');
+    unpinned.open('GET', 'https://extensions.duckdb.org/v2.0.1/wasm_eh/spatial.duckdb_extension.wasm');
     unpinned.send();
     assert.equal(unpinned.status, 404);
   });
@@ -65,7 +74,34 @@ describe('DuckDB in a Node test', () => {
   });
 
   it('is given the pinned files, each laid out as DuckDB asks for it', async () => {
-    await assert.rejects(startNodeDuckDb([]), /no pinned DuckDB extensions given/);
-    await assert.rejects(startNodeDuckDb(['/vendor/icu.wasm']), /is not laid out <version>\/<build>\/<name>/);
+    await assert.rejects(startNodeDuckDb([], planner), /no pinned DuckDB extensions given/);
+    await assert.rejects(startNodeDuckDb(['/vendor/icu.wasm'], planner), /is not laid out <version>\/<build>\/<name>/);
+  });
+
+  it("is set up as the tab's database: the planner's databaseSetup, held for every connection", () => {
+    // DuckDB 2.0.1's projection_pullup off (the user, 2026-12-20: "Yes on setting"), as the tab's door sets it up
+    // (doors/tab-duckdb.ts): asked here of a connection other than the one the setup ran on
+    const [row] = conn.query("SELECT current_setting('disabled_optimizers') AS off").toArray();
+    assert.equal(String(row!['off']), 'projection_pullup');
+  });
+
+  it("the tab's own connect runs the planner's databaseSetup, and its other connections see it", async () => {
+    // the tab's path itself (duckdb-tab.ts connectDuckDbInTab), on DuckDB-WASM as DuckDB opens it: the setup the door
+    // asks the planner for (doors/tab-duckdb.ts), the extension folder any URL the pinned files answer
+    const [database, extensions] = await planner.hostOperations('DuckDB', [
+      { op: 'databaseSetup' },
+      { op: 'extensionRepository', url: 'https://site/vendor/duckdb-extensions' },
+    ]);
+    // planned before the run, as the door plans it (doors/tab-duckdb.ts openedInTab): a run plans nothing (G4)
+    const session = await planner.sessionSetup('DuckDB');
+    const plain = await startPlainNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+    const off = (): string => String((plain.connect() as Connection)
+      .query("SELECT current_setting('disabled_optimizers') AS off").toArray()[0]!['off']);
+    assert.equal(off(), '', 'DuckDB opens it with every optimizer on');
+    const tab = await inRun('a test', async () => connectDuckDbInTab({ db: plain as unknown as AsyncDuckDB },
+      { database: database!, extensions: extensions!, session }));
+    assert.equal(off(), 'projection_pullup');
+    await inRun('a test', () => tab.connect());
+    assert.equal(off(), 'projection_pullup');
   });
 });

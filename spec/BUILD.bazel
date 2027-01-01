@@ -214,8 +214,8 @@ corpus_lane(
 
 # W1c (docs/WAREHOUSE_W1_DESIGN_2026_09_26.md): :corpus_duckdb with every
 # connection a session on the warehouse, spoken to through its JDBC driver. The
-# harness starts the server (the native binary: DuckDB 1.5.5.1, its own build)
-# as a child process. Not in the chain yet: its differences from :corpus_duckdb
+# harness starts the server (the native binary, on core's DuckDB: 2.0.1 since
+# 2026-12-20, its own 1.5.5.1 until then) as a child process. Not in the chain yet: its differences from :corpus_duckdb
 # are the leg's rows. It commits no rosters of its own: its passes check exactly against DuckDB's committed ones.
 corpus_lane(
     name = "corpus_warehouse",
@@ -328,6 +328,35 @@ corpus_lane(
     tags = ["manual"],
     runtime_deps = [":spec_tests_lib"],
 ) for lane in ["duckdb", "h2"]]
+
+# LEGEND-ENGINE'S OTHER PURE TESTS THROUGH LITE on DuckDB (docs/designs/2026-12-23-parity-program.md, step 6;
+# PureFamilies): the semi-structured, model-to-model and graph fetch tests, a line each. //scripts/corpus:parity_test
+# holds their rows. Two runs, for a process makes one catalog: the last two families are one model.
+[java_run(
+    name = name,
+    testonly = True,
+    srcs = _CORPUS_INPUTS + UPSTREAM_TREES + ["@h2_engine//jar:file"],
+    outs = ["pure_families/%s.tsv" % name],
+    arguments = ["{OUT}"] + families,
+    jvm_flags = program_jvm_flags("spec") + [
+        "-Dlegend.referee.h2=$(execpath @h2_engine//jar:file)",
+        "--enable-native-access=ALL-UNNAMED",
+        "-Duser.timezone=GMT",
+    ],
+    main_class = "com.legend.rcorpus.PureFamilies",
+    memory_mb = 1024,
+    mnemonic = "PureFamilies",
+    roots = UPSTREAM_ROOTS,
+    visibility = ["//scripts/corpus:__pkg__"],
+    deps = [":spec_tests_lib"],
+) for name, families in {
+    "mapping_feature_verdicts": ["mapping-feature"],
+    "semi_structured_verdicts": ["semi-structured"],
+    "model_to_model_verdicts": [
+        "model-to-model",
+        "graph-fetch",
+    ],
+}.items()]
 
 #   bazel run //spec:corpus_one -- <lane: a test backend's name, duckdb or h2> [<test fqn>]
 legend_java_binary(
@@ -492,16 +521,30 @@ _ROOTS = UPSTREAM_ROOTS
 # levels below it (P7-12; it was the hard-coded workspace path "core/src/main/java")
 _CORE_SRC = {"//core:src/main/java/com/legend/builtin/Pure.java": "{CORE_BUILTIN}"}
 
-# engine-handlers.tsv: the engine's Handlers.java registry — the bare-name
-# function surface, each name with its signature ids (EngineHandlers joins the platform's FQNs when it loads)
+# engine-handlers.tsv: the engine's handler registry — the bare-name function surface, each name with its signature
+# ids (EngineHandlers joins the platform's FQNs when it loads): Handlers.java's, and every compiler extension's that
+# registers handlers (a FunctionHandlerRegistrationInfo or FunctionExpressionBuilderRegistrationInfo collector), as
+# legend-engine's compiler adds them to its registry when it loads (2026-12-20: the relational extension's
+# columnValueDifference, the external format's internalize, were missing from lite's bare-name surface)
 _ENGINE_HANDLERS = "@legend_engine_src//:legend-engine-core/legend-engine-core-base/legend-engine-core-language-pure/legend-engine-language-pure-compiler/src/main/java/org/finos/legend/engine/language/pure/compiler/toPureGraph/handlers/Handlers.java"
+
+_ENGINE_HANDLER_EXTENSIONS = [
+    "@legend_engine_src//:legend-engine-core/legend-engine-core-external-format/legend-engine-external-format-language/legend-engine-external-format-compiler/src/main/java/org/finos/legend/engine/language/pure/compiler/toPureGraph/ExternalFormatCompilerExtension.java",
+    "@legend_engine_src//:legend-engine-xts-data-space/legend-engine-xt-data-space-compiler/src/main/java/org/finos/legend/engine/language/pure/compiler/toPureGraph/DataSpaceCompilerExtension.java",
+    "@legend_engine_src//:legend-engine-xts-dataquality/legend-engine-xt-dataquality-compiler/src/main/java/org/finos/legend/engine/language/pure/compiler/toPureGraph/DataQualityCompilerExtension.java",
+    "@legend_engine_src//:legend-engine-xts-elasticsearch/legend-engine-xt-elasticsearch-V7-grammar/src/main/java/org/finos/legend/engine/language/stores/elasticsearch/v7/compiler/ElasticsearchCompilerExtension.java",
+    "@legend_engine_src//:legend-engine-xts-json/legend-engine-xt-json-model/src/main/java/org/finos/legend/engine/external/format/json/compile/JsonSchemaCompiler.java",
+    "@legend_engine_src//:legend-engine-xts-relationalStore/legend-engine-xt-relationalStore-generation/legend-engine-xt-relationalStore-grammar/src/main/java/org/finos/legend/engine/language/pure/compiler/toPureGraph/RelationalCompilerExtension.java",
+    "@legend_engine_src//:legend-engine-xts-service/legend-engine-language-pure-dsl-service/src/main/java/org/finos/legend/engine/language/pure/dsl/service/compiler/toPureGraph/ServiceCompilerExtensionImpl.java",
+]
 
 java_run(
     name = "gen_engine_handlers",
-    srcs = [_ENGINE_HANDLERS],
+    srcs = [_ENGINE_HANDLERS] + _ENGINE_HANDLER_EXTENSIONS,
     outs = ["generated/engine-handlers.tsv"],
     arguments = [
         "$(execpath %s)" % _ENGINE_HANDLERS,
+    ] + ["$(execpath %s)" % f for f in _ENGINE_HANDLER_EXTENSIONS] + [
         "{OUT}",
     ],
     main_class = "com.legend.generators.EngineHandlersGenerator",

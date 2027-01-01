@@ -47,6 +47,9 @@ public final class PureOnlyTexts {
         }
     }
 
+    /** {@code toString(Any[1])}: asked of every call the type-checker types, so its id is made once. */
+    private static final FunctionId TO_STRING = FunctionId.of(Pure.TO_STRING__ANY_1);
+
     /** The refusal of the text only legend-pure writes that {@code call} asks for, or null for none. */
     static @Nullable ModelException refusal(TypedNativeCall call) {
         FunctionId id = call.callee().id();
@@ -67,7 +70,7 @@ public final class PureOnlyTexts {
             }
             return null;
         }
-        boolean printsItsArgument = id.equals(FunctionId.of(Pure.TO_STRING__ANY_1))
+        boolean printsItsArgument = id.equals(TO_STRING)
                 || Pure.AT_STRING_MAKE_STRING.contains(id);
         return printsItsArgument && !args.isEmpty() && printsAnInstance(args.get(0)) ? instanceText() : null;
     }

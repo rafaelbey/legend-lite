@@ -3,16 +3,23 @@
 
 package com.legend.normalizer;
 
+import com.legend.base.Nullable;
 import com.legend.compiler.ModelBuilder;
+import com.legend.error.CompileKind;
+import com.legend.error.LegendCompileException;
+import com.legend.error.ModelException;
+import com.legend.model.AssociationDefinition;
+import com.legend.model.AssociationMapping;
+import com.legend.model.AssociationPropertyMapping;
 import com.legend.model.ClassMapping;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.PropertyMapping;
+import com.legend.protocol.TypeExpression;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,15 +44,6 @@ final class ImplicitInheritance {
      * merge — unlike explicit extends, the extents are the child's). */
     static LegacyMappingDefinition apply(ResolvedMapping resolved, ModelBuilder model) {
         LegacyMappingDefinition md = resolved.raw();
-        Map<String, ClassMapping> bySetId = new HashMap<>(resolved.visibleSets());
-        // class fqn -> its Relational mappings in scope
-        Map<String, List<ClassMapping.Relational>> byClass = new HashMap<>();
-        for (ClassMapping cm : bySetId.values()) {
-            if (cm instanceof ClassMapping.Relational r) {
-                byClass.computeIfAbsent(r.className(), x -> new ArrayList<>())
-                        .add(r);
-            }
-        }
         boolean any = false;
         List<ClassMapping> rewritten = new ArrayList<>(md.classMappings().size());
         for (ClassMapping cm : md.classMappings()) {
@@ -54,15 +52,7 @@ final class ImplicitInheritance {
                 rewritten.add(cm);
                 continue;
             }
-            LegacyMappingDefinition.TableReference childMain =
-                    child.mainTable() != null ? child.mainTable()
-                            : MappingNormalizer.inferMainTableQuiet(child);
-            if (childMain == null) {
-                rewritten.add(cm);
-                continue;
-            }
-            ClassMapping.Relational ancestor = nearestMappedAncestor(
-                    childMain, child.className(), model, byClass);
+            ClassMapping.Relational ancestor = nearestMappedAncestor(child, model, resolved);
             if (ancestor == null) {
                 rewritten.add(cm);
                 continue;
@@ -91,7 +81,7 @@ final class ImplicitInheritance {
                     child.className(), child.setId(), child.extendsSetId(),
                     child.root(), child.mainTable(), child.filter(),
                     child.distinct(), child.groupBy(), child.primaryKey(),
-                    merged, child.sourceUrl(), child.propertyTargetSets(),
+                    merged, child.propertyTargetSets(),
                     child.aggregation()));
         }
         return any ? md.withClassMappings(rewritten) : md;
@@ -118,71 +108,33 @@ final class ImplicitInheritance {
     static LegacyMappingDefinition implicitOpsForRoutedTargets(
             ResolvedMapping r, ModelBuilder model) {
         LegacyMappingDefinition md = r.raw();
-        Map<String, ClassMapping> bySetId = new HashMap<>(r.visibleSets());
-        Set<String> mappedClasses = new HashSet<>();
-        for (ClassMapping cm : bySetId.values()) {
-            mappedClasses.add(cm.className());
-        }
-        Set<String> implied = new java.util.LinkedHashSet<>();
-        for (com.legend.model.AssociationMapping am : md.associationMappings()) {
-            if (!(am instanceof com.legend.model.AssociationMapping.Relational rel)) {
+        Set<String> implied = new LinkedHashSet<>();
+        List<AssociationMapping> associations = md.associationMappings();
+        for (int position = 0; position < associations.size(); position++) {
+            if (!(associations.get(position) instanceof AssociationMapping.Relational rel)) {
                 continue;
             }
             // a mapping of an association the model has not is that model's error, in legend-engine's words
             // (2026-10-21, the independent audit: this "never fired" default was reachable from a user's text)
-            var ad = AssociationSynthesis.resolveAssociation(model, r, am)
-                    .orElseThrow(() -> new com.legend.error.ModelException(
-                            com.legend.error.LegendCompileException.Phase.MAPPING,
-                            com.legend.error.CompileKind.MISSING, java.util.List.of("association", am.associationName())));
-            for (com.legend.model.AssociationPropertyMapping apm
-                    : rel.propertyMappings()) {
-                String tgtSet = apm.body() instanceof PropertyMapping.Join j
-                        && j.targetSetId() != null
-                        ? j.targetSetId() : apm.targetSetId();
-                if (tgtSet == null) {
-                    continue;
+            AssociationDefinition ad = r.association(position);
+            if (ad == null) {
+                throw new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
+                        List.of("association", rel.associationName()));
+            }
+            for (AssociationPropertyMapping line : rel.propertyMappings()) {
+                String set = AssociationSynthesis.targetId(line);
+                String end = set == null ? null
+                        : AssociationSynthesis.associationTargetClass(ad, line.propertyName());
+                if (end != null && !r.maps(end) && ofASubclass(set, end, r, model)) {
+                    implied.add(end);
                 }
-                String end = AssociationSynthesis.associationTargetClass(
-                        ad, apm.propertyName());
-                ClassMapping tgt = bySetId.get(tgtSet);
-                if (end == null || mappedClasses.contains(end)
-                        || tgt == null || tgt.className().equals(end)
-                        || !model.knowledge().isSubtype(tgt.className(), end)) {
-                    continue;
-                }
-                implied.add(end);
             }
         }
         // (b) routed class-typed property mappings
+        Routed routed = new Routed(r, model);
         for (ClassMapping cm : md.classMappings()) {
-            if (!(cm instanceof ClassMapping.Relational rcm)) {
-                continue;
-            }
-            Map<String, List<PropertyMapping.Join>> routedByProp =
-                    new java.util.LinkedHashMap<>();
-            Map<String, String> ownerByProp = new HashMap<>();
-            UnionSynthesis.collectRoutedJoins(rcm.propertyMappings(),
-                    rcm.className(), r, model,
-                    routedByProp, ownerByProp);
-            for (var e : routedByProp.entrySet()) {
-                String prop = e.getKey();
-                com.legend.model.ClassDefinition owner = model.knowledge().hierarchyClass(ownerByProp.getOrDefault(prop,
-                                rcm.className())).orElseGet(MissProbe::miss);
-                com.legend.protocol.TypeExpression pt = owner == null ? null
-                        : model.knowledge().propertyType(owner, prop);
-                if (!(pt instanceof com.legend.protocol.TypeExpression.NameRef nr)
-                        || model.knowledge().hierarchyClass(nr.name()).isEmpty()
-                        || mappedClasses.contains(nr.name())) {
-                    continue;
-                }
-                for (PropertyMapping.Join j : e.getValue()) {
-                    ClassMapping tgt = bySetId.get(j.targetSetId());
-                    if (tgt != null && !tgt.className().equals(nr.name())
-                            && model.knowledge().isSubtype(tgt.className(), nr.name())) {
-                        implied.add(nr.name());
-                        break;
-                    }
-                }
+            if (cm instanceof ClassMapping.Relational rcm) {
+                routed.implied(rcm, implied);
             }
         }
         if (implied.isEmpty()) {
@@ -195,30 +147,130 @@ final class ImplicitInheritance {
         return md.withClassMappings(rewritten);
     }
 
+    /** Whether the set {@code id} names is of a strict subclass of {@code cls}. */
+    private static boolean ofASubclass(@Nullable String id, String cls, ResolvedMapping md, ModelBuilder model) {
+        ClassMapping set = md.set(id);
+        return set != null && !set.className().equals(cls)
+                && model.knowledge().isSubtype(set.className(), cls);
+    }
+
+    /** The lines of a relational set that go to a set they name, the blocks' and the spliced sets' among them, read
+     *  off what the class each is under declares of it. */
+    private static final class Routed {
+
+        /** A line of {@code property}, which holds {@code cls}, a class the mapping sees no set of; {@code implies}:
+         *  the line goes to a subclass's set. */
+        private record Line(String property, String cls, boolean implies) {
+        }
+
+        private final ResolvedMapping md;
+        private final ModelBuilder model;
+        private final List<Line> unmapped = new ArrayList<>();
+        /** The Inline sets being spliced right now: the one way the walk can return to a line. */
+        private final Set<String> splicing = new LinkedHashSet<>();
+
+        Routed(ResolvedMapping md, ModelBuilder model) {
+            this.md = md;
+            this.model = model;
+        }
+
+        /** Adds to {@code out} each class that the lines of {@code set} imply a set of, in the order its lines name
+         *  the properties. */
+        void implied(ClassMapping.Relational set, Set<String> out) {
+            unmapped.clear();
+            lines(set.propertyMappings(), set.className(), md.declared(set, model));
+            for (Line line : unmapped) {
+                if (unmapped.stream().anyMatch(each -> each.implies() && each.property().equals(line.property()))) {
+                    out.add(line.cls());
+                }
+            }
+        }
+
+        private void lines(List<PropertyMapping> lines, String owner, @Nullable Declared declared) {
+            int at = 0;
+            for (PropertyMapping line : lines) {
+                int i = at++;
+                switch (line) {
+                    case PropertyMapping.Join join when join.targetSetId() != null ->
+                            line(join.propertyName(), join.targetSetId(), declared, i);
+                    case PropertyMapping.Embedded embedded -> block(embedded.propertyMappings(), declared, i);
+                    case PropertyMapping.OtherwiseEmbedded otherwise -> {
+                        // the fallback join is a line of the property to the set it names
+                        if (otherwise.fallback() instanceof PropertyMapping.Join join) {
+                            line(otherwise.propertyName(), join.targetSetId() != null ? join.targetSetId()
+                                    : otherwise.fallbackSetId(), declared, i);
+                        }
+                        block(otherwise.embedded(), declared, i);
+                    }
+                    case PropertyMapping.InlineEmbedded inline -> splice(inline, owner);
+                    case PropertyMapping.LocalProperty local ->
+                            lines(List.of(local.body()), owner, declared == null ? null : declared.block(i));
+                    default -> {
+                    }
+                }
+            }
+        }
+
+        /** The lines of the block that line {@code at} holds, of the class its property is declared to hold; none
+         *  where the model has no such class. */
+        private void block(List<PropertyMapping> lines, @Nullable Declared declared, int at) {
+            Declared block = declared == null ? null : declared.block(at);
+            if (block != null) {
+                lines(lines, block.owner().qualifiedName(), block);
+            }
+        }
+
+        private void splice(PropertyMapping.InlineEmbedded inline, String owner) {
+            if (!splicing.add(inline.setId())) {
+                throw new ModelException(LegendCompileException.Phase.NORMALIZE,
+                        "Cycle materializing Inline embedded set '" + inline.setId()
+                      + "' via '" + inline.propertyName() + "' on '" + owner
+                      + "': the splice chain " + splicing + " returns to it; mapping="
+                      + md.qualifiedName());
+            }
+            if (md.ownSet(inline.setId()) instanceof ClassMapping.Relational set) {
+                lines(set.propertyMappings(), set.className(), md.declared(set, model));
+            }
+            splicing.remove(inline.setId());
+        }
+
+        /** Line {@code at}, of {@code property}, to the set {@code setId}. */
+        private void line(String property, @Nullable String setId, @Nullable Declared declared, int at) {
+            if (declared != null && declared.type(at) instanceof TypeExpression.NameRef holds
+                    && !md.maps(holds.name()) && model.knowledge().hierarchyClass(holds.name()).isPresent()) {
+                unmapped.add(new Line(property, holds.name(), ofASubclass(setId, holds.name(), md, model)));
+            }
+        }
+    }
+
     /** The NEAREST class-hierarchy ancestor with exactly ONE Relational
      * mapping in scope over the child's main table; null otherwise. */
     private static ClassMapping.@com.legend.base.Nullable Relational nearestMappedAncestor(
-            LegacyMappingDefinition.TableReference childMain,
-            String childClass, ModelBuilder model,
-            Map<String, List<ClassMapping.Relational>> byClass) {
+            ClassMapping.Relational child, ModelBuilder model, ResolvedMapping md) {
+        LegacyMappingDefinition.TableReference main = null;
         // ancestors nearest-first (the kernel's breadth-first order)
-        for (String cls : model.knowledge().ancestorsAndSelf(childClass)) {
-            if (cls.equals(childClass)) {
+        for (String cls : model.knowledge().ancestorsAndSelf(child.className())) {
+            List<ClassMapping> sets = cls.equals(child.className()) ? List.of() : md.sets(cls);
+            if (sets.isEmpty()) {
                 continue;
             }
-            List<ClassMapping.Relational> cands = byClass
-                    .getOrDefault(cls, List.of()).stream()
-                    .filter(a -> {
-                        var am = a.mainTable() != null ? a.mainTable()
-                                : MappingNormalizer.inferMainTableQuiet(a);
-                        return am != null && am.equals(childMain);
-                    })
-                    .toList();
-            if (cands.size() == 1) {
-                return cands.get(0);
+            if (main == null) {
+                main = SetFrame.tableOf(child);
+                if (main == null) {
+                    return null;
+                }
             }
-            if (!cands.isEmpty()) {
-                return null;   // ambiguous — stay loud downstream
+            ClassMapping.Relational over = null;
+            for (ClassMapping cm : sets) {
+                if (cm instanceof ClassMapping.Relational set && main.equals(SetFrame.tableOf(set))) {
+                    if (over != null) {
+                        return null;    // ambiguous: stays loud downstream
+                    }
+                    over = set;
+                }
+            }
+            if (over != null) {
+                return over;
             }
         }
         return null;

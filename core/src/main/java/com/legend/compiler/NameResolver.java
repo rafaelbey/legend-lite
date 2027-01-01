@@ -178,16 +178,12 @@ public final class NameResolver {
     }
 
     /** {@link #resolve(ParsedModel, java.util.Map)} with {@code alsoKnown}
-     * FQNs in the universe — the BOOT LAYER's elements, which a graph's own
+     * FQNs in the universe — the BOOT LAYER's elements (and a library's), which a graph's own
      * elements reference by import exactly like each other's (they are not
-     * in the graph's parsed elements: they are prepared once per process). */
-    public static ParsedModel resolveAlongside(ParsedModel parsed, Set<String> alsoKnown,
-            java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
-        return resolveAlongside(parsed, NameUniverse.of(alsoKnown), wallSink);
-    }
-
-    /** {@link #resolveAlongside(ParsedModel, Set, java.util.Map)} with the also-known names already a universe
-     *  (the boot layer's and a library's, indexed once). */
+     * in the graph's parsed elements: they are prepared once per process). The universe says which of its names are
+     * functions ({@link NameUniverse#isFunction}: a name lite invented yields to a function in a bare call's scope,
+     * docs/designs/2026-12-18-lite-names-yield.md); the overload that took a plain set of names is gone (PR #352's
+     * second audit, S1: it could not say, so such a call was refused). */
     public static ParsedModel resolveAlongside(ParsedModel parsed, NameUniverse alsoKnown,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
         com.legend.base.RunScope.planning("resolve a model's names (phase D)");
@@ -304,7 +300,8 @@ public final class NameResolver {
 
     private static final Set<String> PLATFORM_NAMES = platformNames();
 
-    private static final NameUniverse PLATFORM_FQNS = NameUniverse.indexed(PLATFORM_NAMES);
+    private static final NameUniverse PLATFORM_FQNS =
+            NameUniverse.indexed(PLATFORM_NAMES, computePlatformFunctionFqns());
 
     /** A FUNCTION's element name upstream IS its signature id
      * ({@code and_Boolean_1__Boolean_1__Boolean_1_}; legend-pure
@@ -393,13 +390,17 @@ public final class NameResolver {
      *  platform's layer shared). */
     private static NameUniverse knownFqns(List<PackageableElement> elements) {
         Set<String> known = new HashSet<>();
+        // which of the names are functions: a bare call's tiers match an element of any kind, and decide asks
+        Set<String> functions = new HashSet<>();
         for (PackageableElement el : elements) {
             known.add(el.qualifiedName());
             if (el instanceof com.legend.model.Function f) {
                 known.add(com.legend.model.SignatureMangle.mangle(f));
+                functions.add(el.qualifiedName());
             }
         }
-        return NameUniverse.union(NameUniverse.indexed(java.util.Collections.unmodifiableSet(known)), PLATFORM_FQNS);
+        return NameUniverse.union(NameUniverse.indexed(java.util.Collections.unmodifiableSet(known),
+                java.util.Collections.unmodifiableSet(functions)), PLATFORM_FQNS);
     }
 
     private static PackageableElement resolveElement(
@@ -409,10 +410,15 @@ public final class NameResolver {
             // routes them by FQN and never opens them, so there are no names
             // to resolve (Phase M step 3)
             case com.legend.model.OpaqueElementDefinition oe -> oe;
-            // a data element is DATA: its body names stores and tables by
-            // their written paths, read by a test runner at provisioning
-            // time — nothing in it resolves against the model's names
-            case com.legend.model.DataDefinition dd -> dd;
+            // a data element is DATA: its body names stores and tables by their written paths, read by a test
+            // runner at provisioning time; the classes a model store's data names, the element a reference names
+            // and a model store's instances are resolved, for legend-engine's checks of them (ModelIntegrity)
+            case com.legend.model.DataDefinition dd -> {
+                com.legend.protocol.Protocol.PDataBody resolved = com.legend.protocol.ResolvedNames.dataBody(dd.body(),
+                        n -> resolveName(n, scope), v -> nn(resolveVs(v, scope)));
+                yield resolved.equals(dd.body()) ? dd : new com.legend.model.DataDefinition(dd.qualifiedName(),
+                        com.legend.protocol.ResolvedNames.dataElement(dd.element(), resolved));
+            }
             case com.legend.model.PrimitiveExtensionDefinition pe -> {
                 // a base primitive resolves to its m3 path under the prelude (it stays bare without it); an
                 // extension-of-extension base resolves via imports
@@ -434,26 +440,22 @@ public final class NameResolver {
             case RuntimeDefinition rd -> resolveRuntime(rd, scope);
             case ServiceDefinition sd -> resolveService(sd, scope);
             case com.legend.model.ExecutionEnvironmentDefinition ee -> {
-                java.util.List<ServiceDefinition.KeyedExecution> ks =
-                        new java.util.ArrayList<>(ee.executions().size());
-                boolean changed = false;
-                for (ServiceDefinition.KeyedExecution k : ee.executions()) {
-                    String m = k.mapping() == null ? null
-                            : resolveName(k.mapping(), scope);
-                    String r = k.runtime() == null ? null
-                            : resolveName(k.runtime(), scope);
-                    changed |= !Objects.equals(m, k.mapping())
-                            || !Objects.equals(r, k.runtime());
-                    ks.add(new ServiceDefinition.KeyedExecution(
-                            k.keyValue(), m, r));
-                }
-                yield changed ? new com.legend.model
-                        .ExecutionEnvironmentDefinition(ee.qualifiedName(), ks)
-                        : ee;
+                List<ServiceDefinition.KeyedExecution> ks = resolveKeyedExecutions(ee.executions(), scope);
+                yield ks.equals(ee.executions()) ? ee
+                        : new com.legend.model.ExecutionEnvironmentDefinition(ee.qualifiedName(), ks);
             }
             case ConnectionDefinition cd -> resolveConnection(cd, scope);
             case com.legend.model.DataSpaceDefinition ds ->
                     resolveDataSpace(ds, scope);
+            case com.legend.model.IngestDefinition ing -> resolveIngest(ing, scope);
+            case com.legend.model.DeploymentDefinition dp -> resolveDeployment(dp, scope);
+            case com.legend.model.DataProductDefinition dp -> resolveDataProduct(dp, scope);
+            case com.legend.model.DataQualityDefinition dq -> {
+                com.legend.protocol.Protocol.PDataQuality rule = com.legend.protocol.ResolvedNames.dataQuality(dq.rule(),
+                        n -> resolveName(n, scope), v -> nn(resolveVs(v, scope)));
+                yield rule.equals(dq.rule()) ? dq
+                        : new com.legend.model.DataQualityDefinition(dq.qualifiedName(), rule);
+            }
             case com.legend.model.ModelConnectionDefinition mc -> {
                 String cls = resolveName(mc.className(), scope);
                 yield cls.equals(mc.className()) ? mc
@@ -484,26 +486,54 @@ public final class NameResolver {
             case com.legend.model.PersistenceDefinition pe -> {
                 String svc = pe.service() == null ? null
                         : resolveName(pe.service(), scope);
-                yield Objects.equals(svc, pe.service()) ? pe
+                com.legend.protocol.Protocol.PPersistence pp = pe.protocol();
+                // the persister's pointers and model classes name elements as any reference does
+                com.legend.protocol.Protocol.PPersistence resolved = pp == null ? null
+                        : com.legend.protocol.ResolvedNames.persistence(pp, svc, n -> resolveName(n, scope));
+                yield Objects.equals(svc, pe.service()) && Objects.equals(resolved, pp) ? pe
                         : new com.legend.model.PersistenceDefinition(
                                 pe.qualifiedName(), pe.doc(),
                                 pe.triggerSource(), svc, pe.persisterSource(),
                                 pe.serviceOutputTargetsSource(),
-                                pe.notifierSource(), pe.testsSource());
+                                pe.notifierSource(), pe.testsSource(), resolved);
             }
             case com.legend.model.PersistenceContextDefinition pce -> {
                 String p = resolveName(pce.persistence(), scope);
-                yield p.equals(pce.persistence()) ? pce
+                com.legend.protocol.Protocol.PPersistenceContext pc = pce.protocol();
+                com.legend.protocol.Protocol.PPersistenceContext resolved = pc == null ? null
+                        : com.legend.protocol.ResolvedNames.persistenceContext(pc, p, n -> resolveName(n, scope));
+                yield p.equals(pce.persistence()) && Objects.equals(resolved, pc) ? pce
                         : new com.legend.model.PersistenceContextDefinition(
                                 pce.qualifiedName(), p, pce.platformSource(),
                                 pce.serviceParametersSource(),
-                                pce.sinkConnectionSource());
+                                pce.sinkConnectionSource(), resolved);
             }
             // activator fields carry function-pointer signatures and raw
             // ownership blocks — nothing safely resolvable by name
             case com.legend.model.FunctionActivatorDefinition fa -> fa;
             // generic keyed elements carry field values as written
+            // a Binding's model unit names classes and packages: resolved, for a binding transformer's rule
+            case com.legend.model.GenericSectionElementDefinition ge when "Binding".equals(ge.kind())
+                    && ge.fields().containsKey(com.legend.model.ModelFromProtocol.BINDING_INCLUDES) -> {
+                java.util.Map<String, String> fields = new java.util.LinkedHashMap<>(ge.fields());
+                for (String key : List.of(com.legend.model.ModelFromProtocol.BINDING_INCLUDES,
+                        com.legend.model.ModelFromProtocol.BINDING_EXCLUDES)) {
+                    String joined = fields.get(key);
+                    if (joined != null && !joined.isEmpty()) {
+                        List<String> resolved = new ArrayList<>();
+                        for (String path : joined.split(",")) {
+                            resolved.add(resolveName(path, scope));
+                        }
+                        fields.put(key, String.join(",", resolved));
+                    }
+                }
+                yield fields.equals(ge.fields()) ? ge : new com.legend.model.GenericSectionElementDefinition(
+                        ge.section(), ge.kind(), ge.qualifiedName(), java.util.Collections.unmodifiableMap(fields),
+                        ge.bodySource());
+            }
             case com.legend.model.GenericSectionElementDefinition ge -> ge;
+            // a relational mapper's pointers name databases, resolved as any store's name is
+            case com.legend.model.RelationalMapperDefinition rm -> rm.withDatabases(n -> resolveName(n, scope));
             // The canonical (binding-table) MappingDefinition is produced
             // directly by Door 1 (clean-sheet text), so it reaches the resolver
             // and its binding FQNs must be resolved like any other element's.
@@ -547,19 +577,14 @@ public final class NameResolver {
      * candidate universe READY — the model context's memoized union of its
      * element names and the platform's ({@code ModelContext.resolutionUniverse}),
      * or the normalizer's, built once per model — so a query pays no
-     * per-query set build (leg 6e). {@code universe} must be immutable. An
-     * unresolved bare name passes through and fails loudly in Phase G.
+     * per-query set build (leg 6e). {@code universe} must be immutable, and says which of its names are functions
+     * ({@code NameUniverse.of(ctx.resolutionUniverse(), ctx::isFunction)}: a name lite invented yields to a function
+     * in a bare call's scope; the overload over a plain set of names, which could not say, is gone: PR #352's second
+     * audit, S1). An unresolved bare name passes through and fails loudly in Phase G.
      * (The overload that took the model's FQNs and built platform ∪ model per
      * call was 13-15% of the DuckDB corpus lane, called per statement from the
      * normalizer — deleted 2026-09-26, step 3 homework.)
      */
-    public static ValueSpecification resolveQueryIn(ValueSpecification query,
-            ImportScope imports, Set<String> universe) {
-        return resolveQueryIn(query, imports, NameUniverse.of(universe));
-    }
-
-    /** {@link #resolveQueryIn(ValueSpecification, ImportScope, Set)} over a universe already indexed (the
-     *  normalizer's: the model's names and the platform's, once per model). */
     public static ValueSpecification resolveQueryIn(ValueSpecification query,
             ImportScope imports, NameUniverse universe) {
         com.legend.base.RunScope.planning("resolve a model's names (phase D)");
@@ -594,16 +619,23 @@ public final class NameResolver {
      *  Typer unions their overloads (real pure's function matching collects across imports; signature picks). The
      *  platform prelude JOINS the union rather than being shadowed: real pure has no user/platform tiering for
      *  function matching — legend-pure's platform schema(db, name) coexists with core_relational's relation::
-     *  schema(rel) and the call's shape picks (the global corpus compile made both visible at once). THE RECORD
+     *  schema(rel) and the call's shape picks (the global corpus compile made both visible at once). One exception:
+     *  a name upstream has no function of ({@link Pure#unknownUpstream}) does not join a FUNCTION the scope's tiers
+     *  found; beside a class, an enumeration, a store or a profile of that name, which is no function, it joins as
+     *  ever (docs/designs/2026-12-18-lite-names-yield.md). {@code known} is the
+     *  scope's universe, which says which of {@code matches} are functions. THE RECORD
      *  (L7 "resolve once", step 2; the ledger's PARK-5): for a bare call the tiers left bare, the platform's names
      *  at the call's arity are recorded, once ({@code ResolvedNames.referents} computed exactly this list at every
      *  read before); an ambiguous call's record already holds the platform's names through the merge; a bare name
      *  the tiers qualified to ONE function keeps that name. */
-    private static CallNames decide(String name, List<String> matches, boolean prelude, int arity) {
+    private static CallNames decide(String name, List<String> matches, boolean prelude, int arity,
+            NameUniverse known) {
         boolean captured = !(matches.size() == 1 && matches.get(0).equals(name));
         boolean bare = !name.contains("::");
         if (captured && prelude && bare) {
             List<String> merged = null;
+            // whether the scope's own tiers found a FUNCTION of the name: asked once, and only for a name upstream lacks
+            Boolean scopesFunction = null;
             for (var tier : BareNames.catalogTiered(name)) {
                 if (tier.getValue().isEmpty()) {
                     continue;
@@ -611,6 +643,25 @@ public final class NameResolver {
                 // every native at a tier's FQN is named by it (the catalog files each native under its own name):
                 // the tier adds that one name
                 String nfq = tier.getKey().fqn();
+                // a name upstream has no function of (lite's own, the lakehouse's) never joins a function the caller's
+                // scope already sees: upstream the call is the scope's own, and it is here too. The platform's is
+                // called by its full name from such a scope (docs/designs/2026-12-18-lite-names-yield.md). A match
+                // that is no function (a class of the name) takes no call, so the platform's joins beside it
+                if (Pure.unknownUpstream(nfq)) {
+                    if (scopesFunction == null) {
+                        scopesFunction = false;
+                        for (String m : matches) {
+                            // such a name among the matches (its package imported) is the call's, not a rival
+                            if (!Pure.unknownUpstream(m) && known.isFunction(m)) {
+                                scopesFunction = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (scopesFunction) {
+                        continue;
+                    }
+                }
                 // the probe records what the tier ADDS: an FQN the resolver's own tiers (imports, own package,
                 // core group) already put on the node is theirs, not this one's
                 if (!matches.contains(nfq) && com.legend.builtin.DecisionProbe.INSTALLED != null) {
@@ -635,27 +686,52 @@ public final class NameResolver {
         return new CallNames(fn, candidates, !nothingFound || !platform.isEmpty());
     }
 
+    /** A WRITTEN call's names: what the call arm decides for a call spelled {@code name} with {@code arity}
+     *  arguments in a section whose imports are {@code imports}, over {@code universe}. The normalizer writes a
+     *  function a mapping's own text names with them ({@code normalizer.SynthesizedNames}), as it writes a platform
+     *  call with {@link #builtCallNames}, so nothing it writes is resolved after it is written. */
+    public static CallNames writtenCallNames(String name, int arity, ImportScope imports, NameUniverse universe) {
+        Scope scope = Scope.preludeOf(imports, universe);
+        CallNames named = decide(name, resolveCallCandidates(name, scope), scope.prelude(), arity, scope.knownFqns());
+        refuseCompilersOwn(named.function(), named.referents());
+        return named;
+    }
+
+    /** A BUILT type's name ({@code com.legend.compiler.spec.Calls#type}): a primitive's bare name is reserved in
+     *  every scope, so a builder may hold one, and it becomes the full name the resolver leaves of it under the
+     *  prelude; any other name a builder holds is one the resolver already left, and stays. */
+    public static String builtTypeName(String name) {
+        return PRIMITIVE_TYPES.containsKey(name) ? resolveName(name, QUERY_SCOPE) : name;
+    }
+
     /** A BUILT call's names (L7 "resolve once", step 3; {@code com.legend.compiler.spec.Calls}): what the resolver
      *  decides for the bare {@code name} at {@code arity} under the prelude alone (no imports, no own package: the
      *  sectionless-query scope), so a call the typer, a desugar or the normalizer builds is the same call the parser
      *  and the resolver would have made of the same spelling. One table per process, filled on demand: its inputs
      *  are the platform's static tables. */
     public static CallNames builtCallNames(String name, int arity) {
-        String key = name + '/' + arity;
-        CallNames hit = BUILT.get(key);
-        if (hit != null) {
-            return hit;
+        CallNames[] byArity = BUILT.get(name);
+        if (byArity != null && arity < byArity.length && byArity[arity] != null) {
+            return byArity[arity];
         }
-        CallNames made = decide(name, resolveCallCandidates(name, QUERY_SCOPE), true, arity);
+        CallNames made = decide(name, resolveCallCandidates(name, QUERY_SCOPE), true, arity,
+                QUERY_SCOPE.knownFqns());
         if (made.found()) {
             // a trivial answer (a full name, or a bare name nothing declares) is not kept: the table holds only
             // what the platform's tables say, and a long-lived process cannot grow it with spellings
-            BUILT.putIfAbsent(key, made);
+            BUILT.compute(name, (spelling, kept) -> {
+                CallNames[] next = java.util.Arrays.copyOf(kept == null ? new CallNames[0] : kept,
+                        Math.max(arity + 1, kept == null ? 0 : kept.length));
+                next[arity] = made;
+                return next;
+            });
         }
         return made;
     }
 
-    private static final java.util.concurrent.ConcurrentHashMap<String, CallNames> BUILT =
+    /** {@link #builtCallNames}'s answers by spelling, then by arity: a lookup makes no key. An array is replaced,
+     *  never written in place, so a reader sees one whole. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, CallNames[]> BUILT =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Scope querycope() {
@@ -738,6 +814,13 @@ public final class NameResolver {
     }
 
     /** Core lookup. Private; callers go through {@link #resolveType} etc. */
+    /** A mapping line's Binding ({@code firm: Binding b : COL}), resolved as legend-engine resolves the element (its
+     *  imports), or null where the line reads through none. */
+    private static @com.legend.base.Nullable String resolveBinding(@com.legend.base.Nullable String binding,
+            Scope scope) {
+        return binding == null ? null : resolveName(binding, scope);
+    }
+
     private static String resolveName(String name, Scope scope) {
         List<String> matches = resolveNameMulti(name, scope, "type");
         if (matches.size() > 1) {
@@ -756,11 +839,18 @@ public final class NameResolver {
      * overload candidates and the Typer picks by signature (real pure's
      * function matching collects across imports).
      */
-    /** The M3 primitive type names (meta::pure::metamodel::type::*, the
-     * platform's {@code Type.Primitive} roster). */
-    private static final Set<String> PRIMITIVE_TYPE_NAMES = Set.of(
+    /** The M3 primitive types, reserved bare names, each to what it names under the prelude. */
+    private static final Map<String, List<String>> PRIMITIVE_TYPES = primitiveTypes(
             "Number", "Integer", "Float", "Decimal", "String", "Boolean",
             "Byte", "Date", "StrictDate", "DateTime", "LatestDate", "StrictTime");
+
+    private static Map<String, List<String>> primitiveTypes(String... names) {
+        Map<String, List<String>> types = new java.util.LinkedHashMap<>();
+        for (String name : names) {
+            types.put(name, List.of("meta::pure::metamodel::type::" + name));
+        }
+        return java.util.Collections.unmodifiableMap(types);
+    }
 
     private static List<String> resolveNameMulti(String name, Scope scope, String position) {
         if (name == null || name.isEmpty()) return java.util.Collections.singletonList(name);
@@ -775,12 +865,12 @@ public final class NameResolver {
         // reachable ONLY by its qualified name — never through a wildcard
         // import or the prelude fallback. The engine's own sources spell
         // those classes qualified for exactly this reason.
-        if (PRIMITIVE_TYPE_NAMES.contains(name)) {
+        List<String> primitive = PRIMITIVE_TYPES.get(name);
+        if (primitive != null) {
             // the prelude tier spells the m3 FQN (as it always did for the
             // primitive metaclasses); without it the bare name passes
             // through for the primitive fallback, unchanged
-            return scope.prelude()
-                    ? List.of("meta::pure::metamodel::type::" + name) : List.of(name);
+            return scope.prelude() ? primitive : List.of(name);
         }
         // PRECEDENCE (real pure; NAME_RESOLUTION_BUG.md remediation):
         // 1. the file's wildcards + the element's OWN package (implicit
@@ -981,21 +1071,26 @@ public final class NameResolver {
         List<FunctionDefinition.ParameterDefinition> params =
                 resolveFunctionParams(fd.parameters(), scope);
         TypeExpression returnType = resolveType(fd.returnType(), scope);
-        List<ValueSpecification> body = resolveVsList(fd.body(), scope);
+        List<ValueSpecification> written = fd.statements();
+        List<ValueSpecification> body = resolveVsList(written, scope);
         List<StereotypeApplication> stereotypes = resolveStereotypes(fd.stereotypes(), scope);
         List<TaggedValue> taggedValues = resolveTaggedValues(fd.taggedValues(), scope);
         // its constraints read its parameters (and a post-condition $return): resolved as a class's are
         List<ConstraintDefinition> pre = resolveList(fd.preConstraints(), NameResolver::resolveConstraint, scope);
         List<ConstraintDefinition> post = resolveList(fd.postConstraints(), NameResolver::resolveConstraint, scope);
-        if (params == fd.parameters() && returnType == fd.returnType() && body == fd.body()
+        // its tests' parameter values name enumerations, classes and functions as any value does
+        List<com.legend.protocol.Protocol.PTestSuite> suites = fd.testSuites().isEmpty() ? fd.testSuites()
+                : com.legend.protocol.ResolvedNames.functionTestSuites(fd.testSuites(), v -> nn(resolveVs(v, scope)));
+        if (params == fd.parameters() && returnType == fd.returnType() && body == written
                 && stereotypes == fd.stereotypes() && taggedValues == fd.taggedValues()
-                && pre == fd.preConstraints() && post == fd.postConstraints()) {
+                && pre == fd.preConstraints() && post == fd.postConstraints() && suites.equals(fd.testSuites())) {
             return fd;
         }
         return new FunctionDefinition(fd.qualifiedName(), fd.typeParameters(),
                 fd.multiplicityParameters(), params, nn(returnType),
                 fd.returnMultiplicity(),
-                body, stereotypes, taggedValues, fd.synthesizedFrom(), pre, post);
+                com.legend.model.FunctionBody.of(body), stereotypes, taggedValues, fd.synthesizedFrom(), pre, post,
+                suites);
     }
 
     private static NativeFunctionDefinition resolveNativeFunction(
@@ -1036,13 +1131,28 @@ public final class NameResolver {
                 md.associationMappings(), scope);
         List<EnumerationMapping> enumMappings = resolveEnumerationMappings(
                 md.enumerationMappings(), scope);
+        // the heads of the sets as written: each one's class resolves as a kept set's does
+        List<LegacyMappingDefinition.WrittenSet> written = resolveList(md.writtenSets(), (w, sc) -> {
+            String className = resolveName(w.className(), sc);
+            return className.equals(w.className()) ? w
+                    : new LegacyMappingDefinition.WrittenSet(className, w.setId(), w.root());
+        }, scope);
+        // its tests' queries and object input data name classes and functions as any query does
+        LegacyMappingDefinition.MappingTests tests = md.tests().suites().isEmpty() && md.tests().legacy().isEmpty()
+                ? md.tests()
+                : new LegacyMappingDefinition.MappingTests(
+                        com.legend.protocol.ResolvedNames.mappingTestSuites(md.tests().suites(),
+                                v -> nn(resolveVs(v, scope))),
+                        com.legend.protocol.ResolvedNames.legacyMappingTests(md.tests().legacy(),
+                                n -> resolveName(n, scope), v -> nn(resolveVs(v, scope))));
         if (includes == md.includes() && classMappings == md.classMappings()
                 && assocMappings == md.associationMappings()
-                && enumMappings == md.enumerationMappings()) {
+                && enumMappings == md.enumerationMappings() && written == md.writtenSets()
+                && tests.equals(md.tests())) {
             return md;
         }
         return new LegacyMappingDefinition(md.qualifiedName(), includes, classMappings,
-                assocMappings, enumMappings);
+                assocMappings, enumMappings, written, tests);
     }
 
     /**
@@ -1159,10 +1269,16 @@ public final class NameResolver {
 
     private static MappingInclude resolveMappingInclude(
             MappingInclude inc, Scope scope) {
+        if (inc.namesDataSpace()) {
+            // legend-engine reads an included data space by its full path as written, no import resolving it
+            // (DataSpaceIncludedMappingHandler: getPackageableElement(getFullName()); run 2026-12-20, an imported
+            // short name is "Can't find the packageable element")
+            return inc;
+        }
         String resolved = resolveName(inc.mappingPath(), scope);
         List<StoreSubstitution> subs = resolveStoreSubstitutions(inc.substitutions(), scope);
         return (resolved.equals(inc.mappingPath()) && subs == inc.substitutions()) ? inc
-                : new MappingInclude(resolved, subs);
+                : new MappingInclude(resolved, subs, inc.namesDataSpace());
     }
 
     private static List<MappingInclude> resolveMappingIncludes(
@@ -1231,14 +1347,13 @@ public final class NameResolver {
                 }
                 yield new ClassMapping.Relational(className, r.setId(), r.extendsSetId(),
                         r.root(), mainTable, filter, r.distinct(),
-                        groupBy, primaryKey, props, r.sourceUrl(),
-                        r.propertyTargetSets(), agg);
+                        groupBy, primaryKey, props, r.propertyTargetSets(), agg);
             }
             case ClassMapping.Union u -> {
                 String className = resolveName(u.className(), scope);
                 yield className.equals(u.className()) ? u
                         : new ClassMapping.Union(className, u.setId(),
-                                u.extendsSetId(), u.root(), u.memberSetIds());
+                                u.extendsSetId(), u.root(), u.memberSetIds(), u.merge());
             }
             case ClassMapping.Inheritance ih -> {
                 String className = resolveName(ih.className(), scope);
@@ -1248,22 +1363,24 @@ public final class NameResolver {
             }
             case ClassMapping.RelationFunction rf -> {
                 String className = resolveName(rf.className(), scope);
+                // a column's row expression ($src.NAME->split(',')) names functions like any mapping expression
+                List<ClassMapping.RelationFunction.Col> columns = resolveRelationCols(rf.columns(), scope);
                 if (rf.funcRef() == null) {
                     // ~src inline expression: the SOURCE resolves like any
                     // mapping expression; there is no name to resolve
                     ValueSpecification src = resolveVs(rf.inlineSource(), scope);
                     yield className.equals(rf.className())
-                            && src == rf.inlineSource()
+                            && src == rf.inlineSource() && columns == rf.columns()
                             ? rf
                             : new ClassMapping.RelationFunction(className,
                                     rf.setId(), rf.extendsSetId(), rf.root(),
-                                    null, src, rf.columns(), rf.primaryKey());
+                                    null, src, columns, rf.primaryKey());
                 }
                 String funcRef = resolveName(rf.funcRef(), scope);
-                yield className.equals(rf.className()) && funcRef.equals(rf.funcRef())
+                yield className.equals(rf.className()) && funcRef.equals(rf.funcRef()) && columns == rf.columns()
                         ? rf
                         : new ClassMapping.RelationFunction(className, rf.setId(),
-                                rf.extendsSetId(), rf.root(), funcRef, null, rf.columns(), rf.primaryKey());
+                                rf.extendsSetId(), rf.root(), funcRef, null, columns, rf.primaryKey());
             }
             case ClassMapping.Pure p -> {
                 String className = resolveName(p.className(), scope);
@@ -1272,17 +1389,26 @@ public final class NameResolver {
                 ValueSpecification filter = resolveVs(p.filter(), scope);
                 List<ClassMapping.Pure.PropertyBinding> bindings = resolvePropertyBindings(
                         p.propertyBindings(), scope);
+                List<ClassMapping.Pure.PureAggregateView> views = p.aggregateViews().isEmpty()
+                        ? p.aggregateViews() : p.aggregateViews().stream().map(v ->
+                                new ClassMapping.Pure.PureAggregateView(v.index(), v.canAggregate(),
+                                        resolveVsList(v.groupByFunctions(), scope),
+                                        v.aggregateValues().stream().map(av -> new ClassMapping.AggregateValue(
+                                                nn(resolveVs(av.mapFn(), scope)),
+                                                nn(resolveVs(av.aggregateFn(), scope)))).toList(),
+                                        (ClassMapping.Pure) resolveClassMapping(v.set(), scope))).toList();
                 if (className.equals(p.className())
                         && Objects.equals(sourceClass, p.sourceClass())
                         && filter == p.filter()
-                        && bindings == p.propertyBindings()) {
+                        && bindings == p.propertyBindings()
+                        && views == p.aggregateViews()) {
                     yield p;
                 }
                 // ~src is optional (M3 srcClass: Type[0..1]; the engine's
                 // ClassMappingFirstPassBuilder keeps null): passed through as
                 // it is, never required (rebuild W0.6 push 7)
                 yield new ClassMapping.Pure(className, p.setId(), p.extendsSetId(),
-                        p.root(), sourceClass, filter, bindings);
+                        p.root(), sourceClass, filter, bindings, views);
             }
         };
     }
@@ -1290,7 +1416,14 @@ public final class NameResolver {
     private static ClassMapping.Pure.PropertyBinding resolvePropertyBinding(
             ClassMapping.Pure.PropertyBinding b, Scope scope) {
         ValueSpecification expr = resolveVs(b.expression(), scope);
-        return expr == b.expression() ? b : b.withExpression(nn(expr));
+        ClassMapping.Pure.LocalType local = b.localType();
+        String localType = local == null ? null : resolveName(local.type(), scope);
+        if (expr == b.expression() && (local == null || local.type().equals(localType))) {
+            return b;
+        }
+        return new ClassMapping.Pure.PropertyBinding(b.propertyName(), nn(expr), b.sourceSetId(), b.targetSetId(),
+                b.explode(), b.local(), b.enumMappingId(),
+                local == null ? null : new ClassMapping.Pure.LocalType(nn(localType), local.multiplicity()));
     }
 
     private static List<ClassMapping.Pure.PropertyBinding> resolvePropertyBindings(
@@ -1366,8 +1499,9 @@ public final class NameResolver {
         return switch (pm) {
             case PropertyMapping.Column c -> {
                 String db = resolveName(c.database(), scope);
-                yield db.equals(c.database()) ? c
-                        : new PropertyMapping.Column(c.propertyName(), db, c.table(), c.column());
+                String binding = resolveBinding(c.binding(), scope);
+                yield db.equals(c.database()) && Objects.equals(binding, c.binding()) ? c
+                        : new PropertyMapping.Column(c.propertyName(), db, c.table(), c.column(), binding);
             }
             case PropertyMapping.EnumeratedExpression ee -> ee;
             case PropertyMapping.EnumeratedColumn ec -> {
@@ -1387,15 +1521,17 @@ public final class NameResolver {
                 String db = resolveName(jtc.database(), scope);
                 List<JoinChainElement> joins = resolveJoinChain(jtc.joins(), scope);
                 RelationalOperation term = resolveRelOp(jtc.terminalColumn(), scope);
+                String binding = resolveBinding(jtc.binding(), scope);
                 yield (db.equals(jtc.database()) && joins == jtc.joins()
-                        && term == jtc.terminalColumn()) ? jtc
+                        && term == jtc.terminalColumn() && Objects.equals(binding, jtc.binding())) ? jtc
                         : new PropertyMapping.JoinTerminalColumn(jtc.propertyName(),
-                                db, joins, nn(term), jtc.enumMappingId(), jtc.enumMapped());
+                                db, joins, nn(term), jtc.enumMappingId(), jtc.enumMapped(), binding);
             }
             case PropertyMapping.Expression e -> {
                 RelationalOperation expr = resolveRelOp(e.expression(), scope);
-                yield expr == e.expression() ? e
-                        : new PropertyMapping.Expression(e.propertyName(), nn(expr));
+                String binding = resolveBinding(e.binding(), scope);
+                yield expr == e.expression() && Objects.equals(binding, e.binding()) ? e
+                        : new PropertyMapping.Expression(e.propertyName(), nn(expr), binding);
             }
             case PropertyMapping.Embedded e -> {
                 List<PropertyMapping> subs = resolvePropertyMappingList(
@@ -1444,12 +1580,19 @@ public final class NameResolver {
         List<JoinDefinition> joins = resolveJoins(db.joins(), scope);
         List<FilterDefinition> filters = resolveFilters(db.filters(), scope);
         List<FilterDefinition> multiGrain = resolveFilters(db.multiGrainFilters(), scope);
+        List<DatabaseDefinition.StoreAnnotation> annotations = resolveList(db.annotations(), (a, sc) -> {
+            List<StereotypeApplication> st = resolveStereotypes(a.stereotypes(), sc);
+            List<TaggedValue> tv = resolveTaggedValues(a.taggedValues(), sc);
+            return st == a.stereotypes() && tv == a.taggedValues() ? a
+                    : new DatabaseDefinition.StoreAnnotation(a.site(), a.name(), st, tv);
+        }, scope);
         if (includes == db.includes() && schemas == db.schemas() && views == db.views()
-                && joins == db.joins() && filters == db.filters() && multiGrain == db.multiGrainFilters()) {
+                && joins == db.joins() && filters == db.filters() && multiGrain == db.multiGrainFilters()
+                && annotations == db.annotations()) {
             return db;
         }
         return new DatabaseDefinition(db.qualifiedName(), includes, schemas,
-                tables, views, db.tabularFunctions(), joins, filters, multiGrain);
+                tables, views, db.tabularFunctions(), joins, filters, multiGrain, annotations);
     }
 
     private static SchemaDefinition resolveSchema(SchemaDefinition s, Scope scope,
@@ -1466,9 +1609,10 @@ public final class NameResolver {
         FilterMapping filter = resolveFilterMapping(v.filter(), scope);
         List<RelationalOperation> groupBy = resolveRelOpList(v.groupByColumns(), scope);
         List<ViewColumnMapping> cols = resolveViewColumns(v.columnMappings(), scope);
+        List<ViewColumnMapping> repeated = resolveViewColumns(v.repeated(), scope);
         return (filter == v.filter() && groupBy == v.groupByColumns()
-                && cols == v.columnMappings()) ? v
-                : new ViewDefinition(v.name(), filter, groupBy, v.distinct(), cols);
+                && cols == v.columnMappings() && repeated == v.repeated()) ? v
+                : new ViewDefinition(v.name(), filter, groupBy, v.distinct(), cols, repeated);
     }
 
     private static ViewColumnMapping resolveViewColumn(ViewColumnMapping c, Scope scope) {
@@ -1511,8 +1655,6 @@ public final class NameResolver {
     private static RuntimeDefinition resolveRuntime(
             RuntimeDefinition rd, Scope scope) {
         List<String> mappings = resolveFqnList(rd.mappings(), scope);
-        // jsonConnections (List<JsonModelConnection>) carry only literal
-        // JSON payloads; no element FQN inside the public record shape.
         Map<String, List<String>> bindings = new java.util.LinkedHashMap<>();
         boolean bindingsChanged = false;
         for (Map.Entry<String, List<String>> e
@@ -1530,13 +1672,17 @@ public final class NameResolver {
             inlineChanged |= r != el;
             inline.add(r);
         }
-        if (mappings == rd.mappings() && !bindingsChanged && !inlineChanged) {
+        // a Json model connection written in place names its class as any element does
+        List<com.legend.model.JsonModelConnection> json = rd.jsonConnections().stream()
+                .map(j -> new com.legend.model.JsonModelConnection(resolveName(j.className(), scope), j.url()))
+                .toList();
+        if (mappings == rd.mappings() && !bindingsChanged && !inlineChanged && json.equals(rd.jsonConnections())) {
             return rd;
         }
         Map<String, String> ids = new java.util.LinkedHashMap<>();
         rd.connectionIds().forEach((id, store) -> ids.put(id, resolveName(store, scope)));
         return new RuntimeDefinition(rd.qualifiedName(), mappings, bindings,
-                rd.jsonConnections(), inline, ids);
+                json, inline, ids);
     }
 
     private static ServiceDefinition resolveService(
@@ -1547,33 +1693,112 @@ public final class NameResolver {
         String runtimeRef = sd.runtimeRef() == null
                 ? null : resolveName(sd.runtimeRef(), scope);
         ServiceDefinition.MultiExecution multi = sd.multiExecution();
-        if (multi != null) {
-            java.util.List<ServiceDefinition.KeyedExecution> ks =
-                    new java.util.ArrayList<>(multi.executions().size());
-            boolean changed = false;
-            for (ServiceDefinition.KeyedExecution k : multi.executions()) {
-                String m = k.mapping() == null ? null
-                        : resolveName(k.mapping(), scope);
-                String r = k.runtime() == null ? null
-                        : resolveName(k.runtime(), scope);
-                changed |= !Objects.equals(m, k.mapping())
-                        || !Objects.equals(r, k.runtime());
-                ks.add(new ServiceDefinition.KeyedExecution(k.keyValue(), m, r));
-            }
-            if (changed) {
-                multi = new ServiceDefinition.MultiExecution(multi.key(), ks);
-            }
+        if (multi != null && multi.executions() != null) {
+            multi = new ServiceDefinition.MultiExecution(multi.key(),
+                    resolveKeyedExecutions(multi.executions(), scope));
         }
-        if (body == sd.functionBody()
-                && Objects.equals(mappingRef, sd.mappingRef())
-                && Objects.equals(runtimeRef, sd.runtimeRef())
-                && multi == sd.multiExecution()) {
-            return sd;
-        }
-        return new ServiceDefinition(sd.qualifiedName(), sd.pattern(), nn(body),
+        ServiceDefinition.Checked c = sd.checked();
+        ServiceDefinition.Checked checked = new ServiceDefinition.Checked(resolveStereotypes(c.stereotypes(), scope),
+                resolveTaggedValues(c.taggedValues(), scope), c.ownership(),
+                c.embeddedRuntime() == null ? null : resolveRuntime(c.embeddedRuntime(), scope),
+                com.legend.protocol.ResolvedNames.postValidations(c.postValidations(), v -> nn(resolveVs(v, scope))));
+        // a test's parameter values and a legacy test's asserts name types, enumerations and functions too: resolved
+        // so the type-checker's check of them reads full paths
+        List<com.legend.protocol.Protocol.PServiceTestSuite> suites =
+                com.legend.protocol.ResolvedNames.serviceTestSuites(sd.testSuites(), v -> nn(resolveVs(v, scope)));
+        com.legend.protocol.Protocol.PLegacyServiceTest test =
+                com.legend.protocol.ResolvedNames.legacyServiceTest(sd.test(), v -> nn(resolveVs(v, scope)));
+        ServiceDefinition resolved = new ServiceDefinition(sd.qualifiedName(), sd.pattern(), nn(body),
                 sd.documentation(), mappingRef, runtimeRef,
-                sd.testSuites(), sd.owners(), sd.autoActivateUpdates(),
-                multi, sd.test());
+                suites, sd.owners(), sd.autoActivateUpdates(),
+                multi, test, checked);
+        // the same element where nothing it names moved (its identity is what the index keys on)
+        return resolved.equals(sd) ? sd : resolved;
+    }
+
+    /** Keyed executions (a multi execution's, an execution environment's): each mapping, runtime, runtime written in
+     *  place and runtime components resolved. */
+    private static List<ServiceDefinition.KeyedExecution> resolveKeyedExecutions(
+            List<ServiceDefinition.KeyedExecution> executions, Scope scope) {
+        List<ServiceDefinition.KeyedExecution> ks = new java.util.ArrayList<>(executions.size());
+        for (ServiceDefinition.KeyedExecution k : executions) {
+            ServiceDefinition.RuntimeComponents c = k.components();
+            ks.add(new ServiceDefinition.KeyedExecution(k.masterKey(), k.keyValue(),
+                    k.mapping() == null ? null : resolveName(k.mapping(), scope),
+                    k.runtime() == null ? null : resolveName(k.runtime(), scope),
+                    k.embeddedRuntime() == null ? null : resolveRuntime(k.embeddedRuntime(), scope),
+                    c == null ? null : new ServiceDefinition.RuntimeComponents(resolveName(c.binding(), scope),
+                            resolveName(c.clazz(), scope), resolveName(c.runtime(), scope))));
+        }
+        return ks;
+    }
+
+    /** An ingest's names are its annotations' profiles, its batch attributes' class and those in its barrier and its
+     *  datasets' functions (the store a read names); its written columns' types are primitives. */
+    private static com.legend.model.IngestDefinition resolveIngest(com.legend.model.IngestDefinition ing,
+            Scope scope) {
+        com.legend.protocol.Protocol.PIngest g = ing.ingest();
+        List<com.legend.protocol.Protocol.PIngestDataset> datasets = new java.util.ArrayList<>(g.datasets().size());
+        String attributes = g.batchAttributesType() == null ? null : resolveName(g.batchAttributesType(), scope);
+        LambdaFunction barrier = g.barrier() == null ? null : resolveLambda(g.barrier(), scope);
+        List<com.legend.protocol.Protocol.PStereotype> stereotypes = resolveList(g.stereotypes(), (st, its) ->
+                st.withProfile(resolveProfile(st.profile(), its)), scope);
+        List<com.legend.protocol.Protocol.PTaggedValue> taggedValues = resolveList(g.taggedValues(), (tv, its) ->
+                tv.withProfile(resolveProfile(tv.tag().profile(), its)), scope);
+        boolean changed = !java.util.Objects.equals(attributes, g.batchAttributesType()) || barrier != g.barrier()
+                || stereotypes != g.stereotypes() || taggedValues != g.taggedValues();
+        for (com.legend.protocol.Protocol.PIngestDataset d : g.datasets()) {
+            if (d.source() instanceof com.legend.protocol.Protocol.PIngestFunction f) {
+                LambdaFunction r = resolveLambda(f.function(), scope);
+                if (r != f.function()) {
+                    changed = true;
+                    d = d.withFunction(r);
+                }
+            }
+            datasets.add(d);
+        }
+        return !changed ? ing : new com.legend.model.IngestDefinition(ing.qualifiedName(), g.withNames(stereotypes,
+                taggedValues, barrier, attributes, datasets));
+    }
+
+    /** A data product names a mapping in each model group, and stores and classes in its access points' functions. */
+    private static com.legend.model.DataProductDefinition resolveDataProduct(com.legend.model.DataProductDefinition dp,
+            Scope scope) {
+        com.legend.protocol.Protocol.PDataProduct p = dp.dataProduct();
+        List<com.legend.protocol.Protocol.PAccessPointGroup> groups = new java.util.ArrayList<>();
+        boolean changed = false;
+        for (com.legend.protocol.Protocol.PAccessPointGroup g : p.accessPointGroups()) {
+            List<com.legend.protocol.Protocol.PLakehouseAccessPoint> points = new java.util.ArrayList<>();
+            for (com.legend.protocol.Protocol.PLakehouseAccessPoint ap : g.accessPoints()) {
+                LambdaFunction r = resolveLambda(ap.func(), scope);
+                changed |= r != ap.func();
+                points.add(r == ap.func() ? ap : ap.withFunc(r));
+            }
+            String mapping = g.mapping() == null ? null : resolveName(g.mapping(), scope);
+            changed |= !java.util.Objects.equals(mapping, g.mapping());
+            groups.add(g.withNames(mapping, points));
+        }
+        return !changed ? dp : new com.legend.model.DataProductDefinition(dp.qualifiedName(), p.withGroups(groups));
+    }
+
+    /** A deployment names ingests, connections and stores: each to its full path. */
+    private static com.legend.model.DeploymentDefinition resolveDeployment(com.legend.model.DeploymentDefinition dp,
+            Scope scope) {
+        com.legend.protocol.Protocol.PDeployment d = dp.deployment();
+        List<String> deploys = d.deploys().stream().map(n -> resolveName(n, scope)).toList();
+        List<com.legend.protocol.Protocol.PDeploymentSource> sources = d.sources().stream()
+                .map(s -> s.withNames(resolveName(s.connection(), scope),
+                        s.stores().stream().map(n -> resolveName(n, scope)).toList()))
+                .toList();
+        com.legend.protocol.Protocol.PDeployment r = d.withNames(deploys, sources, resolveTarget(d.live(), scope),
+                resolveTarget(d.history(), scope));
+        return r.equals(d) ? dp : new com.legend.model.DeploymentDefinition(dp.qualifiedName(), r);
+    }
+
+    private static com.legend.protocol.Protocol.@com.legend.base.Nullable PDeploymentTarget resolveTarget(
+            com.legend.protocol.Protocol.@com.legend.base.Nullable PDeploymentTarget t, Scope scope) {
+        return t == null ? null : t.withNames(resolveName(t.connection(), scope), t.catalog() == null ? null
+                : resolveName(t.catalog().connection(), scope));
     }
 
     private static com.legend.model.DataSpaceDefinition resolveDataSpace(
@@ -1588,11 +1813,14 @@ public final class NameResolver {
             String m = ctx.mapping() == null ? null : resolveName(ctx.mapping(), scope);
             String r = ctx.defaultRuntime() == null ? null
                     : resolveName(ctx.defaultRuntime(), scope);
+            var mp = ctx.mappingProvider() == null ? null : new com.legend.model.DataSpaceDefinition
+                    .MappingProvider(resolveName(ctx.mappingProvider().element(), scope), ctx.mappingProvider().keys());
             changed |= !java.util.Objects.equals(m, ctx.mapping())
-                    || !java.util.Objects.equals(r, ctx.defaultRuntime());
+                    || !java.util.Objects.equals(r, ctx.defaultRuntime())
+                    || !java.util.Objects.equals(mp, ctx.mappingProvider());
             contexts.add(new com.legend.model.DataSpaceDefinition
                     .ExecutionContext(ctx.name(), ctx.title(),
-                            ctx.description(), m, r, ctx.testDataSource()));
+                            ctx.description(), m, mp, r, ctx.testDataSource()));
         }
         var executables = new java.util.ArrayList<com.legend.model
                 .DataSpaceDefinition.Executable>(ds.executables().size());
@@ -1625,10 +1853,15 @@ public final class NameResolver {
             ConnectionDefinition cd, Scope scope) {
         String store = cd.storeName() == null
                 ? null : resolveName(cd.storeName(), scope);
-        if (Objects.equals(store, cd.storeName())) return cd;
+        List<List<com.legend.model.RelationalMapperDefinition.Ref>> mappers = cd.relationalMappers().stream()
+                .map(list -> list.stream().map(r -> new com.legend.model.RelationalMapperDefinition.Ref(r.written(),
+                        resolveName(r.written(), scope))).toList())
+                .toList();
+        if (Objects.equals(store, cd.storeName()) && mappers.equals(cd.relationalMappers())) return cd;
         // its data kept: the name an object reference gives it is where it was declared (2026-12-06)
         return new ConnectionDefinition(cd.qualifiedName(), store, cd.databaseType(),
-                cd.specification(), cd.authentication(), cd.rowMappers(), cd.data(), cd.queryTimeOutInSeconds());
+                cd.specification(), cd.authentication(), cd.rowMappers(), cd.data(), cd.queryTimeOutInSeconds(),
+                cd.generationFeatures(), mappers);
     }
 
     // =================================================================
@@ -1844,6 +2077,31 @@ public final class NameResolver {
     // ValueSpecification
     // =================================================================
 
+    /** A relation-function set's columns, each row expression's names resolved (an embedded column's columns too);
+     *  the same list where none changes. */
+    private static List<ClassMapping.RelationFunction.Col> resolveRelationCols(
+            List<ClassMapping.RelationFunction.Col> cols, Scope scope) {
+        List<ClassMapping.RelationFunction.Col> out = new ArrayList<>(cols.size());
+        boolean changed = false;
+        for (ClassMapping.RelationFunction.Col c : cols) {
+            ValueSpecification expr = c.expr() == null ? null : resolveVs(c.expr(), scope);
+            List<ClassMapping.RelationFunction.Col> embedded = resolveRelationCols(c.embedded(), scope);
+            ClassMapping.Pure.LocalType local = c.localType();
+            ClassMapping.Pure.LocalType resolvedLocal = local == null ? null
+                    : new ClassMapping.Pure.LocalType(resolveName(local.type(), scope), local.multiplicity());
+            String binding = resolveBinding(c.binding(), scope);
+            if (expr == c.expr() && embedded == c.embedded() && java.util.Objects.equals(local, resolvedLocal)
+                    && java.util.Objects.equals(binding, c.binding())) {
+                out.add(c);
+            } else {
+                out.add(new ClassMapping.RelationFunction.Col(c.property(), c.column(), c.local(), c.enumMappingId(),
+                        embedded, c.inlineSetId(), expr, resolvedLocal, binding));
+                changed = true;
+            }
+        }
+        return changed ? out : cols;
+    }
+
     private static @com.legend.base.Nullable ValueSpecification resolveVs(
             @com.legend.base.Nullable ValueSpecification vs, Scope scope) {
         if (vs == null) return null;
@@ -1861,6 +2119,12 @@ public final class NameResolver {
             // (compiler/spec/SqlIslands)
             case com.legend.protocol.spec.SqlIsland si -> si;
             case com.legend.protocol.spec.GqlIsland gi -> gi;
+            // an access point's read: its product's name resolves as any element's (as a store's name in #>{db.t}#),
+            // and so do the names in its values
+            case com.legend.protocol.spec.DataProductAccessor dp -> dp.withProduct(resolveName(dp.product(), scope))
+                    .withValues(dp.values().stream()
+                            .map(v -> java.util.Objects.requireNonNull(resolveVs(v, scope))).toList());
+            case com.legend.protocol.spec.IngestAccessor in -> in.withIngest(resolveName(in.ingest(), scope));
             // a TDS literal dissolves into its desugared tds(...) call
             case com.legend.protocol.spec.TdsLiteral tl ->
                     resolveVs(tl.desugared(), scope);
@@ -1927,7 +2191,7 @@ public final class NameResolver {
                     yield again == af.parameters() ? af : af.withParameters(again);
                 }
                 CallNames named = decide(af.function(), resolveCallCandidates(af.function(), scope),
-                        scope.prelude(), af.parameters().size());
+                        scope.prelude(), af.parameters().size(), scope.knownFqns());
                 String fn = named.function();
                 List<String> candidates = named.referents();
                 refuseCompilersOwn(fn, candidates);
@@ -1970,8 +2234,7 @@ public final class NameResolver {
                         && src == nic.src()) {
                     yield nic;
                 }
-                yield new NewInstanceCast(className, typeArgs, nn(src),
-                        nic.targetSetId());
+                yield new NewInstanceCast(className, typeArgs, nn(src));
             }
             case PureCollection coll -> {
                 List<ValueSpecification> values = resolveVsList(coll.values(), scope);
@@ -2230,12 +2493,8 @@ public final class NameResolver {
         }
 
         /** Prelude-aware scope — the {@code resolve(ParsedModel)} and
-         * query entries (the old withPrelude wiring, as a fallback tier). */
-        public static Scope preludeOf(ImportScope imports, Set<String> knownFqns) {
-            return preludeOf(imports, NameUniverse.of(knownFqns));
-        }
-
-        /** {@link #preludeOf(ImportScope, Set)} over a universe already made. */
+         * query entries (the old withPrelude wiring, as a fallback tier) — over a universe that says which of its
+         * names are functions (the overload over a plain set of names is gone: PR #352's second audit, S1). */
         public static Scope preludeOf(ImportScope imports, NameUniverse knownFqns) {
             return new Scope(imports, knownFqns, Set.of(), null, true, NameUniverse.EMPTY);
         }

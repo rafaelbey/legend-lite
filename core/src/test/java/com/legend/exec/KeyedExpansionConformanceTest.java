@@ -40,12 +40,16 @@ class KeyedExpansionConformanceTest {
             for (Json.Node key : c.getArr("keys").items()) {
                 keys.add(new ArrayList<>(strings((Json.Arr) key)));
             }
+            Map<String, PlanParameters.Checked> given = new java.util.HashMap<>();
+            if (c.has("given")) {
+                c.getObj("given").fields().forEach((p, v) -> given.put(p, new PlanParameters.One(((Json.Str) v).value())));
+            }
             if (c.has("refused")) {
-                RuntimeException refused = assertThrows(RuntimeException.class, () -> PlanRunner.expand(body, keys, Map.of()), name);
+                RuntimeException refused = assertThrows(RuntimeException.class, () -> PlanRunner.expand(body, keys, given), name);
                 assertEquals(c.getString("refused"), refused.getMessage(), name);
                 continue;
             }
-            PlanRunner.Expanded written = PlanRunner.expand(body, keys, Map.of());
+            PlanRunner.Expanded written = PlanRunner.expand(body, keys, given);
             assertEquals(c.getString("statement"), written.statement().text(), name);
             List<Object> bound = new ArrayList<>();
             for (PlanParameters.Checked value : written.values()) {
@@ -59,8 +63,10 @@ class KeyedExpansionConformanceTest {
         List<ExecutionPlan.Slot> slots = new ArrayList<>();
         for (Json.Node s : o.getArr("slots").items()) {
             Json.Obj slot = (Json.Obj) s;
-            slots.add(new ExecutionPlan.Slot(slot.getString("parameter"),
-                    new ExecutionPlan.Binding.Key(slot.getObj("binding").getInt("cell"))));
+            Json.Obj binding = slot.getObj("binding");
+            slots.add(new ExecutionPlan.Slot(slot.getString("parameter"), binding.has("cell")
+                    ? new ExecutionPlan.Binding.Key(binding.getInt("cell"))
+                    : new ExecutionPlan.Binding.One(binding.getString("nullType"), null)));
         }
         List<ExecutionPlan.Region> regions = new ArrayList<>();
         for (Json.Node r : o.getArr("regions").items()) {

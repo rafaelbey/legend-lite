@@ -102,10 +102,23 @@ class StoreResolverTest {
                 new com.legend.compiler.element.type.Type.ClassType("test::C"),
                 com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY);
         var escapee = new com.legend.compiler.spec.typed.TypedGetAll(
-                "test::C", List.of(), false, false, info);
+                "test::C", List.of(), false, false, info, null);
         var e = assertThrows(com.legend.error.NotImplementedException.class,
                 () -> StoreResolver.assertNoStoreOnlyEscapees(escapee));
         assertTrue(String.valueOf(e.getMessage()).contains("test::C"), e.getMessage());
         assertTrue(e.getMessage().contains("resolver"), e.getMessage());
+    }
+
+    @Test
+    @DisplayName("post-condition: a question no query's planning put in place is refused by name")
+    void aQuestionLeftUnplannedIsRefused() {
+        var one = new com.legend.compiler.element.type.ExprType(
+                com.legend.compiler.element.type.Type.Primitive.INTEGER,
+                com.legend.compiler.element.type.Multiplicity.Bounded.ONE);
+        var question = new com.legend.compiler.spec.typed.TypedSubQuery("p",
+                new com.legend.compiler.spec.typed.TypedCInteger(1L, one), List.of(), List.of(), one);
+        var e = assertThrows(com.legend.error.NotImplementedException.class,
+                () -> StoreResolver.assertNoStoreOnlyEscapees(question));
+        assertTrue(String.valueOf(e.getMessage()).contains("the objects of 'p'"), e.getMessage());
     }
 }

@@ -1,8 +1,9 @@
 package com.legend.normalizer;
 
+import com.legend.Compiler;
+import com.legend.testing.TypedCode;
 import com.legend.model.NormalizedModel;
 import com.legend.compiler.NameResolver;
-import com.legend.parser.ElementParser;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.MappingDefinition;
 import com.legend.model.PackageableElement;
@@ -39,7 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class LegacyCleanSheetConvergenceTest {
 
     private static NormalizedModel norm(String src) {
-        return com.legend.testing.Phases.normalize(NameResolver.resolve(com.legend.testing.Own.model(src)));
+        // the compiled mappings, every one expanded (the expansion is what this test compares)
+        return com.legend.testing.Phases.normalize(NameResolver.resolve(com.legend.testing.Own.model(src))).expanded();
     }
 
     private static MappingDefinition mapping(NormalizedModel m, String fqn) {
@@ -67,11 +69,12 @@ class LegacyCleanSheetConvergenceTest {
         assertEquals(sansDeclared(mapping(lm, mappingFqn).classBindings()),
                 sansDeclared(mapping(cm, mappingFqn).classBindings()),
                 "class binding tables must converge");
-        assertEquals(mapping(lm, mappingFqn).associationBindings(),
-                mapping(cm, mappingFqn).associationBindings(),
+        assertEquals(sansEnds(mapping(lm, mappingFqn).associationBindings()),
+                sansEnds(mapping(cm, mappingFqn).associationBindings()),
                 "association binding tables must converge");
         for (String fqn : liftedFqns) {
-            assertEquals(liftedFn(lm, fqn).body(), liftedFn(cm, fqn).body(),
+            assertEquals(TypedCode.of(Compiler.buildModel(com.legend.testing.Own.model(legacy)), fqn),
+                    TypedCode.of(Compiler.buildModel(com.legend.testing.Own.model(clean)), fqn),
                     "lifted body must converge for " + fqn);
             // the provenance converges in everything but the LANGUAGE the body was written in: the legacy form is the
             // relational mapping language's translation, whose comparisons are SQL's (Synthesized.relationalLanguage;
@@ -85,6 +88,14 @@ class LegacyCleanSheetConvergenceTest {
             com.legend.model.FunctionDefinition.@com.legend.base.Nullable Synthesized s) {
         return s == null ? null : new com.legend.model.FunctionDefinition.Synthesized(s.hat(), s.ownerFqn(),
                 s.memberName(), s.forwardProperty(), false);
+    }
+
+    /** The two doors converge on everything but the ends' set ids: a legacy line goes between two sets, a clean-sheet
+     *  predicate pairs the classes. */
+    private static java.util.List<MappingDefinition.AssociationBinding> sansEnds(
+            java.util.List<MappingDefinition.AssociationBinding> bindings) {
+        return bindings.stream().map(b -> new MappingDefinition.AssociationBinding(b.associationFqn(),
+                b.predicateFunctionFqn(), java.util.List.of())).toList();
     }
 
     /** Binding-table-only convergence: the two surfaces yield identical binding
@@ -102,7 +113,7 @@ class LegacyCleanSheetConvergenceTest {
                 ? new MappingDefinition.ClassBinding.Relational(r.classFqn(), r.setId(),
                         r.extendsSetId(), r.root(), r.functionFqn(), r.primaryKeyColumns(),
                         MappingDefinition.ClassBinding.DeclaredKeys.NONE, r.source(),
-                            java.util.List.of(), r.propertyPins())
+                            java.util.List.of(), r.propertyPins(), r.throughBinding())
                 : b).toList();
     }
 
@@ -112,8 +123,8 @@ class LegacyCleanSheetConvergenceTest {
         assertEquals(sansDeclared(mapping(lm, mappingFqn).classBindings()),
                 sansDeclared(mapping(cm, mappingFqn).classBindings()),
                 "class binding tables must converge");
-        assertEquals(mapping(lm, mappingFqn).associationBindings(),
-                mapping(cm, mappingFqn).associationBindings(),
+        assertEquals(sansEnds(mapping(lm, mappingFqn).associationBindings()),
+                sansEnds(mapping(cm, mappingFqn).associationBindings()),
                 "association binding tables must converge");
     }
 

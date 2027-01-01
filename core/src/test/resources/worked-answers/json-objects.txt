@@ -1,0 +1,1042 @@
+Objects inside a JSON document that a class mapped in Pure leads to (N); what is right today of a class that two overlapping
+sets of a union map, over tables (Q); and values deep inside a record, read of the record's own class and through its mapping (D).
+@@model N
+###Pure
+Class m::Firm { code: String[1]; size: Integer[1]; nums: Integer[*]; }
+Class m::Order { key: String[1]; n: Integer[1]; best: m::Firm[0..1]; firms: m::Firm[*]; }
+Class m::F { code: String[1]; up: String[1]; size: Integer[1]; twice: Integer[1]; opt: String[0..1]; nums: Integer[*]; tot: Integer[1]; }
+Class m::X { k: String[1]; n: Integer[1]; best: m::F[0..1]; firms: m::F[*]; }
+###Mapping
+Mapping m::M
+(
+  *m::F: Pure { ~src m::Firm code: $src.code, up: $src.code + '!', size: $src.size, twice: $src.size * 2, opt: if($src.size > 1, |$src.code, |[]), nums: $src.nums, tot: $src.nums->sum() }
+  *m::X: Pure { ~src m::Order k: $src.key, n: $src.n, best: $src.best, firms: $src.firms }
+)
+###Relational
+Database m::DB ()
+###Connection
+RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [ m::M ]; connections: [ m::DB: [ c: m::C ], ModelStore: [ json: #{ JsonModelConnection { class: m::Order; url: 'data:application/json,[{"key":"a","n":1,"best":{"code":"B","size":4,"nums":[5,1]},"firms":[{"code":"F","size":1,"nums":[1,2]},{"code":"G","size":5,"nums":[]},{"code":"K","size":3,"nums":[3]}]},{"key":"b","n":2,"firms":[]},{"key":"c","n":3,"best":null},{"key":"d","n":4,"best":{"code":"C","size":2,"nums":[]},"firms":[{"code":"H","size":3,"nums":[7]}]},{"key":"e","n":5,"best":{"code":"D","size":6,"nums":[8]},"firms":[{"code":"I","size":0,"nums":[4,4]},{"code":"J","size":2}]}]'; } }# ] ]; }
+@@q N p_best_code m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.code])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B]
+[2, null]
+[3, null]
+[4, C]
+[5, D]
+@@q N p_best_up m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B!]
+[2, null]
+[3, null]
+[4, C!]
+[5, D!]
+@@q N p_best_opt m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.opt])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B]
+[2, null]
+[3, null]
+[4, C]
+[5, D]
+@@q N p_best_nums m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.nums])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 1]
+[1, 5]
+[2, null]
+[3, null]
+[4, null]
+[5, 8]
+@@q N p_best_nums_sum m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.nums->sum()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 6]
+[2, 0]
+[3, 0]
+[4, 0]
+[5, 8]
+@@q N p_best_joinup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.up->joinStrings(',')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B!]
+[2, ]
+[3, ]
+[4, C!]
+[5, D!]
+@@q N p_best_maxtw m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.twice->max()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 8]
+[2, null]
+[3, null]
+[4, 4]
+[5, 12]
+@@q N p_best_nup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.up->size()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 1]
+[5, 1]
+@@q N p_best_none m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->isEmpty()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, false]
+[5, false]
+@@q N p_best_fup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->filter(f|$f.size > 1).up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B!]
+[2, null]
+[3, null]
+[4, C!]
+[5, D!]
+@@q N p_best_fbyup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->filter(f|$f.up == 'F!').code])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, null]
+[2, null]
+[3, null]
+[4, null]
+[5, null]
+@@q N p_best_hasup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.up->contains('H!')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+[5, false]
+@@q N p_best_mapup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->map(f|$f.up + '?')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B!?]
+[2, null]
+[3, null]
+[4, C!?]
+[5, D!?]
+@@q N p_best_mk m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->map(f|'k')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[2, null]
+[3, null]
+[4, k]
+[5, k]
+@@q N k_best_hasup m::RT
+m::X.all()->filter(x|$x.best.up->contains('F!')).k->sort()
+@@a
+
+@@q N k_best_eq m::RT
+m::X.all()->filter(x|$x.best.up == 'B!').k->sort()
+@@a
+[a]
+@@q N r_best_code m::RT
+m::X.all().best.code->sort()
+@@a
+[B]
+[C]
+[D]
+@@q N p_firms_code m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.code])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, F]
+[1, G]
+[1, K]
+[2, null]
+[3, null]
+[4, H]
+[5, I]
+[5, J]
+@@q N p_firms_sum m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.size->sum()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 9]
+[2, 0]
+[3, 0]
+[4, 3]
+[5, 2]
+@@q N p_firms_join m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.code->joinStrings(',')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, F,G,K]
+[2, ]
+[3, ]
+[4, H]
+[5, I,J]
+@@q N p_firms_nums_sum m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.nums->sum()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 6]
+[2, 0]
+[3, 0]
+[4, 7]
+[5, 8]
+@@q N p_firms_has m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.code->contains('H')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, true]
+[5, false]
+@@q N p_firms_none m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms->isEmpty()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, false]
+[5, false]
+@@q N k_firms_has m::RT
+m::X.all()->filter(x|$x.firms.code->contains('F')).k->sort()
+@@a
+[a]
+@@q N r_firms_code m::RT
+m::X.all().firms.code->sort()
+@@a
+[F]
+[G]
+[H]
+[I]
+[J]
+[K]
+@@q N p_firms_up m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, F!]
+[1, G!]
+[1, K!]
+[2, null]
+[3, null]
+[4, H!]
+[5, I!]
+[5, J!]
+@@q N p_firms_opt m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.opt])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, G]
+[1, K]
+[1, null]
+[2, null]
+[3, null]
+[4, H]
+[5, J]
+[5, null]
+@@q N p_firms_sumtw m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.twice->sum()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 18]
+[2, 0]
+[3, 0]
+[4, 6]
+[5, 4]
+@@q N p_firms_fup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms->filter(f|$f.size > 1).up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, G!]
+[1, K!]
+[2, null]
+[3, null]
+[4, H!]
+[5, J!]
+@@q N p_firms_mapup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms->map(f|$f.up + '?')])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, F!?]
+[1, G!?]
+[1, K!?]
+[2, null]
+[3, null]
+[4, H!?]
+[5, I!?]
+[5, J!?]
+@@q N p_best_ex m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->exists(f|$f.size > 4)])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+[5, true]
+@@q N p_firms_ex m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms->exists(f|$f.size > 4)])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+[5, false]
+@@q N f_firms_code m::RT
+m::X.all()->graphFetch(#{m::X{k, firms{code}}}#)->serialize(#{m::X{k, firms{code}}}#)
+@@a
+[{"k":"a","firms":[{"code":"F"},{"code":"G"},{"code":"K"}]}]
+[{"k":"b","firms":[]}]
+[{"k":"c","firms":[]}]
+[{"k":"d","firms":[{"code":"H"}]}]
+[{"k":"e","firms":[{"code":"I"},{"code":"J"}]}]
+@@q N o_code m::RT
+m::Order.all().best.code->sort()
+@@a
+[B]
+[C]
+[D]
+@@q N o_size m::RT
+m::Order.all().best.size->max()
+@@a
+[6]
+@@q N o_firms m::RT
+m::Order.all().firms.code->sort()
+@@a
+[F]
+[G]
+[H]
+[I]
+[J]
+[K]
+@@q N o_first m::RT
+m::Order.all()->filter(o|$o.n == 1).best.code
+@@a
+[B]
+@@q N o_max m::RT
+m::Order.all()->project(~[n: x|$x.n, v: x|$x.best.size->max()])
+@@a
+[1, 4]
+[2, null]
+[3, null]
+[4, 2]
+[5, 6]
+@@q N x_mapup m::RT
+m::X.all()->map(o|$o.best.up)->sort()
+@@a
+[B!]
+[C!]
+[D!]
+@@q N o_mapcode m::RT
+m::Order.all()->project(~[n: x|$x.n, v: x|$x.firms->map(f|$f.code + '?')])
+@@a
+[1, F?]
+[1, G?]
+[1, K?]
+[2, null]
+[3, null]
+[4, H?]
+[5, I?]
+[5, J?]
+@@q N o_eq8 m::RT
+m::Order.all()->filter(o|$o.best.nums == 8).key
+@@a
+[e]
+@@q N o_has m::RT
+m::Order.all()->filter(o|$o.best.nums->contains(5)).key
+@@a
+[a]
+@@q N x_ex m::RT
+m::X.all()->filter(o|$o.best.nums->exists(n|$n > 4)).k
+@@a
+[a]
+[e]
+@@q N x_all m::RT
+m::X.all()->filter(o|$o.best.nums->forAll(n|$n > 4)).k
+@@a
+[b]
+[c]
+[d]
+[e]
+@@q N x_n m::RT
+m::X.all()->filter(o|$o.best.nums->size() == 2).k
+@@a
+[a]
+@@q N o_key_best_code m::RT
+m::Order.all()->groupBy([o|$o.best.code], [agg(o|$o.n, y|$y->count())], ['a', 'b'])->sort('a')
+@@a
+[B, 1]
+[C, 1]
+[D, 1]
+[null, 2]
+@@q N x_cnt_best_size m::RT
+m::X.all()->groupBy([o|$o.n], [agg(o|$o.best.size, y|$y->count())], ['a', 'b'])->sort('a')
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 1]
+[5, 1]
+@@q N x_rel_firms_code m::RT
+m::X.all()->project(~[n: o|$o.n, v: o|$o.firms.code])->groupBy(~[n], ~c: r|$r.v : y|$y->count())->sort(~n->ascending())
+@@a
+[1, 3]
+[2, 0]
+[3, 0]
+[4, 1]
+[5, 2]
+@@q N x_cntmany m::RT
+m::X.all()->groupBy([o|$o.n], [agg(o|$o.best.nums->size(), y|$y->sum())], ['a', 'b'])->sort('a')
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 0]
+[5, 1]
+@@q N o_cnt_firms_code m::RT
+m::Order.all()->groupBy([o|$o.n], [agg(o|$o.firms.code, y|$y->count())], ['a', 'b'])->sort('a')
+@@a
+[1, 3]
+[2, 0]
+[3, 0]
+[4, 1]
+[5, 2]
+@@q N x_key_firms_code m::RT
+m::X.all()->groupBy([o|$o.firms.code], [agg(o|$o.n, y|$y->count())], ['a', 'b'])->sort('a')
+@@a
+[F, 1]
+[G, 1]
+[H, 1]
+[I, 1]
+[J, 1]
+[K, 1]
+[null, 2]
+@@q N o_cnt_best_nums m::RT
+m::Order.all()->groupBy([o|$o.n], [agg(o|$o.best.nums, y|$y->count())], ['a', 'b'])->sort('a')
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 0]
+[5, 1]
+@@seed Q
+Ord|a|1|B
+Ord|b|2|null
+Ord|c|3|null
+Ord|d|4|C
+Ord|e|5|D
+Firm|B|4|null
+Firm|C|2|null
+Firm|D|6|null
+Firm|F|1|a
+Firm|G|5|a
+Firm|K|3|a
+Firm|H|3|d
+Firm|I|0|e
+Firm|J|2|e
+@@model Q
+###Pure
+Class m::Firm { code: String[1]; size: Integer[1]; }
+Class m::Order { key: String[1]; n: Integer[1]; best: m::Firm[0..1]; firms: m::Firm[*]; }
+Class m::F { code: String[1]; up: String[1]; size: Integer[1]; twice: Integer[1]; opt: String[0..1]; }
+Class m::X { k: String[1]; n: Integer[1]; best: m::F[0..1]; firms: m::F[*]; }
+###Mapping
+Mapping m::M
+(
+  *m::Order[o]: Relational { ~mainTable [m::DB]Ord key: [m::DB]Ord.KY, n: [m::DB]Ord.N, best[fi]: [m::DB]@OB, firms[fi]: [m::DB]@OF }
+  *m::Firm[fi]: Relational { ~mainTable [m::DB]Firm code: [m::DB]Firm.CODE, size: [m::DB]Firm.SZ }
+  m::F[fa]: Pure { ~src m::Firm ~filter $src.size < 4 code: $src.code, up: $src.code + '!', size: $src.size, twice: $src.size * 2, opt: if($src.size > 1, |$src.code, |[]) }
+  m::F[fb]: Pure { ~src m::Firm ~filter $src.size > 1 code: $src.code, up: $src.code + '#', size: $src.size, twice: $src.size * 2, opt: if($src.size > 1, |$src.code, |[]) }
+  *m::F: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(fa, fb) }
+  *m::X: Pure { ~src m::Order k: $src.key, n: $src.n, best: $src.best, firms: $src.firms }
+)
+###Relational
+Database m::DB
+(
+  Table Ord (KY VARCHAR(5) PRIMARY KEY, N INTEGER NOT NULL, BEST VARCHAR(5))
+  Table Firm (CODE VARCHAR(5) PRIMARY KEY, SZ INTEGER NOT NULL, ORD VARCHAR(5))
+  Join OB(Ord.BEST = Firm.CODE)
+  Join OF(Ord.KY = Firm.ORD)
+)
+###Connection
+RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [ m::M ]; connections: [ m::DB: [ c: m::C ] ]; }
+@@q Q p_best_code m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.code])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B]
+[2, null]
+[3, null]
+[4, C]
+[4, C]
+[5, D]
+@@q Q p_best_up m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B#]
+[2, null]
+[3, null]
+[4, C!]
+[4, C#]
+[5, D#]
+@@q Q p_best_fup m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->filter(f|$f.size > 1).up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, B#]
+[2, null]
+[3, null]
+[4, C!]
+[4, C#]
+[5, D#]
+@@q Q p_best_ex m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->exists(f|$f.size > 4)])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+[5, true]
+@@q Q p_best_n m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best->size()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 2]
+[5, 1]
+@@q Q k_best_eq m::RT
+m::X.all()->filter(x|$x.best.up == 'B!').k->sort()
+@@a
+
+@@q Q k_best_hasup m::RT
+m::X.all()->filter(x|$x.best.up->contains('F!')).k->sort()
+@@a
+
+@@q Q k_best_n m::RT
+m::X.all()->filter(x|$x.best->size() > 1).k->sort()
+@@a
+[d]
+@@q Q k_best_none m::RT
+m::X.all()->filter(x|$x.best->isEmpty()).k->sort()
+@@a
+[b]
+[c]
+@@q Q r_best_up m::RT
+m::X.all().best.up->sort()
+@@a
+[B#]
+[C!]
+[C#]
+[D#]
+@@q Q p_firms_up m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms.up])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, F!]
+[1, G#]
+[1, K!]
+[1, K#]
+[2, null]
+[3, null]
+[4, H!]
+[4, H#]
+[5, I!]
+[5, J!]
+[5, J#]
+@@q Q p_firms_n m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.firms->size()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 4]
+[2, 0]
+[3, 0]
+[4, 2]
+[5, 3]
+@@q Q p_best_dist m::RT
+m::X.all()->project(~[n: x|$x.n, v: x|$x.best.code->distinct()->size()])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 1]
+[4, 1]
+[5, 1]
+@@model D
+###Pure
+Class d::Staff { who: String[0..1]; age: Integer[1]; }
+Class d::Firm { name: String[0..1]; code: String[1]; staff: d::Staff[*]; }
+Class d::Main { name: String[1]; staff: d::Staff[*]; }
+Class d::Order { id: Integer[1]; main: d::Main[0..1]; firms: d::Firm[*]; }
+Class d::SeenStaff { who: String[0..1]; age: Integer[1]; }
+Class d::SeenFirm { name: String[0..1]; staff: d::SeenStaff[*]; }
+Class d::Seen { id: Integer[1]; main: d::SeenFirm[0..1]; firms: d::SeenFirm[*]; }
+###Mapping
+Mapping d::M
+(
+  *d::SeenStaff: Pure { ~src d::Staff who: $src.who, age: $src.age }
+  *d::SeenFirm[f]: Pure { ~src d::Firm name: $src.name, staff: $src.staff }
+  d::SeenFirm[m]: Pure { ~src d::Main name: $src.name, staff: $src.staff }
+  *d::Seen: Pure { ~src d::Order id: $src.id, main[m]: $src.main, firms[f]: $src.firms }
+)
+###Relational
+Database d::DB ()
+###Connection
+RelationalDatabaseConnection d::C { store: d::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime d::RT { mappings: [ d::M ]; connections: [ d::DB: [ c: d::C ], ModelStore: [ json: #{ JsonModelConnection { class: d::Order; url: 'data:application/json,[{"id":1,"main":{"name":"M","staff":[{"who":"Al","age":40},{"who":"Bo","age":21}]},"firms":[{"name":"F","code":"f1","staff":[{"who":"Cy","age":30},{"who":"Di","age":44}]},{"code":"g1","staff":[]}]},{"id":2,"main":{"name":"G","staff":[]},"firms":[]},{"id":3,"main":null,"firms":[{"name":"F","code":"f3","staff":[{"age":5}]},{"name":"F","code":"f4","staff":[{"who":"Cy","age":6}]}]},{"id":4}]'; } }# ] ]; }
+@@q D o_main_name_each d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name], ['id', 'v'])
+@@a
+[1, M]
+[2, G]
+[3, null]
+[4, null]
+@@q D o_main_name_n d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->size()], ['id', 'v'])
+@@a
+[1, 1]
+[2, 1]
+[3, 0]
+[4, 0]
+@@q D o_main_name_none d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, false]
+[3, true]
+[4, true]
+@@q D o_main_name_first d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->first()], ['id', 'v'])
+@@a
+[1, M]
+[2, G]
+[3, null]
+[4, null]
+@@q D o_main_name_join d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->joinStrings('-')], ['id', 'v'])
+@@a
+[1, M]
+[2, G]
+[3, ]
+[4, ]
+@@q D o_main_name_has d::RT
+d::Order.all()->filter(x|$x.main.name->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+
+@@q D o_main_name_all d::RT
+d::Order.all().main.name->sort()
+@@a
+[G]
+[M]
+@@q D o_firms_name_each d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name], ['id', 'v'])
+@@a
+[1, F]
+[1, null]
+[2, null]
+[3, F]
+[3, F]
+[4, null]
+@@q D o_firms_name_n d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->size()], ['id', 'v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 2]
+[4, 0]
+@@q D o_firms_name_none d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D o_firms_name_first d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->first()], ['id', 'v'])
+@@a
+[1, F]
+[2, null]
+[3, F]
+[4, null]
+@@q D o_firms_name_join d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->joinStrings('-')], ['id', 'v'])
+@@a
+[1, F]
+[2, ]
+[3, F-F]
+[4, ]
+@@q D o_firms_name_has d::RT
+d::Order.all()->filter(x|$x.firms.name->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+[1]
+[3]
+@@q D o_firms_name_all d::RT
+d::Order.all().firms.name->sort()
+@@a
+[F]
+[F]
+[F]
+@@q D o_firms_code_each d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.code], ['id', 'v'])
+@@a
+[1, f1]
+[1, g1]
+[2, null]
+[3, f3]
+[3, f4]
+[4, null]
+@@q D o_firms_code_n d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.code->size()], ['id', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 2]
+[4, 0]
+@@q D o_firms_code_none d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.code->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D o_firms_code_first d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.code->first()], ['id', 'v'])
+@@a
+[1, f1]
+[2, null]
+[3, f3]
+[4, null]
+@@q D o_firms_code_join d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.code->joinStrings('-')], ['id', 'v'])
+@@a
+[1, f1-g1]
+[2, ]
+[3, f3-f4]
+[4, ]
+@@q D o_firms_code_has d::RT
+d::Order.all()->filter(x|$x.firms.code->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+
+@@q D o_firms_code_all d::RT
+d::Order.all().firms.code->sort()
+@@a
+[f1]
+[f3]
+[f4]
+[g1]
+@@q D o_main_staff_who_each d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.staff.who], ['id', 'v'])
+@@a
+[1, Al]
+[1, Bo]
+[2, null]
+[3, null]
+[4, null]
+@@q D o_main_staff_who_n d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.staff.who->size()], ['id', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q D o_main_staff_who_none d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.staff.who->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q D o_main_staff_who_first d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.staff.who->first()], ['id', 'v'])
+@@a
+[1, Al]
+[2, null]
+[3, null]
+[4, null]
+@@q D o_main_staff_who_join d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.staff.who->joinStrings('-')], ['id', 'v'])
+@@a
+[1, Al-Bo]
+[2, ]
+[3, ]
+[4, ]
+@@q D o_main_staff_who_has d::RT
+d::Order.all()->filter(x|$x.main.staff.who->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+
+@@q D o_main_staff_who_all d::RT
+d::Order.all().main.staff.who->sort()
+@@a
+[Al]
+[Bo]
+@@q D o_firms_staff_who_each d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who], ['id', 'v'])
+@@a
+[1, Cy]
+[1, Di]
+[1, null]
+[2, null]
+[3, Cy]
+[3, null]
+[4, null]
+@@q D o_firms_staff_who_n d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->size()], ['id', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q D o_firms_staff_who_none d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D o_firms_staff_who_first d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->first()], ['id', 'v'])
+@@a
+[1, Cy]
+[2, null]
+[3, Cy]
+[4, null]
+@@q D o_firms_staff_who_join d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->joinStrings('-')], ['id', 'v'])
+@@a
+[1, Cy-Di]
+[2, ]
+[3, Cy]
+[4, ]
+@@q D o_firms_staff_who_has d::RT
+d::Order.all()->filter(x|$x.firms.staff.who->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+
+@@q D o_firms_staff_who_all d::RT
+d::Order.all().firms.staff.who->sort()
+@@a
+[Cy]
+[Cy]
+[Di]
+@@q D o_firms_staff_age_each d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age], ['id', 'v'])
+@@a
+[1, 30]
+[1, 44]
+[1, null]
+[2, null]
+[3, 5]
+[3, 6]
+[4, null]
+@@q D o_firms_staff_age_n d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->size()], ['id', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 2]
+[4, 0]
+@@q D o_firms_staff_age_none d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D o_firms_staff_age_first d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->first()], ['id', 'v'])
+@@a
+[1, 30]
+[2, null]
+[3, 5]
+[4, null]
+@@q D o_firms_staff_age_sum d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->sum()], ['id', 'v'])
+@@a
+[1, 74]
+[2, 0]
+[3, 11]
+[4, 0]
+@@q D o_firms_staff_age_max d::RT
+d::Order.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->max()], ['id', 'v'])
+@@a
+[1, 44]
+[2, null]
+[3, 6]
+[4, null]
+@@q D o_firms_staff_age_all d::RT
+d::Order.all().firms.staff.age->sort()
+@@a
+[30]
+[44]
+[5]
+[6]
+@@q D t_main_name_each d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name], ['id', 'v'])
+@@a
+[1, M]
+[2, G]
+[3, null]
+[4, null]
+@@q D t_main_name_n d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->size()], ['id', 'v'])
+@@a
+[1, 1]
+[2, 1]
+[3, 0]
+[4, 0]
+@@q D t_main_name_none d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, false]
+[3, true]
+[4, true]
+@@q D t_main_name_first d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->first()], ['id', 'v'])
+@@a
+[1, M]
+[2, G]
+[3, null]
+[4, null]
+@@q D t_main_name_join d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.main.name->joinStrings('-')], ['id', 'v'])
+@@a
+[1, M]
+[2, G]
+[3, ]
+[4, ]
+@@q D t_main_name_has d::RT
+d::Seen.all()->filter(x|$x.main.name->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+
+@@q D t_firms_name_each d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name], ['id', 'v'])
+@@a
+[1, F]
+[1, null]
+[2, null]
+[3, F]
+[3, F]
+[4, null]
+@@q D t_firms_name_n d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->size()], ['id', 'v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 2]
+[4, 0]
+@@q D t_firms_name_none d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D t_firms_name_first d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->first()], ['id', 'v'])
+@@a
+[1, F]
+[2, null]
+[3, F]
+[4, null]
+@@q D t_firms_name_join d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.name->joinStrings('-')], ['id', 'v'])
+@@a
+[1, F]
+[2, ]
+[3, F-F]
+[4, ]
+@@q D t_firms_name_has d::RT
+d::Seen.all()->filter(x|$x.firms.name->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+[1]
+[3]
+@@q D t_firms_staff_who_each d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who], ['id', 'v'])
+@@a
+[1, Cy]
+[1, Di]
+[1, null]
+[2, null]
+[3, Cy]
+[3, null]
+[4, null]
+@@q D t_firms_staff_who_n d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->size()], ['id', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q D t_firms_staff_who_none d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D t_firms_staff_who_first d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->first()], ['id', 'v'])
+@@a
+[1, Cy]
+[2, null]
+[3, Cy]
+[4, null]
+@@q D t_firms_staff_who_join d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.who->joinStrings('-')], ['id', 'v'])
+@@a
+[1, Cy-Di]
+[2, ]
+[3, Cy]
+[4, ]
+@@q D t_firms_staff_who_has d::RT
+d::Seen.all()->filter(x|$x.firms.staff.who->contains('F'))->sortBy(x|$x.id)->project([x|$x.id], ['id'])
+@@a
+
+@@q D t_firms_staff_age_each d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age], ['id', 'v'])
+@@a
+[1, 30]
+[1, 44]
+[1, null]
+[2, null]
+[3, 5]
+[3, 6]
+[4, null]
+@@q D t_firms_staff_age_n d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->size()], ['id', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 2]
+[4, 0]
+@@q D t_firms_staff_age_none d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->isEmpty()], ['id', 'v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, true]
+@@q D t_firms_staff_age_first d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->first()], ['id', 'v'])
+@@a
+[1, 30]
+[2, null]
+[3, 5]
+[4, null]
+@@q D t_firms_staff_age_sum d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->sum()], ['id', 'v'])
+@@a
+[1, 74]
+[2, 0]
+[3, 11]
+[4, 0]
+@@q D t_firms_staff_age_max d::RT
+d::Seen.all()->sortBy(x|$x.id)->project([x|$x.id, x|$x.firms.staff.age->max()], ['id', 'v'])
+@@a
+[1, 44]
+[2, null]
+[3, 6]
+[4, null]
+@@q D t_fetch_has d::RT
+d::Seen.all()->filter(x|$x.firms.name->contains('F'))->graphFetch(#{d::Seen{id}}#)->serialize(#{d::Seen{id}}#)
+@@a
+[{"id":1}]
+[{"id":3}]
+@@q D t_group d::RT
+d::Seen.all()->groupBy([x|$x.main.name], [agg(x|$x.id, y|$y->sum())], ['a', 'b'])->sort('a')
+@@a
+[G, 2]
+[M, 1]
+[null, 7]

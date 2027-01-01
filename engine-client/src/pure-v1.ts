@@ -5,7 +5,8 @@
 // (`LegendEngineExecutor`, engine-remote.ts).
 
 import type { Lambda } from '../../pure-protocol/src/index.ts';
-import { parseExact as parseExactValues } from './values.ts';
+import { CUT_SHORT } from './legend/engine-api.ts';
+import { parseExact as parseExactValues } from './exact-json.ts';
 import { PureV1Planning } from './pure-v1-planning.ts';
 
 export { PureV1Planning, type Failure, type PrintStyle, type PureV1Options } from './pure-v1-planning.ts';
@@ -49,7 +50,7 @@ export class PureV1Client extends PureV1Planning {
       throw this.fail(`this engine is read as ${this.serializationFormat}: its rows come from executeArrow`, query);
     }
     const response = await this.request('/execution/execute', this.executeInput(query), query, signal, 'json');
-    return parseExact(await response.text());
+    return parseExact(await this.#whole(response.text(), query, signal));
   }
 
   /**
@@ -62,12 +63,22 @@ export class PureV1Client extends PureV1Planning {
     }
     const response = await this.request('/execution/execute?serializationFormat=ARROW_IPC', this.executeInput(query),
       query, signal, 'json');
-    // the body read outside: an abort while it arrives is the caller's signal, as request keeps it
-    const body = new Uint8Array(await response.arrayBuffer());
+    const body = new Uint8Array(await this.#whole(response.arrayBuffer(), query, signal));
     try {
       return await arrowIpcStream(body);
     } catch (e) {
       throw this.fail(`the server at ${this.baseUrl}: ${e instanceof Error ? e.message : String(e)}`, query);
+    }
+  }
+
+  /** An answer's body, `read` to its end: one cut short is refused in words; an abort while it arrives is the caller's
+   *  signal, as request keeps it. */
+  async #whole<T>(read: Promise<T>, query: Lambda, signal: AbortSignal | undefined): Promise<T> {
+    try {
+      return await read;
+    } catch (cause) {
+      if (signal?.aborted) throw signal.reason ?? cause;
+      throw this.fail(`the server at ${this.baseUrl}: ${CUT_SHORT}`, query);
     }
   }
 

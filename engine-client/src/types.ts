@@ -48,6 +48,21 @@ export function isDecimal(type: string | undefined): boolean {
   return isNumeric(type) && plainType(type as string) === 'Decimal';
 }
 
+/** Whether a query's column is of Decimals, whatever the query: one of an enumeration or a class, which a grid refuses, is not. */
+export function ofDecimals(type: string): boolean {
+  return TYPE_FACTS[type]?.plain === 'Decimal';
+}
+
+/** Whether a query's column is of Numbers, whatever the query: each cell is a whole number, a decimal or a double. */
+export function ofNumbers(type: string): boolean {
+  return TYPE_FACTS[type]?.plain === 'Number';
+}
+
+/** Whether a column's cells are each said by its JSON: what may be of any type, where a statement has one place for all of them. */
+export function saidInJson({ type, slot }: { readonly type: string; readonly slot?: string | null }): boolean {
+  return slot === 'JSON' && TYPE_FACTS[type]?.plain === 'Any';
+}
+
 export function isTemporal(type: string | undefined): boolean {
   return familyOf(type) === 'temporal';
 }
@@ -68,6 +83,11 @@ export function hasTimeOfDay(type: string | undefined): boolean {
 /** A day, and nothing finer: StrictDate. (A Date may hold an instant; LatestDate is a milestone's marker.) */
 export function isDay(type: string | undefined): boolean {
   return isTemporal(type) && plainType(type as string) === 'StrictDate';
+}
+
+/** Pure's abstract Date: a day or an instant, which only a value says (what `datePart` and `adjust` answer). */
+export function isEitherDate(type: string | undefined): boolean {
+  return isTemporal(type) && plainType(type as string) === 'Date';
 }
 
 /** A time of day alone: StrictTime. */

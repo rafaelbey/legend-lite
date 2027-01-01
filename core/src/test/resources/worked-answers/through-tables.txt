@@ -1,0 +1,419 @@
+@@seed A
+PERSON|1|ann|1|2020-01-01|2024-01-01
+PERSON|1|anna|2|2024-01-01|9999-12-31
+PERSON|2|bob|1|2020-01-01|9999-12-31
+PERSON|3|cid|2|2020-01-01|9999-12-31
+PERSON|4|dan|null|2020-01-01|9999-12-31
+GRP|1|red|5|2020-01-01|9999-12-31
+GRP|2|blue|7|2020-01-01|2024-01-01
+GRP|2|navy|8|2024-01-01|9999-12-31
+GRP|3|gold|null|2020-01-01|9999-12-31
+PG|1|1|2020-01-01|9999-12-31
+PG|1|2|2020-01-01|2022-01-01
+PG|1|3|2022-01-01|9999-12-31
+PG|2|2|2020-01-01|9999-12-31
+PG|3|1|2020-01-01|2021-01-01
+FIRM|1|X|rome|it
+FIRM|2|Y|oslo|no
+FIRM|3|Z|bern|ch
+SITE|1|1|s1|10
+SITE|2|1|s2|20
+SITE|3|2|s3|5
+SITE|4|9|s4|1
+@@model A
+###Pure
+Class <<temporal.businesstemporal>> a::Person { id: Integer[1]; name: String[1]; }
+Class <<temporal.businesstemporal>> a::Grp { gid: Integer[1]; title: String[1]; n: Integer[0..1]; }
+Class a::Plain { id: Integer[1]; name: String[1]; }
+Class a::PGrp { gid: Integer[1]; title: String[1]; n: Integer[0..1]; }
+Class a::Firm { id: Integer[1]; nm: String[1]; addr: a::Addr[1]; }
+Class a::Addr { city: String[1]; land: String[1]; sites: a::Site[*]; }
+Class a::Site { sid: Integer[1]; sn: String[1]; size: Integer[1]; }
+Association a::Member { people: a::Person[*]; grps: a::Grp[*]; }
+Association a::PMember { pp: a::Plain[*]; pg: a::PGrp[*]; }
+Association a::Emp { firm: a::Firm[0..1]; staff: a::Plain[*]; }
+###Relational
+Database a::DB (
+  Table PERSON ( milestoning(business(BUS_FROM = F, BUS_THRU = T)) ID INTEGER PRIMARY KEY, NAME VARCHAR(20), FID INTEGER, F DATE PRIMARY KEY, T DATE)
+  Table GRP ( milestoning(business(BUS_FROM = F, BUS_THRU = T)) ID INTEGER PRIMARY KEY, TITLE VARCHAR(20), N INTEGER, F DATE PRIMARY KEY, T DATE)
+  Table PG ( milestoning(business(BUS_FROM = F, BUS_THRU = T)) PID INTEGER PRIMARY KEY, GID INTEGER PRIMARY KEY, F DATE PRIMARY KEY, T DATE)
+  Table FIRM (ID INTEGER PRIMARY KEY, NM VARCHAR(20), CITY VARCHAR(20), LAND VARCHAR(20))
+  Table SITE (SID INTEGER PRIMARY KEY, FID INTEGER, SN VARCHAR(20), SZ INTEGER)
+  Join PP (PERSON.ID = PG.PID)
+  Join GG (PG.GID = GRP.ID)
+  Join PF (PERSON.FID = FIRM.ID)
+  Join FS (FIRM.ID = SITE.FID)
+)
+###Mapping
+Mapping a::M (
+  *a::Person[person]: Relational { ~mainTable [a::DB]PERSON id: PERSON.ID, name: PERSON.NAME }
+  *a::Grp[grp]: Relational { ~mainTable [a::DB]GRP gid: GRP.ID, title: GRP.TITLE, n: GRP.N }
+  *a::Plain[plain]: Relational { ~mainTable [a::DB]PERSON id: PERSON.ID, name: PERSON.NAME }
+  *a::PGrp[pgrp]: Relational { ~mainTable [a::DB]GRP gid: GRP.ID, title: GRP.TITLE, n: GRP.N }
+  *a::Firm[firm]: Relational { ~mainTable [a::DB]FIRM id: FIRM.ID, nm: FIRM.NM, addr( city: FIRM.CITY, land: FIRM.LAND, sites: [a::DB]@FS ) }
+  *a::Site[site]: Relational { ~mainTable [a::DB]SITE sid: SITE.SID, sn: SITE.SN, size: SITE.SZ }
+  a::Member: Relational { AssociationMapping ( people[grp, person]: [a::DB]@GG > [a::DB]@PP, grps[person, grp]: [a::DB]@PP > [a::DB]@GG ) }
+  a::PMember: Relational { AssociationMapping ( pp[pgrp, plain]: [a::DB]@GG > [a::DB]@PP, pg[plain, pgrp]: [a::DB]@PP > [a::DB]@GG ) }
+  a::Emp: Relational { AssociationMapping ( firm[plain, firm]: [a::DB]@PF, staff[firm, plain]: [a::DB]@PF ) }
+)
+###Connection
+RelationalDatabaseConnection a::CN { store: a::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime a::RT { mappings: [a::M]; connections: [ a::DB: [ c: a::CN ] ]; }
+@@q A groups a::RT
+a::Plain.all()->project(~[id: x|$x.name, n: x|$x.pg->size(), m: x|$x.pg.n->max(), t: x|$x.pg.title->sort()->joinStrings('-'), u: x|$x.pg.title->distinct()->size()])
+@@a
+[ann, 4, 8, blue-gold-navy-red, 4]
+[anna, 4, 8, blue-gold-navy-red, 4]
+[bob, 2, 8, blue-navy, 2]
+[cid, 1, 5, red, 1]
+[dan, 0, null, null, 0]
+@@q A groups.some a::RT
+a::Plain.all()->filter(p|$p.pg->exists(g|$g.title == 'navy'))->project(~[id: p|$p.id, nm: p|$p.name])
+@@a
+[1, ann]
+[1, anna]
+[2, bob]
+@@q A groups.none a::RT
+a::Plain.all()->filter(p|$p.pg->isEmpty())->project(~[id: p|$p.id, nm: p|$p.name])
+@@a
+[4, dan]
+@@q A groups.back a::RT
+a::PGrp.all()->project(~[id: g|$g.gid, t: g|$g.title, n: g|$g.pp->size(), names: g|$g.pp.name->sort()->joinStrings('-')])
+@@a
+[1, red, 3, ann-anna-cid]
+[2, blue, 3, ann-anna-bob]
+[2, navy, 3, ann-anna-bob]
+[3, gold, 2, ann-anna]
+@@q A groups.of-many a::RT
+a::Plain.all()->project(~[id: p|$p.id, nm: p|$p.name, n: p|$p.pg->filter(g|$g.pp->size() > 2).title->sort()->joinStrings('-')])
+@@a
+[1, ann, blue-navy-red]
+[1, anna, blue-navy-red]
+[2, bob, blue-navy]
+[3, cid, red]
+[4, dan, null]
+@@q A groups.pages a::RT
+a::Plain.all()->project(~[id: p|$p.name, n: p|$p.pg.pp->size(), v: p|$p.pg.pp->distinct()->size(), w: p|$p.pg.pp.id->sum()])
+@@a
+[ann, 11, 4, 15]
+[anna, 11, 4, 15]
+[bob, 6, 3, 8]
+[cid, 3, 3, 5]
+[dan, 0, 0, null]
+@@q A three-tables a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.staff.pg.pp.pg->size(), d: x|$x.staff.pg.pp.pg->distinct()->size(), s: x|$x.staff.pg.pp.pg.gid->sum(), t: x|$x.staff.pg.pp.pg.title->distinct()->sort()->joinStrings('-')])
+@@a
+[1, 57, 4, 113, blue-gold-navy-red]
+[2, 46, 4, 90, blue-gold-navy-red]
+[3, 0, 0, null, null]
+@@q A three-tables.some a::RT
+a::Firm.all()->filter(f|$f.staff.pg.pp.pg->exists(g|$g.title == 'gold'))->project(~[id: f|$f.id])
+@@a
+[1]
+[2]
+@@q A root.size a::RT
+a::Firm.all().staff.pg.pp->size()
+@@a
+[31]
+@@q A root.distinct a::RT
+a::Firm.all().staff.pg.pp->distinct()->size()
+@@a
+[4]
+@@q A root.three a::RT
+a::Firm.all().staff.pg.pp.pg->size()
+@@a
+[103]
+@@q A dated.2021 a::RT
+a::Person.all(%2021-06-01)->project(~[id: p|$p.id, nm: p|$p.name, n: p|$p.grps->size(), t: p|$p.grps.title->sort()->joinStrings('-')])
+@@a
+[1, ann, 2, blue-red]
+[2, bob, 1, blue]
+[3, cid, 0, null]
+[4, dan, 0, null]
+@@q A dated.2021.none a::RT
+a::Person.all(%2021-06-01)->filter(p|$p.grps->isEmpty())->project(~[id: p|$p.id, nm: p|$p.name])
+@@a
+[3, cid]
+[4, dan]
+@@q A dated.2021.people a::RT
+a::Person.all(%2021-06-01)->project(~[id: p|$p.id, n: p|$p.grps.people->size(), t: p|$p.grps.people.name->sort()->joinStrings('-')])
+@@a
+[1, 3, ann-ann-bob]
+[2, 2, ann-bob]
+[3, 0, null]
+[4, 0, null]
+@@q A dated.2025 a::RT
+a::Person.all(%2025-06-01)->project(~[id: p|$p.id, nm: p|$p.name, n: p|$p.grps->size(), t: p|$p.grps.title->sort()->joinStrings('-')])
+@@a
+[1, anna, 2, gold-red]
+[2, bob, 1, navy]
+[3, cid, 0, null]
+[4, dan, 0, null]
+@@q A dated.2025.none a::RT
+a::Person.all(%2025-06-01)->filter(p|$p.grps->isEmpty())->project(~[id: p|$p.id, nm: p|$p.name])
+@@a
+[3, cid]
+[4, dan]
+@@q A dated.2025.people a::RT
+a::Person.all(%2025-06-01)->project(~[id: p|$p.id, n: p|$p.grps.people->size(), t: p|$p.grps.people.name->sort()->joinStrings('-')])
+@@a
+[1, 2, anna-anna]
+[2, 1, bob]
+[3, 0, null]
+[4, 0, null]
+@@q A dated.other a::RT
+a::Person.all(%2025-06-01)->project(~[id: p|$p.id, n: p|$p.grps(%2021-06-01)->size(), t: p|$p.grps(%2021-06-01).title->sort()->joinStrings('-')])
+@@a
+[1, 2, blue-red]
+[2, 1, blue]
+[3, 0, null]
+[4, 0, null]
+@@q A sites a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.addr.sites->size(), m: x|$x.addr.sites.size->sum(), t: x|$x.addr.sites.sn->sort()->joinStrings('-'), h: x|$x.addr.sites.sn->contains('s3')])
+@@a
+[1, 2, 30, s1-s2, false]
+[2, 1, 5, s3, true]
+[3, 0, null, null, false]
+@@q A sites.some a::RT
+a::Firm.all()->filter(f|$f.addr.sites->exists(s|$s.size > 15))->project(~[id: f|$f.id])
+@@a
+[1]
+@@q A sites.of-the-firm a::RT
+a::Plain.all()->project(~[id: x|$x.name, n: x|$x.firm.addr.sites->size(), m: x|$x.firm.addr.sites.size->max(), e: x|$x.firm.addr.sites->isEmpty()])
+@@a
+[ann, 2, 20, false]
+[anna, 1, 5, false]
+[bob, 2, 20, false]
+[cid, 1, 5, false]
+[dan, 0, null, true]
+@@q A same-name a::RT
+a::Firm.all()->filter(x|$x.staff->exists(x|$x.pg->size() == 2))->project(~[id: x|$x.id, n: x|$x.staff->filter(x|$x.pg->size() > 1)->size(), m: x|$x.staff->map(x|$x.pg->size())->sum()])
+@@a
+[1, 2, 6]
+@@q A read-of-the-middle a::RT
+a::Firm.all()->filter(f|$f.staff->exists(p|$p.pg->exists(f|$f.pp->size() == $p.id + 1)))->project(~[id: f|$f.id])
+@@a
+[1]
+[2]
+@@q A read-of-the-first a::RT
+a::Firm.all()->project(~[id: f|$f.id, n: f|$f.staff->filter(s|$s.pg.pp->exists(q|$q.id == $f.id))->size(), m: f|$f.staff->filter(s|$s.pg.pp->filter(q|$q.id > $f.id)->size() > $f.id)->size()])
+@@a
+[1, 2, 2]
+[2, 1, 0]
+[3, 0, 0]
+@@q A group-key a::RT
+a::Firm.all()->groupBy([f|$f.staff->size()], [agg(f|$f.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[2, 2]
+@@q A group-aggregate a::RT
+a::Plain.all()->groupBy([p|$p.firm.nm], [agg(p|$p.pg->size(), y|$y->sum())], ['f', 'c'])
+@@a
+[X, 6]
+[Y, 5]
+[null, 0]
+@@q A kept-by-rank a::RT
+a::Firm.all()->project(~[id: f|$f.id, n: f|$f.staff->size()])->sort([~n->descending(), ~id->ascending()])->limit(2)
+@@a
+[1, 2]
+[2, 2]
+@@q A under-if a::RT
+a::Firm.all()->project(~[id: f|$f.id, t: f|if($f.staff->isEmpty(), |'none', |$f.staff.name->sort()->joinStrings('+'))])
+@@a
+[1, ann+bob]
+[2, anna+cid]
+[3, none]
+@@q A own-values a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.staff.id->filter(a|$a > 1)->size(), t: x|$x.staff.name->filter(a|$a != 'bob')->sort()->joinStrings('-'), m: x|$x.staff->map(s|$s.name + '!')->filter(a|$a != 'bob!')->size(), h: x|$x.staff.id->filter(a|$a > 1)->map(a|$a * 2)->contains(6)])
+@@a
+[1, 1, ann, 1, false]
+[2, 1, anna-cid, 2, true]
+[3, 0, null, 0, false]
+@@q A joined.size a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.staff->concatenate($x.staff)->size(), e: x|$x.staff->concatenate($x.staff)->isEmpty(), s: x|$x.staff->concatenate($x.staff).id->sum()])
+@@a
+[1, 4, false, 6]
+[2, 4, false, 8]
+[3, 0, true, null]
+@@q A joined.colleagues a::RT
+a::Plain.all()->project(~[id: x|$x.name, n: x|$x.firm.staff->concatenate($x.pg.pp)->size(), t: x|$x.firm.staff->concatenate($x.pg.pp).name->distinct()->sort()->joinStrings('-'), c: x|$x.firm.staff->concatenate($x.pg.pp).name->contains('cid')])
+@@a
+[ann, 13, ann-anna-bob-cid, true]
+[anna, 13, ann-anna-bob-cid, true]
+[bob, 8, ann-anna-bob, false]
+[cid, 5, ann-anna-cid, true]
+[dan, 0, null, false]
+@@q A joined.some a::RT
+a::Plain.all()->filter(p|$p.firm.staff->concatenate($p.pg.pp)->exists(c|$c.name == 'cid'))->project(~[id: p|$p.id, n: p|$p.name])
+@@a
+[1, ann]
+[1, anna]
+[3, cid]
+@@q A joined.all a::RT
+a::Plain.all()->filter(p|$p.firm.staff->concatenate($p.pg.pp)->forAll(c|$c.name != 'cid'))->project(~[id: p|$p.id, n: p|$p.name])
+@@a
+[2, bob]
+[4, dan]
+@@q A joined.values a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.staff.name->concatenate($x.staff.pg.title)->size(), d: x|$x.staff.name->concatenate($x.staff.pg.title)->distinct()->size(), t: x|$x.staff.name->concatenate($x.staff.pg.title)->sort()->joinStrings('-'), h: x|$x.staff.name->concatenate($x.staff.pg.title)->contains('red')])
+@@a
+[1, 8, 6, ann-blue-blue-bob-gold-navy-navy-red, true]
+[2, 7, 6, anna-blue-cid-gold-navy-red-red, true]
+[3, 0, 0, null, false]
+@@q A joined.numbers a::RT
+a::Firm.all()->project(~[id: x|$x.id, s: x|$x.staff.id->concatenate($x.staff.pg.n)->sum(), m: x|$x.staff.id->concatenate($x.staff.pg.n)->max(), k: x|$x.staff.id->concatenate($x.staff.pg.n)->filter(v|$v > 5)->sum(), c: x|$x.staff.id->concatenate($x.staff.pg.n)->filter(v|$v > 5)->size()])
+@@a
+[1, 38, 8, 30, 4]
+[2, 29, 8, 15, 2]
+[3, null, null, null, 0]
+@@seed B
+FIRM|1|X
+FIRM|2|Y
+FIRM|3|Z
+PERSON|1|ann|1|30
+PERSON|2|bob|1|40
+PERSON|3|cid|2|null
+PERSON|4|ann|1|20
+PERSON|5|dan|null|50
+@@model B
+###Pure
+Class a::Firm { id: Integer[1]; nm: String[1]; names: String[*]; ages: Integer[*]; one: a::Box[0..1]; }
+Class a::Box { tag: String[1]; kids: String[*]; }
+Class a::Plain { id: Integer[1]; name: String[1]; firm: a::Firm[0..1]; }
+###Relational
+Database a::DB (
+  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), FID INTEGER, AGE INTEGER)
+  Table FIRM (ID INTEGER PRIMARY KEY, NM VARCHAR(20))
+  Join PF (PERSON.FID = FIRM.ID)
+)
+###Mapping
+Mapping a::M (
+  *a::Firm[firm]: Relational { ~mainTable [a::DB]FIRM id: FIRM.ID, nm: FIRM.NM, names: [a::DB]@PF | PERSON.NAME, ages: [a::DB]@PF | PERSON.AGE, one( tag: FIRM.NM, kids: [a::DB]@PF | PERSON.NAME ) }
+  *a::Plain[plain]: Relational { ~mainTable [a::DB]PERSON id: PERSON.ID, name: PERSON.NAME, firm: [a::DB]@PF }
+)
+###Connection
+RelationalDatabaseConnection a::CN { store: a::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime a::RT { mappings: [a::M]; connections: [ a::DB: [ c: a::CN ] ]; }
+@@q B names a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.names->size(), e: x|$x.names->isEmpty(), h: x|$x.names->contains('ann'), t: x|$x.names->sort()->joinStrings('-'), d: x|$x.names->distinct()->size(), o: x|$x.names->contains($x.nm)])
+@@a
+[1, 3, false, true, ann-ann-bob, 2, false]
+[2, 1, false, false, cid, 1, false]
+[3, 0, true, false, null, 0, false]
+@@q B names.each a::RT
+a::Firm.all()->project(~[id: f|$f.id, n: f|$f.names])
+@@a
+[1, ann]
+[1, ann]
+[1, bob]
+[2, cid]
+[3, null]
+@@q B names.none a::RT
+a::Firm.all()->filter(f|$f.names->isEmpty())->project(~[id: f|$f.id])
+@@a
+[3]
+@@q B names.some a::RT
+a::Firm.all()->filter(f|$f.names->isNotEmpty())->project(~[id: f|$f.id])
+@@a
+[1]
+[2]
+@@q B ages a::RT
+a::Firm.all()->project(~[id: x|$x.id, s: x|$x.ages->sum(), m: x|$x.ages->max(), f: x|$x.ages->sort()->first(), k: x|$x.ages->filter(a|$a > 25)->size(), w: x|$x.ages->map(a|$a * 2)->sum(), z: x|$x.ages->map(a|$a * 2)->filter(a|$a > 50)->size(), o: x|$x.ages->filter(a|$a > $x.id * 25)->size()])
+@@a
+[1, 90, 40, 20, 2, 180, 2, 2]
+[2, null, null, null, 0, null, 0, 0]
+[3, null, null, null, 0, null, 0, 0]
+@@q B ages.some a::RT
+a::Firm.all()->filter(f|$f.ages->exists(a|$a > 25))->project(~[id: f|$f.id])
+@@a
+[1]
+@@q B ages.all a::RT
+a::Firm.all()->filter(f|$f.ages->forAll(a|$a > 25))->project(~[id: f|$f.id])
+@@a
+[2]
+[3]
+@@q B of-the-firm a::RT
+a::Plain.all()->project(~[id: x|$x.id, n: x|$x.firm.names->size(), h: x|$x.firm.names->contains($x.name), k: x|$x.firm.names->filter(n|$n != $x.name)->size()])
+@@a
+[1, 3, true, 1]
+[2, 3, true, 2]
+[3, 1, true, 0]
+[4, 3, true, 1]
+[5, 0, false, 0]
+@@q B in-an-object-of-the-row a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.one.kids->size(), e: x|$x.one.kids->isEmpty()])
+@@a
+[1, 3, false]
+[2, 1, false]
+[3, 0, true]
+@@q B kept-by-size a::RT
+a::Firm.all()->filter(f|$f.names->size() > 1)->project(~[id: f|$f.id, n: f|$f.names->size()])
+@@a
+[1, 3]
+@@q B group-key a::RT
+a::Firm.all()->groupBy([f|$f.names->size()], [agg(f|$f.id, y|$y->sum())], ['n', 's'])
+@@a
+[0, 3]
+[1, 2]
+[3, 1]
+@@seed C
+PERS|1|ann|10
+PERS|2|bob|10
+PERS|3|cid|20
+PERS|4|dan|null
+CITY|10|rome
+CITY|20|oslo
+CITY|30|bern
+FIRM|1|X|rome
+FIRM|2|Y|oslo
+FIRM|3|Z|bern
+FIRM|4|W|rome
+@@model C
+###Pure
+Class a::Pers { id: Integer[1]; name: String[1]; town: String[0..1]; }
+Class a::Firm { id: Integer[1]; nm: String[1]; town: String[1]; }
+Association a::Near { near: a::Firm[*]; folk: a::Pers[*]; }
+###Relational
+Database a::DB (
+  Table PERS (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), CID INTEGER)
+  Table CITY (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+  Table FIRM (ID INTEGER PRIMARY KEY, NM VARCHAR(20), TOWN VARCHAR(20))
+  Join PC (PERS.CID = CITY.ID)
+)
+###Mapping
+Mapping a::M (
+  *a::Pers[p]: Relational { ~mainTable [a::DB]PERS id: PERS.ID, name: PERS.NAME, town: @PC | CITY.NAME }
+  *a::Firm[f]: Relational { ~mainTable [a::DB]FIRM id: FIRM.ID, nm: FIRM.NM, town: FIRM.TOWN }
+  a::Near: XStore { near[p, f]: $this.town == $that.town, folk[f, p]: $this.town == $that.town }
+)
+###Connection
+RelationalDatabaseConnection a::CN { store: a::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime a::RT { mappings: [a::M]; connections: [ a::DB: [ c: a::CN ] ]; }
+@@q C folk a::RT
+a::Firm.all()->project(~[id: x|$x.id, n: x|$x.folk->size(), t: x|$x.folk.name->sort()->joinStrings('-'), w: x|$x.folk.town->distinct()->sort()->joinStrings('-'), e: x|$x.folk->isEmpty()])
+@@a
+[1, 2, ann-bob, rome, false]
+[2, 1, cid, oslo, false]
+[3, 0, null, null, true]
+[4, 2, ann-bob, rome, false]
+@@q C folk.each a::RT
+a::Firm.all()->project(~[id: f|$f.id, n: f|$f.folk.name])
+@@a
+[1, ann]
+[1, bob]
+[2, cid]
+[3, null]
+[4, ann]
+[4, bob]
+@@q C folk.some a::RT
+a::Firm.all()->filter(f|$f.folk->exists(p|$p.town == 'rome' && $p.name == 'bob'))->project(~[id: f|$f.id])
+@@a
+[1]
+[4]
+@@q C folk.none a::RT
+a::Firm.all()->filter(f|$f.folk->isEmpty())->project(~[id: f|$f.id])
+@@a
+[3]

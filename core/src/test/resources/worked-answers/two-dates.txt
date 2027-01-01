@@ -1,0 +1,82 @@
+@@seed D
+PROD|1|3|prod|2020-01-01|9999-12-31
+PROD|10|null|old|2020-01-01|2021-01-01
+PROD|11|4|new|2021-01-01|9999-12-31
+PART|2|1|part20|2020-01-01|2021-01-01
+PART|2|1|part21|2021-01-01|9999-12-31
+PART|12|1|late|2021-01-01|9999-12-31
+BOX|3|box20|2020-01-01|2021-01-01
+BOX|3|box21|2021-01-01|9999-12-31
+BOX|4|crate20|2020-01-01|2021-01-01
+BOX|4|crate21|2021-01-01|9999-12-31
+LINK|1|3|2020-01-01|2021-01-01
+LINK|1|4|2021-01-01|9999-12-31
+LINK|11|3|2021-01-01|9999-12-31
+TAG|3|b20|2020-01-01|2021-01-01
+TAG|3|b21|2021-01-01|9999-12-31
+TAG|4|c20|2020-01-01|2021-01-01
+TAG|4|c21|2021-01-01|9999-12-31
+@@model D
+###Pure
+Class <<temporal.businesstemporal>> t::Prod { name: String[1]; box: t::Box[0..1]; linked: t::Box[0..1]; parts: t::Part[*]; }
+Class <<temporal.businesstemporal>> t::Part { name: String[1]; }
+Class <<temporal.businesstemporal>> t::Box { name: String[1]; labels: String[*]; }
+###Relational
+Database t::DB
+(
+  Table PROD (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER, BOX INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table PART (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER, PROD INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table BOX (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table LINK (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) PROD INTEGER, BOX INTEGER, FROM_Z DATE, THRU_Z DATE)
+  Table TAG (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) OWNER INTEGER, WORD VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Join PROD_PART(PROD.ID = PART.PROD)
+  Join PROD_BOX(PROD.BOX = BOX.ID)
+  Join PROD_LINK(PROD.ID = LINK.PROD)
+  Join LINK_BOX(LINK.BOX = BOX.ID)
+  Join BOX_TAG(BOX.ID = TAG.OWNER)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Prod[p]: Relational
+  {
+    ~mainTable [t::DB]PROD
+    name: [t::DB]PROD.NAME,
+    box[b]: [t::DB]@PROD_BOX,
+    linked[b]: [t::DB]@PROD_LINK > [t::DB]@LINK_BOX,
+    parts[a]: [t::DB]@PROD_PART
+  }
+  *t::Part[a]: Relational { ~mainTable [t::DB]PART name: [t::DB]PART.NAME }
+  *t::Box[b]: Relational { ~mainTable [t::DB]BOX name: [t::DB]BOX.NAME, labels: [t::DB]@BOX_TAG | [t::DB]TAG.WORD }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D two-dates.a-list-at-each t::RT
+t::Prod.all(%2020-06-01)->project([p|$p.name, p|$p.box(%2020-06-01).labels->joinStrings(','), p|$p.box(%2021-06-01).labels->joinStrings(',')],['n','a','b'])
+@@a
+[old, null, null]
+[prod, b20, b21]
+@@q D two-dates.a-value-and-a-list t::RT
+t::Prod.all(%2020-06-01)->project([p|$p.name, p|$p.box(%2020-06-01).name, p|$p.box(%2021-06-01).labels->joinStrings(',')],['n','a','b'])
+@@a
+[old, null, null]
+[prod, box20, b21]
+@@q D two-dates.both-asked t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2020-06-01).labels->contains('b20') && $p.box(%2021-06-01).labels->contains('b21'))->project([p|$p.name],['n'])
+@@a
+[prod]
+@@q D two-dates.each-asked-for-the-other t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2020-06-01).labels->contains('b21') || $p.box(%2021-06-01).labels->contains('b20'))->project([p|$p.name],['n'])
+@@a
+@@q D two-dates.through-a-table-between t::RT
+t::Prod.all(%2020-06-01)->project([p|$p.name, p|$p.linked(%2020-06-01).labels->joinStrings(','), p|$p.linked(%2021-06-01).labels->joinStrings(',')],['n','a','b'])
+@@a
+[old, null, null]
+[prod, b20, c21]
+@@q D two-dates.then-a-step t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2020-06-01).labels->contains('b20') && $p.box(%2021-06-01).labels->contains('b21')).parts(%2021-06-01).name
+@@a
+[late]
+[part21]

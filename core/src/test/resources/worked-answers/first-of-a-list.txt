@@ -1,0 +1,235 @@
+The first of a list of its source's objects, in a line of a mapping in Pure, over a JSON document (doc), a JSON column
+of a table (col) and tables (tab, whose rows have no first: the two that match hold the same). A value that each
+object has, read of the first, is the first of the list's values: one for each source object, where the reader of rows
+would pass over the first and give every one. A fetch makes the object that the line gives.
+
+@@model doc
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class t::V { k: Integer[1]; v: String[0..1]; }
+Class t::H { k: Integer[1]; v: String[0..1]; }
+Class t::W { k: Integer[1]; v: String[0..1]; }
+Class t::F { k: Integer[1]; o: t::O[0..1]; }
+Class t::A { k: Integer[1]; o: t::O[0..1]; }
+Class t::O { it: String[1]; }
+###Mapping
+Mapping t::M
+(
+  *t::V: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->first().item }
+  *t::H: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->head().item }
+  *t::W: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p')).item->first() }
+  *t::F: Pure { ~src s::Person k: $src.id, o: $src.orders->filter(o|$o.item->startsWith('p'))->first() }
+  *t::A: Pure { ~src s::Person k: $src.id, o: $src.orders->first() }
+  *t::O: Pure { ~src s::Order it: $src.item }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Person; url: 'data:application/json,[{"id":1,"first":"Ann","orders":[{"item":"pen","qty":2},{"item":"pad","qty":3},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","orders":[]},{"id":3,"first":"Cy","orders":[{"item":"cup","qty":1}]}]'; } }# ] ]; }
+@@q doc first_column t::RT
+t::V.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q doc first_fetch t::RT
+t::V.all()->graphFetch(#{t::V{k,v}}#)->serialize(#{t::V{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q doc head_column t::RT
+t::H.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q doc values_first_column t::RT
+t::W.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q doc values_first_fetch t::RT
+t::W.all()->graphFetch(#{t::W{k,v}}#)->serialize(#{t::W{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q doc object_fetch t::RT
+t::F.all()->graphFetch(#{t::F{k,o{it}}}#)->serialize(#{t::F{k,o{it}}}#)
+@@a
+[{"k":1,"o":{"it":"pen"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q doc object_column t::RT
+t::F.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q doc object_filter t::RT
+t::F.all()->filter(x|$x.o.it == 'pad')->project([x|$x.k],['k'])
+@@a
+
+@@q doc unfiltered_fetch t::RT
+t::A.all()->graphFetch(#{t::A{k,o{it}}}#)->serialize(#{t::A{k,o{it}}}#)
+@@a
+[{"k":1,"o":{"it":"pen"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"it":"cup"}}]
+@@seed col
+D|1|{"id":1,"first":"Ann","orders":[{"item":"pen","qty":2},{"item":"pad","qty":3},{"item":"ink","qty":1}]}
+D|2|{"id":2,"first":"Bob","orders":[]}
+D|3|{"id":3,"first":"Cy","orders":[{"item":"cup","qty":1}]}
+@@model col
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::V { k: Integer[1]; v: String[0..1]; }
+Class t::H { k: Integer[1]; v: String[0..1]; }
+Class t::W { k: Integer[1]; v: String[0..1]; }
+Class t::F { k: Integer[1]; o: t::O[0..1]; }
+Class t::A { k: Integer[1]; o: t::O[0..1]; }
+Class t::O { it: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+  *t::V: Pure { ~src s::Row k: $src.id, v: $src.doc.orders->filter(o|$o.item->startsWith('p'))->first().item }
+  *t::H: Pure { ~src s::Row k: $src.id, v: $src.doc.orders->filter(o|$o.item->startsWith('p'))->head().item }
+  *t::W: Pure { ~src s::Row k: $src.id, v: $src.doc.orders->filter(o|$o.item->startsWith('p')).item->first() }
+  *t::F: Pure { ~src s::Row k: $src.id, o: $src.doc.orders->filter(o|$o.item->startsWith('p'))->first() }
+  *t::A: Pure { ~src s::Row k: $src.id, o: $src.doc.orders->first() }
+  *t::O: Pure { ~src s::Order it: $src.item }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q col first_column t::RT
+t::V.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q col first_fetch t::RT
+t::V.all()->graphFetch(#{t::V{k,v}}#)->serialize(#{t::V{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q col head_column t::RT
+t::H.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q col values_first_column t::RT
+t::W.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q col values_first_fetch t::RT
+t::W.all()->graphFetch(#{t::W{k,v}}#)->serialize(#{t::W{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q col object_fetch t::RT
+t::F.all()->graphFetch(#{t::F{k,o{it}}}#)->serialize(#{t::F{k,o{it}}}#)
+@@a
+[{"k":1,"o":{"it":"pen"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q col object_column t::RT
+t::F.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q col object_filter t::RT
+t::F.all()->filter(x|$x.o.it == 'pad')->project([x|$x.k],['k'])
+@@a
+
+@@q col unfiltered_fetch t::RT
+t::A.all()->graphFetch(#{t::A{k,o{it}}}#)->serialize(#{t::A{k,o{it}}}#)
+@@a
+[{"k":1,"o":{"it":"pen"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"it":"cup"}}]
+@@seed tab
+P|1|Ann
+P|2|Bob
+P|3|Cy
+O|11|1|pen|2
+O|12|1|pen|3
+O|13|1|ink|1
+O|14|3|cup|1
+@@model tab
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; }
+Class s::Order { oid: Integer[1]; item: String[1]; qty: Integer[1]; }
+Association s::PO { person: s::Person[1]; orders: s::Order[*]; }
+Class t::V { k: Integer[1]; v: String[0..1]; }
+Class t::H { k: Integer[1]; v: String[0..1]; }
+Class t::W { k: Integer[1]; v: String[0..1]; }
+Class t::F { k: Integer[1]; o: t::O[0..1]; }
+Class t::A { k: Integer[1]; o: t::O[0..1]; }
+Class t::O { it: String[1]; }
+###Relational
+Database t::DB ( Table P (ID INTEGER PRIMARY KEY, FIRST VARCHAR(20)) Table O (OID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PO (P.ID = O.PID) )
+###Mapping
+Mapping t::M
+(
+  *s::Person: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, first: [t::DB]P.FIRST }
+  *s::Order: Relational { ~mainTable [t::DB]O oid: [t::DB]O.OID, item: [t::DB]O.ITEM, qty: [t::DB]O.QTY }
+  s::PO: Relational { AssociationMapping ( person: [t::DB]@PO, orders: [t::DB]@PO ) }
+  *t::V: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->first().item }
+  *t::H: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->head().item }
+  *t::W: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p')).item->first() }
+  *t::F: Pure { ~src s::Person k: $src.id, o: $src.orders->filter(o|$o.item->startsWith('p'))->first() }
+  *t::A: Pure { ~src s::Person k: $src.id, o: $src.orders->first() }
+  *t::O: Pure { ~src s::Order it: $src.item }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q tab first_column t::RT
+t::V.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q tab first_fetch t::RT
+t::V.all()->graphFetch(#{t::V{k,v}}#)->serialize(#{t::V{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q tab head_column t::RT
+t::H.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q tab object_column t::RT
+t::F.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q tab object_filter t::RT
+t::F.all()->filter(x|$x.o.it == 'pad')->project([x|$x.k],['k'])
+@@a
+

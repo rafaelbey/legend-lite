@@ -27,3 +27,14 @@ filegroup(
     srcs = glob(["legend-engine-xts-sql/legend-engine-xt-sql-e2e-tests/src/test/resources/parity-tests/**/*.yaml"]),
     visibility = ["//visibility:public"],
 )
+
+# legend-engine's engine model integration tests (EMIT, docs/emit/emit.md): each `*.emit.yaml` and its `.pure` files, for
+# //compatibility/test-runner:emit_verdicts
+filegroup(
+    name = "emit_models",
+    srcs = glob([
+        "**/src/test/resources/*emit-models*/**/*.emit.yaml",
+        "**/src/test/resources/*emit-models*/**/*.pure",
+    ]),
+    visibility = ["//visibility:public"],
+)

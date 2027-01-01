@@ -179,7 +179,7 @@ function model::mergedPerson(): Relation<(name:String, region:String, score:Floa
 | Feature | Status | What to Build |
 |---------|--------|---------------|
 | E6 Union | ❌ | 1. Builder must parse `Operation { union(...) }` syntax. 2. MappingNormalizer emits `->concatenate()` of the referenced set implementations. 3. Column alignment between the union branches. |
-| E7 Merge | ❌ | 1. Builder must parse `Operation { merge(...) }` with merge lambda. 2. MappingNormalizer emits `->join()` + merge/coalesce logic. 3. More complex — merge lambda defines conflict resolution. |
+| E7 Merge | partly | A merge of relational sets has its sets' rows, as a union has. A graph fetch, where the objects its lambda matches are one object, is refused by name, as is a merge of other sets. |
 
 **Priority**: E6 Union (Medium), E7 Merge (Medium)
 

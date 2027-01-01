@@ -23,12 +23,12 @@ public sealed interface AuthenticationSpec
                 AuthenticationSpec.ApiToken,
                 AuthenticationSpec.MiddleTierUserNamePassword,
         AuthenticationSpec.GcpWorkloadIdentityFederation,
-                AuthenticationSpec.OAuth {
+                AuthenticationSpec.OAuth,
+                AuthenticationSpec.PreSharedKey {
 
     /** Whether opening a session with it needs no credential: no authentication, the engine's test default and the
-     *  test harness's. Every other carries one (a password, a token, a key), which no session the platform opens reads
-     *  yet (exec.Sessions refuses it by name). Each flavour answers (the dialect program's Phase 5, 2026-10-16: until
-     *  then exec.Sessions switched on them). */
+     *  test harness's. Every other carries one (a password, a token, a key). Each flavour answers (the dialect program's
+     *  Phase 5, 2026-10-16: until then exec.Sessions switched on them). */
     default boolean credentialFree() {
         return switch (this) {
             case NoAuth a -> true;
@@ -43,6 +43,7 @@ public sealed interface AuthenticationSpec
             case MiddleTierUserNamePassword a -> false;
             case OAuth a -> false;
             case GcpWorkloadIdentityFederation a -> false;
+            case PreSharedKey a -> false;
         };
     }
 
@@ -65,6 +66,7 @@ public sealed interface AuthenticationSpec
             case MiddleTierUserNamePassword a -> null;
             case OAuth a -> null;
             case GcpWorkloadIdentityFederation a -> null;
+            case PreSharedKey a -> null;
         };
     }
 
@@ -101,7 +103,7 @@ public sealed interface AuthenticationSpec
             String userNameVaultReference, String passwordVaultReference)
             implements AuthenticationSpec {}
 
-    /** Engine's Snowflake public-key auth; carried for parse coverage. */
+    /** Engine's Snowflake public-key auth: the private key and its pass phrase are vault references. */
     record SnowflakePublic(String publicUserName,
             String privateKeyVaultReference, String passPhraseVaultReference)
             implements AuthenticationSpec {}
@@ -125,4 +127,9 @@ public sealed interface AuthenticationSpec
             java.util.List<String> additionalGcpScopes)
             implements AuthenticationSpec {
     }
+
+    /** A pre-shared key, named by its vault reference and never written itself (lite's own, for a Deephaven server:
+     *  docs/DEEPHAVEN_PLAN_2026_10_22.md §4). Not the engine's {@code #PSK{ psk: '...'; }#} island, which carries the
+     *  key. */
+    record PreSharedKey(String keyVaultReference) implements AuthenticationSpec {}
 }

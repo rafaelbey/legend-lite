@@ -42,7 +42,34 @@ public record DatabaseDefinition(
         List<TableDefinition> tabularFunctions,
         List<JoinDefinition> joins,
         List<FilterDefinition> filters,
-        List<FilterDefinition> multiGrainFilters) implements PackageableElement {
+        List<FilterDefinition> multiGrainFilters,
+        List<StoreAnnotation> annotations) implements PackageableElement {
+
+    /** A database whose store elements carry no stereotype or tagged value. */
+    public DatabaseDefinition(String qualifiedName, List<String> includes, List<SchemaDefinition> schemas,
+            List<TableDefinition> tables, List<ViewDefinition> views, List<TableDefinition> tabularFunctions,
+            List<JoinDefinition> joins, List<FilterDefinition> filters, List<FilterDefinition> multiGrainFilters) {
+        this(qualifiedName, includes, schemas, tables, views, tabularFunctions, joins, filters, multiGrainFilters,
+                List.of());
+    }
+
+    /** The stereotypes and tagged values written on a database's elements, as legend-engine reads them when it
+     *  compiles the database (RelationalCompilerExtension and HelperRelationalBuilder at the pin): the database's
+     *  stereotypes (not its tagged values), each schema's, each table's and each of its columns' (the first column of
+     *  a name; a later one is dropped with a warning), each view's; never a tabular function's, a join's or a
+     *  filter's. In that order, an element written with none left out. Lite reads them for the model's check alone. */
+    public record StoreAnnotation(Site site, String name, List<StereotypeApplication> stereotypes,
+            List<TaggedValue> taggedValues) {
+        public StoreAnnotation {
+            Objects.requireNonNull(site, "site");
+            Objects.requireNonNull(name, "name");
+            stereotypes = List.copyOf(stereotypes);
+            taggedValues = List.copyOf(taggedValues);
+        }
+
+        /** What a store annotation is written on. */
+        public enum Site { DATABASE, SCHEMA, TABLE, COLUMN, VIEW }
+    }
 
     public DatabaseDefinition {
         Objects.requireNonNull(qualifiedName, "Qualified name cannot be null");
@@ -54,6 +81,7 @@ public record DatabaseDefinition(
         joins             = joins             == null ? List.of() : List.copyOf(joins);
         filters           = filters           == null ? List.of() : List.copyOf(filters);
         multiGrainFilters = multiGrainFilters == null ? List.of() : List.copyOf(multiGrainFilters);
+        annotations       = annotations       == null ? List.of() : List.copyOf(annotations);
     }
 
     /** The tables of the synthetic {@code default} schema. The flat
@@ -94,6 +122,35 @@ public record DatabaseDefinition(
             }
         }
         return List.copyOf(out);
+    }
+
+    /** The tabular functions declared outside every schema block (the "default" schema's), as
+     *  {@link #defaultSchemaTables()} reads its tables. */
+    public List<TableDefinition> defaultSchemaFunctions() {
+        java.util.Set<Object> owned = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (SchemaDefinition s : schemas) {
+            owned.addAll(s.tabularFunctions());
+        }
+        List<TableDefinition> out = new java.util.ArrayList<>();
+        for (TableDefinition f : tabularFunctions) {
+            if (!owned.contains(f)) {
+                out.add(f);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** Whether this database declares a schema {@code schema} itself: a schema block of that name, or "default" where
+     *  it declares a relation outside every schema block (legend-engine's parser makes the default schema only then,
+     *  RelationalParseTreeWalker at the pin). */
+    public boolean declaresSchema(String schema) {
+        for (SchemaDefinition s : schemas) {
+            if (s.name().equals(schema)) {
+                return true;
+            }
+        }
+        return "default".equals(schema) && !(defaultSchemaTables().isEmpty() && defaultSchemaViews().isEmpty()
+                && defaultSchemaFunctions().isEmpty());
     }
 
     /** A named schema containing tables and views. */
@@ -151,9 +208,31 @@ public record DatabaseDefinition(
          * declared infinity date — the engine REQUIRES the latter for
          * {@code %latest} fetches (milestoning.pure getInfinityDate assert),
          * so it must be captured, never defaulted.
+         *
+         * @param columns every column the clauses name, in the order written (a clause's own: from then thru, in
+         *                then out, a snapshot's date). The table must declare each, and both upstream compilers
+         *                check them in this order; the two slots alone lose it, and lose a dimension written twice.
+         *                The check that the table declares each reads these; what plans a temporal query, and
+         *                lite's date rule on it, read the two slots, which hold a dimension's last clause
          */
         public record Milestoning(@com.legend.base.Nullable Business business,
-                @com.legend.base.Nullable Processing processing) {
+                @com.legend.base.Nullable Processing processing, @com.legend.base.Nullable Batches batches,
+                List<String> columns) {
+
+            public Milestoning {
+                columns = List.copyOf(columns);
+            }
+
+            /** What a table of a {@code Database} declares, whose processing dates are times. */
+            public Milestoning(@com.legend.base.Nullable Business business,
+                    @com.legend.base.Nullable Processing processing, List<String> columns) {
+                this(business, processing, null, columns);
+            }
+
+            /** The processing dates of a table an ingest makes: not times but the numbers of its batches, the one a row
+             *  came {@code in} with and the last it stood at. When a batch was, its record says. */
+            public record Batches(String in, String out) {
+            }
 
             /** {@code business(BUS_FROM=.., BUS_THRU=.. [,THRU_IS_INCLUSIVE=..][,INFINITY_DATE=..])} or {@code business(BUS_SNAPSHOT_DATE=..)}. */
             public record Business(@com.legend.base.Nullable String from, @com.legend.base.Nullable String thru,
@@ -185,7 +264,7 @@ public record DatabaseDefinition(
      *                   preserve the same semantics)
      */
     public record ColumnDefinition(String name, RelationalDataType dataType, boolean primaryKey, boolean notNull,
-                                   boolean quoted) {
+                                   boolean quoted) implements RelationColumn {
         public ColumnDefinition {
             Objects.requireNonNull(name, "Column name cannot be null");
             Objects.requireNonNull(dataType, "Data type cannot be null");
@@ -209,20 +288,27 @@ public record DatabaseDefinition(
      *                       distinguishes direct vs join-mediated forms.
      * @param groupByColumns optional {@code ~groupBy} expressions
      * @param distinct       whether {@code ~distinct} was written
-     * @param columnMappings the view's projected columns in declaration order
+     * @param columnMappings the view's projected columns in declaration order: the first mapping of each name,
+     *                       which is the one legend-engine reads where a name is mapped twice (its lookup of a
+     *                       view's column takes the first of that name)
+     * @param repeated       the mappings of a name the view had already mapped, in the order written: read by
+     *                       nothing that reads the view's rows, and kept for what checks the view as written (its
+     *                       names; legend-pure's rule that a view maps a name once, its edition's and lite's)
      */
     public record ViewDefinition(
             String name,
             @com.legend.base.Nullable FilterMapping filter,
             List<RelationalOperation> groupByColumns,
             boolean distinct,
-            List<ViewColumnMapping> columnMappings) {
+            List<ViewColumnMapping> columnMappings,
+            List<ViewColumnMapping> repeated) {
         public ViewDefinition {
             Objects.requireNonNull(name, "View name cannot be null");
             // filter intentionally nullable: absence of any ~filter clause
             // is a meaningful state (most views don't have one).
             groupByColumns = groupByColumns == null ? List.of() : List.copyOf(groupByColumns);
             columnMappings = columnMappings == null ? List.of() : List.copyOf(columnMappings);
+            repeated = List.copyOf(repeated);
         }
 
         /**
@@ -237,12 +323,17 @@ public record DatabaseDefinition(
                 String name,
                 @com.legend.base.Nullable String targetSetId,
                 RelationalOperation expression,
-                boolean primaryKey) {
+                boolean primaryKey) implements RelationColumn {
             public ViewColumnMapping {
                 Objects.requireNonNull(name, "Column name cannot be null");
                 Objects.requireNonNull(expression, "Expression cannot be null");
             }
         }
+    }
+
+    /** A column of a relation a mapping's line reads: a table's, or a view's projected one. */
+    public sealed interface RelationColumn permits ColumnDefinition, ViewDefinition.ViewColumnMapping {
+        String name();
     }
 
     /**

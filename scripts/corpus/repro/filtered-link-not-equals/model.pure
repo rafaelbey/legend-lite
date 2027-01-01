@@ -1,0 +1,695 @@
+// `!=`, `isEmpty` and a negated `==` in a FILTER, through a to-one link that reaches nothing: does the row survive?
+//
+// The same party table is mapped twice, once as it is (Party) and once with a ~filter (LiveParty), and one deal, T3,
+// names no party. Pure keeps T3 for all three: [] != 'A' is true, [] is empty, and [] == 'A' is false.
+//
+// legend-engine 4.145.0 (F161): the nine over Party pass. Over LiveParty, LiveEmpty and LiveNickEmpty pass; the four
+// !=s and negated ==s of a LiveParty's name and nick, and all three through the model-to-model View, drop T3.
+Class demo::Party
+{
+  id: String[1];
+  name: String[1];
+  nick: String[0..1];
+}
+
+Class demo::LiveParty
+{
+  id: String[1];
+  name: String[1];
+  nick: String[0..1];
+}
+
+Class demo::Deal
+{
+  id: String[1];
+}
+
+Association demo::Deal_Party
+{
+  party: demo::Party[0..1];
+  deals: demo::Deal[*];
+}
+
+Association demo::Deal_LiveParty
+{
+  live: demo::LiveParty[0..1];
+  liveDeals: demo::Deal[*];
+}
+
+// Each of the two parties' names, copied by a model-to-model mapping
+Class demo::View
+{
+  id: String[1];
+  party: String[0..1];
+  live: String[0..1];
+}
+
+###Relational
+Database demo::DB
+(
+  Table PARTY (ID VARCHAR(8) PRIMARY KEY, NAME VARCHAR(8), NICK VARCHAR(8), GONE VARCHAR(1))
+  Table DEAL (ID VARCHAR(8) PRIMARY KEY, PARTY VARCHAR(8))
+  Join Deal_Party (DEAL.PARTY = PARTY.ID)
+  Filter Live (PARTY.GONE = 'N')
+)
+
+###Mapping
+Mapping demo::M
+(
+  demo::Deal: Relational
+  {
+    ~mainTable [demo::DB]DEAL
+    id: [demo::DB]DEAL.ID
+  }
+
+  demo::Party: Relational
+  {
+    ~mainTable [demo::DB]PARTY
+    id: [demo::DB]PARTY.ID,
+    name: [demo::DB]PARTY.NAME,
+    nick: [demo::DB]PARTY.NICK
+  }
+
+  demo::LiveParty: Relational
+  {
+    ~filter [demo::DB]Live
+    ~mainTable [demo::DB]PARTY
+    id: [demo::DB]PARTY.ID,
+    name: [demo::DB]PARTY.NAME,
+    nick: [demo::DB]PARTY.NICK
+  }
+
+  demo::Deal_Party: Relational
+  {
+    AssociationMapping
+    (
+      party: [demo::DB]@Deal_Party,
+      deals: [demo::DB]@Deal_Party
+    )
+  }
+
+  demo::Deal_LiveParty: Relational
+  {
+    AssociationMapping
+    (
+      live: [demo::DB]@Deal_Party,
+      liveDeals: [demo::DB]@Deal_Party
+    )
+  }
+)
+
+Mapping demo::V
+(
+  demo::View: Pure
+  {
+    ~src demo::Deal
+    id: $src.id,
+    party: $src.party.name,
+    live: $src.live.name
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{
+  store: demo::DB;
+  type: H2;
+  specification: LocalH2 { };
+  auth: DefaultH2;
+}
+
+ModelChainConnection demo::Chain
+{
+  mappings: [ demo::M ];
+}
+
+###Runtime
+Runtime demo::RT
+{
+  mappings: [ demo::M ];
+  connections: [ demo::DB: [ env: demo::Conn ] ];
+}
+
+Runtime demo::VRT
+{
+  mappings: [ demo::V ];
+  connections: [ ModelStore: [ chain: demo::Chain ], demo::DB: [ env: demo::Conn ] ];
+}
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.PARTY:
+      'ID,NAME,NICK,GONE\n' +
+      'A,A,a,N\n' +
+      'B,B,,N\n';
+    default.DEAL:
+      'ID,PARTY\n' +
+      'T1,A\n' +
+      'T2,B\n' +
+      'T3,\n';
+  }#
+}
+
+###Service
+Service demo::PartyDiffers
+{
+  pattern: '/partyDiffers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.party.name != 'A')->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::PartyNotEquals
+{
+  pattern: '/partyNotEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|!($x.party.name == 'A'))->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::PartyEmpty
+{
+  pattern: '/partyEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.party.name->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::LiveDiffers
+{
+  pattern: '/liveDiffers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.live.name != 'A')->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::LiveNotEquals
+{
+  pattern: '/liveNotEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|!($x.live.name == 'A'))->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::LiveEmpty
+{
+  pattern: '/liveEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.live.name->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::PartyNickDiffers
+{
+  pattern: '/partyNickDiffers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.party.nick != 'a')->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::PartyNickNotEquals
+{
+  pattern: '/partyNickNotEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|!($x.party.nick == 'a'))->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::PartyNickEmpty
+{
+  pattern: '/partyNickEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.party.nick->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::LiveNickDiffers
+{
+  pattern: '/liveNickDiffers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.live.nick != 'a')->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::LiveNickNotEquals
+{
+  pattern: '/liveNickNotEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|!($x.live.nick == 'a'))->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::LiveNickEmpty
+{
+  pattern: '/liveNickEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->filter(x|$x.live.nick->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewPartyDiffers
+{
+  pattern: '/viewPartyDiffers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|$x.party != 'A')->project([x|$x.id], ['id']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewPartyNotEquals
+{
+  pattern: '/viewPartyNotEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|!($x.party == 'A'))->project([x|$x.id], ['id']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewPartyEmpty
+{
+  pattern: '/viewPartyEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|$x.party->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewLiveDiffers
+{
+  pattern: '/viewLiveDiffers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|$x.live != 'A')->project([x|$x.id], ['id']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewLiveNotEquals
+{
+  pattern: '/viewLiveNotEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|!($x.live == 'A'))->project([x|$x.id], ['id']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewLiveEmpty
+{
+  pattern: '/viewLiveEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|$x.live->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}

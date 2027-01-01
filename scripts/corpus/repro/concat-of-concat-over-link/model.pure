@@ -1,0 +1,461 @@
+// Text added to a value that is itself text added to a name read through a link: `($x.desk.name + '!') + '?'`.
+//
+// legend-engine 4.145.0 (F163): the four that add text twice over the desk's name fail (DeskLabelMore,
+// ViewDeskLabelMore, Inline and TwoLayersMore: "Cannot cast a collection of size 0 to multiplicity [1]"); one
+// addition, and two over the deal's own column, pass.
+Class demo::Desk
+{
+  name: String[1];
+}
+
+Class demo::Deal
+{
+  id: String[1];
+  status: String[1];
+  deskLabel() { $this.desk.name->map(n|$n + '!') }: String[0..1];
+  statusLabel() { $this.status + '!' }: String[1];
+}
+
+Association demo::Deal_Desk
+{
+  desk: demo::Desk[0..1];
+  deals: demo::Deal[*];
+}
+
+// The same two labels, copied by a model-to-model mapping
+Class demo::View
+{
+  id: String[1];
+  deskLabel: String[0..1];
+  statusLabel: String[1];
+}
+
+// And copied again by a second one
+Class demo::View2
+{
+  id: String[1];
+  deskName: String[0..1];
+}
+
+Class demo::View3
+{
+  id: String[1];
+  deskLabel: String[0..1];
+}
+
+###Relational
+Database demo::DB
+(
+  Table DESK (ID VARCHAR(8) PRIMARY KEY, NAME VARCHAR(8))
+  Table DEAL (ID VARCHAR(8) PRIMARY KEY, STATUS VARCHAR(8), DESK VARCHAR(8))
+  Join Deal_Desk (DEAL.DESK = DESK.ID)
+)
+
+###Mapping
+Mapping demo::M
+(
+  demo::Desk: Relational
+  {
+    ~mainTable [demo::DB]DESK
+    name: [demo::DB]DESK.NAME
+  }
+
+  demo::Deal: Relational
+  {
+    ~mainTable [demo::DB]DEAL
+    id: [demo::DB]DEAL.ID,
+    status: [demo::DB]DEAL.STATUS
+  }
+
+  demo::Deal_Desk: Relational
+  {
+    AssociationMapping
+    (
+      desk: [demo::DB]@Deal_Desk,
+      deals: [demo::DB]@Deal_Desk
+    )
+  }
+)
+
+Mapping demo::V
+(
+  demo::View: Pure
+  {
+    ~src demo::Deal
+    id: $src.id,
+    deskLabel: $src.desk.name->map(n|$n + '!'),
+    statusLabel: $src.status + '!'
+  }
+
+  demo::View2: Pure
+  {
+    ~src demo::Deal
+    id: $src.id,
+    deskName: $src.desk.name
+  }
+)
+
+Mapping demo::W
+(
+  demo::View3: Pure
+  {
+    ~src demo::View2
+    id: $src.id,
+    deskLabel: $src.deskName->map(n|$n + '!')
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{
+  store: demo::DB;
+  type: H2;
+  specification: LocalH2 { };
+  auth: DefaultH2;
+}
+
+ModelChainConnection demo::Chain
+{
+  mappings: [ demo::M ];
+}
+
+ModelChainConnection demo::Chain2
+{
+  mappings: [ demo::V, demo::M ];
+}
+
+###Runtime
+Runtime demo::RT
+{
+  mappings: [ demo::M ];
+  connections: [ demo::DB: [ env: demo::Conn ] ];
+}
+
+Runtime demo::VRT
+{
+  mappings: [ demo::V ];
+  connections: [ ModelStore: [ chain: demo::Chain ], demo::DB: [ env: demo::Conn ] ];
+}
+
+Runtime demo::WRT
+{
+  mappings: [ demo::W ];
+  connections: [ ModelStore: [ chain: demo::Chain2 ], demo::DB: [ env: demo::Conn ] ];
+}
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.DESK:
+      'ID,NAME\n' +
+      'NY,York\n' +
+      'LN,Bank\n';
+    default.DEAL:
+      'ID,STATUS,DESK\n' +
+      'T1,DONE,NY\n' +
+      'T2,OPEN,LN\n';
+  }#
+}
+
+###Service
+Service demo::DeskLabel
+{
+  pattern: '/deskLabel';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->project([x|$x.id, x|$x.deskLabel], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!"},{"id":"T2","v":"Bank!"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::DeskLabelMore
+{
+  pattern: '/deskLabelMore';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->project([x|$x.id, x|$x.deskLabel->map(v|$v + '?')], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!?"},{"id":"T2","v":"Bank!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::StatusLabelMore
+{
+  pattern: '/statusLabelMore';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->project([x|$x.id, x|$x.statusLabel + '?'], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"DONE!?"},{"id":"T2","v":"OPEN!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewDeskLabel
+{
+  pattern: '/viewDeskLabel';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.deskLabel], ['id', 'v']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!"},{"id":"T2","v":"Bank!"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewDeskLabelMore
+{
+  pattern: '/viewDeskLabelMore';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.deskLabel->map(v|$v + '?')], ['id', 'v']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!?"},{"id":"T2","v":"Bank!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewStatusLabelMore
+{
+  pattern: '/viewStatusLabelMore';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.statusLabel + '?'], ['id', 'v']);
+    mapping: demo::V;
+    runtime: demo::VRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"DONE!?"},{"id":"T2","v":"OPEN!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::Inline
+{
+  pattern: '/inline';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->project([x|$x.id, x|$x.desk.name->map(n|$n + '!')->map(v|$v + '?')], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!?"},{"id":"T2","v":"Bank!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::InlineOnce
+{
+  pattern: '/inlineOnce';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Deal.all()->project([x|$x.id, x|$x.desk.name->map(n|$n + '!?')], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!?"},{"id":"T2","v":"Bank!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TwoLayers
+{
+  pattern: '/twoLayers';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View3.all()->project([x|$x.id, x|$x.deskLabel], ['id', 'v']);
+    mapping: demo::W;
+    runtime: demo::WRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!"},{"id":"T2","v":"Bank!"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TwoLayersMore
+{
+  pattern: '/twoLayersMore';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View3.all()->project([x|$x.id, x|$x.deskLabel->map(v|$v + '?')], ['id', 'v']);
+    mapping: demo::W;
+    runtime: demo::WRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"York!?"},{"id":"T2","v":"Bank!?"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}

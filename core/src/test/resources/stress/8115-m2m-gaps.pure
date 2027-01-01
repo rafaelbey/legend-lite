@@ -1,8 +1,5 @@
-// The M2M pack's constructs legend-lite cannot load (the improvement plan's Phase 5, 2026-10-30): an M2M enumeration
-// transform and a complex property passthrough. lite refuses each when it builds the model, which would stop its whole
-// corpus loading, so they are apart from 8114-m2m.pure (whose source model, chain and runtimes they use) and lite
-// excludes this file (core StressExclusions, LegendLiteGapTest). Their services are in 94-gap-services.pure, excluded
-// with it; their relational twins run in both engines (99-m2m-services.pure). The engine reads every file.
+// The M2M pack's enumeration transforms and complex property passthrough, over the source model, chain and runtimes
+// of 8114-m2m.pure. Their services are in 94-gap-services.pure, their relational twins in 99-m2m-services.pure.
 ###Pure
 // Enumeration transforms: a String code, a String code from an optional value, and an INTEGER code.
 Class m2m::DealSide

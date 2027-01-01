@@ -771,6 +771,11 @@ public class CorpusSweepTest {
                     // message; adjudication 2026-08-14)
                     return "PURE-DIALECT-primitive";
                 }
+                if (sm.contains("';' is not a mapping separator")) {
+                    // a class mapping whose last line ends with ';': legend-pure's rule for the lines has no end of
+                    // text, so its parser stops there (M3CoreParser.g4, mapping; adjudication 2026-12-24)
+                    return "PURE-DIALECT-mapping-end";
+                }
                 // an UNRECOGNIZED strict refusal is not skew — it must be
                 // named (deep-audit H2: this arm was a pardon)
                 return versionSkewClaim(root) ? "VERSION-SKEW-claimed" : null;

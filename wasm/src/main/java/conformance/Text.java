@@ -146,6 +146,119 @@ final class Text {
         return out.toString();
     }
 
+    /** String.join over a list and a sequence's range appended to a builder, from the corpus: a join of none, one and
+     *  several, a null among them, the delimiters lite writes; a string's, a builder's and another sequence's range
+     *  appended (2026-12-20: both copy their characters at once in the module). */
+    static String stringJoin() {
+        Out out = new Out();
+        Rng r = new Rng(29);
+        String[] delimiters = {"", ",", ", ", "\n", "\n\n", "::", "\ud83d\ude00"};
+        for (int round = 0; round < 400; round++) {
+            List<CharSequence> parts = new ArrayList<>();
+            for (int n = r.below(6); n > 0; n--) {
+                int k = r.below(10);
+                String s = CORPUS[r.below(CORPUS.length)];
+                parts.add(k == 0 ? null : k == 1 ? new StringBuilder(s) : s);
+            }
+            String delimiter = delimiters[r.below(delimiters.length)];
+            String joined = String.join(delimiter, parts);
+            out.add("join " + round, joined.length() + " " + joined);
+        }
+        for (int round = 0; round < 400; round++) {
+            StringBuilder b = new StringBuilder(r.below(4));
+            for (int step = 0; step < 6; step++) {
+                String s = CORPUS[r.below(CORPUS.length)];
+                int start = r.below(s.length() + 1);
+                int end = start + r.below(s.length() - start + 1);
+                int k = r.below(3);
+                CharSequence from = k == 0 ? s : k == 1 ? new StringBuilder(s) : new Chars(s);
+                b.append(from, start, end);
+            }
+            out.add("append " + round, b.length() + " " + b);
+        }
+        return out.toString();
+    }
+
+    /** A builder's whole numbers, its searches and two strings joined: a number of every count of digits and both
+     *  signs appended after text; a string of one character looked for from every start, before the first character
+     *  and past the last, and one of none or several from every start within the text; two strings of the corpus
+     *  joined, the empty one among them. */
+    static String builder() {
+        Out out = new Out();
+        Rng r = new Rng(37);
+        int[] edges = {0, 1, 9, 10, 11, 99, 100, 999, 1000, 9999, 10000, 99999, 100000, 999999, 1000000, 9999999,
+            10000000, 99999999, 100000000, 999999999, 1000000000, 1000000001, Integer.MAX_VALUE - 1,
+            Integer.MAX_VALUE, -1, -9, -10, -99, -100, -999999999, -1000000000, Integer.MIN_VALUE + 1,
+            Integer.MIN_VALUE};
+        for (int i = 0; i < edges.length; i++) {
+            out.add("append edge " + i, new StringBuilder(r.below(4)).append('[').append(edges[i]).append(']')
+                    .toString());
+        }
+        for (int round = 0; round < 400; round++) {
+            StringBuilder b = new StringBuilder(r.below(4));
+            for (int step = 0; step < 12; step++) {
+                int k = r.below(4);
+                b.append(k == 0 ? edges[r.below(edges.length)] : k == 1 ? (int) (r.next() >> r.below(64))
+                        : k == 2 ? r.below(1000) : (int) r.next());
+                if (r.below(3) == 0) {
+                    b.append(CORPUS[r.below(CORPUS.length)]);
+                }
+            }
+            out.add("append " + round, b.length() + " " + b);
+        }
+        for (int round = 0; round < 400; round++) {
+            String s = CORPUS[r.below(CORPUS.length)] + CORPUS[r.below(CORPUS.length)] + "a::b";
+            StringBuilder b = new StringBuilder(s);
+            int at = r.below(s.length());
+            StringBuilder answers = new StringBuilder();
+            for (String one : new String[] {s.substring(at, at + 1), "a", ":", "\u0000", "\ud83d", "~"}) {
+                answers.append(b.indexOf(one)).append(';');
+                for (int from = -2; from <= s.length() + 2; from++) {
+                    answers.append(b.indexOf(one, from)).append(',');
+                }
+                answers.append(' ');
+            }
+            for (String several : new String[] {"", s.substring(at, Math.min(at + 2, s.length())), "::", "a::b", s}) {
+                for (int from = 0; from <= s.length(); from++) {
+                    answers.append(b.indexOf(several, from)).append(',');
+                }
+                answers.append(' ');
+            }
+            out.add("indexOf " + round, answers.toString());
+        }
+        for (int round = 0; round < 400; round++) {
+            String a = r.below(8) == 0 ? "" : CORPUS[r.below(CORPUS.length)];
+            String b = r.below(8) == 0 ? "" : CORPUS[r.below(CORPUS.length)];
+            String joined = a.concat(b);
+            out.add("concat " + round, joined.length() + " " + joined.hashCode() + " " + joined.equals(a + b) + " "
+                    + joined);
+        }
+        return out.toString();
+    }
+
+    /** A character sequence that is neither a string nor a builder. */
+    private record Chars(String text) implements CharSequence {
+        @Override
+        public int length() {
+            return text.length();
+        }
+
+        @Override
+        public char charAt(int index) {
+            return text.charAt(index);
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            return new Chars(text.substring(start, end));
+        }
+
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
     /** {@code a.equals(b)} and {@code b.equals(a)}, appended as {@code T} or {@code F}, after computing neither hash
      *  ({@code computed} 0), {@code a}'s (1), {@code b}'s (2) or both (3); answers the hashes computed, combined. */
     private static int equalsBothWays(String a, String b, int computed, StringBuilder answers) {

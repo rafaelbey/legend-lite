@@ -44,9 +44,7 @@ final class NavProvenance {
         if (src.composedPrefix().isEmpty()) {
             return null;
         }
-        ClassSource own = src.setId() != null
-                ? sources.get(src.mappingFqn(), src.classFqn(), src.setId(), null, "", src.scope())
-                : sources.get(src.mappingFqn(), src.classFqn(), src.scope());
+        ClassSource own = sources.get(src.mappingFqn(), src.classFqn(), src.setId(), src.context());
         var ownSteps = Pipelines.navSteps(own.pipeline());
         TypedSpec ob = own.bindings().get(hop);
         String oa = ob == null ? null
@@ -55,20 +53,10 @@ final class NavProvenance {
             return null;
         }
         TypedNavigate st = java.util.Objects.requireNonNull(ownSteps.get(oa));
-        TypedLambda pred = st.predicate();
-        String lp = pred.parameters().get(0);
-        Type.RelationType composedRow = src.rowType();
-        TypedSpec body = Pipelines.prefixColumns(
-                pred.body().get(pred.body().size() - 1), lp, src.composedPrefix(),
-                v -> new TypedVariable(lp, new ExprType(composedRow,
-                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE)));
-        // a union-threaded key (a member-union hop composed the row) reads
-        // as the coalesce over its member threads
-        body = FlattenOps.coalesceThreadedReads(body, lp, composedRow,
-                coalesce.get());
-        TypedNavigate st2 = st.withSourceAndPredicate(src.pipeline(),
-                new TypedLambda(pred.parameters(), List.of(body), pred.info()),
-                src.pipeline().info());
+        TypedSpec rows = withTablesOf(st, own, src);
+        Type.RelationType composedRow = Type.requireRelationSchema(rows.info().type());
+        TypedNavigate st2 = st.withSourceAndPredicate(rows,
+                FlattenOps.overRow(st.predicate(), src.composedPrefix(), composedRow, coalesce.get()), rows.info());
         // the hop's binding re-reads the spliced slot off the composed row
         // var (a nested scope's slot route finds the step through it —
         // group F burn 2026-09-02)
@@ -78,9 +66,35 @@ final class NavProvenance {
                         com.legend.compiler.element.type.Multiplicity.Bounded.ONE)),
                 oa, ob.info()));
         return new ClassSource(src.mappingFqn(), src.classFqn(), src.setId(), st2,
-                src.rowVar(), bindings, src.rowType(), src.sourceClass(),
-                src.deferredWalls(), src.composedPrefix())
-                .withScope(src.scope());
+                src.rowVar(), bindings, composedRow, src.over(), src.merged(), src.context())
+                .withComposedPrefix(src.composedPrefix());
+    }
+
+    /** {@code src}'s rows with the tables joined to them that the condition of {@code step}, one of {@code own}, reads. */
+    private static TypedSpec withTablesOf(TypedNavigate step, ClassSource own, ClassSource src) {
+        Map<String, com.legend.compiler.spec.typed.TypedJoinSlot> tables = Pipelines.joinSlots(own.pipeline());
+        java.util.Set<String> read = new java.util.LinkedHashSet<>();
+        OccurrenceBundling.demandSiblingSlots(step, tables.keySet(), read);
+        java.util.Set<String> all = Pipelines.closeOverConditions(own.pipeline(), read);
+        TypedSpec rows = src.pipeline();
+        for (String alias : new java.util.ArrayList<>(tables.keySet()).reversed()) {
+            if (!all.contains(alias)) {
+                continue;
+            }
+            var table = java.util.Objects.requireNonNull(tables.get(alias));
+            TypedLambda on = table.condition();
+            String mine = on.parameters().get(0);
+            Type.RelationType before = Type.requireRelationSchema(rows.info().type());
+            List<Type.Column> columns = new java.util.ArrayList<>(before.columns());
+            columns.add(new Type.Column(src.composedPrefix() + alias, Type.requireRelationSchema(
+                    table.target().info().type()), com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+            rows = new com.legend.compiler.spec.typed.TypedJoinSlot(rows, src.composedPrefix() + alias, table.target(),
+                    new TypedLambda(on.parameters(), on.body().stream().map(b -> Pipelines.prefixColumns(b, mine,
+                            src.composedPrefix(), v -> new TypedVariable(mine, ExprType.one(before)))).toList(),
+                            on.info()), table.frameName(), new ExprType(Type.relation(new Type.RelationType(columns)),
+                                    rows.info().multiplicity()));
+        }
+        return rows;
     }
 
     /** A navigate-slot hop's NESTED target (flattenNavSlot's inner
@@ -92,37 +106,36 @@ final class NavProvenance {
      * No such path: the plain materialization with the union keys. */
     /** {@code owner} is the slot's TARGET whose own step {@code a2} nests
      * here (never the flatten source: a same-named step there is another
-     * class's). */
-    TypedSpec nestedTarget(NavMaterializer navMaterializer, TemporalFrame temporal,
-            ClassSource src, ClassSource owner, String a2, String tc2,
+     * class's); {@code hop}, the hop that leads to it. */
+    TypedSpec nestedTarget(NavMaterializer navMaterializer, TemporalFrame temporal, String hop,
+            ClassSource owner, String a2, String tc2,
             Map<String, String> headNavAlias,
             java.util.Set<List<String>> downstreamPaths,
             Map<String, NavMaterializer.NavMat> nestedMats) {
         List<List<String>> through = FlattenOps.tailsThrough(a2, headNavAlias, downstreamPaths);
+        String head2 = InnerDemand.headOf(a2, headNavAlias);
         if (!through.isEmpty()) {
-            String head2 = headNavAlias.entrySet().stream()
-                    .filter(e -> e.getValue().equals(a2)).map(Map.Entry::getKey)
-                    .findFirst().orElse(a2);
-            NavMaterializer.NavMat nm = navMaterializer.navTargetMaterialized(
-                    temporal, sources.navTarget(owner, tc2, ClassSources.stepOf(owner, a2), head2),
-                    src.mappingFqn(), tc2, src.scope(), through,
-                    head2, TemporalContext.NONE);
+            NavMaterializer.NavMat nm = navMaterializer.targetOf(
+                    temporal, head2, sources.navTarget(owner, tc2, ClassSources.stepOf(owner, a2), head2),
+                    tc2, through, hop + "." + head2,
+                    temporal.contextAt(hop, owner.classFqn(), temporal.handedDown(hop)));
             nestedMats.put(a2, nm);
             return nm.pipeline();
         }
         return Pipelines.materialize(
-                NestedUnionKeys.pipeline(sources, owner, tc2, a2, headNavAlias, downstreamPaths),
+                NestedUnionKeys.pipeline(sources, owner, tc2, a2, head2, headNavAlias, downstreamPaths),
                 java.util.Set.of(), tc2).pipeline();
     }
 
     /** The hop's demanded NAV HEADS as provenance (flattenNavSlot): each
      * head's target rides the composed pipeline under {@code prefix +
-     * its inner prefix}; a head whose nested target materialized WITH
+     * its inner prefix}, the heads being {@code owner}'s, the hop's own
+     * target; a head whose nested target materialized WITH
      * its own demanded slots (the depth leg) carries its join-slot
      * prefixes (nav-HEAD bindings stay bare — their SubNav dispatches
      * them) and its SubNav tree, so the next flatten registers each as
      * a head. Returns the hop's SubNav map (hoisted-filter dispatch). */
-    Map<String, Substitution.SubNav> registerHopHeads(ClassSource src, String prefix,
+    Map<String, Substitution.SubNav> registerHopHeads(ClassSource owner, String prefix,
             Map<String, String> headNavAlias, Map<String, String> innerPrefixes,
             Map<String, TypedNavigate> tNavSteps,
             Map<String, NavMaterializer.NavMat> nestedMats,
@@ -138,12 +151,12 @@ final class NavProvenance {
             if (!(navT instanceof com.legend.compiler.spec.typed.TypedGetAll ng)) {
                 continue;
             }
-            ClassSource sub = sources.navTarget(src, ng.classFqn(), navN, he.getValue());
+            ClassSource sub = sources.navTarget(owner, ng.classFqn(), navN, he.getKey());
             NavMaterializer.NavMat nmat = nestedMats.get(he.getValue());
             if (nmat == null) {
                 provOut.put(he.getKey(), new Substitution.AssocSub(
                         prefix + ip, sub.rowVar(), sub.bindings(), sub.classFqn(),
-                        Pipelines.slotAliases(sub.pipeline())));
+                        Pipelines.slotAliases(sub.pipeline())).of(sub));
                 hopSubNavs.put(he.getKey(), new Substitution.SubNav(
                         ip, sub.rowVar(), sub.bindings()));
                 continue;
@@ -153,7 +166,7 @@ final class NavProvenance {
             provOut.put(he.getKey(), new Substitution.AssocSub(
                     prefix + ip, sub.rowVar(), sub.bindings(), sub.classFqn(),
                     Pipelines.slotAliases(sub.pipeline()),
-                    subSlotOnly, null, null, Map.of(), nmat.subNavs()));
+                    subSlotOnly, null, null, Map.of(), nmat.subNavs()).of(sub));
             hopSubNavs.put(he.getKey(), new Substitution.SubNav(
                     ip, sub.rowVar(), sub.bindings(), nmat.subNavs()));
         }
@@ -180,7 +193,7 @@ final class NavProvenance {
                 outerPrefix + sub.prefix(), sub.rowVar(), sub.bindings(),
                 navClass, Pipelines.slotAliases(navSrc.pipeline()),
                 Map.of(), null, null, Map.of(),
-                rebaseSubNavs(sub.children(), sub.prefix())));
+                rebaseSubNavs(sub.children(), sub.prefix())).of(navSrc));
     }
 
     /** A SubNav tree's prefixes are composed relative to the ROOT target
@@ -218,6 +231,15 @@ final class NavProvenance {
             return tg.classFqn();
         }
         return assocMaterial.hopTargetClass(owner.classFqn(), head);
+    }
+
+    /** Whether the object {@code next} leads to, from the one {@code head} leads to, is kept in that one's row. */
+    boolean keepsInItsRow(ClassSource owner, String head, String next) {
+        String navClass = navStepTargetClass(owner, head);
+        TypedSpec value = navClass == null ? null : sources.navTarget(owner, navClass, navStepOf(owner, head),
+                SyntheticHeads.realHead(head)).bindings().get(SyntheticHeads.realHead(next));
+        return value != null && Pipelines.unwrapToOne(value)
+                instanceof com.legend.compiler.spec.typed.TypedNewInstance;
     }
 
     /** The navigate step a head of {@code owner} reads, or null (an

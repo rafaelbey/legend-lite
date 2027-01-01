@@ -111,6 +111,9 @@ fn node(v: &p::ValueSpecification) -> Option<Addr> {
         V::PackageableElementPtr(x) => x.address(),
         V::PureCollection(x) => x.address(),
         V::Variable(x) => x.address(),
+        // main e1ec68ff6f's accessors (never built by the Rust parser under the swap: ruling 71), nodes as any other
+        V::DataProductAccessor(x) => x.address(),
+        V::IngestAccessor(x) => x.address(),
         V::ColumnInstance(_) | V::TypeAnnotation(_) => return None,
     })
 }

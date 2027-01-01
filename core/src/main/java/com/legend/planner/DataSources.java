@@ -6,6 +6,7 @@ package com.legend.planner;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlDml;
 import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlFn;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
@@ -57,7 +58,8 @@ public final class DataSources {
      * <li>the ROOT, where it asks no order and keeps its records, as the statement's rows: its answer in the payload's
      * order.</li>
      * </ul>
-     * Any other select is as its query wrote it: a sort is the query's own (and decides the order above it), and a
+     * Any other select is as its query wrote it: a sort is the query's own (and decides the order above it; a list's
+     * values it ties keep the payload's order, {@link #elements}), and a
      * join, a union, a common table expression's reference or a grouping without a LIMIT asks no order of the
      * payload's.
      */
@@ -65,15 +67,20 @@ public final class DataSources {
         SqlQuery limited = new SqlRewriter() {
             @Override
             protected SqlQuery select(SqlSelect s) {
+                if (ownSort(s) && explodes(s.from())) {
+                    // a list's values under the query's own sort: those it ties keep the payload's order
+                    Carried c = carried(s.withOrderBy(List.of()), true, false);
+                    return c == null ? s : c.select().withOrderBy(keys(s.orderBy(), c.place()));
+                }
                 if (s.limit() == null && s.offset() == null || !s.orderBy().isEmpty()) {
                     return s;
                 }
-                Carried c = carried(s, true);
+                Carried c = carried(s, true, false);
                 return c == null ? s : c.select().withOrderBy(List.of(SqlSelect.SortKey.asc(c.place())));
             }
         }.rewrite(q);
         if (limited instanceof SqlSelect root && root.orderBy().isEmpty()) {
-            Carried c = carried(root, false);
+            Carried c = carried(root, false, false);
             if (c != null) {
                 return c.select().withOrderBy(List.of(SqlSelect.SortKey.asc(c.place())));
             }
@@ -90,12 +97,12 @@ public final class DataSources {
      * {@code s} reading the place of the payload's records it reads -- its source a {@code data:} payload's (placed:
      * {@link SqlSource.SourceUrl#placed}), or a subquery that keeps them and exposes their place (a projection of its
      * own, never seen by a star above it: a star is named as its source's columns) -- with the place in {@code s}'s
-     * scope: a record's own, or a group's first record's ({@code MIN}) where {@code s} groups ({@code groups}, a DISTINCT
-     * then a grouping by its columns). Null where {@code s} reads no payload's records through such selects, sorts by a
+     * scope: a record's own, a list's element's (its record's, then its own: {@link #elements}), or a group's first
+     * record's ({@code MIN}) where {@code s} groups ({@code groups}, a DISTINCT then a grouping by its columns). Null where {@code s} reads no payload's records through such selects, sorts by a
      * key of its own, joins, or groups when {@code groups} is false (the root rule: a grouping asks no order of its
      * own) or windows there.
      */
-    private static @com.legend.base.Nullable Carried carried(SqlSelect s, boolean groups) {
+    private static @com.legend.base.Nullable Carried carried(SqlSelect s, boolean groups, boolean sorts) {
         boolean windows = s.qualify() != null || s.projections().stream().anyMatch(p -> windows(p.expr()));
         boolean aggregates = s.projections().stream().anyMatch(p -> com.legend.sql.SqlAgg.aggregatesSelect(p.expr()));
         boolean distinct = s.distinct();
@@ -106,45 +113,19 @@ public final class DataSources {
         }
         SqlSource from = s.from();
         List<OutputCol> own = from.outputs();
-        SqlSource placedFrom;
-        SqlExpr rowPlace;
-        if (from instanceof SqlSource.SourceUrl u && u.url().startsWith("data:")
-                && !SqlSource.SourceUrl.namesByDigest(u.url())) {
-            OutputCol place = u.outputs().stream().filter(o -> o.name().equals(SqlSource.SourceUrl.PLACE)).findFirst()
-                    .orElse(new OutputCol(SqlSource.SourceUrl.PLACE, com.legend.sql.SqlType.Scalar.BIGINT, false,
-                            OutputCol.Origin.PHYSICAL));
-            List<OutputCol> outputs = new ArrayList<>(u.outputs());
-            if (!u.placed()) {
-                outputs.add(place);
-            }
-            placedFrom = new SqlSource.SourceUrl(u.url(), u.alias(), outputs, u.form());
-            rowPlace = SqlExpr.Column.of(u.alias(), place);
-        } else if (from instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect inner) {
-            Carried below = carried(inner, groups);
-            if (below == null) {
-                return null;
-            }
-            SqlSelect exposed = below.select();
-            OutputCol place = exposed.outputs().stream().filter(o -> o.name().equals(SqlSource.SourceUrl.PLACE))
-                    .findFirst().orElse(null);
-            if (place == null) {
-                place = new OutputCol(SqlSource.SourceUrl.PLACE, com.legend.sql.SqlType.Scalar.BIGINT, false,
-                        OutputCol.Origin.DERIVED);
-                List<SqlSelect.Projection> ps = new ArrayList<>(exposed.projections());
-                ps.add(new SqlSelect.Projection(below.place(), SqlSource.SourceUrl.PLACE, place));
-                exposed = exposed.withProjections(ps);
-                place = exposed.outputs().get(exposed.outputs().size() - 1);
-            }
-            placedFrom = new SqlSource.Subselect(exposed, sub.alias(), sub.frameName());
-            rowPlace = SqlExpr.Column.of(sub.alias(), place);
-        } else {
+        Placed read = placed(from, groups, sorts);
+        if (read == null) {
             return null;
         }
+        SqlSource placedFrom = read.source();
+        SqlExpr rowPlace = read.place();
         SqlExpr place = grouped ? com.legend.sql.SqlAgg.Reducer.of(com.legend.sql.SqlAgg.Fn.MIN, rowPlace) : rowPlace;
-        if (!s.orderBy().isEmpty() && !placeOrder(s.orderBy())) {
+        if (ownSort(s)) {
             return null;   // a sort of the query's own: it decides the order
         }
-        List<SqlSelect.Projection> named = named(s.projections(), own, from.alias());
+        List<SqlSelect.Projection> named = from instanceof SqlSource.Join
+                ? s.projections().stream().noneMatch(p -> star(p.expr())) ? s.projections() : null
+                : named(s.projections(), own, from.alias());
         if (named == null || named.isEmpty()) {
             return null;
         }
@@ -160,6 +141,126 @@ public final class DataSources {
                     out.limit(), out.offset(), out.outputs());
         }
         return new Carried(out, place);
+    }
+
+    /** A source reading its records' place, and the place of each of its rows. */
+    private record Placed(SqlSource source, SqlExpr place) {
+    }
+
+    /** {@code from} reading the place of the payload's records it reads, or null where it reads none, or loses it.
+     *  {@code sorts}: whether records the query sorts below are placed by that sort ({@link #sorted}), as a list read of
+     *  them asks; else the sort decides the order above it, and there is no place. */
+    private static @com.legend.base.Nullable Placed placed(SqlSource from, boolean groups, boolean sorts) {
+        if (from instanceof SqlSource.SourceUrl u && u.url().startsWith("data:")
+                && !SqlSource.SourceUrl.namesByDigest(u.url())) {
+            OutputCol place = u.outputs().stream().filter(o -> o.name().equals(SqlSource.SourceUrl.PLACE)).findFirst()
+                    .orElse(new OutputCol(SqlSource.SourceUrl.PLACE, com.legend.sql.SqlType.Scalar.BIGINT, false,
+                            OutputCol.Origin.PHYSICAL));
+            List<OutputCol> outputs = new ArrayList<>(u.outputs());
+            if (!u.placed()) {
+                outputs.add(place);
+            }
+            return new Placed(new SqlSource.SourceUrl(u.url(), u.alias(), outputs, u.form()),
+                    SqlExpr.Column.of(u.alias(), place));
+        }
+        if (from instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect inner) {
+            if (sorts && ownSort(inner)) {
+                return sorted(sub, inner);
+            }
+            Carried below = carried(inner, groups, sorts);
+            return below == null ? null : exposed(sub, below, SqlSource.SourceUrl.PLACE);
+        }
+        if (from instanceof SqlSource.Join j && j.kind() == SqlSource.Join.Kind.LEFT_LATERAL && !explodes(j.left())) {
+            Placed records = placed(j.left(), groups, true);
+            Placed elements = elements(j.right());
+            // the record's place, then its element's (0 where the list has none)
+            return records == null || elements == null ? null : new Placed(
+                    new SqlSource.Join(records.source(), elements.source(), j.kind(), j.on()),
+                    SqlExpr.Call.of(SqlFn.PLUS, SqlExpr.Call.of(SqlFn.TIMES, records.place(),
+                            new SqlExpr.IntLit(LONGEST_LIST)),
+                            SqlExpr.Call.of(SqlFn.COALESCE, elements.place(), new SqlExpr.IntLit(0))));
+        }
+        return null;
+    }
+
+    /** {@code sub} exposing the place {@code below}, its own select, reads, as {@code name}. */
+    private static Placed exposed(SqlSource.Subselect sub, Carried below, String name) {
+        SqlSelect inner = below.select();
+        OutputCol place = inner.outputs().stream().filter(o -> o.name().equals(name)).findFirst().orElse(null);
+        if (place == null) {
+            place = new OutputCol(name, com.legend.sql.SqlType.Scalar.BIGINT, false, OutputCol.Origin.DERIVED);
+            List<SqlSelect.Projection> ps = new ArrayList<>(inner.projections());
+            ps.add(new SqlSelect.Projection(below.place(), name, place));
+            inner = inner.withProjections(ps);
+            place = inner.outputs().get(inner.outputs().size() - 1);
+        }
+        return new Placed(new SqlSource.Subselect(inner, sub.alias(), sub.frameName()),
+                SqlExpr.Column.of(sub.alias(), place));
+    }
+
+    /** Records the query sorts before their list is read ({@code ->sortBy(..)->take(2)->project(..)}): each one's place
+     *  is its place in that sort, the records it ties in the payload's order. */
+    private static @com.legend.base.Nullable Placed sorted(SqlSource.Subselect sub, SqlSelect records) {
+        Carried c = carried(records.withOrderBy(List.of()), false, true);
+        if (c == null) {
+            return null;
+        }
+        List<SqlSelect.SortKey> keys = keys(records.orderBy(), c.place());
+        SqlExpr place = new SqlExpr.WindowCall(new com.legend.sql.SqlAgg.RankingFn(com.legend.sql.SqlAgg.Fn.ROW_NUMBER,
+                List.of()), List.of(), keys.stream().map(k -> new SqlSelect.SortKey(k.expr(), k.ascending(),
+                        k.nullOrder(), null)).toList(), null);
+        return exposed(sub, new Carried(c.select().withOrderBy(keys), place), "__sorted");
+    }
+
+    private static List<SqlSelect.SortKey> keys(List<SqlSelect.SortKey> own, SqlExpr place) {
+        List<SqlSelect.SortKey> keys = new ArrayList<>(own);
+        keys.add(SqlSelect.SortKey.asc(place));
+        return keys;
+    }
+
+    private static boolean ownSort(SqlSelect s) {
+        return !s.orderBy().isEmpty() && !placeOrder(s.orderBy());
+    }
+
+    /** More than any list's elements, and less than a BIGINT holds of any payload's records. */
+    private static final long LONGEST_LIST = 1L << 32;
+
+    /** Whether {@code from}'s rows are already a list's elements, whose place has no room for another list's. */
+    private static boolean explodes(SqlSource from) {
+        return from instanceof SqlSource.Join
+                || from instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect s && explodes(s.from());
+    }
+
+    /** {@code rows}, a record's list as a row for each element ({@code (SELECT UNNEST(c.lst) AS elem FROM (SELECT <list>
+     *  AS lst) AS c)}), reading each element's place beside it, from 1: the list of the places, exploded with it. Null
+     *  for any other source. */
+    private static @com.legend.base.Nullable Placed elements(SqlSource rows) {
+        if (!(rows instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect each)) {
+            return null;
+        }
+        OutputCol place = new OutputCol("__place", com.legend.sql.SqlType.Scalar.BIGINT, true);
+        SqlExpr read = SqlExpr.Column.of(sub.alias(), place);
+        if (each.projections().stream().anyMatch(p -> place.name().equals(p.alias()))) {
+            return new Placed(rows, read);   // placed where a LIMIT below asked it
+        }
+        if (!(each.from() instanceof SqlSource.Subselect carry && carry.inner() instanceof SqlSelect held
+                && held.from() instanceof SqlSource.Dual && held.projections().size() == 1
+                && each.projections().size() == 1 && each.where() == null
+                && each.projections().get(0).expr() instanceof SqlExpr.Call c && c.fn() == SqlFn.UNNEST)) {
+            return null;
+        }
+        SqlExpr list = held.projections().get(0).expr();
+        SqlExpr places = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), SqlExpr.Call.of(SqlFn.PLUS,
+                SqlExpr.Call.of(SqlFn.LIST_LENGTH, list), new SqlExpr.IntLit(1)));
+        SqlSelect.Projection elem = each.projections().get(0);
+        return new Placed(new SqlSource.Subselect(each.withFrom(held.from()).withProjections(List.of(
+                new SqlSelect.Projection(SqlExpr.Call.of(SqlFn.UNNEST, list), elem.alias(), elem.out()),
+                new SqlSelect.Projection(SqlExpr.Call.of(SqlFn.UNNEST, places), place.name(), place))), sub.alias(),
+                sub.frameName()), read);
+    }
+
+    private static boolean star(SqlExpr e) {
+        return e instanceof SqlExpr.Star || e instanceof SqlExpr.StarExcept;
     }
 
     /** {@code projections} with each star named as the columns of {@code own}, its source's ({@code alias}) before the
@@ -206,6 +307,11 @@ public final class DataSources {
         if (e instanceof com.legend.sql.SqlAgg.Reducer r && r.fn() == com.legend.sql.SqlAgg.Fn.MIN
                 && r.args().size() == 1) {
             e = r.args().get(0);
+        }
+        if (e instanceof SqlExpr.Call row && row.fn() == SqlFn.PLUS
+                && row.args().get(0) instanceof SqlExpr.Call record && record.fn() == SqlFn.TIMES
+                && record.args().get(1) instanceof SqlExpr.IntLit lists && lists.value() == LONGEST_LIST) {
+            return true;   // a list's element's, its record's first
         }
         return e instanceof SqlExpr.Column c && c.name().equals(SqlSource.SourceUrl.PLACE);
     }
@@ -279,6 +385,35 @@ public final class DataSources {
                 return s;
             }
         }.rewrite(tree);
+    }
+
+    /** {@code tree}, as a plan carries it, with each payload that its statement's {@code content} holds in its place again. */
+    static SqlQuery withPayloads(SqlQuery tree, java.util.Map<String, String> content) {
+        return content.isEmpty() ? tree : new SqlRewriter() {
+            @Override
+            protected SqlSource source(SqlSource s) {
+                return s instanceof SqlSource.SourceUrl u && SqlSource.SourceUrl.namesByDigest(u.url())
+                        ? content.entrySet().stream().filter(e -> SqlSource.SourceUrl.byDigest(e.getKey()).equals(u.url())).findFirst()
+                                .<SqlSource>map(e -> new SqlSource.SourceUrl("data:," + e.getValue(), u.alias(), u.outputs(), u.form())).orElse(s)
+                        : s;
+            }
+        }.rewrite(tree);
+    }
+
+    /** Whether {@code tree}, as a plan carries it, names a payload by its digest ({@link #byDigest}): no render of it has the
+     *  payload's rows. */
+    static boolean namesPayloads(SqlQuery tree) {
+        List<SqlSource> found = new ArrayList<>();
+        new SqlRewriter() {
+            @Override
+            protected SqlSource source(SqlSource s) {
+                if (s instanceof SqlSource.SourceUrl u && SqlSource.SourceUrl.namesByDigest(u.url())) {
+                    found.add(s);
+                }
+                return s;
+            }
+        }.rewrite(tree);
+        return !found.isEmpty();
     }
 
     /** The rewriter: a {@code data:} source becomes the source its dialect delivers it as -- told what its statement

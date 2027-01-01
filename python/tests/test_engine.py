@@ -584,12 +584,12 @@ class QueryRunRoute(Served):
             self.assertEqual((status, json.loads(body)["kind"]), (400, "parameters"), params)
 
     def test_a_projects_query_runs_on_its_own_rows(self):
-        status, _, body = self.ask(
-            model=PARTY, query=ll.parse(PARTY_QUERY), runtime="demo::party::Runtime", format="arrow"
-        )
-        self.assertEqual(status, 200, body[:300])
-        rows = pyarrow.ipc.open_stream(pa.py_buffer(body)).read_all()
-        self.assertEqual(rows.column("name").to_pylist(), ["Halberd Securities", "Meridian Capital"])
+        # the second says where it runs itself
+        for place in ({"runtime": "demo::party::Runtime"}, {}):
+            status, _, body = self.ask(model=PARTY, query=ll.parse(PARTY_QUERY), format="arrow", **place)
+            self.assertEqual(status, 200, body[:300])
+            rows = pyarrow.ipc.open_stream(pa.py_buffer(body)).read_all()
+            self.assertEqual(rows.column("name").to_pylist(), ["Halberd Securities", "Meridian Capital"])
 
     def test_json_is_the_servers_typed_rows_its_cells_as_the_server_writes_them(self):
         # ONE contract (the orchestrator's ruling of 2026-11-17): json in the server's shape and cells
@@ -621,6 +621,35 @@ class QueryRunRoute(Served):
                 '[null,0.1,"-0.05",null,false,null,null]]}',
             )
 
+    def test_a_value_of_any_kind_is_what_it_is_in_both_forms(self):
+        table = self.frames.register("kinds", pa.table({"v": pa.array([1, 2, 3, 4], pa.int64())}))
+        for text, held, said in (
+            (
+                "|[1, 2.5D, 4.5, 'a', true, %2024-01-05]",
+                [1, Decimal("2.5"), 4.5, "a", True, datetime.date(2024, 1, 5)],
+                '[1],["2.5"],[4.5],["a"],[true],["2024-01-05"]',
+            ),
+            ("|[1, 2.5]->filter(x|$x > 5)->max()", [None], "[null]"),
+            # what a branch gives is its JSON in Arrow, which its field says
+            (
+                "|"
+                + table.accessor
+                + "->extend(~x: r|if($r.v == 1, |1, |if($r.v == 2, |'say \"a\"', |if($r.v == 3, |'NaN'->parseFloat(), "
+                + "|list([1.5, 'NaN'->parseFloat()])))))->sort(~v->ascending())->select(~x)",
+                ["1", '"say \\"a\\""', "NaN", "[1.5,NaN]"],
+                '[1],["say \\"a\\""],["NaN"],[[1.5,"NaN"]]',
+            ),
+        ):
+            asked = {"model": table.model, "query": ll.parse(text), "runtime": table.runtime}
+            status, _, body = self.ask(**asked, format="arrow")
+            self.assertEqual(status, 200, body[:300])
+            rows = pyarrow.ipc.open_stream(pa.py_buffer(body)).read_all()
+            self.assertEqual(repr(rows.column(0).to_pylist()), repr(held))
+            self.assertEqual(rows.schema.field(0).metadata[b"legend.slot"] == b"JSON", held[0] == "1")
+            status, _, body = self.ask(**asked, format="json")
+            self.assertEqual(status, 200, body[:300])
+            self.assertEqual(body.decode("utf-8").split('"rows":[', 1)[1], said + "]}")
+
     def test_each_refusal_is_lites_by_its_kind(self):
         good = self.frame_query()
         for asked, status, kind in (
@@ -628,7 +657,8 @@ class QueryRunRoute(Served):
             # no default format (the orchestrator's ruling of 2026-11-17, 23:08)
             ({k: v for k, v in good.items() if k != "format"}, 400, "request"),
             ({**good, "extra": 1}, 400, "request"),
-            ({k: v for k, v in good.items() if k != "runtime"}, 400, "request"),
+            # it says no place itself, and reads no data product, whose deployment would be one
+            ({k: v for k, v in good.items() if k != "runtime"}, 400, "compile"),
             ({**good, "query": ll.parse("|" + self.table.accessor + "->select(~[nope])")}, 400, "compile"),
             ({**good, "model": good["model"] + "\n###Pure\nClass a::B {"}, 400, "parse"),
             # a project's model with no Data rows, over tables this engine does not serve (F28)

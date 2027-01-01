@@ -31,7 +31,8 @@ import java.util.List;
  *       index kept too: a nested ENUM's value is built from it);</li>
  *   <li>LIST and MAP: validity + int32 offsets + the child (a MAP's child is a
  *       struct of key and value); a fixed array: validity + the child;
- *       STRUCT: validity + a child per field.</li>
+ *       STRUCT: validity + a child per field;</li>
+ *   <li>DuckDB 2's NULL type: Arrow's Null, no buffer: every row null.</li>
  * </ul>
  */
 final class ColumnData {
@@ -49,6 +50,7 @@ final class ColumnData {
     static Columnar copy(MemorySegment array, TypeTree tree) {
         MemorySegment a = array.reinterpret(Duck.ARRAY_SIZE);
         int n = Math.toIntExact(a.get(JAVA_LONG, LENGTH));
+        if (tree.id == Duck.SQLNULL) return Columnar.allNull(tree.type, n);   // Arrow's Null: no buffer to read
         int nulls = Math.toIntExact(a.get(JAVA_LONG, NULL_COUNT));
         if (a.get(JAVA_LONG, OFFSET) != 0) throw new IllegalStateException("an offset Arrow array (DuckDB never writes one)");
         long nb = a.get(JAVA_LONG, N_BUFFERS);

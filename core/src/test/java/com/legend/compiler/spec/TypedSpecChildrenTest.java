@@ -80,9 +80,16 @@ class TypedSpecChildrenTest {
      * for them alone, and they are not its children -- the orchestrator's amendment 2 to build 1 ("a generic node,
      * carried sides not walked"), measured by spike E's stage 3c: walked, a query the assert's rows read read as the
      * statement's own and 21 bodies' class changed. Its compared sides are its children and are checked here.
+     *
+     * <p>2026-12-25 (model to model, step 1: a question is a query of its own): a question ({@code TypedSubQuery})
+     * holds a whole query over other objects, whose variables are its own. The query around it computes what the
+     * question reads of its row, which are its children, and nothing else of it: walked, the question's paths would be
+     * read as the row's and joined into it. The resolver alone holds one, and puts it in its place before lowering
+     * ({@code StoreEscapees} refuses one left over).
      */
     static final java.util.Map<String, java.util.Set<String>> NOT_WALKED = java.util.Map.of(
-            "TypedJudgedAtEdge", java.util.Set.of("carried", "carriedLets"));
+            "TypedJudgedAtEdge", java.util.Set.of("carried", "carriedLets"),
+            "TypedSubQuery", java.util.Set.of("query"));
 
     @Test
     void everyNodesChildrenCoverItsTypedSpecComponents() throws Exception {
@@ -133,13 +140,13 @@ class TypedSpecChildrenTest {
         java.util.function.Function<String, TypedFuncCol> col =
                 v -> new TypedFuncCol(v, new TypedLambda(List.of(v), List.of(leaf()), one()));
         var graph = new com.legend.compiler.spec.typed.TypedSerializeGraph(leaf(), "r", List.of(), List.of(), false,
-                false, null, one(), false, List.of(), List.of(), null, false, List.of(
-                        new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c1", col.apply("p1"),
+                false, null, one(), false, List.of(), null, false, List.of(
+                        new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c1", null, col.apply("p1"),
                                 col.apply("m1"), "Error", "t::C"),
-                        new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c2", col.apply("p2"),
+                        new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c2", null, col.apply("p2"),
                                 null, "Error", "t::C"),
-                        new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c3", col.apply("p3"),
-                                col.apply("m3"), "Warn", "t::C")));
+                        new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c3", null, col.apply("p3"),
+                                col.apply("m3"), "Warn", "t::C")), false, false, null, false);
         List<TypedSpec> kids = graph.children();
         // the source, then c1's predicate and message, c2's predicate, c3's predicate and message
         org.junit.jupiter.api.Assertions.assertEquals(6, kids.size());
@@ -288,11 +295,16 @@ class TypedSpecChildrenTest {
                                     com.legend.compiler.spec.typed.TypedSpec.class, null),
                             "r", java.util.List.of(), java.util.List.of(), false, one()));
         }
+        if (type == com.legend.compiler.spec.typed.TypedSerializeGraph.ObjectReference.class) {
+            // the primary key's reads surface through children()
+            return new com.legend.compiler.spec.typed.TypedSerializeGraph.ObjectReference("prefix",
+                    List.of((TypedFuncCol) dummy(TypedFuncCol.class, null)));
+        }
         if (type == com.legend.compiler.spec.typed
                 .TypedSerializeGraph.CheckedConstraint.class) {
             // predicate + message lambdas surface through children()
             return new com.legend.compiler.spec.typed.TypedSerializeGraph
-                    .CheckedConstraint("c",
+                    .CheckedConstraint("c", null,
                             (TypedFuncCol) dummy(TypedFuncCol.class, null),
                             (TypedFuncCol) dummy(TypedFuncCol.class, null),
                             "Error", "t::C");
@@ -316,6 +328,10 @@ class TypedSpecChildrenTest {
         }
         if (type == FoldStrategy.class) {
             return new FoldStrategy.MapReduce(dummyLambda(), dummyLambda());
+        }
+        if (type == TypedGraphTree.Rule.class) {
+            // a tree's own, as its arguments are: the resolver writes and reads it, and no walk reaches it
+            return new TypedGraphTree.Rule("c", null, "Error", "t::C", dummyLambda(), null);
         }
         if (type == PureDateLiteral.class) {
             return new PureDateLiteral.StrictDate(2020, 1, 1);
@@ -412,6 +428,11 @@ class TypedSpecChildrenTest {
             return com.legend.sql.SqlSelect.starOf(
                     new com.legend.sql.SqlSource.Table("T", "t0", List.of(), false, java.util.Map.of(), com.legend.sql.NameQuoting.BARE));
         }
+        if (type == com.legend.sql.OutputCol.class) {
+            // TypedHeldTable.columns (phase 5 of the Deephaven landing, its first unit, 2026-12-19): the columns of the
+            // statement that made the held table -- a lowered artifact the read carries, not a typed child
+            return new com.legend.sql.OutputCol("c", com.legend.sql.SqlType.Scalar.VARCHAR, true);
+        }
         if (type == com.legend.sql.SqlDdl.ColumnType.class) {
             // TypedTableReference.storedTypes (store types, step 3): a column's
             // declared store type — a value, not a typed child
@@ -444,6 +465,24 @@ class TypedSpecChildrenTest {
             return new com.legend.compiler.spec.typed.TypedNativeCall.Written(
                     (com.legend.compiler.element.TypedFunction) dummy(com.legend.compiler.element.TypedFunction.class,
                             null), 1);
+        }
+        if (type == RuntimeException.class) {
+            // TypedRefusal.error (the normalizer on demand, 2026-12-18): the typer's refusal of a relational set's
+            // property, raised where a query reads it -- a value, not a typed child
+            return new com.legend.error.TypeInferenceException("refused");
+        }
+        if (type == com.legend.sql.NameQuoting.Catalog.class) {
+            // TypedTableReference.in: where a table's name is looked up, not a typed child
+            return new com.legend.sql.NameQuoting.Catalog("lake", "desk");
+        }
+        if (type == com.legend.sql.SqlType.class) {
+            // TypedDeployedRead.taken: the types a deployed function's parameters were made with, not typed children
+            return com.legend.sql.SqlType.Scalar.BIGINT;
+        }
+        if (type == com.legend.sql.OutputCol.class) {
+            // TypedDeployedRead.columns: what the deploy says of its columns, not typed children
+            return new com.legend.sql.OutputCol("ID", com.legend.sql.SqlType.Scalar.BIGINT, false,
+                    com.legend.sql.OutputCol.Origin.PHYSICAL);
         }
         throw new IllegalStateException("TypedSpecChildrenTest needs a dummy rule for "
                 + type.getName() + " — add one when introducing new node component types");

@@ -180,9 +180,7 @@ public final class EffectPlanner {
         DatabaseDefinition.TableDefinition def = env.ctx().findTableDefinition(table.dbFqn(), qualified)
                 .orElseThrow(() -> new IllegalStateException("loadCsvToDbTable: no table '" + qualified
                         + "' in store " + table.dbFqn()));
-        List<String> columns = env.ctx().findTable(table.dbFqn(), table.table()).orElseThrow(() ->
-                new IllegalStateException("loadCsvToDbTable: no table '" + table.table() + "' in store "
-                        + table.dbFqn())).columns().stream().map(c -> c.name()).toList();
+        List<String> columns = def.columns().stream().map(c -> c.name()).toList();
         java.util.Set<String> quoted = com.legend.setup.CsvSeed.quotedColumns(def);
         com.legend.sql.NameQuoting quoting = Ddl.quoting(def, schema);
         // a test's resource is CSV by upstream's rule: a statements blob is the content store's, and a host's upload
@@ -203,7 +201,7 @@ public final class EffectPlanner {
                 declared.get(c), () -> "loadCsvToDbTable: no declared type for column '" + c + "' of " + qualified))
                 .toList();
         SqlDml.LoadCsv load = new SqlDml.LoadCsv(schema, table.table(), quoting, columns, quoted, types,
-                csv.delimiter(), csv.quote(), SIZE_LIMIT_MEGABYTES);
+                csv.delimiter(), java.util.Objects.requireNonNull(csv.quote()), SIZE_LIMIT_MEGABYTES);
         SqlDialect.CsvLoad reads;
         try {
             reads = env.writtenIn().csvLoad(load);

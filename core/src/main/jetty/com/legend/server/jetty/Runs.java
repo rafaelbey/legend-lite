@@ -88,12 +88,16 @@ final class Runs {
         }
     }
 
+    /** A cancel that took longer than this was answered by nothing. The run's thread waits for a cancel under way
+     *  before it ends its statement, so another over the same network would only hold up a read that has ended. */
+    static final Duration ANSWERED = Duration.ofSeconds(1);
+
     /**
      * {@code run} marked stopped, for {@code why}, on the calling thread, and its open statements' cancels sent from a
      * thread of their own, then sent again while a statement stays open, after waits of 50, 100, 200 and 400 ms (at
      * 50, 150, 350 and 750 ms): a cancel that reached a statement before its driver began to run it is lost (DuckDB's
-     * and MariaDB's return when no query runs; the audit of PR #274, should-fix b), and the next reaches it running. A
-     * second stop of the same run is a no-op.
+     * and MariaDB's return when no query runs; the audit of PR #274, should-fix b), and the next reaches it running.
+     * One that nothing answered ({@link #ANSWERED}) is not sent again. A second stop of the same run is a no-op.
      */
     static void stop(RunControl run, RunControl.Reason why) {
         if (!run.mark(why)) {
@@ -101,7 +105,8 @@ final class Runs {
         }
         Thread.ofVirtual().name("legend-run-stop").start(() -> {
             long again = 50;
-            while (run.cancelOpen() && again <= 400) {
+            long sent = System.nanoTime();
+            while (run.cancelOpen() && again <= 400 && System.nanoTime() - sent < ANSWERED.toNanos()) {
                 try {
                     Thread.sleep(again);
                 } catch (InterruptedException interrupted) {
@@ -109,6 +114,7 @@ final class Runs {
                     return;
                 }
                 again *= 2;
+                sent = System.nanoTime();
             }
         });
     }
@@ -139,7 +145,7 @@ final class Runs {
             // read after the run is among those inside: the stop's walk saw it there, or this reads the stop's mark
             stop(control, RunControl.Reason.STOPPING);
         }
-        expiry.stopIn(control, deadline);
+        control.bound(deadline);
         Runnable unwatched = gone.watch(channelled.getChannel(), control);
         return new Run(control, () -> {
             expiry.end();

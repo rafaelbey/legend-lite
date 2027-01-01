@@ -31,6 +31,7 @@ resolved that reference, so it survived. It becomes `stress::AllMapping`.
 from __future__ import annotations
 
 import decimal
+import hashlib
 import re
 
 import json
@@ -41,6 +42,10 @@ from query import Spec
 DATA_ELEMENT = "stress::TestData"
 EXTERNAL_DATA = "external::EntityData"
 EXTERNAL_TABLES = {"EXT_LEGAL_ENTITY"}
+# A batch milestoned table's three columns, and the open version's batch id: upstream's (legend-studio's lakehouse Cube
+# round trip; legend-engine's persistence component's infinite batch id), as model.py adds them.
+_LAKE = ("LAKE_DIGEST", "LAKE_IN_ID", "LAKE_OUT_ID")
+OPEN_BATCH_ID = 999999999
 # The hier:: feature domain has its own stores and therefore its own connection, so its
 # tables cannot travel in the main ###Data element -- test data is keyed by CONNECTION.
 # Derived from the model rather than listed, so a new hier table is routed correctly the
@@ -126,6 +131,15 @@ def _csv_cell(v) -> str:
     return s
 
 
+def open_version(c: Corpus, name: str, row: dict) -> list:
+    """A batch milestoned table's row as one open version (docs/DEPLOYMENT_DESIGN_2026_11_14.md §5): its three columns'
+    values (``_LAKE``) -- the digest of its own values' text, the first batch, the open batch id. The text is the row's
+    CSV line as the database reads it, never the Pure literal it travels in (whose quotes are escaped): the digest
+    datacube/src/stress-markets.ts writes for its rows."""
+    text = ",".join(_csv_cell(row.get(col)) for col in c.tables[name].columns)
+    return [hashlib.sha256(text.encode("utf-8")).hexdigest(), 1, OPEN_BATCH_ID]
+
+
 def data_element(c: Corpus, tables: dict[str, list[dict]]) -> str:
     """One ###Data element holding every seeded table.
 
@@ -138,8 +152,15 @@ def data_element(c: Corpus, tables: dict[str, list[dict]]) -> str:
                and n not in side_tables(c)]
     for i, (name, rows) in enumerate(emitted):
         cols = list(c.tables[name].columns)
-        lines = [",".join(cols)]
-        lines += [",".join(_csv_cell(r.get(col)) for col in cols) for r in rows]
+        lines = [",".join(cols + (list(_LAKE) if name in c.milestoned else []))]
+        if name in c.milestoned:
+            # each row one open version (docs/DEPLOYMENT_DESIGN_2026_11_14.md §5): its own values, then the
+            # digest of their text, the first batch, the open batch id
+            for r in rows:
+                lines.append(",".join(_csv_cell(r.get(col)) for col in cols) + ","
+                             + ",".join(str(v) for v in open_version(c, name, r)))
+        else:
+            lines += [",".join(_csv_cell(r.get(col)) for col in cols) for r in rows]
         out.append(f"    {_ident(c.tables[name].schema)}.{_ident(name)}:")
         body = [f"      '{_pure_str(l)}\\n'" for l in lines]
         out.append(" +\n".join(body) + ";")
@@ -156,7 +177,7 @@ def _tests(spec: Spec, payload) -> str:
     list of (test id, {parameter: value}, payload). A parameter a case leaves out is absent:
     the test binds nothing for it, which is how an optional parameter is given no value.
     """
-    fmt = "" if spec.graph else "          serializationFormat: PURE_TDSOBJECT;\n"
+    fmt = "" if spec.graph is not None else "          serializationFormat: PURE_TDSOBJECT;\n"
     if spec.cases:
         tests = []
         for test_id, params, case_payload in payload:
@@ -464,7 +485,11 @@ def _applied(subject: str, apply) -> str:
     return f"{subject}->map(v|{chain('$v')})" if apply.through_map else chain(subject)
 
 
-_MATH_UTILITY = "meta::pure::functions::math::mathUtility"
+# each pair mapper by its own package: legend-engine reads it by its simple name and takes either, Pure does not
+_PAIR_MAPPERS = {
+    "rowMapper": "meta::pure::functions::math::mathUtility::rowMapper",
+    "wavgRowMapper": "meta::pure::functions::math::wavgUtility::wavgRowMapper",
+}
 
 
 def _agg_column(a) -> str:
@@ -473,9 +498,16 @@ def _agg_column(a) -> str:
     pair through rowMapper or wavgRowMapper, and applies steps to the result."""
     name, src, fn = a
     mapped = f"${VAR}.{src}"
+    if isinstance(src, tuple):
+        # the trader features' pair (features.py): (value, key or weight) through rowMapper, for wavg, corr, covar,
+        # maxBy and minBy
+        mapped = f"{_PAIR_MAPPERS['rowMapper']}(${VAR}.{src[0]}, ${VAR}.{src[1]})"
     if getattr(a, "pair", None) is not None:
-        mapped = f"{_MATH_UTILITY}::{a.mapper}(${VAR}.{src}, ${VAR}.{a.pair})"
-    reduce = f"$agg->{fn}({', '.join(_literal(x) for x in getattr(a, 'args', ()))})"
+        mapped = f"{_PAIR_MAPPERS[a.mapper]}(${VAR}.{src}, ${VAR}.{a.pair})"
+    # a trader feature's reduce written whole, a call with its arguments or a chain (`percentile(0.9)`,
+    # `distinct()->count()`)
+    reduce = (f"$agg->{fn}" if "(" in fn
+              else f"$agg->{fn}({', '.join(_literal(x) for x in getattr(a, 'args', ()))})")
     for step, args in getattr(a, "then", ()):
         reduce = f"{reduce}->{step}({', '.join(_literal(x) for x in args)})"
     return f"{name}: {VAR}|{mapped} : agg|{reduce}"
@@ -697,6 +729,8 @@ def query_text(spec: Spec) -> str:
         conds = " && ".join(_condition(f) for f in spec.filters)
         lines.append(f"        ->filter({{{VAR}|{conds}}})")
     def expr(p):
+        if p.expr:
+            return p.expr
         if p.func:
             inner = ", ".join(_literal(a) for a in p.args)
             return f"${VAR}->{p.func}({inner})"
@@ -741,6 +775,12 @@ def query_text(spec: Spec) -> str:
         for i, col in enumerate(cols):
             lines.append(f"            {col}" + ("," if i < len(cols) - 1 else ""))
         lines.append("        ])")
+    if spec.asof is not None:
+        lines += _asof_text(spec.asof)
+    if spec.extends:
+        cols = ", ".join(f"{alias}:{VAR}|{e}" for alias, e, _kind in spec.extends)
+        lines.append(f"        ->extend(~[{cols}])")
+    lines += _windows_text(spec.windows)
     if spec.group_by and spec.paradigm != "tds":
         keys = ", ".join(spec.group_by)
         # The aggregate list is BRACKETED. The bare `~name: ... : ...` form parses only
@@ -772,6 +812,102 @@ def query_text(spec: Spec) -> str:
     return "\n".join(lines) + (";};" if spec.lets else "};" if spec.params else ";")
 
 
+def _asof_text(a) -> list[str]:
+    right = query_text(a.right)
+    head = "    query: |"
+    if not right.startswith(head) or a.right.sort or a.right.limit is not None:
+        raise ValueError(f"as-of join's right side must be a plain projection: {a.right.name}")
+    body = right[len(head):-1].split("\n")
+    out = ["        ->asOfJoin(", "            " + body[0]]
+    out += ["        " + line for line in body[1:]]
+    out[-1] += ","
+    out.append(f"            {{a, b|$a.{a.at} {a.op} $b.{a.right_at}}}" + ("," if a.key else ""))
+    if a.key:
+        out.append(f"            {{a, b|$a.{a.key} == $b.{a.right_key}}}")
+    out.append("        )")
+    return out
+
+
+_DURATION = {"SECONDS", "MINUTES", "HOURS", "DAYS"}
+
+
+def _bound(v) -> str:
+    return "unbounded()" if v is None else str(v)
+
+
+def _frame(frame) -> str:
+    kind = frame[0]
+    if kind == "rows":
+        return f"rows({_bound(frame[1])}, {_bound(frame[2])})"
+    lo, hi, unit = frame[1], frame[2], frame[3]
+    if unit is None:
+        return f"_range({_bound(lo)}, {_bound(hi)})"
+    if unit not in _DURATION:
+        raise ValueError(f"a time range frame takes a fixed-length unit, not {unit}")
+    left = "unbounded()" if lo is None else f"{lo}, DurationUnit.{unit}"
+    right = "unbounded()" if hi is None else f"{hi}, DurationUnit.{unit}"
+    return f"_range({left}, {right})"
+
+
+def _over(w) -> str:
+    part = (f"~{w.partition[0]}" if len(w.partition) == 1
+            else "~[" + ", ".join(w.partition) + "]")
+    sorts = [f"~{a}->{'descending' if d else 'ascending'}()" for a, d in w.order]
+    args = [part] if w.partition else []
+    if sorts:
+        args.append(sorts[0] if len(sorts) == 1 else "[" + ", ".join(sorts) + "]")
+    if w.frame is not None:
+        args.append(_frame(w.frame))
+    return f"over({', '.join(args)})"
+
+
+_FRAME_AGGS = {"sum", "average", "min", "max", "count"}
+_RANKS = {"rank", "denseRank", "percentRank", "cumulativeDistribution"}
+
+
+def _window_column(w) -> str:
+    if w.fn in _FRAME_AGGS:
+        return f"{w.alias}:{{p,w,r|$r.{w.column}}}:y|$y->{w.fn}()"
+    if w.fn == "ema":
+        # lite's exponential moving average, its alpha the reduce call's argument
+        return f"{w.alias}:{{p,w,r|$r.{w.column}}}:y|$y->ema({w.args[0]})"
+    if w.fn == "rowNumber":
+        return f"{w.alias}:{{p,w,r|$p->rowNumber($r)}}"
+    if w.fn == "ntile":
+        return f"{w.alias}:{{p,w,r|$p->ntile($r, {w.args[0]})}}"
+    if w.fn in _RANKS:
+        return f"{w.alias}:{{p,w,r|$p->{w.fn}($w, $r)}}"
+    if w.fn in ("lag", "lead"):
+        offset = f", {w.args[0]}" if w.args else ""
+        return f"{w.alias}:{{p,w,r|$p->{w.fn}($r{offset}).{w.column}}}"
+    if w.fn in ("first", "last"):
+        return f"{w.alias}:{{p,w,r|$p->{w.fn}($w, $r).{w.column}}}"
+    raise ValueError(f"unhandled window function {w.fn}")
+
+
+def _windows_text(windows) -> list[str]:
+    """One `->extend(over(...), ~[...])` per distinct window, in the order the columns were given."""
+    groups: list[tuple[str, list]] = []
+    for w in windows:
+        # One array per window AND per column kind: an array of aggregate columns (`a:{p,w,r|...}:y|...`) and one of
+        # plain ones (`b:{p,w,r|$p->lag($r).x}`) are two Pure types, and a mixed array is neither (legend-engine reads
+        # the first element to choose and casts the rest; legend-lite refuses the second kind by name).
+        key = (_over(w), w.fn in _FRAME_AGGS or w.fn == "ema")
+        if groups and groups[-1][0] == key:
+            groups[-1][1].append(w)
+        else:
+            groups.append((key, [w]))
+    out = []
+    for (key, _agg), ws in groups:
+        cols = [_window_column(w) for w in ws]
+        if len(cols) == 1:
+            out.append(f"        ->extend({key}, ~{cols[0]})")
+        else:
+            out.append(f"        ->extend({key}, ~[\n            "
+                       + ",\n            ".join(cols) + "\n        ])")
+    return out
+
+
 def _multi_execution(spec: Spec) -> str:
     """`execution: Multi` — one query, several (mapping, runtime) bindings chosen by key.
 
@@ -787,6 +923,12 @@ def _multi_execution(spec: Spec) -> str:
     return "\n".join(body)
 
 
+def _query(spec: Spec) -> str:
+    if spec.text is not None:
+        return f"        query: |{spec.text};"
+    return graph_text(spec) if spec.graph else query_text(spec)
+
+
 def service(spec: Spec, expected, note: str) -> str:
     """`expected` is the rows, or for a spec with parameter cases (test id, params, rows) per
     case."""
@@ -794,7 +936,7 @@ def service(spec: Spec, expected, note: str) -> str:
         exec_block = f"    execution: Multi\n    {{\n{_multi_execution(spec)}\n    }}"
     else:
         exec_block = (f"    execution: Single\n    {{\n"
-                      f"{graph_text(spec) if spec.graph else query_text(spec)}\n"
+                      f"{_query(spec)}\n"
                       f"        mapping: {spec.mapping or MAPPING};\n"
                       f"        runtime: {spec.runtime or RUNTIME};\n    }}")
     return f"""Service {spec.name}

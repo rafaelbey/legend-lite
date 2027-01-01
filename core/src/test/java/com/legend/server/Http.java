@@ -29,10 +29,11 @@ final class Http {
     private Http() {
     }
 
-    /** One answer: its status and headers, its body's length, checksum and head, whether it was whole, and the time
-     *  from the request's last byte sent to the body's first and last bytes read. */
+    /** One answer: its status and headers, its body's length, checksum and head, whether it was whole, the chunks the
+     *  body came in (none where its length was stated), and the time from the request's last byte sent to the body's
+     *  first and last bytes read. */
     record Response(int status, Map<String, String> headers, long length, long crc, byte[] head, boolean complete,
-            long firstByteNanos, long lastByteNanos) {
+            int chunks, long firstByteNanos, long lastByteNanos) {
         String text() {
             return new String(head, StandardCharsets.UTF_8);
         }
@@ -101,7 +102,7 @@ final class Http {
             }
             long last = System.nanoTime() - sent;
             return new Response(status, headers, b.length, b.crc.getValue(), b.head.toByteArray(), complete,
-                    b.first < 0 ? last : b.first, last);
+                    b.chunks, b.first < 0 ? last : b.first, last);
         }
     }
 
@@ -123,6 +124,7 @@ final class Http {
                 }
                 return false;
             }
+            b.chunks++;
             long before = b.length;
             b.copy(in, n);
             if (b.length - before != n || line(in) == null) {
@@ -153,6 +155,7 @@ final class Http {
         private final long sent;
         private final @com.legend.base.Nullable LongConsumer progress;
         private long length;
+        private int chunks;
         private long first = -1;
 
         Body(long sent, @com.legend.base.Nullable LongConsumer progress) {

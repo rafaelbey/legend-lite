@@ -138,7 +138,8 @@ jobs:
             {"key":"servers",            "cmd":"test", "noc":true,  "name":"the embedded server databases: PCT channels A and B on MariaDB, MySQL, ClickHouse, MongoDB and Trino, and their own tests"},
             {"key":"pct_more",           "cmd":"test", "noc":true,  "name":"PCT on SQLite, channel B at the legend-engine door on H2, Postgres and SQLite and twice, the LITE-PCT lane, the #TS replay on Postgres"},
             {"key":"corpora",            "cmd":"test",  "name":"the corpora and the oracles: door parity, the reference lane, the censuses, the warehouse corpus, legend-engine re-asked"},
-            {"key":"browser",            "cmd":"test",  "name":"the browser harnesses of DataCube, Query, Studio and the site, and the workflows linter"}
+            {"key":"browser",            "cmd":"test",  "name":"the browser harnesses of DataCube, Query, Studio and the site, and the workflows linter"},
+            {"key":"deephaven",          "cmd":"test",  "name":"Deephaven: the pinned server driven from a browser page, the stress corpus against the oracle"}
           ]')
           # each entry's targets: a lane's suite
           all=$(printf '%s' "$all" | jq -c '[.[] | .targets = "//gates:" + .key]')
@@ -188,7 +189,8 @@ jobs:
                   tz: ((.lanes // {}) | has("datacube") or has("ui") or has("warehouse") or has("browser")),
                   name: ("\(.targets | length) tests, about \(.est_s) s of test time")}]' "$map")
           else
-            # THE LANES MODE (a `run-platforms` PR's macOS, Windows and Linux arm64 jobs, a dispatch): the product and
+            # THE LANES MODE (a dispatch; a `run-platforms` PR's macOS, Windows and Linux arm64 jobs until 2026-12-21,
+            # which run the platform's shards since, as the night does: gate.yml): the product and
             # the lanes of the platform's suite (CI where Bazel judges, PR 5, 2026-12-11: tools/ci/platform_suites.bzl,
             # Linux x86-64 every lane, the others //gates:lanes_every_platform's), read from the platform's map as the
             # shards mode reads it (//tools/ci:shards_test holds a map's lanes to its suite's), so no list here says it
@@ -326,8 +328,8 @@ jobs:
       # THE PRODUCT (docs/BUILD_REBUILD_DESIGN_2026_10_05.md §4.1): the compile targets and the app's packaging, nothing
       # else; //tools/guards:compile_only_test holds them to compiles and file plumbing. A step of its own (until CI
       # where Bazel judges, PR 4, the downloads cache was saved right after it); the product's checks follow, in the
-      # job's own Bazel step below when the workflow runs lanes (a `run-platforms` PR's macOS and Windows jobs, a
-      # dispatch), and in the `product_checks` job when it runs builds (every PR's Linux jobs, and every night).
+      # job's own Bazel step below when the workflow runs lanes (a dispatch), and in the `product_checks` job when it
+      # runs builds (every PR's Linux jobs, a `run-platforms` PR's other platforms since 2026-12-21, and every night).
       - name: bazel build product
         # well under the job's 90 minutes: Bazel hung after its last test 4 times in 21 days (PLAN.md 1.3); a timed-out
         # step is an infrastructure failure the auto-rerun workflow retries
@@ -396,8 +398,11 @@ jobs:
           # every job of the stage
           WAITS: ${{ matrix.lane.waits }}
         # The decision is tools/ci/stage_wait.py's (//tools/ci:stage_wait_test; the landing audit's SHOULD-FIX 4,
-        # 2026-12-08): go, wait or fail, closed. One read a poll (a second page past 100 jobs), every 30 s; an API error
-        # is retried, and 10 in a row fail the shard as "could not be read". auto-rerun.yml (tools/ci/rerun.py) reruns
+        # 2026-12-08): go, wait or fail, closed. One read a poll, every page of the attempt's jobs (until 2026-12-21 two
+        # at most: a run of more than 200 jobs -- a run-platforms run with run-heavy and run-cloud is about 183, since
+        # the other platforms run as the night does -- would have hidden a stage job from the wait, which then fails
+        # the shard as a stale map), every 30 s; an API error is retried, and 10 in a row fail the shard as "could not
+        # be read". auto-rerun.yml (tools/ci/rerun.py) reruns
         # a shard whose wait ran out its 60 minutes, or failed beside a failed stage job (that job's verdict decides);
         # one that failed alone and sooner (the stage unread, a stale map) is left for a person.
         run: |
@@ -407,13 +412,14 @@ jobs:
           read_jobs() {
             gh api "$url&page=1" > "$RUNNER_TEMP/jobs1.json" || return 1
             total=$(jq -e .total_count "$RUNNER_TEMP/jobs1.json") || return 1
-            if [ "$total" -gt 100 ]; then
-              gh api "$url&page=2" > "$RUNNER_TEMP/jobs2.json" || return 1
-              jq -s '{jobs: (.[0].jobs + .[1].jobs)}' "$RUNNER_TEMP/jobs1.json" "$RUNNER_TEMP/jobs2.json" \
-                > "$RUNNER_TEMP/jobs.json" || return 1
-            else
-              cp "$RUNNER_TEMP/jobs1.json" "$RUNNER_TEMP/jobs.json"
-            fi
+            pages=("$RUNNER_TEMP/jobs1.json")
+            page=2
+            while [ $(( (page - 1) * 100 )) -lt "$total" ]; do
+              gh api "$url&page=$page" > "$RUNNER_TEMP/jobs$page.json" || return 1
+              pages+=("$RUNNER_TEMP/jobs$page.json")
+              page=$(( page + 1 ))
+            done
+            jq -s '{jobs: (map(.jobs) | add)}' "${pages[@]}" > "$RUNNER_TEMP/jobs.json" || return 1
           }
           start=$(date +%s)
           failures=0
@@ -530,6 +536,9 @@ jobs:
           # which must reach the runner (the simple nightly's security review, 2026-12-09)
           tools/cloud-lane-credentials.sh "$db"
           echo "LEGENDLITE_PCT_CLOUD_PROPERTIES=$HOME/.legendlite/cloud-pct.properties" >> "$GITHUB_ENV"
+          # what a client of Google's signs in with where its connection says "the environment's credentials": a load
+          # of the history tests signs in so, by itself
+          if [ "$db" = bigquery ]; then echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/.legendlite/bigquery-sa.json" >> "$GITHUB_ENV"; fi
       - name: bazel ${{ matrix.lane.cmd }} ${{ matrix.lane.key }}
         # well under the job's 90 minutes: Bazel hung after its last test 4 times in 21 days (PLAN.md 1.3); a timed-out
         # step is an infrastructure failure the auto-rerun workflow retries (the cloud groups: their own, longer)

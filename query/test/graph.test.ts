@@ -47,3 +47,38 @@ describe('the mapping a class query opens on', () => {
     assert.equal(bare.defaultMappingFor('p::Nothing'), undefined);
   });
 });
+
+describe('a data space over what its data products publish', () => {
+  const product = (name: string, mapping: string): PElement => ({
+    _type: 'dataProduct', package: 'p', name, accessPointGroups: [{ id: 'model', mapping: { path: mapping } }, { id: 'tables' }],
+  });
+  const context = (name: string, of: string, group: string, runtime?: string) => ({
+    name, mappingProvider: { element: { path: of }, keys: [group] }, ...(runtime ? { defaultRuntime: { path: runtime } } : {}),
+  });
+  const desk: PElement = {
+    _type: 'dataSpace', package: 'p', name: 'Desk', defaultExecutionContext: 'live',
+    executionContexts: [context('live', 'p::DeskProduct', 'model', 'p::Live'), context('nowhere', 'p::DeskProduct', 'model'),
+      context('tables', 'p::DeskProduct', 'tables', 'p::Live')],
+  };
+  const g = new ModelGraph({
+    _type: 'data',
+    elements: [
+      cls('Trade'), cls('Firm'), classMapping('TradeMapping', 'Trade'), classMapping('FirmMapping', 'Firm'),
+      product('FirmProduct', 'p::mapping::FirmMapping'), product('DeskProduct', 'p::mapping::Desk'), desk,
+      { _type: 'dataSpace', package: 'p', name: 'Firms', defaultExecutionContext: 'model', executionContexts: [context('model', 'p::FirmProduct', 'model')] },
+      { _type: 'mapping', package: 'p::mapping', name: 'Desk', includedMappings: [{ includedMapping: 'p::mapping::TradeMapping' }, { includedDataSpace: 'p::Firms' }] },
+    ],
+  } satisfies PureModelContextData);
+  const space = g.dataSpaces.get('p::Desk')!;
+
+  it("runs on its product's model and its own runtime, the classes of the data spaces it includes among its own", () => {
+    assert.deepEqual(g.executionOf(space), { context: 'live', mapping: 'p::mapping::Desk', runtime: 'p::Live' });
+    assert.deepEqual(g.mappedClasses('p::mapping::Desk'), ['p::Firm', 'p::Trade']);
+  });
+
+  it('refuses by name a context with no runtime, no such context, and a group that is no model', () => {
+    assert.throws(() => g.executionOf(space, 'nowhere'), /no execution context 'nowhere' with a mapping and runtime/);
+    assert.throws(() => g.executionOf(space, 'gone'), /no execution context 'gone' with a mapping and runtime/);
+    assert.throws(() => g.executionOf(space, 'tables'), /p::DeskProduct has no model access group 'tables'/);
+  });
+});

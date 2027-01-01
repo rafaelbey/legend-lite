@@ -1,0 +1,3398 @@
+An object made in a line of a mapping written in Pure, "^Class(...)", is handed to the set of the property's class
+that maps from its class, and that set reads what the object was given; no object is built, the database works out its
+values. Each way is asked of records (J) and of tables (T), fetched (fetch) and as columns (cols). An object of the
+property's own class, its set mapping from that class (New), and of another class that the set maps from
+(NewFromAnother; SetWorksOnIt: the set works on what it was given; Subclass: of a subclass of that class); a value
+left out is no value (NotGiven); values worked out (Computed, Constant, Number) and by a function of the project
+(ByAFunction); an object inside the object (Inside), a source's own object and list held by it (HoldsSource,
+HoldsList) and a list of made objects in it (ListInside); one made only where a condition holds, written either way
+round (ForSome, ForSomeThen), and one of two by a condition (OnBothSides; OnBothSidesNone: legend-engine's own test,
+one side given no value); one for each of a list (Each), where a condition holds (EachForSome); a copy with a value
+changed (Copy); a computed property of the made object's class (SetComputed). A made object of the property's
+class, where that class has no set, is handed on as it was made (NewNoSet, ForSomeNoSet, EachNoSet, CopyNoSet;
+NoSetComputed: its computed property worked out of what it was given). Refused: a made object of a class that no set of the property's
+class maps from (NewNoSetFromIt: the mapping does not compile, as in Pure); and, by name, what lite does not write
+yet: an object made only for some rows of a table, fetched (ForSomeT, ForSomeThenT, ForSomeNoSetT: as columns it
+answers); one for each of a list that also reads the list's owner, fetched (EachOfBoth: as columns it answers); one
+for each of a list of values that are no objects, fetched (EachOfValues: as columns it answers); a list of them
+written out, fetched (WrittenOut); and a checked fetch of a made object (Checked). An object made only where
+a condition holds, or of an object that may not be there, is none on the other rows also where every value read of it
+is fixed: given so (ForSomeConstant, ForSomeElseConstant, ForSomeConstantNoSet, OfAnObjectConstant,
+OfAnObjectForSomeConstant) or by its set's line (ForSomeSetConstant; SetConstant: a source's own object, none made).
+A fixed value of each object of a sorted list is fetched, and as a column refused by name (EachSortedConstant;
+SortedSetConstant: the source's own sorted list). A value of the row itself, given for an object that may not be
+there or for each of a list, is given where there is one and once for each: to a made object, read as a column
+(OfAnObjectOwnersValue, EachOwnersValue; fetched these are refused by name), and with no object made
+(OwnersValueOfAnObject, OwnersValueOfEach, and OwnersValueOfAValue: for a value that may not be there). A question
+about a made list (EachAsked: a sum and a count of what each object reads of its own item) answers; one about values
+that read only the row the list is of is refused by name (EachOwnersValueAsked, OwnersValueOfEachAsked, and
+OwnersValueOfEach fetched over tables): a database works such an aggregate out over the rows around it.
+@@model NewJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NewJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Bob"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q NewJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+@@seed NewT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NewT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NewT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Bob"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q NewT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+@@model NewNoSetJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NewNoSetJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Bob"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q NewNoSetJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+@@seed NewNoSetT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NewNoSetT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NewNoSetT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Bob"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q NewNoSetT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+@@model NewFromAnotherJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Raw(r = $src.first) }
+  *ask::O: Pure { ~src ask::Raw n: $src.r + '!' }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NewFromAnotherJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann!"}}]
+[{"k":2,"o":{"n":"Bob!"}}]
+[{"k":3,"o":{"n":"Cy!"}}]
+@@q NewFromAnotherJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann!]
+[2, Bob!]
+[3, Cy!]
+@@seed NewFromAnotherT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NewFromAnotherT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Raw(r = $src.first) }
+  *ask::O: Pure { ~src ask::Raw n: $src.r + '!' }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NewFromAnotherT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann!"}}]
+[{"k":2,"o":{"n":"Bob!"}}]
+[{"k":3,"o":{"n":"Cy!"}}]
+@@q NewFromAnotherT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann!]
+[2, Bob!]
+[3, Cy!]
+@@model NewNoSetFromItJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { r: String[1]; } Class ask::Other { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Raw(r = $src.first) }
+  *ask::O: Pure { ~src ask::Other n: $src.r }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NewNoSetFromItJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'o' - Type error: 'ask::Raw' is not in the class hierarchy of 'ask::Other'
+@@q NewNoSetFromItJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'o' - Type error: 'ask::Raw' is not in the class hierarchy of 'ask::Other'
+@@seed NewNoSetFromItT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NewNoSetFromItT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { r: String[1]; } Class ask::Other { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Raw(r = $src.first) }
+  *ask::O: Pure { ~src ask::Other n: $src.r }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NewNoSetFromItT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'o' - Type error: 'ask::Raw' is not in the class hierarchy of 'ask::Other'
+@@q NewNoSetFromItT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+!! ModelException: Error in class mapping 'ask::M' for property 'o' - Type error: 'ask::Raw' is not in the class hierarchy of 'ask::Other'
+@@model ForSomeJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isEmpty(), |[], |^ask::O(n = $src.first)) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q ForSomeJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed ForSomeT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isEmpty(), |[], |^ask::O(n = $src.first)) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model ForSomeThenJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isNotEmpty(), |^ask::O(n = $src.first), |[]) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeThenJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q ForSomeThenJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed ForSomeThenT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeThenT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isNotEmpty(), |^ask::O(n = $src.first), |[]) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeThenT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeThenT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model ForSomeNoSetJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isEmpty(), |[], |^ask::O(n = $src.first)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeNoSetJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q ForSomeNoSetJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed ForSomeNoSetT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeNoSetT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isEmpty(), |[], |^ask::O(n = $src.first)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeNoSetT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeNoSetT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model EachJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $x.item, q = $x.qty * 2)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+[{"k":1,"l":[{"n":"pen","q":4},{"n":"ink","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"cup","q":60}]}]
+@@q EachJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
+@@a
+[1, ink, 2]
+[1, pen, 4]
+[2, null, null]
+[3, cup, 60]
+@@seed EachT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $x.item, q = $x.qty * 2)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+[{"k":1,"l":[{"n":"pen","q":4},{"n":"ink","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"cup","q":60}]}]
+@@q EachT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
+@@a
+[1, ink, 2]
+[1, pen, 4]
+[2, null, null]
+[3, cup, 60]
+@@model EachOfValuesJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders.item->map(i|^ask::O(n = $i, q = 1)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachOfValuesJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list of values that are no objects, which is not supported yet
+@@q EachOfValuesJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@seed EachOfValuesT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachOfValuesT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders.item->map(i|^ask::O(n = $i, q = 1)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachOfValuesT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list of values that are no objects, which is not supported yet
+@@q EachOfValuesT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@model EachNoSetJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $x.item, q = $x.qty * 2)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachNoSetJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+[{"k":1,"l":[{"n":"pen","q":4},{"n":"ink","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"cup","q":60}]}]
+@@q EachNoSetJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
+@@a
+[1, ink, 2]
+[1, pen, 4]
+[2, null, null]
+[3, cup, 60]
+@@seed EachNoSetT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachNoSetT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $x.item, q = $x.qty * 2)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachNoSetT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+[{"k":1,"l":[{"n":"pen","q":4},{"n":"ink","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"cup","q":60}]}]
+@@q EachNoSetT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
+@@a
+[1, ink, 2]
+[1, pen, 4]
+[2, null, null]
+[3, cup, 60]
+@@model EachOfBothJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first + ':' + $x.item, q = $x.qty + $src.id)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachOfBothJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachOfBothJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
+@@a
+[1, Ann:ink, 2]
+[1, Ann:pen, 3]
+[2, null, null]
+[3, Cy:cup, 33]
+@@seed EachOfBothT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachOfBothT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first + ':' + $x.item, q = $x.qty + $src.id)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachOfBothT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachOfBothT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
+@@a
+[1, Ann:ink, 2]
+[1, Ann:pen, 3]
+[2, null, null]
+[3, Cy:cup, 33]
+@@model EachForSomeJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|if($x.qty > 1, |^ask::O(n = $x.item), |[])) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachForSomeJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
+@@a
+[{"k":1,"l":[{"n":"pen"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"cup"}]}]
+@@q EachForSomeJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+@@seed EachForSomeT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachForSomeT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|if($x.qty > 1, |^ask::O(n = $x.item), |[])) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachForSomeT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
+@@a
+[{"k":1,"l":[{"n":"pen"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"cup"}]}]
+@@q EachForSomeT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+@@model InsideJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; in: ask::I[1]; } Class ask::I { v: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first, in = ^ask::I(v = $src.last)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, in: $src.in } *ask::I: Pure { ~src ask::I v: $src.v }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q InsideJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, in{v}}}}#)->serialize(#{ask::T{k, o{n, in{v}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","in":{"v":"Lee"}}}]
+[{"k":2,"o":{"n":"Bob","in":{"v":"Ray"}}}]
+[{"k":3,"o":{"n":"Cy","in":{"v":"Fox"}}}]
+@@q InsideJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.in.v], ['k', 'o_n', 'o_in_v'])
+@@a
+[1, Ann, Lee]
+[2, Bob, Ray]
+[3, Cy, Fox]
+@@seed InsideT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model InsideT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; in: ask::I[1]; } Class ask::I { v: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first, in = ^ask::I(v = $src.last)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, in: $src.in } *ask::I: Pure { ~src ask::I v: $src.v }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q InsideT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, in{v}}}}#)->serialize(#{ask::T{k, o{n, in{v}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","in":{"v":"Lee"}}}]
+[{"k":2,"o":{"n":"Bob","in":{"v":"Ray"}}}]
+[{"k":3,"o":{"n":"Cy","in":{"v":"Fox"}}}]
+@@q InsideT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.in.v], ['k', 'o_n', 'o_in_v'])
+@@a
+[1, Ann, Lee]
+[2, Bob, Ray]
+[3, Cy, Fox]
+@@model HoldsSourceJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; f: ask::F[0..1]; } Class ask::F { nm: String[1]; } Class ask::Mid { n: String[1]; f: ask::SF[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Mid(n = $src.first, f = $src.firm) }
+  *ask::O: Pure { ~src ask::Mid n: $src.n, f: $src.f } *ask::F: Pure { ~src ask::SF nm: $src.name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q HoldsSourceJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, f{nm}}}}#)->serialize(#{ask::T{k, o{n, f{nm}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","f":{"nm":"Acme"}}}]
+[{"k":2,"o":{"n":"Bob","f":null}}]
+[{"k":3,"o":{"n":"Cy","f":{"nm":"Bolt"}}}]
+@@q HoldsSourceJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.f.nm], ['k', 'o_n', 'o_f_nm'])
+@@a
+[1, Ann, Acme]
+[2, Bob, null]
+[3, Cy, Bolt]
+@@seed HoldsSourceT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model HoldsSourceT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; f: ask::F[0..1]; } Class ask::F { nm: String[1]; } Class ask::Mid { n: String[1]; f: ask::SF[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Mid(n = $src.first, f = $src.firm) }
+  *ask::O: Pure { ~src ask::Mid n: $src.n, f: $src.f } *ask::F: Pure { ~src ask::SF nm: $src.name }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HoldsSourceT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, f{nm}}}}#)->serialize(#{ask::T{k, o{n, f{nm}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","f":{"nm":"Acme"}}}]
+[{"k":2,"o":{"n":"Bob","f":null}}]
+[{"k":3,"o":{"n":"Cy","f":{"nm":"Bolt"}}}]
+@@q HoldsSourceT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.f.nm], ['k', 'o_n', 'o_f_nm'])
+@@a
+[1, Ann, Acme]
+[2, Bob, null]
+[3, Cy, Bolt]
+@@model HoldsListJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; its: ask::I[*]; } Class ask::I { v: String[1]; } Class ask::Mid { n: String[1]; its: ask::SO[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Mid(n = $src.first, its = $src.orders) }
+  *ask::O: Pure { ~src ask::Mid n: $src.n, its: $src.its } *ask::I: Pure { ~src ask::SO v: $src.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q HoldsListJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, its{v}}}}#)->serialize(#{ask::T{k, o{n, its{v}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","its":[{"v":"pen"},{"v":"ink"}]}}]
+[{"k":2,"o":{"n":"Bob","its":[]}}]
+[{"k":3,"o":{"n":"Cy","its":[{"v":"cup"}]}}]
+@@q HoldsListJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.its.v], ['k', 'o_n', 'o_its_v'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, Bob, null]
+[3, Cy, cup]
+@@seed HoldsListT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model HoldsListT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; its: ask::I[*]; } Class ask::I { v: String[1]; } Class ask::Mid { n: String[1]; its: ask::SO[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Mid(n = $src.first, its = $src.orders) }
+  *ask::O: Pure { ~src ask::Mid n: $src.n, its: $src.its } *ask::I: Pure { ~src ask::SO v: $src.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HoldsListT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, its{v}}}}#)->serialize(#{ask::T{k, o{n, its{v}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","its":[{"v":"pen"},{"v":"ink"}]}}]
+[{"k":2,"o":{"n":"Bob","its":[]}}]
+[{"k":3,"o":{"n":"Cy","its":[{"v":"cup"}]}}]
+@@q HoldsListT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.its.v], ['k', 'o_n', 'o_its_v'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, Bob, null]
+[3, Cy, cup]
+@@model ByAFunctionJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+function ask::mk(s: ask::S[1]): ask::O[1] { ^ask::O(n = $s.first + ' ' + $s.last) }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ask::mk($src) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ByAFunctionJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann Lee"}}]
+[{"k":2,"o":{"n":"Bob Ray"}}]
+[{"k":3,"o":{"n":"Cy Fox"}}]
+@@q ByAFunctionJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+@@seed ByAFunctionT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ByAFunctionT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+function ask::mk(s: ask::S[1]): ask::O[1] { ^ask::O(n = $s.first + ' ' + $s.last) }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ask::mk($src) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ByAFunctionT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann Lee"}}]
+[{"k":2,"o":{"n":"Bob Ray"}}]
+[{"k":3,"o":{"n":"Cy Fox"}}]
+@@q ByAFunctionT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+@@model CopyJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; f: ask::F[0..1]; } Class ask::F { nm: String[1]; c: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, f: $src.firm->map(x|^$x(city = 'moved')) }
+  *ask::F: Pure { ~src ask::SF nm: $src.name, c: $src.city }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q CopyJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, f{nm, c}}}#)->serialize(#{ask::T{k, f{nm, c}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme","c":"moved"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"nm":"Bolt","c":"moved"}}]
+@@q CopyJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.f.nm, t|$t.f.c], ['k', 'f_nm', 'f_c'])
+@@a
+[1, Acme, moved]
+[2, null, null]
+[3, Bolt, moved]
+@@seed CopyT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model CopyT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; f: ask::F[0..1]; } Class ask::F { nm: String[1]; c: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, f: $src.firm->map(x|^$x(city = 'moved')) }
+  *ask::F: Pure { ~src ask::SF nm: $src.name, c: $src.city }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q CopyT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, f{nm, c}}}#)->serialize(#{ask::T{k, f{nm, c}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme","c":"moved"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"nm":"Bolt","c":"moved"}}]
+@@q CopyT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.f.nm, t|$t.f.c], ['k', 'f_nm', 'f_c'])
+@@a
+[1, Acme, moved]
+[2, null, null]
+[3, Bolt, moved]
+@@model CopyNoSetJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; f: ask::SF[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, f: $src.firm->map(x|^$x(city = 'moved')) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q CopyNoSetJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, f{name, city}}}#)->serialize(#{ask::T{k, f{name, city}}}#)
+@@a
+[{"k":1,"f":{"name":"Acme","city":"moved"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"name":"Bolt","city":"moved"}}]
+@@q CopyNoSetJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.f.name, t|$t.f.city], ['k', 'f_name', 'f_city'])
+@@a
+[1, Acme, moved]
+[2, null, null]
+[3, Bolt, moved]
+@@seed CopyNoSetT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model CopyNoSetT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; f: ask::SF[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, f: $src.firm->map(x|^$x(city = 'moved')) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q CopyNoSetT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, f{name, city}}}#)->serialize(#{ask::T{k, f{name, city}}}#)
+@@a
+[{"k":1,"f":{"name":"Acme","city":"moved"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"name":"Bolt","city":"moved"}}]
+@@q CopyNoSetT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.f.name, t|$t.f.city], ['k', 'f_name', 'f_city'])
+@@a
+[1, Acme, moved]
+[2, null, null]
+[3, Bolt, moved]
+@@model SetWorksOnItJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { a: String[1]; b: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Raw(a = $src.first, b = $src.last) }
+  *ask::O: Pure { ~src ask::Raw n: $src.b + '?' }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q SetWorksOnItJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Lee?"}}]
+[{"k":2,"o":{"n":"Ray?"}}]
+[{"k":3,"o":{"n":"Fox?"}}]
+@@q SetWorksOnItJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Lee?]
+[2, Ray?]
+[3, Fox?]
+@@seed SetWorksOnItT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model SetWorksOnItT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { a: String[1]; b: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Raw(a = $src.first, b = $src.last) }
+  *ask::O: Pure { ~src ask::Raw n: $src.b + '?' }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SetWorksOnItT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Lee?"}}]
+[{"k":2,"o":{"n":"Ray?"}}]
+[{"k":3,"o":{"n":"Fox?"}}]
+@@q SetWorksOnItT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Lee?]
+[2, Ray?]
+[3, Fox?]
+@@model SubclassJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Sub extends ask::Raw { } Class ask::Raw { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Sub(r = $src.first) }
+  *ask::O: Pure { ~src ask::Raw n: $src.r }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q SubclassJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Bob"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q SubclassJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+@@seed SubclassT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model SubclassT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Sub extends ask::Raw { } Class ask::Raw { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::Sub(r = $src.first) }
+  *ask::O: Pure { ~src ask::Raw n: $src.r }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SubclassT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Bob"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q SubclassT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+@@model NotGivenJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; m: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n, m: $src.m }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NotGivenJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, m}}}#)->serialize(#{ask::T{k, o{n, m}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","m":null}}]
+[{"k":2,"o":{"n":"Bob","m":null}}]
+[{"k":3,"o":{"n":"Cy","m":null}}]
+@@q NotGivenJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.m], ['k', 'o_n', 'o_m'])
+@@a
+[1, Ann, null]
+[2, Bob, null]
+[3, Cy, null]
+@@seed NotGivenT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NotGivenT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; m: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n, m: $src.m }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NotGivenT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, m}}}#)->serialize(#{ask::T{k, o{n, m}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","m":null}}]
+[{"k":2,"o":{"n":"Bob","m":null}}]
+[{"k":3,"o":{"n":"Cy","m":null}}]
+@@q NotGivenT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.m], ['k', 'o_n', 'o_m'])
+@@a
+[1, Ann, null]
+[2, Bob, null]
+[3, Cy, null]
+@@model ComputedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first + ' ' + $src.last) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ComputedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann Lee"}}]
+[{"k":2,"o":{"n":"Bob Ray"}}]
+[{"k":3,"o":{"n":"Cy Fox"}}]
+@@q ComputedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+@@seed ComputedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ComputedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first + ' ' + $src.last) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ComputedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann Lee"}}]
+[{"k":2,"o":{"n":"Bob Ray"}}]
+[{"k":3,"o":{"n":"Cy Fox"}}]
+@@q ComputedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+@@model ConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = 'fixed') }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":{"n":"fixed"}}]
+[{"k":3,"o":{"n":"fixed"}}]
+@@q ConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, fixed]
+[3, fixed]
+@@seed ConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = 'fixed') }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":{"n":"fixed"}}]
+[{"k":3,"o":{"n":"fixed"}}]
+@@q ConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, fixed]
+[3, fixed]
+@@model NumberJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(q = $src.id * 10 + $src.orders->size()) }
+  *ask::O: Pure { ~src ask::O q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NumberJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{q}}}#)->serialize(#{ask::T{k, o{q}}}#)
+@@a
+[{"k":1,"o":{"q":12}}]
+[{"k":2,"o":{"q":20}}]
+[{"k":3,"o":{"q":31}}]
+@@q NumberJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.q], ['k', 'o_q'])
+@@a
+[1, 12]
+[2, 20]
+[3, 31]
+@@seed NumberT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NumberT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(q = $src.id * 10 + $src.orders->size()) }
+  *ask::O: Pure { ~src ask::O q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NumberT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{q}}}#)->serialize(#{ask::T{k, o{q}}}#)
+@@a
+[{"k":1,"o":{"q":12}}]
+[{"k":2,"o":{"q":20}}]
+[{"k":3,"o":{"q":31}}]
+@@q NumberT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.q], ['k', 'o_q'])
+@@a
+[1, 12]
+[2, 20]
+[3, 31]
+@@model ListInsideJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; its: ask::I[*]; } Class ask::I { v: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first, its = $src.orders->map(x|^ask::I(v = $x.item))) }
+  *ask::O: Pure { ~src ask::O n: $src.n, its: $src.its } *ask::I: Pure { ~src ask::I v: $src.v }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ListInsideJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, its{v}}}}#)->serialize(#{ask::T{k, o{n, its{v}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","its":[{"v":"pen"},{"v":"ink"}]}}]
+[{"k":2,"o":{"n":"Bob","its":[]}}]
+[{"k":3,"o":{"n":"Cy","its":[{"v":"cup"}]}}]
+@@q ListInsideJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.its.v], ['k', 'o_n', 'o_its_v'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, Bob, null]
+[3, Cy, cup]
+@@seed ListInsideT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ListInsideT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; its: ask::I[*]; } Class ask::I { v: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first, its = $src.orders->map(x|^ask::I(v = $x.item))) }
+  *ask::O: Pure { ~src ask::O n: $src.n, its: $src.its } *ask::I: Pure { ~src ask::I v: $src.v }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ListInsideT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, its{v}}}}#)->serialize(#{ask::T{k, o{n, its{v}}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","its":[{"v":"pen"},{"v":"ink"}]}}]
+[{"k":2,"o":{"n":"Bob","its":[]}}]
+[{"k":3,"o":{"n":"Cy","its":[{"v":"cup"}]}}]
+@@q ListInsideT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.its.v], ['k', 'o_n', 'o_its_v'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, Bob, null]
+[3, Cy, cup]
+@@model WrittenOutJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: [^ask::O(n = $src.first), ^ask::O(n = $src.last)] }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q WrittenOutJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'l' builds, which is not supported yet
+@@seed WrittenOutT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model WrittenOutT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: [^ask::O(n = $src.first), ^ask::O(n = $src.last)] }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q WrittenOutT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'l' builds, which is not supported yet
+@@model OnBothSidesJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isEmpty(), |^ask::O(n = $src.last), |^ask::O(n = $src.first)) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OnBothSidesJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Ray"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q OnBothSidesJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Ray]
+[3, Cy]
+@@seed OnBothSidesT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OnBothSidesT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.age->isEmpty(), |^ask::O(n = $src.last), |^ask::O(n = $src.first)) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OnBothSidesT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":{"n":"Ray"}}]
+[{"k":3,"o":{"n":"Cy"}}]
+@@q OnBothSidesT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, Ray]
+[3, Cy]
+@@model OnBothSidesNoneJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[0..1]; b: String[1]; } Class ask::Raw { r: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 2, |^ask::Raw(r = []), |^ask::Raw(r = $src.id->toString())) }
+  *ask::O: Pure { ~src ask::Raw n: $src.r, b: 'b' }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OnBothSidesNoneJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, b}}}#)->serialize(#{ask::T{k, o{n, b}}}#)
+@@a
+[{"k":1,"o":{"n":"1","b":"b"}}]
+[{"k":2,"o":{"n":null,"b":"b"}}]
+[{"k":3,"o":{"n":"3","b":"b"}}]
+@@q OnBothSidesNoneJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.b], ['k', 'o_n', 'o_b'])
+@@a
+[1, 1, b]
+[2, null, b]
+[3, 3, b]
+@@seed OnBothSidesNoneT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OnBothSidesNoneT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[0..1]; b: String[1]; } Class ask::Raw { r: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 2, |^ask::Raw(r = []), |^ask::Raw(r = $src.id->toString())) }
+  *ask::O: Pure { ~src ask::Raw n: $src.r, b: 'b' }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OnBothSidesNoneT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, b}}}#)->serialize(#{ask::T{k, o{n, b}}}#)
+@@a
+[{"k":1,"o":{"n":"1","b":"b"}}]
+[{"k":2,"o":{"n":null,"b":"b"}}]
+[{"k":3,"o":{"n":"3","b":"b"}}]
+@@q OnBothSidesNoneT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.b], ['k', 'o_n', 'o_b'])
+@@a
+[1, 1, b]
+[2, null, b]
+[3, 3, b]
+@@model NoSetComputedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; loud() { $this.n->toUpper() }: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NoSetComputedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, loud}}}#)->serialize(#{ask::T{k, o{n, loud}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","loud()":"ANN"}}]
+[{"k":2,"o":{"n":"Bob","loud()":"BOB"}}]
+[{"k":3,"o":{"n":"Cy","loud()":"CY"}}]
+@@q NoSetComputedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.loud], ['k', 'o_n', 'o_loud'])
+@@a
+[1, Ann, ANN]
+[2, Bob, BOB]
+[3, Cy, CY]
+@@seed NoSetComputedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model NoSetComputedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; loud() { $this.n->toUpper() }: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NoSetComputedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, loud}}}#)->serialize(#{ask::T{k, o{n, loud}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","loud()":"ANN"}}]
+[{"k":2,"o":{"n":"Bob","loud()":"BOB"}}]
+[{"k":3,"o":{"n":"Cy","loud()":"CY"}}]
+@@q NoSetComputedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.loud], ['k', 'o_n', 'o_loud'])
+@@a
+[1, Ann, ANN]
+[2, Bob, BOB]
+[3, Cy, CY]
+@@model SetComputedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; loud() { $this.n->toUpper() }: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q SetComputedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, loud}}}#)->serialize(#{ask::T{k, o{n, loud}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","loud()":"ANN"}}]
+[{"k":2,"o":{"n":"Bob","loud()":"BOB"}}]
+[{"k":3,"o":{"n":"Cy","loud()":"CY"}}]
+@@q SetComputedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.loud], ['k', 'o_n', 'o_loud'])
+@@a
+[1, Ann, ANN]
+[2, Bob, BOB]
+[3, Cy, CY]
+@@seed SetComputedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model SetComputedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; loud() { $this.n->toUpper() }: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SetComputedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n, loud}}}#)->serialize(#{ask::T{k, o{n, loud}}}#)
+@@a
+[{"k":1,"o":{"n":"Ann","loud()":"ANN"}}]
+[{"k":2,"o":{"n":"Bob","loud()":"BOB"}}]
+[{"k":3,"o":{"n":"Cy","loud()":"CY"}}]
+@@q SetComputedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n, t|$t.o.loud], ['k', 'o_n', 'o_loud'])
+@@a
+[1, Ann, ANN]
+[2, Bob, BOB]
+[3, Cy, CY]
+@@model CheckedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O [ short: $this.n->length() < 3 ] { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q CheckedJ checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the rules of the object that the line of 'o' makes, which is not supported yet
+@@seed CheckedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model CheckedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O [ short: $this.n->length() < 3 ] { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: ^ask::O(n = $src.first) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q CheckedT checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the rules of the object that the line of 'o' makes, which is not supported yet
+@@model ForSomeConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |^ask::O(n = 'fixed'), |[]) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q ForSomeConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, null]
+@@seed ForSomeConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |^ask::O(n = 'fixed'), |[]) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, null]
+@@model ForSomeElseConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |[], |^ask::O(n = 'fixed')) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeElseConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":null}]
+[{"k":2,"o":{"n":"fixed"}}]
+[{"k":3,"o":{"n":"fixed"}}]
+@@q ForSomeElseConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, null]
+[2, fixed]
+[3, fixed]
+@@seed ForSomeElseConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeElseConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |[], |^ask::O(n = 'fixed')) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeElseConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeElseConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, null]
+[2, fixed]
+[3, fixed]
+@@model ForSomeConstantNoSetJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |^ask::O(n = 'fixed'), |[]) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeConstantNoSetJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q ForSomeConstantNoSetJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, null]
+@@seed ForSomeConstantNoSetT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeConstantNoSetT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |^ask::O(n = 'fixed'), |[]) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeConstantNoSetT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeConstantNoSetT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, null]
+@@model ForSomeSetConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |^ask::Raw(r = $src.first), |[]) }
+  *ask::O: Pure { ~src ask::Raw n: 'set' }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ForSomeSetConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"set"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q ForSomeSetConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, set]
+[2, null]
+[3, null]
+@@seed ForSomeSetConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model ForSomeSetConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; } Class ask::Raw { r: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: if($src.id == 1, |^ask::Raw(r = $src.first), |[]) }
+  *ask::O: Pure { ~src ask::Raw n: 'set' }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ForSomeSetConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q ForSomeSetConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, set]
+[2, null]
+[3, null]
+@@model OfAnObjectConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: $src.firm->map(x|^ask::O(n = 'fixed')) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OfAnObjectConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"fixed"}}]
+@@q OfAnObjectConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, fixed]
+@@seed OfAnObjectConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OfAnObjectConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: $src.firm->map(x|^ask::O(n = 'fixed')) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OfAnObjectConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"fixed"}}]
+@@q OfAnObjectConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, fixed]
+@@model OfAnObjectForSomeConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: $src.firm->map(x|if($x.city == 'Rome', |^ask::O(n = 'fixed'), |[])) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OfAnObjectForSomeConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q OfAnObjectForSomeConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, null]
+@@seed OfAnObjectForSomeConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OfAnObjectForSomeConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: $src.firm->map(x|if($x.city == 'Rome', |^ask::O(n = 'fixed'), |[])) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OfAnObjectForSomeConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+[{"k":1,"o":{"n":"fixed"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":null}]
+@@q OfAnObjectForSomeConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, fixed]
+[2, null]
+[3, null]
+@@model SetConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; f: ask::F[0..1]; } Class ask::F { nm: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, f: $src.firm }
+  *ask::F: Pure { ~src ask::SF nm: 'set' }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q SetConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, f{nm}}}#)->serialize(#{ask::T{k, f{nm}}}#)
+@@a
+[{"k":1,"f":{"nm":"set"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"nm":"set"}}]
+@@q SetConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.f.nm], ['k', 'f_nm'])
+@@a
+[1, set]
+[2, null]
+[3, set]
+@@seed SetConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model SetConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; f: ask::F[0..1]; } Class ask::F { nm: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, f: $src.firm }
+  *ask::F: Pure { ~src ask::SF nm: 'set' }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SetConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, f{nm}}}#)->serialize(#{ask::T{k, f{nm}}}#)
+@@a
+[{"k":1,"f":{"nm":"set"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"nm":"set"}}]
+@@q SetConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.f.nm], ['k', 'f_nm'])
+@@a
+[1, set]
+[2, null]
+[3, set]
+@@model EachSortedConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->sortBy(z|$z.item)->map(x|^ask::O(n = 'fixed', q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachSortedConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+[{"k":1,"l":[{"n":"fixed","q":1},{"n":"fixed","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"fixed","q":30}]}]
+@@q EachSortedConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+!! NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be none or several of them, is not supported yet
+@@seed EachSortedConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachSortedConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->sortBy(z|$z.item)->map(x|^ask::O(n = 'fixed', q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachSortedConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+[{"k":1,"l":[{"n":"fixed","q":1},{"n":"fixed","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"fixed","q":30}]}]
+@@q EachSortedConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+!! NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be none or several of them, is not supported yet
+@@model SortedSetConstantJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::I[*]; } Class ask::I { v: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->sortBy(z|$z.item) }
+  *ask::I: Pure { ~src ask::SO v: 'set' }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q SortedSetConstantJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{v}}}#)->serialize(#{ask::T{k, l{v}}}#)
+@@a
+[{"k":1,"l":[{"v":"set"},{"v":"set"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"v":"set"}]}]
+@@q SortedSetConstantJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.v], ['k', 'l_v'])
+@@a
+!! NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be none or several of them, is not supported yet
+@@seed SortedSetConstantT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model SortedSetConstantT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::I[*]; } Class ask::I { v: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->sortBy(z|$z.item) }
+  *ask::I: Pure { ~src ask::SO v: 'set' }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SortedSetConstantT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{v}}}#)->serialize(#{ask::T{k, l{v}}}#)
+@@a
+[{"k":1,"l":[{"v":"set"},{"v":"set"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"v":"set"}]}]
+@@q SortedSetConstantT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.v], ['k', 'l_v'])
+@@a
+!! NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be none or several of them, is not supported yet
+@@model OfAnObjectOwnersValueJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: $src.firm->map(x|^ask::O(n = $src.first)) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OfAnObjectOwnersValueJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'o' makes of a list and of the list's owner together, which is not supported yet
+@@q OfAnObjectOwnersValueJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed OfAnObjectOwnersValueT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OfAnObjectOwnersValueT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; o: ask::O[0..1]; } Class ask::O { n: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, o: $src.firm->map(x|^ask::O(n = $src.first)) }
+  *ask::O: Pure { ~src ask::O n: $src.n }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OfAnObjectOwnersValueT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'o' makes of a list and of the list's owner together, which is not supported yet
+@@q OfAnObjectOwnersValueT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model EachOwnersValueJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first, q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachOwnersValueJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachOwnersValueJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed EachOwnersValueT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachOwnersValueT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first, q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachOwnersValueT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachOwnersValueT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model EachAskedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first, q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachAskedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{q}}}#)->serialize(#{ask::T{k, l{q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachAskedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.q->sum(), t|$t.l.q->size()], ['k', 'total', 'count'])
+@@a
+[1, 3, 2]
+[2, 0, 0]
+[3, 30, 1]
+@@seed EachAskedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachAskedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first, q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachAskedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{q}}}#)->serialize(#{ask::T{k, l{q}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachAskedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.q->sum(), t|$t.l.q->size()], ['k', 'total', 'count'])
+@@a
+[1, 3, 2]
+[2, null, 0]
+[3, 30, 1]
+@@model EachOwnersValueAskedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first, q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q EachOwnersValueAskedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachOwnersValueAskedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
+@@a
+[1, Ann,Ann]
+[2, ]
+[3, Cy]
+@@seed EachOwnersValueAskedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model EachOwnersValueAskedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::O[*]; } Class ask::O { n: String[1]; q: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::O(n = $src.first, q = $x.qty)) }
+  *ask::O: Pure { ~src ask::O n: $src.n, q: $src.q }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q EachOwnersValueAskedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+@@q EachOwnersValueAskedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
+@@a
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
+@@model OwnersValueOfEachAskedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: Integer[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.orders->map(x|$src.id)->sum() }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OwnersValueOfEachAskedJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":2}]
+[{"k":2,"v":0}]
+[{"k":3,"v":3}]
+@@q OwnersValueOfEachAskedJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 3]
+@@seed OwnersValueOfEachAskedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OwnersValueOfEachAskedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: Integer[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.orders->map(x|$src.id)->sum() }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OwnersValueOfEachAskedT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":2}]
+[{"k":2,"v":null}]
+[{"k":3,"v":3}]
+@@q OwnersValueOfEachAskedT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@model OwnersValueOfAnObjectJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: String[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.firm->map(x|$src.first) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OwnersValueOfAnObjectJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"Cy"}]
+@@q OwnersValueOfAnObjectJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed OwnersValueOfAnObjectT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OwnersValueOfAnObjectT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: String[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.firm->map(x|$src.first) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OwnersValueOfAnObjectT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"Cy"}]
+@@q OwnersValueOfAnObjectT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model OwnersValueOfEachJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: String[*]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.orders->map(x|$src.first) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OwnersValueOfEachJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":["Ann","Ann"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["Cy"]}]
+@@q OwnersValueOfEachJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed OwnersValueOfEachT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OwnersValueOfEachT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: String[*]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.orders->map(x|$src.first) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OwnersValueOfEachT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":["Ann","Ann"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["Cy"]}]
+@@q OwnersValueOfEachT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+@@model OwnersValueOfAValueJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: String[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.age->map(a|$src.first) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q OwnersValueOfAValueJ fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"Cy"}]
+@@q OwnersValueOfAValueJ cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+@@seed OwnersValueOfAValueT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model OwnersValueOfAValueT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; v: String[0..1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, v: $src.age->map(a|$src.first) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OwnersValueOfAValueT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"Cy"}]
+@@q OwnersValueOfAValueT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+

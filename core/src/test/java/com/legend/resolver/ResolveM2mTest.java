@@ -187,22 +187,25 @@ class ResolveM2mTest {
     }
 
     @Test
-    @DisplayName("H5-7: a lambda param shadowing the upstream row var is LOUD (audit F2)")
-    void m2mUpstreamRowVarCaptureIsLoud() {
+    @DisplayName("H5-7: a lambda's parameter in a transform is its own, whatever the source's row is called")
+    void aTransformsLambdaParameterIsItsOwn() {
         String model = MODEL.replace("fullName: $src.firstName + ' ' + $src.lastName,",
                 "fullName: [$src.firstName]->map(row|$row + $src.lastName)->toOne(),");
-        var ex = org.junit.jupiter.api.Assertions.assertThrows(Exception.class, () -> {
-            var ctx = Compiler.compileModel(model);
-            SpecCompiler specs = new SpecCompiler(ctx);
-            var body = specs.typeQueryBody(NameResolver.resolveQuery(
-                    com.legend.testing.Own.spec("m::Person.all()->project(~[f: p|$p.fullName])")));
-            new StoreResolver(ctx, specs).resolve(body, "m::RT");
-        });
-        // loud, on the property whose binding captures `row` (today it is refused as unbound, not yet named as a
-        // capture: the claim held is that it never resolves silently mis-scoped; Bazel workplan P3-17 replaced an
-        // assertion that any message passed)
-        assertTrue(String.valueOf(ex.getMessage()).contains("'fullName'"),
-                "capture must be loud, never silently mis-scoped: " + ex.getMessage());
+        String sql = ResolvedSql.of(model, "m::Person.all()->project(~[f: p|$p.fullName])", "m::RT");
+        assertEquals(List.of("AnnAsh", "BobBay"), exec(sql).stream().sorted().toList(), sql);
+    }
+
+    @Test
+    @DisplayName("a model-to-model set is read under a mapping where no runtime is named")
+    void aSetIsReadWhereNoRuntimeIsNamed() {
+        var ctx = Compiler.compileModel(MODEL);
+        SpecCompiler specs = new SpecCompiler(ctx);
+        List<TypedSpec> body = specs.typeQueryBody(NameResolver.resolveQuery(
+                com.legend.testing.Own.spec("m::Person.all()->project(~[f: p|$p.fullName])")));
+        String sql = TestBackends.platform().dialect().render(
+                new Lowerer(com.legend.lowering.PlatformRegistrations.catalogTable())
+                        .lower(new StoreResolver(ctx, specs).resolve(body, null, "m::M")));
+        assertEquals(List.of("Ann Ash", "Bob Bay"), exec(sql).stream().sorted().toList(), sql);
     }
 
     @Test

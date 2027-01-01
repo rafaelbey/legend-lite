@@ -164,7 +164,7 @@ public final class DiagramSectionGrammar implements RawSectionGrammar {
 
     private static Protocol.PClassView parseClassView(Raw r, int[] start) {
         r.skipWs();
-        String id = r.word();
+        String id = r.viewId();
         r.skipWs();
         r.expect('{');
         String classPath = null;
@@ -256,12 +256,12 @@ public final class DiagramSectionGrammar implements RawSectionGrammar {
                 }
                 case "source" -> {
                     int[] ps = r.mark();
-                    sourceView = r.word();
+                    sourceView = r.viewId();
                     sourceViewSpan = r.spanFrom(ps);
                 }
                 case "target" -> {
                     int[] ps = r.mark();
-                    targetView = r.word();
+                    targetView = r.viewId();
                     targetViewSpan = r.spanFrom(ps);
                 }
                 case "points" -> points = r.points();
@@ -310,12 +310,12 @@ public final class DiagramSectionGrammar implements RawSectionGrammar {
             switch (key) {
                 case "source" -> {
                     int[] ps = r.mark();
-                    sourceView = r.word();
+                    sourceView = r.viewId();
                     sourceViewSpan = r.spanFrom(ps);
                 }
                 case "target" -> {
                     int[] ps = r.mark();
-                    targetView = r.word();
+                    targetView = r.viewId();
                     targetViewSpan = r.spanFrom(ps);
                 }
                 case "points" -> points = r.points();
@@ -423,6 +423,24 @@ public final class DiagramSectionGrammar implements RawSectionGrammar {
             if (i == s) {
                 throw fail("expected an identifier");
             }
+            return t.substring(s, i);
+        }
+
+        /** A view's id: a word, or a quoted one, kept with its quotes as the wire keeps it. */
+        String viewId() {
+            if (peek() != '\'') {
+                return word();
+            }
+            int s = i;
+            step();
+            while (peek() != '\'') {
+                if (peek() == '\\') {
+                    step();
+                    peek();   // an escape's second character: the text ends no id
+                }
+                step();
+            }
+            step();
             return t.substring(s, i);
         }
 

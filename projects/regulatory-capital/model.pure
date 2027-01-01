@@ -1,7 +1,7 @@
 ###Pure
 
 // regulatory-capital -- what the firm must hold against what it is exposed to, and what it
-// is allowed to pay out once it holds it. Layer 3, and a THREE-WAY FAN-IN: the credit
+// is allowed to pay out once it holds it. Layer 4, and a THREE-WAY FAN-IN: the credit
 // exposure comes up from exposure-agg, the counterparty and margin numbers from margin-calc,
 // and the reported view of the same trades from regulatory-extract. Those three, and
 // nothing else. Their transitive closures are large and every table in them is visible from

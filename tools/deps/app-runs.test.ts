@@ -213,7 +213,10 @@ const CENSUS = new Map<string, { readonly calls: Readonly<Record<string, number>
   ['datacube/src/app/datacube-app.ts', { calls: { 'engine.rows(': 1 }, why: SERVICES_ROWS }],
   ['datacube/src/app/join-flow.ts', { calls: { 'engine.rows(': 1 }, why: SERVICES_ROWS }],
   ['datacube/src/app/join-sources.ts', { calls: { 'engine.rows(': 1 }, why: SERVICES_ROWS }],
-  ['datacube/src/app/sources.ts', { calls: { 'engine.rows(': 9 }, why: SERVICES_ROWS }],
+  // 2026-11-17 (claude/deephaven-3-browser; on main 2026-12-18, phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md):
+  // 9 to 10 -- a saved query reopened by its data space's runtime (reopenedSavedQuery), the services' rows as every
+  // other source's
+  ['datacube/src/app/sources.ts', { calls: { 'engine.rows(': 10 }, why: SERVICES_ROWS }],
   ['datacube/src/app/timeseries-together.ts', { calls: { 'engine.rows(': 1 }, why: SERVICES_ROWS }],
   ['datacube/src/headless/grid.ts', { calls: { 'engine.exclusive(': 1 },
     why: "the headless grid's table output: the host's database held for writeTable, a DOOR (table-output.ts), which runs its one plan there" }],

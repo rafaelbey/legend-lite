@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.sql.dialect;
 
+import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlRewriter;
+import com.legend.sql.SqlType;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,14 +17,14 @@ import java.util.List;
  * lowering emits the semantic node, this strategy owns the idiom):
  * <ul>
  *   <li>defects = own ++ per child: to-many —
- *       {@code flatten(list_transform(elements(env), (e, i) ->
- *       list_transform(elements(e->defects), d -> prefixed(d, path, i-1))))}
+ *       {@code flatten(list_transform(elements(env), lambda e, i:
+ *       list_transform(elements(e->defects), lambda d: prefixed(d, path, i-1))))}
  *       (DuckDB's lambda index is 1-based; the engine's is 0-based);
  *       to-one — {@code coalesce(list_transform(elements(env->defects),
- *       d -> prefixed(d, path, null)), [])};</li>
+ *       lambda d: prefixed(d, path, null)), [])};</li>
  *   <li>prefixed(d) = {@code json_merge_patch(d, {path: [nodes…] ++
  *       d->path})} — RFC 7386 replaces the array;</li>
- *   <li>child value = {@code to_json(list_transform(elements(env), e ->
+ *   <li>child value = {@code to_json(list_transform(elements(env), lambda e:
  *       e->value))} for a to-many, {@code env->value} for a to-one.</li>
  * </ul>
  */
@@ -56,8 +58,9 @@ final class CheckedDefectsToLists extends SqlRewriter {
                             prefixed(SqlExpr.Column.derived(null, "d"), h.path(), new SqlExpr.NullLit()))),
                     new SqlExpr.ArrayLit(List.of()));
         }
-        SqlExpr index = SqlExpr.Call.of(SqlFn.MINUS, SqlExpr.Column.derived(null, "i"),
-                new SqlExpr.IntLit(1));
+        // its type stated, for a dialect that hands it to the inner lambda in a value of its own (Snowflake)
+        SqlExpr index = SqlExpr.Call.of(SqlFn.MINUS, SqlExpr.Column.of(null, "i", SqlType.Scalar.INTEGER, false,
+                OutputCol.Origin.DERIVED), new SqlExpr.IntLit(1));
         return SqlExpr.Call.of(SqlFn.LIST_FLATTEN, SqlExpr.Call.of(SqlFn.LIST_TRANSFORM,
                 elements(h.envelope()),
                 new SqlExpr.Lambda(List.of("e", "i"), SqlExpr.Call.of(SqlFn.LIST_TRANSFORM,

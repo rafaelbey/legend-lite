@@ -3,6 +3,8 @@
 
 package com.legend.testexec;
 
+import com.legend.testexecutionplan.JsonOrder;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -215,7 +217,7 @@ public final class Equality {
     }
 
     private static boolean structural(Object e, Object a, HostRules rules) {
-        return firstDiff(e, a, "$", (x, y) -> same(Typed.of(x), Typed.of(y), rules)) == null;
+        return firstDiff(e, a, "$", (x, y) -> same(Typed.of(x), Typed.of(y), rules), JsonOrder.WRITTEN) == null;
     }
 
     // ---- COLLECTIONS ------------------------------------------------------
@@ -335,41 +337,34 @@ public final class Equality {
 
     /** The Pure JSON model's equality: structure, keys, and leaves — a
      * JSONNumber's kind is part of its value ({@code 68} ≠ {@code 68.0}),
-     * two decimals compare numerically. */
+     * two decimals compare numerically -- each array in the order it is
+     * written in, one {@code order} calls free in any. */
     public static @com.legend.base.Nullable String pureJson(@com.legend.base.Nullable Object expected,
-            @com.legend.base.Nullable Object actual) {
-        return firstDiff(expected, actual, "$", Equality::pureJsonLeaf);
+            @com.legend.base.Nullable Object actual, JsonOrder order) {
+        return firstDiff(expected, actual, "$", Equality::pureJsonLeaf, order);
     }
 
-    /** {@link #pureJson} with the ROOT array as a multiset (a result that
-     * carries no order). */
-    public static @com.legend.base.Nullable String pureJsonUnorderedRoot(
-            @com.legend.base.Nullable Object expected, @com.legend.base.Nullable Object actual) {
-        if (expected instanceof List<?> el && actual instanceof List<?> al) {
-            List<Object> unmatched = new ArrayList<>(al);
-            List<Object> missing = new ArrayList<>();
-            for (Object e : el) {
-                int at = -1;
-                for (int i = 0; i < unmatched.size() && at < 0; i++) {
-                    if (firstDiff(e, unmatched.get(i), "$", Equality::pureJsonLeaf) == null) {
-                        at = i;
-                    }
-                }
-                if (at < 0) {
-                    missing.add(e);
-                } else {
-                    unmatched.remove(at);
+    /** {@code el} against {@code al} in any order. */
+    private static @com.legend.base.Nullable String anyOrderDiff(List<?> el, List<?> al, String path,
+            java.util.function.BiPredicate<Object, Object> leaf, JsonOrder element) {
+        List<Object> unmatched = new ArrayList<>(al);
+        List<Object> missing = new ArrayList<>();
+        for (Object e : el) {
+            int at = -1;
+            for (int i = 0; i < unmatched.size() && at < 0; i++) {
+                if (firstDiff(e, unmatched.get(i), path, leaf, element) == null) {
+                    at = i;
                 }
             }
-            if (missing.isEmpty() && unmatched.isEmpty()) {
-                return null;
+            if (at < 0) {
+                missing.add(e);
+            } else {
+                unmatched.remove(at);
             }
-            return "$ (root array as a multiset) expected " + el.size()
-                    + " element(s), got " + al.size() + "; missing "
-                    + abbreviate(canonicalText(missing)) + ", unexpected "
-                    + abbreviate(canonicalText(unmatched));
         }
-        return pureJson(expected, actual);
+        return missing.isEmpty() && unmatched.isEmpty() ? null
+                : path + " (in any order) expected " + el.size() + " element(s), got " + al.size() + "; missing "
+                        + abbreviate(canonicalText(missing)) + ", unexpected " + abbreviate(canonicalText(unmatched));
     }
 
     private static boolean pureJsonLeaf(@com.legend.base.Nullable Object e, @com.legend.base.Nullable Object a) {
@@ -406,7 +401,7 @@ public final class Equality {
 
     static @com.legend.base.Nullable String firstDiff(@com.legend.base.Nullable Object e,
             @com.legend.base.Nullable Object a, String path,
-            java.util.function.BiPredicate<Object, Object> leaf) {
+            java.util.function.BiPredicate<Object, Object> leaf, JsonOrder order) {
         if (e instanceof Map<?, ?> em && a instanceof Map<?, ?> am) {
             if (keyed(em) && keyed(am)) {
                 // two objects of keyed classes, wherever they are held (in a Pair, a list, a map): the same where the
@@ -420,7 +415,7 @@ public final class Equality {
                 return path + " expected keys " + em.keySet() + ", got " + am.keySet();
             }
             for (Object k : em.keySet()) {
-                String d = firstDiff(em.get(k), am.get(k), path + "." + k, leaf);
+                String d = firstDiff(em.get(k), am.get(k), path + "." + k, leaf, order.at(k));
                 if (d != null) {
                     return d;
                 }
@@ -428,11 +423,14 @@ public final class Equality {
             return null;
         }
         if (e instanceof List<?> el && a instanceof List<?> al) {
+            if (order.free()) {
+                return anyOrderDiff(el, al, path, leaf, order.elements());
+            }
             if (el.size() != al.size()) {
                 return path + " expected " + el.size() + " element(s), got " + al.size();
             }
             for (int i = 0; i < el.size(); i++) {
-                String d = firstDiff(el.get(i), al.get(i), path + "[" + i + "]", leaf);
+                String d = firstDiff(el.get(i), al.get(i), path + "[" + i + "]", leaf, order);
                 if (d != null) {
                     return d;
                 }

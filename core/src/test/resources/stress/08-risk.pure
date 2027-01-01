@@ -60,6 +60,7 @@ Class risk::RiskLimit
     warningThreshold: Float[0..1];
     hardLimit: Float[1];
     isActive: Boolean[1];
+    deskId: String[0..1];
 }
 
 Class risk::LimitBreach

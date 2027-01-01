@@ -3,10 +3,6 @@
 ###Mapping
 Mapping counterparty::CounterpartyMapping
 (
-    counterparty::Counterparty: Relational {
-        ~mainTable [store::DB] COUNTERPARTY
-        counterpartyId: [store::DB] COUNTERPARTY.COUNTERPARTY_ID, legalName: [store::DB] COUNTERPARTY.LEGAL_NAME, shortName: [store::DB] COUNTERPARTY.SHORT_NAME, lei: [store::DB] COUNTERPARTY.LEI, counterpartyType: [store::DB] COUNTERPARTY.COUNTERPARTY_TYPE, domicile: [store::DB] COUNTERPARTY.DOMICILE, incorporationCountry: [store::DB] COUNTERPARTY.INCORPORATION_COUNTRY, isActive: [store::DB] COUNTERPARTY.IS_ACTIVE, onboardDate: [store::DB] COUNTERPARTY.ONBOARD_DATE, creditRating: [store::DB] COUNTERPARTY.CREDIT_RATING, ratingAgency: [store::DB] COUNTERPARTY.RATING_AGENCY, tier: [store::DB] COUNTERPARTY.TIER, parentEntityId: [store::DB] COUNTERPARTY.PARENT_ENTITY_ID, industry: [store::DB] COUNTERPARTY.INDUSTRY, website: [store::DB] COUNTERPARTY.WEBSITE
-    }
     counterparty::Contact: Relational {
         ~mainTable [store::DB] CONTACT
         contactId: [store::DB] CONTACT.CONTACT_ID, firstName: [store::DB] CONTACT.FIRST_NAME, lastName: [store::DB] CONTACT.LAST_NAME, email: [store::DB] CONTACT.EMAIL, phone: [store::DB] CONTACT.PHONE, role: [store::DB] CONTACT.ROLE, department: [store::DB] CONTACT.DEPARTMENT, isPrimary: [store::DB] CONTACT.IS_PRIMARY, isActive: [store::DB] CONTACT.IS_ACTIVE, lastContactDate: [store::DB] CONTACT.LAST_CONTACT_DATE, preferredChannel: [store::DB] CONTACT.PREFERRED_CHANNEL, title: [store::DB] CONTACT.TITLE
@@ -43,52 +39,18 @@ Mapping counterparty::CounterpartyMapping
         ~mainTable [store::DB] SANCTIONS_CHECK
         checkId: [store::DB] SANCTIONS_CHECK.CHECK_ID, checkDate: [store::DB] SANCTIONS_CHECK.CHECK_DATE, screeningProvider: [store::DB] SANCTIONS_CHECK.SCREENING_PROVIDER, result: [store::DB] SANCTIONS_CHECK.RESULT, matchCount: [store::DB] SANCTIONS_CHECK.MATCH_COUNT, falsePositiveCount: [store::DB] SANCTIONS_CHECK.FALSE_POSITIVE_COUNT, trueMatchCount: [store::DB] SANCTIONS_CHECK.TRUE_MATCH_COUNT, status: [store::DB] SANCTIONS_CHECK.STATUS, resolvedDate: [store::DB] SANCTIONS_CHECK.RESOLVED_DATE, resolvedBy: [store::DB] SANCTIONS_CHECK.RESOLVED_BY, listChecked: [store::DB] SANCTIONS_CHECK.LIST_CHECKED, isCleared: [store::DB] SANCTIONS_CHECK.IS_CLEARED
     }
-    counterparty::Counterparty_Account: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_Account,
-            accounts: [store::DB] @Counterparty_Account
-        )
-    }
-    counterparty::Counterparty_Agreement: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_Agreement,
-            agreements: [store::DB] @Counterparty_Agreement
-        )
-    }
-    counterparty::Counterparty_BeneficialOwner: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_BeneficialOwner,
-            beneficialOwners: [store::DB] @Counterparty_BeneficialOwner
-        )
-    }
-    counterparty::Counterparty_Contact: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_Contact,
-            contacts: [store::DB] @Counterparty_Contact
-        )
-    }
-    counterparty::Counterparty_CounterpartyLimit: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_CounterpartyLimit,
-            limits: [store::DB] @Counterparty_CounterpartyLimit
-        )
-    }
-    counterparty::Counterparty_CreditRating: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_CreditRating,
-            creditRatings: [store::DB] @Counterparty_CreditRating
-        )
-    }
-    counterparty::Counterparty_KYC: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_KYC,
-            kycRecords: [store::DB] @Counterparty_KYC
-        )
-    }
-    counterparty::Counterparty_SanctionsCheck: Relational {
-        AssociationMapping (
-            counterparty: [store::DB] @Counterparty_SanctionsCheck,
-            sanctionsChecks: [store::DB] @Counterparty_SanctionsCheck
-        )
+)
+
+
+###Mapping
+// The counterparty area's desk classes and the links among them, mapped once: stress::AllMapping includes this beside
+// counterparty::CounterpartyMapping, and the trading desk publishes it as the area's data product counterparty::product::Counterparty
+// (datacube/demo/deephaven/market/market.pure).
+Mapping counterparty::mapping::Counterparty
+(
+    counterparty::Counterparty: Relational {
+        ~filter [store::DB] Counterparty_Latest
+        ~mainTable [store::DB] COUNTERPARTY
+        counterpartyId: [store::DB] COUNTERPARTY.COUNTERPARTY_ID, legalName: [store::DB] COUNTERPARTY.LEGAL_NAME, shortName: [store::DB] COUNTERPARTY.SHORT_NAME, lei: [store::DB] COUNTERPARTY.LEI, counterpartyType: [store::DB] COUNTERPARTY.COUNTERPARTY_TYPE, domicile: [store::DB] COUNTERPARTY.DOMICILE, incorporationCountry: [store::DB] COUNTERPARTY.INCORPORATION_COUNTRY, isActive: [store::DB] COUNTERPARTY.IS_ACTIVE, onboardDate: [store::DB] COUNTERPARTY.ONBOARD_DATE, creditRating: [store::DB] COUNTERPARTY.CREDIT_RATING, ratingAgency: [store::DB] COUNTERPARTY.RATING_AGENCY, tier: [store::DB] COUNTERPARTY.TIER, parentEntityId: [store::DB] COUNTERPARTY.PARENT_ENTITY_ID, industry: [store::DB] COUNTERPARTY.INDUSTRY, website: [store::DB] COUNTERPARTY.WEBSITE
     }
 )

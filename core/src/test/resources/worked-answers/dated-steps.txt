@@ -1,0 +1,1915 @@
+@@seed D
+MAKER|5|Mo
+MAKER|7|Zed
+TOWN|6|5|Oslo
+TOWN|8|7|Rome
+PROD|1|5|3|prod|2020-01-01|9999-12-31
+PROD|10|5|null|old|2020-01-01|2021-01-01
+PROD|11|5|4|new|2021-01-01|9999-12-31
+PART|2|1|part20|2020-01-01|2021-01-01
+PART|2|1|part21|2021-01-01|9999-12-31
+PART|12|1|late|2021-01-01|9999-12-31
+PART|13|10|bolt|2020-01-01|2021-01-01
+BOX|3|box20|2020-01-01|2021-01-01
+BOX|3|box21|2021-01-01|9999-12-31
+BOX|4|crate20|2020-01-01|2021-01-01
+BOX|4|crate21|2021-01-01|9999-12-31
+LINK|1|3|2020-01-01|2021-01-01
+LINK|1|4|2021-01-01|9999-12-31
+LINK|11|3|2021-01-01|9999-12-31
+TAG|1|t20|2020-01-01|2021-01-01
+TAG|1|t21|2021-01-01|9999-12-31
+TAG|2|l20|2020-01-01|2021-01-01
+TAG|2|l21|2021-01-01|9999-12-31
+TAG|3|b20|2020-01-01|2021-01-01
+TAG|3|b21|2021-01-01|9999-12-31
+TAG|4|c20|2020-01-01|2021-01-01
+TAG|4|c21|2021-01-01|9999-12-31
+TAG|5|a20|2020-01-01|2021-01-01
+TAG|5|a21|2021-01-01|9999-12-31
+TAG|6|m20|2020-01-01|2021-01-01
+TAG|6|m21|2021-01-01|9999-12-31
+TAG|1|u21|2021-01-01|9999-12-31
+TAG|10|v20|2020-01-01|2021-01-01
+TAG|12|w21|2021-01-01|9999-12-31
+KIND|1|k20|2020-01-01|2021-01-01
+KIND|1|k21|2021-01-01|9999-12-31
+KIND|2|p20|2020-01-01|2021-01-01
+KIND|2|p21|2021-01-01|9999-12-31
+KIND|3|x20|2020-01-01|2021-01-01
+KIND|3|x21|2021-01-01|9999-12-31
+KIND|4|y20|2020-01-01|2021-01-01
+KIND|4|y21|2021-01-01|9999-12-31
+KIND|10|z20|2020-01-01|2021-01-01
+KIND|12|q21|2021-01-01|9999-12-31
+ASK|1|first|5|2020-03-01
+ASK|2|second|5|2021-03-01
+ASK|3|third|7|2020-03-01
+ASK|4|fourth|null|2021-03-01
+@@model D
+###Pure
+Class t::Maker { name: String[1]; aliases: String[*]; towns: t::Town[*]; }
+Class t::Town { name: String[1]; marks: String[*]; }
+Class <<temporal.businesstemporal>> t::Prod { name: String[1]; tags: String[*]; kind: String[0..1]; box: t::Box[0..1]; linked: t::Box[0..1]; emb: t::Emb[0..1]; und: t::Und[0..1];
+  partsAt(on: StrictDate[1]) { $this.parts($on) }: t::Part[*]; }
+Class <<temporal.businesstemporal>> t::Part { name: String[1]; labels: String[*]; kind: String[0..1]; }
+Class <<temporal.businesstemporal>> t::Box { name: String[1]; labels: String[*]; kind: String[0..1]; }
+Class <<temporal.businesstemporal>> t::Emb { kind: String[0..1]; labels: String[*]; sub: t::Sub[0..1]; }
+Class <<temporal.businesstemporal>> t::Sub { kind: String[0..1]; }
+Class t::Und { kind: String[0..1]; labels: String[*]; }
+Class t::Ask { name: String[1]; day: StrictDate[1]; maker: t::Maker[0..1]; prods: t::Prod[*]; }
+Association t::MakerAsk { asks: t::Ask[*]; by: t::Maker[0..1]; }
+Association t::AskProd { asked: t::Ask[*]; goods: t::Prod[*]; }
+Association t::MakerProd { maker: t::Maker[0..1]; prods: t::Prod[*]; }
+Association t::ProdPart { whole: t::Prod[0..1]; parts: t::Part[*]; }
+Class <<temporal.businesstemporal>> t::TProd { name: String[1]; tags: String[*]; pieces: t::TPart[*]; }
+Class <<temporal.businesstemporal>> t::TPart { name: String[1]; labels: String[*]; kind: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table MAKER (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+  Table TOWN (ID INTEGER PRIMARY KEY, MAKER INTEGER, NAME VARCHAR(20))
+  Table ASK (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), MAKER INTEGER, DAY DATE)
+  Table PROD (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER, MAKER INTEGER, BOX INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table PART (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER, PROD INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table BOX (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table LINK (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) PROD INTEGER, BOX INTEGER, FROM_Z DATE, THRU_Z DATE)
+  Table TAG (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) OWNER INTEGER, WORD VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table KIND (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) OWNER INTEGER, WORD VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Join ASK_MAKER(ASK.MAKER = MAKER.ID)
+  Join ASK_PROD(ASK.MAKER = PROD.MAKER)
+  Join MAKER_TOWN(MAKER.ID = TOWN.MAKER)
+  Join MAKER_PROD(MAKER.ID = PROD.MAKER)
+  Join PROD_PART(PROD.ID = PART.PROD)
+  Join PROD_BOX(PROD.BOX = BOX.ID)
+  Join PROD_LINK(PROD.ID = LINK.PROD)
+  Join LINK_BOX(LINK.BOX = BOX.ID)
+  Join MAKER_TAG(MAKER.ID = TAG.OWNER)
+  Join TOWN_TAG(TOWN.ID = TAG.OWNER)
+  Join PROD_TAG(PROD.ID = TAG.OWNER)
+  Join PROD_KIND(PROD.ID = KIND.OWNER)
+  Join PART_TAG(PART.ID = TAG.OWNER)
+  Join PART_KIND(PART.ID = KIND.OWNER)
+  Join BOX_TAG(BOX.ID = TAG.OWNER)
+  Join BOX_KIND(BOX.ID = KIND.OWNER)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Maker[m]: Relational { ~mainTable [t::DB]MAKER name: [t::DB]MAKER.NAME, aliases: [t::DB]@MAKER_TAG | [t::DB]TAG.WORD, towns[t]: [t::DB]@MAKER_TOWN }
+  *t::Town[t]: Relational { ~mainTable [t::DB]TOWN name: [t::DB]TOWN.NAME, marks: [t::DB]@TOWN_TAG | [t::DB]TAG.WORD }
+  *t::Prod[p]: Relational
+  {
+    ~mainTable [t::DB]PROD
+    name: [t::DB]PROD.NAME,
+    tags: [t::DB]@PROD_TAG | [t::DB]TAG.WORD,
+    kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD,
+    box[b]: [t::DB]@PROD_BOX,
+    linked[b]: [t::DB]@PROD_LINK > [t::DB]@LINK_BOX,
+    emb ( kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD, labels: [t::DB]@PROD_TAG | [t::DB]TAG.WORD, sub ( kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD ) ),
+    und ( kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD, labels: [t::DB]@PROD_TAG | [t::DB]TAG.WORD )
+  }
+  *t::Part[a]: Relational { ~mainTable [t::DB]PART name: [t::DB]PART.NAME, labels: [t::DB]@PART_TAG | [t::DB]TAG.WORD, kind: [t::DB]@PART_KIND | [t::DB]KIND.WORD }
+  *t::Box[b]: Relational { ~mainTable [t::DB]BOX name: [t::DB]BOX.NAME, labels: [t::DB]@BOX_TAG | [t::DB]TAG.WORD, kind: [t::DB]@BOX_KIND | [t::DB]KIND.WORD }
+  *t::Ask[k]: Relational { ~mainTable [t::DB]ASK name: [t::DB]ASK.NAME, day: [t::DB]ASK.DAY, maker[m]: [t::DB]@ASK_MAKER, prods[p]: [t::DB]@ASK_PROD }
+  t::MakerAsk: Relational { AssociationMapping ( asks[m, k]: [t::DB]@ASK_MAKER, by[k, m]: [t::DB]@ASK_MAKER ) }
+  t::AskProd: Relational { AssociationMapping ( asked[p, k]: [t::DB]@ASK_PROD, goods[k, p]: [t::DB]@ASK_PROD ) }
+  t::MakerProd: Relational { AssociationMapping ( maker[p, m]: [t::DB]@MAKER_PROD, prods[m, p]: [t::DB]@MAKER_PROD ) }
+  t::ProdPart: Relational { AssociationMapping ( whole[a, p]: [t::DB]@PROD_PART, parts[p, a]: [t::DB]@PROD_PART ) }
+  *t::TProd[tp]: Pure { ~src t::Prod name: $src.name, tags: $src.tags, pieces[ta]: $src.parts }
+  *t::TPart[ta]: Pure { ~src t::Part name: $src.name, labels: $src.labels, kind: $src.kind }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D prod.tags t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.tags->size(), empty1: x|$x.tags->isEmpty(), some2: x|$x.tags->isNotEmpty(), has3: x|$x.tags->contains('t20'), exists4: x|$x.tags->exists(t|$t == 'v20'), every5: x|$x.tags->forAll(t|$t != 't20'), kept6: x|$x.tags->filter(t|$t != 't20')->size(), apart7: x|$x.tags->distinct()->size()])
+@@a
+[old, 1, false, true, false, true, true, 1, 1]
+[prod, 1, false, true, true, false, false, 0, 1]
+@@q D prod.parts.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.parts.labels->size(), empty1: x|$x.parts.labels->isEmpty(), some2: x|$x.parts.labels->isNotEmpty(), has3: x|$x.parts.labels->contains('l20'), exists4: x|$x.parts.labels->exists(t|$t == 'l20'), every5: x|$x.parts.labels->forAll(t|$t != 'l20'), kept6: x|$x.parts.labels->filter(t|$t != 'l20')->size(), apart7: x|$x.parts.labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.parts.kind t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.parts.kind->size(), empty1: x|$x.parts.kind->isEmpty(), some2: x|$x.parts.kind->isNotEmpty(), has3: x|$x.parts.kind->contains('p20'), exists4: x|$x.parts.kind->exists(t|$t == 'p20'), every5: x|$x.parts.kind->forAll(t|$t != 'p20'), kept6: x|$x.parts.kind->filter(t|$t != 'p20')->size(), apart7: x|$x.parts.kind->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.parts.name t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.parts.name->size(), empty1: x|$x.parts.name->isEmpty(), some2: x|$x.parts.name->isNotEmpty(), has3: x|$x.parts.name->contains('bolt'), exists4: x|$x.parts.name->exists(t|$t == 'part20'), every5: x|$x.parts.name->forAll(t|$t != 'bolt'), kept6: x|$x.parts.name->filter(t|$t != 'bolt')->size(), apart7: x|$x.parts.name->distinct()->size()])
+@@a
+[old, 1, false, true, true, false, false, 0, 1]
+[prod, 1, false, true, false, true, true, 1, 1]
+@@q D prod.parts21.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.parts(%2021-06-01).labels->size(), empty1: x|$x.parts(%2021-06-01).labels->isEmpty(), some2: x|$x.parts(%2021-06-01).labels->isNotEmpty(), has3: x|$x.parts(%2021-06-01).labels->contains('l21'), exists4: x|$x.parts(%2021-06-01).labels->exists(t|$t == 'w21'), every5: x|$x.parts(%2021-06-01).labels->forAll(t|$t != 'l21'), kept6: x|$x.parts(%2021-06-01).labels->filter(t|$t != 'l21')->size(), apart7: x|$x.parts(%2021-06-01).labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 2, false, true, true, true, false, 1, 2]
+@@q D prod.parts21.kind t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.parts(%2021-06-01).kind->size(), empty1: x|$x.parts(%2021-06-01).kind->isEmpty(), some2: x|$x.parts(%2021-06-01).kind->isNotEmpty(), has3: x|$x.parts(%2021-06-01).kind->contains('p21'), exists4: x|$x.parts(%2021-06-01).kind->exists(t|$t == 'q21'), every5: x|$x.parts(%2021-06-01).kind->forAll(t|$t != 'p21'), kept6: x|$x.parts(%2021-06-01).kind->filter(t|$t != 'p21')->size(), apart7: x|$x.parts(%2021-06-01).kind->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 2, false, true, true, true, false, 1, 2]
+@@q D prod.parts21.name t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.parts(%2021-06-01).name->size(), empty1: x|$x.parts(%2021-06-01).name->isEmpty(), some2: x|$x.parts(%2021-06-01).name->isNotEmpty(), has3: x|$x.parts(%2021-06-01).name->contains('late'), exists4: x|$x.parts(%2021-06-01).name->exists(t|$t == 'part21'), every5: x|$x.parts(%2021-06-01).name->forAll(t|$t != 'late'), kept6: x|$x.parts(%2021-06-01).name->filter(t|$t != 'late')->size(), apart7: x|$x.parts(%2021-06-01).name->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 2, false, true, true, true, false, 1, 2]
+@@q D prod.linked.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.linked.labels->size(), empty1: x|$x.linked.labels->isEmpty(), some2: x|$x.linked.labels->isNotEmpty(), has3: x|$x.linked.labels->contains('b20'), exists4: x|$x.linked.labels->exists(t|$t == 'b20'), every5: x|$x.linked.labels->forAll(t|$t != 'b20'), kept6: x|$x.linked.labels->filter(t|$t != 'b20')->size(), apart7: x|$x.linked.labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.linked21.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.linked(%2021-06-01).labels->size(), empty1: x|$x.linked(%2021-06-01).labels->isEmpty(), some2: x|$x.linked(%2021-06-01).labels->isNotEmpty(), has3: x|$x.linked(%2021-06-01).labels->contains('c21'), exists4: x|$x.linked(%2021-06-01).labels->exists(t|$t == 'c21'), every5: x|$x.linked(%2021-06-01).labels->forAll(t|$t != 'c21'), kept6: x|$x.linked(%2021-06-01).labels->filter(t|$t != 'c21')->size(), apart7: x|$x.linked(%2021-06-01).labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.linked21.name t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.linked(%2021-06-01).name->size(), empty1: x|$x.linked(%2021-06-01).name->isEmpty(), some2: x|$x.linked(%2021-06-01).name->isNotEmpty(), has3: x|$x.linked(%2021-06-01).name->contains('crate21'), exists4: x|$x.linked(%2021-06-01).name->exists(t|$t == 'crate21'), every5: x|$x.linked(%2021-06-01).name->forAll(t|$t != 'crate21'), kept6: x|$x.linked(%2021-06-01).name->filter(t|$t != 'crate21')->size(), apart7: x|$x.linked(%2021-06-01).name->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.linked.name t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.linked.name->size(), empty1: x|$x.linked.name->isEmpty(), some2: x|$x.linked.name->isNotEmpty(), has3: x|$x.linked.name->contains('box20'), exists4: x|$x.linked.name->exists(t|$t == 'box20'), every5: x|$x.linked.name->forAll(t|$t != 'box20'), kept6: x|$x.linked.name->filter(t|$t != 'box20')->size(), apart7: x|$x.linked.name->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.linked21.kind t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.linked(%2021-06-01).kind->size(), empty1: x|$x.linked(%2021-06-01).kind->isEmpty(), some2: x|$x.linked(%2021-06-01).kind->isNotEmpty(), has3: x|$x.linked(%2021-06-01).kind->contains('y21'), exists4: x|$x.linked(%2021-06-01).kind->exists(t|$t == 'y21'), every5: x|$x.linked(%2021-06-01).kind->forAll(t|$t != 'y21'), kept6: x|$x.linked(%2021-06-01).kind->filter(t|$t != 'y21')->size(), apart7: x|$x.linked(%2021-06-01).kind->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.box.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.box.labels->size(), empty1: x|$x.box.labels->isEmpty(), some2: x|$x.box.labels->isNotEmpty(), has3: x|$x.box.labels->contains('b20'), exists4: x|$x.box.labels->exists(t|$t == 'b20'), every5: x|$x.box.labels->forAll(t|$t != 'b20'), kept6: x|$x.box.labels->filter(t|$t != 'b20')->size(), apart7: x|$x.box.labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.box21.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.box(%2021-06-01).labels->size(), empty1: x|$x.box(%2021-06-01).labels->isEmpty(), some2: x|$x.box(%2021-06-01).labels->isNotEmpty(), has3: x|$x.box(%2021-06-01).labels->contains('b21'), exists4: x|$x.box(%2021-06-01).labels->exists(t|$t == 'b21'), every5: x|$x.box(%2021-06-01).labels->forAll(t|$t != 'b21'), kept6: x|$x.box(%2021-06-01).labels->filter(t|$t != 'b21')->size(), apart7: x|$x.box(%2021-06-01).labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.box21.kind t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.box(%2021-06-01).kind->size(), empty1: x|$x.box(%2021-06-01).kind->isEmpty(), some2: x|$x.box(%2021-06-01).kind->isNotEmpty(), has3: x|$x.box(%2021-06-01).kind->contains('x21'), exists4: x|$x.box(%2021-06-01).kind->exists(t|$t == 'x21'), every5: x|$x.box(%2021-06-01).kind->forAll(t|$t != 'x21'), kept6: x|$x.box(%2021-06-01).kind->filter(t|$t != 'x21')->size(), apart7: x|$x.box(%2021-06-01).kind->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.emb.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.emb.labels->size(), empty1: x|$x.emb.labels->isEmpty(), some2: x|$x.emb.labels->isNotEmpty(), has3: x|$x.emb.labels->contains('t20'), exists4: x|$x.emb.labels->exists(t|$t == 'v20'), every5: x|$x.emb.labels->forAll(t|$t != 't20'), kept6: x|$x.emb.labels->filter(t|$t != 't20')->size(), apart7: x|$x.emb.labels->distinct()->size()])
+@@a
+[old, 1, false, true, false, true, true, 1, 1]
+[prod, 1, false, true, true, false, false, 0, 1]
+@@q D prod.emb21.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.emb(%2021-06-01).labels->size(), empty1: x|$x.emb(%2021-06-01).labels->isEmpty(), some2: x|$x.emb(%2021-06-01).labels->isNotEmpty(), has3: x|$x.emb(%2021-06-01).labels->contains('t21'), exists4: x|$x.emb(%2021-06-01).labels->exists(t|$t == 'u21'), every5: x|$x.emb(%2021-06-01).labels->forAll(t|$t != 't21'), kept6: x|$x.emb(%2021-06-01).labels->filter(t|$t != 't21')->size(), apart7: x|$x.emb(%2021-06-01).labels->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 2, false, true, true, true, false, 1, 2]
+@@q D prod.emb21.kind t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.emb(%2021-06-01).kind->size(), empty1: x|$x.emb(%2021-06-01).kind->isEmpty(), some2: x|$x.emb(%2021-06-01).kind->isNotEmpty(), has3: x|$x.emb(%2021-06-01).kind->contains('k21'), exists4: x|$x.emb(%2021-06-01).kind->exists(t|$t == 'k21'), every5: x|$x.emb(%2021-06-01).kind->forAll(t|$t != 'k21'), kept6: x|$x.emb(%2021-06-01).kind->filter(t|$t != 'k21')->size(), apart7: x|$x.emb(%2021-06-01).kind->distinct()->size()])
+@@a
+[old, 0, true, false, false, false, true, 0, 0]
+[prod, 1, false, true, true, true, false, 0, 1]
+@@q D prod.und.labels t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.und.labels->size(), empty1: x|$x.und.labels->isEmpty(), some2: x|$x.und.labels->isNotEmpty(), has3: x|$x.und.labels->contains('t20'), exists4: x|$x.und.labels->exists(t|$t == 'v20'), every5: x|$x.und.labels->forAll(t|$t != 't20'), kept6: x|$x.und.labels->filter(t|$t != 't20')->size(), apart7: x|$x.und.labels->distinct()->size()])
+@@a
+[old, 1, false, true, false, true, true, 1, 1]
+[prod, 1, false, true, true, false, false, 0, 1]
+@@q D prod.kind t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, size0: x|$x.kind->size(), empty1: x|$x.kind->isEmpty(), some2: x|$x.kind->isNotEmpty(), has3: x|$x.kind->contains('k20'), exists4: x|$x.kind->exists(t|$t == 'z20'), every5: x|$x.kind->forAll(t|$t != 'k20'), kept6: x|$x.kind->filter(t|$t != 'k20')->size(), apart7: x|$x.kind->distinct()->size()])
+@@a
+[old, 1, false, true, false, true, true, 1, 1]
+[prod, 1, false, true, true, false, false, 0, 1]
+@@q D maker.aliases t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.aliases->size(), empty1: x|$x.aliases->isEmpty(), some2: x|$x.aliases->isNotEmpty(), has3: x|$x.aliases->contains('a20'), exists4: x|$x.aliases->exists(t|$t == 'a21'), every5: x|$x.aliases->forAll(t|$t != 'a20'), kept6: x|$x.aliases->filter(t|$t != 'a20')->size(), apart7: x|$x.aliases->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.towns.marks t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.towns.marks->size(), empty1: x|$x.towns.marks->isEmpty(), some2: x|$x.towns.marks->isNotEmpty(), has3: x|$x.towns.marks->contains('m20'), exists4: x|$x.towns.marks->exists(t|$t == 'm21'), every5: x|$x.towns.marks->forAll(t|$t != 'm20'), kept6: x|$x.towns.marks->filter(t|$t != 'm20')->size(), apart7: x|$x.towns.marks->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.towns.name t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.towns.name->size(), empty1: x|$x.towns.name->isEmpty(), some2: x|$x.towns.name->isNotEmpty(), has3: x|$x.towns.name->contains('Oslo'), exists4: x|$x.towns.name->exists(t|$t == 'Rome'), every5: x|$x.towns.name->forAll(t|$t != 'Oslo'), kept6: x|$x.towns.name->filter(t|$t != 'Oslo')->size(), apart7: x|$x.towns.name->distinct()->size()])
+@@a
+[Mo, 1, false, true, true, false, false, 0, 1]
+[Zed, 1, false, true, false, true, true, 1, 1]
+@@q D maker.prods20.tags t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).tags->size(), empty1: x|$x.prods(%2020-06-01).tags->isEmpty(), some2: x|$x.prods(%2020-06-01).tags->isNotEmpty(), has3: x|$x.prods(%2020-06-01).tags->contains('t20'), exists4: x|$x.prods(%2020-06-01).tags->exists(t|$t == 'v20'), every5: x|$x.prods(%2020-06-01).tags->forAll(t|$t != 't20'), kept6: x|$x.prods(%2020-06-01).tags->filter(t|$t != 't20')->size(), apart7: x|$x.prods(%2020-06-01).tags->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods21.tags t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2021-06-01).tags->size(), empty1: x|$x.prods(%2021-06-01).tags->isEmpty(), some2: x|$x.prods(%2021-06-01).tags->isNotEmpty(), has3: x|$x.prods(%2021-06-01).tags->contains('t21'), exists4: x|$x.prods(%2021-06-01).tags->exists(t|$t == 'u21'), every5: x|$x.prods(%2021-06-01).tags->forAll(t|$t != 't21'), kept6: x|$x.prods(%2021-06-01).tags->filter(t|$t != 't21')->size(), apart7: x|$x.prods(%2021-06-01).tags->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.kind t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).kind->size(), empty1: x|$x.prods(%2020-06-01).kind->isEmpty(), some2: x|$x.prods(%2020-06-01).kind->isNotEmpty(), has3: x|$x.prods(%2020-06-01).kind->contains('k20'), exists4: x|$x.prods(%2020-06-01).kind->exists(t|$t == 'z20'), every5: x|$x.prods(%2020-06-01).kind->forAll(t|$t != 'k20'), kept6: x|$x.prods(%2020-06-01).kind->filter(t|$t != 'k20')->size(), apart7: x|$x.prods(%2020-06-01).kind->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.name t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).name->size(), empty1: x|$x.prods(%2020-06-01).name->isEmpty(), some2: x|$x.prods(%2020-06-01).name->isNotEmpty(), has3: x|$x.prods(%2020-06-01).name->contains('old'), exists4: x|$x.prods(%2020-06-01).name->exists(t|$t == 'prod'), every5: x|$x.prods(%2020-06-01).name->forAll(t|$t != 'old'), kept6: x|$x.prods(%2020-06-01).name->filter(t|$t != 'old')->size(), apart7: x|$x.prods(%2020-06-01).name->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.parts.labels t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).parts.labels->size(), empty1: x|$x.prods(%2020-06-01).parts.labels->isEmpty(), some2: x|$x.prods(%2020-06-01).parts.labels->isNotEmpty(), has3: x|$x.prods(%2020-06-01).parts.labels->contains('l20'), exists4: x|$x.prods(%2020-06-01).parts.labels->exists(t|$t == 'l20'), every5: x|$x.prods(%2020-06-01).parts.labels->forAll(t|$t != 'l20'), kept6: x|$x.prods(%2020-06-01).parts.labels->filter(t|$t != 'l20')->size(), apart7: x|$x.prods(%2020-06-01).parts.labels->distinct()->size()])
+@@a
+[Mo, 1, false, true, true, true, false, 0, 1]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.parts21.labels t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->size(), empty1: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->isEmpty(), some2: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->isNotEmpty(), has3: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->contains('l21'), exists4: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->exists(t|$t == 'w21'), every5: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->forAll(t|$t != 'l21'), kept6: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->filter(t|$t != 'l21')->size(), apart7: x|$x.prods(%2020-06-01).parts(%2021-06-01).labels->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.parts21.kind t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->size(), empty1: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->isEmpty(), some2: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->isNotEmpty(), has3: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->contains('p21'), exists4: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->exists(t|$t == 'q21'), every5: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->forAll(t|$t != 'p21'), kept6: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->filter(t|$t != 'p21')->size(), apart7: x|$x.prods(%2020-06-01).parts(%2021-06-01).kind->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.parts.name t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).parts.name->size(), empty1: x|$x.prods(%2020-06-01).parts.name->isEmpty(), some2: x|$x.prods(%2020-06-01).parts.name->isNotEmpty(), has3: x|$x.prods(%2020-06-01).parts.name->contains('bolt'), exists4: x|$x.prods(%2020-06-01).parts.name->exists(t|$t == 'part20'), every5: x|$x.prods(%2020-06-01).parts.name->forAll(t|$t != 'bolt'), kept6: x|$x.prods(%2020-06-01).parts.name->filter(t|$t != 'bolt')->size(), apart7: x|$x.prods(%2020-06-01).parts.name->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.linked.name t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).linked.name->size(), empty1: x|$x.prods(%2020-06-01).linked.name->isEmpty(), some2: x|$x.prods(%2020-06-01).linked.name->isNotEmpty(), has3: x|$x.prods(%2020-06-01).linked.name->contains('box20'), exists4: x|$x.prods(%2020-06-01).linked.name->exists(t|$t == 'box20'), every5: x|$x.prods(%2020-06-01).linked.name->forAll(t|$t != 'box20'), kept6: x|$x.prods(%2020-06-01).linked.name->filter(t|$t != 'box20')->size(), apart7: x|$x.prods(%2020-06-01).linked.name->distinct()->size()])
+@@a
+[Mo, 1, false, true, true, true, false, 0, 1]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods21.linked.name t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2021-06-01).linked.name->size(), empty1: x|$x.prods(%2021-06-01).linked.name->isEmpty(), some2: x|$x.prods(%2021-06-01).linked.name->isNotEmpty(), has3: x|$x.prods(%2021-06-01).linked.name->contains('box21'), exists4: x|$x.prods(%2021-06-01).linked.name->exists(t|$t == 'crate21'), every5: x|$x.prods(%2021-06-01).linked.name->forAll(t|$t != 'box21'), kept6: x|$x.prods(%2021-06-01).linked.name->filter(t|$t != 'box21')->size(), apart7: x|$x.prods(%2021-06-01).linked.name->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.linked21.name t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->size(), empty1: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->isEmpty(), some2: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->isNotEmpty(), has3: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->contains('crate21'), exists4: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->exists(t|$t == 'crate21'), every5: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->forAll(t|$t != 'crate21'), kept6: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->filter(t|$t != 'crate21')->size(), apart7: x|$x.prods(%2020-06-01).linked(%2021-06-01).name->distinct()->size()])
+@@a
+[Mo, 1, false, true, true, true, false, 0, 1]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods21.linked.labels t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2021-06-01).linked.labels->size(), empty1: x|$x.prods(%2021-06-01).linked.labels->isEmpty(), some2: x|$x.prods(%2021-06-01).linked.labels->isNotEmpty(), has3: x|$x.prods(%2021-06-01).linked.labels->contains('b21'), exists4: x|$x.prods(%2021-06-01).linked.labels->exists(t|$t == 'c21'), every5: x|$x.prods(%2021-06-01).linked.labels->forAll(t|$t != 'b21'), kept6: x|$x.prods(%2021-06-01).linked.labels->filter(t|$t != 'b21')->size(), apart7: x|$x.prods(%2021-06-01).linked.labels->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.box.kind t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).box.kind->size(), empty1: x|$x.prods(%2020-06-01).box.kind->isEmpty(), some2: x|$x.prods(%2020-06-01).box.kind->isNotEmpty(), has3: x|$x.prods(%2020-06-01).box.kind->contains('x20'), exists4: x|$x.prods(%2020-06-01).box.kind->exists(t|$t == 'x20'), every5: x|$x.prods(%2020-06-01).box.kind->forAll(t|$t != 'x20'), kept6: x|$x.prods(%2020-06-01).box.kind->filter(t|$t != 'x20')->size(), apart7: x|$x.prods(%2020-06-01).box.kind->distinct()->size()])
+@@a
+[Mo, 1, false, true, true, true, false, 0, 1]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.box21.labels t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->size(), empty1: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->isEmpty(), some2: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->isNotEmpty(), has3: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->contains('b21'), exists4: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->exists(t|$t == 'b21'), every5: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->forAll(t|$t != 'b21'), kept6: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->filter(t|$t != 'b21')->size(), apart7: x|$x.prods(%2020-06-01).box(%2021-06-01).labels->distinct()->size()])
+@@a
+[Mo, 1, false, true, true, true, false, 0, 1]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.emb21.labels t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->size(), empty1: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->isEmpty(), some2: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->isNotEmpty(), has3: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->contains('t21'), exists4: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->exists(t|$t == 'u21'), every5: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->forAll(t|$t != 't21'), kept6: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->filter(t|$t != 't21')->size(), apart7: x|$x.prods(%2020-06-01).emb(%2021-06-01).labels->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D maker.prods20.und.labels t::RT
+t::Maker.all()->project(~[n: x|$x.name, size0: x|$x.prods(%2020-06-01).und.labels->size(), empty1: x|$x.prods(%2020-06-01).und.labels->isEmpty(), some2: x|$x.prods(%2020-06-01).und.labels->isNotEmpty(), has3: x|$x.prods(%2020-06-01).und.labels->contains('t20'), exists4: x|$x.prods(%2020-06-01).und.labels->exists(t|$t == 'v20'), every5: x|$x.prods(%2020-06-01).und.labels->forAll(t|$t != 't20'), kept6: x|$x.prods(%2020-06-01).und.labels->filter(t|$t != 't20')->size(), apart7: x|$x.prods(%2020-06-01).und.labels->distinct()->size()])
+@@a
+[Mo, 2, false, true, true, true, false, 1, 2]
+[Zed, 0, true, false, false, false, true, 0, 0]
+@@q D prod.parts t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, osize0: x|$x.parts->size(), oempty1: x|$x.parts->isEmpty(), osome2: x|$x.parts->isNotEmpty(), oname3: x|$x.parts->exists(t|$t.name == 'bolt'), oevery4: x|$x.parts->forAll(t|$t.name != 'bolt'), okept5: x|$x.parts->filter(t|$t.name != 'bolt')->size(), okind6: x|$x.parts->exists(t|$t.kind == 'p20'), olabel7: x|$x.parts->exists(t|$t.labels->contains('l20'))])
+@@a
+[old, 1, false, true, true, false, 0, false, false]
+[prod, 1, false, true, false, true, 1, true, true]
+@@q D prod.parts21 t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, osize0: x|$x.parts(%2021-06-01)->size(), oempty1: x|$x.parts(%2021-06-01)->isEmpty(), osome2: x|$x.parts(%2021-06-01)->isNotEmpty(), oname3: x|$x.parts(%2021-06-01)->exists(t|$t.name == 'late'), oevery4: x|$x.parts(%2021-06-01)->forAll(t|$t.name != 'late'), okept5: x|$x.parts(%2021-06-01)->filter(t|$t.name != 'late')->size(), okind6: x|$x.parts(%2021-06-01)->exists(t|$t.kind == 'p21'), olabel7: x|$x.parts(%2021-06-01)->exists(t|$t.labels->contains('w21'))])
+@@a
+[old, 0, true, false, false, true, 0, false, false]
+[prod, 2, false, true, true, false, 1, true, true]
+@@q D prod.linked t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, osize0: x|$x.linked->size(), oempty1: x|$x.linked->isEmpty(), osome2: x|$x.linked->isNotEmpty(), oname3: x|$x.linked->exists(t|$t.name == 'box20'), oevery4: x|$x.linked->forAll(t|$t.name != 'box20'), okept5: x|$x.linked->filter(t|$t.name != 'box20')->size(), okind6: x|$x.linked->exists(t|$t.kind == 'x20'), olabel7: x|$x.linked->exists(t|$t.labels->contains('b20'))])
+@@a
+[old, 0, true, false, false, true, 0, false, false]
+[prod, 1, false, true, true, false, 0, true, true]
+@@q D prod.linked21 t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, osize0: x|$x.linked(%2021-06-01)->size(), oempty1: x|$x.linked(%2021-06-01)->isEmpty(), osome2: x|$x.linked(%2021-06-01)->isNotEmpty(), oname3: x|$x.linked(%2021-06-01)->exists(t|$t.name == 'crate21'), oevery4: x|$x.linked(%2021-06-01)->forAll(t|$t.name != 'crate21'), okept5: x|$x.linked(%2021-06-01)->filter(t|$t.name != 'crate21')->size(), okind6: x|$x.linked(%2021-06-01)->exists(t|$t.kind == 'y21'), olabel7: x|$x.linked(%2021-06-01)->exists(t|$t.labels->contains('c21'))])
+@@a
+[old, 0, true, false, false, true, 0, false, false]
+[prod, 1, false, true, true, false, 0, true, true]
+@@q D prod.box t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, osize0: x|$x.box->size(), oempty1: x|$x.box->isEmpty(), osome2: x|$x.box->isNotEmpty(), oname3: x|$x.box->exists(t|$t.name == 'box20'), oevery4: x|$x.box->forAll(t|$t.name != 'box20'), okept5: x|$x.box->filter(t|$t.name != 'box20')->size(), okind6: x|$x.box->exists(t|$t.kind == 'x20'), olabel7: x|$x.box->exists(t|$t.labels->contains('b20'))])
+@@a
+[old, 0, true, false, false, true, 0, false, false]
+[prod, 1, false, true, true, false, 0, true, true]
+@@q D prod.box21 t::RT
+t::Prod.all(%2020-06-01)->project(~[n: x|$x.name, osize0: x|$x.box(%2021-06-01)->size(), oempty1: x|$x.box(%2021-06-01)->isEmpty(), osome2: x|$x.box(%2021-06-01)->isNotEmpty(), oname3: x|$x.box(%2021-06-01)->exists(t|$t.name == 'box21'), oevery4: x|$x.box(%2021-06-01)->forAll(t|$t.name != 'box21'), okept5: x|$x.box(%2021-06-01)->filter(t|$t.name != 'box21')->size(), okind6: x|$x.box(%2021-06-01)->exists(t|$t.kind == 'x21'), olabel7: x|$x.box(%2021-06-01)->exists(t|$t.labels->contains('b21'))])
+@@a
+[old, 0, true, false, false, true, 0, false, false]
+[prod, 1, false, true, true, false, 0, true, true]
+@@q D maker.prods20 t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2020-06-01)->size(), oempty1: x|$x.prods(%2020-06-01)->isEmpty(), osome2: x|$x.prods(%2020-06-01)->isNotEmpty(), oname3: x|$x.prods(%2020-06-01)->exists(t|$t.name == 'old'), oevery4: x|$x.prods(%2020-06-01)->forAll(t|$t.name != 'old'), okept5: x|$x.prods(%2020-06-01)->filter(t|$t.name != 'old')->size(), okind6: x|$x.prods(%2020-06-01)->exists(t|$t.kind == 'k20'), olabel7: x|$x.prods(%2020-06-01)->exists(t|$t.tags->contains('v20'))])
+@@a
+[Mo, 2, false, true, true, false, 1, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods21 t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2021-06-01)->size(), oempty1: x|$x.prods(%2021-06-01)->isEmpty(), osome2: x|$x.prods(%2021-06-01)->isNotEmpty(), oname3: x|$x.prods(%2021-06-01)->exists(t|$t.name == 'new'), oevery4: x|$x.prods(%2021-06-01)->forAll(t|$t.name != 'new'), okept5: x|$x.prods(%2021-06-01)->filter(t|$t.name != 'new')->size(), okind6: x|$x.prods(%2021-06-01)->exists(t|$t.kind == 'k21'), olabel7: x|$x.prods(%2021-06-01)->exists(t|$t.tags->contains('u21'))])
+@@a
+[Mo, 2, false, true, true, false, 1, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods20.parts t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2020-06-01).parts->size(), oempty1: x|$x.prods(%2020-06-01).parts->isEmpty(), osome2: x|$x.prods(%2020-06-01).parts->isNotEmpty(), oname3: x|$x.prods(%2020-06-01).parts->exists(t|$t.name == 'bolt'), oevery4: x|$x.prods(%2020-06-01).parts->forAll(t|$t.name != 'bolt'), okept5: x|$x.prods(%2020-06-01).parts->filter(t|$t.name != 'bolt')->size(), okind6: x|$x.prods(%2020-06-01).parts->exists(t|$t.kind == 'p20'), olabel7: x|$x.prods(%2020-06-01).parts->exists(t|$t.labels->contains('l20'))])
+@@a
+[Mo, 2, false, true, true, false, 1, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods20.parts21 t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2020-06-01).parts(%2021-06-01)->size(), oempty1: x|$x.prods(%2020-06-01).parts(%2021-06-01)->isEmpty(), osome2: x|$x.prods(%2020-06-01).parts(%2021-06-01)->isNotEmpty(), oname3: x|$x.prods(%2020-06-01).parts(%2021-06-01)->exists(t|$t.name == 'late'), oevery4: x|$x.prods(%2020-06-01).parts(%2021-06-01)->forAll(t|$t.name != 'late'), okept5: x|$x.prods(%2020-06-01).parts(%2021-06-01)->filter(t|$t.name != 'late')->size(), okind6: x|$x.prods(%2020-06-01).parts(%2021-06-01)->exists(t|$t.kind == 'p21'), olabel7: x|$x.prods(%2020-06-01).parts(%2021-06-01)->exists(t|$t.labels->contains('w21'))])
+@@a
+[Mo, 2, false, true, true, false, 1, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods20.linked t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2020-06-01).linked->size(), oempty1: x|$x.prods(%2020-06-01).linked->isEmpty(), osome2: x|$x.prods(%2020-06-01).linked->isNotEmpty(), oname3: x|$x.prods(%2020-06-01).linked->exists(t|$t.name == 'box20'), oevery4: x|$x.prods(%2020-06-01).linked->forAll(t|$t.name != 'box20'), okept5: x|$x.prods(%2020-06-01).linked->filter(t|$t.name != 'box20')->size(), okind6: x|$x.prods(%2020-06-01).linked->exists(t|$t.kind == 'x20'), olabel7: x|$x.prods(%2020-06-01).linked->exists(t|$t.labels->contains('b20'))])
+@@a
+[Mo, 1, false, true, true, false, 0, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods21.linked t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2021-06-01).linked->size(), oempty1: x|$x.prods(%2021-06-01).linked->isEmpty(), osome2: x|$x.prods(%2021-06-01).linked->isNotEmpty(), oname3: x|$x.prods(%2021-06-01).linked->exists(t|$t.name == 'box21'), oevery4: x|$x.prods(%2021-06-01).linked->forAll(t|$t.name != 'box21'), okept5: x|$x.prods(%2021-06-01).linked->filter(t|$t.name != 'box21')->size(), okind6: x|$x.prods(%2021-06-01).linked->exists(t|$t.kind == 'x21'), olabel7: x|$x.prods(%2021-06-01).linked->exists(t|$t.labels->contains('c21'))])
+@@a
+[Mo, 2, false, true, true, false, 1, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods20.linked21 t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2020-06-01).linked(%2021-06-01)->size(), oempty1: x|$x.prods(%2020-06-01).linked(%2021-06-01)->isEmpty(), osome2: x|$x.prods(%2020-06-01).linked(%2021-06-01)->isNotEmpty(), oname3: x|$x.prods(%2020-06-01).linked(%2021-06-01)->exists(t|$t.name == 'crate21'), oevery4: x|$x.prods(%2020-06-01).linked(%2021-06-01)->forAll(t|$t.name != 'crate21'), okept5: x|$x.prods(%2020-06-01).linked(%2021-06-01)->filter(t|$t.name != 'crate21')->size(), okind6: x|$x.prods(%2020-06-01).linked(%2021-06-01)->exists(t|$t.kind == 'y21'), olabel7: x|$x.prods(%2020-06-01).linked(%2021-06-01)->exists(t|$t.labels->contains('c21'))])
+@@a
+[Mo, 1, false, true, true, false, 0, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.prods20.box21 t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.prods(%2020-06-01).box(%2021-06-01)->size(), oempty1: x|$x.prods(%2020-06-01).box(%2021-06-01)->isEmpty(), osome2: x|$x.prods(%2020-06-01).box(%2021-06-01)->isNotEmpty(), oname3: x|$x.prods(%2020-06-01).box(%2021-06-01)->exists(t|$t.name == 'box21'), oevery4: x|$x.prods(%2020-06-01).box(%2021-06-01)->forAll(t|$t.name != 'box21'), okept5: x|$x.prods(%2020-06-01).box(%2021-06-01)->filter(t|$t.name != 'box21')->size(), okind6: x|$x.prods(%2020-06-01).box(%2021-06-01)->exists(t|$t.kind == 'x21'), olabel7: x|$x.prods(%2020-06-01).box(%2021-06-01)->exists(t|$t.labels->contains('b21'))])
+@@a
+[Mo, 1, false, true, true, false, 0, true, true]
+[Zed, 0, true, false, false, true, 0, false, false]
+@@q D maker.towns t::RT
+t::Maker.all()->project(~[n: x|$x.name, osize0: x|$x.towns->size(), oempty1: x|$x.towns->isEmpty(), osome2: x|$x.towns->isNotEmpty(), oname3: x|$x.towns->exists(t|$t.name == 'Oslo'), oevery4: x|$x.towns->forAll(t|$t.name != 'Oslo'), okept5: x|$x.towns->filter(t|$t.name != 'Oslo')->size()])
+@@a
+[Mo, 1, false, true, true, false, 0]
+[Zed, 1, false, true, false, true, 1]
+@@q D ask.prodsday t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day)->size(), empty1: x|$x.prods($x.day)->isEmpty(), exists2: x|$x.prods($x.day)->exists(t|$t.name == 'new')])
+@@a
+[first, 2, false, false]
+[fourth, 0, true, false]
+[second, 2, false, true]
+[third, 0, true, false]
+@@q D ask.prodsday.name t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).name->size(), empty1: x|$x.prods($x.day).name->isEmpty(), has2: x|$x.prods($x.day).name->contains('new'), exists3: x|$x.prods($x.day).name->exists(t|$t == 'new')])
+@@a
+[first, 2, false, false, false]
+[fourth, 0, true, false, false]
+[second, 2, false, true, true]
+[third, 0, true, false, false]
+@@q D ask.prodsday.tags t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).tags->size(), empty1: x|$x.prods($x.day).tags->isEmpty(), has2: x|$x.prods($x.day).tags->contains('t20'), exists3: x|$x.prods($x.day).tags->exists(t|$t == 't20')])
+@@a
+[first, 2, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.prodsday.kind t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).kind->size(), empty1: x|$x.prods($x.day).kind->isEmpty(), has2: x|$x.prods($x.day).kind->contains('k20'), exists3: x|$x.prods($x.day).kind->exists(t|$t == 'k20')])
+@@a
+[first, 2, false, true, true]
+[fourth, 0, true, false, false]
+[second, 1, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.prodsday.parts t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).parts->size(), empty1: x|$x.prods($x.day).parts->isEmpty(), exists2: x|$x.prods($x.day).parts->exists(t|$t.name == 'bolt')])
+@@a
+[first, 2, false, true]
+[fourth, 0, true, false]
+[second, 2, false, false]
+[third, 0, true, false]
+@@q D ask.prodsday.parts.labels t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).parts.labels->size(), empty1: x|$x.prods($x.day).parts.labels->isEmpty(), has2: x|$x.prods($x.day).parts.labels->contains('l20'), exists3: x|$x.prods($x.day).parts.labels->exists(t|$t == 'l20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.prodsday.parts21 t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).parts(%2021-06-01)->size(), empty1: x|$x.prods($x.day).parts(%2021-06-01)->isEmpty(), exists2: x|$x.prods($x.day).parts(%2021-06-01)->exists(t|$t.name == 'late')])
+@@a
+[first, 2, false, true]
+[fourth, 0, true, false]
+[second, 2, false, true]
+[third, 0, true, false]
+@@q D ask.prodsday.parts21.kind t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).parts(%2021-06-01).kind->size(), empty1: x|$x.prods($x.day).parts(%2021-06-01).kind->isEmpty(), has2: x|$x.prods($x.day).parts(%2021-06-01).kind->contains('p21'), exists3: x|$x.prods($x.day).parts(%2021-06-01).kind->exists(t|$t == 'p21')])
+@@a
+[first, 2, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, true, true]
+[third, 0, true, false, false]
+@@q D ask.prodsday.linked t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).linked->size(), empty1: x|$x.prods($x.day).linked->isEmpty(), exists2: x|$x.prods($x.day).linked->exists(t|$t.name == 'box20')])
+@@a
+[first, 1, false, true]
+[fourth, 0, true, false]
+[second, 2, false, false]
+[third, 0, true, false]
+@@q D ask.prodsday.linked.name t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).linked.name->size(), empty1: x|$x.prods($x.day).linked.name->isEmpty(), has2: x|$x.prods($x.day).linked.name->contains('box20'), exists3: x|$x.prods($x.day).linked.name->exists(t|$t == 'box20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.prodsday.linkedday.name t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).linked($x.day).name->size(), empty1: x|$x.prods($x.day).linked($x.day).name->isEmpty(), has2: x|$x.prods($x.day).linked($x.day).name->contains('box20'), exists3: x|$x.prods($x.day).linked($x.day).name->exists(t|$t == 'box20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.prodsday.box.labels t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.prods($x.day).box.labels->size(), empty1: x|$x.prods($x.day).box.labels->isEmpty(), has2: x|$x.prods($x.day).box.labels->contains('b20'), exists3: x|$x.prods($x.day).box.labels->exists(t|$t == 'b20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.goodsday t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day)->size(), empty1: x|$x.goods($x.day)->isEmpty(), exists2: x|$x.goods($x.day)->exists(t|$t.name == 'new')])
+@@a
+[first, 2, false, false]
+[fourth, 0, true, false]
+[second, 2, false, true]
+[third, 0, true, false]
+@@q D ask.goodsday.name t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).name->size(), empty1: x|$x.goods($x.day).name->isEmpty(), has2: x|$x.goods($x.day).name->contains('new'), exists3: x|$x.goods($x.day).name->exists(t|$t == 'new')])
+@@a
+[first, 2, false, false, false]
+[fourth, 0, true, false, false]
+[second, 2, false, true, true]
+[third, 0, true, false, false]
+@@q D ask.goodsday.tags t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).tags->size(), empty1: x|$x.goods($x.day).tags->isEmpty(), has2: x|$x.goods($x.day).tags->contains('t20'), exists3: x|$x.goods($x.day).tags->exists(t|$t == 't20')])
+@@a
+[first, 2, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.goodsday.kind t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).kind->size(), empty1: x|$x.goods($x.day).kind->isEmpty(), has2: x|$x.goods($x.day).kind->contains('k20'), exists3: x|$x.goods($x.day).kind->exists(t|$t == 'k20')])
+@@a
+[first, 2, false, true, true]
+[fourth, 0, true, false, false]
+[second, 1, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.goodsday.parts t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).parts->size(), empty1: x|$x.goods($x.day).parts->isEmpty(), exists2: x|$x.goods($x.day).parts->exists(t|$t.name == 'bolt')])
+@@a
+[first, 2, false, true]
+[fourth, 0, true, false]
+[second, 2, false, false]
+[third, 0, true, false]
+@@q D ask.goodsday.parts.labels t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).parts.labels->size(), empty1: x|$x.goods($x.day).parts.labels->isEmpty(), has2: x|$x.goods($x.day).parts.labels->contains('l20'), exists3: x|$x.goods($x.day).parts.labels->exists(t|$t == 'l20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.goodsday.parts21 t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).parts(%2021-06-01)->size(), empty1: x|$x.goods($x.day).parts(%2021-06-01)->isEmpty(), exists2: x|$x.goods($x.day).parts(%2021-06-01)->exists(t|$t.name == 'late')])
+@@a
+[first, 2, false, true]
+[fourth, 0, true, false]
+[second, 2, false, true]
+[third, 0, true, false]
+@@q D ask.goodsday.parts21.kind t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).parts(%2021-06-01).kind->size(), empty1: x|$x.goods($x.day).parts(%2021-06-01).kind->isEmpty(), has2: x|$x.goods($x.day).parts(%2021-06-01).kind->contains('p21'), exists3: x|$x.goods($x.day).parts(%2021-06-01).kind->exists(t|$t == 'p21')])
+@@a
+[first, 2, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, true, true]
+[third, 0, true, false, false]
+@@q D ask.goodsday.linked t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).linked->size(), empty1: x|$x.goods($x.day).linked->isEmpty(), exists2: x|$x.goods($x.day).linked->exists(t|$t.name == 'box20')])
+@@a
+[first, 1, false, true]
+[fourth, 0, true, false]
+[second, 2, false, false]
+[third, 0, true, false]
+@@q D ask.goodsday.linked.name t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).linked.name->size(), empty1: x|$x.goods($x.day).linked.name->isEmpty(), has2: x|$x.goods($x.day).linked.name->contains('box20'), exists3: x|$x.goods($x.day).linked.name->exists(t|$t == 'box20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.goodsday.linkedday.name t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).linked($x.day).name->size(), empty1: x|$x.goods($x.day).linked($x.day).name->isEmpty(), has2: x|$x.goods($x.day).linked($x.day).name->contains('box20'), exists3: x|$x.goods($x.day).linked($x.day).name->exists(t|$t == 'box20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.goodsday.box.labels t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.goods($x.day).box.labels->size(), empty1: x|$x.goods($x.day).box.labels->isEmpty(), has2: x|$x.goods($x.day).box.labels->contains('b20'), exists3: x|$x.goods($x.day).box.labels->exists(t|$t == 'b20')])
+@@a
+[first, 1, false, true, true]
+[fourth, 0, true, false, false]
+[second, 2, false, false, false]
+[third, 0, true, false, false]
+@@q D ask.maker.prodsday t::RT
+t::Ask.all()->project(~[n: x|$x.name, size0: x|$x.maker.prods($x.day)->size(), exists1: x|$x.maker.prods($x.day)->exists(p|$p.name == 'old')])
+@@a
+[first, 2, true]
+[fourth, 0, false]
+[second, 2, false]
+[third, 0, false]
+@@q D maker.asks t::RT
+t::Maker.all()->project(~[n: x|$x.name, some0: x|$x.asks->exists(a|$a.goods($a.day)->exists(p|$p.name == 'new'))])
+@@a
+[Mo, true]
+[Zed, false]
+@@q D step.w0908 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.name == 'prod').parts.whole->filter(p|$p.box.name == 'box20').box.name
+@@a
+
+@@q D step.w1403 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).parts->filter(p|$p.whole.kind == 'k21').whole.name
+@@a
+
+@@q D step.w0042 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.kind == 'p21').whole(%2021-06-01)->filter(p|$p.name == 'prod').linked(%2021-06-01).name
+@@a
+
+@@q D step.w0112 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.kind == 'p21').whole(%2020-06-01)->filter(p|$p.name == 'prod').box(%2021-06-01).name
+@@a
+[box21]
+@@q D step.w1542 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.parts.kind->contains('p20')).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod').whole(%2021-06-01).name
+@@a
+
+@@q D step.s0903 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').maker.prods(%2021-06-01)->filter(p|$p.name == 'prod')->size()
+@@a
+[0]
+@@q D step.v0325 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').maker.prods(%2020-06-01)->filter(p|$p.box.name == 'box20').tags
+@@a
+[t20]
+@@q D step.v0700 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole(%2021-06-01).name == 'prod').whole->filter(p|$p.kind == 'k20').tags
+@@a
+
+@@q D step.w0233 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.kind == 'k20').parts.whole(%2021-06-01)->filter(p|$p.parts.kind->contains('p20')).box.name
+@@a
+
+@@q D step.w0549 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').parts(%2021-06-01).whole->filter(p|$p.name == 'prod').box.name
+@@a
+[box21]
+[box21]
+@@q D step.v0384 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box.name == 'box20').parts.whole(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').tags
+@@a
+[t20]
+@@q D step.v0449 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).parts(%2021-06-01).whole(%2020-06-01)->filter(p|$p.kind == 'k20').kind
+@@a
+[k20]
+[k20]
+@@q D step.v0987 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').parts(%2021-06-01).whole(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').tags
+@@a
+[t21]
+[t21]
+[u21]
+[u21]
+@@q D step.v0515 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').box->filter(p|$p.kind == 'y21').name
+@@a
+
+@@q D step.v1043 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.box.name == 'box20').linked->filter(p|$p.labels->contains('c21')).labels
+@@a
+
+@@q D step.v1145 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').linked->filter(p|$p.kind == 'y21').labels
+@@a
+[c21]
+@@q D step.s1456 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.kind == 'k20').linked(%2021-06-01)->filter(p|$p.kind == 'y21')->size()
+@@a
+[0]
+@@q D step.v1096 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).box->filter(p|$p.labels->contains('c21')).name
+@@a
+
+@@q D step.s1276 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.parts.kind->contains('p20')).maker.prods(%2021-06-01)->filter(p|$p.box.name == 'box20')->size()
+@@a
+[0]
+@@q D step.v1167 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').parts.whole->filter(p|$p.linked(%2021-06-01).kind == 'y21').tags
+@@a
+[t21]
+[t21]
+[u21]
+[u21]
+@@q D step.s0772 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole.kind == 'k21').whole(%2021-06-01)->filter(p|$p.parts.kind->contains('p20'))->size()
+@@a
+[0]
+@@q D step.m0365 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').box(%2021-06-01)->filter(p|$p.labels->contains('c21'))->map(x|$x.name + '!')
+@@a
+
+@@q D step.m1524 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').box(%2021-06-01)->filter(p|$p.kind == 'y21')->map(x|$x.name + '!')
+@@a
+
+@@q D step.s1316 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.kind == 'k20').box->size()
+@@a
+[1]
+@@q D step.v1331 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod').linked.labels
+@@a
+[b20]
+@@q D step.v0613 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).linked.name
+@@a
+[box20]
+@@q D step.s0168 t::RT
+t::Prod.all(%2020-06-01).linked(%2021-06-01)->filter(p|$p.labels->contains('c21'))->size()
+@@a
+[1]
+@@q D step.v1509 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).maker.name
+@@a
+[Mo]
+@@q D step.v0210 t::RT
+t::Prod.all(%2020-06-01).maker.prods(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').kind
+@@a
+[k20]
+[k20]
+@@q D step.v1396 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').emb(%2021-06-01).labels
+@@a
+[t21]
+[u21]
+@@q D step.s1489 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').emb(%2021-06-01)->size()
+@@a
+[1]
+@@q D step.m1535 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').maker->map(x|$x.name + '!')
+@@a
+[Mo!]
+@@q D step.v0063 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.whole.kind == 'k21').whole(%2020-06-01)->filter(p|$p.box.name == 'box20').name
+@@a
+
+@@q D step.s0686 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.kind == 'p21').whole->filter(p|$p.parts(%2021-06-01).name->contains('late'))->size()
+@@a
+[1]
+@@q D step.m1379 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).linked(%2021-06-01)->map(x|$x.name + '!')
+@@a
+[crate21!]
+@@q D step.s1117 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').parts.whole->filter(p|$p.emb(%2021-06-01).kind == 'k21')->size()
+@@a
+[2]
+@@q D step.v0430 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).parts.whole->filter(p|$p.parts.kind->contains('p20')).tags
+@@a
+[t20]
+@@q D step.v0371 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').maker.prods(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').name
+@@a
+[prod]
+@@q D step.m0300 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').parts(%2021-06-01).whole(%2020-06-01)->filter(p|$p.parts.kind->contains('p20'))->map(x|$x.name + '!')
+@@a
+[prod!]
+[prod!]
+@@q D step.v0399 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box.name == 'box20').parts(%2021-06-01).whole(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).kind
+@@a
+[k21]
+[k21]
+@@q D step.p0706 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole(%2021-06-01).name == 'prod').whole(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[prod, k20]
+[prod, k20]
+@@q D step.p0875 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').parts(%2021-06-01).whole(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+
+@@q D step.f0497 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').parts(%2021-06-01).whole(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21')->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.v0173 t::RT
+t::Prod.all(%2020-06-01).box.kind
+@@a
+[x20]
+@@q D step.v0197 t::RT
+t::Prod.all(%2020-06-01).emb.kind
+@@a
+[k20]
+[z20]
+@@q D step.v0802 t::RT
+t::Prod.all(%2021-06-01).box.labels
+@@a
+[b21]
+[c21]
+@@q D step.v0829 t::RT
+t::Prod.all(%2021-06-01).emb.labels
+@@a
+[t21]
+[u21]
+@@q D step.v0149 t::RT
+t::Prod.all(%2020-06-01).linked.kind
+@@a
+[x20]
+@@q D step.s0830 t::RT
+t::Prod.all(%2021-06-01).maker->size()
+@@a
+[2]
+@@q D step.s0775 t::RT
+t::Prod.all(%2021-06-01).linked->size()
+@@a
+[2]
+@@q D step.v1291 t::RT
+t::Maker.all().prods(%2020-06-01).parts.name
+@@a
+[bolt]
+[part20]
+@@q D step.s1446 t::RT
+t::Maker.all().prods(%2021-06-01).emb->size()
+@@a
+[2]
+@@q D step.v0185 t::RT
+t::Prod.all(%2020-06-01).box(%2021-06-01).kind
+@@a
+[x21]
+@@q D step.v0194 t::RT
+t::Prod.all(%2020-06-01).emb(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.s1424 t::RT
+t::Maker.all().prods(%2021-06-01).parts->size()
+@@a
+[2]
+@@q D step.v0814 t::RT
+t::Prod.all(%2021-06-01).box(%2021-06-01).labels
+@@a
+[b21]
+[c21]
+@@q D step.v0790 t::RT
+t::Prod.all(%2021-06-01).linked(%2021-06-01).kind
+@@a
+[x21]
+[y21]
+@@q D step.v1429 t::RT
+t::Maker.all().prods(%2021-06-01).parts(%2021-06-01).name
+@@a
+[late]
+[part21]
+@@q D step.s1304 t::RT
+t::Maker.all().prods(%2020-06-01).box(%2021-06-01)->size()
+@@a
+[1]
+@@q D step.m1303 t::RT
+t::Maker.all().prods(%2020-06-01).box->map(x|$x.name + '!')
+@@a
+[box20!]
+@@q D step.s1438 t::RT
+t::Maker.all().prods(%2021-06-01).linked(%2021-06-01)->size()
+@@a
+[2]
+@@q D step.m0880 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').linked->map(x|$x.name + '!')
+@@a
+
+@@q D step.v0410 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box.name == 'box20').linked(%2021-06-01).labels
+@@a
+[c21]
+@@q D step.v0417 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box.name == 'box20').maker.prods(%2020-06-01).name
+@@a
+[old]
+[prod]
+@@q D step.m0268 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.kind == 'k20').box(%2021-06-01)->map(x|$x.name + '!')
+@@a
+[box21!]
+@@q D step.s0966 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').parts.whole->size()
+@@a
+[2]
+@@q D step.s0673 t::RT
+t::Prod.all(%2021-06-01).parts.whole(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21')->size()
+@@a
+[2]
+@@q D step.w0526 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').maker.prods(%2021-06-01).box.name
+@@a
+[box21]
+[crate21]
+@@q D step.p0568 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').box->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[box20, x20]
+@@q D step.p1201 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').linked->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[crate21, y21]
+@@q D step.p1267 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.parts.kind->contains('p20')).box(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+
+@@q D step.p0618 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).linked(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[crate21, y21]
+@@q D step.p0087 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2021-06-01)->filter(p|$p.kind == 'k20')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+
+@@q D step.m0232 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.kind == 'k20').parts.whole(%2021-06-01)->filter(p|$p.box.name == 'box20')->map(x|$x.name + '!')
+@@a
+
+@@q D step.s0137 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole.kind == 'k21').whole->filter(p|$p.box(%2021-06-01).name == 'box21')->size()
+@@a
+[2]
+@@q D step.v1098 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).box(%2021-06-01)->filter(p|$p.labels->contains('c21')).kind
+@@a
+
+@@q D step.f0666 t::RT
+t::Prod.all(%2021-06-01).parts.whole(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21')->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.p0574 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').box(%2021-06-01)->filter(p|$p.labels->contains('c21'))->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+
+@@q D step.v0003 t::RT
+t::Prod.all(%2020-06-01).parts.kind
+@@a
+[p20]
+@@q D step.v0004 t::RT
+t::Prod.all(%2020-06-01).parts.labels
+@@a
+[l20]
+@@q D step.v1281 t::RT
+t::Maker.all().prods(%2020-06-01).kind
+@@a
+[k20]
+[z20]
+@@q D step.v1282 t::RT
+t::Maker.all().prods(%2020-06-01).tags
+@@a
+[t20]
+[v20]
+@@q D step.v1413 t::RT
+t::Maker.all().prods(%2021-06-01).name
+@@a
+[new]
+[prod]
+@@q D step.v1414 t::RT
+t::Maker.all().prods(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.v1415 t::RT
+t::Maker.all().prods(%2021-06-01).tags
+@@a
+[t21]
+[u21]
+@@q D step.v0652 t::RT
+t::Prod.all(%2021-06-01).parts.whole.tags
+@@a
+[t21]
+[t21]
+[u21]
+[u21]
+@@q D step.s1279 t::RT
+t::Maker.all().prods(%2020-06-01)->size()
+@@a
+[2]
+@@q D step.s1412 t::RT
+t::Maker.all().prods(%2021-06-01)->size()
+@@a
+[2]
+@@q D step.v1308 t::RT
+t::Maker.all().prods(%2020-06-01).maker.name
+@@a
+[Mo]
+[Mo]
+@@q D step.w0011 t::RT
+t::Prod.all(%2020-06-01).parts.whole.box.name
+@@a
+[box20]
+@@q D step.v1298 t::RT
+t::Maker.all().prods(%2020-06-01).linked.kind
+@@a
+[x20]
+@@q D step.v0825 t::RT
+t::Prod.all(%2021-06-01).emb(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.v1436 t::RT
+t::Maker.all().prods(%2021-06-01).linked.labels
+@@a
+[b21]
+[c21]
+@@q D step.v0067 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).kind
+@@a
+[p21]
+[q21]
+@@q D step.v0068 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).labels
+@@a
+[l21]
+[w21]
+@@q D step.s0065 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->size()
+@@a
+[2]
+@@q D step.m0006 t::RT
+t::Prod.all(%2020-06-01).parts->map(x|$x.name + '!')
+@@a
+[bolt!]
+[part20!]
+@@q D step.v0025 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2020-06-01).name
+@@a
+[old]
+[prod]
+@@q D step.m1284 t::RT
+t::Maker.all().prods(%2020-06-01)->map(x|$x.name + '!')
+@@a
+[old!]
+[prod!]
+@@q D step.v1306 t::RT
+t::Maker.all().prods(%2020-06-01).emb(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.m1417 t::RT
+t::Maker.all().prods(%2021-06-01)->map(x|$x.name + '!')
+@@a
+[new!]
+[prod!]
+@@q D step.w1421 t::RT
+t::Maker.all().prods(%2021-06-01).box(%2021-06-01).name
+@@a
+[box21]
+[crate21]
+@@q D step.s0014 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->size()
+@@a
+[1]
+@@q D step.s0024 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2020-06-01)->size()
+@@a
+[2]
+@@q D step.w1290 t::RT
+t::Maker.all().prods(%2020-06-01).linked(%2021-06-01).name
+@@a
+[crate21]
+@@q D step.w0655 t::RT
+t::Prod.all(%2021-06-01).parts.whole.linked(%2021-06-01).name
+@@a
+[crate21]
+[crate21]
+@@q D step.v0896 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').emb.kind
+@@a
+
+@@q D step.v0320 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').emb.kind
+@@a
+[k20]
+@@q D step.m0070 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->map(x|$x.name + '!')
+@@a
+[late!]
+[part21!]
+@@q D step.v0089 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01).kind
+@@a
+[k20]
+[k20]
+@@q D step.v0734 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01).whole(%2020-06-01).tags
+@@a
+[t20]
+[t20]
+@@q D step.v1052 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.box.name == 'box20').emb.kind
+@@a
+
+@@q D step.v1320 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod').name
+@@a
+[prod]
+@@q D step.v1464 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.name == 'prod').kind
+@@a
+[k21]
+@@q D step.v0227 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.kind == 'k20').parts.whole.kind
+@@a
+[k20]
+@@q D step.v0708 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole.kind == 'k21').name
+@@a
+[late]
+[part21]
+@@q D step.w0026 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2020-06-01).box(%2021-06-01).name
+@@a
+[box21]
+@@q D step.v0709 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole.kind == 'k21').labels
+@@a
+[l21]
+[w21]
+@@q D step.s0707 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole.kind == 'k21')->size()
+@@a
+[2]
+@@q D step.v1352 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.box.name == 'box20').kind
+@@a
+[k20]
+@@q D step.p0005 t::RT
+t::Prod.all(%2020-06-01).parts->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[bolt, null]
+[part20, p20]
+@@q D step.w0662 t::RT
+t::Prod.all(%2021-06-01).parts.whole(%2021-06-01).linked(%2021-06-01).name
+@@a
+[crate21]
+[crate21]
+@@q D step.w0671 t::RT
+t::Prod.all(%2021-06-01).parts.whole(%2020-06-01).linked(%2021-06-01).name
+@@a
+[crate21]
+[crate21]
+@@q D step.v0895 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').emb(%2021-06-01).kind
+@@a
+
+@@q D step.p1283 t::RT
+t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[null, null]
+[old, z20]
+[prod, k20]
+@@q D step.p1416 t::RT
+t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[new, null]
+[null, null]
+[prod, k21]
+@@q D step.v0318 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').emb(%2021-06-01).labels
+@@a
+[t21]
+[u21]
+@@q D step.s0630 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).emb->size()
+@@a
+[1]
+@@q D step.p0653 t::RT
+t::Prod.all(%2021-06-01).parts.whole->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[null, null]
+[prod, k21]
+[prod, k21]
+@@q D step.v0355 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').box.name
+@@a
+[box20]
+@@q D step.v0415 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box.name == 'box20').emb(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.v1214 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').emb.labels
+@@a
+[t21]
+[u21]
+@@q D step.v1157 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').emb.kind
+@@a
+[k21]
+@@q D step.v0687 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.kind == 'p21').whole(%2021-06-01).tags
+@@a
+[t21]
+[u21]
+@@q D step.v1007 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').emb.labels
+@@a
+[t21]
+[u21]
+@@q D step.v0048 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.whole(%2021-06-01).name == 'prod').kind
+@@a
+[p20]
+@@q D step.v0080 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole->filter(p|$p.name == 'prod').tags
+@@a
+[t21]
+[t21]
+[u21]
+[u21]
+@@q D step.v1386 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').name
+@@a
+[prod]
+@@q D step.v1526 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').kind
+@@a
+[k21]
+@@q D step.w0085 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2021-06-01).box(%2021-06-01).name
+@@a
+[box21]
+[box21]
+@@q D step.m0090 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->map(x|$x.name + '!')
+@@a
+[prod!]
+[prod!]
+@@q D step.m1322 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod')->map(x|$x.name + '!')
+@@a
+[prod!]
+@@q D step.v1479 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').kind
+@@a
+[k21]
+@@q D step.w0037 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.kind == 'p21').whole.box(%2021-06-01).name
+@@a
+
+@@q D step.w0041 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.kind == 'p21').whole(%2021-06-01).box.name
+@@a
+
+@@q D step.p0069 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[late, q21]
+[null, null]
+[part21, p21]
+@@q D step.m0682 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.kind == 'p21').whole->map(x|$x.name + '!')
+@@a
+[prod!]
+@@q D step.m0710 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole.kind == 'k21')->map(x|$x.name + '!')
+@@a
+[late!]
+[part21!]
+@@q D step.v0628 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).emb(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.v0659 t::RT
+t::Prod.all(%2021-06-01).parts.whole->filter(p|$p.linked(%2021-06-01).kind == 'y21').name
+@@a
+[prod]
+[prod]
+@@q D step.v1497 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.box.name == 'box20').box(%2021-06-01).labels
+@@a
+
+@@q D step.v0455 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).linked.kind
+@@a
+[x20]
+@@q D step.s0467 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).emb->size()
+@@a
+[1]
+@@q D step.p0669 t::RT
+t::Prod.all(%2021-06-01).parts.whole(%2020-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[null, null]
+[prod, k20]
+[prod, k20]
+@@q D step.v1346 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').linked.name
+@@a
+[box20]
+@@q D step.v0519 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').emb(%2021-06-01).kind
+@@a
+[k21]
+@@q D step.v1204 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').linked(%2021-06-01).kind
+@@a
+[y21]
+@@q D step.v1369 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).name
+@@a
+[prod]
+@@q D step.v0032 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).name
+@@a
+[prod]
+@@q D step.v0117 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod').name
+@@a
+[late]
+[part21]
+@@q D step.v0351 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21').linked(%2021-06-01).name
+@@a
+[crate21]
+@@q D step.v1237 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.parts.kind->contains('p20')).parts.whole(%2021-06-01).kind
+@@a
+
+@@q D step.v0508 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21').linked(%2021-06-01).name
+@@a
+[crate21]
+@@q D step.v0118 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod').labels
+@@a
+[l21]
+[w21]
+@@q D step.s0754 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod')->size()
+@@a
+[2]
+@@q D step.f1286 t::RT
+t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[null, null, null]
+[old, null, null]
+[prod, box20, x20]
+@@q D step.f1419 t::RT
+t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[new, crate21, y21]
+[null, null, null]
+[prod, box21, x21]
+@@q D step.f0008 t::RT
+t::Prod.all(%2020-06-01).parts->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
+@@a
+[bolt, old, z20]
+[part20, prod, k20]
+@@q D step.m0910 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.name == 'prod').parts.whole(%2021-06-01)->map(x|$x.name + '!')
+@@a
+[prod!]
+[prod!]
+@@q D step.m1337 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21')->map(x|$x.name + '!')
+@@a
+[prod!]
+@@q D step.v0390 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.box.name == 'box20').parts->filter(p|$p.whole.kind == 'k21').kind
+@@a
+
+@@q D step.w0534 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21').parts.whole(%2020-06-01).box.name
+@@a
+[box20]
+@@q D step.m1381 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21')->map(x|$x.name + '!')
+@@a
+[prod!]
+@@q D step.v1099 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).emb(%2021-06-01).labels
+@@a
+[t21]
+[u21]
+@@q D step.p0083 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2021-06-01)->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[null, null]
+[prod, k21]
+[prod, k21]
+@@q D step.p1321 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[prod, k20]
+@@q D step.v0029 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late')).tags
+@@a
+[t20]
+@@q D step.w1296 t::RT
+t::Maker.all().prods(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole.kind == 'k21').whole(%2021-06-01).name
+@@a
+[prod]
+[prod]
+@@q D step.f0072 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
+@@a
+[late, prod, k21]
+[null, null, null]
+[part21, prod, k21]
+@@q D step.m0755 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod')->map(x|$x.name + '!')
+@@a
+[late!]
+[part21!]
+@@q D step.f0015 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, box21, x21]
+@@q D step.f0077 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.m0212 t::RT
+t::Prod.all(%2020-06-01).maker.prods(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21')->map(x|$x.name + '!')
+@@a
+[prod!]
+[prod!]
+@@q D step.p1400 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.parts.kind->contains('p20'))->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[prod, k20]
+@@q D step.p1511 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[prod, k21]
+@@q D step.f1285 t::RT
+t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[old, null, null]
+[prod, box21, x21]
+@@q D step.f1418 t::RT
+t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[new, crate21, y21]
+[null, null, null]
+[prod, box21, x21]
+@@q D step.f0007 t::RT
+t::Prod.all(%2020-06-01).parts->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
+@@a
+[bolt, null, null]
+[part20, prod, k21]
+@@q D step.p0843 t::RT
+t::Prod.all(%2021-06-01).maker.prods(%2021-06-01)->filter(p|$p.box.name == 'box20')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+
+@@q D step.f1449 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.kind == 'k20')->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+
+@@q D step.f0092 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, box20, x20]
+[prod, box20, x20]
+@@q D step.f1324 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod')->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[prod, box20, x20]
+@@q D step.f1287 t::RT
+t::Maker.all().prods(%2020-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[old, null, null]
+[prod, crate21, y21]
+@@q D step.f1420 t::RT
+t::Maker.all().prods(%2021-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[new, box21, x21]
+[null, null, null]
+[prod, crate21, y21]
+@@q D step.p0119 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[late, q21]
+[part21, p21]
+@@q D step.p0290 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').parts->filter(p|$p.whole.kind == 'k21')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+
+@@q D step.p0022 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21')->project([x|$x.name, x|$x.kind],['n','k'])
+@@a
+[prod, k21]
+@@q D step.f0071 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
+@@a
+[late, prod, k21]
+[null, null, null]
+[part21, prod, k21]
+@@q D step.f0102 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01)->filter(p|$p.kind == 'p21')->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
+@@a
+[part21, prod, k21]
+@@q D step.f0661 t::RT
+t::Prod.all(%2021-06-01).parts.whole(%2021-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.f0078 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, crate21, y21]
+[prod, crate21, y21]
+@@q D step.f0767 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole.kind == 'k21')->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
+@@a
+[late, prod, k21]
+[part21, prod, k21]
+@@q D step.f0049 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.whole(%2021-06-01).name == 'prod')->project([x|$x.name, x|$x.whole.name, x|$x.whole.kind],['n','v','k'])
+@@a
+[part20, prod, k20]
+@@q D step.f0217 t::RT
+t::Prod.all(%2020-06-01).maker.prods(%2021-06-01)->filter(p|$p.box.name == 'box20')->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+
+@@q D step.f1448 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.kind == 'k20')->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+
+@@q D step.f0091 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.f1323 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.name == 'prod')->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+@@q D step.m0915 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.name == 'prod').parts.whole(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))->map(x|$x.name + '!')
+@@a
+[prod!]
+[prod!]
+@@q D step.f0280 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.name == 'prod').parts.whole->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+@@q D step.v0764 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.whole(%2021-06-01).name == 'prod').whole(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).kind
+@@a
+[k20]
+[k20]
+@@q D step.f0058 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.whole.kind == 'k21')->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
+@@a
+
+@@q D step.f0084 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2021-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, crate21, y21]
+[prod, crate21, y21]
+@@q D step.f0093 t::RT
+t::Prod.all(%2020-06-01).parts(%2021-06-01).whole(%2020-06-01)->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[null, null, null]
+[prod, crate21, y21]
+[prod, crate21, y21]
+@@q D step.f1355 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.box.name == 'box20')->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+@@q D step.f1481 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21')->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+@@q D step.f1513 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21')->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+@@q D step.f0696 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole(%2021-06-01).name == 'prod')->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
+@@a
+[late, prod, k21]
+[part21, prod, k21]
+@@q D step.f0027 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2020-06-01)->filter(p|$p.name == 'prod')->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+@@q D step.f1388 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21')->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+@@q D step.f1435 t::RT
+t::Maker.all().prods(%2021-06-01).parts(%2021-06-01)->filter(p|$p.kind == 'p21')->project([x|$x.name, x|$x.whole(%2021-06-01).name, x|$x.whole(%2021-06-01).kind],['n','v','k'])
+@@a
+[part21, prod, k21]
+@@q D step.f1514 t::RT
+t::Maker.all().prods(%2021-06-01)->filter(p|$p.linked(%2021-06-01).kind == 'y21')->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+@@q D step.f0837 t::RT
+t::Prod.all(%2021-06-01).maker.prods(%2020-06-01)->filter(p|$p.parts.kind->contains('p20'))->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.f0747 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01)->filter(p|$p.kind == 'p21').whole->filter(p|$p.parts.kind->contains('p20'))->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+
+@@q D step.f0220 t::RT
+t::Prod.all(%2020-06-01).maker.prods(%2021-06-01)->filter(p|$p.emb(%2021-06-01).kind == 'k21')->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.f1370 t::RT
+t::Maker.all().prods(%2020-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+@@q D step.f0739 t::RT
+t::Prod.all(%2021-06-01).parts(%2021-06-01).whole(%2020-06-01)->filter(p|$p.kind == 'k20')->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+[prod, crate21, y21]
+@@q D step.f0019 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21')->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, crate21, y21]
+@@q D step.f0714 t::RT
+t::Prod.all(%2021-06-01).parts->filter(p|$p.whole.kind == 'k21').whole(%2021-06-01)->filter(p|$p.box(%2021-06-01).name == 'box21')->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+[prod, box21, x21]
+@@q D step.f0021 t::RT
+t::Prod.all(%2020-06-01).parts.whole(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+[prod, box21, x21]
+@@q D step.f0044 t::RT
+t::Prod.all(%2020-06-01).parts->filter(p|$p.kind == 'p21').whole(%2021-06-01)->filter(p|$p.parts(%2021-06-01).name->contains('late'))->project([x|$x.name, x|$x.box.name, x|$x.box.kind],['n','v','k'])
+@@a
+
+@@q D step.f0860 t::RT
+t::Prod.all(%2021-06-01)->filter(p|$p.kind == 'k20').parts.whole(%2020-06-01)->filter(p|$p.parts.kind->contains('p20'))->project([x|$x.name, x|$x.linked(%2021-06-01).name, x|$x.linked(%2021-06-01).kind],['n','v','k'])
+@@a
+
+@@q D step.f0605 t::RT
+t::Prod.all(%2020-06-01)->filter(p|$p.parts.kind->contains('p20')).parts(%2021-06-01).whole(%2021-06-01)->filter(p|$p.box.name == 'box20')->project([x|$x.name, x|$x.box(%2021-06-01).name, x|$x.box(%2021-06-01).kind],['n','v','k'])
+@@a
+
+@@seed U
+MAKER|5|Mo
+MAKER|7|Zed
+TOWN|6|5|Oslo
+TOWN|8|7|Rome
+PROD|1|5|3|prod|2020-01-01|9999-12-31
+PROD|11|5|4|new|2021-01-01|9999-12-31
+PART|2|1|part21|2021-01-01|9999-12-31
+PART|12|1|late|2021-01-01|9999-12-31
+BOX|3|box21|2021-01-01|9999-12-31
+BOX|4|crate21|2021-01-01|9999-12-31
+LINK|1|4|2021-01-01|9999-12-31
+LINK|11|3|2021-01-01|9999-12-31
+TAG|1|t21|2021-01-01|9999-12-31
+TAG|2|l21|2021-01-01|9999-12-31
+TAG|3|b21|2021-01-01|9999-12-31
+TAG|4|c21|2021-01-01|9999-12-31
+TAG|5|a21|2021-01-01|9999-12-31
+TAG|6|m21|2021-01-01|9999-12-31
+TAG|1|u21|2021-01-01|9999-12-31
+TAG|12|w21|2021-01-01|9999-12-31
+KIND|1|k21|2021-01-01|9999-12-31
+KIND|2|p21|2021-01-01|9999-12-31
+KIND|3|x21|2021-01-01|9999-12-31
+KIND|4|y21|2021-01-01|9999-12-31
+KIND|12|q21|2021-01-01|9999-12-31
+@@model U
+###Pure
+Class t::Maker { name: String[1]; aliases: String[*]; towns: t::Town[*]; }
+Class t::Town { name: String[1]; marks: String[*]; }
+Class t::Prod { name: String[1]; tags: String[*]; kind: String[0..1]; box: t::Box[0..1]; linked: t::Box[0..1]; emb: t::Emb[0..1]; und: t::Und[0..1]; }
+Class t::Part { name: String[1]; labels: String[*]; kind: String[0..1]; }
+Class t::Box { name: String[1]; labels: String[*]; kind: String[0..1]; }
+Class t::Emb { kind: String[0..1]; labels: String[*]; sub: t::Sub[0..1]; }
+Class t::Sub { kind: String[0..1]; }
+Class t::Und { kind: String[0..1]; labels: String[*]; }
+Association t::MakerProd { maker: t::Maker[0..1]; prods: t::Prod[*]; }
+Association t::ProdPart { whole: t::Prod[0..1]; parts: t::Part[*]; }
+Class t::TProd { name: String[1]; tags: String[*]; pieces: t::TPart[*]; }
+Class t::TPart { name: String[1]; labels: String[*]; kind: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table MAKER (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+  Table TOWN (ID INTEGER PRIMARY KEY, MAKER INTEGER, NAME VARCHAR(20))
+  Table PROD (ID INTEGER, MAKER INTEGER, BOX INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table PART (ID INTEGER, PROD INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table BOX (ID INTEGER, NAME VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table LINK (PROD INTEGER, BOX INTEGER, FROM_Z DATE, THRU_Z DATE)
+  Table TAG (OWNER INTEGER, WORD VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Table KIND (OWNER INTEGER, WORD VARCHAR(20), FROM_Z DATE, THRU_Z DATE)
+  Join MAKER_TOWN(MAKER.ID = TOWN.MAKER)
+  Join MAKER_PROD(MAKER.ID = PROD.MAKER)
+  Join PROD_PART(PROD.ID = PART.PROD)
+  Join PROD_BOX(PROD.BOX = BOX.ID)
+  Join PROD_LINK(PROD.ID = LINK.PROD)
+  Join LINK_BOX(LINK.BOX = BOX.ID)
+  Join MAKER_TAG(MAKER.ID = TAG.OWNER)
+  Join TOWN_TAG(TOWN.ID = TAG.OWNER)
+  Join PROD_TAG(PROD.ID = TAG.OWNER)
+  Join PROD_KIND(PROD.ID = KIND.OWNER)
+  Join PART_TAG(PART.ID = TAG.OWNER)
+  Join PART_KIND(PART.ID = KIND.OWNER)
+  Join BOX_TAG(BOX.ID = TAG.OWNER)
+  Join BOX_KIND(BOX.ID = KIND.OWNER)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Maker[m]: Relational { ~mainTable [t::DB]MAKER name: [t::DB]MAKER.NAME, aliases: [t::DB]@MAKER_TAG | [t::DB]TAG.WORD, towns[t]: [t::DB]@MAKER_TOWN }
+  *t::Town[t]: Relational { ~mainTable [t::DB]TOWN name: [t::DB]TOWN.NAME, marks: [t::DB]@TOWN_TAG | [t::DB]TAG.WORD }
+  *t::Prod[p]: Relational
+  {
+    ~mainTable [t::DB]PROD
+    name: [t::DB]PROD.NAME,
+    tags: [t::DB]@PROD_TAG | [t::DB]TAG.WORD,
+    kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD,
+    box[b]: [t::DB]@PROD_BOX,
+    linked[b]: [t::DB]@PROD_LINK > [t::DB]@LINK_BOX,
+    emb ( kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD, labels: [t::DB]@PROD_TAG | [t::DB]TAG.WORD, sub ( kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD ) ),
+    und ( kind: [t::DB]@PROD_KIND | [t::DB]KIND.WORD, labels: [t::DB]@PROD_TAG | [t::DB]TAG.WORD )
+  }
+  *t::Part[a]: Relational { ~mainTable [t::DB]PART name: [t::DB]PART.NAME, labels: [t::DB]@PART_TAG | [t::DB]TAG.WORD, kind: [t::DB]@PART_KIND | [t::DB]KIND.WORD }
+  *t::Box[b]: Relational { ~mainTable [t::DB]BOX name: [t::DB]BOX.NAME, labels: [t::DB]@BOX_TAG | [t::DB]TAG.WORD, kind: [t::DB]@BOX_KIND | [t::DB]KIND.WORD }
+  t::MakerProd: Relational { AssociationMapping ( maker[p, m]: [t::DB]@MAKER_PROD, prods[m, p]: [t::DB]@MAKER_PROD ) }
+  t::ProdPart: Relational { AssociationMapping ( whole[a, p]: [t::DB]@PROD_PART, parts[p, a]: [t::DB]@PROD_PART ) }
+  *t::TProd[tp]: Pure { ~src t::Prod name: $src.name, tags: $src.tags, pieces[ta]: $src.parts }
+  *t::TPart[ta]: Pure { ~src t::Part name: $src.name, labels: $src.labels, kind: $src.kind }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q U step.v0028 t::RT
+t::Prod.all().parts->filter(p|$p.whole.tags->contains('u21')).whole->filter(p|$p.name == 'prod').name
+@@a
+[prod]
+[prod]
+@@q U step.v0421 t::RT
+t::Maker.all().prods->filter(p|$p.box.name == 'box21').parts.name
+@@a
+[late]
+[part21]
+@@q U step.s0053 t::RT
+t::Prod.all().maker.prods->filter(p|$p.parts.name->contains('late'))->size()
+@@a
+[2]
+@@q U step.v0194 t::RT
+t::Prod.all()->filter(p|$p.tags->contains('u21')).emb.labels
+@@a
+[t21]
+[u21]
+@@q U step.s0152 t::RT
+t::Prod.all()->filter(p|$p.parts.name->contains('late')).box->size()
+@@a
+[1]
+@@q U step.s0131 t::RT
+t::Prod.all()->filter(p|$p.box.kind == 'x21').parts->filter(p|$p.whole.tags->contains('u21'))->size()
+@@a
+[2]
+@@q U step.s0004 t::RT
+t::Prod.all().parts.whole->size()
+@@a
+[2]
+@@q U step.s0387 t::RT
+t::Maker.all().prods.parts->size()
+@@a
+[2]
+@@q U step.s0402 t::RT
+t::Maker.all().prods.maker->size()
+@@a
+[2]
+@@q U step.v0435 t::RT
+t::Maker.all().prods->filter(p|$p.parts.name->contains('late')).parts.kind
+@@a
+[p21]
+[q21]
+@@q U step.s0160 t::RT
+t::Prod.all()->filter(p|$p.parts.name->contains('late')).maker.prods->size()
+@@a
+[2]
+@@q U step.s0031 t::RT
+t::Prod.all().parts->filter(p|$p.whole.tags->contains('u21')).whole->filter(p|$p.emb.kind == 'k21')->size()
+@@a
+[2]
+@@q U step.s0463 t::RT
+t::Maker.all().prods->filter(p|$p.emb.kind == 'k21').parts->filter(p|$p.whole.tags->contains('u21'))->size()
+@@a
+[2]
+@@q U step.v0029 t::RT
+t::Prod.all().parts->filter(p|$p.whole.tags->contains('u21')).whole->filter(p|$p.parts.name->contains('late')).kind
+@@a
+[k21]
+[k21]
+@@q U step.s0396 t::RT
+t::Maker.all().prods.box->size()
+@@a
+[2]
+@@q U step.v0025 t::RT
+t::Prod.all().parts->filter(p|$p.whole.tags->contains('u21')).name
+@@a
+[late]
+[part21]
+@@q U step.v0026 t::RT
+t::Prod.all().parts->filter(p|$p.whole.tags->contains('u21')).labels
+@@a
+[l21]
+[w21]
+@@q U step.v0433 t::RT
+t::Maker.all().prods->filter(p|$p.parts.name->contains('late')).name
+@@a
+[prod]
+@@q U step.v0434 t::RT
+t::Maker.all().prods->filter(p|$p.parts.name->contains('late')).tags
+@@a
+[t21]
+[u21]
+@@q U step.qs0508 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods.emb->size()],['n','v'])
+@@a
+[Mo, 2]
+[Zed, 0]
+@@q U step.v0437 t::RT
+t::Maker.all().prods->filter(p|$p.parts.name->contains('late')).box.kind
+@@a
+[x21]
+@@q U step.qe0476 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods.parts->isEmpty()],['n','v'])
+@@a
+[Mo, false]
+[Zed, true]
+@@q U step.qe0513 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods.maker->isEmpty()],['n','v'])
+@@a
+[Mo, false]
+[Zed, true]
+@@q U step.qvs0365 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.maker.prods.kind->size()],['n','v'])
+@@a
+[new, 1]
+[prod, 1]
+@@q U step.qvc0357 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.emb.labels->contains('l21')],['n','v'])
+@@a
+[new, false]
+[prod, false]
+@@q U step.qvc0468 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods.name->contains('Mo')],['n','v'])
+@@a
+[Mo, false]
+[Zed, false]
+@@q U step.qvc0366 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.maker.prods.tags->contains('t21')],['n','v'])
+@@a
+[new, true]
+[prod, true]
+@@q U step.qvc0364 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.maker.prods.name->contains('late')],['n','v'])
+@@a
+[new, false]
+[prod, false]
+@@q U step.qs0646 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.emb.kind == 'k21')->size()],['n','v'])
+@@a
+[Mo, 1]
+[Zed, 0]
+@@q U step.qs0383 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.maker.prods->filter(p|$p.emb.kind == 'k21')->size()],['n','v'])
+@@a
+[new, 1]
+[prod, 1]
+@@q U step.qvs0649 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.emb.kind == 'k21').kind->size()],['n','v'])
+@@a
+[Mo, 1]
+[Zed, 0]
+@@q U step.qvs0384 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.maker.prods->filter(p|$p.emb.kind == 'k21').tags->size()],['n','v'])
+@@a
+[new, 2]
+[prod, 2]
+@@q U step.qs0608 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.parts.kind->contains('q21')).emb->size()],['n','v'])
+@@a
+[Mo, 1]
+[Zed, 0]
+@@q U step.qvc0650 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.emb.kind == 'k21').tags->contains('t21')],['n','v'])
+@@a
+[Mo, true]
+[Zed, false]
+@@q U step.qvc0373 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.maker.prods->filter(p|$p.name == 'prod').tags->contains('u21')],['n','v'])
+@@a
+[new, true]
+[prod, true]
+@@q U step.qvc0289 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.parts->filter(p|$p.whole.kind == 'k21').name->contains('box21')],['n','v'])
+@@a
+[new, false]
+[prod, false]
+@@q U step.qvs0601 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.parts.kind->contains('q21')).parts.kind->size()],['n','v'])
+@@a
+[Mo, 2]
+[Zed, 0]
+@@q U step.qvc0300 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.parts->filter(p|$p.whole.tags->contains('u21')).name->contains('prod')],['n','v'])
+@@a
+[new, false]
+[prod, false]
+@@q U step.qvs0539 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.name == 'prod').box->filter(p|$p.kind == 'y21').name->size()],['n','v'])
+@@a
+[Mo, 0]
+[Zed, 0]
+@@q U step.qvs0297 t::RT
+t::Prod.all()->project([x|$x.name, x|$x.parts->filter(p|$p.whole.kind == 'k21').whole->filter(p|$p.emb.kind == 'k21').name->size()],['n','v'])
+@@a
+[new, 0]
+[prod, 2]
+@@q U step.qvs0624 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.tags->contains('u21')).box->filter(p|$p.labels->contains('c21')).kind->size()],['n','v'])
+@@a
+[Mo, 0]
+[Zed, 0]
+@@q U step.qvs0653 t::RT
+t::Maker.all()->project([x|$x.name, x|$x.prods->filter(p|$p.emb.kind == 'k21').parts->filter(p|$p.whole.tags->contains('u21')).kind->size()],['n','v'])
+@@a
+[Mo, 2]
+[Zed, 0]

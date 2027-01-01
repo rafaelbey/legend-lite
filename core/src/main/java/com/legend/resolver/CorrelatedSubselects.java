@@ -115,7 +115,7 @@ final class CorrelatedSubselects {
             String mid = key.substring(0, dot);
             String fin = key.substring(dot + 1);
             AssociationJoins.AssocJoin midAj = assocMaterial.aggJoinMaterial(
-                    temporal, cs, mid, context, java.util.Set.of(),
+                    temporal, cs, mid, context, java.util.Set.of(SyntheticHeads.realHead(fin)),
                     java.util.Set.of());
             chainMidsOut.put(key, midAj);
             aggMaterials.put(key,
@@ -321,7 +321,7 @@ final class CorrelatedSubselects {
         // fallback for PK-less parents.
         List<String> pkKeys = RelationalRootForm.primaryKeyColumns(
                 cs.classFqn(), cs.pipeline(), cs.mappingFqn(),
-                sources.ctx());
+                sources.ctx(), sources);
         List<String> keyCols = !pkKeys.isEmpty() ? pkKeys
                 : parentEquiKeys(aj.condition(), aj.prefix());
         List<TypedLambda> allCorrs = new ArrayList<>();
@@ -485,7 +485,7 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
      *  PK-less parent (the caller falls back to the condition's keys). */
     private List<String> parentKeyColumns(ClassSource cs) {
         return RelationalRootForm.primaryKeyColumns(cs.classFqn(), cs.pipeline(),
-                cs.mappingFqn(), sources.ctx());
+                cs.mappingFqn(), sources.ctx(), sources);
     }
 
 
@@ -541,7 +541,8 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
                 : Pipelines.materialize(cs.pipeline(), slotDemand, navDemand,
                         cs.classFqn(),
                         (al2, tc2) -> Pipelines.materialize(
-                                sources.navTarget(cs, tc2, ClassSources.stepOf(cs, al2), al2).pipeline(),
+                                sources.navTarget(cs, tc2, ClassSources.stepOf(cs, al2),
+                                        InnerDemand.headOf(al2, navByHead)).pipeline(),
                                 java.util.Set.of(), tc2).pipeline());
         Map<String, Substitution.SubNav> subNavs = new LinkedHashMap<>();
         for (var e : navByHead.entrySet()) {
@@ -551,7 +552,7 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
             if (pfx == null || !(stepT instanceof TypedGetAll stg)) {
                 continue;
             }
-            ClassSource sub = sources.navTarget(cs, stg.classFqn(), stepN, e.getValue());
+            ClassSource sub = sources.navTarget(cs, stg.classFqn(), stepN, e.getKey());
             subNavs.put(e.getKey(), new Substitution.SubNav(
                     pfx, sub.rowVar(), sub.bindings()));
         }
@@ -1094,7 +1095,7 @@ private static boolean referencesVar(TypedSpec n, String var) {
                 // first declared key column when it has one, else its first.
                 java.util.List<String> tpk = RelationalRootForm.primaryKeyColumns(
                         aj.target().classFqn(), aj.target().pipeline(), cs.mappingFqn(),
-                        sources.ctx());
+                        sources.ctx(), sources);
                 String tcol = tpk.isEmpty() ? aj.targetRow().columns().get(0).name() : tpk.get(0);
                 Type.Column tc = aj.targetRow().columns().stream()
                         .filter(c -> c.name().equals(tcol)).findFirst()
@@ -1224,9 +1225,28 @@ private static boolean referencesVar(TypedSpec n, String var) {
                             java.util.Objects.requireNonNull(corrRowVar, "corrRowVar"),
                             java.util.Objects.requireNonNull(corrJoinedRow, "corrJoinedRow"));
         }
-        return new TypedAggCol(alias, map, reduce, orderLambda == null ? List.of()
-                : List.of(new TypedAggCol.AggOrder(orderLambda, d.orderAsc(), null)));
+        List<TypedAggCol.AggOrder> order = new ArrayList<>();
+        if (orderLambda != null) {
+            order.add(new TypedAggCol.AggOrder(orderLambda, d.orderAsc(), null));
+        }
+        if (com.legend.builtin.Pure.AT_STRING_JOIN_STRINGS.contains(d.node().callee().id())) {
+            order.addAll(listed(map));
+        }
+        return new TypedAggCol(alias, map, reduce, order);
     }
+
+    /** The order of the list {@code map} reads each value of, where its rows say their places in one. */
+    private static List<TypedAggCol.AggOrder> listed(TypedLambda map) {
+        Type.Param row = map.functionType().params().get(0);
+        TypedVariable r = new TypedVariable(map.parameters().get(0), new ExprType(row.type(), row.multiplicity()));
+        return JsonSourceFrame.places(Objects.requireNonNull(Type.schemaView(row.type()))).stream().map(c -> {
+            ExprType place = new ExprType(c.type(), c.multiplicity());
+            return new TypedAggCol.AggOrder(new TypedLambda(map.parameters(),
+                    List.of(new TypedPropertyAccess(r, c.name(), place)), new ExprType(new Type.FunctionType(List.of(row),
+                    new Type.Param(place.type(), place.multiplicity())), map.info().multiplicity())), true, null);
+        }).toList();
+    }
+
     /** The bare column a side of an equi conjunct reads on {@code var}. */
     private static @com.legend.base.Nullable String bareColumnOn(TypedSpec n, String var) {
         return n instanceof TypedPropertyAccess pa
@@ -1564,16 +1584,17 @@ private static boolean referencesVar(TypedSpec n, String var) {
         }
         var stepN = java.util.Objects.requireNonNull(navSteps.get(alias), "navSteps.get(alias)");
         return stepN.target() instanceof com.legend.compiler.spec.typed.TypedGetAll g
-                ? sources.navTarget(parent, g.classFqn(), stepN, alias) : null;
+                ? sources.navTarget(parent, g.classFqn(), stepN, seg) : null;
     }
 
 record CompositeChain(TypedSpec pipeline,
             TypedLambda orientedCond) {}
 
 
-@com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
-        TypedLambda navCond, TypedSpec targetPipe) {
-        return compositeChainTarget(cs, navCond, targetPipe, false);
+    /** {@code dated} dates each table it takes into the target ({@link JoinDates#between}). */
+    @com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
+        TypedLambda navCond, TypedSpec targetPipe, java.util.function.UnaryOperator<TypedSpec> dated) {
+        return compositeChainTarget(cs, navCond, targetPipe, dated, false);
     }
 
     /** {@code allowUpstreamSlotReads} (batch 5, deep chains): hop-1's
@@ -1585,7 +1606,7 @@ record CompositeChain(TypedSpec pipeline,
      * keeping those upstream slots demanded. Existing (sub-level)
      * callers keep the loud guard. */
 @com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
-        TypedLambda navCond, TypedSpec targetPipe,
+        TypedLambda navCond, TypedSpec targetPipe, java.util.function.UnaryOperator<TypedSpec> dated,
         boolean allowUpstreamSlotReads) {
         Set<String> parentSlots = Pipelines.slotAliases(cs.pipeline());
         if (parentSlots.isEmpty()) {
@@ -1687,6 +1708,7 @@ record CompositeChain(TypedSpec pipeline,
                 slotTarget = Pipelines.materialize(slotTarget,
                         Set.of(), cs.classFqn()).pipeline();
             }
+            slotTarget = dated.apply(slotTarget);
             Type.RelationType optRow =
                     Type.requireRelationSchema(slotTarget.info().type());
             TypedLambda c1 = js.condition();
@@ -1904,30 +1926,20 @@ static void collectParamColumnReads(TypedLambda cond, Set<String> out) {
 
 
 static TypedSpec predFilteredPipe(TypedSpec tPipe, ClassSource target,
-            Map<String, String> slotPrefixes, TypedLambda pred,
-            String mappingFqn) {
-        return predFilteredPipe(tPipe, target, slotPrefixes, Map.of(),
-                pred, mappingFqn);
+            Map<String, String> slotPrefixes, TypedLambda pred) {
+        return predFilteredPipe(tPipe, target, slotPrefixes, Map.of(), pred);
     }
 
 
 static TypedSpec predFilteredPipe(TypedSpec tPipe, ClassSource target,
             Map<String, String> slotPrefixes,
-            Map<String, Substitution.SubNav> subNavs, TypedLambda pred,
-            String mappingFqn) {
+            Map<String, Substitution.SubNav> subNavs, TypedLambda pred) {
         Set<String> unconverted = new LinkedHashSet<>(
                 Pipelines.slotAliases(target.pipeline()));
         unconverted.removeAll(slotPrefixes.keySet());
         Type.RelationType rowT = Type.requireRelationSchema(tPipe.info().type());
-        Map<String, Substitution.AssocSub> navAssocs = new LinkedHashMap<>();
-        for (var e : subNavs.entrySet()) {
-            var sn = e.getValue();
-            navAssocs.put(e.getKey(), new Substitution.AssocSub(
-                    sn.prefix(), sn.rowVar(), sn.bindings(),
-                    target.classFqn() + "." + e.getKey(),
-                    Set.of(), Map.of(), target.rowVar(), rowT,
-                    Map.of(), sn.children()));
-        }
+        Map<String, Substitution.AssocSub> navAssocs = Substitution.AssocSub.over(target, subNavs, target.rowVar(),
+                rowT);
         // the predicate's run-time type tests ($n->instanceOf(Sub),
         // ->cast(@Sub)) dispatch through the TARGET ROW's subtype
         // columns (its member witnesses) — registered from the row alone
@@ -1936,7 +1948,7 @@ static TypedSpec predFilteredPipe(TypedSpec tPipe, ClassSource target,
         registerSubTypeSubs(target, pred, null, navAssocs);
         Substitution predSub = new Substitution(new Substitution.Target(
                 new Substitution.RowScope(pred.parameters().get(0),
-                        target.rowVar(), target.classFqn(), mappingFqn,
+                        target.rowVar(), target.classFqn(), target.mappingFqn(),
                         target.rowVar(), target.bindings(), rowT,
                         unconverted, slotPrefixes, Map.of()),
                 navAssocs.isEmpty() ? Substitution.Registries.NONE
@@ -2018,9 +2030,20 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             Map<String, Substitution.AssocSub> assocs, String hopPrefix) {
         Set<String> fqns = new LinkedHashSet<>();
         collectSubTypeFqns(top, fqns);
+        Set<String> tested = new LinkedHashSet<>();
+        top.eachNode(n -> {
+            if (isWhenSubType(n) && Type.asClassType(n.info().type()) instanceof Type.ClassType asked) {
+                tested.add(asked.fqn());
+            }
+        });
         for (String fqn : fqns) {
             if (fqn.equals(cs.classFqn())
                     || assocs.containsKey(Substitution.SUBTYPE_KEY + fqn)) {
+                continue;
+            }
+            if (sources != null && JsonSourceFrame.as(sources.ctx(), cs, fqn,
+                    com.legend.model.ClassMapping.memberWitness()) instanceof Map<String, TypedSpec> held) {
+                assocs.put(Substitution.SUBTYPE_KEY + fqn, new Substitution.AssocSub("", cs.rowVar(), held, fqn, Set.of()));
                 continue;
             }
             // UNION/INHERITANCE parent: the synthesis carries each member
@@ -2056,7 +2079,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             if (sources == null || !sources.binds(cs.mappingFqn(), fqn)) {
                 continue;
             }
-            ClassSource sub = sources.get(cs.mappingFqn(), fqn, cs.scope());
+            ClassSource sub = sources.get(cs.mappingFqn(), fqn, cs.context());
             Set<String> cols = new LinkedHashSet<>();
             for (TypedSpec b : sub.bindings().values()) {
                 collectVarColumnReads(b, sub.rowVar(), cols);
@@ -2080,6 +2103,9 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             if (!sameSource) {
                 continue;
             }
+            if (tested.contains(fqn)) {
+                throw unsaidRows(fqn);
+            }
             assocs.put(Substitution.SUBTYPE_KEY + fqn,
                     new Substitution.AssocSub("", sub.rowVar(),
                             sub.bindings(), fqn,
@@ -2096,7 +2122,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      * carries the subtype's columns. */
     private static void collectSubTypeFqns(TypedSpec n, Set<String> out) {
         if (n instanceof TypedNativeCall nc
-                && com.legend.builtin.NativeFn.SubtypeForm.of(nc.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                && com.legend.builtin.NativeFn.SubtypeForm.isDowncast(nc.callee().id())
                 && !nc.args().isEmpty()
                 && nc.args().get(0) instanceof TypedVariable
                 && Type.asClassType(nc.info().type()) instanceof Type.ClassType ct) {
@@ -2140,9 +2166,14 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      * isNotEmpty, leaf = stc column) so the park machinery mints a
      * per-cast join identity. Total-membership casts return {@code n}
      * unchanged (row-neutral — the plain stc-leaf path serves them).
-     * Node-local: runs as the liftFilteredHeads canonicalizer hook.
      */
-    TypedSpec subTypeNavCastCanon(TypedSpec n,
+    TypedSpec castsAsFilters(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        return subTypeNavCastCanon(n, context, mappingOf, isNotEmpty)
+                .mapChildren(c -> castsAsFilters(c, context, mappingOf, isNotEmpty));
+    }
+
+    private TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
         // FLATTENED-EMBEDDED leaf (ledger cluster 45): union synthesis
         // publishes an embedded subtype property ONLY as flat per-leaf
@@ -2156,12 +2187,12 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         if (n instanceof TypedPropertyAccess outer
                 && outer.source() instanceof TypedPropertyAccess mid
                 && mid.source() instanceof TypedNativeCall msc
-                && com.legend.builtin.NativeFn.SubtypeForm.of(msc.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                && com.legend.builtin.NativeFn.SubtypeForm.isDowncast(msc.callee().id())
                 && !msc.args().isEmpty()
                 && Type.asClassType(msc.info().type()) instanceof Type.ClassType msct
                 && Type.asClassType(msc.args().get(0).info().type())
                         instanceof Type.ClassType mnavCt) {
-            ClassSource mt = castTarget(mappingOf, mnavCt);
+            ClassSource mt = castTarget(context, mappingOf, mnavCt);
             String mwKey = com.legend.model.ClassMapping.subTypeColumn(
                     msct.fqn(), com.legend.model.ClassMapping.memberWitness());
             String plain = com.legend.model.ClassMapping.subTypeColumn(
@@ -2188,12 +2219,12 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                         || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(em.callee().id())
                         || com.legend.builtin.Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(em.callee().id()))
                 && em.args().get(0) instanceof TypedNativeCall sc0
-                && com.legend.builtin.NativeFn.SubtypeForm.of(sc0.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                && com.legend.builtin.NativeFn.SubtypeForm.isDowncast(sc0.callee().id())
                 && !sc0.args().isEmpty()
                 && Type.asClassType(sc0.info().type()) instanceof Type.ClassType sct0
                 && Type.asClassType(sc0.args().get(0).info().type())
                         instanceof Type.ClassType navCt0) {
-            ClassSource t0 = castTarget(mappingOf, navCt0);
+            ClassSource t0 = castTarget(context, mappingOf, navCt0);
             String wKey0 = com.legend.model.ClassMapping.subTypeColumn(
                     sct0.fqn(), com.legend.model.ClassMapping.memberWitness());
             if (t0 != null && t0.bindings().containsKey(wKey0)) {
@@ -2211,7 +2242,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         }
         if (!(n instanceof TypedPropertyAccess pa)
                 || !(pa.source() instanceof TypedNativeCall sc)
-                || com.legend.builtin.NativeFn.SubtypeForm.of(sc.callee().id()).orElse(null) != com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                || !com.legend.builtin.NativeFn.SubtypeForm.isDowncast(sc.callee().id())
                 || sc.args().isEmpty()
                 || !(Type.asClassType(sc.info().type()) instanceof Type.ClassType sct)
                 || !(Type.asClassType(sc.args().get(0).info().type())
@@ -2236,7 +2267,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 om = null;
             }
             if (om != null && sources.binds(om, ownCt.fqn())
-                    && Pipelines.unwrapToOne(sources.get(om, ownCt.fqn(), null /* binding-shape probe */)
+                    && Pipelines.unwrapToOne(sources.get(om, ownCt.fqn(), context)
                             .bindings().getOrDefault(ha.property(), ha))
                             instanceof com.legend.compiler.spec.typed
                                     .TypedNewInstance) {
@@ -2245,7 +2276,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         }
         String wKey = com.legend.model.ClassMapping.subTypeColumn(sct.fqn(),
                 com.legend.model.ClassMapping.memberWitness());
-        ClassSource target = castTarget(mappingOf, navCt);
+        ClassSource target = castTarget(context, mappingOf, navCt);
         if (target == null || !target.bindings().containsKey(wKey)) {
             return n;
         }
@@ -2269,11 +2300,38 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 read, pa.info());
     }
 
+    /** {@code whenSubType(@Sub)} answers an object where it is a {@code Sub}. Where a source binds {@code Sub}'s
+     *  properties on a superclass's own rows, nothing says which rows those are, and a cast there reads them on every
+     *  row: right for {@code subType}, which only casts, and refused for {@code whenSubType}. Asked once
+     *  {@code resolved} is: every source the statement reads is built by then, and has said what it bound. */
+    void refuseTypeTestsOfUnsaidRows(TypedSpec resolved) {
+        resolved.eachNode(n -> {
+            if (isWhenSubType(n) && n instanceof TypedNativeCall test
+                    && Type.asClassType(test.info().type()) instanceof Type.ClassType asked
+                    && !asked.equals(Type.asClassType(test.args().get(0).info().type()))
+                    && sources.castsOnParentRows(asked.fqn())) {
+                throw unsaidRows(asked.fqn());
+            }
+        });
+    }
+
+    private static boolean isWhenSubType(TypedSpec n) {
+        return n instanceof TypedNativeCall test && !test.args().isEmpty()
+                && com.legend.builtin.NativeFn.SubtypeForm.of(test.callee().id()).orElse(null)
+                        == com.legend.builtin.NativeFn.SubtypeForm.WHEN_SUB_TYPE;
+    }
+
+    private static NotImplementedException unsaidRows(String asked) {
+        return new NotImplementedException(com.legend.error.CatalogFeature.POLYMORPHIC_QUERY, "whenSubType(@" + asked
+                + ") is not supported yet where " + asked + " is mapped over the rows a superclass's set reads: no"
+                + " row there says whether it is a " + asked);
+    }
+
     /** The cast head's dispatch-resolved ClassSource — audit 23 A5: only
      * an UNDECIDABLE dispatch context (no runtime, unknown mapping) skips
      * canonicalization (null); a resolution failure AFTER binds()
      * confirmed the class is a real bug and propagates. */
-    private @com.legend.base.Nullable ClassSource castTarget(
+    private @com.legend.base.Nullable ClassSource castTarget(StoreResolver.Context context,
             Function<String, String> mappingOf, Type.ClassType navCt) {
         String m;
         try {
@@ -2282,7 +2340,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             m = null;
         }
         return m != null && sources.binds(m, navCt.fqn())
-                ? sources.get(m, navCt.fqn(), null /* binding-shape probe */) : null;
+                ? sources.get(m, navCt.fqn(), context) : null;
     }
 
     /** {@code v | $v.<witness>->isNotEmpty()} — the member-routing filter. */

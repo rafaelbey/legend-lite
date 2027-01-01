@@ -1507,7 +1507,10 @@ class AssertBarTest {
                 } catch (Throwable x) {
                     got = x.getClass().getSimpleName() + ": " + x.getMessage();
                 }
-                outcomes.add(got);
+                // where in each judge's own statement the refusal stood left out, as the judges' agreement leaves it
+                // out (IsolatedRun.withoutWhereInTheStatement): DuckDB 2 quotes the statement's line, line 1 of the
+                // host's statement and line 3 of the database judge's (2026-12-20)
+                outcomes.add(got.replaceAll("\\n{2,}LINE \\d+: [^\\n]*\\n *\\^+", ""));
             }
         }
         // one outcome, every judge, every run: the database's own refusal of the expected literal

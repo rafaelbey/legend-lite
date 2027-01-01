@@ -244,7 +244,7 @@ public class MongoDb extends AnsiSqlRenderer {
 
     /** {@inheritDoc} A collection's {@code _id} declared {@code OTHER} (an objectId) is read as its hex text. */
     @Override
-    protected boolean readsStored(com.legend.sql.SqlDdl.ColumnType t) {
+    protected boolean readsStored(com.legend.sql.NameQuoting named, com.legend.sql.SqlDdl.ColumnType t) {
         return t instanceof com.legend.sql.SqlDdl.ColumnType.Plain p
                 && p.kind() == com.legend.sql.SqlDdl.ColumnType.Kind.OTHER;
     }
@@ -1210,12 +1210,13 @@ public class MongoDb extends AnsiSqlRenderer {
             case FORMAT -> format(writer, a);
             case MD5, SHA1, SHA256 -> throw new DialectCapability(c.fn() + " reached MongoDb, which has no digest"
                     + " operator");
+            case ASKED_BEFORE -> throw askedNothingBefore();
             case CURRENT_USER_FN -> throw new DialectCapability("currentUserId reached MongoDb, whose pipeline"
                     + " names no user");
             // ---- dates
             case EXTRACT -> extract(writer, a);
             case TODAY -> writer.append("{\"$dateTrunc\": {\"date\": \"$$NOW\", \"unit\": \"day\"}}");
-            case NOW -> writer.append("\"$$NOW\"");
+            case NOW, CLOCK -> writer.append("\"$$NOW\"");
             case DATE_TRUNC_DAY -> dateTrunc(writer, a.get(0), com.legend.sql.DatePart.DAY);
             case DATE_TRUNC -> dateTrunc(writer, a.get(1), part(a.get(0)));
             case MAKE_DATE, MAKE_TIMESTAMP -> dateFromParts(writer, a);
@@ -1223,8 +1224,7 @@ public class MongoDb extends AnsiSqlRenderer {
             case DATE_DIFF -> dateDiff(writer, a);
             case TIME_BUCKET -> timeBucket(writer, a);
             case TIMEZONE -> timezone(writer, a);
-            case DATE_AT_TIME -> throw new DialectCapability("a date at a time of day reached MongoDb, which has"
-                    + " no time type");
+            case DATE_AT_TIME -> throw new DialectCapability("a date at a time of day reached MongoDb, which has no time type");
             case EPOCH_NS, FROM_EPOCH_NS -> throw new DialectCapability(c.fn() + " reached MongoDb, whose date"
                     + " holds milliseconds");
             case EPOCH_SECONDS -> writer.append("{\"$divide\": [{\"$toLong\": ").expr(a.get(0), 0)
@@ -1250,6 +1250,7 @@ public class MongoDb extends AnsiSqlRenderer {
             case LIST_POSITION -> listPosition(writer, a);
             case LIST_EXISTS -> listExists(writer, a);
             case LIST_FOR_ALL -> listForAll(writer, a);
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case LIST_LENGTH, JSON_ARRAY_LENGTH -> MongoJson.guardedOp(writer, "$size", a);
             case LIST_FLATTEN -> writer.append("{\"$reduce\": {\"input\": ").expr(a.get(0), 0)
                     .append(", \"initialValue\": [], \"in\": {\"$concatArrays\": [" + VALUE + ", " + THIS + "]}}}");
@@ -1284,8 +1285,7 @@ public class MongoDb extends AnsiSqlRenderer {
             // a Float's full-precision text: the pipeline's own $toString (1e+20, 2: numberText's javadoc), never
             // laid out
             case FLOAT_FULL_TEXT -> MongoJson.op1(writer, "$toString", a.get(0));
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
-                    throw expandedFirst(c);
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF -> throw expandedFirst(c);
             // ---- raising
             case ERROR -> raise(writer, a);
         };
@@ -2241,6 +2241,7 @@ public class MongoDb extends AnsiSqlRenderer {
             case VAR_SAMP, VAR_POP, VARIANCE, MEDIAN, STRING_AGG, QUANTILE_CONT, QUANTILE_DISC, MODE, CORR,
                  COVAR_SAMP, COVAR_POP, ARG_MAX, ARG_MIN -> pushed(writer, r);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            case EMA -> throw unspelled(r);
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
         };
@@ -2392,14 +2393,11 @@ public class MongoDb extends AnsiSqlRenderer {
                 if (j.orderKeys().isEmpty()) {
                     w.expr(j.value(), 0);
                 } else {
-                    pushedWithKeys(w, j.value(), j.orderKeys().stream().map(SqlExpr.JsonArrayAgg.Key::expr).toList());
+                    pushedWithKeys(w, j.value(), j.orderKeys().stream().map(com.legend.sql.SqlSelect.SortKey::expr)
+                            .toList());
                 }
                 w.append("}");
-                List<com.legend.sql.SqlSelect.SortKey> keys = new ArrayList<>();
-                for (SqlExpr.JsonArrayAgg.Key k : j.orderKeys()) {
-                    keys.add(new com.legend.sql.SqlSelect.SortKey(k.expr(), !k.desc(), null, null));
-                }
-                SqlWriter.Piece values = pushedValues(path, keys);
+                SqlWriter.Piece values = pushedValues(path, j.orderKeys());
                 return x -> x.append("{\"$ifNull\": [").piece(values).append(", []]}");
             }
             default -> throw new IllegalStateException("not an aggregate: " + node);
@@ -2546,6 +2544,8 @@ public class MongoDb extends AnsiSqlRenderer {
                     + " \"$$a\", \"sortBy\": {\"y\": 1}}}, 0]}}, \"in\": \"$$p.x\"}}");
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw new IllegalStateException(
                     "lowering marker " + fn + " reached the renderer");
+            // an exponential moving average is an ordered window's: a reduction has no order
+            case EMA -> throw new IllegalStateException("window-only function " + fn + " in a reduction");
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw new IllegalStateException("window-only function " + fn + " in a reduction");
         };
@@ -2803,6 +2803,10 @@ public class MongoDb extends AnsiSqlRenderer {
                     throw new DialectCapability("a temporary table reached MongoDb, which has no temporary"
                             + " collection");
                 }
+                if (ct.ifNotExists()) {
+                    throw new DialectCapability("a table made only if it is missing (" + ct.table() + ") reached"
+                            + " MongoDb, whose create command refuses a collection that is there");
+                }
                 yield "{\"create\": " + MongoJson.string(collection(ct.schema(), ct.table())) + "}";
             }
             case com.legend.sql.SqlDdl.DropTable dt -> "{\"drop\": "
@@ -2811,6 +2815,7 @@ public class MongoDb extends AnsiSqlRenderer {
                     + ") reached MongoDb: a collection's database is the connection's, and has no schema");
             case com.legend.sql.SqlDdl.DropSchema ds -> throw new DialectCapability("a schema (" + ds.schema()
                     + ") reached MongoDb: a collection's database is the connection's, and has no schema");
+            case com.legend.sql.SqlDdl.Kept k -> throw notRendered(k);
         };
     }
 

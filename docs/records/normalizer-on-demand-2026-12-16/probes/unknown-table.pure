@@ -1,0 +1,53 @@
+###Pure
+Class p::Person
+{
+  name: String[1];
+  age: Integer[0..1];
+  kind: p::Kind[0..1];
+}
+Enum p::Kind { A, B }
+Class p::Firm
+{
+  legal: String[1];
+}
+Association p::Emp
+{
+  firm: p::Firm[0..1];
+  staff: p::Person[*];
+}
+###Relational
+Database p::Db
+(
+  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), AGE INTEGER, KIND VARCHAR(10), FIRM_ID INTEGER)
+  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+)
+###Mapping
+Mapping p::M
+(
+  p::Kind: EnumerationMapping KindMap
+  {
+    A: 'a',
+    B: 'b'
+  }
+  p::Person: Relational
+  {
+    ~mainTable [p::Db]PERSONX
+    name: [p::Db]PERSON.NAME,
+    age: [p::Db]PERSON.AGE,
+    kind: EnumerationMapping KindMap: [p::Db]PERSON.KIND
+  }
+  p::Firm: Relational
+  {
+    ~mainTable [p::Db]FIRM
+    legal: [p::Db]FIRM.LEGAL
+  }
+  p::Emp: Relational
+  {
+    AssociationMapping
+    (
+      firm: [p::Db]@PersonFirm,
+      staff: [p::Db]@PersonFirm
+    )
+  }
+)

@@ -552,10 +552,6 @@ public final class AssertVerdicts {
                 yield arm.size(name, args, letPrefix, specs, env, hook);
             }
             case ASSERT_JSON_STRINGS_EQUAL -> {
-                // D4 — the JSON verdict: engine semantics (object keys
-                // order-INSENSITIVE, arrays order-SENSITIVE) over
-                // PARSED structures; JsonCompare is the one tree owner
-                // (V3 register). Sides are DB-computed strings.
                 if (args.size() != 2) {
                     yield null;
                 }
@@ -1637,7 +1633,7 @@ public final class AssertVerdicts {
             return false;
         }
         // an ordinary let, not a frame
-        return !com.legend.compiler.spec.typed.Lets.binds(letPrefix, v.name());
+        return com.legend.compiler.spec.typed.Lets.bound(v, letPrefix) == v;
     }
 
     /** The {@code $exp->forAll(e|$act->contains($e))} SUBSET shape:

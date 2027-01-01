@@ -10,6 +10,7 @@ import com.legend.lowering.ObjectSites;
 import com.legend.platform.Feature;
 import com.legend.sql.EnumValueTables;
 import com.legend.sql.FrameCtes;
+import com.legend.sql.SqlDml;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.dialect.SqlDialect;
@@ -144,7 +145,7 @@ public final class ProgramState {
 
     /** {@code dml}'s rows and conditions reading each {@code data:} source, as {@link #read(SqlQuery)}: a store write
      *  writes another source than the metamodel's. */
-    public com.legend.sql.SqlDml read(com.legend.sql.SqlDml dml) {
+    public SqlDml read(SqlDml dml) {
         readsAnotherSource();
         return DataSources.read(dml, dialect);
     }
@@ -207,12 +208,17 @@ public final class ProgramState {
 
     /** {@code q} written in the program's dialect for its target. */
     public ExecutionPlan.Sql statement(SqlQuery q) {
-        return PlanMaker.sql(dialect.renderStatement(q), target, q);
+        return PlanMaker.sql(q, dialect, target);
     }
 
     /** Places {@code step} after the steps planned so far. */
     public void add(ExecutionPlan.Node step) {
         place(new PlannedStep.Product(step));
+    }
+
+    /** Places a write, {@code sql}, which {@code write} was rendered to, after the steps planned so far. */
+    void add(ExecutionPlan.Update sql, SqlDml write) {
+        place(new PlannedStep.Product(sql, write));
     }
 
     /** Places {@code run}, a frame let's eager run (M9), after the steps planned so far, marked as one

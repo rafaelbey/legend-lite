@@ -47,7 +47,11 @@ public class Test_LegendLite_LiteRules_GrammarFunctions_PCT extends PCTReportCon
             // exact numbers, compared by value, the user's ruling of that day; until then "compare compares Decimal with Integer")
             one("meta::pure::functions::lang::tests::compare::testCompareMixedTypes_Function_1__Boolean_1_", "\"compare compares Integer with String: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)\""),
             one("meta::pure::functions::lang::tests::compare::testDateCompare_Function_1__Boolean_1_", "\"compare compares StrictDate with DateTime: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)\""),
-            one("meta::pure::functions::lang::tests::compare::testNumberCompare_Function_1__Boolean_1_", "\"compare compares Integer with Float: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)\"")
+            one("meta::pure::functions::lang::tests::compare::testNumberCompare_Function_1__Boolean_1_", "\"compare compares Integer with Float: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)\""),
+            // 2026-12-20, #405 (DuckDB 2.0.1; the user's ruling that day: the move with DuckDB 2's own rounding, this
+            // test failing until the exact decimal division that follows it; register: duckdb-2-round-of-a-double):
+            // -3.1415d->divide(0.1d, 2) is computed in doubles, and DuckDB 2 rounds the double's exact value
+            one("meta::pure::functions::math::tests::divide::testDecimalDivide_Function_1__Boolean_1_", "\"\nexpected: -31.42D\nactual:   -31.41D\"")
             );
 
     public static Test suite() {

@@ -11,3 +11,6 @@ core/src/main/resources/com/legend/builtin/prelude.pure -text
 docs/burndown-2026-08-14/master-classification.csv -text
 docs/e2e-diagnosis-2026-08-15/diagnoses.csv -text
 docs/type-audit-2026-08/data/A21-fallback-census.csv -text
+
+# Parquet files are bytes, whatever their first ones look like.
+*.parquet binary

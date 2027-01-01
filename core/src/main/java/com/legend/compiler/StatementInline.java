@@ -108,8 +108,8 @@ public final class StatementInline {
                 for (int i = 0; i < callee.parameters().size(); i++) {
                     env.put(callee.parameters().get(i).name(), call.parameters().get(i));
                 }
-                List<ValueSpecification> body = new ArrayList<>(callee.body().size());
-                for (ValueSpecification s : callee.body()) {
+                List<ValueSpecification> body = new ArrayList<>(callee.statements().size());
+                for (ValueSpecification s : callee.statements()) {
                     CString ln = SourceSubst.letName(s);
                     if (ln == null) {
                         body.add(SourceSubst.substitute(s, env));
@@ -189,7 +189,7 @@ public final class StatementInline {
          * and not a platform-owned verdict, else null. */
         private @com.legend.base.Nullable FunctionDefinition programCallee(AppliedFunction af) {
             FunctionDefinition fd = resolvedDefinition(af);
-            return fd == null || fd.body().isEmpty()
+            return fd == null || fd.statements().isEmpty()
                     || PlatformTypes.isVerdictFunction(fd.qualifiedName())
                     || !isProgram(fd) ? null : fd;
         }
@@ -256,22 +256,22 @@ public final class StatementInline {
         }
 
         private boolean isProgram0(FunctionDefinition fd) {
-            if (fd.body().stream().anyMatch(this::reachesStatementOnly)) {
+            if (fd.statements().stream().anyMatch(this::reachesStatementOnly)) {
                 return true;
             }
             // a statement SEQUENCE (a non-let statement before the last —
             // two asserts in a row) cannot become one expression
-            for (int i = 0; i < fd.body().size() - 1; i++) {
-                if (SourceSubst.letName(fd.body().get(i)) == null) {
+            for (int i = 0; i < fd.statements().size() - 1; i++) {
+                if (SourceSubst.letName(fd.statements().get(i)) == null) {
                     return true;
                 }
             }
             // a thin wrapper whose VALUE is a program call (runTest/3 ->
             // runTest/4) is that program (the chain ends at a non-program or a cycle)
-            if (fd.body().isEmpty()) {
+            if (fd.statements().isEmpty()) {
                 return false;
             }
-            ValueSpecification last = fd.body().get(fd.body().size() - 1);
+            ValueSpecification last = fd.statements().get(fd.statements().size() - 1);
             if (SourceSubst.letName(last) != null) {
                 last = ((AppliedFunction) last).parameters().get(1);
             }

@@ -72,6 +72,33 @@ class DeclarationTableTest {
         assertEquals(1, t.size());
     }
 
+    /** A table answered when asked answers as the whole table over the same declarations, the catalog's first: a
+     *  body under a catalog native's id kept in the native's place, overloads at one name, the same body twice, two
+     *  different bodies under one id (the first kept, reported), a native's overloads beside a model's (2026-12-20,
+     *  docs/records/compiler-perf-2026-12-19). */
+    @Test
+    void aTableAnsweredWhenAskedAnswersAsTheWholeTable() {
+        NativeFunctionDefinition upper = java.util.Objects.requireNonNull(Pure.nativeFunctionById(
+                "meta::pure::functions::string::toUpper_String_1__String_1_"));
+        NativeFunctionDefinition lower = java.util.Objects.requireNonNull(Pure.nativeFunctionById(
+                "meta::pure::functions::string::toLower_String_1__String_1_"));
+        List<Function> catalog = List.of(upper, lower);
+        List<Function> model = new ArrayList<>();
+        model.addAll(declare("function my::pkg::twice(x:Integer[1]):Integer[1] { $x }\n"
+                + "function my::pkg::twice(x:String[1]):String[1] { $x }"));
+        model.addAll(declare("function meta::pure::functions::string::toUpper(source:String[1]):String[1] { $source }"));
+        model.addAll(declare("function meta::pure::functions::string::toLower(source:Integer[1]):Integer[1] { $source }"));
+        model.addAll(declare("function my::pkg::one(x:Integer[1]):Integer[1] { $x }"));
+        model.addAll(declare("function my::pkg::one(x:Integer[1]):Integer[1] { $x }"));
+        model.addAll(declare("function my::pkg::two(x:Integer[1]):Integer[1] { $x }"));
+        model.addAll(declare("function my::pkg::two(x:Integer[1]):Integer[1] { 1 }"));
+        List<Function> all = new ArrayList<>(catalog);
+        all.addAll(model);
+        DeclarationTable whole = DeclarationTable.of(all);
+        assertEquals(List.of("my::pkg::two_Integer_1__Integer_1_"), whole.duplicates());
+        AskedTables.answersAsWhole(whole, DeclarationTable.asked(DeclarationTable.of(catalog), AskedTables.over(model)));
+    }
+
     /** The catalog declares each id once: the id spells types by their short names, so two catalog functions
      *  that differ only by a package or a type argument would collide (build rebuild Phase 3, the parked
      *  compiler plan's W2.1 collision guard). */

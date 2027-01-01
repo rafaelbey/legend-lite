@@ -1231,6 +1231,12 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
         void testEncodeBase64() {
             var r = executeRelation("|#TDS\nstr\nhello\n#->extend(~enc: x | $x.str->encodeBase64())");
             assertEquals("aGVsbG8=", r.rows().get(0).get(colIdx(r, "enc")));
+            // letters past ASCII, and a backslash with what would be an escape after it: each byte as it is, and back
+            var others = executeRelation("|#TDS\nstr\né ß\n日本\n😀\na\\x41\n\\\n#->extend(~[enc: x | $x.str->encodeBase64(),"
+                    + " back: x | $x.str->encodeBase64()->decodeBase64()])");
+            assertEquals(java.util.List.of("w6kgw58=", "5pel5pys", "8J+YgA==", "YVx4NDE=", "XA=="), others.rows().stream().map(row ->
+                    row.get(colIdx(others, "enc"))).toList());
+            others.rows().forEach(row -> assertEquals(row.get(colIdx(others, "str")), row.get(colIdx(others, "back"))));
         }
 
         @Test
@@ -1504,6 +1510,16 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
         void testBitShiftLeft() {
             var r = executeRelation("|#TDS\nval\n1\n#->extend(~c: x | $x.val->bitShiftLeft(3))");
             assertEquals(8L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
+        }
+
+        @Test
+        @DisplayName("bitShiftLeft of a negative number and of zero, by a literal and by a column")
+        void testBitShiftLeftOfANegativeNumber() {
+            var r = executeRelation("|#TDS\nk, val, n\n1, -1, 1\n2, -5, 3\n3, 0, 62\n5, 7, 0\n6, -1, 62\n#"
+                    + "->sort(ascending(~k))->project(~[a: x | $x.val->bitShiftLeft(1),"
+                    + " b: x | $x.val->bitShiftLeft($x.n->toOne()), c: x | $x.val->bitShiftLeft(0)])");
+            assertEquals("[[-2, -2, -1], [-10, -40, -5], [0, 0, 0], [14, 7, 7],"
+                    + " [-2, -4611686018427387904, -1]]", r.rows().stream().map(Object::toString).toList().toString());
         }
 
         @Test

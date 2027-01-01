@@ -55,10 +55,15 @@ class ErrorShapeGuardrailTest {
             // never rescues (catching DataError alone left the turns after any other failure locked)
             Map.entry("SystemDatabase.java", 1),
             Map.entry("ClassSources.java", 1),
-            Map.entry("Compiler.java", 2),
+            // Compiler.java's 2 -> SpecCompiler.java (2026-12-18, the fourth audit of PR #336, M1: the compile
+            // check's driver is the type-checker's, SpecCompiler.checkEveryBody, so that the edition's say never
+            // leaves it). The same two catches, the same boundary: the check never throws, and walls a body's
+            // signature and its typing whatever they raise. Moved, none added; Compiler.java holds none now
+            Map.entry("SpecCompiler.java", 2),
             Map.entry("FunctionCompiler.java", 1),
             // (HandleStore.java's 2, the D5 carrier's tunnel: gone 2026-12-13 with the class, PR #276's step 6 -- the
-            // one keeper, exec.Keeper, keeps the in-memory databases it kept, with no carrier and no broad catch)
+            // one keeper, exec.Keeper, keeps the in-memory databases it kept, with no carrier and no broad catch; the
+            // process's pool, exec.ConnectionPool, since 2026-12-20, docs/designs/2026-12-20-commons-pool.md)
             // step 3 (reviewed 2026-10-09, docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §9; the audit's S5): the runner's
             // shared sessions close a connection whose setup failed, whatever the failure, and rethrow it as it is, a
             // failed close suppressed on it -- a narrowed list would leak the connection on the next kind
@@ -95,6 +100,16 @@ class ErrorShapeGuardrailTest {
             // call; a non-honest failure is a BUG, logged whole and answered 500 in the
             // engine's error shape, the split /engine/plan's handler made before it
             Map.entry("LiteV1Api.java", 1),
+            // 0 -> 1 each (2026-12-25, materialized views' step 3, the trigger, PR #646; its review's two must-fixes),
+            // reviewed. CommandRun: a run of several commands, each one's failure its own whatever it is -- named with
+            // why, and the rest run, as the page's runner and Python's do; a narrowed list left the run at the first
+            // view that lite's SQL refuses with an IllegalStateException. AutoTrigger: what a view reads, asked beside
+            // the plan of a load -- whatever its typing raises is its own refresh's to say, never that load's, so the
+            // names in its text say whether that refresh is gone on to, and nothing is swallowed. That catch moved to
+            // DataProducts 2026-12-27 (AutoTrigger 1 -> 0, DataProducts 0 -> 1, materialized views and data products over
+            // classes): a data product's access point is asked the same beside a deployment's plan, by the same function
+            Map.entry("CommandRun.java", 1),
+            Map.entry("DataProducts.java", 1),
             // 1 = the pure/v1 call boundary's engine half (2026-11-17, lite's API v1 J18): legend-engine's envelope
             // and its catch moved byte for byte from LiteV1Api to the edge; LiteV1Api's one catch above is now lite's
             // own boundary, answering {kind, message, where?, raise?} (a bug logged whole, kind internal, 500)
@@ -130,6 +145,14 @@ class ErrorShapeGuardrailTest {
             // Executor.java's one (the rollback below) moved to Sessions.java with inTransaction, 2026-10-27 (the result
             // boundary program's phase 5, the legacy executor deleted): the same catch, rethrown unchanged
             Map.entry("Sessions.java", 1),
+            // 0 -> 3 (2026-12-20, docs/designs/2026-12-20-commons-pool.md: Commons
+            // Pool in exec, one pool for every process): the library's borrowObject declares Exception (the unchecked
+            // rethrown as they are, the rest wrapped; nothing checked comes from the factory); its invalidateObject
+            // declares Exception, dropped on a give-back; and a kind's close, whose failure, checked or not, is dropped,
+            // since a give-back never fails the request, whose answer is produced by then. No value is made. (Still 3,
+            // 2026-12-21, the Fable review's must-fix 1: a place is given back, never dropped, so the give-back's
+            // catch is returnObject's, one helper the cap's close shares; the cap's borrow is refused as Busy.)
+            Map.entry("ConnectionPool.java", 3),
             Map.entry("StaticFold.java", 1),
             // 3 -> 4 (2026-08-28 V7 batch 1): the dual channel's decline
             // tunnel — a production-route probe failure becomes a COUNTED
@@ -174,7 +197,38 @@ class ErrorShapeGuardrailTest {
     // 34 -> 35 (2026-11-16, W8 of docs/records/d-plan-2026-11-16.md): SavedQueries.answer's refusal arm, the store's designed
     // sentinel as before, now worded by the route (words.apply(r)) -- its return shorter than the matcher's 80 characters,
     // so counted; no new catch
-    private static final int CATCH_RETURNS_VALUE = 32;   // 33 -> 32 (2026-11-17, J9 of the edge audit: the two stores' catches became one, SavedQueries.served, which both answers route through).  35 -> 33 (2026-11-17, (b) of the orchestrator's order: the fused agreement path deleted: AgreementArm.databaseOutcome's two arms went with it). 30 -> 31 (2026-11-12, phase D's D1.0b, the orchestrator's ruling: pure/v1's upstream routes to the edge): upstream's error node for a test-data root no identifier names left the product's answer (PureV1Api.answer lost that branch) for the edge's own wrapper, edge.TestDataRoutes.answer, whose catch hands the Unseeded failure to the edge's answer of it -- the designed sentinel, re-answered as upstream answers it; nothing is swallowed. 29 -> 30 (2026-11-08, the slice 1 audit (docs/PLAN_AS_DATA_2026_11_07.md section 10)): OpenProgram.guarded's two catches return the caller's handling of the guarded work's failure (Failed), the designed sentinel that keeps a savepoint statement's failure the program's; nothing is swallowed. 28 -> 29 (2026-11-05, the deep audit's runtime wall): VerdictBatch.planAhead's catch returns the dialect's refusal of a statement planned ahead as the designed sentinel Ahead.refused, raised (and counted UNJUDGED) where the root loop reaches it -- as executeOne raised it before, now planned before the run; nothing is swallowed. 27 -> 28 (2026-11-04, the assert bar): VerdictBatch.messaged's catch returns the error reading a failing root's caller's message as that root's failure -- upstream evaluates the message only where the assert fails, and its evaluation's error is the test's; nothing is swallowed. 26 -> 27 (2026-11-04, the assert bar): HostSides.planChecked's catch returns the check planned without its caller's message, the message's planning failure carried as the designed sentinel HostJudgment.Messaged#unplanned and raised where the assert fails (upstream evaluates the message only there); nothing is swallowed. 24 -> 26 (2026-10-18, the plan path program's step 6, docs/PLAN_PATH_PROGRAM_2026_10_17.md §6): AgreementArm.databaseOutcome's two arms ARE the designed sentinel of the agreement gate -- the database judge's outcome as data (Failed with its assert failure, Errored with its statement's failure), compared with the host's verdict of record and re-raised naming both when they differ; nothing is swallowed. 22 -> 24 (2026-10-13, docs/ONE_PLATFORM_PROGRAM_2026_10_12.md B6's review): SavedQueries.answer's and SavedCubes.answer's 500 arm -- the store's designed sentinel, as PureV1Api.answer's arms are: the engine's error JSON for a failure, naming it. Both stores answered so before; the arm's return was then longer than this matcher's 80 characters, and one helper (SavedQueries.failed, the fields in the engine's order) made it short enough to be counted. 23 -> 22 (2026-10-12, the independent review of neema2/legend-lite#30): Executor.fetch's catch that kept a Timestamp for every driver is gone -- a dialect states its driver delivers no java.time (DatabaseConnector.decoding().javaTime), any other refusal fails. 22 -> 23 (2026-10-12, the rebase of the cloud-backends branch onto main, which took 22 with Protocol.java's own site: Executor.fetch's BC-faithful re-fetch as java.time is an upgrade of a cell the driver already delivered; Snowflake's driver refuses that re-fetch with a plain SQLException, and the cell keeps the Timestamp already read -- the read itself never fails into a value); 17 -> 19 (2026-09-16: ServiceTestRunner's resolve/execute FAIL sentinels, the PureTestRunner pair's twins); 19 -> 21 (2026-09-27: PureV1Api.answer's two arms ARE the designed sentinel of an HTTP API -- the engine's error JSON, 400 for an honest failure, 500 for a logged bug); 21 -> 22 (2026-09-27, E8: its third arm, a malformed request or the database refusing -- the engine's measured 500 with no errorType)
+    // 32 -> 33 (2026-12-24, the mapping compile's step 1, docs/designs/2026-12-23-mapping-compile.md):
+    // SpecCompiler.checkSet -- a set that extends another asks for its parent's typed function, and where the parent's
+    // function raises, the set is typed whole from its own code, as every set was before the step. A designed site: the
+    // parent's error stays the parent's, reported where the parent is checked, and the set meets a line it inherits in
+    // its own words. It goes with step 2, which builds the set from its parent's typed set and deletes checkSet
+    // 33 -> 34 (2026-12-26, the mapping compile's plan, docs/records/mapping-compile-2026-12-25/PLAN.md, items 1.1 to
+    // 1.8, the single walk of a relational set, pull request 628): SetWalk.routedAsWritten -- the routes of a set with
+    // every line it writes; where collecting them meets a gap of lite's, the walk answers the routes found so far and
+    // that the set's chains are held to no rule. The check's walk took the same gap as its answer before the step, by
+    // a bare return this count does not read (MappingReferences' walk of a set's routes, deleted with the copy): no
+    // new failure is caught, and the gap is raised where the set's function is written, as it was. Found late: the
+    // system's guard runs in the target the one-seam scoreboard had already turned red
+    // 34 -> 35 (2026-12-26, the same plan, items 1.9 to 1.15, a mapping's names resolved once at load,
+    // docs/designs/2026-12-25-a-mapping-is-resolved-once-at-load.md, pull request 633): SetWalk.routedAsWritten went
+    // with the walk's second collection of a set's routes (-1). Two sites keep what the load step met beside what it
+    // found, to be raised where it is read; each was caught before the step too, and answered by a bare return or
+    // raised at once. ResolvedSet.lacks -- the rule of an array operation a set's line breaks is kept as the set's
+    // first missing column is, and raised after the set's other rules, in the order the check raised them (+1).
+    // UnionSynthesis.membersOf -- a gap of lite's in an inheritance set's members is kept as the members' answer
+    // and raised by every reader that stacks them (Members.stacked), as each asking raised it before (+1)
+    // 35 -> 36 (2026-12-26, the same plan, item 1.15's step 4, a Relation set and a bound document resolved once at
+    // load): Found.of -- what only the writing of a set's function read of the model (a line's stored property, the
+    // shape of a document read through a JSON Binding, a bound line's enumeration mapping) is found at load, and a
+    // model error or a gap of lite's met finding it is kept beside it and raised by Found.get where the writing
+    // reads it. The load step raises nothing the writing alone raised, and nothing is answered in the failure's
+    // place; any other exception is not caught
+    // 36 -> 37 (2026-12-27, the same plan, item 2.1b, a mapping's functions written through one set of operations, pull
+    // request 739): BodyBuilder.field -- a property whose line lite does not support is written as its refusal, raised
+    // by what reads the property (item 2.1a's rule). No new failure is caught: SetWalk.bound caught it before, its
+    // return longer than the matcher's 80 characters, so not counted; and a model-to-model line's enumeration
+    // mapping lite cannot decode, written as the same refusal in place before, is raised and comes here
+    private static final int CATCH_RETURNS_VALUE = 37;   // 33 -> 32 (2026-11-17, J9 of the edge audit: the two stores' catches became one, SavedQueries.served, which both answers route through).  35 -> 33 (2026-11-17, (b) of the orchestrator's order: the fused agreement path deleted: AgreementArm.databaseOutcome's two arms went with it). 30 -> 31 (2026-11-12, phase D's D1.0b, the orchestrator's ruling: pure/v1's upstream routes to the edge): upstream's error node for a test-data root no identifier names left the product's answer (PureV1Api.answer lost that branch) for the edge's own wrapper, edge.TestDataRoutes.answer, whose catch hands the Unseeded failure to the edge's answer of it -- the designed sentinel, re-answered as upstream answers it; nothing is swallowed. 29 -> 30 (2026-11-08, the slice 1 audit (docs/PLAN_AS_DATA_2026_11_07.md section 10)): OpenProgram.guarded's two catches return the caller's handling of the guarded work's failure (Failed), the designed sentinel that keeps a savepoint statement's failure the program's; nothing is swallowed. 28 -> 29 (2026-11-05, the deep audit's runtime wall): VerdictBatch.planAhead's catch returns the dialect's refusal of a statement planned ahead as the designed sentinel Ahead.refused, raised (and counted UNJUDGED) where the root loop reaches it -- as executeOne raised it before, now planned before the run; nothing is swallowed. 27 -> 28 (2026-11-04, the assert bar): VerdictBatch.messaged's catch returns the error reading a failing root's caller's message as that root's failure -- upstream evaluates the message only where the assert fails, and its evaluation's error is the test's; nothing is swallowed. 26 -> 27 (2026-11-04, the assert bar): HostSides.planChecked's catch returns the check planned without its caller's message, the message's planning failure carried as the designed sentinel HostJudgment.Messaged#unplanned and raised where the assert fails (upstream evaluates the message only there); nothing is swallowed. 24 -> 26 (2026-10-18, the plan path program's step 6, docs/PLAN_PATH_PROGRAM_2026_10_17.md §6): AgreementArm.databaseOutcome's two arms ARE the designed sentinel of the agreement gate -- the database judge's outcome as data (Failed with its assert failure, Errored with its statement's failure), compared with the host's verdict of record and re-raised naming both when they differ; nothing is swallowed. 22 -> 24 (2026-10-13, docs/ONE_PLATFORM_PROGRAM_2026_10_12.md B6's review): SavedQueries.answer's and SavedCubes.answer's 500 arm -- the store's designed sentinel, as PureV1Api.answer's arms are: the engine's error JSON for a failure, naming it. Both stores answered so before; the arm's return was then longer than this matcher's 80 characters, and one helper (SavedQueries.failed, the fields in the engine's order) made it short enough to be counted. 23 -> 22 (2026-10-12, the independent review of neema2/legend-lite#30): Executor.fetch's catch that kept a Timestamp for every driver is gone -- a dialect states its driver delivers no java.time (DatabaseConnector.decoding().javaTime), any other refusal fails. 22 -> 23 (2026-10-12, the rebase of the cloud-backends branch onto main, which took 22 with Protocol.java's own site: Executor.fetch's BC-faithful re-fetch as java.time is an upgrade of a cell the driver already delivered; Snowflake's driver refuses that re-fetch with a plain SQLException, and the cell keeps the Timestamp already read -- the read itself never fails into a value); 17 -> 19 (2026-09-16: ServiceTestRunner's resolve/execute FAIL sentinels, the PureTestRunner pair's twins); 19 -> 21 (2026-09-27: PureV1Api.answer's two arms ARE the designed sentinel of an HTTP API -- the engine's error JSON, 400 for an honest failure, 500 for a logged bug); 21 -> 22 (2026-09-27, E8: its third arm, a malformed request or the database refusing -- the engine's measured 500 with no errorType)
 
     /** {@code endsWith("::…")} identification sites — the suffix-match
      * idiom exact-FQN doctrine retires; may only shrink. */
@@ -349,6 +403,37 @@ class ErrorShapeGuardrailTest {
         assertTrue(n <= ENDS_WITH_FQN,
                 "endsWith-on-FQN sites grew to " + n + " (pinned at "
                 + ENDS_WITH_FQN + ") — identify by exact FQN");
+    }
+
+    /** The refusals that name no feature of the parity catalog ({@code error.CatalogFeature}), in this guard's sources:
+     *  shrink-only (step 3 of docs/designs/2026-12-23-parity-program.md: the refused rows group by the feature a refusal
+     *  names, so a new one names its own). First measured 2026-12-24. */
+    int refusalsWithoutAFeature() {
+        return REFUSALS_WITHOUT_A_FEATURE;
+    }
+
+    // 602 -> 599 (2026-12-24, PR #541, the parity program's corpus of a query's own runtime): the three refusals of an
+    // execution environment read otherwise than by name and a written key name theirs, EXECUTION_ENVIRONMENT
+    // 599 -> 595 (2026-12-24, the Lakehouse's refusals name a part of the Lakehouse, error.LakehouseFeature: the parity
+    // page's amendment of the same day, on the user's word): the four that do, of reads, of reading the past and of
+    // materialized views, leave the count, which was 596 and is 592
+    private static final int REFUSALS_WITHOUT_A_FEATURE = 595;
+
+    private static final Pattern REFUSAL = Pattern.compile("new (?:com\\.legend\\.error\\.)?NotImplementedException\\("
+            + "(?!\\s*(?:(?:Catalog|Lakehouse)Feature\\.[A-Z0-9_]+|(?:\\w+\\.)?feature(?:\\(\\))?),)");
+
+    @Test
+    void refusalsWithoutAFeatureOnlyShrink() throws IOException {
+        int n = 0;
+        for (Path p : mainSources()) {
+            Matcher m = REFUSAL.matcher(Files.readString(p));
+            while (m.find()) {
+                n++;
+            }
+        }
+        assertTrue(n <= refusalsWithoutAFeature(), "refusals that name no feature grew to " + n + " (pinned at "
+                + refusalsWithoutAFeature() + "): a new one names its own (error.CatalogFeature, an id of"
+                + " scripts/corpus/parity/features.tsv; of the Lakehouse, error.LakehouseFeature)");
     }
 
     /** Dispatching on exception MESSAGE TEXT couples control flow to

@@ -89,8 +89,8 @@ public final class SeededStores {
                         }
                         collect(stmt, specs, memo, seeded, bodyLets);
                     }
-                } catch (TypeInferenceException e) {
-                    // an un-typeable callee cannot execute: no fact
+                } catch (TypeInferenceException | com.legend.error.NotImplementedException e) {
+                    // an un-typeable callee (the model's error or lite's gap) cannot execute: no fact
                     seeded = Set.of();
                 }
                 memo.put(key, seeded);

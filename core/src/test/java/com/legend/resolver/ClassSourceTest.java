@@ -40,7 +40,7 @@ class ClassSourceTest {
         // the FRONT DOOR: the boot layer carries Any and the metaclasses (batch 163)
         PureModelContext ctx = (PureModelContext) com.legend.Compiler.buildModel(
                 com.legend.testing.Own.model(source));
-        return new Ctx(ctx, new ClassSources(ctx, new SpecCompiler(ctx), StampedCode.NONE));
+        return new Ctx(ctx, new ClassSources(ctx, new SpecCompiler(ctx), StampedCode.NONE, null));
     }
 
     private static List<MappingDefinition> mappingsOf(NormalizedModel m) {
@@ -59,13 +59,13 @@ class ClassSourceTest {
                     com.legend.testing.Own.model(fx.getValue()));
             // the fixture's OWN normalization, only to list its mappings
             NormalizedModel normalized = com.legend.testing.Phases.normalize(
-                    NameResolver.resolve(com.legend.testing.Own.model(fx.getValue())));
-            ClassSources sources = new ClassSources(ctx, new SpecCompiler(ctx), StampedCode.NONE);
+                    NameResolver.resolve(com.legend.testing.Own.model(fx.getValue()))).expanded();
+            ClassSources sources = new ClassSources(ctx, new SpecCompiler(ctx), StampedCode.NONE, null);
             for (MappingDefinition md : mappingsOf(normalized)) {
                 for (MappingDefinition.ClassBinding cb : md.classBindings()) {
                     ClassSource cs;
                     try {
-                        cs = sources.get(md.qualifiedName(), cb.classFqn(), null);
+                        cs = sources.get(md.qualifiedName(), cb.classFqn(), StoreResolver.Context.NONE);
                     } catch (RuntimeException e) {
                         fail(fx.getKey() + " / " + cb.classFqn() + ": " + e.getMessage());
                         return;
@@ -97,7 +97,7 @@ class ClassSourceTest {
             Mapping m::M ( *m::Person: Relational { ~mainTable [s::DB] T
               name: T.NAME, age: T.AGE } )
             """);
-        ClassSource cs = c.sources().get("m::M", "m::Person", null);
+        ClassSource cs = c.sources().get("m::M", "m::Person", StoreResolver.Context.NONE);
         assertEquals("m::M", cs.mappingFqn());
         assertEquals("m::Person", cs.classFqn());
         assertEquals("row", cs.rowVar());
@@ -123,7 +123,25 @@ class ClassSourceTest {
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
             """);
-        assertSame(c.sources().get("m::M", "m::P", null), c.sources().get("m::M", "m::P", null));
+        assertSame(c.sources().get("m::M", "m::P", StoreResolver.Context.NONE),
+                c.sources().get("m::M", "m::P", StoreResolver.Context.NONE));
+    }
+
+    @Test
+    @DisplayName("a model-to-model set is read where no runtime is named")
+    void composedWithNoRuntime() {
+        Ctx c = load("""
+            Class m::P { name: String[1]; }
+            Class m::Q { title: String[1]; }
+            ###Relational
+            Database s::DB ( Table T (NAME VARCHAR(50)) )
+            ###Mapping
+            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME }
+              *m::Q: Pure { ~src m::P title: $src.name } )
+            """);
+        ClassSource cs = c.sources().get("m::M", "m::Q", StoreResolver.Context.NONE);
+        assertEquals(List.of("title"), List.copyOf(cs.bindings().keySet()));
+        assertEquals("m::P", cs.over().classFqn());
     }
 
     @Test
@@ -138,7 +156,7 @@ class ClassSourceTest {
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
             """);
         MappingResolutionException e = assertThrows(MappingResolutionException.class,
-                () -> c.sources().get("m::M", "m::Q", null));
+                () -> c.sources().get("m::M", "m::Q", StoreResolver.Context.NONE));
         assertTrue(String.valueOf(e.getMessage()).contains("m::Q"), e.getMessage());
         assertTrue(e.getMessage().contains("m::M"), e.getMessage());
     }
@@ -154,7 +172,7 @@ class ClassSourceTest {
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
             """);
         assertThrows(MappingResolutionException.class,
-                () -> c.sources().get("m::NOPE", "m::P", null));
+                () -> c.sources().get("m::NOPE", "m::P", StoreResolver.Context.NONE));
     }
 
     @Test
@@ -169,7 +187,7 @@ class ClassSourceTest {
             Mapping m::M ( *m::P: Relational { ~filter [s::DB] ActiveF
               ~mainTable [s::DB] T name: T.NAME } )
             """);
-        ClassSource cs = c.sources().get("m::M", "m::P", null);
+        ClassSource cs = c.sources().get("m::M", "m::P", StoreResolver.Context.NONE);
         assertTrue(cs.pipeline() instanceof com.legend.compiler.spec.typed.TypedFilter,
                 "the mapping ~filter is the pipeline's top node, got "
                         + cs.pipeline().getClass().getSimpleName());

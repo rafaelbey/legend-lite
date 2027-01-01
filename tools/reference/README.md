@@ -102,3 +102,41 @@ the engine's handler surface is a rule for engine input, not for Pure source. Th
 homework note (`docs/A1_HOMEWORK_2026_09_25.md` §1.2). What keeps it true now: `CoreImports.java` is generated from the
 engine's own list (`//spec:gen_imports`, from `CompileContext.META_IMPORTS`), and `CoreImportsParityTest` holds it
 there.
+
+## Asking Pure a question
+
+`bazel run //tools/reference:pure_ask -- FILE.pure...` runs each function `ask::q_<name>(): String[*]` of a file by
+legend-pure's own interpreter (5.99.0, with legend-engine 4.145.0's core and functions) and prints its values, or `!!`
+and the error. About 15 seconds. It settles what the right answer is where lite and legend-engine differ, or where
+legend-engine's looks wrong. A mapping in memory is asked so, legend-engine's executor written in Pure answering it
+(`core/store/m2m/inMemory.pure`):
+
+```
+###Pure
+import meta::pure::mapping::*;
+import meta::core::runtime::*;
+import meta::external::store::model::*;
+Class ask::S { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class ask::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+
+###Mapping
+Mapping ask::M ( *ask::T: Pure { ~src ask::S k: $src.id } )
+
+###Pure
+import meta::pure::mapping::*;
+import meta::core::runtime::*;
+import meta::external::store::model::*;
+function ask::rt(): Runtime[1]
+{
+  ^Runtime(connectionStores = ^ConnectionStore(element = ^ModelStore(), connection = ^ModelConnection(
+    instances = newMap(pair(ask::S, list([^ask::S(id=1, first='Ann', age=30), ^ask::S(id=2, first='Bob')]))))))
+}
+function ask::q_taken(): String[*]
+{
+  execute(|ask::T.all(), ask::M, ask::rt(), meta::pure::extension::defaultExtensions()).values
+    ->map(t|$t.first + ' ' + if($t.age->isEmpty(), |'none', |$t.age->toOne()->toString()))
+}
+```
+
+prints `q_taken = [Ann 30, Bob none]`. Each `###Pure` section repeats its imports. One set of the mapping must be the
+class's root (`*`). A line that is wrong anywhere fails the whole file.

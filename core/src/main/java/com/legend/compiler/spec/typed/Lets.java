@@ -3,9 +3,11 @@
 
 package com.legend.compiler.spec.typed;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * THE ONE LET-BINDING LOOKUP (cleanup move 4, 2026-09-22). A body's let prefix is a
@@ -26,11 +28,6 @@ public final class Lets {
             }
         }
         return null;
-    }
-
-    /** Whether the prefix binds {@code name}. */
-    public static boolean binds(List<TypedSpec> prefix, String name) {
-        return binding(prefix, name) != null;
     }
 
     /** {@code e} chased through the lets it is bound to: a variable becomes the value
@@ -56,6 +53,19 @@ public final class Lets {
             cur = next;
         }
         return cur;
+    }
+
+    /** The lets of the prefix that {@code e} reads, itself or through another of them, in their order. */
+    public static List<TypedSpec> readBy(TypedSpec e, List<TypedSpec> prefix) {
+        Set<String> wanted = FreeVars.of(bare(e));
+        List<TypedSpec> read = new ArrayList<>();
+        for (int i = prefix.size() - 1; i >= 0 && !wanted.isEmpty(); i--) {
+            if (prefix.get(i) instanceof TypedLet let && wanted.remove(let.name())) {
+                read.add(let);
+                wanted.addAll(FreeVars.of(let.value()));
+            }
+        }
+        return read.reversed();
     }
 
     /** A statement's value: a let's value, else the statement itself (a trailing let

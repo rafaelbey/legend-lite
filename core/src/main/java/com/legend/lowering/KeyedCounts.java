@@ -644,7 +644,7 @@ final class KeyedCounts {
         /** The keys of {@code s}'s rows before its projections: its source's, each less the columns its WHERE fixes
          *  to a literal. */
         private List<Set<Col>> rowKeys(SqlSelect s, Map<String, List<Set<String>>> ctes) {
-            List<Set<Col>> keys = sourceKeys(s.from(), ctes);
+            List<Set<Col>> keys = sourceKeys(s.from(), ctes, new Met());
             if (keys.isEmpty() || s.where() == null) {
                 return keys;
             }
@@ -672,10 +672,11 @@ final class KeyedCounts {
             return out;
         }
 
-        /** The keys of a source's rows, as qualified columns. */
-        private List<Set<Col>> sourceKeys(SqlSource src, Map<String, List<Set<String>>> ctes) {
+        /** The keys of a source's rows, as qualified columns; the aliases it is read under are {@code met}. */
+        private List<Set<Col>> sourceKeys(SqlSource src, Map<String, List<Set<String>>> ctes, Met met) {
             return switch (src) {
                 case SqlSource.Table t -> {
+                    met.add(t.alias());
                     List<String> key = tableKeys.get(t.alias());
                     if (key == null || key.isEmpty()) {
                         yield List.of();
@@ -684,9 +685,19 @@ final class KeyedCounts {
                     key.forEach(n -> k.add(new Col(t.alias(), n)));
                     yield List.of(k);
                 }
-                case SqlSource.Subselect sub -> qualified(sub.alias(), keys(sub.inner(), ctes));
-                case SqlSource.Cte c -> qualified(c.alias(), ctes.getOrDefault(c.name(), List.of()));
-                case SqlSource.Join j -> joinKeys(j, ctes);
+                case SqlSource.Subselect sub -> {
+                    met.add(sub.alias());
+                    yield qualified(sub.alias(), keys(sub.inner(), ctes));
+                }
+                case SqlSource.Cte c -> {
+                    met.add(c.alias());
+                    yield qualified(c.alias(), ctes.getOrDefault(c.name(), List.of()));
+                }
+                case SqlSource.Join j -> joinKeys(j, ctes, met);
+                case SqlSource.Deployed d -> {
+                    met.add(d.alias());
+                    yield List.of();
+                }
                 default -> List.of();
             };
         }
@@ -704,14 +715,17 @@ final class KeyedCounts {
         /** A join's keys: each of the left's where a key of the right is bound by its equalities to the left's
          *  columns (each left row meets at most one right row; INNER and LEFT), the same the other way (INNER), and
          *  each pair's union (INNER). */
-        private List<Set<Col>> joinKeys(SqlSource.Join j, Map<String, List<Set<String>>> ctes) {
+        private List<Set<Col>> joinKeys(SqlSource.Join j, Map<String, List<Set<String>>> ctes, Met met) {
             boolean inner = j.kind() == SqlSource.Join.Kind.INNER;
             if (!inner && j.kind() != SqlSource.Join.Kind.LEFT) {
+                meet(j, met);
                 return List.of();
             }
-            List<Set<Col>> left = sourceKeys(j.left(), ctes);
-            List<Set<Col>> right = sourceKeys(j.right(), ctes);
-            Set<String> leftAliases = aliases(j.left());
+            // the left side's aliases are those met between these two counts: no set of them is built at each join
+            int from = met.count();
+            List<Set<Col>> left = sourceKeys(j.left(), ctes, met);
+            int to = met.count();
+            List<Set<Col>> right = sourceKeys(j.right(), ctes, met);
             Set<Col> boundLeft = new HashSet<>();
             Set<Col> boundRight = new HashSet<>();
             if (j.on() != null) {
@@ -720,8 +734,8 @@ final class KeyedCounts {
                             && call.args().size() == 2 && call.args().get(0) instanceof SqlExpr.Column a
                             && call.args().get(1) instanceof SqlExpr.Column b && a.table() != null
                             && b.table() != null) {
-                        boolean aLeft = leftAliases.contains(a.table());
-                        boolean bLeft = leftAliases.contains(b.table());
+                        boolean aLeft = met.within(a.table(), from, to);
+                        boolean bLeft = met.within(b.table(), from, to);
                         if (aLeft != bLeft) {
                             boundLeft.add(aLeft ? new Col(a.table(), a.name()) : new Col(b.table(), b.name()));
                             boundRight.add(aLeft ? new Col(b.table(), b.name()) : new Col(a.table(), a.name()));
@@ -751,21 +765,44 @@ final class KeyedCounts {
             return fewest(out);
         }
 
-        /** The aliases a source's columns are read under. */
-        private static Set<String> aliases(SqlSource s) {
-            Set<String> out = new HashSet<>();
+        /** The aliases under {@code s}, met in their order, where no keys are asked of it. */
+        private static void meet(SqlSource s, Met met) {
             switch (s) {
                 case SqlSource.Join j -> {
-                    out.addAll(aliases(j.left()));
-                    out.addAll(aliases(j.right()));
+                    meet(j.left(), met);
+                    meet(j.right(), met);
                 }
-                case SqlSource.Table t -> out.add(t.alias());
-                case SqlSource.Subselect sub -> out.add(sub.alias());
-                case SqlSource.Cte c -> out.add(c.alias());
+                case SqlSource.Table t -> met.add(t.alias());
+                case SqlSource.Subselect sub -> met.add(sub.alias());
+                case SqlSource.Cte c -> met.add(c.alias());
+                case SqlSource.Deployed d -> met.add(d.alias());
                 default -> {
                 }
             }
-            return out;
+        }
+
+        /** The aliases of one FROM's sources, numbered as they are met, left to right: the sources under a join's side
+         *  are one run of the numbers. */
+        private static final class Met {
+            private final Map<String, List<Integer>> places = new HashMap<>();
+            private int count;
+
+            void add(String alias) {
+                places.computeIfAbsent(alias, k -> new ArrayList<>(1)).add(count++);
+            }
+
+            int count() {
+                return count;
+            }
+
+            boolean within(String alias, int from, int to) {
+                for (int place : places.getOrDefault(alias, List.of())) {
+                    if (place >= from && place < to) {
+                        return true;
+                    }
+                }
+                return false;
+            }
         }
 
         private static boolean literal(SqlExpr e) {

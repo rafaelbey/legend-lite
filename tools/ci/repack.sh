@@ -55,9 +55,10 @@ echo "$out: the lanes of $root"
 [ -z "${SHARDS_KEY_PREFIX:-}" ] || parallel+=(--key-prefix "$SHARDS_KEY_PREFIX")
 lanes=$(mktemp)
 cpus=$(mktemp)
+alone=$(mktemp)
 sharded=$(mktemp)
 late=$(mktemp)
-trap 'rm -f "$lanes" "$cpus" "$sharded" "$late" ${fetched:+"$fetched"}' EXIT
+trap 'rm -f "$lanes" "$cpus" "$alone" "$sharded" "$late" ${fetched:+"$fetched"}' EXIT
 # the lanes are the root's suites (each a test_suite of gates/BUILD.bazel)
 # the lanes' tests, as one query expression: the union of each lane's (a manual suite inside the root, as the night's
 # extra lanes are, is not expanded by tests() of the root)
@@ -72,6 +73,8 @@ bazel query "attr(tags, 'cpu:[0-9]+', ($tests_expr))" --output=label_kind 2>/dev
   n=$(bazel query "$t" --output=build 2>/dev/null | grep -oE '"cpu:[0-9]+"' | head -1 | tr -dc 0-9)
   printf '%s\t%s\n' "$t" "$n"
 done > "$cpus"
+# the tests Bazel runs with nothing beside them, once the job's others have ended (an `exclusive` tag)
+bazel query "attr(tags, '[\[ ]exclusive[,\]]', ($tests_expr))" 2>/dev/null > "$alone"
 # the tests split by Bazel (a shard_count): a time is a shard's, and the target's N shards all run in its job
 bazel query "attr(shard_count, '^([2-9]|[1-9][0-9]+)$', ($tests_expr))" 2>/dev/null | while read -r t; do
   n=$(bazel query "$t" --output=build 2>/dev/null | grep -oE 'shard_count = [0-9]+' | head -1 | tr -dc 0-9)
@@ -92,6 +95,7 @@ for l in sys.stdin:
     t,k=l.rstrip("\n").split("\t"); d[t].append(k)
 [print(t + "\t" + ",".join(sorted(ks))) for t,ks in sorted(d.items())]' > "$needs"
 python3 -I tools/ci/shards.py --lanes "$lanes" --times "$times" --count "$count" --cpus "$cpus" --shards "$sharded" \
-  --late "$late" --count-late "$count_late" --needs "$needs" --builds tools/ci/builds.json ${parallel[@]+"${parallel[@]}"} > "$out"
+  --alone "$alone" --late "$late" --count-late "$count_late" --needs "$needs" --builds tools/ci/builds.json \
+  ${parallel[@]+"${parallel[@]}"} > "$out"
 rm -f "$needs"
 echo "$out: $(python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); print(len(m["shards"]), "shards,", sum(len(s["targets"]) for s in m["shards"]), "targets; longest estimate", m["shards"][0]["est_s"], "s; unmeasured", len(m["unmeasured"]))' "$out")"

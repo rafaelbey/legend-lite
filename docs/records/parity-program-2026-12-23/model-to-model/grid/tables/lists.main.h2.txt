@@ -1,0 +1,47 @@
+lists, main on H2: ERROR 6, WRONG 64, missing 1, named 321, ok 205, rule 5
+                col     size    joined  none    holds   several twice   grouped sum     rows    rowsLis rowsOne rowsSiz
+Step            .r      .r      Xr      .r      .r      .r      .r      .r                                             
+StepNum         .r      .r              .r      .r      .r      .r      .r      Xr                                     
+Lacking         ~r      .r      Xr      .r      .r      .r      .r      .r                                             
+Filtered        .r      .r      Xr      .r      .r      .r      .r      .r                                             
+FilteredNone    .r      .r      Xr      .r      .r      .r      .r      .r                                             
+FilterLacks     .r      .r      Xr      .r      .r      .r      .r      .r                                             
+FilterHop       .r      .r      Xr      .r      .r      .r      .r      .r                                             
+FilterHas       .r      .r      Xr      .r      .r      .r      .r      .r                                             
+FilterOwner     .r      .r      Xr      .r      .r      .r      .r      .r                                             
+Mapped          .r      .r      Xr      .r      .r      .r      .r      .r                                             
+MappedOwner     .r      .r      Xr      .r      .r      .r      .r      .r                                             
+MappedNum       .r      .r              .r      .r      .r      .r      .r      Xr                                     
+TwoSteps        ~r      .r      Xr      .r      .r      .r      .r      .r                                             
+ListInList      ~r      .r      Xr      .r      .r      .r      .r      .r                                             
+InnerWithOuter  ~r      .r      Xr      .r      .r      .r      .r      .r                                             
+InnerSize       .r      .r              .r      .r      .r      .r      Er      Xr                                     
+InnerFilter     .r      .r      Xr      .r      .r      .r      .r      .r                                             
+Sorted          rr      .r      Xr      .r      .r      .r      .r      .r                                             
+SortedFirst     rr      rr      rr      rr      rE      rr      rr      rr                                             
+Cut             rr      rr      rr      rr      rr      rr      rr      rr                                             
+Dropped         rr      rr      rr      rr      rr      rr      rr      rr                                             
+Distinct        Er      .r              rr      rr      .r      rr      .r                                             
+Again           .r      .r              .r      .r      .r      .r      .r      rr                                     
+AgainItems      Xr      Xr      Xr      .r      .r      Xr      Xr      Xr                                             
+AgainNums       Xr      Xr              .r      .r      Xr      Xr      Xr      Xr                                     
+AgainFiltered   Xr      .r      Xr      .r      .r      .r      .r      .r                                             
+AgainKept       EE      .r      Xr      .r      .r      .r      .r      .r                                             
+AgainAfterFilter .r      Xr      Xr      .r      .r      Xr      Xr      Xr                                             
+Under           ~r      rr      rr      Er      rr      rr      rr      rr                                             
+TwoLists        .r      .r      Xr      .r      .r      .r      .r      .r                                             
+WithOwner       Xr      .r      rr      .r      .r      .r      .r      .r                                             
+Written         XX      ..      ..      ..      rr      ..      ..      ..                                             
+One             ..      ..      ..      ..      ..      ..      ..      ..                                             
+RowsStep                                                                                Xr      Xr      Xr      Xr     
+RowsStepFilter                                                                          .r      .r      .r      .r     
+RowsFilterStep                                                                          Xr      Xr      Xr      Xr     
+RowsMap                                                                                 Xr      Xr      Xr      Xr     
+RowsStepStep                                                                            Xr                             
+RowsStepOne                                                                             Xr                             
+RowsSortStep                                                                            .r      .r      .r      .r     
+RowsCutStep                                                                             Xr      Xr      Xr      Xr     
+RowsStepCut                                                                             .r      -r      .r      .r     
+RowsStepFirst                                                                           .r      .r      .r      .r     
+RowsStepDrop                                                                            Xr      Xr      Xr      Xr     
+(each cell: tables, records.  . right   X wrong   r refused by name   E fails otherwise   ~ a row of nothing more than Pure, the join rule   - left out)

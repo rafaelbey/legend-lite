@@ -76,7 +76,7 @@ class IqIslandRoundTripTest {
                 + "    #IQ{SELECT TOP 2 id FROM tb('e2e::DB.t') ORDER BY id}#\n"
                 + "}\n");
         com.legend.model.FunctionDefinition f = (com.legend.model.FunctionDefinition) model.elements().get(0);
-        SqlIsland island = (SqlIsland) f.body().get(0);
+        SqlIsland island = (SqlIsland) f.statements().get(0);
         assertEquals(com.legend.protocol.spec.IslandLanguage.IQ, island.language());
         assertNull(island.profile());
     }

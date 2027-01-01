@@ -1,0 +1,15 @@
+functions-in-a-line	DialectCapability: LIST_GET over Typed[type=VARCHAR, nullable=false] reached Postgres: a list of unk	DefFirst/fetch DefFirst/cols DefFirstTwo/fetch DefSecond/fst
+functions-in-a-line	DialectCapability: LIST_GET over Typed[type=VARCHAR, nullable=true] reached Postgres: a list of unkn	IfFirstTwo/fetch
+functions-in-a-line	DialectCapability: LIST_LENGTH over Typed[type=BIGINT, nullable=false] reached Postgres: a list of u	DefSecond/intD
+functions-in-a-line	DialectCapability: LIST_LENGTH over Typed[type=VARCHAR, nullable=false] reached Postgres: a list of 	DefEngine/fetch DefEngine/cols DefEngine/filter DefAtTwo/fetch DefTables/size DefNested/chained DefNested/chainOne DefThrough/chainedNull DefThrough/throughToOneMany DefThrough/toOneManyAsSource DefThrough/ifAsSource DefSecond/isE DefSecond/isNE
+functions-in-a-line	DialectCapability: LIST_LENGTH over Typed[type=VARCHAR, nullable=true] reached Postgres: a list of u	IfOutTwo/fetch
+functions-in-a-line	DialectCapability: LIST_LENGTH over Unknown[] reached Postgres: a list of unknown element type	DefSize/fetch DefSize/cols DefChainedLine/f DefSecond/mp2
+functions-in-a-line	DialectCapability: LIST_SUM over Unknown[] reached Postgres: a list of unknown element type	DefNested/gr
+functions-in-a-line	DialectCapability: STRING_AGG over Typed[type=VARCHAR, nullable=false] reached Postgres: a list of u	DefTables/joined
+functions-in-a-line	DialectCapability: a cast of Unknown[] to Array[element=VARCHAR] reached Postgres	DefJoined/fetch DefJoined/cols DefSecond/conc
+functions-in-a-line	DialectCapability: membership over Typed[type=VARCHAR, nullable=false] reached Postgres: a list of u	DefTables/filter DefSecond/inn
+reviews-777	DialectCapability: LIST_FLATTEN reached Postgres: collections over the jsonb carrier are leg P4	XJ/l3a XJ/l6a XJ/l6all0 XJ/l6all1 XJ/l6all2 XJ/fl XJ_2/h2a XJ_2/h2s XJ_2/h4a XJ_2/h4s
+sheet-lists	DialectCapability: LIST_LENGTH over Typed[type=VARCHAR, nullable=true] reached Postgres: a list of u	T/Undernone J/Undernone
+sheet-lists	DialectCapability: exists/forAll over Typed[type=VARCHAR, nullable=true] reached Postgres: a list of	T/Underholds J/Underholds
+sheet-lists-dirty	DialectCapability: LIST_LENGTH over Typed[type=VARCHAR, nullable=true] reached Postgres: a list of u	T/Undernone J/Undernone
+sheet-lists-dirty	DialectCapability: exists/forAll over Typed[type=VARCHAR, nullable=true] reached Postgres: a list of	T/Underholds J/Underholds

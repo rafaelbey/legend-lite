@@ -88,9 +88,29 @@ class FailuresAtTheirTurnTest {
     @Test
     void theKindsUpstreamRaisesAtRunAreTheCitedOnes() {
         List<CompileKind> atRun = java.util.Arrays.stream(CompileKind.values()).filter(CompileKind::atRun).toList();
-        assertEquals(List.of(CompileKind.ELEMENT_AT_OFFSET, CompileKind.WINDOW_FRAME_INVERTED,
+        // LEGACY_TDS_COLUMN added 2026-12-20 (a legacy TDS by edition, docs/designs/2026-12-20-legacy-tds-by-edition.md,
+        // signed off by the user that day: "Go ahead with both"): legend-engine's TabularDataSet takes each column's
+        // name as a String (its tds.pure functions), so a wrong one is raised when the query runs
+        // VIEW_TABLE_NOT_JOINED (2026-12-20, views follow the edition, the ruling "check what is asked"): legend-engine
+        // 4.145.0 compiles a view whose filter reads a table it does not join and fails every query on it, run that day
+        // VIEW_FILTER_TABLE_NOT_ITS_JOINS (2026-12-25, a filter through joins, PR #602): the same of a view whose filter
+        // goes through joins and reads another table than the one they end at, run on legend-engine 4.145.0 2026-12-24
+        // ENVIRONMENT_* (2026-12-24, an execution environment by key, PR #532's audit): asserts in the bodies of
+        // legend-engine's meta::legend::service::get (core_service/service/helperFunctions.pure)
+        // DATA_QUALITY_* (2026-12-26, docs/designs/2026-12-24-data-quality-rules.md, PR #699): what legend-engine 4.145.0's
+        // compiler takes. Of the first two it says so as it writes the rule's query (dataquality.pure); of the others never:
+        // it drops a constraint the class has not, and compares two texts (run on it 2026-12-26)
+        // DATA_SPACE_KEY_UNKNOWN (2026-12-30, docs/designs/2026-12-29-teams-use-each-others-models.md): the assert in the body
+        // of legend-engine's meta::pure::metamodel::dataSpace::get, a context asked for by a name the data space has not
+        assertEquals(List.of(CompileKind.LEGACY_TDS_COLUMN, CompileKind.ELEMENT_AT_OFFSET,
+                CompileKind.ENVIRONMENT_KEY_UNKNOWN, CompileKind.ENVIRONMENT_SUBKEY_UNREAD,
+                CompileKind.ENVIRONMENT_SUBKEY_UNKNOWN, CompileKind.WINDOW_FRAME_INVERTED,
                 CompileKind.TYPE_NOT_SUPPORTED_YET,
-                CompileKind.STRICT_DATE_BUCKET_UNIT), atRun,
+                CompileKind.STRICT_DATE_BUCKET_UNIT, CompileKind.VIEW_TABLE_NOT_JOINED,
+                CompileKind.VIEW_FILTER_TABLE_NOT_ITS_JOINS, CompileKind.DATA_QUALITY_CONSTRAINT_NESTED,
+                CompileKind.DATA_QUALITY_NO_VALIDATION, CompileKind.DATA_QUALITY_CONSTRAINT_MISSING,
+                CompileKind.DATA_QUALITY_FILTER, CompileKind.DATA_QUALITY_TYPES_APART,
+                CompileKind.DATA_QUALITY_CONTEXT_MISSING, CompileKind.DATA_SPACE_KEY_UNKNOWN), atRun,
                 "each read from the pinned sources and cited on its kind: a kind added at run is named here");
     }
 }

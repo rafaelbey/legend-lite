@@ -1,0 +1,39 @@
+// trees: Bermudan swaptions; the tree cut at 10 standard deviations, the discount taken out of the recursion, the bonds rolled back once for all strikes
+{|let steps = 600;
+let perYear = 100;
+// 110 nodes on each side of the middle: 10 standard deviations of the rate
+let cut = 108;
+let dt = 6.0 / 600.0;
+let v2 = ((0.01 * 0.01) / (2.0 * 0.1)) * (1.0 - exp(0.0 - ((2.0 * 0.1) * $dt)));
+let dx = sqrt($v2) * sqrt(3.0);
+let er = exp(0.0 - (0.1 * $dt));
+// each node's three branches times its discount, the same at every step
+let nodes = #>{e::DB.one}#->lateral(t|range(0 - $cut, $cut + 1)->flatten(~j))->project(~[j:x|$x.j->toOne()])
+  ->extend(~e:x|($x.j->toFloat() * $dx) * ($er - 1.0))
+  ->extend(~d:x|exp(0.0 - (($x.j->toFloat() * $dx) * $dt)))
+  ->project(~[nj:x|$x.j, wd:x|$x.d * ((1.0 + (($x.e * $x.e) / $v2) - (($x.e * sqrt(3.0)) / sqrt($v2))) / 6.0), wm:x|$x.d * ((2.0 - (($x.e * $x.e) / $v2)) / 3.0),
+     wu:x|$x.d * ((1.0 + (($x.e * $x.e) / $v2) + (($x.e * sqrt(3.0)) / sqrt($v2))) / 6.0)]);
+// the tree rolled back from ones: every bond's value at every node
+let ones = meta::legend::lite::recurse($nodes->project(~[n:x|0, j:x|$x.nj, v:x|1.0]), r|$r->filter(x|$x.n < $steps)
+  ->extend(over(~j->ascending()), ~[dn:{p,w,r|$p->lag($r).v}, up:{p,w,r|$p->lead($r).v}])
+  ->join($nodes, JoinKind.INNER, {a,b|$a.j == $b.nj})
+  ->extend(~w:x|(($x.wd * if($x.dn->isEmpty(), |0.0, |$x.dn->toOne())) + ($x.wm * $x.v)) + ($x.wu * if($x.up->isEmpty(), |0.0, |$x.up->toOne())))
+  ->project(~[n:x|$x.n + 1, j:x|$x.j, v:x|$x.w]));
+// the discount to each date, which makes the tree price the curve's bonds
+let disc = $ones->filter(x|($x.j == 0) && ($x.n->mod($perYear) == 0))->project(~[t:x|$x.n, c:x|exp(0.0 - (0.03 * ($x.n->toFloat() * $dt))) / $x.v]);
+let bonds = $ones->filter(x|($x.n > 0) && ($x.n->mod($perYear) == 0));
+// the swap's value at each exercise date and node: e - strike * y
+let ex = $disc->filter(x|($x.t > 0) && ($x.t < $steps))->project(~[xi:x|$x.t, xc:x|$x.c])
+  ->join($disc, JoinKind.INNER, {a,b|$b.t > $a.xi})
+  ->join($bonds, JoinKind.INNER, {a,b|$b.n == ($a.t - $a.xi)})
+  ->groupBy(~[xi, xc, j], ~[last:x|if($x.t == $steps, |(100.0 * $x.c) * $x.v, |0.0):y|$y->plus(), y:x|(100.0 * $x.c) * $x.v:y|$y->plus()])
+  ->project(~[xi:x|$x.xi, xj:x|$x.j, e:x|(100.0 * $x.xc) - $x.last, y:x|$x.y]);
+// the options, a node a row
+let walk = meta::legend::lite::recurse($ex->filter(x|$x.xi == (5 * $perYear))->join(#>{e::DB.trades}#, JoinKind.INNER, {a,b|true})
+    ->project(~[trade:x|$x.trade, k:x|$x.k, i:x|$x.xi, j:x|$x.xj, v:x|max($x.e - ($x.k * $x.y), 0.0)]), r|$r->filter(x|$x.i > 0)
+  ->extend(over(~trade, ~j->ascending()), ~[dn:{p,w,r|$p->lag($r).v}, up:{p,w,r|$p->lead($r).v}])
+  ->join($nodes, JoinKind.INNER, {a,b|$a.j == $b.nj})
+  ->extend(~w:x|(($x.wd * if($x.dn->isEmpty(), |0.0, |$x.dn->toOne())) + ($x.wm * $x.v)) + ($x.wu * if($x.up->isEmpty(), |0.0, |$x.up->toOne())))
+  ->join($ex, JoinKind.LEFT, {a,b|($b.xi == ($a.i - 1)) && ($b.xj == $a.j)})
+  ->project(~[trade:x|$x.trade, k:x|$x.k, i:x|$x.i - 1, j:x|$x.j, v:x|if($x.e->isEmpty(), |$x.w, |max($x.w, $x.e->toOne() - ($x.k * $x.y->toOne())))]));
+$walk->filter(x|($x.i == 0) && ($x.j == 0))->project(~[trade:x|$x.trade, o:x|$x.v])->sort(~trade->ascending());}

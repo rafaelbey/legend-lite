@@ -222,7 +222,6 @@ meta::relational::tests::m2m2r::testProp3
 meta::relational::tests::m2m2r::testProp4
 meta::relational::tests::mapping::inheritance::relational::testGetAll
 meta::relational::tests::mapping::inheritance::relational::union::testGetAll
-meta::relational::tests::mapping::modelJoin::advanced::testNestedModelJoinCompoundInnerCondition
 meta::relational::tests::mapping::relation::testMixedMappingWithFilterInProject
 meta::relational::tests::mapping::relation::testRelationStoreAccessorOnView
 meta::relational::tests::mapping::sqlFunction::parseDecimal::testToSQLStringParseDecimalExecutioninH2
@@ -251,10 +250,14 @@ meta::relational::tests::milestoning::businessdate::testExecutionPlanForQueryWit
 meta::relational::tests::postProcessor::filterPushDown::testPushFiltersDownToJoinsPostProcessorToSQL
 meta::relational::tests::postProcessor::testDb2ColumnRename
 meta::relational::tests::postProcessor::testPostProcessTransformJoinOp
+meta::relational::tests::projection::exists::testSimpleExists
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelation
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelationWithExtendedPrimitives
 meta::relational::tests::projection::qualifier::testQualifierFunctionConsistencyWithDataTypeProperty
+meta::relational::tests::projection::view::testJoinThroughView
 meta::relational::tests::projection::view::testUnionOnViewsMapping
+meta::relational::tests::query::filter::exists::testExistsToManyPropertyWithAndFilterAndLiteralConditionsDeep
+meta::relational::tests::query::filter::exists::testIsEmptyNested
 meta::relational::tests::query::filter::isempty::testIsEmptyOnCollection
 meta::relational::tests::query::function::testJoinStringFunction
 meta::relational::tests::query::legacyNullUnsafeEquals::testDefaultOptionalParamIsNullSafe
@@ -265,6 +268,7 @@ meta::relational::tests::query::paginate::testPaginated
 meta::relational::tests::query::paginate::testPaginatedWithVariables
 meta::relational::tests::query::routing::multipleexpressions::testPlatformExpressionDependencyOnAFromExpression
 meta::relational::tests::query::routing::multipleexpressions::testPlatformExpressionDependencyOnAFromExpression2
+meta::relational::tests::query::routing::testCompositionInGetAll
 meta::relational::tests::query::routing::testCompositionInMultiStatementPureExpressions
 meta::relational::tests::query::routing::testRoutingOfSimpleQualifiedProperty
 meta::relational::tests::query::take::testFilterLimitInSequenceForTableAccessor
@@ -275,3 +279,4 @@ meta::relational::tests::tds::tdsExtend::testStringConcatSQLGeneration
 meta::relational::tests::tds::window::routing::testExecutionPlanGeneration
 meta::relational::tests::typeInference::testTranslateDbType
 meta::relational::transform::autogen::tests::testClassesAssociationsAndMappingFromDatabase
+meta::relational::validation::complex::validateComplexValidation10

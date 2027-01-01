@@ -45,14 +45,16 @@ final class ReceiverOwnedFunctions {
         }
         // a type-annotation argument is the special form's own spelling
         // ($x->cast(@T)) — never a model call
-        if (af.parameters().stream().anyMatch(p -> p instanceof TypeAnnotation)) {
-            return null;
+        for (ValueSpecification p : af.parameters()) {
+            if (p instanceof TypeAnnotation) {
+                return null;
+            }
         }
         // a special form with NO native signature (tableToTDS, new, let,
         // cast…) is the platform's definition outright; only an operator
         // FAMILY with natives (filter, join, sort) can yield to a model
         // function over a class its natives never take
-        if (com.legend.compiler.ResolvedNames.declaredNatives(af).isEmpty()) {
+        if (!com.legend.compiler.ResolvedNames.namesADeclaredNative(af)) {
             return null;
         }
         List<TypedFunction> cands = t.functionCandidates(af);
@@ -61,12 +63,18 @@ final class ReceiverOwnedFunctions {
         // relational.pure) — the qualified-property convention the derived-
         // property routing above already honours; an ordinary function over
         // a class (tableToTDS(table:Table[1])) never displaces a special form
-        List<TypedFunction> owned = cands.stream()
-                .filter(f -> !f.isNative() && f.parameters().size() == af.parameters().size()
-                        && f.parameters().get(0).type() instanceof Type.ClassType
-                        && "_this".equals(f.parameters().get(0).name()))
-                .toList();
-        if (owned.isEmpty()) {
+        List<TypedFunction> owned = null;
+        for (TypedFunction f : cands) {
+            if (!f.isNative() && f.parameters().size() == af.parameters().size()
+                    && f.parameters().get(0).type() instanceof Type.ClassType
+                    && "_this".equals(f.parameters().get(0).name())) {
+                if (owned == null) {
+                    owned = new java.util.ArrayList<>();
+                }
+                owned.add(f);
+            }
+        }
+        if (owned == null) {
             return null;
         }
         Type rt = t.synth(recv, env).info().type();

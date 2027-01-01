@@ -1,0 +1,27 @@
+probe	the table's milestoning, and what else the database writes	legend-engine 4.145.0	its sentence	legend-pure 5.99.0	its sentence
+control business	business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z)	compiles		compiles	
+business from missing	business(BUS_FROM = nope, BUS_THRU = THRU_Z)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+business thru missing	business(BUS_FROM = FROM_Z, BUS_THRU = nope)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+business both missing	business(BUS_FROM = nopeFrom, BUS_THRU = nopeThru)	refuses	Milestone column 'nopeFrom' not found on table definition	refuses	Column: nopeFrom not found in Table: personTable
+processing in missing	processing(PROCESSING_IN = nope, PROCESSING_OUT = OUT_Z)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+processing out missing	processing(PROCESSING_IN = IN_Z, PROCESSING_OUT = nope)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+business snapshot missing	business(BUS_SNAPSHOT_DATE = nope)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+processing snapshot missing	processing(PROCESSING_SNAPSHOT_DATE = nope)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+control snapshots	business(BUS_SNAPSHOT_DATE = SNAP)	compiles		compiles	
+processing then business missing	processing(PROCESSING_IN = IN_Z, PROCESSING_OUT = OUT_Z), business(BUS_FROM = nope, BUS_THRU = THRU_Z)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+both clauses missing processing first	processing(PROCESSING_IN = nopeIn, PROCESSING_OUT = OUT_Z), business(BUS_FROM = nopeFrom, BUS_THRU = THRU_Z)	refuses	Milestone column 'nopeIn' not found on table definition	refuses	Column: nopeIn not found in Table: personTable
+both clauses missing business first	business(BUS_FROM = nopeFrom, BUS_THRU = THRU_Z), processing(PROCESSING_IN = nopeIn, PROCESSING_OUT = OUT_Z)	refuses	Milestone column 'nopeFrom' not found on table definition	refuses	Column: nopeFrom not found in Table: personTable
+case differs	business(BUS_FROM = from_z, BUS_THRU = THRU_Z)	refuses	Milestone column 'from_z' not found on table definition	refuses	Column: from_z not found in Table: personTable
+column is varchar	business(BUS_FROM = NAME, BUS_THRU = THRU_Z)	compiles		compiles	
+two business clauses second missing	business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z), business(BUS_FROM = nope, BUS_THRU = THRU_Z)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+in a schema missing	business(BUS_FROM = nope, BUS_THRU = THRU_Z) ; the table in a schema	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+infinity date	business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z, INFINITY_DATE = %9999-12-31T00:00:00.0000)	compiles		compiles	
+thru inclusive missing	business(BUS_FROM = FROM_Z, BUS_THRU = nope, THRU_IS_INCLUSIVE = true)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+quoted column	business(BUS_FROM = "from z", BUS_THRU = THRU_Z)	does not parse	EngineException: Unexpected token '"from z"'. Valid alternatives: ['Database', 'include', 'Table', 'Schema', 'View', 'TabularFunction', 'Filter', 'MultiGrainFilter', 'Join', 'and', 'or', 'milestoning', 'business', 'BUS_FROM', 'BUS_THRU', 'THRU_IS_INCLUSIVE', 'BUS_SNAPSHOT_DATE', 'processing', 'PROCESSING_IN', 'PROCESSING_OUT', 'OUT_IS_INCLUSIVE', 'INFINITY_DATE', 'PROCESSING_SNAPSHOT_DATE', 'AssociationMapping', 'EnumerationMapping', 'Otherwise', 'Inline', 'Binding', 'scope']	refuses	expected: ')' found: '"from z"'
+column of another table	business(BUS_FROM = OTHER_FROM, BUS_THRU = THRU_Z)	refuses	Milestone column 'OTHER_FROM' not found on table definition	refuses	Column: OTHER_FROM not found in Table: personTable
+column is integer	business(BUS_FROM = ID, BUS_THRU = THRU_Z)	compiles		compiles	
+same column twice	business(BUS_FROM = FROM_Z, BUS_THRU = FROM_Z)	compiles		compiles	
+two business first missing	business(BUS_FROM = nope, BUS_THRU = THRU_Z), business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+join on undeclared milestoning name	business(BUS_FROM = nope, BUS_THRU = THRU_Z) ; Join J(personTable.nope = other.ID)	refuses	Milestone column 'nope' not found on table definition	refuses	Column: nope not found in Table: personTable
+join on undeclared name no milestoning error	business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z) ; Join J(personTable.nope = other.ID)	refuses	Can't find column 'nope'	refuses	The column 'nope' can't be found in the table 'personTable'
+column declared in quotes, clause bare	"FROM_Z" DATE, business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z)	refuses	Milestone column 'FROM_Z' not found on table definition	refuses	Column: FROM_Z not found in Table: personTable

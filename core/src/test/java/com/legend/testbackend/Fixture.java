@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * A TEST'S OWN STATEMENTS ON ITS SESSION (the serving path's tests' contract, T:
@@ -78,6 +80,31 @@ public final class Fixture implements AutoCloseable {
      *  the text its value is written as ({@link #cells}), which the load writes as its column's typed literal. */
     public void load(com.legend.model.DatabaseDefinition.TableDefinition table, List<List<String>> rows) {
         load(com.legend.setup.Ddl.metamodelRows(table, null, rows));
+    }
+
+    /** The tables of the databases among {@code elements}, a model's, each made as it is declared and loaded with
+     *  {@code rows}'s rows of its name ({@link #cells}). */
+    public void seed(List<? extends com.legend.model.PackageableElement> elements,
+            Map<String, List<List<String>>> rows) {
+        for (com.legend.model.PackageableElement element : elements) {
+            if (element instanceof com.legend.model.DatabaseDefinition database) {
+                make(database.defaultSchemaTables(), null, rows);
+                for (com.legend.model.DatabaseDefinition.SchemaDefinition schema : database.schemas()) {
+                    execute(TestBackends.of(type).dialect().render(
+                            new com.legend.sql.SqlDdl.CreateSchema(schema.name(), false)));
+                    make(schema.tables(), schema.name(), rows);
+                }
+            }
+        }
+    }
+
+    private void make(List<com.legend.model.DatabaseDefinition.TableDefinition> tables,
+            @com.legend.base.Nullable String schema, Map<String, List<List<String>>> rows) {
+        for (com.legend.model.DatabaseDefinition.TableDefinition table : tables) {
+            execute(TestBackends.of(type).dialect().render(com.legend.setup.Ddl.createTable(table, schema)));
+            load(com.legend.setup.Ddl.metamodelRows(table, schema,
+                    Objects.requireNonNull(rows.get(table.name()), table.name())));
+        }
     }
 
     /** A row's cells: each value the text it is written as (a number's digits, {@code true} or {@code false}, a
@@ -190,6 +217,21 @@ public final class Fixture implements AutoCloseable {
         List<String> labels = new ArrayList<>();
         try (var run = RunScope.enter()) {
             for (Statements.Reported column : session.statements().describe(Unplanned.sql(sql))) {
+                labels.add(column.name());
+            }
+        }
+        return labels;
+    }
+
+    /** The labels of the columns {@code sql} answers, in order, as the database reports them when it runs the
+     *  statement ({@link Statements#columns}: no row read, no cell typed): for a statement the database names only
+     *  when it runs it (a PIVOT's, on DuckDB 2), where {@link #labels} describes it before it runs. */
+    public List<String> answeredLabels(String sql) {
+        List<String> labels = new ArrayList<>();
+        try (var run = RunScope.enter()) {
+            Statements statements = session.statements();
+            statements.check(target());
+            for (Statements.Reported column : statements.columns(Unplanned.sql(sql))) {
                 labels.add(column.name());
             }
         }

@@ -31,6 +31,7 @@
 
 import { ChartPanel } from '../ui/chart-panel.ts';
 import type { TsShown } from '../cube.ts';
+import type { Alone } from '../format.ts';
 import type { RunOutcome } from '../runner.ts';
 import { MenuView } from '../ui/menu-view.ts';
 import { createItems, type MenuItem } from '../ui/menu.ts';
@@ -65,12 +66,13 @@ import {
 import { chartTitle, gridTitle, nextPageId, textTitle, timeseriesTitle } from '../page-ids.ts';
 import type { PageCommand } from '../page-commands.ts';
 import type { CubeDocument, CubeSource, InputPort } from '../cube-document.ts';
-import type { GridCopy, PageDocument } from '../page-document.ts';
+import type { GridCopy, GridLink, PageDocument } from '../page-document.ts';
 import { CubeRefusal, sameValue, withoutConditions, type CubeSnapshot, type FilterNode, type FilterValue } from '../snapshot.ts';
 import type { SettingValues } from '../settings.ts';
 import type { ResultTable, Scalar } from '../../../engine-client/src/result.ts';
 import type { Lambda } from '../../../pure-protocol/src/index.ts';
 import { lazily } from '../lazily.ts';
+import { cellFilterValue } from '../value-filter.ts';
 import { TS_STATES, tsStateOf, type TimeseriesSpec, type TsState } from '../timeseries-spec.ts';
 import type { TimeseriesView, TsGrid, TsTogether } from '../ui/timeseries-view.ts';
 import type { TsReader } from '../timeseries-text.ts';
@@ -110,8 +112,8 @@ export interface ChartSource {
   print(query: Lambda): Promise<string>;
   /** A #TS query over grids as one statement (Show #TS, D12), or why it has none. */
   tsStatement?(query: Lambda): Promise<TsShown>;
-  /** A value as the grid writes it; `headline`: scaled, a KPI's number (format.ts `headlineFormat`). */
-  format(value: Scalar, column: string, type: string | undefined, headline?: boolean): string;
+  /** A value as the grid writes it; `alone`: as a KPI's number, a headline or in full (format.ts `Alone`). */
+  format(value: Scalar, column: string, type: string | undefined, alone?: Alone): string;
   /** A column's unit as the grid formats it (`currency|USD|`), or undefined: two units, two value axes. */
   unit?(column: string): string | undefined;
   /** A column as the grid names it. */
@@ -183,6 +185,9 @@ export interface SpawnOptions {
   readonly onMoveToSheet?: (sheet: string | null) => void;
   /** Its configuration, when not the spawning grid's: Show Grid's, a chart's values as its Column Properties. */
   readonly configuration?: CubeConfiguration;
+  /** A row picked in it (clicked, or moved to by its arrows): the row's value of a column, by its name (undefined: it
+   *  shows no such column). The page takes the grids it links to that value (page-document.ts GridLink). */
+  readonly onRowPicked?: (valueOf: (column: string) => FilterValue | null | undefined) => void;
   /** Where its windows that set it dock (CubeAppOptions.dock): a flow's box, its flow's settings pane. */
   readonly dock?: HTMLElement;
   /** A flow's box's New Box After (CubeAppOptions.onStepAfter, FL9): the gesture made in a box after it. */
@@ -205,9 +210,10 @@ export interface SpawnedGrid {
   dispose(): void;
   /** What its charts need from it. */
   chartSource(): ChartSource;
-  /** Told each time a view lands ('view'), each time its state changes, a view or a width ('change'), each time where
-   *  its rows are changes, a snap or going live ('plane'), and -- before that -- when it moved them itself ('moved'). */
-  on(event: 'view' | 'change' | 'plane' | 'moved', fn: () => void): () => void;
+  /** Told each time a view lands ('view'), each time a live source ticked its rows ('ticked'), each time its state
+   *  changes, a view or a width ('change'), each time where its rows are changes, a snap or going live ('plane'), and --
+   *  before that -- when it moved them itself ('moved'). */
+  on(event: 'view' | 'ticked' | 'change' | 'plane' | 'moved', fn: () => void): () => void;
   /** The copy it reads (a snap), as its page writes it down; undefined: it reads its rows live. */
   readonly copy?: GridCopy | undefined;
   /** Its part of its tile's header, at its right: its zones' way back, while they are folded. */
@@ -473,6 +479,9 @@ interface ChartLink {
   detached?: { readonly snapshot: CubeSnapshot; readonly from: string };
 }
 
+/** The grid a chart reads: the one it is linked to, or the one it came from, kept off the board. */
+const chartReads = (link: ChartLink): string | undefined => link.grid ?? link.detached?.from;
+
 /** A text tile's words when Create ▸ Text Box makes one, its editor open on them. */
 const STARTING_TEXT = 'Double-click to write here.';
 
@@ -595,6 +604,8 @@ export class CubePage {
   readonly #kept = new Map<string, SpawnedGrid>();
   /** Each grid's title as it was made, so a saved page writes only a title someone gave it. */
   readonly #titles = new Map<string, string>();
+  /** Each linked grid's link (page-document.ts GridLink): the grids a row picked in it takes to that row's value. */
+  readonly #links = new Map<string, GridLink>();
   /**
    * WHAT A SAVED PAGE HAS THAT THIS ONE COULD NOT OPEN (a grid whose source was not opened, a chart reading one): each
    * view kept as its page saved it, a tile saying why in its place -- written back, never dropped (P9).
@@ -874,7 +885,7 @@ export class CubePage {
         const panel = new ChartPanel(host, {
           snapshot: () => source().snapshot,
           run: async (query, snapshot, signal) => (await source().run(query, snapshot, signal)).rows,
-          label: (value, column, type, headline) => source().format(value, column, type, headline),
+          label: (value, column, type, alone) => source().format(value, column, type, alone),
           unit: (column) => source().unit?.(column),
           shown: () => source().shown(),
           onPick: () => undefined,
@@ -942,6 +953,20 @@ export class CubePage {
   /** The sheet a tile is on. */
   #sheetOf(tile: string): Sheet | undefined {
     return this.#sheets.find((s) => s.board.title(tile) !== undefined);
+  }
+
+  /** Whether tile `id` is on a sheet not shown (or a saved page puts it on one): a chart there waits to draw
+   *  (ChartPanelOptions.held). A tile on no sheet yet is not: it draws. */
+  #offScreen(id: string): boolean {
+    const sheet = this.#sheetOf(id) ?? this.#planned.get(id);
+    return sheet !== undefined && sheet !== this.#shown;
+  }
+
+  /** The sheets changed or another is shown: the charts now on the sheet shown that waited draw (ChartPanel.wake), and
+   *  the page's host told. */
+  #sheetsChanged(): void {
+    for (const [id, chart] of this.#charts) if (!this.#offScreen(id)) chart.panel.wake();
+    this.#options.onSheets?.();
   }
 
   /**
@@ -1611,6 +1636,24 @@ export class CubePage {
     return this.#shown.id;
   }
 
+  /**
+   * Whether the sheet shown shows grid `id`'s rows: the grid itself, or a chart or a timeseries that reads it -- in
+   * front of a stack or behind another tile there (a feed in front reads the grid stacked behind it). What a host's live
+   * rows wait on: a grid no sheet on screen shows need not run at each tick (the trading desk's ten tabs).
+   */
+  showsGrid(id: string): boolean {
+    // a flow's boxes too: what the sheet shows, whatever its layout
+    return sheetTiles(this.#shown).some((tile) => tile === id || this.#reads(tile, id));
+  }
+
+  /** Whether tile `tile` is a chart or a timeseries that reads grid `grid`, on the board or kept off it. */
+  #reads(tile: string, grid: string): boolean {
+    const chart = this.#charts.get(tile);
+    if (chart) return chartReads(chart.link) === grid;
+    const cube = this.#cubeOf(grid);
+    return this.#series.get(tile)?.spec.sources.some((s) => s.cube === cube) === true;
+  }
+
   /** Said by the sheet shown, to a screen reader (an undo: what it undid). */
   say(text: string): void {
     this.#shown.board.say(text);
@@ -1875,7 +1918,7 @@ export class CubePage {
     this.#drawShownSeries();
     this.#releaseKept();
     for (const tile of this.#series.values()) tile.paint();
-    this.#options.onSheets?.();
+    this.#sheetsChanged();
     this.#options.onTiles?.();
     this.#options.onChange();
   }
@@ -1895,7 +1938,7 @@ export class CubePage {
     next.host.hidden = false;
     this.#shown = next;
     this.#drawShownSeries();
-    this.#options.onSheets?.();
+    this.#sheetsChanged();
   }
 
   /** A sheet after the last, shown (`sync` shows a sheet that comes). */
@@ -2158,7 +2201,7 @@ export class CubePage {
   setEditing(editing: boolean): void {
     this.#editing = editing;
     for (const sheet of this.#sheets) sheet.board.setEditing(editing);
-    this.#options.onSheets?.();
+    this.#sheetsChanged();
   }
 
   /** How many tiles are on the page besides the cube's own grid: charts and added grids. */
@@ -2232,6 +2275,9 @@ export class CubePage {
         return told;
       },
     } : {}) });
+    // a tick: the tiles that read it drawn again at once from its live rows, nothing else (V3) -- heard for as long as it
+    // lives, so a grid taken off the board and kept for them ticks on
+    cube.on('ticked', () => this.#refreshGrid(id, 'tick'));
     const stops = [
       cube.on('view', () => {
         this.#refreshGrid(id);
@@ -2322,12 +2368,13 @@ export class CubePage {
 
   /**
    * A grid KEPT OFF THE BOARD for the frozen charts that read it (a saved page's grid removed while they were frozen),
-   * or the timeseries tiles (the review's G4): made, opened and listened to by nothing, until the last of them goes. Its
-   * charts come back detached (`restore`).
+   * or the timeseries tiles (the review's G4): made and opened, until the last of them goes. Its charts come back
+   * detached (`restore`).
    */
   keepGrid(id: string, make: (host: HTMLElement, options: SpawnOptions) => SpawnedGrid): void {
     if (this.#grids.has(id) || this.#kept.has(id)) throw new Error(`a grid ${id} is already on the page`);
     const cube = make(this.#doc.createElement('div'), { id });
+    cube.on('ticked', () => this.#refreshGrid(id, 'tick'));
     this.#kept.set(id, cube);
     this.#opening.set(id, cube.open());
   }
@@ -2354,7 +2401,31 @@ export class CubePage {
         sheets: () => ({ locked: !this.#editing, others: this.#otherSheets(id) }),
         onMoveToSheet: (sheet: string | null) => this.moveToSheet(id, sheet),
       } : {}),
+      onRowPicked: (valueOf) => this.#follow(id, valueOf),
     };
+  }
+
+  /**
+   * A ROW PICKED IN A LINKED GRID (page-document.ts GridLink): each grid it links to taken to the row's value of the
+   * link's column -- its filter's equality on that column replaced by one to this value, a step of that grid's own (the
+   * refilter a chart's click makes), undone as any; a grid at that value already left as it is. A row with no value
+   * there (a total, an empty cell) takes none.
+   */
+  #follow(from: string, valueOf: (column: string) => FilterValue | null | undefined): void {
+    const link = this.#links.get(from);
+    if (!link) return;
+    const value = valueOf(link.column);
+    if (value === undefined || value === null) return;
+    const next: FilterNode = { kind: 'condition', column: link.column, operator: 'equal', value };
+    for (const to of link.to) {
+      const grid = this.#grids.get(to);
+      if (!grid) continue;
+      const filter = grid.source.snapshot.filter;
+      const top = filter === undefined ? [] : filter.kind === 'and' ? filter.children : [filter];
+      const old = top.filter((c) => c.kind === 'condition' && c.column === link.column && c.operator === 'equal');
+      if (old.length === 1 && sameValue(old[0], next)) continue;
+      grid.source.refilter(old, [next], `${link.column} ${String(value)}`);
+    }
   }
 
   /** Whether a chart -- a timeseries among them -- is on grid `id`'s sheet: its export then lays out that sheet, the grid
@@ -2482,13 +2553,18 @@ export class CubePage {
       ...(restore ? { initial: restore.spec } : {}),
       snapshot: () => source().snapshot,
       run: async (query, snapshot, signal) => (await source().run(query, snapshot, signal)).rows,
-      label: (value, column, type, headline) => source().format(value, column, type, headline),
+      label: (value, column, type, alone) => source().format(value, column, type, alone),
       unit: (column) => source().unit?.(column),
       // the page's charts with the same column across share a crosshair
       crosshair: this.#crosshair,
       shown: () => source().shown(),
+      // on a sheet not shown, its query waits until the sheet is (lazy about work: the trading desk's ten tabs)
+      held: () => this.#offScreen(id),
       // a detached chart has no grid's filter to put a click on
       onPick: (mark) => { if (link.grid !== null) this.#select(id, mark); },
+      // a feed's card picked takes the grids it links to its row's value; a ticker chip on it, to that ticker (K15)
+      onRow: (pick) => this.#follow(id, (column) => pick.ticker
+        ?? cellFilterValue(pick.row.get(column), undefined)),
       // its options a window among the page's windows, titled by its tile's name
       windowHost: this.#options.windowHost ?? this.#options.host,
       title: () => this.title(id) ?? chartTitle(id),
@@ -2620,21 +2696,27 @@ export class CubePage {
     this.#reconcileGrid(GRID, filter);
   }
 
-  #refreshGrid(grid: string): void {
-    for (const chart of this.#charts.values()) if (chart.link.grid === grid) chart.panel.refresh();
-    this.#refreshSeries(grid);
+  /** The tiles that read grid `grid`, on the board or kept off it, told: its view landed (`refresh`), or its rows changed
+   *  under it (`tick`: ChartPanel.tick). */
+  #refreshGrid(grid: string, told: 'refresh' | 'tick' = 'refresh'): void {
+    for (const [id, chart] of this.#charts) if (this.#reads(id, grid)) chart.panel[told]();
+    this.#refreshSeries(grid, told);
   }
 
-  /** The timeseries tiles reading grid `grid` told its view landed: each asks again, as a chart does. */
-  #refreshSeries(grid: string): void {
-    const cube = this.#cubeOf(grid);
+  /** Its timeseries tiles told so: each asks again, as a chart does. */
+  #refreshSeries(grid: string, told: 'refresh' | 'tick' = 'refresh'): void {
     for (const [id, series] of this.#series) {
-      if (!series.spec.sources.some((s) => s.cube === cube)) continue;
+      if (!series.view || !this.#reads(id, grid)) continue;
       // one on a sheet not shown asks nothing now -- it asks when its sheet is (`#drawShownSeries`): a grid sorted on
       // its own sheet asked a hidden tile's every query again (the second audit's P-1; docs/TENETS.md lazy Work)
-      if (this.#sheetOf(id) === this.#shown) series.view?.refresh();
-      else if (series.view) series.stale = true;
+      if (this.#sheetOf(id) === this.#shown) series.view[told]();
+      else series.stale = true;
     }
+  }
+
+  /** The cube's own grid ticked (a cube's own board has the one). */
+  tick(): void {
+    this.#refreshGrid(GRID, 'tick');
   }
 
   #reconcileGrid(grid: string, filter: FilterNode | undefined): void {
@@ -2673,7 +2755,13 @@ export class CubePage {
       const cube = cubeOf(id);
       if (cube === undefined) continue;
       const title = this.title(id);
-      views.push({ id, kind: 'grid', cube, ...(title !== undefined && title !== this.#titles.get(id) ? { title } : {}) });
+      // a link to the grids still on the page (one taken off is let go of)
+      const link = this.#links.get(id);
+      const to = link?.to.filter((t) => this.#grids.has(t) || this.#unavailable.get(t)?.kind === 'grid') ?? [];
+      views.push({
+        id, kind: 'grid', cube, ...(title !== undefined && title !== this.#titles.get(id) ? { title } : {}),
+        ...(link && to.length > 0 ? { link: { column: link.column, to } } : {}),
+      });
     }
     for (const id of this.#chartIds()) {
       const lost = this.#unavailable.get(id);
@@ -2683,9 +2771,12 @@ export class CubePage {
       }
       const chart = this.#charts.get(id)!;
       const spec = chart.panel.spec;
-      const reads = chart.link.grid ?? chart.link.detached?.from;
+      const reads = chartReads(chart.link);
       const cube = reads === undefined ? undefined : cubeOf(reads);
       if (!spec || cube === undefined) continue;
+      // a feed's link to the grids still on the page, as a grid's
+      const link = this.#links.get(id);
+      const to = link?.to.filter((t) => this.#grids.has(t) || this.#unavailable.get(t)?.kind === 'grid') ?? [];
       views.push({
         id,
         kind: 'chart',
@@ -2693,6 +2784,7 @@ export class CubePage {
         title: this.title(id) ?? id,
         spec,
         ...(chart.conditions.length > 0 ? { selection: chart.conditions } : {}),
+        ...(link && to.length > 0 ? { link: { column: link.column, to } } : {}),
       });
     }
     // the text tiles in reading order, each its own title only when someone gave it one
@@ -2745,6 +2837,11 @@ export class CubePage {
     this.setSheets(page.sheets);
     for (const view of page.views) {
       if (view.kind === 'grid' && view.title && this.#grids.has(view.id)) this.#sheetOf(view.id)?.board.rename(view.id, view.title);
+    }
+    // each grid's link as the page has it, and each feed's
+    this.#links.clear();
+    for (const view of page.views) {
+      if ((view.kind === 'grid' || view.kind === 'chart') && view.link) this.#links.set(view.id, view.link);
     }
     const sheetFor = new Map(page.sheets.flatMap((s) => layoutTilesOf(s.layout).map((t) => [t, s.id] as const)));
     // a flow's boxes, documents until one is shown (none is, as a page opens): each drawn from its cube
@@ -2883,7 +2980,7 @@ export class CubePage {
       run: (query, s, signal) => runs.run(query, s, signal),
       print: (query) => runs.print(query),
       ...(runs.tsStatement ? { tsStatement: (query: Lambda) => runs.tsStatement!(query) } : {}),
-      format: (value, column, type, headline) => runs.format(value, column, type, headline),
+      format: (value, column, type, alone) => runs.format(value, column, type, alone),
       unit: (column) => runs.unit?.(column),
       label: (column) => runs.label(column),
       // detached, a treemap keeps the rows it last drew
@@ -2946,17 +3043,15 @@ export class CubePage {
   /** A grid kept off the board that no chart, and no timeseries, reads any more goes. */
   #releaseKept(): void {
     for (const [id, cube] of [...this.#kept]) {
-      if ([...this.#charts.values()].some((c) => c.link.detached?.from === id)) continue;
-      if (this.#seriesRead(id)) continue;
+      if (this.#isRead(id)) continue;
       cube.dispose();
       this.#kept.delete(id);
     }
   }
 
-  /** Whether a timeseries tile reads grid `id`'s cube: what keeps a removed grid's cube on the page (the review's G4). */
-  #seriesRead(id: string): boolean {
-    const cube = this.#cubeOf(id);
-    return [...this.#series.values()].some((t) => t.spec.sources.some((s) => s.cube === cube));
+  /** Whether any chart or timeseries reads grid `id`: what keeps a removed grid's cube on the page (the review's G4). */
+  #isRead(id: string): boolean {
+    return [...this.#charts.keys(), ...this.#series.keys()].some((tile) => this.#reads(tile, id));
   }
 
   /**
@@ -3578,7 +3673,6 @@ export class CubePage {
     const grid = this.#grids.get(id);
     if (!grid?.added) return;
     const query = grid.source.snapshot;
-    let keeps = false;
     for (const [chartId, chart] of [...this.#charts]) {
       if (chart.link.grid !== id) continue;
       if (!chart.panel.frozen) {
@@ -3592,12 +3686,11 @@ export class CubePage {
       chart.link.detached = { snapshot: query, from: id };
       chart.link.grid = null;
       chart.paint();
-      keeps = true;
     }
     grid.added.stop();
     // a frozen chart or a timeseries still reads it: kept off the board, to run their queries, until the last of them goes
     // (the page keeps its cube as long: page-document.ts readsCube) -- the timeseries drawing on from it
-    if (keeps || this.#seriesRead(id)) this.#kept.set(id, grid.added.cube);
+    if (this.#isRead(id)) this.#kept.set(id, grid.added.cube);
     else grid.added.cube.dispose();
     this.#grids.delete(id);
     this.#take(id);
@@ -3627,7 +3720,7 @@ export class CubePage {
     if (this.#ownGridRefusal() !== null) return;
     const source = this.#sourceOf(chart.link);
     const made = chartGrid({ snapshot: source.snapshot, config: source.configuration }, spec, chart.conditions);
-    const from = chart.link.grid ?? chart.link.detached?.from;
+    const from = chartReads(chart.link);
     if (from === undefined) return;
     this.addGridOver(this.#gridLike(from, source, made.snapshot, made.configuration), {
       near: chartId, label: 'Show Grid',
@@ -3699,13 +3792,22 @@ export class CubePage {
     const source = this.#sourceOf(chart.link);
     // a value as `region: EMEA`; a range's ends (a period, a bin, a brush) as `sold ≥ 2024-03-01`
     const sign: Partial<Record<string, string>> = { greaterThanEqual: '\u2265', greaterThan: '>', lessThan: '<', lessThanEqual: '\u2264' };
+    // a word looked for (a feed's keyword, K15): `headline or body contains "buyback"`, in one or several columns
+    const contains = (c: FilterNode): boolean => c.kind === 'condition'
+      && (c.operator === 'contains' || c.operator === 'containsCaseInsensitive');
     const words = chart.conditions.map((c) => c.kind === 'condition'
       ? (c.operator === 'isEmpty' ? `${source.label(c.column)}: (empty)`
-        : sign[c.operator] !== undefined ? `${source.label(c.column)} ${sign[c.operator]} ${String(c.value)}`
-          : `${source.label(c.column)}: ${String(c.value)}`)
-      : '');
+        : contains(c) ? `${source.label(c.column)} contains \u201c${String(c.value)}\u201d`
+          : sign[c.operator] !== undefined ? `${source.label(c.column)} ${sign[c.operator]} ${String(c.value)}`
+            : `${source.label(c.column)}: ${String(c.value)}`)
+      : c.kind === 'or' && c.children.length > 0 && c.children.every(contains)
+        && c.children.every((k) => sameValue((k as { value?: unknown }).value, (c.children[0] as { value?: unknown }).value))
+        ? `${c.children.map((k) => source.label((k as { column: string }).column)).join(' or ')} contains \u201c${String((c.children[0] as { value?: unknown }).value)}\u201d`
+        : '');
     chart.chip.hidden = words.length === 0;
     chart.chip.replaceChildren(this.#doc.createTextNode(words.join(', ')), chromeIcon(this.#doc, 'close'));
+    // a feed's keyword box says its keyword
+    chart.panel.selected(chart.conditions);
     chart.chip.title = 'Filtered to this; click to clear';
     chart.chip.setAttribute('aria-label', `Clear the filter to ${words.join(', ')}`);
   }

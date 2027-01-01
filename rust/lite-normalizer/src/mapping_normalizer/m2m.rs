@@ -255,13 +255,28 @@ pub fn m2m_property_value(
             None,
         ));
     }
-    // audit 21a heads honored: the line's [targetSetId] route rides the cast -- the whole-$src graph child dispatches
-    // by it; the cast DEFERS the child to the graph, so nothing recurses here
+    // audit 21a heads honored: the line's [targetSetId] route rode the cast -- the whole-$src graph child dispatched
+    // by it; the cast DEFERS the child to the graph, so nothing recurses here.
+    //
+    // TEMPORARY (stage R, step R2; ended by the normalizer's replay at main e1ec68ff6f, step R3): main's
+    // `NewInstanceCast` holds no `targetSetId` any more (the record lost the component; main's re-made normalizer
+    // carries a line's route another way), and this module is still the old pin's. A line WITH a route cannot be
+    // normalized as the pin did, and is not guessed at: loud. A line without one builds the cast it always built.
+    if let Some(route) = &pb.target_set_id {
+        return Err(Thrown::illegal_state(cat!(
+            "the M2M line '",
+            &pb.property_name,
+            "' routes to the set '",
+            route,
+            "': the route of an M2M class-typed property is not replayed yet (stage R, R3): main's NewInstanceCast \
+             holds no targetSetId since e1ec68ff6f and the Rust normalizer is still the old pin's. Mapping=",
+            md.qualified_name()
+        )));
+    }
     Ok(p::ValueSpecification::NewInstanceCast(Arc::new(p::NewInstanceCast {
         class_name: inner_fqn.clone(),
         type_arguments: empty(),
         src: pb.expression.clone(),
-        target_set_id: pb.target_set_id.clone(),
     })))
 }
 
@@ -412,18 +427,33 @@ Mapping my::M
         let ledger = MappingLedger::new(HashSet::from([j("model::Person"), j("model::Firm")]));
         let tgt = idx.knowledge().hierarchy_class(Some(&j("model::Person"))).cloned();
         let cast = |name: &str| m2m_property_value(&Arc::new(binding(name)), tgt.as_ref(), None, &md, &idx, &ledger);
+        // TEMPORARY (stage R, R2 -> R3): a line WITH a route is refused loudly -- main e1ec68ff6f's cast holds no
+        // targetSetId and the normalizer is not replayed yet; until 2027-01-01 this was the cast with
+        // `target_set_id: Some("f")`
+        let routed = cast("firm").unwrap_err();
+        assert_eq!(routed.java_class(), "java.lang.IllegalStateException");
+        assert!(
+            routed
+                .message()
+                .is_some_and(|m| m.lossy().contains("is not replayed yet (stage R, R3)"))
+        );
+        // a line without a route: the cast, as ever
+        let unrouted = |name: &str| {
+            let mut b = binding(name);
+            b.target_set_id = None;
+            m2m_property_value(&Arc::new(b), tgt.as_ref(), None, &md, &idx, &ledger)
+        };
         assert_eq!(
-            cast("firm"),
+            unrouted("firm"),
             Ok(p::ValueSpecification::NewInstanceCast(Arc::new(p::NewInstanceCast {
                 class_name: j("model::Firm"),
                 type_arguments: empty(),
                 src: src_name(),
-                target_set_id: Some(j("f")),
             })))
         );
         // the uncited AllVersions strip (ASK 12)
         assert!(matches!(
-            cast("firmAllVersions"),
+            unrouted("firmAllVersions"),
             Ok(p::ValueSpecification::NewInstanceCast(_))
         ));
         // the three misses pass the raw expression through: a primitive, an undeclared name, no target class

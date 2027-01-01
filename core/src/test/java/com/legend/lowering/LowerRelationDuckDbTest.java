@@ -792,9 +792,15 @@ class LowerRelationDuckDbTest {
         // ON columns quote unconditionally (corpus-pinned emission).
         assertTrue(sql.contains("PIVOT") && sql.contains("ON \"FIRM\"")
                 && sql.contains("USING SUM(AGE) AS \"_|__total\""), sql);
-        // Columns: NAME + one per firm value (ACME, Widget, NULL bucket).
-        List<String> rows = exec(sql + "\nORDER BY NAME");
-        assertEquals(4, rows.size(), "one row per person name: " + rows);
+        // Columns: NAME + one per firm value (ACME, Widget, NULL bucket); read as the pivot answers them when it runs
+        // (DuckDB 2 names a PIVOT's columns only then: Fixture.texts describes a statement before it runs it)
+        try (com.legend.testbackend.Fixture.Read read = db.read(sql + "\nORDER BY NAME")) {
+            List<String> rows = new ArrayList<>();
+            while (read.next()) {
+                rows.add(read.text(1));
+            }
+            assertEquals(4, rows.size(), "one row per person name: " + rows);
+        }
     }
 
     // ---- variant navigation: get / to(@T) / toMany(@T) ----
@@ -956,7 +962,7 @@ class LowerRelationDuckDbTest {
         assertEquals(1, count(sql, "SELECT"), sql);
         // the NULL-list guard (fold over empty = init) wraps the source
         assertTrue(sql.contains("list_reduce(coalesce(list_transform("
-                        + ELEMENTS.apply("NUMS") + ", i -> CAST(i AS BIGINT)), []), "),
+                        + ELEMENTS.apply("NUMS") + ", lambda i: CAST(i AS BIGINT)), []), "),
                 "composition shape: " + sql);
         assertEquals(List.of("1|6", "2|10"),
                 exec("SELECT ID, total FROM (" + sql + ")\nORDER BY ID"),

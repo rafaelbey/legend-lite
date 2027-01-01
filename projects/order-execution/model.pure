@@ -961,7 +961,7 @@ Class order_execution::ClientExecutionInstruction
 //
 // ELEVEN of these cross into order-core and FIVE into trade-capture. Every end name added to
 // a class this project does not own is chosen so it cannot collide: trade-capture has
-// already put `trades`, `instrumentLegs`, `bookedTrades`, `counterpartyRoles`,
+// already put `trades`, `instrumentVersions`, `bookedTrades`, `counterpartyRoles`,
 // `entityAllocations` and `brokerRoles` onto classes it does not own, and order-core put
 // `instrumentOrders`, `bookOrders`, `venueOrders`, `venueExecutions` and the rest onto
 // theirs. A second property of the same name on the same class fails the whole graph, so the

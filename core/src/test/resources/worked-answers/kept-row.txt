@@ -1,0 +1,72 @@
+@@seed R
+S|1|a|10
+S|2|b|20
+S|3|c|30
+@@model R
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; amt: Integer[1]; }
+Class t::T { k: Integer[1]; kept: t::K[0..1]; twice: t::K2[*]; }
+Class t::K { word: String[1]; loud: String[1]; }
+Class t::K2 { word: String[1]; loud: String[1]; }
+###Relational
+Database t::DB ( Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL) )
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT }
+  *t::T: Pure { ~src t::S k: $src.k, kept: $src, twice: $src->filter(s|$s.amt < 30) }
+  *t::K: Pure { ~src t::S ~filter $src.amt > 10 word: 'deal', loud: $src.name->toUpper() }
+  *t::K2: Pure { ~src t::S ~filter $src.amt > 10 word: 'deal', loud: $src.name->toUpper() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q R constant t::RT
+t::S.all()->project(~[k: s|$s.k, v: s|$s->filter(x|$x.amt > 10)->map(x|'deal')])->sort(~k->ascending())
+@@a in order
+[1, null]
+[2, deal]
+[3, deal]
+@@q R text t::RT
+t::S.all()->project(~[k: s|$s.k, v: s|$s->filter(x|$x.amt > 10)->map(x|$x.name + '!')])->sort(~k->ascending())
+@@a in order
+[1, null]
+[2, b!]
+[3, c!]
+@@q R twice t::RT
+t::S.all()->project(~[k: s|$s.k, v: s|$s->filter(x|$x.amt > 10)->filter(x|$x.amt < 30)->map(x|'deal'), w: s|$s->filter(x|$x.amt > 10)->filter(x|$x.amt < 30).name])->sort(~k->ascending())
+@@a in order
+[1, null, null]
+[2, deal, b]
+[3, null, null]
+@@q R in_a_filter t::RT
+t::S.all()->filter(s|$s->filter(x|$x.amt > 10)->map(x|'deal') == 'deal')->project(~[k: s|$s.k])
+@@a
+[2]
+[3]
+@@q R differs t::RT
+t::S.all()->filter(s|$s->filter(x|$x.amt > 10)->map(x|'deal') != 'deal')->project(~[k: s|$s.k])
+@@a
+[1]
+@@q R mapped t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.kept.word, w: t|$t.kept.loud])->sort(~k->ascending())
+@@a in order
+[1, null, null]
+[2, deal, B]
+[3, deal, C]
+@@q R mapped_twice t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.twice.word, w: t|$t.twice.loud])->sort(~k->ascending())
+@@a in order
+[1, null, null]
+[2, deal, B]
+[3, null, null]
+@@q R mapped_in_a_filter t::RT
+t::T.all()->filter(t|$t.kept.word == 'deal')->project(~[k: t|$t.k])
+@@a
+[2]
+[3]
+@@q R mapped_differs t::RT
+t::T.all()->filter(t|$t.kept.word != 'deal')->project(~[k: t|$t.k])
+@@a
+[1]

@@ -15597,11 +15597,11 @@ H2	tables	columns: date-time and day	  1 [wrong]: table-in, table-equalAny
 H2	tables	columns: date-time and day	  refused TypeInferenceException [refused]: table-group-key, table-distinct, table-partition, table-rank-tie, table-dense-rank-tie
 *	mapped	(places)	mapped
 *	mapped	mapping join: two Integer columns	expected 1: {|t::R.all()->filter(r | $r.j_i_i2->isNotEmpty())->project([r | $r.id], ['id'])} == 
-*	mapped	mapping filter: two Integer columns	expected 1: {|t::Fii.all()->project([r | $r.id], ['id'])} == 
+*	mapped	mapping filter: two Integer columns	expected 1,5: {|t::Fii.all()->project([r | $r.id], ['id'])} == 
 *	mapped	mapping join: an Integer and a Decimal column	expected 1: {|t::R.all()->filter(r | $r.j_i_d->isNotEmpty())->project([r | $r.id], ['id'])} == 
-*	mapped	mapping filter: an Integer and a Decimal column	expected 1: {|t::Fid.all()->project([r | $r.id], ['id'])} == 
+*	mapped	mapping filter: an Integer and a Decimal column	expected 1,5: {|t::Fid.all()->project([r | $r.id], ['id'])} == 
 *	mapped	mapping join: two String columns	expected 1: {|t::R.all()->filter(r | $r.j_s_s2->isNotEmpty())->project([r | $r.id], ['id'])} == 
-*	mapped	mapping filter: two String columns	expected 1: {|t::Fss.all()->project([r | $r.id], ['id'])} == 
+*	mapped	mapping filter: two String columns	expected 1,5: {|t::Fss.all()->project([r | $r.id], ['id'])} == 
 *	mapped	mapping join: an Integer and a Float column	expected ?: {|t::R.all()->filter(r | $r.j_i_f->isNotEmpty())->project([r | $r.id], ['id'])} == 
 *	mapped	mapping filter: an Integer and a Float column	expected ?: {|t::Fif.all()->project([r | $r.id], ['id'])} == 
 *	mapped	mapping join: a day and a date-time column	expected ?: {|t::R.all()->filter(r | $r.j_day_at->isNotEmpty())->project([r | $r.id], ['id'])} == 

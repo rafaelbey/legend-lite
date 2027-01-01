@@ -208,74 +208,38 @@ public final class SqlTyping {
         return new OutputCol(oc.name(), type, nul, oc.origin());
     }
 
-    /** Union-label reconciliation — called by {@link SqlUnion}'s
-     * canonical constructor (the SqlSelect compact-ctor idiom brought
-     * to the OTHER query node; the D1 tripwire's first catch found the
-     * gap: a union's outputs asserted the pure-contract erasure over
-     * branches whose own labels had already adopted their wire, so the
-     * frame above re-read the stale contract —
-     * testSQLQueryMergingForInnerJoins2's String-declared property
-     * over dTable.pk INTEGER). Column i adopts the branches' UNIFORM
-     * computed type when it differs unsubsumed from the label;
-     * branch tolerance and nullability propagate (a union cell is
-     * nullable when any branch's is). Mixed branch types keep the
-     * contract — loud at the wire, never guessed. ORIGIN (SQL-IR
-     * slice 2, audit #7 — the union blanket-DERIVED gap deleted): a
-     * union's delivered labels are its FIRST branch's labels (SQL's
-     * own rule), so each slot inherits the first branch's origin —
-     * branch outputs now derive from branch projections, so the
-     * inherited fact is construction truth, never a stamp. */
+    /** The columns of a union, which {@link SqlUnion} asks for as it is made. {@code outputs} is what the query says of them;
+     *  each is as its branches have it: a value any branch may lack may be absent, its name is the first branch's own, as SQL
+     *  has it, and its type is one that holds a value of each. */
     static @com.legend.base.Nullable List<OutputCol> reconcileUnionLabels(
             List<? extends SqlQuery> branches,
             @com.legend.base.Nullable List<OutputCol> outputs) {
-        if (outputs == null || branches.isEmpty()) {
+        if (outputs == null || branches.stream().anyMatch(b -> b.outputs() == null || b.outputs().size() != outputs.size())) {
             return outputs;
         }
-        List<OutputCol> os = null;
+        List<OutputCol> os = new java.util.ArrayList<>(outputs.size());
         for (int i = 0; i < outputs.size(); i++) {
-            OutputCol oc = outputs.get(i);
-            SqlType t = null;
-            boolean nul = false;
-            boolean uniform = true;
-            OutputCol.Origin first = null;
-            for (SqlQuery b : branches) {
-                List<OutputCol> bo = b.outputs();
-                if (bo == null || bo.size() != outputs.size()) {
-                    uniform = false;
-                    break;
-                }
-                OutputCol bc = bo.get(i);
-                if (first == null) {
-                    first = bc.origin();
-                }
-                nul |= bc.nullable();
-                if (t == null) {
-                    t = bc.type();
-                } else if (!t.equals(bc.type())) {
-                    uniform = false;
-                    break;
-                }
-            }
-            if (!uniform || t == null || first == null) {
-                continue;
-            }
-            // the slot is the wire: the branches' uniform computed type
-            SqlType type = t;
-            // §E3 M-N3: the union cell's nullability ADOPTS the
-            // branches' OR (a cell is nullable exactly when some
-            // branch's is — the contract echo is no longer a floor)
-            boolean nullable = nul;
-            if (type.equals(oc.type()) && nullable == oc.nullable() && first == oc.origin()) {
-                continue;
-            }
-            if (os == null) {
-                os = new java.util.ArrayList<>(outputs);
-            }
-            os.set(i, new OutputCol(oc.name(), type, nullable, first));
+            int at = i;
+            OutputCol said = outputs.get(i);
+            List<OutputCol> its = branches.stream().map(b -> b.outputs().get(at)).toList();
+            os.add(new OutputCol(said.name(), united(said.type(), its.stream().map(OutputCol::type).distinct().toList()),
+                    its.stream().anyMatch(OutputCol::nullable), its.get(0).origin()));
         }
-        return os == null ? outputs : List.copyOf(os);
+        return os.equals(outputs) ? outputs : List.copyOf(os);
     }
 
+    /** The type of a union's column of which the query says {@code said} and its branches {@code types}: theirs where they
+     *  agree, and of numbers the one that holds a value of each. It is what the query says of any others, and of a column that
+     *  it says to be of doubles, as it does of one of Numbers, where no branch has a double. */
+    private static SqlType united(SqlType said, List<SqlType> types) {
+        if (types.size() == 1) {
+            return types.get(0);
+        }
+        if (!types.stream().allMatch(t -> integerKind(t) || t instanceof SqlType.Decimal || t == SqlType.Scalar.DOUBLE)) {
+            return said;
+        }
+        return said == SqlType.Scalar.DOUBLE ? said : types.stream().reduce(SqlTyping::branchPromote).orElseThrow();
+    }
 
     // THE ADMISSIBILITY RELATION IS DELETED (§4bZ-V B4, 2026-08-26 —
     // "admissible() EMPTY, nothing forgiven"). Every arm it ever held
@@ -385,6 +349,7 @@ public final class SqlTyping {
             case LIST_REDUCE -> true;
             // probed: a missing key/path extracts NULL
             case VARIANT_GET -> true;
+            case ASKED_BEFORE -> true;
             default -> t.nullable() || anyNullable(a);
         };
         return nul == t.nullable() ? base
@@ -398,7 +363,7 @@ public final class SqlTyping {
             case AND, OR, NOT, EQUAL, NOT_EQUAL, LESS, LESS_EQUAL, GREATER,
                     GREATER_EQUAL, IS_NULL, IS_NOT_NULL, IN, STARTS_WITH,
                     ENDS_WITH, MATCHES, REGEXP_FULL_MATCH, LIST_EXISTS,
-                    LIST_FOR_ALL, IS_DISTINCT_FROM, ALL_DISTINCT, NULL_SAFE_EQUAL,
+                    LIST_FOR_ALL, LIST_HOLDS_OTHER, IS_DISTINCT_FROM, ALL_DISTINCT, NULL_SAFE_EQUAL,
                     NULL_SAFE_NOT_EQUAL, LIST_BOOL_AND, LIST_BOOL_OR,
                     XOR, SAME_IN_ORDER, SAME_IN_ANY_ORDER -> T_BOOLEAN;
             case CONCAT, CONCAT_JOIN, CONCAT_WS, UPPER, LOWER, TRIM, LTRIM, RTRIM,
@@ -409,7 +374,7 @@ public final class SqlTyping {
                     MONTHNAME, STRFTIME, TYPEOF, BOOL_TO_TEXT, DECIMAL_TO_TEXT, FLOAT_TO_TEXT, FLOAT_FULL_TEXT, DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT,
                     FORMAT,
                     JSON_TYPE, JSON_PRETTY, CURRENT_USER_FN, REPEAT_STR, BINARY_COLLATE -> T_VARCHAR;
-            case LENGTH, STRPOS, ASCII_CODE, LEVENSHTEIN, LIST_LENGTH,
+            case LENGTH, STRPOS, ASCII_CODE, LEVENSHTEIN, LIST_LENGTH, ASKED_BEFORE,
                     LIST_POSITION, EXTRACT, DATE_DIFF, EPOCH_SECONDS,
                     EPOCH_MS, EPOCH_NS, PARSE_INT, CAST_INT,
                     // HASH types as OUR EMISSION: the DuckDB renderer
@@ -419,11 +384,11 @@ public final class SqlTyping {
                     // says UBIGINT — the CEILING lesson again: rules
                     // describe what WE deliver, not the raw builtin.
                     HASH -> T_BIGINT;
-            case SQRT, CBRT, EXP, LN, LOG10, POW, PI, SIN, COS, TAN, ASIN, RANDOM,
+            case SQRT, CBRT, EXP, LN, LOG10, POW, PI, ERF, SIN, COS, TAN, ASIN, RANDOM,
                     ACOS, ACOS_IN_DOMAIN, ASIN_IN_DOMAIN, ATAN, ATAN2, SINH, COSH, TANH, COT, RADIANS,
                     DEGREES, DIVIDE, JARO_WINKLER, CAST_FLOAT -> T_DOUBLE;
             case TODAY, MAKE_DATE -> T_DATE;
-            case NOW, MAKE_TIMESTAMP, STRPTIME, PARSE_DATE, FROM_EPOCH_SECONDS,
+            case NOW, CLOCK, MAKE_TIMESTAMP, STRPTIME, PARSE_DATE, JSON_DATE_TIME, FROM_EPOCH_SECONDS,
                     FROM_EPOCH_MS, FROM_EPOCH_NS, TIMEZONE, DATE_AT_TIME -> T_TIMESTAMP;
             // PROBED 1.5.0 (2026-08-25 full-burn): the list aggregates
             // follow the SAME reducer promotions as their grouped
@@ -1283,7 +1248,7 @@ public final class SqlTyping {
                 return T_BOOLEAN;
             }
             case STDDEV_SAMP, STDDEV_POP, VAR_SAMP, VAR_POP, STDDEV,
-                    VARIANCE, CORR, COVAR_SAMP, COVAR_POP -> {
+                    VARIANCE, CORR, COVAR_SAMP, COVAR_POP, EMA -> {
                 return T_DOUBLE;
             }
             default -> {

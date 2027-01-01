@@ -33,4 +33,23 @@ class BoundaryLiteExportsTest {
         Json.Obj folded = Json.parseObject(planner.Folded.failure(parse).substring("ERR\n".length()));
         assertEquals(parse.getMessage(), folded.getString("message"));
     }
+
+    @Test
+    void anAnswerIsFoldedAfterItsStatusLines() {
+        assertEquals("OK\n{\"a\":1}", planner.Folded.of(() -> "{\"a\":1}"));
+        assertEquals("OK\n", planner.Folded.of(() -> ""));
+        assertEquals("OK\n200\napplication/json\n{\"a\":1}",
+                planner.Folded.http(() -> new LiteV1Api.Answer(200, "{\"a\":1}")));
+        assertEquals("OK\n400\ntext/plain\n", planner.Folded.http(() -> new LiteV1Api.Answer(400, "", "text/plain")));
+        assertEquals("OK\n200\napplication/vnd.apache.arrow.stream;base64\nAQID", planner.Folded.http(
+                () -> new LiteV1Api.Answer(200, "", "application/vnd.apache.arrow.stream", new byte[] {1, 2, 3},
+                        java.util.Map.of())));
+        IllegalArgumentException no = new IllegalArgumentException("no");
+        assertEquals(refusal(no), planner.Folded.of(() -> {
+            throw no;
+        }));
+        assertEquals(refusal(no), planner.Folded.http(() -> {
+            throw no;
+        }));
+    }
 }

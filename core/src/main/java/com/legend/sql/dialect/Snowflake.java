@@ -15,12 +15,14 @@ import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 
+import static com.legend.sql.dialect.ExplosionMarkers.exploded;
 import static com.legend.sql.dialect.ExplosionMarkers.explodedRead;
 import static com.legend.sql.dialect.ExplosionMarkers.isMarker;
 import static com.legend.sql.dialect.ExplosionMarkers.isUnnest;
 import static com.legend.sql.dialect.ExplosionMarkers.markerColumn;
 import static com.legend.sql.dialect.ExplosionMarkers.nullList;
 import static com.legend.sql.dialect.ExplosionMarkers.nullOverNullList;
+import static com.legend.sql.dialect.ExplosionMarkers.oneList;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -71,6 +73,12 @@ public class Snowflake extends AnsiSqlRenderer {
     @Override
     protected String product() {
         return "Snowflake";
+    }
+
+    /** {@inheritDoc} Nine: its {@code TIMESTAMP_NTZ} is of nine. */
+    @Override
+    protected int castFractionDigits() {
+        return 9;
     }
 
     /** {@inheritDoc} 9: its {@code TIMESTAMP_NTZ} keeps nanoseconds (S181, A7, 2026-11-10). */
@@ -154,6 +162,10 @@ public class Snowflake extends AnsiSqlRenderer {
         super(LEXICON);
     }
 
+    private Snowflake(boolean ofAFunction) {
+        super(LEXICON, ofAFunction);
+    }
+
     // ==================================================================
     // Session and structure
     // ==================================================================
@@ -195,11 +207,135 @@ public class Snowflake extends AnsiSqlRenderer {
         return labels == null ? List.of() : labels;
     }
 
+    /** {@inheritDoc} The formats a date, a time of day and a date-time are read and written by are Snowflake's own
+     *  defaults, which this dialect's statements are written for: an account, a user or a role can have others, by which
+     *  a date written in a statement would be read as another date, and a date's text written otherwise. */
     @Override
     public List<String> sessionSetup() {
-        return List.of("ALTER SESSION SET TIMEZONE = 'UTC', WEEK_START = 1, WEEK_OF_YEAR_POLICY = 1,"
-                + " TIMESTAMP_TYPE_MAPPING = 'TIMESTAMP_NTZ', QUOTED_IDENTIFIERS_IGNORE_CASE = FALSE,"
-                + " MULTI_STATEMENT_COUNT = 0, JSON_INDENT = 0, STRICT_JSON_OUTPUT = TRUE");
+        return List.of("ALTER SESSION SET TIMEZONE='UTC',WEEK_START=1,WEEK_OF_YEAR_POLICY=1,"
+                + "TIMESTAMP_TYPE_MAPPING='TIMESTAMP_NTZ',QUOTED_IDENTIFIERS_IGNORE_CASE=FALSE,MULTI_STATEMENT_COUNT=0,"
+                + "JSON_INDENT=0,STRICT_JSON_OUTPUT=TRUE,DATE_INPUT_FORMAT='AUTO',TIME_INPUT_FORMAT='AUTO',"
+                + "TIMESTAMP_INPUT_FORMAT='AUTO',DATE_OUTPUT_FORMAT='YYYY-MM-DD',TIME_OUTPUT_FORMAT='HH24:MI:SS',"
+                + "TIMESTAMP_NTZ_OUTPUT_FORMAT='YYYY-MM-DD HH24:MI:SS.FF3'");
+    }
+
+    /** {@inheritDoc} Each request of Snowflake's SQL API is a session of its own: a statement that needs the settings of
+     *  {@link #sessionSetup} is sent after them, in one script. One that goes alone ({@link SnowflakeLoneStatements}) asks
+     *  for none of them itself, but a table it reads may be a view that asks what day it is: the time zone goes beside it,
+     *  the one setting that a request can give and that an account leaves otherwise. */
+    @Override
+    public RenderedStatement renderAlone(SqlQuery query) {
+        roots.push(query.outputs());
+        try {
+            return alone(query, written -> SnowflakeLoneStatements.keptBy(written, this).isEmpty(), Map.of("TIMEZONE", "UTC"));
+        } finally {
+            roots.pop();
+        }
+    }
+
+    /** {@inheritDoc} As one call with them ({@link SnowflakeCall}). */
+    @Override
+    public RenderedStatement renderNamed(SqlQuery query) {
+        return named(query, new SnowflakeCall(sessionSetup(), Snowflake::inQuotes));
+    }
+
+    @Override
+    public BatchLanding batchLanding() {
+        return new SnowflakeBatchLanding();
+    }
+
+    @Override
+    public BatchLanding icebergLanding() {
+        return new SnowflakeIcebergLanding();
+    }
+
+    @Override
+    public DeployedViews deployedViews() {
+        return new SnowflakeDeployedViews(new Snowflake());
+    }
+
+    @Override
+    public AccountRights accountRights() {
+        return new SnowflakeAccountRights(new Snowflake());
+    }
+
+    /** {@inheritDoc} A date's and a date-time's text are written by a format in the text. */
+    @Override
+    protected SqlWriter keptTextCast(SqlWriter writer, SqlExpr.Cast c, @com.legend.base.Nullable SqlType from) {
+        if (c.target() == SqlType.Scalar.VARCHAR && from == SqlType.Scalar.DATE) {
+            return writer.append("TO_CHAR(").expr(c.value(), 0).append(", 'YYYY-MM-DD')");
+        }
+        return super.keptTextCast(writer, c, from);
+    }
+
+    @Override
+    protected SqlWriter deployed(SqlWriter writer, SqlSource.Deployed d) {
+        return d.arguments().isEmpty() ? called(writer, d) : called(writer.append("TABLE("), d).append(")");
+    }
+
+    /** {@inheritDoc} A whole number, a text and a Boolean, written or bound, are of their parameter's type as they are, and
+     *  go so: inside a function a cast of one is no constant, which {@code NTH_VALUE} takes alone. */
+    @Override
+    protected SqlWriter argued(SqlWriter writer, SqlSource.Deployed.Argument a) {
+        SqlExpr value = a.value();
+        boolean constant = value instanceof SqlExpr.IntLit || value instanceof SqlExpr.StringLit || value instanceof SqlExpr.BoolLit
+                || value instanceof SqlExpr.PlanParam p && !p.optional() && p.declared() == null;
+        return constant && value.type() instanceof com.legend.sql.TypeFact.Typed its && its.type().equals(a.type())
+                && (a.type() == SqlType.Scalar.BIGINT || a.type() == SqlType.Scalar.VARCHAR || a.type() == SqlType.Scalar.BOOLEAN)
+                ? writer.expr(value, 0) : super.argued(writer, a);
+    }
+
+    /** The body of {@code f}, each time of it with the digits {@code f} says it returns: Snowflake takes a number or a text
+     *  of fewer digits for the type declared, a time never, and an Iceberg table's have six. */
+    static SqlQuery asReturned(com.legend.sql.SqlDdl.CreateFunction f) {
+        List<com.legend.sql.SqlDdl.Returned> returns = f.returns();
+        if (returns.stream().noneMatch(c -> c.type() == SqlType.Scalar.TIMESTAMP)) {
+            return f.body();
+        }
+        List<com.legend.sql.OutputCol> read = f.body().outputs();
+        List<SqlSelect.Projection> projections = new ArrayList<>();
+        for (int i = 0; i < returns.size(); i++) {
+            SqlExpr column = SqlExpr.Column.of("returned", read.get(i));
+            projections.add(new SqlSelect.Projection(returns.get(i).type() == SqlType.Scalar.TIMESTAMP ? new SqlExpr.Cast(column,
+                    SqlType.Scalar.TIMESTAMP, SqlExpr.Reason.DIALECT) : column, read.get(i).name(), read.get(i)));
+        }
+        return new SqlSelect(projections, false, new SqlSource.Subselect(f.body(), "returned", null), null, List.of(), null, null,
+                List.of(), null, null, read);
+    }
+
+    @Override
+    protected String argument(int position, com.legend.sql.SqlDdl.Parameter parameter) {
+        return storedName(parameter.name(), false);
+    }
+
+    /** {@inheritDoc} A view's text is read in the view's own schema. */
+    @Override
+    protected String keptSchema() {
+        return SnowflakeBatchLanding.SCHEMA;
+    }
+
+    /** {@inheritDoc} The standard spelling. */
+    @Override
+    protected SqlWriter insertSelect(com.legend.sql.SqlDml.InsertSelect is) {
+        return standardInsertSelect(is);
+    }
+
+    /** {@inheritDoc} The standard spelling. */
+    @Override
+    protected SqlWriter update(com.legend.sql.SqlDml.Update u) {
+        return standardUpdate(u);
+    }
+
+    /** {@inheritDoc} The standard spelling. */
+    @Override
+    protected SqlWriter deleteWhere(com.legend.sql.SqlDml.DeleteWhere dw) {
+        return standardDeleteWhere(dw);
+    }
+
+    /** {@inheritDoc} One left by a run that was refused is made anew: a transaction taken back leaves it there. */
+    @Override
+    protected String ddlMakesTemporary() {
+        return "Create or replace Temporary Table ";
     }
 
     /** A dynamic pivot is discovered first: the static form is emulated (PivotAsGroupBy). */
@@ -221,30 +357,35 @@ public class Snowflake extends AnsiSqlRenderer {
 
     /**
      * Native lists (the carrier strategies stand aside); the pivot as filtered aggregates (Snowflake's PIVOT takes one
-     * aggregate and names its columns {@code 'a'}, quotes included); the checked-defect envelopes as list lambdas
-     * (a to-many hoist nests lambdas and walls here); the substring start clamp (a negative start counts from the
+     * aggregate and names its columns {@code 'a'}, quotes included); what a checked object holds, read from joins
+     * (LateralRowsAsJoins), its envelopes as list lambdas; the substring start clamp (a negative start counts from the
      * end here); a select-list UNNEST as a lateral FLATTEN; a constant GROUP BY or ORDER BY key as a typed
      * expression (Snowflake reads an integer one as a position); and the root's DECIMAL(p,s) and HUGEINT columns
      * cast to their declared types. QUALIFY and star exclusion are native. A select over one subselect merged into it
      * where the answer is kept (SelectMerge), and a chain of windowed levels laid out again, each value once
      * (SelectLayers), after the explosions as SQLite has them (the user, 2026-11-06: "Enable and run in the warm
-     * session that can connect to snowflake" -- rendered here, its answers checked on the account). Last, a window
+     * session that can connect to snowflake" -- rendered here, its answers checked on the account). Then a window
      * of a ROWS frame past Snowflake's 1000 rows as a RANGE frame over its rows' numbers (LongRowsFramesAsRanges).
+     * Then the values a row looks up by key, from joins (LookupsAsJoins), and a Float one subquery gives the statement, as
+     * its full text (SubqueryFloatsAsText).
+     * Last, over the levels as they are written, the two kinds it is to compute once (LevelsComputedOnce).
      */
     @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
         // the fold (D8's shape, 2026-12-05): a star's exclusion expanded into its columns, each spelled as the store
         // declared it (as Postgres's, whose fold it mirrors), and a table read that names a CTE of its own statement read
         // as that CTE, whose name keeps its case
-        return List.of(new CteReadsAsCtes(), new CarrierStrategies(CAPS), new StarExceptToColumns(), new PivotAsGroupBy(),
-                new CheckedDefectsToLists(),
+        return List.of(new CteReadsAsCtes(), new CarrierStrategies(CAPS), new PivotAsGroupBy(), new StarExceptToColumns(),
+                new LateralRowsAsJoins(), new CheckedDefectsToLists(),
                 new SubstringClamp(), new ExplosionMarkers.LateralUnnestAsMarker(),
                 new ExplosionMarkers.SelectListUnnestAsLateral(), new ExplosionMarkers.StarOverExplosionUnwrapped(),
                 // a bare name labelled in upper case, as the fold spells a store's bare name (H2's, which folds the same way)
                 new SelectMerge(n -> n.toUpperCase(java.util.Locale.ROOT), SelectMerge.IN_PLACE),
                 new SelectLayers(n -> n.toUpperCase(java.util.Locale.ROOT)),
                 new LongRowsFramesAsRanges("Snowflake", 1000, OVER_NUMBERS),
-                new ConstantKeysAsExpressions(), new RootNumericTypes());
+                new ConstantKeysAsExpressions(), new RootNumericTypes(),
+                new LookupsAsJoins(), new SubqueryFloatsAsText(),
+                new LevelsComputedOnce(n -> quotedIdentifier(n, '"') ? n : n.toUpperCase(java.util.Locale.ROOT)));
     }
 
     /** The aggregates a window over a RANGE frame of the rows' numbers is written with (LongRowsFramesAsRanges):
@@ -401,13 +542,79 @@ public class Snowflake extends AnsiSqlRenderer {
     }
 
     private static String quoted(String value) {
-        return "'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
+        return "'" + inQuotes(value) + "'";
+    }
+
+    private static String inQuotes(String value) {
+        return value.replace("\\", "\\\\").replace("'", "''");
     }
 
     // A timestamp literal is the base's TIMESTAMP '...', TIMESTAMP_NTZ under the session's mapping (TIMESTAMP_NTZ '...' is
     // a syntax error, measured), every digit written: Snowflake keeps nanoseconds, as upstream's '…'::timestamp does (the
     // orchestrator's note, 2026-11-09, upstream fidelity: until then the finer digits were cut to a microsecond, and a
     // literal and its parameter answered apart).
+
+    /** {@inheritDoc} In a text any session reads, the type by its own name and the text with its format: a session may map
+     *  TIMESTAMP to another type, and reads a date-time's text by a format of its own. */
+    @Override
+    protected String timestampLit(String iso) {
+        if (!anySession() || !plainDateTime(iso)) {
+            return super.timestampLit(iso);
+        }
+        return "TO_TIMESTAMP_NTZ(" + stringLit(iso.substring(0, 10) + " " + nineDigits(iso.substring(11))) + ", "
+                + "'YYYY-MM-DD HH24:MI:SS" + (iso.length() > 19 ? ".FF9" : "") + "')";
+    }
+
+    /** {@inheritDoc} In a text any session reads, with its format: a session reads a date's text by its own. */
+    @Override
+    protected String dateLit(String iso) {
+        if (!anySession() || !plainDate(iso)) {
+            return super.dateLit(iso);
+        }
+        return "TO_DATE(" + stringLit(iso) + ", 'YYYY-MM-DD')";
+    }
+
+    /** {@inheritDoc} In a text any session reads, with its format: a session reads a time's text by its own. */
+    @Override
+    protected String timeLit(String iso) {
+        if (!anySession() || !plain(iso, "dd:dd:dd")) {
+            return super.timeLit(iso);
+        }
+        return "TO_TIME(" + stringLit(nineDigits(iso)) + ", 'HH24:MI:SS" + (iso.length() > 8 ? ".FF9" : "") + "')";
+    }
+
+    /** Whether a date-time's text is one this dialect writes with its format. */
+    static boolean plainDateTime(String iso) {
+        return plain(iso, "dddd-dd-dd?dd:dd:dd") && (iso.charAt(10) == 'T' || iso.charAt(10) == ' ');
+    }
+
+    /** Whether a date's text is one this dialect writes with its format. */
+    static boolean plainDate(String iso) {
+        return plain(iso, "dddd-dd-dd") && iso.length() == 10;
+    }
+
+    /** Whether {@code text} begins as {@code shape} says, a {@code d} a digit and a {@code ?} any character, and holds
+     *  after it nothing, or a point and one to nine digits. */
+    private static boolean plain(String text, String shape) {
+        if (text.length() < shape.length()) {
+            return false;
+        }
+        for (int i = 0; i < shape.length(); i++) {
+            char c = shape.charAt(i);
+            if (c == 'd' ? !Character.isDigit(text.charAt(i)) : c != '?' && c != text.charAt(i)) {
+                return false;
+            }
+        }
+        String fraction = text.substring(shape.length());
+        return fraction.isEmpty() || (fraction.length() >= 2 && fraction.length() <= 10 && fraction.charAt(0) == '.'
+                && fraction.chars().skip(1).allMatch(Character::isDigit));
+    }
+
+    /** {@code time} with the digits of its fraction, where it has one, made nine by zeros, which are no digit of it. */
+    private static String nineDigits(String time) {
+        int point = time.indexOf('.');
+        return point < 0 ? time : time + "0".repeat(9 - (time.length() - point - 1));
+    }
 
     /** A Float literal's plain spelling; NaN and the infinities as FLOAT text (a bare {@code NaN} is no literal). */
     @Override
@@ -553,7 +760,7 @@ public class Snowflake extends AnsiSqlRenderer {
             case SqlExpr.Column c -> column(writer, c);
             case SqlExpr.OrderedListAgg ola -> writer.append("ARRAY_AGG(").piece(keepNull(ola.value()))
                     .append(") WITHIN GROUP (ORDER BY ").expr(ola.orderBy(), 0).append(")");
-            case SqlExpr.Membership m when m.collection() instanceof SqlExpr.PlanParam p -> throw new DialectCapability(
+            case SqlExpr.Membership m when m.collection() instanceof SqlExpr.PlanParam p && !takesLists() -> throw new DialectCapability(
                     "list parameter '" + p.name() + "' reached Snowflake, which binds no array (= ANY(?))");
             // a decimal literal is the DECIMAL of its digits (SqlTyping.decimalLitType): Snowflake drops a trailing
             // zero's scale (1.0 is a NUMBER(2,0), its text '1', measured), so such a literal spells its type
@@ -622,12 +829,29 @@ public class Snowflake extends AnsiSqlRenderer {
                 .append(")) AS " + f + ") AS ").append(aliasIdent(le.alias()));
     }
 
-    /** {@code c}, an exploded column of the FLATTEN {@code table}: its list's element at the FLATTEN's position. */
+    /** {@code c}, an exploded column of the FLATTEN {@code table}: its one list's element ({@link #flattened}), else
+     *  its list's at the FLATTEN's position. */
     private SqlWriter explodedColumn(SqlWriter writer, String table, SqlExpr.Column c, Map<String, SqlExpr> cols) {
         SqlExpr list = java.util.Objects.requireNonNull(cols.get(c.name()), "exploded column");
         SqlType t = typeOf(c) != null ? typeOf(c) : listElement(list);
+        if (oneList(cols) != null) {
+            String value = aliasIdent(table) + ".VALUE";
+            return writer.piece(typed(w -> w.append(holdsNoNull(list) ? value : "GET(" + value + ", 0)"), t));
+        }
         return writer.piece(typed(w -> w.append("GET(").expr(list, 0).append(", ").append(aliasIdent(table))
                 .append(".\"INDEX\")"), t));
+    }
+
+    /** Whether none of a list's elements is NULL, by how it is made: a range, a compacted list, or one of them under a
+     *  check that raises. */
+    private static boolean holdsNoNull(SqlExpr list) {
+        return switch (list) {
+            case SqlExpr.CompactList c -> true;
+            case SqlExpr.Call c -> c.fn() == SqlFn.RANGE_FN;
+            case SqlExpr.Case c -> c.reason() == SqlExpr.Reason.RAISE && c.otherwise() != null
+                    && holdsNoNull(c.otherwise());
+            default -> false;
+        };
     }
 
     /** A VARIANT read as type {@code t}: a scalar cast to it, a list to ARRAY, a struct or map to OBJECT; a variant
@@ -1195,6 +1419,13 @@ public class Snowflake extends AnsiSqlRenderer {
                 .expr(m.needle(), 0).append("), ").expr(m.collection(), 0).append(") END)");
     }
 
+    /** {@inheritDoc} A row of no value would match a list that holds none ({@code ARRAY_CONTAINS} of two NULLs is TRUE). */
+    @Override
+    protected SqlWriter inGiven(SqlWriter writer, SqlExpr needle, String list) {
+        return writer.append("(CASE WHEN ").expr(needle, 5).append(" IS NULL THEN NULL ELSE ARRAY_CONTAINS(TO_VARIANT(")
+                .expr(needle, 0).append("), " + list + ") END)");
+    }
+
     /** A named aggregate over a list's non-NULL elements, in list order. */
     @Override
     protected SqlWriter reduceCollection(SqlWriter writer, SqlExpr.ReduceCollection rc) {
@@ -1234,7 +1465,7 @@ public class Snowflake extends AnsiSqlRenderer {
             }
             case STDDEV_SAMP, STDDEV_POP, VAR_SAMP, VAR_POP, VARIANCE, STDDEV -> writer.piece(moments(xs, rc.reducer()));
             case ANY_VALUE, LIST, QUANTILE_DISC, CORR,
-                 COVAR_SAMP, COVAR_POP, ARG_MAX, ARG_MIN, ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK,
+                 COVAR_SAMP, COVAR_POP, ARG_MAX, ARG_MIN, EMA, ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK,
                  CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE, NTH_VALUE -> throw new DialectCapability(
                     "a list reduction '" + rc.reducer() + "' reached Snowflake, which reduces a list only with"
                     + " REDUCE and the ARRAY_* functions");
@@ -1503,7 +1734,7 @@ public class Snowflake extends AnsiSqlRenderer {
             // the binary collation (the B2d.3 audit's M4, 2026-11-12): not measured on Snowflake, so refused by name
             case BINARY_COLLATE -> throw new com.legend.sql.DialectCapability("a binary collation (texts ordered by their"
                     + " code points) reached Snowflake, whose binary collation is not measured");
-            case TODAY -> writer.append("current_date");
+            case TODAY -> writer.append(anySession() ? "CAST(SYSDATE() AS DATE)" : "current_date");
             case DATE_TRUNC_DAY -> castAs(writer, c.args().get(0), "DATE");
             case DECIMAL_TO_TEXT -> writer.expr(varcharCast(c.args().get(0)), parentPrec);
             case BOOL_TO_TEXT -> castAs(writer, c.args().get(0), "VARCHAR");
@@ -1514,7 +1745,7 @@ public class Snowflake extends AnsiSqlRenderer {
             case FLOAT_TO_TEXT -> floatToText(writer, a.get(0));
             // a Float's full-precision text: Snowflake's own casts, never laid out (floatFullText)
             case FLOAT_FULL_TEXT -> floatFullText(writer, a.get(0));
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
+            case ERF, DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT ->
                     throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case ROUND -> roundHalfEven(writer, c.args());
@@ -1525,6 +1756,7 @@ public class Snowflake extends AnsiSqlRenderer {
             case LIST_EXISTS -> listExists(writer, c.args());
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_ELEMENTS -> variantElements(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1644,10 +1876,13 @@ public class Snowflake extends AnsiSqlRenderer {
             case RANDOM -> writer.append("(UNIFORM(0, 9007199254740991, RANDOM()) / 9007199254740992::FLOAT)");
             case FORMAT -> writer.piece(format(a));
             case JARO_WINKLER -> writer.piece(jaroWinkler(a.get(0), a.get(1)));
-            case CURRENT_USER_FN -> writer.append("CURRENT_USER()");
+            // as legend-engine asks for it: the organization's name for one who signed in through it, else the account's
+            case ASKED_BEFORE -> throw askedNothingBefore();
+            case CURRENT_USER_FN -> writer.append("COALESCE(SYS_CONTEXT('SNOWFLAKE$ORGANIZATION_SESSION','PRINCIPAL_NAME'),"
+                    + " SYS_CONTEXT('SNOWFLAKE$SESSION','PRINCIPAL_NAME'))");
 
             // ---- temporal
-            case NOW -> writer.append("CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)");
+            case NOW, CLOCK -> writer.append(anySession() ? "SYSDATE()" : "CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)");
             case EXTRACT -> writer.piece(extract(a));
             case DATE_TRUNC -> writer.piece(dateTrunc(a));
             // seconds as a DOUBLE: whole seconds, then the fraction's microseconds
@@ -1721,10 +1956,27 @@ public class Snowflake extends AnsiSqlRenderer {
         };
     }
 
+    /** {@inheritDoc} A function's argument is a list, where no statement is handed one. */
+    @Override
+    public SqlDialect ofAFunction() {
+        return new Snowflake(true);
+    }
+
+    @Override
+    protected SqlWriter counted(SqlWriter writer, SqlWriter.Piece list) {
+        return writer.append("ARRAY_SIZE(").piece(list).append(")");
+    }
+
+    /** {@inheritDoc} ARRAY_EXCEPT takes one of a value away for each it is given, so a value is looked at once. */
+    @Override
+    protected SqlWriter holdsOther(SqlWriter writer, SqlWriter.Piece list, List<SqlExpr> texts) {
+        return writer.append("ARRAY_SIZE(ARRAY_EXCEPT(ARRAY_DISTINCT(").piece(list).append("), [").list(texts).append("])) > 0");
+    }
+
     /** The {@code IN} arm of {@link #call}. */
     private SqlWriter inArm(SqlWriter writer, SqlExpr.Call c, int parentPrec) {
         List<SqlExpr> a = c.args();
-        if (a.size() == 2 && a.get(1) instanceof SqlExpr.PlanParam p) {
+        if (a.size() == 2 && a.get(1) instanceof SqlExpr.PlanParam p && !takesLists()) {
             throw new DialectCapability("list parameter '" + p.name() + "' reached Snowflake, which binds"
                     + " no array (= ANY(?))");
         }
@@ -1768,8 +2020,9 @@ public class Snowflake extends AnsiSqlRenderer {
         if (a.size() != 6) {
             throw wall(c.fn(), "make_timestamp of " + a.size() + " arguments");
         }
-        return writer.append("DATEADD(MICROSECOND, ROUND(").expr(a.get(5), 6)
-                .append(" * 1000000), TIMESTAMP_FROM_PARTS(").list(a.subList(0, 5)).append(", 0))");
+        // in a text any session reads, the type by its own name: a session may map TIMESTAMP to another
+        return writer.append("DATEADD(MICROSECOND, ROUND(").expr(a.get(5), 6).append(" * 1000000), "
+                + (anySession() ? "TIMESTAMP_NTZ_FROM_PARTS(" : "TIMESTAMP_FROM_PARTS(")).list(a.subList(0, 5)).append(", 0))");
     }
 
     /** The {@code STRFTIME} arm of {@link #call}. */
@@ -2166,7 +2419,11 @@ public class Snowflake extends AnsiSqlRenderer {
             int width = m.group(3).isEmpty() ? 0 : Integer.parseInt(m.group(3));
             char conversion = m.group(5).charAt(0);
             SqlWriter.Piece value = switch (conversion) {
-                case 's' -> isText(x) ? w -> w.expr(x, 0) : w -> w.append("TO_VARCHAR(").expr(x, 0).append(")");
+                // a date's text follows the session, but where the cast says its format
+                case 's' -> isText(x) ? w -> w.expr(x, 0) : anySession() && x.type() instanceof com.legend.sql.TypeFact.Typed t
+                        && (t.type() == SqlType.Scalar.DATE || t.type() == SqlType.Scalar.TIMESTAMP)
+                        ? w -> w.expr(new SqlExpr.Cast(x, SqlType.Scalar.VARCHAR, SqlExpr.Reason.DIALECT), 0)
+                        : w -> w.append("TO_VARCHAR(").expr(x, 0).append(")");
                 case 'd' -> w -> w.append("TO_VARCHAR(").expr(x, 0).append(")");
                 case 'f' -> {
                     int precision = m.group(4) == null ? 6 : Integer.parseInt(m.group(4));
@@ -2312,8 +2569,13 @@ public class Snowflake extends AnsiSqlRenderer {
      * plus one), '' when none; null for any other extraction.
      */
     private SqlWriter.@com.legend.base.Nullable Piece textBeforeMatch(List<SqlExpr> a) {
-        if (a.size() != 3 || !(a.get(2) instanceof SqlExpr.IntLit g) || g.value() != 1
-                || !(a.get(1) instanceof SqlExpr.StringLit lit)) {
+        if (a.size() != 3 || !(a.get(2) instanceof SqlExpr.IntLit g) || g.value() != 1) {
+            return null;
+        }
+        if (a.get(1) instanceof SqlExpr.Call c && c.fn() == SqlFn.CONCAT) {
+            return textBeforeComputed(a.get(0), flattenConcat(c.args()));
+        }
+        if (!(a.get(1) instanceof SqlExpr.StringLit lit)) {
             return null;
         }
         String s = lit.value();
@@ -2338,7 +2600,34 @@ public class Snowflake extends AnsiSqlRenderer {
         String original = whole ? f.substring(3, f.length() - 1) : b + f;
         int group = whole ? 0 : capturingGroups(b) + 1;
         Pattern p = pattern(new SqlExpr.StringLit((flags.isEmpty() ? "" : "(?" + flags + ")") + original), group);
-        SqlExpr x = a.get(0);
+        return textBefore(a.get(0), p, group);
+    }
+
+    /** {@link #textBeforeMatch} of a pattern that is not written out: what stands between the lazy prefix and its end. */
+    private SqlWriter.@com.legend.base.Nullable Piece textBeforeComputed(SqlExpr x, List<SqlExpr> parts) {
+        StringBuilder flags = new StringBuilder();
+        int at = 0;
+        String head = "";
+        while (head.isEmpty() && at < parts.size() && parts.get(at) instanceof SqlExpr.StringLit lit) {
+            head = lit.value();
+            java.util.regex.Matcher m;
+            while ((m = RE2_FLAGS.matcher(head)).lookingAt()) {
+                flags.append(m.group(1));
+                head = head.substring(m.end());
+            }
+            at++;
+        }
+        if (!head.equals("^((?:.*?))(?:") || at > parts.size() - 2 || !(parts.getLast() instanceof SqlExpr.StringLit end)
+                || !end.value().equals(")")) {
+            return null;
+        }
+        List<SqlExpr> its = parts.subList(at, parts.size() - 1);
+        SqlExpr body = its.size() == 1 ? its.getFirst() : SqlExpr.Call.of(SqlFn.CONCAT, its.toArray(SqlExpr[]::new));
+        return textBefore(x, pattern(flags.isEmpty() ? body : SqlExpr.Call.of(SqlFn.CONCAT, new SqlExpr.StringLit("(?" + flags + ")"),
+                body), 0), 0);
+    }
+
+    private SqlWriter.Piece textBefore(SqlExpr x, Pattern p, int group) {
         return w -> w.append("COALESCE(LEFT(").expr(x, 0).append(", NULLIF(REGEXP_INSTR(").expr(x, 0).append(", ")
                 .piece(p.text()).append(", 1, 1, 0, ").append(stringLit(p.params()))
                 .append(group > 0 ? ", " + group : "").append("), 0) - 1), '')");
@@ -2471,6 +2760,11 @@ public class Snowflake extends AnsiSqlRenderer {
         DatePart part = part(a.get(0));
         SqlExpr x = a.get(1);
         String unit = unit(part).toLowerCase(java.util.Locale.ROOT);
+        if (part == DatePart.WEEK && anySession()) {
+            // the Monday, whichever day the session begins a week on
+            return w -> w.append("CAST(DATEADD(DAY, 1 - DAYOFWEEKISO(").expr(x, 0).append("), ").expr(x, 0)
+                    .append(") AS DATE)");
+        }
         return switch (part) {
             case YEAR, QUARTER, MONTH, WEEK -> w -> w.append("CAST(DATE_TRUNC('" + unit + "', ").expr(x, 0)
                     .append(") AS DATE)");
@@ -2630,7 +2924,7 @@ public class Snowflake extends AnsiSqlRenderer {
     }
 
     /** Pure round is half-EVEN: ROUND(x, s, 'HALF_TO_EVEN') over a NUMBER (measured), refused over a FLOAT. A FLOAT's
-     *  scaled value v rounds as DuckDB's round_even does -- to the even neighbour when exactly halfway, else to the
+     *  scaled value v rounds as H2's and Postgres's do -- to the even neighbour when exactly halfway, else to the
      *  nearest -- in binary: Snowflake's ROUND(FLOAT) rounds the decimal text (2.675 at scale 2 is 2.68, where the
      *  double 267.49999999999997 is nearest 267, measured), so the nearest is {@code SIGN(v) * FLOOR(ABS(v) + 0.5)}. */
     @Override
@@ -2667,8 +2961,7 @@ public class Snowflake extends AnsiSqlRenderer {
     // ==================================================================
 
     /** A Float aggregate over a NUMBER answers a fixed scale here (AVG and VAR_POP six digits, MEDIAN three,
-     *  measured): its integer or Float argument is a DOUBLE first, as DuckDB computes; a decimal's exact result is
-     *  cast (Postgres's finding: 3.14 stays 3.14). */
+     *  measured): its argument is a DOUBLE first, as DuckDB computes. */
     private static final Set<SqlAgg.Fn> MOMENTS = Set.of(SqlAgg.Fn.STDDEV_SAMP, SqlAgg.Fn.STDDEV_POP,
             SqlAgg.Fn.STDDEV, SqlAgg.Fn.VAR_SAMP, SqlAgg.Fn.VAR_POP, SqlAgg.Fn.VARIANCE, SqlAgg.Fn.CORR,
             SqlAgg.Fn.COVAR_SAMP, SqlAgg.Fn.COVAR_POP);
@@ -2689,7 +2982,7 @@ public class Snowflake extends AnsiSqlRenderer {
             case MIN -> aggregate(unordered(writer, r), "MIN", r);
             case MAX -> aggregate(unordered(writer, r), "MAX", r);
             case ANY_VALUE -> aggregate(unordered(writer, r), "ANY_VALUE", r);
-            case AVG -> avg(unordered(writer, r), r);
+            case AVG -> avg(unordered(writer, r), r, null);
             case STDDEV_SAMP -> aggregate(unordered(writer, r), "STDDEV_SAMP", doubleArgs(r));
             case STDDEV_POP -> aggregate(unordered(writer, r), "STDDEV_POP", doubleArgs(r));
             case VAR_SAMP -> aggregate(unordered(writer, r), "VAR_SAMP", doubleArgs(r));
@@ -2702,8 +2995,8 @@ public class Snowflake extends AnsiSqlRenderer {
             case BOOL_AND -> unordered(writer, r).append("BOOLAND_AGG(").list(r.args()).append(")");
             case BOOL_OR -> unordered(writer, r).append("BOOLOR_AGG(").list(r.args()).append(")");
             // LISTAGG answers '' over no row (measured); DuckDB's string_agg NULL
-            case STRING_AGG -> writer.append("(CASE WHEN COUNT(").expr(r.args().get(0), 0)
-                    .append(") = 0 THEN NULL ELSE ").piece(listagg(r)).append(" END)");
+            case STRING_AGG -> joined(writer, r, false, (w, its) -> w.append("(CASE WHEN COUNT(").expr(its.args().get(0), 0)
+                    .append(") = 0 THEN NULL ELSE ").piece(listagg(its)).append(" END)"));
             // DuckDB's median interpolates numbers in DOUBLE (an integer's median is a DOUBLE)
             case MEDIAN -> unordered(writer, r).append("MEDIAN(").piece(numericArg(r.args().get(0))).append(")");
             case MODE -> unordered(writer, r).append("MODE(").expr(r.args().get(0), 0).append(")");
@@ -2715,6 +3008,8 @@ public class Snowflake extends AnsiSqlRenderer {
             case ARG_MAX -> byExtreme(unordered(writer, r), "MAX_BY", r);
             case ARG_MIN -> byExtreme(unordered(writer, r), "MIN_BY", r);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            // lite's ema, an ordered window's: no spelling here yet
+            case EMA -> throw unspelled(r);
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
@@ -2729,11 +3024,30 @@ public class Snowflake extends AnsiSqlRenderer {
         return writer;
     }
 
-    /** The {@code AVG} arm of {@link #reducer}: a DOUBLE, a Decimal's average cast to one. */
-    private SqlWriter avg(SqlWriter writer, SqlAgg.Reducer r) {
-        return r.args().size() == 1 && typeOf(r.args().get(0)) instanceof SqlType.Decimal
-                ? aggregate(writer.append("CAST("), "AVG", r).append(" AS DOUBLE)")
-                : aggregate(writer, "AVG", doubleArgs(r));
+    /** An average, over {@code win} where there is one: the double nearest to it. Snowflake cuts its average of a NUMBER to
+     *  a fixed scale (2.333333 of 1, 2 and 4, measured), and doubles round their sum as it grows (0 of 2^60, 1 and -2^60,
+     *  measured): anything but a DOUBLE is averaged in 38 digits. */
+    private SqlWriter avg(SqlWriter writer, SqlAgg.Reducer r, @com.legend.base.Nullable Window win) {
+        SqlExpr value = averaged(r.args().get(0));
+        boolean asItIs = isDouble(value);
+        writer.append(asItIs ? "AVG(" : "CAST(AVG(").append(r.distinct() ? "DISTINCT " : "");
+        if (asItIs) {
+            writer.expr(value, 0);
+        } else {
+            writer.append("CAST(").expr(value, 0).append(" AS DECFLOAT)");
+        }
+        writer.append(")");
+        if (win != null) {
+            over(writer, win);
+        }
+        return asItIs ? writer : writer.append(" AS DOUBLE)");
+    }
+
+    /** What an average is of. The lowering multiplies it by 1.0, for the databases whose average of whole numbers is a
+     *  whole number: here that makes a NUMBER of it, which {@link #avg} is to avoid. */
+    private static SqlExpr averaged(SqlExpr e) {
+        return e instanceof SqlExpr.Call c && c.fn() == SqlFn.TIMES && c.args().size() == 2
+                && c.args().get(0) instanceof SqlExpr.FloatLit f && f.value() == 1.0 ? c.args().get(1) : e;
     }
 
     /** {@code name(level) WITHIN GROUP (ORDER BY value[ DESC])}, the value a number when {@code numeric}. Its level
@@ -2876,9 +3190,16 @@ public class Snowflake extends AnsiSqlRenderer {
      * the first value is the partition's first; the last is the current row's (ROWS), or the last of its peers
      * (RANGE: the partition narrowed to the peers); the nth is the partition's nth once the frame holds n rows.
      */
-    private SqlWriter valueFn(SqlWriter writer, SqlAgg.ValueFn v, Window win) {
+    private SqlWriter valueFn(SqlWriter writer, SqlAgg.ValueFn given, Window win) {
+        // which row NTH_VALUE takes is a constant here, and it refuses none in its own words
+        SqlAgg.ValueFn v = given.fn() == SqlAgg.Fn.NTH_VALUE && given.args().get(1) instanceof SqlExpr.PlanParam n
+                ? new SqlAgg.ValueFn(given.fn(), List.of(given.args().get(0), bare(n))) : given;
         boolean value = v.fn() == SqlAgg.Fn.FIRST_VALUE || v.fn() == SqlAgg.Fn.LAST_VALUE
                 || v.fn() == SqlAgg.Fn.NTH_VALUE;
+        if (!value && v.args().size() > 1 && v.args().get(1) instanceof SqlExpr.PlanParam p) {
+            throw new DialectCapability("the parameter " + p.name() + " as " + v.fn() + "'s offset reached Snowflake, which takes a"
+                    + " constant there");
+        }
         if (!value || !cumulative(win)) {
             writer.append(aggregateName(v.fn())).append("(").list(v.args()).append(")");
             return over(writer, win);
@@ -2904,12 +3225,30 @@ public class Snowflake extends AnsiSqlRenderer {
         over(writer, win.frame() != null ? win : win.withFrame(new SqlExpr.WindowCall.Frame(
                 SqlExpr.WindowCall.Frame.Kind.RANGE, new SqlExpr.WindowCall.Frame.Bound.UnboundedPreceding(),
                 new SqlExpr.WindowCall.Frame.Bound.CurrentRow())));
-        writer.append(" >= ").expr(v.args().get(1), 0).append(" THEN NTH_VALUE(").list(v.args()).append(")");
+        writer.append(" >= ").expr(given.args().get(1), 0).append(" THEN NTH_VALUE(").list(v.args()).append(")");
         return over(writer, whole).append(" END)");
     }
 
     private static final Set<SqlAgg.Fn> UNORDERED_ONLY = Set.of(SqlAgg.Fn.MEDIAN, SqlAgg.Fn.MODE,
             SqlAgg.Fn.QUANTILE_CONT, SqlAgg.Fn.QUANTILE_DISC);
+
+    /** Texts joined over a window. */
+    private SqlWriter joinedOver(SqlWriter writer, SqlAgg.Reducer r, Window win) {
+        boolean ordered = !win.orderBy().isEmpty();
+        writer.append("(CASE WHEN COUNT(").expr(r.args().get(0), 0).append(")");
+        over(writer, win);
+        writer.append(" = 0 THEN NULL ELSE ");
+        if (ordered) {
+            // the frame's values in the window's order (ARRAY_AGG drops a NULL, as string_agg)
+            writer.append("ARRAY_TO_STRING(ARRAY_AGG(").expr(r.args().get(0), 0).append(")");
+            over(writer, win);
+            writer.append(", ").expr(r.args().get(1), 0).append(")");
+        } else {
+            writer.piece(listagg(r));
+            over(writer, win);
+        }
+        return writer.append(" END)");
+    }
 
     private SqlWriter windowedReducer(SqlWriter writer, SqlAgg.Reducer r, Window win) {
         boolean ordered = !win.orderBy().isEmpty();
@@ -2941,19 +3280,7 @@ public class Snowflake extends AnsiSqlRenderer {
             }
         }
         if (r.fn() == SqlAgg.Fn.STRING_AGG) {
-            writer.append("(CASE WHEN COUNT(").expr(r.args().get(0), 0).append(")");
-            over(writer, win);
-            writer.append(" = 0 THEN NULL ELSE ");
-            if (ordered) {
-                // the frame's values in the window's order (ARRAY_AGG drops a NULL, as string_agg)
-                writer.append("ARRAY_TO_STRING(ARRAY_AGG(").expr(r.args().get(0), 0).append(")");
-                over(writer, win);
-                writer.append(", ").expr(r.args().get(1), 0).append(")");
-            } else {
-                writer.piece(listagg(r));
-                over(writer, win);
-            }
-            return writer.append(" END)");
+            return joined(writer, r, false, (w, its) -> joinedOver(w, its, win));
         }
         if (r.fn() == SqlAgg.Fn.LIST && ordered) {
             if (r.args().size() != 1) {
@@ -2962,11 +3289,8 @@ public class Snowflake extends AnsiSqlRenderer {
             writer.append("ARRAY_AGG(").piece(keepNull(r.args().get(0))).append(")");
             return over(writer, win);
         }
-        if (r.fn() == SqlAgg.Fn.AVG && r.args().size() == 1 && typeOf(r.args().get(0)) instanceof SqlType.Decimal) {
-            writer.append("CAST(");
-            aggregate(writer, "AVG", r);
-            over(writer, win);
-            return writer.append(" AS DOUBLE)");
+        if (r.fn() == SqlAgg.Fn.AVG) {
+            return avg(unordered(writer, r), r, win);
         }
         reducer(writer, r);
         return over(writer, win);
@@ -3143,8 +3467,7 @@ public class Snowflake extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("ARRAY_AGG(").piece(keepNull(j.value())).append(")");
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" WITHIN GROUP (ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.expr(k.expr(), 0)
-                    .append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST")).append(")");
+            writer.append(" WITHIN GROUP (ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey).append(")");
         }
         return writer;
     }
@@ -3154,7 +3477,7 @@ public class Snowflake extends AnsiSqlRenderer {
     // ==================================================================
 
     /** The base select, but for OFFSET without LIMIT (a syntax error here: {@code LIMIT NULL OFFSET n}, measured), a
-     *  select-list explosion the passes left as a marker (written over a FLATTEN of its positions), and the lateral
+     *  select-list explosion the passes left as a marker (written over its FLATTEN), and the lateral
      *  FLATTENs of its FROM put in scope for its column reads. */
     @Override
     protected SqlWriter select(SqlWriter writer, SqlSelect s, int depth) {
@@ -3282,17 +3605,13 @@ public class Snowflake extends AnsiSqlRenderer {
             lateralsOf(j.left(), into);
             lateralsOf(j.right(), into);
         } else if (src instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect m && isMarker(m)) {
-            Map<String, SqlExpr> cols = new LinkedHashMap<>();
-            for (SqlSelect.Projection p : m.projections()) {
-                cols.put(markerColumn(p), ((SqlExpr.Call) p.expr()).args().get(0));
-            }
-            into.put(sub.alias(), cols);
+            into.put(sub.alias(), exploded(m));
         }
     }
 
-    /** A marker's FLATTEN: over the positions of its longest list (DuckDB's parallel UNNEST pads the shorter with
-     *  NULL); a lateral one CROSS JOINs (FLATTEN takes no ON, measured), a LEFT one keeps an empty list's row
-     *  ({@code OUTER => TRUE}). */
+    /** A marker's FLATTEN: over its one list, or the positions of its longest (DuckDB's parallel UNNEST pads the
+     *  shorter with NULL); a lateral one CROSS JOINs (FLATTEN takes no ON, measured), a LEFT one keeps an empty list's
+     *  row ({@code OUTER => TRUE}). */
     @Override
     protected SqlWriter source(SqlWriter writer, SqlSource src, int depth) {
         if (src instanceof SqlSource.Join j && j.right() instanceof SqlSource.Subselect sub
@@ -3302,7 +3621,7 @@ public class Snowflake extends AnsiSqlRenderer {
                 throw new DialectCapability("a lateral explosion with a join condition reached Snowflake");
             }
             source(writer, j.left(), depth);
-            nl(writer, depth).append("CROSS JOIN LATERAL FLATTEN(INPUT => ").piece(markerPositions((SqlSelect) sub.inner()))
+            nl(writer, depth).append("CROSS JOIN LATERAL FLATTEN(INPUT => ").piece(flattened((SqlSelect) sub.inner()))
                     .append(j.kind() == SqlSource.Join.Kind.LEFT_LATERAL ? ", OUTER => TRUE" : "").append(") AS ")
                     .append(aliasIdent(sub.alias()));
             return writer;
@@ -3346,8 +3665,16 @@ public class Snowflake extends AnsiSqlRenderer {
             return writer;
         }
         if (src instanceof SqlSource.Subselect sub && isMarker(sub.inner())) {
-            return writer.append("TABLE(FLATTEN(INPUT => ").piece(markerPositions((SqlSelect) sub.inner()))
+            return writer.append("TABLE(FLATTEN(INPUT => ").piece(flattened((SqlSelect) sub.inner()))
                     .append(")) AS ").append(aliasIdent(sub.alias()));
+        }
+        if (src instanceof SqlSource.Unpivot up) {
+            nl(writer.append("("), depth + 1);
+            query(writer, up.rows(), depth + 1);
+            // without INCLUDE NULLS an outer join that pads these rows fails, or answers wrong
+            return nl(writer, depth).append(") UNPIVOT INCLUDE NULLS (" + aliasIdent(up.value()) + " FOR "
+                    + aliasIdent(up.name()) + " IN (" + aliasIdent(up.column().name()) + ")) AS ")
+                    .append(aliasIdent(up.alias()));
         }
         if (src instanceof SqlSource.Join j && (j.kind() == SqlSource.Join.Kind.LEFT_LATERAL)) {
             throw new DialectCapability("a LEFT JOIN LATERAL of a subquery reached Snowflake (only FLATTEN joins"
@@ -3377,8 +3704,15 @@ public class Snowflake extends AnsiSqlRenderer {
                 || c.fn() == SqlFn.LESS || c.fn() == SqlFn.LESS_EQUAL);
     }
 
-    private static SqlWriter.Piece markerPositions(SqlSelect m) {
-        List<SqlExpr> lists = m.projections().stream().map(p -> ((SqlExpr.Call) p.expr()).args().get(0)).toList();
+    /** What a marker's FLATTEN is over: its one list, each element in a list of its own where one may be NULL (FLATTEN
+     *  drops a NULL element, and keeps the list that holds it), else the positions of its longest. */
+    private static SqlWriter.Piece flattened(SqlSelect marker) {
+        SqlExpr one = oneList(exploded(marker));
+        if (one != null) {
+            return holdsNoNull(one) ? w -> w.expr(one, 0)
+                    : w -> w.append("TRANSFORM(").expr(one, 0).append(", \"x\" VARIANT -> ARRAY_CONSTRUCT(\"x\"))");
+        }
+        List<SqlExpr> lists = marker.projections().stream().map(p -> ((SqlExpr.Call) p.expr()).args().get(0)).toList();
         return w -> {
             w.append("ARRAY_GENERATE_RANGE(0, ");
             if (lists.size() == 1) {
@@ -3519,12 +3853,10 @@ public class Snowflake extends AnsiSqlRenderer {
             }
             List<SqlSelect.Projection> ps = new ArrayList<>();
             List<SqlExpr> group = new ArrayList<>();
-            for (com.legend.sql.OutputCol oc : p.outputs()) {
-                if (!oc.name().contains("__|__")) {
-                    SqlExpr g = SqlExpr.Column.of(p.source().alias(), oc);
-                    group.add(g);
-                    ps.add(new SqlSelect.Projection(g, oc.name(), oc));
-                }
+            for (com.legend.sql.OutputCol oc : p.groups()) {
+                SqlExpr g = p.ofSource(oc);
+                group.add(g);
+                ps.add(new SqlSelect.Projection(g, oc.name(), oc));
             }
             for (SqlExpr v : p.values()) {
                 for (SqlSource.Pivot.Using u : p.usings()) {
@@ -3533,8 +3865,9 @@ public class Snowflake extends AnsiSqlRenderer {
                     if (args.isEmpty()) {
                         return s;   // COUNT(*)-style using: the writer refuses the pivot by name
                     }
+                    SqlExpr arg = agg.fn() == SqlAgg.Fn.AVG ? averaged(args.get(0)) : args.get(0);
                     args.set(0, new SqlExpr.Case(List.of(new SqlExpr.Case.When(
-                            SqlExpr.Call.of(SqlFn.EQUAL, p.on().get(0), v), args.get(0))), null, SqlExpr.Reason.DIALECT));
+                            SqlExpr.Call.of(SqlFn.EQUAL, p.on().get(0), v), arg)), null, SqlExpr.Reason.DIALECT));
                     String name = valueText(v) + "__|__" + u.alias();
                     ps.add(new SqlSelect.Projection(new SqlAgg.Reducer(agg.fn(), args, agg.distinct(), agg.orderBy()),
                             name, CarrierStrategies.generatedSlot(p, u, name)));

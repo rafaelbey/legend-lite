@@ -157,7 +157,7 @@ class PlanMakerTest {
         List<com.legend.sql.SqlExpr.PlanParam> slots = query.parameters().stream()
                 .map(QueryParameters.Declared::slot).toList();
         com.legend.sql.SqlQuery q = Lowered.lowerInZone(query, zone, slots,
-                Databases.dialect(Databases.PLATFORM).floatLiteralKind());
+                Databases.dialect(Databases.PLATFORM).facts());
         return Databases.dialect(Databases.PLATFORM).renderStatement(q).sql();
     }
 

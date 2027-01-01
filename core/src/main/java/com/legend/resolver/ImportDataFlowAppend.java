@@ -74,7 +74,7 @@ public final class ImportDataFlowAppend {
             TypedSpec l = appendTo(c.left(), threads, coalesce);
             TypedSpec r = appendTo(c.right(), threads, coalesce);
             // the rebuilt union's column stamps are both sides' (TypedConcatenate.unionInfo)
-            return new TypedConcatenate(l, r, TypedConcatenate.unionInfo(l, r, l.info().multiplicity()));
+            return new TypedConcatenate(l, r, c.of(), TypedConcatenate.unionInfo(l, r, l.info().multiplicity()));
         }
         if (n instanceof TypedProject p) {
             Type.RelationType srcRow = Type.requireRelationSchema(p.source().info().type());

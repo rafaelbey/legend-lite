@@ -14,9 +14,9 @@
 ## The four failure shapes
 
 **Silently not applied.** `$x.kids->map(c|$c.v)->first()` returns one row per CHILD instead of
-one per parent — six rows where three were asked for. Same defect as F41, and here it changes
-the cardinality of the result rather than its content, so every value in the answer is a real
-value and nothing looks wrong.
+one per parent — six rows where three were asked for. It changes the cardinality of the result
+rather than its content, so every value in the answer is a real value and nothing looks wrong.
+(Not F41, which is withdrawn: there the receiver is one table, here a property's many values.)
 
 **Internal node validation.** Ten functions fail with
 

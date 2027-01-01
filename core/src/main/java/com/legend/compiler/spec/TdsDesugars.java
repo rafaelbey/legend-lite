@@ -145,8 +145,9 @@ final class TdsDesugars {
                             : com.legend.compiler.element.type.PlatformTypes.IS_EMPTY,
                             List.of(erasedCell(nrecv, ncol)));
                 }
-                return synth(Calls.platform(notNull ? "isNotEmpty" : "isEmpty",
-                        List.of(new AppliedProperty(af.parameters().get(0), ncol))), env);
+                return t.withPretyped(java.util.Map.of(af.parameters().get(0), nrecv),
+                        () -> synth(Calls.platform(notNull ? "isNotEmpty" : "isEmpty",
+                                List.of(new AppliedProperty(af.parameters().get(0), ncol))), env));
             }
         }
         // TDSRow.get()->toString(): a cell's text, EMPTY where the cell is
@@ -166,9 +167,11 @@ final class TdsDesugars {
                                     List.of(nativeCall(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(cell))))));
                 }
                 var read = new AppliedProperty(g.parameters().get(0), gc.value());
-                return synth(Calls.exact(com.legend.builtin.Pure.Lite.CELL_TEXT, List.of(
-                        Calls.platform("toString", List.of(
-                                Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(read)))))), env);
+                return t.withPretyped(java.util.Map.of(g.parameters().get(0), grecv0),
+                        () -> synth(Calls.exact(com.legend.builtin.Pure.Lite.CELL_TEXT, List.of(
+                                Calls.platform("toString", List.of(
+                                        Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(read)))))),
+                                env));
             }
         }
         // the UNTYPED TDSRow getter $r.get('COL') — same desugar, but the
@@ -187,64 +190,67 @@ final class TdsDesugars {
                     return nativeCall(com.legend.builtin.Pure.Lite.TRUST_ONE,
                             List.of(erasedCell(grecv, gcol.value())));
                 }
-                TypedSpec gcell = synth(new AppliedProperty(
-                        af.parameters().get(0), gcol.value()), env);
-                // Exactly-[1] cell: the read IS the getter. MANY-stamped
-                // (a STANDALONE relation receiver — frame-honest column
-                // stamp, C2c): rows.get('COL') is the engine TDS getter
-                // auto-mapped over the rows, and the engine getter is
-                // TOTAL — an empty cell IS ^TDSNull() (tds.pure:131-133),
-                // COUNT-PRESERVING (sqlQueryMerging pins ['8',^TDSNull(),
-                // '8',^TDSNull()]). Desugar to the explicit map whose
-                // per-row body is the TDSNull-if-empty read — every frame
-                // stamped honestly (the toOne sits INSIDE the isEmpty
-                // guard; a [1..1]-per-row column skips the guard). The
-                // old toOne wrap stamped [1..1] on a whole-column LIST
-                // collect — the census's union-family events.
-                if (gcell.info().multiplicity() instanceof Multiplicity.Bounded gb) {
-                    if (Integer.valueOf(1).equals(gb.upper()) && gb.lower() == 1) {
-                        return gcell;
+                return t.withPretyped(java.util.Map.of(af.parameters().get(0), grecv), () -> {
+                    TypedSpec gcell = synth(new AppliedProperty(
+                            af.parameters().get(0), gcol.value()), env);
+                    // Exactly-[1] cell: the read IS the getter. MANY-stamped
+                    // (a STANDALONE relation receiver — frame-honest column
+                    // stamp, C2c): rows.get('COL') is the engine TDS getter
+                    // auto-mapped over the rows, and the engine getter is
+                    // TOTAL — an empty cell IS ^TDSNull() (tds.pure:131-133),
+                    // COUNT-PRESERVING (sqlQueryMerging pins ['8',^TDSNull(),
+                    // '8',^TDSNull()]). Desugar to the explicit map whose
+                    // per-row body is the TDSNull-if-empty read — every frame
+                    // stamped honestly (the toOne sits INSIDE the isEmpty
+                    // guard; a [1..1]-per-row column skips the guard). The
+                    // old toOne wrap stamped [1..1] on a whole-column LIST
+                    // collect — the census's union-family events.
+                    if (gcell.info().multiplicity() instanceof Multiplicity.Bounded gb) {
+                        if (Integer.valueOf(1).equals(gb.upper()) && gb.lower() == 1) {
+                            return gcell;
+                        }
+                        if (gb.isMany()) {
+                            // ALWAYS guarded — a declared-[1] property still
+                            // yields NULL cells through union threads and
+                            // left-join misses (sqlQueryMerging: p1:String[1],
+                            // data ['8',^TDSNull(),...]); the engine getter is
+                            // TDSNull-total regardless of the declaration. The
+                            // value branch upcasts to Any: TDS cells carry the
+                            // STORE's kind, not the model's (same witness:
+                            // p3:String[1] over an INT column asserts 2222) —
+                            // the Any LUB puts the whole if on the variant
+                            // carrier so sentinel and cell always co-type.
+                            var rv = new Variable("_tg0");
+                            var cell = new AppliedProperty(rv, gcol.value());
+                            ValueSpecification body =
+                                    Calls.platform("if", List.of(
+                                            Calls.platform("isEmpty", List.of(cell)),
+                                            new LambdaFunction(List.of(),   // the ^TDSNull() INSTANCE (69a)
+                                                    List.of(new com.legend.protocol.spec.NewInstance(
+                                                            com.legend.compiler.element.type.PlatformTypes.TDS_NULL_FQN,
+                                                            List.of(), List.of(), List.of()))),
+                                            new LambdaFunction(List.of(),
+                                                    List.of(Calls.platform("cast", List.of(
+                                                            Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
+                                                                    List.of(cell)),
+                                                            new com.legend.protocol.spec
+                                                                    .TypeAnnotation.Named(
+                                                                    new com.legend.protocol
+                                                                            .TypeExpression.NameRef(
+                                                                            com.legend.compiler.element.type.PlatformTypes.ANY))))))));
+                            return synth(Calls.platform("map", List.of(
+                                    af.parameters().get(0),
+                                    new LambdaFunction(List.of(rv), List.of(body)))), env);
+                        }
                     }
-                    if (gb.isMany()) {
-                        // ALWAYS guarded — a declared-[1] property still
-                        // yields NULL cells through union threads and
-                        // left-join misses (sqlQueryMerging: p1:String[1],
-                        // data ['8',^TDSNull(),...]); the engine getter is
-                        // TDSNull-total regardless of the declaration. The
-                        // value branch upcasts to Any: TDS cells carry the
-                        // STORE's kind, not the model's (same witness:
-                        // p3:String[1] over an INT column asserts 2222) —
-                        // the Any LUB puts the whole if on the variant
-                        // carrier so sentinel and cell always co-type.
-                        var rv = new Variable("_tg0");
-                        var cell = new AppliedProperty(rv, gcol.value());
-                        ValueSpecification body =
-                                Calls.platform("if", List.of(
-                                        Calls.platform("isEmpty", List.of(cell)),
-                                        new LambdaFunction(List.of(),   // the ^TDSNull() INSTANCE (69a)
-                                                List.of(new com.legend.protocol.spec.NewInstance(
-                                                        com.legend.compiler.element.type.PlatformTypes.TDS_NULL_FQN,
-                                                        List.of(), List.of(), List.of()))),
-                                        new LambdaFunction(List.of(),
-                                                List.of(Calls.platform("cast", List.of(
-                                                        Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
-                                                                List.of(cell)),
-                                                        new com.legend.protocol.spec
-                                                                .TypeAnnotation.Named(
-                                                                new com.legend.protocol
-                                                                        .TypeExpression.NameRef(
-                                                                        com.legend.compiler.element.type.PlatformTypes.ANY))))))));
-                        return synth(Calls.platform("map", List.of(
-                                af.parameters().get(0),
-                                new LambdaFunction(List.of(rv), List.of(body)))), env);
-                    }
-                }
-                return synth(Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(
-                        new AppliedProperty(af.parameters().get(0), gcol.value()))), env);
+                    return synth(Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(
+                            new AppliedProperty(af.parameters().get(0), gcol.value()))), env);
+                });
             }
         }
         return null;
     }
+
 
     static String stripQuotes(String name) {
         return name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")
@@ -255,20 +261,23 @@ final class TdsDesugars {
      * The SCHEMA-computing legacy TDS spellings (engine tds.pure host-graph
      * bodies), desugared to modern natives or folded to literals; null when
      * none applies — the caller continues down the ordinary dispatch.
+     * {@code legacyTds}: whether the call names a legacy TDS function at all ({@code TdsLegacy.names}).
      */
-    @com.legend.base.Nullable TypedSpec tdsSchemaDesugars(AppliedFunction af, Env env) {
+    @com.legend.base.Nullable TypedSpec tdsSchemaDesugars(AppliedFunction af, Env env, boolean legacyTds) {
         // renameColumn(tds,'a','b') / renameColumns(tds, pair('a','b')...)
         // — desugar to the modern rename native (STATIC pair literals only)
-        if (com.legend.builtin.TdsLegacy.RENAME_COLUMN.matches(af) && af.parameters().size() == 3
+        if (legacyTds && com.legend.builtin.TdsLegacy.RENAME_COLUMN.matches(af) && af.parameters().size() == 3
                 && af.parameters().get(1) instanceof CString ro
                 && af.parameters().get(2) instanceof CString rn) {
-            return synth(Calls.platform("rename", List.of(
+            // a legacy TDS call names its columns by strings: a missing one is a legacy TDS's (LegacyTdsColumns),
+            // and so in each legacy branch below, never around the desugars that are none (union, paginated, a fold)
+            return LegacyTdsColumns.typed(t, af, 1, () -> synth(Calls.platform("rename", List.of(
                     af.parameters().get(0),
                     new ColSpec(stripQuotes(ro.value()), null, null),
-                    new ColSpec(stripQuotes(rn.value()), null, null))), env);
+                    new ColSpec(stripQuotes(rn.value()), null, null))), env));
         }
-        if (com.legend.builtin.TdsLegacy.RENAME_COLUMNS.matches(af) && af.parameters().size() == 2) {
-            return renameColumnsDesugar(af, env);
+        if (legacyTds && com.legend.builtin.TdsLegacy.RENAME_COLUMNS.matches(af) && af.parameters().size() == 2) {
+            return LegacyTdsColumns.typed(t, af, 1, () -> renameColumnsDesugar(af, env));
         }
         // TDSColumn-metadata computations over `.columns` fold to literals
         // (engine TabularDataSet reflection: `$tds.columns->map(c|$c.name +
@@ -288,14 +297,14 @@ final class TdsDesugars {
         // IS project over the filtered column list. Two spellings:
         // (src, [col(fn,'name')...], [subsetNames]) and
         // (src, [lambdas], [allNames], [subsetNames]).
-        if (com.legend.builtin.TdsLegacy.PROJECT_WITH_COLUMN_SUBSET.matches(af)) {
+        if (legacyTds && com.legend.builtin.TdsLegacy.PROJECT_WITH_COLUMN_SUBSET.matches(af)) {
             AppliedFunction pcs = projectWithColumnSubsetDesugar(af);
             if (pcs != null) {
-                return synth(pcs, env);
+                return LegacyTdsColumns.typed(t, af, 1, () -> synth(pcs, env));
             }
         }
         // window cols in PROJECT position — the OLAP col overloads
-        if (com.legend.builtin.TdsLegacy.PROJECT.matches(af)) {
+        if (legacyTds && com.legend.builtin.TdsLegacy.PROJECT.matches(af)) {
             AppliedFunction wcd = windowColsProjectDesugar(af);
             if (wcd != null) {
                 return synth(wcd, env);
@@ -316,10 +325,10 @@ final class TdsDesugars {
         }
         // olapGroupBy — the legacy TDS OLAP spellings; the modern construct
         // IS the windowed extend (see olapGroupByDesugar)
-        if (com.legend.builtin.TdsLegacy.OLAP_GROUP_BY.matches(af)) {
+        if (legacyTds && com.legend.builtin.TdsLegacy.OLAP_GROUP_BY.matches(af)) {
             AppliedFunction olap = olapGroupByDesugar(af);
             if (olap != null) {
-                return synth(olap, env);
+                return LegacyTdsColumns.typed(t, af, 1, () -> synth(olap, env));
             }
         }
         // union(a, b) — SQL UNION: distinct over the concatenation (the
@@ -338,14 +347,14 @@ final class TdsDesugars {
             return synth(Calls.platform("distinct", List.of(acc)), env);
         }
         // columnValues(tds,'c') — the rows-mapped cell read
-        if (com.legend.builtin.TdsLegacy.COLUMN_VALUES.matches(af) && af.parameters().size() == 2
+        if (legacyTds && com.legend.builtin.TdsLegacy.COLUMN_VALUES.matches(af) && af.parameters().size() == 2
                 && af.parameters().get(1) instanceof CString cvCol) {
-            return synth(Calls.platform("map", List.of(
+            return LegacyTdsColumns.typed(t, af, 1, () -> synth(Calls.platform("map", List.of(
                     new AppliedProperty(af.parameters().get(0), "rows"),
                     new LambdaFunction(List.of(new Variable("_cvr")),
                             List.of(Calls.platform("get", List.of(
                                     new Variable("_cvr"),
-                                    new CString(cvCol.value()))))))), env);
+                                    new CString(cvCol.value()))))))), env));
         }
         return null;
     }
@@ -396,20 +405,24 @@ final class TdsDesugars {
             overArgs.add(new PureCollection(sortKeys));
         }
         if (overArgs.isEmpty()) {
-            return null;
+            // neither a partition nor a sort (upstream's olapGroupBy(tds, operation, name)): the whole TDS is the
+            // window, upstream's string-list over with nothing in it
+            for (int k = 0; k < 3; k++) {
+                overArgs.add(new PureCollection(List.of()));
+            }
         }
         Variable p = new Variable("_olp");
         Variable w = new Variable("_olw");
         Variable r = new Variable("_olr");
-        ColSpec col;
+        // the window function's body over (p, w, r), and the aggregate over its values for an aggregation
+        ValueSpecification value;
+        LambdaFunction reduce = null;
         if (op instanceof AppliedFunction fc && com.legend.builtin.TdsLegacy.FUNC.matches(fc)
                 && fc.parameters().size() == 2
                 && fc.parameters().get(0) instanceof CString aggCol
                 && fc.parameters().get(1) instanceof LambdaFunction aggFn) {
-            col = new ColSpec(outName.value(),
-                    new LambdaFunction(List.of(p, w, r), List.of(
-                            new AppliedProperty(r, aggCol.value()))),
-                    aggFn);
+            value = new AppliedProperty(r, aggCol.value());
+            reduce = aggFn;
         } else {
             LambdaFunction rankLam = op instanceof AppliedFunction fr
                     && com.legend.builtin.TdsLegacy.FUNC.matches(fr)
@@ -418,15 +431,18 @@ final class TdsDesugars {
                     ? inner
                     : op instanceof LambdaFunction direct ? direct : null;
             String rankFn = rankLam == null ? null : legacyRankName(rankLam);
-            if (rankFn == null) {
+            if (rankFn != null) {
+                value = Calls.platform(rankFn, rankFn.equals("rowNumber") ? List.of(p, r) : List.of(p, w, r));
+            } else if (rankLam != null && legacyRowCount(rankLam)) {
+                // y|$y->count() (bare, or in func(...)): the window's rows counted, as upstream's SQL counts them
+                // (a TdsOlapRank, typed Integer), each row mapped to a value no null is
+                value = new com.legend.protocol.spec.CInteger(1L);
+                reduce = rankLam;
+            } else {
                 return null;
             }
-            List<ValueSpecification> rankArgs = rankFn.equals("rowNumber")
-                    ? List.of(p, r) : List.of(p, w, r);
-            col = new ColSpec(outName.value(),
-                    new LambdaFunction(List.of(p, w, r), List.of(
-                            Calls.platform(rankFn, rankArgs))), null);
         }
+        ColSpec col = new ColSpec(outName.value(), new LambdaFunction(List.of(p, w, r), List.of(value)), reduce);
         return Calls.platform("extend", List.of(ps.get(0),
                 Calls.platform("over", overArgs), col));
     }
@@ -444,6 +460,17 @@ final class TdsDesugars {
         return fqn.substring(fqn.lastIndexOf("::") + 2);
     }
 
+    /** Whether {@code lam} is {@code y|$y->count()}: the rows its window holds, counted. */
+    private static boolean legacyRowCount(LambdaFunction lam) {
+        return lam.parameters().size() == 1 && lam.body().size() == 1
+                && lam.body().get(0) instanceof AppliedFunction call
+                && call.parameters().size() == 1
+                && call.parameters().get(0) instanceof Variable v
+                && v.name().equals(lam.parameters().get(0).name())
+                && com.legend.compiler.ResolvedNames.names(call,
+                        com.legend.compiler.element.type.PlatformTypes.COUNT);
+    }
+
     /** The modern window-function name behind a legacy rank lambda
      * ({@code x|$x->rank()}); null for anything unrecognized. */
     private static @com.legend.base.Nullable String legacyRankName(LambdaFunction lam) {
@@ -456,14 +483,20 @@ final class TdsDesugars {
         }
         // the legacy olap rank (upstream math::olap, a TDS-era spelling the
         // resolver has no catalog row for) maps to the modern window function
-        // of the same name; averageRank has none (null — loud downstream)
-        if (com.legend.builtin.TdsLegacy.OLAP_RANK.matches(call)) {
+        // of the same name; averageRank has none (null — loud downstream). A
+        // model's function resolves the bare name to the modern namesake (the one
+        // the catalog declares), which takes three arguments: over the lambda's one
+        // row argument here, it can only be the olap rank
+        if (com.legend.builtin.TdsLegacy.OLAP_RANK.matches(call)
+                || com.legend.compiler.ResolvedNames.names(call, com.legend.compiler.element.type.PlatformTypes.RANK)) {
             return modernName(com.legend.compiler.element.type.PlatformTypes.RANK);
         }
-        if (com.legend.builtin.TdsLegacy.OLAP_DENSE_RANK.matches(call)) {
+        if (com.legend.builtin.TdsLegacy.OLAP_DENSE_RANK.matches(call) || com.legend.compiler.ResolvedNames.names(call,
+                com.legend.compiler.element.type.PlatformTypes.DENSE_RANK)) {
             return modernName(com.legend.compiler.element.type.PlatformTypes.DENSE_RANK);
         }
-        if (com.legend.builtin.TdsLegacy.OLAP_ROW_NUMBER.matches(call)) {
+        if (com.legend.builtin.TdsLegacy.OLAP_ROW_NUMBER.matches(call) || com.legend.compiler.ResolvedNames.names(call,
+                com.legend.compiler.element.type.PlatformTypes.ROW_NUMBER)) {
             return modernName(com.legend.compiler.element.type.PlatformTypes.ROW_NUMBER);
         }
         return null;
@@ -574,18 +607,24 @@ final class TdsDesugars {
 
     /** {@code projectWithColumnSubset} as plain {@code project} over the
      * subset-named columns (subset-list order, engine parity); null when the
-     * shape is not the static legacy spelling — the generic path stays loud. */
+     * shape is not the static legacy spelling — the generic path stays loud.
+     * Upstream's two signatures (tds.pure): {@code (set, columnSpecifications[*], columnList[*])} and
+     * {@code (set, functions[*], ids[*], columnList[*])}, a single column spec, function or id written bare. A subset
+     * name the projection has not is upstream's assertion when the query runs: such a call is the whole projection
+     * restricted to the subset, so the projection's own errors are found first and the subset's is a legacy TDS's
+     * column ({@link com.legend.error.CompileKind#LEGACY_TDS_COLUMN}, raised at run). */
     private static @com.legend.base.Nullable AppliedFunction projectWithColumnSubsetDesugar(AppliedFunction af) {
         List<ValueSpecification> ps = af.parameters();
         java.util.LinkedHashMap<String, LambdaFunction> byName = new java.util.LinkedHashMap<>();
         List<String> subset;
-        if (ps.size() == 3 && ps.get(1) instanceof PureCollection cols
-                && ps.get(2) instanceof PureCollection subs) {
-            subset = literalStrings(subs);
+        PureCollection subs;
+        if (ps.size() == 3 && ps.get(2) instanceof PureCollection written) {
+            subs = written;
+            subset = literalStrings(subs.values());
             if (subset == null) {
                 return null;
             }
-            for (ValueSpecification v : cols.values()) {
+            for (ValueSpecification v : listed(ps.get(1))) {
                 if (v instanceof AppliedFunction cf && com.legend.builtin.TdsLegacy.COL.matches(cf)
                         && cf.parameters().size() == 2
                         && cf.parameters().get(0) instanceof LambdaFunction fn
@@ -597,39 +636,45 @@ final class TdsDesugars {
                     return null;
                 }
             }
-        } else if (ps.size() == 4 && ps.get(1) instanceof PureCollection lams
-                && ps.get(2) instanceof PureCollection allNames
-                && ps.get(3) instanceof PureCollection subs) {
-            subset = literalStrings(subs);
-            List<String> names = literalStrings(allNames);
+        } else if (ps.size() == 4 && ps.get(3) instanceof PureCollection written) {
+            subs = written;
+            List<ValueSpecification> lams = listed(ps.get(1));
+            subset = literalStrings(subs.values());
+            List<String> names = literalStrings(listed(ps.get(2)));
             if (subset == null || names == null
-                    || names.size() != lams.values().size()
-                    || !lams.values().stream().allMatch(v -> v instanceof LambdaFunction)) {
+                    || names.size() != lams.size()
+                    || !lams.stream().allMatch(v -> v instanceof LambdaFunction)) {
                 return null;
             }
             for (int i = 0; i < names.size(); i++) {
-                byName.put(names.get(i), (LambdaFunction) lams.values().get(i));
+                byName.put(names.get(i), (LambdaFunction) lams.get(i));
             }
         } else {
             return null;
         }
-        List<ValueSpecification> outLams = new ArrayList<>(subset.size());
-        List<ValueSpecification> outNames = new ArrayList<>(subset.size());
-        for (String s : subset) {
-            LambdaFunction fn = byName.get(s);
-            if (fn == null) {
-                return null;
-            }
-            outLams.add(fn);
+        // a subset name the projection has not: the whole projection, restricted to the subset as written
+        List<String> columns = byName.keySet().containsAll(subset) ? subset : new ArrayList<>(byName.keySet());
+        List<ValueSpecification> outLams = new ArrayList<>(columns.size());
+        List<ValueSpecification> outNames = new ArrayList<>(columns.size());
+        for (String s : columns) {
+            outLams.add(byName.get(s));
             outNames.add(new CString(s));
         }
-        return Calls.platform("project", List.of(ps.get(0),
+        AppliedFunction project = Calls.platform("project", List.of(ps.get(0),
                 new PureCollection(outLams), new PureCollection(outNames)));
+        return columns == subset ? project : Calls.exact(com.legend.builtin.TdsLegacy.RESTRICT.fqn(),
+                List.of(project, subs));
     }
 
-    private static @com.legend.base.Nullable List<String> literalStrings(PureCollection c) {
-        List<String> out = new ArrayList<>(c.values().size());
-        for (ValueSpecification v : c.values()) {
+    /** {@code v}'s values: a collection's as written, a single value (upstream's {@code [*]} parameter written bare)
+     *  alone. */
+    private static List<ValueSpecification> listed(ValueSpecification v) {
+        return v instanceof PureCollection c ? c.values() : List.of(v);
+    }
+
+    private static @com.legend.base.Nullable List<String> literalStrings(List<ValueSpecification> values) {
+        List<String> out = new ArrayList<>(values.size());
+        for (ValueSpecification v : values) {
             if (!(v instanceof CString s)) {
                 return null;
             }

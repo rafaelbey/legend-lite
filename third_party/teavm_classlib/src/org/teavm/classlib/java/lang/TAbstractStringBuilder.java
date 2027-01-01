@@ -22,7 +22,11 @@ package org.teavm.classlib.java.lang;
  *  same licence. Lite's own change, 2026-12-15, not offered upstream yet: append(String) copies the string's
  *  characters at once (String.getChars) and append(char) stores its one character, at the end with nothing to move,
  *  where both went through the general insert a character at a time; append(TObject) and append(boolean) append their
- *  text so.
+ *  text so. And 2026-12-20: append of a character sequence's range copies a string's or a builder's characters at
+ *  once, any other sequence's one by one, at the end with nothing to move. And 2026-12-29: append(int) of a number
+ *  not negative counts its digits and stores them at the end, where it went through the general insert (the place
+ *  opened, then a division for each digit and each power of ten); indexOf of a one-character string is one loop over
+ *  the array, a start before the first character read as the first, as the JDK reads it.
  */
 import java.util.Arrays;
 import org.teavm.classlib.impl.text.DoubleAnalyzer;
@@ -104,7 +108,23 @@ class TAbstractStringBuilder implements TSerializable, TCharSequence {
     }
 
     protected TAbstractStringBuilder append(int value) {
-        return append(value, 10);
+        if (value < 0) {
+            return append(value, 10);
+        }
+        // at the end there is nothing to move: the digits counted, then stored from the last
+        int digits = value < 10 ? 1 : value < 100 ? 2 : value < 1000 ? 3 : value < 10000 ? 4 : value < 100000 ? 5
+                : value < 1000000 ? 6 : value < 10000000 ? 7 : value < 100000000 ? 8 : value < 1000000000 ? 9 : 10;
+        ensureCapacity(length + digits);
+        char[] chars = buffer;
+        int end = length + digits;
+        int at = end;
+        do {
+            int tens = value / 10;
+            chars[--at] = (char) ('0' + (value - tens * 10));
+            value = tens;
+        } while (value != 0);
+        length = end;
+        return this;
     }
 
     protected TAbstractStringBuilder insert(int index, int value) {
@@ -621,7 +641,25 @@ class TAbstractStringBuilder implements TSerializable, TCharSequence {
     }
 
     protected TAbstractStringBuilder append(TCharSequence s, int start, int end) {
-        return insert(length, s, start, end);
+        // insert(length, s, start, end) with nothing after the end to move: a string's or a builder's characters
+        // copied at once, any other sequence's one by one (lite's own change, 2026-12-20)
+        if (start > end || end > s.length() || start < 0) {
+            throw new TIndexOutOfBoundsException();
+        }
+        int n = end - start;
+        ensureCapacity(length + n);
+        Object chars = s;
+        if (chars instanceof String string) {
+            string.getChars(start, end, buffer, length);
+        } else if (chars instanceof TAbstractStringBuilder builder) {
+            System.arraycopy(builder.buffer, start, buffer, length, n);
+        } else {
+            for (int i = start; i < end; ++i) {
+                buffer[length + i - start] = s.charAt(i);
+            }
+        }
+        length += n;
+        return this;
     }
 
     protected TAbstractStringBuilder insert(int index, TCharSequence s, int start, int end) {
@@ -748,6 +786,17 @@ class TAbstractStringBuilder implements TSerializable, TCharSequence {
     }
 
     public int indexOf(TString str, int fromIndex) {
+        if (str.length() == 1) {
+            // one character looked for: one loop over the array
+            char c = str.charAt(0);
+            char[] chars = buffer;
+            for (int i = Math.max(fromIndex, 0), n = length; i < n; ++i) {
+                if (chars[i] == c) {
+                    return i;
+                }
+            }
+            return -1;
+        }
         int sz = length - str.length();
         outer: for (int i = fromIndex; i <= sz; ++i) {
             for (int j = 0; j < str.length(); ++j) {

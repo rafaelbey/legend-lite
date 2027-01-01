@@ -81,6 +81,16 @@ For any future "lazy or eager?":
 We are at the balanced center — eager Knowledge, lazy Work — not at either
 extreme.
 
+**What "needs it" means** (the user, 2026-12-20: `docs/decisions/check-what-is-asked.md`): a query needs what it
+reaches; a compile needs everything. The edition decides what counts as an error at compile, never when checking
+happens, and every element kind follows it alike:
+
+| | Running a query, a service or a test | Compiling the model |
+|---|---|---|
+| What is checked | only what the run reaches | every element |
+| `engine` / `pure` | lite refuses, there, anything it cannot run correctly | legend-engine's / legend-pure's checks |
+| `lite` | the same | every check lite has, every body typed in full |
+
 ## The second tenet: Java parses and binds; Pure decides
 
 *Ruled by the user, 2026-11-03 ("Okay let's go", the timeseries v1 roadmap; the user's words: "java for parsing, not

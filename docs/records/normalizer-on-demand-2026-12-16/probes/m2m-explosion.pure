@@ -1,0 +1,21 @@
+###Pure
+Class p::Src
+{
+  k: String[1];
+  parts: String[*];
+}
+Class p::Tgt
+{
+  k: String[1];
+  part: String[0..1];
+}
+###Mapping
+Mapping p::M
+(
+  p::Tgt: Pure
+  {
+    ~src p::Src
+    k: $src.k,
+    part*: $src.parts
+  }
+)

@@ -36,7 +36,19 @@ class MariaDbConnector implements DatabaseConnector {
         return DatabaseConnector.refused(def);
     }
 
-    /** {@inheritDoc} No: MariaDB is a server. */
+    /** {@inheritDoc} A server that has not answered the handshake within {@link DatabaseConnector#OPENS_WITHIN} ends
+     *  the open (the driver's {@code connectTimeout}, in milliseconds); its keepalive's times are in seconds. */
+    @Override
+    public java.util.Properties serverAccess() {
+        java.util.Properties access = new java.util.Properties();
+        access.setProperty("connectTimeout", String.valueOf(OPENS_WITHIN.toMillis()));
+        access.setProperty("tcpKeepAlive", "true");
+        access.setProperty("tcpKeepIdle", String.valueOf(ASKED_AFTER.toSeconds()));
+        access.setProperty("tcpKeepInterval", String.valueOf(ASKED_EVERY.toSeconds()));
+        access.setProperty("tcpKeepCount", String.valueOf(UNANSWERED));
+        return access;
+    }
+
     @Override
     public boolean inProcess() {
         return false;

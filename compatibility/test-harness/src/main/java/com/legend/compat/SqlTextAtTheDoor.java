@@ -692,7 +692,7 @@ public final class SqlTextAtTheDoor {
         TypedPackageableRef mapping = producer.args().size() >= 2
                 && producer.args().get(1) instanceof TypedPackageableRef m ? m : null;
         com.legend.compiler.spec.typed.ExecutionContext planCtx = producer.args().size() >= 3
-                ? com.legend.edge.RuntimeContexts.boundContext(producer.args().get(2), scope, typed.specs())
+                ? com.legend.compiler.spec.ExecuteChainAssembly.contextOf(producer.args().get(2), scope, typed.specs())
                 : com.legend.compiler.spec.typed.ExecutionContext.NONE;
         // the rows' lets: the scope's own where a helper was read through (its lets substituted forward), the
         // referee's bindings, the plan lambda's leading statements
@@ -766,11 +766,7 @@ public final class SqlTextAtTheDoor {
             if (in.runtime() == null) {
                 return Claim.NONE;
             }
-            TypedSpec rt = com.legend.compiler.spec.typed.Lets.bound(in.runtime(), prefix);
-            rt = new com.legend.compiler.spec.UserCallInliner(specs).inlineBody(List.of(rt)).get(0);
-            frame = com.legend.compiler.spec.typed.ExecutionContext.reader()
-                    .bind(v -> com.legend.compiler.spec.typed.Lets.bound(v, prefix))
-                    .read(java.util.Optional.empty(), rt);
+            frame = com.legend.compiler.spec.ExecuteChainAssembly.contextOf(in.runtime(), prefix, specs);
             dialect = frame.databaseType() == null ? "unresolved" : frame.databaseType();
         }
         // the referee's database named by its owner, the test runner's referee copy (public; the dialect-leak guard
@@ -1011,7 +1007,7 @@ public final class SqlTextAtTheDoor {
                 ? SqlTextVerdicts.rootClassFqn(lam) : null;
         TypedPackageableRef mappingRef = ec.args().get(1) instanceof TypedPackageableRef mr ? mr : null;
         com.legend.compiler.spec.typed.ExecutionContext context = ec.args().size() >= 3
-                ? com.legend.edge.RuntimeContexts.boundContext(ec.args().get(2), prefix, specs)
+                ? com.legend.compiler.spec.ExecuteChainAssembly.contextOf(ec.args().get(2), prefix, specs)
                 : com.legend.compiler.spec.typed.ExecutionContext.NONE;
         TypedSpec chain = lamArg instanceof TypedLambda lam2 && !lam2.body().isEmpty()
                 ? lam2.body().get(lam2.body().size() - 1) : null;

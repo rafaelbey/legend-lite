@@ -82,10 +82,11 @@ class SystemHarnessDisciplineTest extends HarnessDisciplineTest {
             // now -- not a new site): a select's distinct() accessor, read to decide whether a side can be written
             // inline (no reordering of a result)
             Map.entry("HostSideBatch.java", 1),
-            // BodyDriver (2026-10-31, the seam program's S4a, SidePlanner's until step 9's S10, 2026-11-30, a path
-            // move: the call came back to the body driver when the canon rider left the planner): the canon's JSON key
-            // order (JsonKeyOrder.sort, the plan's spelling, not a value's order)
-            Map.entry("BodyDriver.java", 1),
+            // JsonArrayOrder (2026-12-24, docs/designs/2026-12-24-graph-fetch-order.md): the canon's JSON key order
+            // (JsonKeyOrder.sort, the plan's spelling, not a value's order), BodyDriver's until then, a move; and the
+            // elements of a golden's array that the program gives no order, in their texts' order, as the statement writes
+            // the document's: both sides, gated on the compile-time fact (spec.UnorderedArrays)
+            Map.entry("JsonArrayOrder.java", 2),
             // JsonKeyOrder (2026-11-30, step 9's S10: moved from sql/ to the test planner, so this scan reads it now --
             // not a new site): the two sorts of a verdict side's JSON object keys (a MERGE's single-key pieces, an
             // object's key-value pairs), the plan's spelling, never a result's rows

@@ -2278,6 +2278,11 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for ClickHouse {
+    /// Java's `hasErf` (main's `ClickHouse.java:145` at `e1ec68ff6f`): ClickHouse writes `erf` itself.
+    fn has_erf(&self) -> bool {
+        true
+    }
+
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
     }

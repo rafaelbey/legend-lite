@@ -33,6 +33,9 @@ KINDS: dict[str, tuple[str, Callable[[dict[str, Any]], tuple[str, ...]]]] = {
     "queryPrint": ("lite_query_print", lambda m: (m["request"],)),
     "queryType": ("lite_query_type", lambda m: (m["request"],)),
     "queryPlan": ("lite_query_plan", lambda m: (m["request"],)),
+    "deploymentPlan": ("lite_deployment_plan", lambda m: (m["request"],)),
+    "deploymentRights": ("lite_deployment_rights", lambda m: (m["request"],)),
+    "ruleQuery": ("lite_rule_query", lambda m: (m["request"],)),
     "modelCreateClass": ("lite_model_create_class", lambda m: (m["request"],)),
     "modelCreateAssociation": ("lite_model_create_association", lambda m: (m["request"],)),
     "modelCreateDataSpace": ("lite_model_create_data_space", lambda m: (m["request"],)),
@@ -44,10 +47,12 @@ KINDS: dict[str, tuple[str, Callable[[dict[str, Any]], tuple[str, ...]]]] = {
     "snapCopy": ("lite_snap_copy", lambda m: (m["request"],)),
     "outputPlan": ("lite_output_plan", lambda m: (m["request"],)),
     "synthesize": ("lite_synthesize", lambda m: (m["request"],)),
+    "ingestPlans": ("lite_ingest_plans", lambda m: (m["request"],)),
     "sessionSetup": ("lite_session_setup", lambda m: (m["databaseType"],)),
     "projectData": ("lite_project_data", lambda m: (m["model"], m["databaseType"])),
     "hostOperations": ("lite_host_operations", lambda m: (m["databaseType"], m["operations"])),
     "warm": ("lite_warm_model", lambda m: (m["model"],)),
+    "deephaven": ("lite_deephaven", lambda m: (m["op"], m["args"])),
 }
 
 # a kind's form when its request names a library the model is compiled over (the protocol's ``hold``'s ``library``,
@@ -69,6 +74,8 @@ def function(request: dict[str, Any]) -> tuple[str, Callable[[dict[str, Any]], t
 # this host refuses a request of it by name, the planner never asked
 REFUSED: dict[str, str] = {
     "authored": "a person's own statement is planned for Studio's SQL playground alone: this host carries none",
+    # Python's own runner asks the library for it, by the file's path (compiler.file_lines)
+    "fileLines": "a page's file is checked by the module of the page that holds it: this host holds none",
 }
 
 

@@ -30,6 +30,11 @@ public interface TestBackend {
         return com.legend.executionplan.DatabaseType.valueOf(type().name());
     }
 
+    /** Whether it holds a NaN it computes itself (Infinity - Infinity); empty: no test holds it to either. */
+    default java.util.Optional<Boolean> holdsNaN() {
+        return java.util.Optional.empty();
+    }
+
     /** Its name as a lane spells it ({@code LEGENDLITE_PCT_BACKEND}): lower case. */
     String name();
 
@@ -94,6 +99,15 @@ public interface TestBackend {
     default com.legend.exec.Sessions.Session openSession(com.legend.model.ConnectionData style) {
         try {
             return sessionOver(open(style));
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** {@link #openSystem()} as a session its holder owns, a cloud's too: one of its own beside the suite's. */
+    default com.legend.exec.Sessions.Session openOwnSession() {
+        try {
+            return sessionOver(openSystem());
         } catch (SQLException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }

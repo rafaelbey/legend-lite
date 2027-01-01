@@ -85,7 +85,7 @@ public final class CompileAllBench {
         long t3 = System.nanoTime();
         String check = com.legend.server.LiteV1Planning.modelCheck(text);
         long t4 = System.nanoTime();
-        String elements = elementsOrFailure(() -> com.legend.server.LiteV1Planning.modelElements(text));
+        String elements = elementsOrFailure(() -> com.legend.server.LiteV1Planning.modelElements(text, null));
         long t5 = System.nanoTime();
         String request = "{\"model\":" + quote(text) + "}";
         long t6 = System.nanoTime();

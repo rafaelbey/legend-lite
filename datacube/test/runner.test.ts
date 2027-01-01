@@ -3,16 +3,18 @@ import { describe, it } from 'node:test';
 
 import { CubeController, type Planner } from '../src/cube.ts';
 import type { Plan, PlanColumn } from '../../engine-client/src/relation-type.ts';
-import { PlanThenRun, RemoteRun } from '../src/runner.ts';
+import { PlanThenRun, RemoteRun, lensed, letBased, rebase, rebased } from '../src/runner.ts';
+import { LegendEngineExecutor } from '../../engine-client/src/engine-remote.ts';
+import type { ResultWindow, WindowedResult } from '../../engine-client/src/engine.ts';
 import type { ResultTable } from '../../engine-client/src/result.ts';
 import type { CubeSnapshot } from '../src/snapshot.ts';
 import { TreeState } from '../src/tree.ts';
 import type { RemoteExecutor, RemoteResult } from '../../engine-client/src/remote-executor.ts';
 import { isStale } from '../src/epoch.ts';
-import { TOTAL_ROWS_COLUMN } from '../src/query.ts';
+import { TOTAL_ROWS_COLUMN, levelLambda, sourceWithDerived } from '../src/query.ts';
 import { FakeEngine } from './fake-engine.ts';
 import { fakeParse, fakePrint, limitsOf } from './fake-planner.ts';
-import { fromElement, toJson, type Lambda } from '../../pure-protocol/src/index.ts';
+import { accessor, fromElement, toJson, type Lambda } from '../../pure-protocol/src/index.ts';
 import { variable } from '../../pure-protocol/src/index.ts';
 import { unplanned } from '../../engine-client/test/unplanned.ts';
 import { currentRun, frameKept } from '../../engine-client/src/run-frame.ts';
@@ -186,6 +188,60 @@ describe('the two arrangements', () => {
 /** A state to run: the snapshot, no groups open. */
 const at = (snapshot: CubeSnapshot) => ({ snapshot, tree: TreeState.empty() });
 
+// A GRID'S BASE A `let` ON LEGEND-ENGINE'S pure/v1 (phase 5's unit 2: DataCube writes it for every engine, cube.ts):
+// upstream's cube routes take one relation expression, so the client sends the query with its `let` spliced back
+// (pure-v1-planning.ts fromRuntime), as the query would be sent written inline
+describe('a controller on pure/v1: its grid\'s base a `let`, sent as one expression', () => {
+  const snapshot: CubeSnapshot = { ...SNAPSHOT, source: { query: accessor('trades::DB', 'S', 'TRADES') }, rows: ['region'] };
+  const query = levelLambda(snapshot, { level: 1, parent: [] });
+  /** The body `run` sends the server, through the real client (its answer aside: only what is sent is read). */
+  const sent = async (run: (e: LegendEngineExecutor) => Promise<unknown>): Promise<string> => {
+    let body = '';
+    const fetch = (async (_url: string | URL, init?: RequestInit) => {
+      body = String(init?.body);
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof globalThis.fetch;
+    await run(new LegendEngineExecutor({ baseUrl: 'http://engine.invalid', model: '', runtime: 'trades::RT', fetch }))
+      .catch(() => undefined);
+    return body;
+  };
+
+  it('a level\'s query reaches the server as one statement, the bytes of the same query written inline', async () => {
+    // the grid writes this query with its base a `let`: two statements
+    assert.equal(letBased(query, sourceWithDerived(snapshot).node).body.length, 2);
+    const viaGrid = await sent((e) => new CubeController(new RemoteRun(e)).runQuery(query, snapshot));
+    assert.equal((JSON.parse(viaGrid) as { function: Lambda }).function.body.length, 1);
+    assert.equal(viaGrid, await sent((e) => e.execute(query, 1)));
+  });
+
+  it('a level\'s compile, its base a `let`, asks the server\'s typing of one statement, as of the query written inline', async () => {
+    const viaGrid = await sent((e) => new RemoteRun(e).compile(letBased(query, sourceWithDerived(snapshot).node), snapshot));
+    assert.equal((JSON.parse(viaGrid) as { lambda: Lambda }).lambda.body.length, 1);
+    assert.equal(viaGrid, await sent((e) => e.relationType(query)));
+  });
+});
+
+describe('a grid not shown yet, its base made ahead as its queries send it (cube.ts toWarm)', () => {
+  it('reads the page\'s lens set after the grid was made: the `let`\'s base the lensed one, as the grid\'s own query sends it', async () => {
+    const executor = new StubExecutor();
+    const controller = new CubeController(new RemoteRun(executor));
+    const snapshot: CubeSnapshot = { ...SNAPSHOT, source: { query: accessor('trades::DB', 'S', 'TRADES') } };
+    const base = sourceWithDerived(snapshot);
+    const unlensed = controller.toWarm(snapshot);
+    assert.deepEqual(unlensed, letBased(base.lambda(), base.node));
+    // a page's filter, rewriting the rows the grid reads
+    const filtered = accessor('trades::DB', 'S', 'EMEA_TRADES');
+    controller.setLens((q) => rebase(q, snapshot.source.query, filtered));
+    const warmed = controller.toWarm(snapshot);
+    assert.equal(warmed.body.length, 2);
+    assert.match(toJson(warmed.body[0]), /EMEA_TRADES/);
+    assert.deepEqual(warmed, rebase(unlensed, snapshot.source.query, filtered));
+    // the grid's own query of its whole base sends the same
+    await controller.runQuery(base.lambda(), snapshot);
+    assert.deepEqual(executor.queries.at(-1), warmed);
+  });
+});
+
 describe('a controller on a remote engine', () => {
   const remote = () => {
     const executor = new StubExecutor();
@@ -301,5 +357,108 @@ describe('Row Limit on a FLAT cube', () => {
     if (isStale(v)) throw new Error('stale');
     assert.equal(v.rows.rowCount, 5);
     assert.equal(v.truncated.length, 0);
+  });
+});
+
+/**
+ * A FLAT CUBE READ BY A WINDOW (docs/DEEPHAVEN_PLAN_2026_10_22.md V1): an engine that keeps a result and follows part
+ * of it is asked for the rows the grid shows, never for every row; the view says where they are and how many there are.
+ */
+describe('a flat cube read by a window', () => {
+  /** An engine of 1,000 rows, each `region` its place: a window answered from its place, a count as one row. */
+  class Windowed extends FakeEngine {
+    readonly name = 'windowed';
+    readonly windows: ResultWindow[] = [];
+    readonly whole: string[] = [];
+    async answer(sql: string, epoch: number): Promise<ResultTable> {
+      this.whole.push(sql);
+      if (sql === 'COUNT') {
+        return { columns: [{ name: TOTAL_ROWS_COLUMN, type: 'Integer', values: [1000] }], rowCount: 1, epoch, elapsedMs: 0 };
+      }
+      throw new Error(`asked for every row: ${sql}`);
+    }
+    async executeWindow(_plan: Plan, epoch: number, window: ResultWindow): Promise<WindowedResult> {
+      this.windows.push(window);
+      const n = Math.max(0, Math.min(window.count, 1000 - window.offset));
+      const region = Array.from({ length: n }, (_, i) => `R${window.offset + i}`);
+      return {
+        rows: {
+          columns: [
+            { name: 'region', type: 'String', values: region },
+            { name: 'notional', type: 'Float', values: region.map(() => 1) },
+          ],
+          rowCount: n,
+          epoch,
+          elapsedMs: 0,
+        },
+        offset: window.offset,
+        total: 1000,
+      };
+    }
+  }
+  /** Plans a count as COUNT and any other query as ROWS. */
+  class CountingPlanner extends StubPlanner {
+    override async plan(query: Lambda): Promise<Plan> {
+      this.queries.push(query);
+      return { sql: unplanned(JSON.stringify(query).includes(TOTAL_ROWS_COLUMN) ? 'COUNT' : 'ROWS'), columns: [] };
+    }
+  }
+
+  it('asks the engine for the grid\'s window, not every row, and says where its rows are', async () => {
+    const engine = new Windowed();
+    const controller = new CubeController(new PlanThenRun(new CountingPlanner(), engine),
+      { window: () => ({ offset: 100, count: 20 }) });
+    const v = await controller.run(at(SNAPSHOT));
+    if (isStale(v)) throw new Error('stale');
+    assert.deepEqual(engine.windows, [{ offset: 100, count: 20 }]);
+    assert.deepEqual(engine.whole, []);
+    assert.deepEqual(v.window, { offset: 100, total: 1000 });
+    assert.equal(v.rows.rowCount, 20);
+    assert.equal(v.rows.columns[0]?.values[0], 'R100');
+    assert.equal(v.truncated.length, 0);
+  });
+
+  it('cuts the result at the row limit: the window past it is shorter, and the count says how many in all', async () => {
+    const engine = new Windowed();
+    const controller = new CubeController(new PlanThenRun(new CountingPlanner(), engine),
+      { window: () => ({ offset: 490, count: 20 }) });
+    const v = await controller.run(at({ ...SNAPSHOT, maxRows: 500 }));
+    if (isStale(v)) throw new Error('stale');
+    assert.deepEqual(v.window, { offset: 490, total: 500 });
+    assert.equal(v.rows.rowCount, 10);
+    assert.equal(v.rows.columns[0]?.values[9], 'R499');
+    assert.equal(v.truncated.length, 1);
+    assert.equal(v.totalRows, 1000);
+    assert.deepEqual(engine.whole, ['COUNT']);
+  });
+
+  it('reads every row where the grid asks for no window, or the runner has none', async () => {
+    const remote = new CubeController(new RemoteRun(new StubExecutor()), { window: () => ({ offset: 0, count: 5 }) });
+    const r = await remote.run(at(SNAPSHOT));
+    if (isStale(r)) throw new Error('stale');
+    assert.equal(r.window, undefined);
+    const engine = new LocalEngine();
+    const planned = new CubeController(new PlanThenRun(new StubPlanner(), engine));
+    const p = await planned.run(at(SNAPSHOT));
+    if (isStale(p)) throw new Error('stale');
+    assert.equal(p.window, undefined);
+    assert.equal(new PlanThenRun(new StubPlanner(), engine).window, undefined);
+  });
+
+  it('keeps the window through a lens and a rebase, each rewriting the query it asks', async () => {
+    const engine = new Windowed();
+    const planner = new CountingPlanner();
+    const runner = new PlanThenRun(planner, engine);
+    const lens = (_q: Lambda): Lambda => fromElement('demo::Lensed').select(['region']).lambda();
+    const viaLens = lensed(runner, lens).window;
+    assert.ok(viaLens);
+    await viaLens(Q, SNAPSHOT, { offset: 0, count: 3 });
+    assert.match(toJson(planner.queries.at(-1)!), /demo::Lensed/);
+    const copy = variable('copy');
+    const viaRebase = rebased(runner, variable('trades'), copy).window;
+    assert.ok(viaRebase);
+    await viaRebase(fromElement('demo::T').select(['region']).lambda(), SNAPSHOT, { offset: 0, count: 3 });
+    assert.equal(engine.windows.length, 2);
+    assert.equal(lensed(new RemoteRun(new StubExecutor()), lens).window, undefined);
   });
 });

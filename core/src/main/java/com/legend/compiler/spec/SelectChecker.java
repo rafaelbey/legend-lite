@@ -18,7 +18,11 @@ final class SelectChecker {
     }
 
     static TypedSpec check(Typer t, AppliedFunction af, Env env) {
-        Application a = t.checkGeneric(af, env);
+        return of(t.checkGeneric(af, env));
+    }
+
+    /** {@code select} applied as {@code a}. */
+    static TypedSpec of(Application a) {
         List<String> columns = Args.outputColumns(a);
         // ~[] is legal where zero columns MEAN something (groupBy's
         // whole-relation aggregate); a zero-column PROJECTION is not it.

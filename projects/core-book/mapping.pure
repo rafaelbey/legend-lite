@@ -12,6 +12,7 @@ Mapping core_book::Mapping
       name: [core_book::Store] CB_BOOK.NAME,
       parentBookId: [core_book::Store] CB_BOOK.PARENT_BOOK_ID,
       baseCurrency: [core_book::Store] CB_BOOK.BASE_CURRENCY,
+      legalEntityId: [core_book::Store] CB_BOOK.LEGAL_ENTITY_ID,
       isActive: [core_book::Store] CB_BOOK.IS_ACTIVE,
       openDate: [core_book::Store] CB_BOOK.OPEN_DATE,
       closeDate: [core_book::Store] CB_BOOK.CLOSE_DATE,

@@ -87,11 +87,16 @@ public final class TypedSubst {
     }
 
     /** One position of the walk: the entries still live (not shadowed),
-     * the free variables of each entry's term, and the binders renamed
-     * above. */
+     * the free variables of each entry's term, the binders renamed
+     * above, and what each node met here became. */
     private record Scope(Map<String, TypedSpec> env, Map<String, Set<String>> free,
             Map<String, String> renames, Set<String> mentioned, Set<String> reserved,
-            Set<String> reservedForLets) {
+            Set<String> reservedForLets, Map<TypedSpec, TypedSpec> done) {
+
+        Scope(Map<String, TypedSpec> env, Map<String, Set<String>> free, Map<String, String> renames,
+                Set<String> mentioned, Set<String> reserved, Set<String> reservedForLets) {
+            this(env, free, renames, mentioned, reserved, reservedForLets, new java.util.IdentityHashMap<>());
+        }
 
         /** Whether a binder named {@code b} can capture at all: only a
          * name some term mentions free, a name given to a binder above,
@@ -112,11 +117,23 @@ public final class TypedSubst {
             return new Scope(e, free, r, mentioned, reserved, reservedForLets);
         }
 
+        /** {@code n} in this scope, each node once ({@link TypedSpec#rewriteNodes}): what a shared node becomes is
+         * shared still. */
         TypedSpec walk(TypedSpec n) {
             if (env.isEmpty() && renames.isEmpty() && reserved.isEmpty()
                     && reservedForLets.isEmpty()) {
                 return n;
             }
+            TypedSpec was = done.get(n);
+            if (was != null) {
+                return was;
+            }
+            TypedSpec r = walked(n);
+            done.put(n, r);
+            return r;
+        }
+
+        private TypedSpec walked(TypedSpec n) {
             return switch (n) {
                 case TypedVariable v -> {
                     String renamed = renames.get(v.name());

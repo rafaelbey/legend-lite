@@ -79,10 +79,14 @@ class SystemEditionReadsLedgerTest extends EditionReadsLedgerTest {
             // (3)): a legend-engine project's service tests run at legend-engine's door, its audience's one choice --
             // the audience and its three answers (admitted, edgeRun, options) in place of lite's edition and the
             // product's run (testexec.NoEdgeRun.NONE, 1: gone)
-            Map.entry("compat.ServiceTestRunner -> compat.EngineProjectAudience.INSTANCE", 3),   // 1 -> 3 (the audit of build 4 (one-edition program), 2026-12-04, fix 5; GROWN,
+            // 3 -> 1 (2026-12-24, the parity program's climb, climb/function-suites.md: the runner's one door, chosen in
+            // one place for every kind of test it runs; a shrink)
+            Map.entry("compat.ServiceTestRunner -> compat.EngineProjectAudience.INSTANCE", 1),   // 1 -> 3 (the audit of build 4 (one-edition program), 2026-12-04, fix 5; GROWN,
             // the orchestrator's reading, 2026-12-04, of the user's "Okay" to batch 2 as it was put to them (FOR-THE-USER.md, "Batch 2 AS IT WAS PUT", row 10: "two rows in another"; reads in main code, not tests); this row was not named to the user by itself): planJson admits and plans as the run does, at legend-engine's project door
             // + (the audit of build 4 (one-edition program), 2026-12-04, fix 5; GROWN, the orchestrator's reading, 2026-12-04, of the user's "Okay" to batch 2 as it was put to them (FOR-THE-USER.md, "Batch 2 AS IT WAS PUT", row 10: "two rows in another"; reads in main code, not tests); this row was not named to the user by itself): planJson's admit and options, the door's
-            Map.entry("compat.ServiceTestRunner -> compat.EngineProjectAudience.admitted", 1),
+            // (compat.ServiceTestRunner -> compat.EngineProjectAudience.admitted, 1: gone 2026-12-23, the parity program's
+            // climb, docs/records/parity-program-2026-12-23/climb/test-suites.md: a test's plan is admitted through its
+            // audience, as its run is; a shrink)
             Map.entry("compat.ServiceTestRunner -> compat.EngineProjectAudience.options", 1),
             // (compat.ServiceTestRunner -> result.ResultSink.execution, 1: the hook deleted 2026-12-03, L7's C35, the
             // user's "Yes on run id" -- the run's id a fact of every answer; a shrink)

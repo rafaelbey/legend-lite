@@ -585,6 +585,38 @@ class JsonTest {
             assertEquals("é", s.value());
         }
 
+        @Test void parseDecodesEveryEscapeBetweenRunsOfPlainText() {
+            StringBuilder written = new StringBuilder("\"");
+            StringBuilder expected = new StringBuilder();
+            String[][] escapes = {{"\\n", "\n"}, {"\\\"", "\""}, {"\\\\", "\\"}, {"\\/", "/"}, {"\\r", "\r"},
+                    {"\\t", "\t"}, {"\\b", "\b"}, {"\\f", "\f"}, {"\\u00e9", "\u00e9"}, {"\\ud83d\\ude00", "\ud83d\ude00"}};
+            for (int i = 0; i < 400; i++) {
+                String run = "x".repeat(i % 7) + i;
+                written.append(run).append(escapes[i % escapes.length][0]);
+                expected.append(run).append(escapes[i % escapes.length][1]);
+                if (i % 3 == 0) {
+                    // two escapes with nothing between them
+                    written.append("\\n");
+                    expected.append('\n');
+                }
+            }
+            String text = written.append("\"").toString();
+            assertEquals(expected.toString(), ((Json.Str) Json.parse(text)).value());
+            assertEquals(expected.toString(), JsonCursor.of("[" + text + ", 1]", new Json.Config(64)).tree() instanceof Json.Arr arr
+                    ? ((Json.Str) arr.items().get(0)).value() : null);
+        }
+
+        @Test void parseRefusesAStringAfterItsEscapesAtTheSamePlace() {
+            assertEquals("Unterminated string at line 1 col 8",
+                    assertThrows(IllegalArgumentException.class, () -> Json.parse("\"ab\\ncd")).getMessage());
+            assertEquals("Invalid escape: \\x at line 1 col 8",
+                    assertThrows(IllegalArgumentException.class, () -> Json.parse("\"a\\nb\\xc\"")).getMessage());
+            assertEquals("Unescaped control character in string: 0x1 at line 1 col 7",
+                    assertThrows(IllegalArgumentException.class, () -> Json.parse("\"a\\nb\u0001\"")).getMessage());
+            assertEquals("Bad unicode escape at line 1 col 7",
+                    assertThrows(IllegalArgumentException.class, () -> Json.parse("\"a\\n\\u12")).getMessage());
+        }
+
         @Test void parseHandlesSlashEscape() {
             Json.Str s = (Json.Str) Json.parse("\"a\\/b\"");
             assertEquals("a/b", s.value());

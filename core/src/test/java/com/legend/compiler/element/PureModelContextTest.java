@@ -108,6 +108,36 @@ class PureModelContextTest {
     }
 
     @Test
+    @DisplayName("a table is typed once, through an include too, its facts in declaration order")
+    void findTableTypesATableOnce() {
+        var ctx = com.legend.Compiler.compileModel("""
+                ###Relational
+                Database store::Base
+                (
+                  Schema S
+                  (
+                    Table T (ID INTEGER PRIMARY KEY, "odd name" VARCHAR(10), AMOUNT DECIMAL(10, 2) NOT NULL)
+                  )
+                  Table U (ID INTEGER)
+                )
+                Database store::DB
+                (
+                  include store::Base
+                )
+                """);
+        TypedTable t = ctx.findTable("store::Base", "S.T").orElseThrow();
+        assertSame(t, ctx.findTable("store::Base", "S.T").orElseThrow());
+        assertSame(t, ctx.findTable("store::DB", "S.T").orElseThrow());
+        assertEquals(List.of("ID", "odd name", "AMOUNT"),
+                t.rows().columns().stream().map(com.legend.compiler.element.type.Type.Column::name).toList());
+        assertEquals(List.of("odd name"), List.copyOf(t.quotedColumns()));
+        assertEquals(List.of("ID", "odd name", "AMOUNT"), List.copyOf(t.storedTypes().keySet()));
+        assertEquals(List.of("ID"), t.key());
+        assertTrue(ctx.findTable("store::DB", "U").isPresent());
+        assertTrue(ctx.findTable("store::DB", "S.Missing").isEmpty());
+    }
+
+    @Test
     @DisplayName("enum materializes to its ordered values")
     void findEnumMaterializesValues() {
         TypedEnum color = fixture().findEnum("model::Color").orElseThrow();
@@ -120,6 +150,24 @@ class PureModelContextTest {
         Property home = fixture().findProperty("model::Person", "home").orElseThrow();
         assertEquals("home", home.name());
         assertInstanceOf(Type.ClassType.class, home.type());
+    }
+
+    @Test
+    @DisplayName("a property is found on the class, then up its supertypes, the nearer first")
+    void findPropertyReadsTheClassThenItsSupertypes() {
+        var ctx = com.legend.Compiler.compileModel("""
+                Class model::Named { name: String[1]; code: String[1]; }
+                Class model::Aged { age: Integer[1]; }
+                Class model::Person extends model::Named, model::Aged { nick: String[0..1]; }
+                """);
+        assertEquals("nick", ctx.findProperty("model::Person", "nick").orElseThrow().name());
+        assertSame(ctx.findProperty("model::Named", "code").orElseThrow(),
+                ctx.findProperty("model::Person", "code").orElseThrow());
+        assertSame(ctx.findProperty("model::Aged", "age").orElseThrow(),
+                ctx.findProperty("model::Person", "age").orElseThrow());
+        assertTrue(ctx.findProperty("model::Person", "missing").isEmpty());
+        assertTrue(ctx.findProperty("model::Aged", "name").isEmpty());
+        assertTrue(ctx.findProperty("model::Missing", "name").isEmpty());
     }
 
     // ====================================================================

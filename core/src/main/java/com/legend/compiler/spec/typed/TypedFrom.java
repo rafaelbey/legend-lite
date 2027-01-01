@@ -31,37 +31,46 @@ import java.util.Optional;
  *                and kept by every rebuild below; read by the inliner's placement
  *                alone ({@code UserCallInliner}), never by the resolver or the
  *                lowering. A query's own from() never carries it.
+ * @param runtimeValue a runtime written as a value that may hold a model connection: which it holds is read into the
+ *                context by the inliner, once the functions it calls stand in it, and the value is dropped
  * @param info    the source type unchanged
  */
 public record TypedFrom(TypedSpec source, ExecutionContext context,
                         boolean executedExtent, @com.legend.base.Nullable String extentFrame,
-                        boolean executeRows, ExprType info) implements TypedSpec {
+                        boolean executeRows, @com.legend.base.Nullable TypedSpec runtimeValue,
+                        ExprType info) implements TypedSpec {
 
     public TypedFrom(TypedSpec source, ExecutionContext context, ExprType info) {
-        this(source, context, false, null, false, info);
+        this(source, context, null, info);
+    }
+
+    /** An envelope holding {@code runtimeValue} until its model connections are read; none where it is null. */
+    public TypedFrom(TypedSpec source, ExecutionContext context,
+                     @com.legend.base.Nullable TypedSpec runtimeValue, ExprType info) {
+        this(source, context, false, null, false, runtimeValue, info);
     }
 
     /** An envelope with no frame boundary ({@link #executeRows} false). */
     public TypedFrom(TypedSpec source, ExecutionContext context,
                      boolean executedExtent, @com.legend.base.Nullable String extentFrame, ExprType info) {
-        this(source, context, executedExtent, extentFrame, false, info);
+        this(source, context, executedExtent, extentFrame, false, null, info);
     }
 
     /** The same envelope as an {@code execute(...)}'s query: the frame boundary ({@link #executeRows}). */
     public TypedFrom asExecuteRows() {
-        return new TypedFrom(source, context, executedExtent, extentFrame, true, info);
+        return new TypedFrom(source, context, executedExtent, extentFrame, true, runtimeValue, info);
     }
 
     /** The same envelope (context, executed-extent fact, extent frame) over
      * another source; a rebuild never drops the frame a reader ranges over. */
     public TypedFrom withSource(TypedSpec src, ExprType info) {
-        return new TypedFrom(src, context, executedExtent, extentFrame, executeRows, info);
+        return new TypedFrom(src, context, executedExtent, extentFrame, executeRows, runtimeValue, info);
     }
 
     /** The same envelope as the EXECUTED EXTENT of a planned class frame
      * (lean ladder rung 12): the class's root table is the frame's CTE. */
     public TypedFrom withExtentFrame(String frame) {
-        return new TypedFrom(source, context, true, frame, executeRows, info);
+        return new TypedFrom(source, context, true, frame, executeRows, runtimeValue, info);
     }
 
     /** References only (a wrapper envelope). */
@@ -72,12 +81,17 @@ public record TypedFrom(TypedSpec source, ExecutionContext context,
 
     /** The same envelope flagged as an executed frame's extent. */
     public TypedFrom withExecutedExtent() {
-        return new TypedFrom(source, context, true, extentFrame, executeRows, info);
+        return new TypedFrom(source, context, true, extentFrame, executeRows, runtimeValue, info);
     }
 
     /** The same envelope under another context. */
     public TypedFrom withContext(ExecutionContext c) {
-        return new TypedFrom(source, c, executedExtent, extentFrame, executeRows, info);
+        return new TypedFrom(source, c, executedExtent, extentFrame, executeRows, runtimeValue, info);
+    }
+
+    /** The same envelope holding {@code runtime} until its model connections are read; null once they are. */
+    public TypedFrom withRuntimeValue(@com.legend.base.Nullable TypedSpec runtime) {
+        return new TypedFrom(source, context, executedExtent, extentFrame, executeRows, runtime, info);
     }
 
     public Optional<TypedPackageableRef> mapping() {
@@ -88,11 +102,11 @@ public record TypedFrom(TypedSpec source, ExecutionContext context,
         return context.runtime();
     }
 
-    public List<String> chainMappings() {
+    public @com.legend.base.Nullable List<String> chainMappings() {
         return context.chainMappings();
     }
 
-    public java.util.Map<String, String> jsonSources() {
+    public java.util.@com.legend.base.Nullable Map<String, String> jsonSources() {
         return context.jsonSources();
     }
 
@@ -110,13 +124,16 @@ public record TypedFrom(TypedSpec source, ExecutionContext context,
         out.add(source);
         context.mapping().ifPresent(out::add);
         context.runtime().ifPresent(out::add);
+        if (runtimeValue != null) {
+            out.add(runtimeValue);
+        }
         return out;
     }
 
     @Override
     public TypedSpec withChildren(java.util.List<TypedSpec> kids) {
         int n = 1 + (context.mapping().isPresent() ? 1 : 0)
-                + (context.runtime().isPresent() ? 1 : 0);
+                + (context.runtime().isPresent() ? 1 : 0) + (runtimeValue != null ? 1 : 0);
         TypedSpec.expectChildren(kids, n, "TypedFrom");
         int i = 1;
         Optional<TypedPackageableRef> m = context.mapping().isPresent()
@@ -125,11 +142,11 @@ public record TypedFrom(TypedSpec source, ExecutionContext context,
         Optional<TypedPackageableRef> r = context.runtime().isPresent()
                 ? Optional.of((TypedPackageableRef) kids.get(i))
                 : Optional.empty();
-        return new TypedFrom(kids.get(0), context.withMapping(m).withRuntime(r),
-                executedExtent, extentFrame, executeRows, info);
+        return new TypedFrom(kids.get(0), context.withMapping(m).withRuntime(r), executedExtent, extentFrame,
+                executeRows, runtimeValue != null ? kids.get(n - 1) : null, info);
     }
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedFrom(source, context, executedExtent, extentFrame, executeRows, info);
+        return new TypedFrom(source, context, executedExtent, extentFrame, executeRows, runtimeValue, info);
     }
 }

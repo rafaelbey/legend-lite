@@ -29,9 +29,9 @@ import java.util.Optional;
  * <em>present</em> for functions compiled from source, and <em>absent</em> for
  * natives (signature-only) and for functions loaded from a {@code .legend}
  * dependency (you hold the dependency's compiled body separately, never its
- * AST). The body is a {@code List} of statements (a Pure body is a statement
- * sequence); {@link Optional} distinguishes "no body" (native/dependency) from a
- * present-but-empty {@code {}} body.
+ * AST). A body is the statements it was written as, or what the normalizer built
+ * it as ({@link com.legend.model.FunctionBody}); {@link Optional} distinguishes
+ * "no body" (native/dependency) from a present-but-empty {@code {}} body.
  *
  * <p>Overloads are <strong>not</strong> disambiguated here: several
  * {@code TypedFunction}s may share one FQN and are returned together as the
@@ -44,8 +44,8 @@ import java.util.Optional;
  * @param parameters             classified parameters in source order
  * @param returnType             classified return type
  * @param returnMultiplicity     classified return multiplicity
- * @param body                   parsed, un-type-checked body statements; empty for
- *                               natives and {@code .legend} dependencies
+ * @param body                   the un-type-checked body; empty for natives and
+ *                               {@code .legend} dependencies
  * @param isNative               {@code true} for {@code native function} declarations
  */
 public record TypedFunction(
@@ -55,7 +55,7 @@ public record TypedFunction(
         List<TypedParameter> parameters,
         Type returnType,
         Multiplicity returnMultiplicity,
-        Optional<List<ValueSpecification>> body,
+        Optional<com.legend.model.FunctionBody> body,
         boolean isNative,
         com.legend.model.@com.legend.base.Nullable Function definition,
         com.legend.model.@com.legend.base.Nullable FunctionId id) implements TypedElement {
@@ -81,7 +81,7 @@ public record TypedFunction(
     public TypedFunction(String qualifiedName, List<String> typeParameters,
                          List<String> multiplicityParameters, List<TypedParameter> parameters,
                          Type returnType, Multiplicity returnMultiplicity,
-                         Optional<List<ValueSpecification>> body, boolean isNative) {
+                         Optional<com.legend.model.FunctionBody> body, boolean isNative) {
         this(qualifiedName, typeParameters, multiplicityParameters, parameters,
                 returnType, returnMultiplicity, body, isNative, null, null);
     }
@@ -91,7 +91,7 @@ public record TypedFunction(
                          @com.legend.base.Nullable List<String> multiplicityParameters,
                          @com.legend.base.Nullable List<TypedParameter> parameters,
                          Type returnType, Multiplicity returnMultiplicity,
-                         @com.legend.base.Nullable Optional<List<ValueSpecification>> body,
+                         @com.legend.base.Nullable Optional<com.legend.model.FunctionBody> body,
                          boolean isNative,
                          com.legend.model.@com.legend.base.Nullable Function definition) {
         this(qualifiedName, typeParameters, multiplicityParameters, parameters, returnType, returnMultiplicity,
@@ -105,7 +105,7 @@ public record TypedFunction(
                          @com.legend.base.Nullable List<String> multiplicityParameters,
                          @com.legend.base.Nullable List<TypedParameter> parameters,
                          Type returnType, Multiplicity returnMultiplicity,
-                         @com.legend.base.Nullable Optional<List<ValueSpecification>> body,
+                         @com.legend.base.Nullable Optional<com.legend.model.FunctionBody> body,
                          boolean isNative,
                          com.legend.model.@com.legend.base.Nullable Function definition,
                          com.legend.model.@com.legend.base.Nullable FunctionId id) {
@@ -121,9 +121,16 @@ public record TypedFunction(
                 ? List.of() : List.copyOf(parameters);
         this.returnType = returnType;
         this.returnMultiplicity = returnMultiplicity;
-        this.body = body == null ? Optional.empty() : body.map(List::copyOf);
+        this.body = body == null ? Optional.empty() : body;
         this.isNative = isNative;
         this.definition = definition;
         this.id = id;
+    }
+
+    /** The statements of the body, where it is written as Pure: empty for a function with no body, and for one
+     *  the normalizer built of nodes, which holds no Pure to read. */
+    public Optional<List<ValueSpecification>> statements() {
+        return body.map(b -> b instanceof com.legend.model.FunctionBody.Statements written
+                ? written.statements() : null);
     }
 }

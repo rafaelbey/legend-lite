@@ -187,8 +187,8 @@ public final class UpstreamTestBodies {
     private static @com.legend.base.Nullable List<TypedSpec> unfolded(com.legend.TypedQuery typed,
             com.legend.compiler.spec.typed.TypedLet let, com.legend.compiler.spec.typed.TypedUserCall call,
             java.util.Set<String> bodyNames) {
-        if (call.callee().body().isEmpty() || call.callee().body().get().size() < 2
-                || call.callee().body().get().stream().noneMatch(UpstreamTestBodies::anAssertCall)) {
+        if (call.callee().statements().isEmpty() || call.callee().statements().get().size() < 2
+                || call.callee().statements().get().stream().noneMatch(UpstreamTestBodies::anAssertCall)) {
             return null;
         }
         List<TypedSpec> statements = typed.specs().compile(call.callee()).body();

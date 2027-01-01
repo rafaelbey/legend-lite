@@ -489,6 +489,17 @@
       "op": "query/plan",
       "request": {
         "model": "###Pure\nClass t::P { name: String[1]; age: Integer[1]; }\nEnum t::Side { BUY, SELL }\n###Relational\nDatabase t::DB ( Table PERSON ( NAME VARCHAR(200), AGE INTEGER ) )\n###Mapping\nMapping t::M ( t::P: Relational { ~mainTable [t::DB] PERSON name: [t::DB] PERSON.NAME, age: [t::DB] PERSON.AGE } )\n###Connection\nRelationalDatabaseConnection t::C { type: DuckDB; specification: DuckDB { }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }\n",
+        "runtime": "t::RT"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a query that says no place to run, and is given none, is refused, kind compile",
+      "op": "query/plan",
+      "request": {
+        "model": "###Pure\nClass t::P { name: String[1]; age: Integer[1]; }\nEnum t::Side { BUY, SELL }\n###Relational\nDatabase t::DB ( Table PERSON ( NAME VARCHAR(200), AGE INTEGER ) )\n###Mapping\nMapping t::M ( t::P: Relational { ~mainTable [t::DB] PERSON name: [t::DB] PERSON.NAME, age: [t::DB] PERSON.AGE } )\n###Connection\nRelationalDatabaseConnection t::C { type: DuckDB; specification: DuckDB { }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }\n",
         "query": {
           "_type": "lambda",
           "body": [
@@ -569,7 +580,7 @@
         }
       },
       "refusal": {
-        "kind": "request"
+        "kind": "compile"
       }
     },
     {
@@ -1174,6 +1185,1325 @@
             ]
           }
         }
+      }
+    },
+    {
+      "name": "a pivot that takes a value planned on Postgres: each value named once beside the statement's own text, the keys' last, and the session told how a value is written as text",
+      "op": "query/plan",
+      "request": {
+        "model": "###Relational\nDatabase t::DB ( Table T ( ID BIGINT PRIMARY KEY, S VARCHAR(20) ) )\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; type: Postgres; specification: Static { name: 'd'; host: 'h'; port: 5432; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ ]; connections: [ t::DB: [ c: t::C ] ]; }\n",
+        "query": {
+          "_type": "lambda",
+          "parameters": [
+            {
+              "_type": "var",
+              "name": "n",
+              "genericType": {
+                "rawType": {
+                  "_type": "packageableType",
+                  "fullPath": "Integer"
+                },
+                "typeArguments": [],
+                "multiplicityArguments": [],
+                "typeVariableValues": []
+              },
+              "multiplicity": {
+                "lowerBound": 1,
+                "upperBound": 1
+              }
+            }
+          ],
+          "body": [
+            {
+              "_type": "func",
+              "function": "pivot",
+              "parameters": [
+                {
+                  "_type": "func",
+                  "function": "select",
+                  "parameters": [
+                    {
+                      "_type": "func",
+                      "function": "filter",
+                      "parameters": [
+                        {
+                          "_type": "classInstance",
+                          "type": ">",
+                          "value": {
+                            "path": [
+                              "t::DB",
+                              "T"
+                            ]
+                          }
+                        },
+                        {
+                          "_type": "lambda",
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "r"
+                            }
+                          ],
+                          "body": [
+                            {
+                              "_type": "func",
+                              "function": "greaterThan",
+                              "parameters": [
+                                {
+                                  "_type": "property",
+                                  "property": "ID",
+                                  "parameters": [
+                                    {
+                                      "_type": "var",
+                                      "name": "r"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "_type": "var",
+                                  "name": "n"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "_type": "classInstance",
+                      "type": "colSpecArray",
+                      "value": {
+                        "colSpecs": [
+                          {
+                            "name": "S"
+                          },
+                          {
+                            "name": "ID"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_type": "classInstance",
+                  "type": "colSpecArray",
+                  "value": {
+                    "colSpecs": [
+                      {
+                        "name": "S"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "_type": "classInstance",
+                  "type": "colSpecArray",
+                  "value": {
+                    "colSpecs": [
+                      {
+                        "name": "n",
+                        "function1": {
+                          "_type": "lambda",
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "r"
+                            }
+                          ],
+                          "body": [
+                            {
+                              "_type": "property",
+                              "property": "ID",
+                              "parameters": [
+                                {
+                                  "_type": "var",
+                                  "name": "r"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "function2": {
+                          "_type": "lambda",
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "y"
+                            }
+                          ],
+                          "body": [
+                            {
+                              "_type": "func",
+                              "function": "count",
+                              "parameters": [
+                                {
+                                  "_type": "var",
+                                  "name": "y"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "runtime": "t::RT"
+      },
+      "answerIncludes": {
+        "plan": {
+          "root": {
+            "_type": "keyed",
+            "keys": {
+              "named": {
+                "statement": "SELECT \"_pct_keys\".\"_pct_t\" AS \"_pct_t\", concat(\"_pct_keys\".\"_pct_t\", '__|__n') AS \"_pct_n0\"\nFROM (\n  SELECT DISTINCT \"t0\".s AS \"_pct_k\", CAST(\"t0\".s AS VARCHAR) AS \"_pct_t\"\n  FROM t AS \"t0\"\n  WHERE \"t0\".id > CAST($1 AS BIGINT) AND \"t0\".s IS NOT NULL\n) AS \"_pct_keys\"\nORDER BY \"_pct_keys\".\"_pct_k\" NULLS LAST",
+                "values": [
+                  {
+                    "_type": "parameter",
+                    "name": "n"
+                  }
+                ]
+              }
+            },
+            "body": {
+              "statement": "SELECT COUNT(CASE WHEN \"t0\".s = ? THEN \"t0\".id END) AS \"_pk__u0\"\nFROM t AS \"t0\"\nWHERE \"t0\".id > ?",
+              "named": {
+                "statement": "SELECT COUNT(CASE WHEN \"t0\".s = (CAST($2 AS VARCHAR[]))[1 + ] THEN \"t0\".id END) AS \"_pk__u0\"\nFROM t AS \"t0\"\nWHERE \"t0\".id > CAST($1 AS BIGINT)",
+                "values": [
+                  {
+                    "_type": "parameter",
+                    "name": "n"
+                  },
+                  {
+                    "_type": "keys",
+                    "cell": 0
+                  }
+                ],
+                "regions": [
+                  {
+                    "start": 7,
+                    "end": 92,
+                    "lead": "",
+                    "separator": ", ",
+                    "empty": null,
+                    "firstSlot": 0,
+                    "slotCount": 0,
+                    "counters": [
+                      60,
+                      87
+                    ]
+                  }
+                ]
+              },
+              "target": {
+                "session": [
+                  "SET TimeZone='UTC'",
+                  "SET DateStyle='ISO'",
+                  "SET extra_float_digits=3"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the same planned on Snowflake: a statement and its values as the one call that a request takes them beside",
+      "op": "query/plan",
+      "request": {
+        "model": "###Relational\nDatabase t::DB ( Table T ( ID BIGINT PRIMARY KEY, S VARCHAR(20) ) )\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; type: Snowflake; specification: Snowflake { name: 'lake'; account: 'acme'; warehouse: 'wh'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'u'; privateKeyVaultReference: 'K'; passPhraseVaultReference: 'P'; }; }\n###Runtime\nRuntime t::RT { mappings: [ ]; connections: [ t::DB: [ c: t::C ] ]; }\n",
+        "query": {
+          "_type": "lambda",
+          "parameters": [
+            {
+              "_type": "var",
+              "name": "n",
+              "genericType": {
+                "rawType": {
+                  "_type": "packageableType",
+                  "fullPath": "Integer"
+                },
+                "typeArguments": [],
+                "multiplicityArguments": [],
+                "typeVariableValues": []
+              },
+              "multiplicity": {
+                "lowerBound": 1,
+                "upperBound": 1
+              }
+            }
+          ],
+          "body": [
+            {
+              "_type": "func",
+              "function": "pivot",
+              "parameters": [
+                {
+                  "_type": "func",
+                  "function": "select",
+                  "parameters": [
+                    {
+                      "_type": "func",
+                      "function": "filter",
+                      "parameters": [
+                        {
+                          "_type": "classInstance",
+                          "type": ">",
+                          "value": {
+                            "path": [
+                              "t::DB",
+                              "T"
+                            ]
+                          }
+                        },
+                        {
+                          "_type": "lambda",
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "r"
+                            }
+                          ],
+                          "body": [
+                            {
+                              "_type": "func",
+                              "function": "greaterThan",
+                              "parameters": [
+                                {
+                                  "_type": "property",
+                                  "property": "ID",
+                                  "parameters": [
+                                    {
+                                      "_type": "var",
+                                      "name": "r"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "_type": "var",
+                                  "name": "n"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "_type": "classInstance",
+                      "type": "colSpecArray",
+                      "value": {
+                        "colSpecs": [
+                          {
+                            "name": "S"
+                          },
+                          {
+                            "name": "ID"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "_type": "classInstance",
+                  "type": "colSpecArray",
+                  "value": {
+                    "colSpecs": [
+                      {
+                        "name": "S"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "_type": "classInstance",
+                  "type": "colSpecArray",
+                  "value": {
+                    "colSpecs": [
+                      {
+                        "name": "n",
+                        "function1": {
+                          "_type": "lambda",
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "r"
+                            }
+                          ],
+                          "body": [
+                            {
+                              "_type": "property",
+                              "property": "ID",
+                              "parameters": [
+                                {
+                                  "_type": "var",
+                                  "name": "r"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "function2": {
+                          "_type": "lambda",
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "y"
+                            }
+                          ],
+                          "body": [
+                            {
+                              "_type": "func",
+                              "function": "count",
+                              "parameters": [
+                                {
+                                  "_type": "var",
+                                  "name": "y"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "runtime": "t::RT"
+      },
+      "answerIncludes": {
+        "plan": {
+          "root": {
+            "_type": "keyed",
+            "keys": {
+              "statement": "SELECT \"_pct_keys\".\"_pct_t\" AS \"_pct_t\", (COALESCE(\"_pct_keys\".\"_pct_t\", '') || '__|__n') AS \"_pct_n0\"\nFROM (\n  SELECT DISTINCT \"t0\".\"S\" AS \"_pct_k\", CAST(\"t0\".\"S\" AS VARCHAR) AS \"_pct_t\"\n  FROM \"T\" AS \"t0\"\n  WHERE \"t0\".\"ID\" > ? AND \"t0\".\"S\" IS NOT NULL\n) AS \"_pct_keys\"\nORDER BY \"_pct_keys\".\"_pct_k\" NULLS LAST",
+              "named": {
+                "statement": "WITH lite AS PROCEDURE (V0 NUMBER(38,0)) RETURNS TABLE () LANGUAGE SQL AS '\nBEGIN\nALTER SESSION SET TIMEZONE=''UTC'',WEEK_START=1,WEEK_OF_YEAR_POLICY=1,TIMESTAMP_TYPE_MAPPING=''TIMESTAMP_NTZ'',QUOTED_IDENTIFIERS_IGNORE_CASE=FALSE,MULTI_STATEMENT_COUNT=0,JSON_INDENT=0,STRICT_JSON_OUTPUT=TRUE,DATE_INPUT_FORMAT=''AUTO'',TIME_INPUT_FORMAT=''AUTO'',TIMESTAMP_INPUT_FORMAT=''AUTO'',DATE_OUTPUT_FORMAT=''YYYY-MM-DD'',TIME_OUTPUT_FORMAT=''HH24:MI:SS'',TIMESTAMP_NTZ_OUTPUT_FORMAT=''YYYY-MM-DD HH24:MI:SS.FF3'';\nLET answer RESULTSET := (\nSELECT \"_pct_keys\".\"_pct_t\" AS \"_pct_t\", (COALESCE(\"_pct_keys\".\"_pct_t\", '''') || ''__|__n'') AS \"_pct_n0\"\nFROM (\n  SELECT DISTINCT \"t0\".\"S\" AS \"_pct_k\", CAST(\"t0\".\"S\" AS VARCHAR) AS \"_pct_t\"\n  FROM \"T\" AS \"t0\"\n  WHERE \"t0\".\"ID\" > :V0 AND \"t0\".\"S\" IS NOT NULL\n) AS \"_pct_keys\"\nORDER BY \"_pct_keys\".\"_pct_k\" NULLS LAST\n);\nRETURN TABLE(answer);\nEND' CALL lite(TO_NUMBER(?, 38, 0))",
+                "values": [
+                  {
+                    "_type": "parameter",
+                    "name": "n"
+                  }
+                ]
+              }
+            },
+            "body": {
+              "named": {
+                "values": [
+                  {
+                    "_type": "parameter",
+                    "name": "n"
+                  },
+                  {
+                    "_type": "keys",
+                    "cell": 0
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a load planned: lite's plan, data, its file named by what is in it, and the marked ingest that follows it named as a command to send back",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views autoTrigger=true\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "name": "trades.csv",
+                "size": 1234,
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"
+              }
+            ],
+            "request": "eod-2026-12-22"
+          }
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "format": "legend-lite-plan",
+          "writes": true,
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "load",
+                "cadence": "AT_STEP",
+                "steps": [
+                  {
+                    "_type": "file",
+                    "ref": {
+                      "namespace": "HOST",
+                      "name": "trades.csv",
+                      "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+                      "size": 1234
+                    },
+                    "delivery": {
+                      "_type": "reads"
+                    }
+                  }
+                ]
+              },
+              {
+                "_type": "tdsResult",
+                "shape": "RELATION",
+                "columns": [
+                  {
+                    "name": "dataset",
+                    "type": "String"
+                  },
+                  {
+                    "name": "batch",
+                    "type": "Integer"
+                  },
+                  {
+                    "name": "already_landed",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "next": {
+          "commands": [
+            {
+              "name": "t::Views",
+              "command": {
+                "refresh": {
+                  "ingest": "t::Views"
+                }
+              },
+              "after": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a load whose batch says its business date: the marked ingest that names the same class is named to be sent back with it",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Pure\nClass t::BatchInfo { businessDate: StrictDate[1]; }\n###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly batchAttributesType=t::BatchInfo\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views autoTrigger=true batchAttributesType=t::BatchInfo\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "name": "trades.csv",
+                "size": 1234,
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"
+              }
+            ],
+            "request": "eod-2026-12-22",
+            "attributes": {
+              "businessDate": "2026-12-24"
+            }
+          }
+        }
+      },
+      "answerIncludes": {
+        "next": {
+          "commands": [
+            {
+              "name": "t::Views",
+              "command": {
+                "refresh": {
+                  "ingest": "t::Views",
+                  "attributes": {
+                    "businessDate": "2026-12-24"
+                  }
+                }
+              },
+              "after": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a load planned of a file its database reads where it is: named by its address, pinned to no data",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "address": "@LANDING/2026-12-22/trades.csv"
+              }
+            ],
+            "request": "eod-2026-12-22"
+          }
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "format": "legend-lite-plan",
+          "writes": true,
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "load",
+                "cadence": "AT_STEP",
+                "steps": [
+                  {
+                    "_type": "statement"
+                  },
+                  {
+                    "_type": "located",
+                    "address": "@LANDING/2026-12-22/trades.csv",
+                    "digest": null,
+                    "format": {
+                      "_type": "csv",
+                      "delimiter": ",",
+                      "header": false
+                    }
+                  }
+                ]
+              },
+              {
+                "_type": "tdsResult",
+                "shape": "RELATION"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a load planned of a file at its address whose caller has read it: pinned to its SHA-256, which is its id",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "address": "@LANDING/2026-12-22/trades.csv",
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"
+              }
+            ]
+          }
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "load",
+                "steps": [
+                  {
+                    "_type": "statement"
+                  },
+                  {
+                    "_type": "located",
+                    "address": "@LANDING/2026-12-22/trades.csv",
+                    "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"
+                  }
+                ]
+              },
+              {
+                "_type": "tdsResult"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a load planned of a file its caller sent there for it alone, having checked its lines: a layout refused of any other",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV(quoteCharacter='\"', escapeCharacter='\\\\')> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "address": "@LANDING/2026-12-22/trades.csv",
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+                "sent": true
+              }
+            ]
+          }
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "load",
+                "steps": [
+                  {
+                    "_type": "statement"
+                  },
+                  {
+                    "_type": "located",
+                    "address": "@LANDING/2026-12-22/trades.csv",
+                    "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+                    "format": {
+                      "_type": "csv",
+                      "escape": "\\"
+                    }
+                  }
+                ]
+              },
+              {
+                "_type": "tdsResult"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a load planned of a file its caller sends as a statement's text: what writes it, and what takes it away",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "name": "the day's.csv",
+                "size": 1234,
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+                "folder": "0f8fad5b-d9cb-469f-a165-70867728950e"
+              }
+            ]
+          }
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "load",
+                "steps": [
+                  {
+                    "_type": "statement"
+                  },
+                  {
+                    "_type": "statement"
+                  },
+                  {
+                    "_type": "file",
+                    "ref": {
+                      "namespace": "HOST",
+                      "name": "the day's.csv",
+                      "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+                      "size": 1234
+                    },
+                    "delivery": {
+                      "_type": "text",
+                      "statement": "COPY INTO '@~/legend-lite/0f8fad5b-d9cb-469f-a165-70867728950e/the day_s.csv' FROM (SELECT ?) FILE_FORMAT = (TYPE = CSV COMPRESSION = NONE FIELD_DELIMITER = NONE RECORD_DELIMITER = NONE ESCAPE = NONE ESCAPE_UNENCLOSED_FIELD = NONE FIELD_OPTIONALLY_ENCLOSED_BY = NONE NULL_IF = () EMPTY_FIELD_AS_NULL = FALSE) SINGLE = TRUE OVERWRITE = TRUE MAX_FILE_SIZE = 1073741824",
+                      "away": "REMOVE '@~/legend-lite/0f8fad5b-d9cb-469f-a165-70867728950e/'"
+                    }
+                  }
+                ]
+              },
+              {
+                "_type": "tdsResult"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a refresh planned: a load whose rows the database computes, so it names no file",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views autoTrigger=true\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "refresh": {
+            "ingest": "t::Views",
+            "mayBeEmpty": [
+              "BY_SYMBOL"
+            ]
+          }
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "format": "legend-lite-plan",
+          "writes": true,
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "tdsResult",
+                "shape": "RELATION",
+                "columns": [
+                  {
+                    "name": "dataset",
+                    "type": "String"
+                  },
+                  {
+                    "name": "read",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "next": {
+          "commands": []
+        }
+      }
+    },
+    {
+      "name": "a deploy planned: a deployment's access points made views and functions",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views autoTrigger=true\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "deploy": {}
+        }
+      },
+      "answerIncludes": {
+        "plan": {
+          "format": "legend-lite-plan",
+          "writes": true,
+          "root": {
+            "_type": "sequence",
+            "steps": [
+              {
+                "_type": "tdsResult",
+                "shape": "RELATION",
+                "columns": [
+                  {
+                    "name": "access_point",
+                    "type": "String"
+                  },
+                  {
+                    "name": "kind",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "next": {
+          "commands": []
+        }
+      }
+    },
+    {
+      "name": "a load that names no file for a dataset is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": []
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a file whose digest is no SHA-256 is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "name": "trades.csv",
+                "size": 1234,
+                "digest": "9f"
+              }
+            ]
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a load of a file at its address, with no id of its own, is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "address": "@LANDING/2026-12-22/trades.csv"
+              }
+            ]
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a file sent for one load that names no digest is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "address": "@LANDING/2026-12-22/trades.csv",
+                "sent": true
+              }
+            ],
+            "request": "eod-2026-12-22"
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a file sent as a text whose folder is no name of its own is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "name": "the day's.csv",
+                "size": 1234,
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+                "folder": "../theirs"
+              }
+            ]
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "an address that carries a token is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::Cloud; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Cloud { store: t::DB; type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme'; warehouse: 'WH'; region: 'us-east-2'; }; auth: SnowflakePublic { publicUserName: 'loader'; privateKeyVaultReference: 'KEY'; passPhraseVaultReference: 'WORDS'; }; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "address": "s3://bucket/trades.csv?X-Amz-Signature=x"
+              }
+            ],
+            "request": "eod-2026-12-22"
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a command that names two is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "deploy": {},
+          "refresh": {
+            "ingest": "t::Views"
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a load holding a key it does not read is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile",
+        "command": {
+          "load": {
+            "ingest": "t::Trades",
+            "files": [
+              {
+                "dataset": "TRADE",
+                "name": "trades.csv",
+                "size": 1234,
+                "digest": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"
+              }
+            ],
+            "password": "x"
+          }
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a command on a deployment the model does not declare is refused, kind request",
+      "op": "deployment/plan",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ]; ]\nIngest t::Views\n[ BY_SYMBOL( |#I{t::Trades.TRADE}#->groupBy(~[SYMBOL], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\nDeployment t::OnFile { deploys: [ t::Trades, t::Views, t::Desk ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'history.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::Nowhere",
+        "command": {
+          "deploy": {}
+        }
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "the rights that each account of a deployment needs, for whoever gives them: a list for each, nothing deployed and no database asked",
+      "op": "deployment/rights",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly datasetGroup=desk\n[ TRADE( ID: Varchar(20)[1], QTY: BigInt[1] ); ]\nDeployment t::OnServer { deploys: [ t::Trades, t::Desk ]; history: t::Server; }\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Server { store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 5432; }; auth: Test; }\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnServer"
+      },
+      "answerIncludes": {
+        "accounts": [
+          {
+            "account": "gives rights on t::OnServer",
+            "by": "an administrator of the database",
+            "when": "before the first deploy, and before a later one that this list has a new line for"
+          },
+          {
+            "account": "deploys t::OnServer",
+            "by": "an administrator of the database",
+            "notes": [],
+            "rights": [
+              {
+                "object": "database lake",
+                "right": "CONNECT",
+                "why": "to sign in",
+                "statement": "GRANT CONNECT ON DATABASE lake TO <deploys t::OnServer>"
+              },
+              {
+                "object": "database lake",
+                "right": "CREATE",
+                "why": "to make its schemas: desk, t__desk",
+                "statement": "GRANT CREATE ON DATABASE lake TO <deploys t::OnServer>"
+              },
+              {
+                "object": "database lake",
+                "right": "TEMPORARY",
+                "why": "to compare each table with the model's, in one of its session's own",
+                "statement": "GRANT TEMPORARY ON DATABASE lake TO <deploys t::OnServer>"
+              }
+            ]
+          },
+          {
+            "account": "loads t::Trades",
+            "by": "gives rights on t::OnServer",
+            "when": "after the first deploy, which makes what it names, and after a later one that this list has a new line for",
+            "rights": [
+              {
+                "object": "database lake",
+                "right": "CONNECT",
+                "why": "to sign in",
+                "statement": "GRANT CONNECT ON DATABASE lake TO <loads t::Trades>"
+              },
+              {
+                "object": "database lake",
+                "right": "TEMPORARY",
+                "why": "to read what lands into tables of its session's own first",
+                "statement": "GRANT TEMPORARY ON DATABASE lake TO <loads t::Trades>"
+              },
+              {
+                "object": "schema desk",
+                "right": "USAGE",
+                "why": "to find the tables below",
+                "statement": "GRANT USAGE ON SCHEMA desk TO <loads t::Trades>"
+              },
+              {
+                "object": "table desk.trade",
+                "right": "SELECT, INSERT",
+                "why": "what it lands",
+                "statement": "GRANT SELECT, INSERT ON desk.trade TO <loads t::Trades>"
+              },
+              {
+                "object": "table desk.batch_lock",
+                "right": "SELECT, INSERT, UPDATE",
+                "why": "the number of its last batch",
+                "statement": "GRANT SELECT, INSERT, UPDATE ON desk.batch_lock TO <loads t::Trades>"
+              },
+              {
+                "object": "table desk.batch_metadata",
+                "right": "SELECT, INSERT",
+                "why": "the record of its batches",
+                "statement": "GRANT SELECT, INSERT ON desk.batch_metadata TO <loads t::Trades>"
+              }
+            ]
+          },
+          {
+            "account": "reads t::Desk",
+            "by": "gives rights on t::OnServer",
+            "when": "after the first deploy, which makes what it names, and after a later one that this list has a new line for"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a database that has no accounts says so, and is no refusal",
+      "op": "deployment/rights",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly datasetGroup=desk\n[ TRADE( ID: Varchar(20)[1], QTY: BigInt[1] ); ]\nDeployment t::OnServer { deploys: [ t::Trades, t::Desk ]; history: t::Server; }\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Server { store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 5432; }; auth: Test; }\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile"
+      },
+      "answer": {
+        "says": "DuckDB has no accounts: whoever may open its file may deploy, load and read, and there is no right to give.",
+        "accounts": []
+      }
+    },
+    {
+      "name": "the rights of a deployment that the model does not have are refused, kind request",
+      "op": "deployment/rights",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly datasetGroup=desk\n[ TRADE( ID: Varchar(20)[1], QTY: BigInt[1] ); ]\nDeployment t::OnServer { deploys: [ t::Trades, t::Desk ]; history: t::Server; }\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Server { store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 5432; }; auth: Test; }\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::Off"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a data quality rule as a query, on the deployment that holds what it reads: its validations by name, each to be counted",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfTrades",
+        "deployment": "t::OnFile"
+      },
+      "answerIncludes": {
+        "runtime": "t::OnFile",
+        "rules": [
+          "quantityIsPositive",
+          "everyTradeHasADesk"
+        ],
+        "query": {
+          "_type": "lambda",
+          "parameters": []
+        }
+      }
+    },
+    {
+      "name": "a rule whose query says where it runs is given no deployment, up to ten of its rows asked for",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfTable",
+        "rows": 10
+      },
+      "answerIncludes": {
+        "runtime": "t::RT",
+        "rules": [
+          "quantityIsPositive"
+        ],
+        "query": {
+          "_type": "lambda"
+        }
+      }
+    },
+    {
+      "name": "a rule whose query says no place, and none is named, is refused, kind request",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfTrades"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a rule whose query says a place, and another is named too, is refused, kind request",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfTable",
+        "deployment": "t::OnFile"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a rule on a deployment the model does not declare is refused, kind request",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfTrades",
+        "deployment": "t::Nowhere"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "fewer rows than none are refused, kind request",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfTable",
+        "rows": -1
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a rule the model does not declare is refused, kind compile",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::Nothing"
+      },
+      "refusal": {
+        "kind": "compile"
+      }
+    },
+    {
+      "name": "a rule that does not compile is refused when it is asked for, kind compile; the rules beside it are not",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::Misspelt"
+      },
+      "refusal": {
+        "kind": "compile"
+      }
+    },
+    {
+      "name": "a rule on a class as the query of its objects, up to ten of them, and beside it the query that counts what breaks each constraint",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfObjects",
+        "rows": 10
+      },
+      "answerIncludes": {
+        "runtime": "t::RT",
+        "rules": [
+          "positiveQty"
+        ],
+        "query": {
+          "_type": "lambda",
+          "parameters": []
+        },
+        "counts": {
+          "_type": "lambda",
+          "parameters": []
+        }
+      }
+    },
+    {
+      "name": "a rule on a class says where it runs: a deployment named too is refused, kind request",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfObjects",
+        "deployment": "t::OnFile"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a comparison of two relations as one query, up to ten of its breaks asked for, which its own name counts",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\nDataQualityRelationComparison t::OfACopy\n{\n  source: |#>{t::DB.TRADE}#->from(t::RT);\n  target: |#>{t::DB.TRADE}#->from(t::RT);\n  keys: [ID];\n  strategy: MD5Hash;\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfACopy",
+        "rows": 10
+      },
+      "answerIncludes": {
+        "runtime": "t::RT",
+        "rules": [
+          "OfACopy"
+        ],
+        "query": {
+          "_type": "lambda",
+          "parameters": []
+        }
+      }
+    },
+    {
+      "name": "a comparison that digests a group of rows as one is refused by name, kind unsupported",
+      "op": "rule/query",
+      "request": {
+        "model": "###Pure\nClass t::Trade [ positiveQty: $this.qty > 0 ] { id: Integer[1]; qty: Integer[0..1]; }\n###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataQualityValidation\nDataQualityRelationValidation t::OfTrades\n{\n  query: |#I{t::Trades.TRADES}#->latest();\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyTradeHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); }\n  ];\n}\nDataQualityRelationValidation t::OfTable\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityRelationValidation t::Misspelt\n{\n  query: |#>{t::DB.TRADE}#->from(t::RT);\n  validations: [ { name: 'quantityIsPositive'; assertion: row|$row.QTTY > 0; type: ROW_LEVEL; } ];\n}\nDataQualityValidation t::OfObjects\n{\n  context: fromMappingAndRuntime(t::M, t::RT);\n  validationTree: $[ t::Trade<positiveQty>{ id, qty } ]$;\n}\nDataQualityRelationComparison t::OfACopy\n{\n  source: |#>{t::DB.TRADE}#->from(t::RT);\n  target: |#>{t::DB.TRADE}#->from(t::RT);\n  keys: [ID];\n  strategy: MD5Hash { aggregatedHash: true; };\n}\n###Relational\nDatabase t::DB ( Table TRADE ( ID INTEGER PRIMARY KEY, QTY INTEGER ) )\n###Mapping\nMapping t::M ( t::Trade: Relational { ~mainTable [t::DB] TRADE id: [t::DB] TRADE.ID, qty: [t::DB] TRADE.QTY } )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::File ] ]; }\n",
+        "rule": "t::OfACopy"
+      },
+      "refusal": {
+        "kind": "unsupported"
       }
     },
     {

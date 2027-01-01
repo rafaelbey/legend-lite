@@ -394,7 +394,7 @@ class JavaEvalLedgerTest {
             // 127 -> 268 (2026-10-31, the shared preparation): the body driver's prelude's framing and its classification of a
             // statement's answer with no plan (prepare), the orchestration handle's type, the effect scan, and the bare plan with
             // no session (bare) -- from the body driver; the answers that run stay there
-            Map.entry("core/src/main/java/com/legend/planner/BodyPlanner.java", 288),   // 289 -> 288 (2026-12-06, piece 2(b), a shrink: a frame's value inlined by the one inliner, UserCallInliner.ofTestBody deleted; measured 288 with LF and CRLF line endings alike)   // 290 -> 289 (2026-12-06, a shrink, the setup-SQL build's part 8: isLiteralSelect asks the call's effect, NativeFn.Effect.of, where it compared a name in two lines -- executeInDb or legend-engine's own, ruling 7); 291 -> 290 (2026-12-04, build 3 of the one-edition program's commit Z, the user's ruling "Okay we can delete the second PlanGen", a shrink: the staged side checked by the planner's refusal alone, no step handed); 316 -> 291 (2026-12-03, a shrink: census C07b -- the plan texts' staging left the planner for the step after inlining)   // 315 -> 316 (2026-12-03, L4's flags slice of the one-edition plan of record, census C16c and C25, approved by kind under its item 22 (3)): a statement's lowering refuses by name a feature flag nothing consumes (featuresOf, the one place the flags are read, Feature.answered) -- one call, where the Lowerer's own flag read and FeatureRules' four were deleted; nothing evaluated   // 316 -> 315 (2026-12-03, L4 of the one-edition plan of record, a shrink under its item 22 (3): the statement's lowerer no longer asks for the exists-join form, withExistsJoinable's call gone with the form itself, deleted by L2's C12e)   // 315 -> 316 (2026-12-02, P10 of the one-edition proof; landed with L3 under item 22 (3) of the plan of record): the body's judged side's inliner told whether the door's table reads the mark -- one argument; nothing evaluated   // 313 -> 315 (2026-12-02, the one-edition proof's P2; landed with L3 under item 22 (3) of the plan of record): the resolver handed the planner's settling of a function whose answer depends on the statement's database (OfTheDatabase.settle, the database read only where such a function stands) -- one call; nothing evaluated   // 316 -> 313 (2026-11-29, the corpus speed work, a shrink: an assert's side is lowered after the lets it still reads, by the statements' own rule, ProductStatements.seeded, where lowerAndPrepare called SeedableLets itself over every let of the body -- its call and its import gone; docs/records/corpus-speed-2026-11-29.md); 318 -> 316 (2026-11-26, the edition program's step 3: inlinedSide's two inliner forms are one, UserCallInliner.ofTestBody, which stamps a test body's own code where the door's edition asks); 342 -> 318 (2026-11-18, train 17: two shrinks from 342 measured together, F's J40 census -19 and E-SQL's J40 sql.SqlExpr -5); 342 -> 337 (2026-11-18, J40 sql.SqlExpr: the dynamic pivot text's after-lowering check gone, the edge refusing at lowering); 342 -> 323 (2026-11-18, J40's only-edge-callers census: boundContext's two overloads moved to edge.RuntimeContexts); 346 -> 342 (2026-11-18, J40: pushDownEnums moved to the edge, EnginePlans.pushDownEnums -- its callers the edge's alone); 345 -> 346 (2026-11-17, Phase 5b, register S20 built under the orchestrator's GO on design (d)): a statement's lowerer takes the plan environment's Float literal kind, passed as data (withFloatLiteralKind); nothing evaluated; the user, 2026-11-17, approved 5b's landing ('Okay')   // 343 -> 345 (2026-11-15, phase D's D1.2, register S312: the resolver handed the plan style's text of a graph fetch's key arguments -- one call, two method references; nothing evaluated)   // 341 -> 343 (2026-11-06, I1: the runtime wall's guard at boundContext -- RunScope.planning, a run that would bind a runtime's context refused by name; a guard, nothing evaluated)   // 336 -> 341 (2026-11-01, the test-is-the-product plan's M9c): lowererFor binds the environment's trace-stamp parameters (PlanEnv.stamps) as typed String plan parameters, as the program road binds every stamp it minted (PlanMaker.withStamps); plumbing, nothing evaluated   // 294 -> 336 (2026-11-01, the test-is-the-product plan's MRa, R20): imports for the inline fully-qualified names, one line each; nothing evaluated   // 282 -> 294 (2026-11-01, the test-is-the-product plan's M3h, R17 C9): a statement's from() frame's own table renames merged with the environment's, a conflict refused by name; nothing evaluated   // 268 -> 282 (2026-10-31, S2j's first piece): the generator's view SQL (viewSql), from the body driver
+            Map.entry("core/src/main/java/com/legend/planner/BodyPlanner.java", 287),   // 288 -> 287 (2026-12-22, docs/designs/2026-12-22-planning-visits-once.md, a shrink: the stores a statement reads are found by the one walk TypedSpec gives every pass, which visits a node once). 289 -> 288 (2026-12-06, piece 2(b), a shrink: a frame's value inlined by the one inliner, UserCallInliner.ofTestBody deleted; measured 288 with LF and CRLF line endings alike)   // 290 -> 289 (2026-12-06, a shrink, the setup-SQL build's part 8: isLiteralSelect asks the call's effect, NativeFn.Effect.of, where it compared a name in two lines -- executeInDb or legend-engine's own, ruling 7); 291 -> 290 (2026-12-04, build 3 of the one-edition program's commit Z, the user's ruling "Okay we can delete the second PlanGen", a shrink: the staged side checked by the planner's refusal alone, no step handed); 316 -> 291 (2026-12-03, a shrink: census C07b -- the plan texts' staging left the planner for the step after inlining)   // 315 -> 316 (2026-12-03, L4's flags slice of the one-edition plan of record, census C16c and C25, approved by kind under its item 22 (3)): a statement's lowering refuses by name a feature flag nothing consumes (featuresOf, the one place the flags are read, Feature.answered) -- one call, where the Lowerer's own flag read and FeatureRules' four were deleted; nothing evaluated   // 316 -> 315 (2026-12-03, L4 of the one-edition plan of record, a shrink under its item 22 (3): the statement's lowerer no longer asks for the exists-join form, withExistsJoinable's call gone with the form itself, deleted by L2's C12e)   // 315 -> 316 (2026-12-02, P10 of the one-edition proof; landed with L3 under item 22 (3) of the plan of record): the body's judged side's inliner told whether the door's table reads the mark -- one argument; nothing evaluated   // 313 -> 315 (2026-12-02, the one-edition proof's P2; landed with L3 under item 22 (3) of the plan of record): the resolver handed the planner's settling of a function whose answer depends on the statement's database (OfTheDatabase.settle, the database read only where such a function stands) -- one call; nothing evaluated   // 316 -> 313 (2026-11-29, the corpus speed work, a shrink: an assert's side is lowered after the lets it still reads, by the statements' own rule, ProductStatements.seeded, where lowerAndPrepare called SeedableLets itself over every let of the body -- its call and its import gone; docs/records/corpus-speed-2026-11-29.md); 318 -> 316 (2026-11-26, the edition program's step 3: inlinedSide's two inliner forms are one, UserCallInliner.ofTestBody, which stamps a test body's own code where the door's edition asks); 342 -> 318 (2026-11-18, train 17: two shrinks from 342 measured together, F's J40 census -19 and E-SQL's J40 sql.SqlExpr -5); 342 -> 337 (2026-11-18, J40 sql.SqlExpr: the dynamic pivot text's after-lowering check gone, the edge refusing at lowering); 342 -> 323 (2026-11-18, J40's only-edge-callers census: boundContext's two overloads moved to edge.RuntimeContexts); 346 -> 342 (2026-11-18, J40: pushDownEnums moved to the edge, EnginePlans.pushDownEnums -- its callers the edge's alone); 345 -> 346 (2026-11-17, Phase 5b, register S20 built under the orchestrator's GO on design (d)): a statement's lowerer takes the plan environment's Float literal kind, passed as data (withFloatLiteralKind); nothing evaluated; the user, 2026-11-17, approved 5b's landing ('Okay')   // 343 -> 345 (2026-11-15, phase D's D1.2, register S312: the resolver handed the plan style's text of a graph fetch's key arguments -- one call, two method references; nothing evaluated)   // 341 -> 343 (2026-11-06, I1: the runtime wall's guard at boundContext -- RunScope.planning, a run that would bind a runtime's context refused by name; a guard, nothing evaluated)   // 336 -> 341 (2026-11-01, the test-is-the-product plan's M9c): lowererFor binds the environment's trace-stamp parameters (PlanEnv.stamps) as typed String plan parameters, as the program road binds every stamp it minted (PlanMaker.withStamps); plumbing, nothing evaluated   // 294 -> 336 (2026-11-01, the test-is-the-product plan's MRa, R20): imports for the inline fully-qualified names, one line each; nothing evaluated   // 282 -> 294 (2026-11-01, the test-is-the-product plan's M3h, R17 C9): a statement's from() frame's own table renames merged with the environment's, a conflict refused by name; nothing evaluated   // 268 -> 282 (2026-10-31, S2j's first piece): the generator's view SQL (viewSql), from the body driver
             // a frame's chain planned (the seam program's S2g, third step, 2026-10-31): moved from the body driver, pinned where it went
             Map.entry("core/src/main/java/com/legend/planner/FramePlanner.java", 162),   // 166 -> 162 (2026-12-06, piece 2(b), a shrink: the test body's flag deleted from a frame's chain -- its parameter, its threading through chain's two calls and the package-private overload; every program's statements placed by one rule, the frame's boundary marked in the typed tree)   // 167 -> 166 (2026-12-04, the second audit of build 3's fixes, its item 2, a shrink: the predicate's first half named, executedBuild, read by relationRooted and the refusals; a plan executed with values refused by a sentence of its own)   // 172 -> 167 (2026-12-04, build 3 of the one-edition program's audit, its fix F3, a shrink: the plan an execute runs decided by one predicate, executedPlan, which chain, relationRooted and the refusal after inlining read; chain's two walls of its own the refusal's one sentence)   // 166 -> 172 (2026-12-03, found by //core:census in the one-seam audit's round, not run with C12d when it landed: C12d, the user's "Connection - okay" -- an object reference's connection is the door's connection data, carried to the frame's chain; nothing evaluated)   // 162 -> 166 (2026-12-03, L4 of the one-edition plan of record, approved by kind under its item 22 (3); the L3 audit's SF1): a frame's chain told whether it is a test body's, so a product program's and a product query's lets are placed by the query rule and a test body's by its own (ProgramKinds.answersAsATest) -- one parameter threaded through chain's two calls and a package-private overload; nothing evaluated   // 175 -> 162 (2026-12-01, the merge of step 9 into part B: measured on the merged tree -- step 9's moves (212 -> 175 on its side) and part B's B8a and B8b (212 -> 199 on its side: the string entry's relation, class and serialized envelopes deleted -- a reading no door takes off refused by name, as written and as its chain resolves it -- and the activity SQL they read, activitySql and firstMappingFqn, and the ExecutedValues kind's ask, with them) together; a shrink); 171 -> 175 (2026-11-30, step 9's S6, round 12's fix: bareLowering, the frame CTE's one entry to the planner's bare lowering, so BodyPlanner.bare stays the planner's own -- a door, nothing evaluated); 238 -> 171 (2026-11-30, step 9's S9, a shrink: the frame's CTE -- cte, its two overloads, and classExtentRows -- made only by the test planner, left for testplan/FrameCtePlanner); 212 -> 238 (2026-11-30, step 9's S10, a MOVE counted where it landed: classExtentRows, a frame's class-extent rows, from the verdict statements (lowering/VerdictSql) to the frame's own planner); 213 -> 212 (2026-11-18, train 17 item 2 TDS/CLASS, E-Java: the activity SQL rendered only when the edge's form asks); 214 -> 213 (2026-11-18, train 17 item 2 VALUES, E-Java: a serialized root's value asked of the style's ExecutedValues kind); 212 -> 214 (2026-11-15, the C5-J audit's nit: the executeLegendQuery activity through PlanAllocations.activityOrNone, one rule with execute()'s -- two effectively-final locals for its lambda; still below main's 219; nothing evaluated)   // 219 -> 212 (2026-11-15, C5-J item 4, G7: the legendQuery activity SQL's catch-and-continue deleted -- a chain with no engine-style render fails the body by name; nothing evaluated)   // 199 -> 219 (2026-11-01, the test-is-the-product plan's M9b audit, F5): relationRooted, a frame's relation-rootedness read off the query lambda's typed root with no chain built and no raise, for the body-class rule; planning over a typed fact, nothing evaluated   // 201 -> 199 (2026-11-01, MR's audit fold): two fully-qualified names split across lines joined and imported; nothing evaluated   // 176 -> 201 (2026-11-01, the test-is-the-product plan's MRa, R20): imports for the inline fully-qualified names, one line each; nothing evaluated   // 172 -> 176 (2026-11-01, the test-is-the-product plan's M3g): the CTE planner takes its chain's lowering (the walk's identity lane or the product's), its old signature delegating; nothing evaluated   // 140 -> 172 (2026-10-31, the test-is-the-product plan's M3f): the frame renames' union (renames), from the body driver's frameReplaceEnv, which delegates; nothing evaluated   // 96 -> 140 (2026-10-31, the shared preparation): the frame's planned CTE and class extent rows (cte), from the body driver's buildFrame
             // a let's kind (the seam program's S2b, 2026-10-31): the frame alias analysis from the body driver, the
@@ -570,6 +570,12 @@ class JavaEvalLedgerTest {
                     // final audit: until A3 the bytes were split into text cells here and streamed; since then nothing
                     // here reads a cell); no value is computed or compared, and no session is touched (PlanRunner sends)
                     "DataLoads.java",
+                    // (CsvAsWritten.java, a CSV file's bytes as they pass, unchanged, refused where one database's reader
+                    // would take them for other rows than another's: moved 2026-12-25 to executionplan, unchanged but for
+                    // its one way in, so that a page's and Python's runner make the same check -- step 7 of
+                    // docs/designs/2026-12-25-load-and-refresh-from-anywhere.md; no value is read, converted or compared.
+                    // CsvParts.java, where a file's bytes are cut between two rows for a database that reads many files at
+                    // once: moved there the same day, its step 9, so that Python's runner cuts one as Java's does)
                     // a live source's admission (L6a, 2026-11-10, the user's ruling: a file: source is a pointer):
                     // the run's configured directories, a location's real path compared with them and its path
                     // handed to the binding, or the source refused by name; no value is computed and no session
@@ -631,17 +637,15 @@ class JavaEvalLedgerTest {
                     // against its run's control and ended got, busy, stopped or with the server's stop. It orders
                     // threads; it sends nothing, and no value is evaluated, produced or compared
                     "Wait.java",
-                    // 2026-12-13, the serving path's D27 (ruled that day: "a file kept open across requests, closed
-                    // when idle, opened read-only where lite only reads"; PR #276): a database file held open by one
-                    // connection across sessions, read-only for reads, read-write for a write, its holder closed when
-                    // idle. It opens and closes connections and counts the sessions on a file; it sends nothing, and
-                    // no value is evaluated, produced or compared. Renamed from KeptFiles.java 2026-12-13 (PR #276,
-                    // step 6, D35 ruled "3 - okay": one keeper for files and in-memory databases): it also keeps the
-                    // in-memory databases, lends them, closes one idle or past the most kept, and counts them; still
-                    // nothing sent, evaluated, produced or compared. Since layer 4 of the serving path (2026-12-15)
-                    // it keeps a server database's pooled connections too (lent in the order asked, closed when
-                    // dead, idle or past their lifetime): no value there either
-                    "Keeper.java",
+                    // (Keeper.java, the one keeper, D27 and D35, PR #276: left 2026-12-20,
+                    // docs/designs/2026-12-20-commons-pool.md; what it kept, the pool
+                    // below keeps)
+                    // 2026-12-20 (docs/designs/2026-12-20-commons-pool.md): what
+                    // exec keeps open across requests, in Commons Pool's keyed pool: a server database's connections,
+                    // the in-memory databases and the database files' holders, each opened by its borrower and closed
+                    // by its kind, given back, found dead, idle or past its lifetime. It counts them; nothing is sent,
+                    // evaluated, produced or compared
+                    "ConnectionPool.java",
                     // the dialect program's Phase 5 (2026-10-16, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md):
                     // each database's sessions in a connector of its own -- its driver's product name, the URL a
                     // declared connection opens, its private in-memory instance -- and Connectors the one place
@@ -652,6 +656,10 @@ class JavaEvalLedgerTest {
                     "SqliteConnector.java", "PostgresConnector.java", "MariaDbConnector.java",
                     "MySqlConnector.java", "SnowflakeConnector.java", "DatabricksConnector.java",
                     "BigQueryConnector.java", "TrinoConnector.java", "ClickHouseConnector.java",
+                    // 2026-12-23 (docs/records/commons-pool-2026-12-20.md, departure (n)): the sockets PgJDBC connects,
+                    // each with the times of its keepalive, by which a read on a lost network ends. It opens a
+                    // socket and connects none; nothing is evaluated, produced or compared
+                    "KeepAliveSockets.java",
                     // EffectSink.java deleted 2026-11-07 (I2: never constructed once the walk's effect sends went)
                     // lean ladder (2026-09-20): env-switched diagnostics (LEGEND_LITE_PREP_TRACE) writing the
                     // verdict batch's branch sizes; no value a verdict reads is produced (its timed prepare/execute
@@ -845,6 +853,108 @@ class JavaEvalLedgerTest {
                     // value is a formula of the row's number the DATABASE computes; the planner chooses each column's
                     // formula from its declared type and the request's knob (model and request text, never a value)
                     "Synthesize.java",
+                    // 2026-11-14 (the desk roadmap's C0, the user's go of that day): an ingest dataset's landing as three
+                    // loads -- its table made as declared, a batch the host holds attached by name and put in by the
+                    // write mode, the retention kept by arrival -- each from the ingest's declaration (model text, never
+                    // a value); the database moves every row
+                    "IngestPlanner.java",
+                    // 2026-11-14 (the desk roadmap's B1, the user's go of that day): the topics a database's streams read,
+                    // each a dataset's name, columns, key and retention read from its ingest's declaration -- model text
+                    // alone, no row and no value
+                    "IngestTopics.java",
+                    // 2026-11-15 on claude/deephaven-3-browser (docs/DEPLOYMENT_DESIGN_2026_11_14.md step 1); on main
+                    // 2026-12-18, phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md: a deployment checked, and what
+                    // its live target keeps of each dataset -- its sources, landings and keep, read from the model's
+                    // declarations; model text alone, no row and no value
+                    "DeploymentPlanner.java",
+                    // 2026-12-22 (docs/designs/2026-12-22-lakehouse-end-to-end.md step 2, signed by the user that day): one
+                    // batch of an ingest as one writing plan -- lite's two tables, the batch's number, each dataset's file
+                    // loaded and its rows added, its record; the statements' trees and the files' digests in, no row and no
+                    // value: the database numbers, converts, checks, counts and dates everything
+                    "HistoryPlanner.java",
+                    // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day): what a
+                    // file changes of the periods a table keeps, as the statements' trees a batch's plan is made of; the
+                    // model's column names in, no row and no value: the database works out every day and every period
+                    "Timeline.java",
+                    // 2026-12-24 (docs/designs/2026-12-23-access-points-as-views.md, signed by the user that day): a
+                    // deployment's access points as one writing plan -- each one's view or function, its text the
+                    // statement lite's own read of it plans, the names checked and the sentences of its raises from the
+                    // catalog; model text and typed trees in, no row and no value: the database makes, checks and lists
+                    // every one
+                    "AccessPointPlanner.java",
+                    // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, points 1 and 2, signed by the user
+                    // the day before): the tables a deploy makes, HistoryPlanner's own making of them moved -- the model's
+                    // columns, types and keys in, no row and no value: the database makes, compares and refuses each
+                    "DeployedTables.java",
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 2): the two views that say when a
+                    // product's access points were refreshed and from what, and what a kept view reads of another team's -- the
+                    // model's names in, statements' trees out, no row and no value: the database adds, compares and records
+                    "RefreshedView.java", "OthersRead.java",
+                    // 2026-12-24 (the same step; the lead's word that day, "build option B, one door for commands"): a
+                    // command on a deployment, a load or a deploy, as data, and the one switch that hands each to its
+                    // planner -- names and file digests in, no row and no value
+                    "DeploymentCommand.java",
+                    // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, a query's values): a query's plan as a host
+                    // with no driver of Java's takes it -- its statement rendered once more by its dialect, with a name
+                    // where each value goes; a plan in and a plan out, no row and no value
+                    "HostPlans.java",
+                    // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 3, the trigger): what
+                    // a load or a refresh goes on to, the marked ingests in the order of what their views read -- model
+                    // text in, names out, no row and no value: whether one is behind is its own refresh's to find
+                    "AutoTrigger.java",
+                    // 2026-12-25 (the same design's step 4): what a batch says of itself, a document given with the command
+                    // that lands it, held to the class its ingest names before anything is planned -- a command's own words
+                    // in, refused or written out as one text for the statement that records the batch; no row, and nothing
+                    // computed from it: the database reads it
+                    "BatchDocument.java",
+                    // 2026-12-25 (the same step): an ingest's barrier as a statement over the batches a refresh holds, its
+                    // function planned as any query is -- model text and typed trees in, no row and no value: the database
+                    // answers it, and a refresh's own statements carry it
+                    "IngestBarrier.java",
+                    // 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, step b): a data quality rule asked for -- its
+                    // query, written as Pure text (validation.DataQualityQuery), and the runtime or the deployment it runs on;
+                    // model text and typed trees in, no row and no value: whoever asked plans the query as any other, and the
+                    // database counts, digests and gives every row
+                    "RuleCheck.java",
+                    // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6, signed by the user the day
+                    // before): the rights that a deployment's accounts need, each with the statement that gives it, and what the
+                    // planned statements of a load or a refresh do with each table they name; model text and planned trees in,
+                    // text out, no row and no value: no database is asked, and none is sent any of it
+                    "NeededRights.java", "TableUses.java",
+                    // 2026-12-22 (the same design, its dates and times added that day; the user: "Why not do it properly
+                    // right now"): how an ingest's files write their dates and times, read from its format's own settings
+                    // into the fields a dialect writes; model text alone, no row and no value: the database reads every one
+                    "WrittenTimes.java",
+                    // 2026-12-27 (docs/designs/2026-12-27-iceberg-tables.md, point 6): which columns of a view's statement hold
+                    // times its ingests keep to the nanosecond, so that the view's table keeps them so too; a planned
+                    // statement and the ingests' declared types in, no row and no value: the database keeps every time
+                    "FinestTimes.java",
+                    // 2026-12-24 (the same design's step 2(f)): how an ingest's files are laid out, read from its format's
+                    // own settings into the characters and the count a dialect writes into its reader's options; model
+                    // text alone, no row and no value: the database parts every value
+                    "WrittenLayout.java",
+                    // 2026-12-29 (docs/designs/2026-12-29-getting-data-in.md, step 3, signed by the user that day): a CSV
+                    // file's first line, which its sender gives with its digest, as its columns' names -- names in and names
+                    // out, no row and no value: the database reads the file
+                    "CsvHeader.java",
+                    // 2026-11-15 (docs/DEPLOYMENT_DESIGN_2026_11_14.md step 2): what a deployed data product reads --
+                    // its model groups' mappings' main tables as the compiled bindings stamp them, and its access
+                    // points' table reads -- each found among the ingests its store includes; model text alone, no row
+                    // and no value
+                    "DataProducts.java",
+                    // 2026-12-22 (PR #430's review): which of a class's properties a mapping maps, the names the resolver
+                    // binds for a query over the class; model text alone, no row and no value
+                    "MappedProperties.java",
+                    // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 5): whether a query's statement
+                    // asks its database who is querying; model text alone, no row and no value
+                    "AsksWho.java",
+                    // 2026-12-18 (docs/designs/2026-12-17-deephaven-statement-request.md, signed by the user
+                    // 2026-12-17: "2 okay", amended the same day): a statement as a database that reads a binary
+                    // protocol is sent it -- the bytes the wire wrote from the dialect's rendered operations, and the
+                    // places a session writes its ids, copied record for record into the plan's own
+                    // (ExecutionPlan.Request); the one planner class that reaches the wire. Rendered text in, bytes
+                    // out: no row and no value
+                    "BinaryRequests.java",
                     // 2026-11-12 (the user's ruling "Yes do 5 and 6": Studio's SQL playground through the planner): a
                     // person's one statement as a plan, carried as written -- never parsed, rewritten or split; the
                     // planner computes nothing, the database answers the relation it reports
@@ -999,6 +1109,12 @@ class JavaEvalLedgerTest {
                     // each a ResultSink spelling cells through CellText in its consumer's layout; nothing else
                     // (PureV1Writer.java left for com.legend.edge 2026-11-16, W8 of docs/records/d-plan-2026-11-16.md)
                     "JsonRowsWriter.java", "CsvWriter.java",
+                    // + 2026-12-14 (the serving path's step 5, the owner's ruling of 2026-12-09 on #165, one streaming
+                    // mode for every answer): lite's typed rows, query/run's JSON answer, streamed -- a ResultSink
+                    // spelling cells through CellText in the spec's layout, a Decimal its plain digits as the route
+                    // spelled it until then (LiteV1Planning.Answered, gone); nothing else (PROPOSED, awaiting the
+                    // owner's word)
+                    "TypedRowsWriter.java",
                     // the Arrow writer (track A, 2026-10-29, docs/RESULT_BOUNDARY_START_HERE.md): a ResultSink that
                     // lays each batch's typed cells into Arrow IPC buffers (the framer //arrow_ipc, a FlatBuffers
                     // builder over base alone) -- one encoder per column kind, each a carriage of the carrier's own
@@ -1023,7 +1139,13 @@ class JavaEvalLedgerTest {
                     // the column's spelled type and a sentence; it decides nothing about a value and changes none
                     // (tenet 2 of the six). RULED: the user 2026-12-06 ~19:50Z, "I guess land the PRs" (to the
                     // orchestrator's decision 4: the S128 wording, the S486 wording, and this register entry)
-                    "WholeResults.java");
+                    "WholeResults.java",
+                    // what a command answers beside its rows (2026-12-28, step 2 of
+                    // docs/designs/2026-12-27-iceberg-tables.md, point 7, signed by the user that day: "If the joining
+                    // fails for any other reason, the load's answer says so"): a table's name, the plan's own, and the
+                    // database's words for why its small files are not joined -- a record of two texts carried, no value of
+                    // an answer in it, nothing computed or compared
+                    "Unjoined.java");
 
     /** The other funnel packages (documented-debts 2026-08-18,
      * audit item 9's remainder): server and testdatagen could touch JDBC
@@ -1100,9 +1222,6 @@ class JavaEvalLedgerTest {
                             // its substitutes for the door's rewrite went with the rewrite; the test-body door's
                             // order-free assert still builds its call here)
                             // (EngineSubstitutes.java: left for the tests' harness, 2026-11-30, step 9's S3 -- registered there)
-                            // 2026-11-18, J40's only-edge-callers census: the bound context of legend-engine's test natives'
-                            // runtime argument, moved from planner.BodyPlanner; a typed read, nothing evaluated
-                            "RuntimeContexts.java",
                             // 2026-11-18, J40's only-edge-callers census: legend-engine's toSQLString surface's inputs, moved from
                             // planner; a typed read, nothing evaluated
                             "SqlTextInputs.java",
@@ -1146,6 +1265,12 @@ class JavaEvalLedgerTest {
                             // and compiled only; no connection, no JDBC, no value. Moved here from com.legend.server
                             // 2026-11-18 (J40.ModelInput: legend-engine's routes alone read it)
                             "ModelInput.java",
+                            // a legend-engine request's body read once (2026-12-16, PR #322, the one-pass reader,
+                            // docs/designs/2026-12-16-pmcd-one-pass-reader.md, amended the same day: one cursor over the
+                            // text, no index): its model read into records as the cursor meets it, its lambda and its
+                            // parameters' values read from their places when a route asks, its other fields as a tree --
+                            // reads, decides nothing, no connection, no value computed
+                            "EngineRequest.java",
                             // legend-engine's error envelope ({code: -1, status, message, errorType}) and its pure/v1
                             // call boundary, moved byte for byte from server.LiteV1Api (2026-11-17, lite's API v1 J18:
                             // lite answers its own shape, {kind, message, where?, raise?}): spells a failure, decides
@@ -1414,6 +1539,57 @@ class JavaEvalLedgerTest {
                             // module implements to offer the server a mount by its engine's name -- signatures only,
                             // no connection, no JDBC, no value computed (pinned in HookRulingTest)
                             "MountProvider.java",
+                            // 2026-12-22, the server program's `load` (docs/designs/2026-12-22-lakehouse-end-to-end.md, step
+                            // 2): its command line read, each file named by its digest, both handed to Execution.load, and
+                            // the answer printed -- no session, no JDBC, no value computed (2026-12-24: the door is
+                            // Execution.command, the commands' one, since the deploy command joined it)
+                            "LoadCommand.java",
+                            // 2026-12-24, the server program's `deploy` (docs/designs/2026-12-23-access-points-as-views.md):
+                            // its command line read and handed to Execution.command, and the answer printed -- no
+                            // session, no JDBC, no value computed
+                            "DeployCommand.java",
+                            // 2026-12-24, the server program's `refresh`
+                            // (docs/designs/2026-12-24-materialized-views-and-availability.md, step 2): its command line
+                            // read and handed to Execution.command, and the answer printed -- no session, no JDBC, no
+                            // value computed
+                            "RefreshCommand.java",
+                            // 2026-12-26, the server program's `check` (docs/designs/2026-12-24-data-quality-rules.md, step b):
+                            // its command line read, a data quality rule's query run as any query through
+                            // Execution.runOnProjectDatabases, and its answer printed, each count as the database gave it
+                            // -- no session, no JDBC, no value computed
+                            "CheckCommand.java",
+                            // 2026-12-29, the server program's `rights` (docs/designs/2026-12-28-who-makes-and-who-loads.md,
+                            // point 6): its command line read and the planner's text printed -- no session, no JDBC, no value
+                            // computed
+                            "RightsCommand.java",
+                            // 2026-12-25, step 3 of the same page, the trigger: a load or a refresh run to its end, the
+                            // commands that follow it handed to Execution.command one after another, and which failed
+                            // kept by name -- no session, no JDBC, no value computed
+                            "CommandRun.java",
+                            // 2026-12-25, lite's API's deployment/plan
+                            // (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step): the command
+                            // of its request read, each file by the name, size and digest its caller says -- no file
+                            // opened, no session, no JDBC, no value computed
+                            "CommandRequest.java",
+                            // 2026-12-24, the server program's `generate-java` (the Java class generator, PR #482,
+                            // docs/designs/2026-12-24-java-classes-from-a-model.md): its command line read, the model
+                            // compiled, and the generator's source written under a folder -- it reads the model's
+                            // types and names; no session, no JDBC, no value computed
+                            "GenerateJavaCommand.java",
+                            // 2026-12-25, the server's own Kerberos key (docs/designs/2026-12-24-server-auth-delegation.md,
+                            // the user: "For Postgres let's try the kerberos stuff"): a request's ticket checked by the
+                            // JDK, and who sent it handed to the run as a value -- no session, no JDBC, no value computed
+                            "KerberosKey.java",
+                            // 2026-12-26, the files people send for a load the server runs as them
+                            // (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): each a temporary file
+                            // until the run that names it ends, handed to it by its SHA-256 -- no session, no JDBC, no
+                            // value computed
+                            "SentFiles.java",
+                            // 2026-12-26, step 10 of the same page, its second half: the links by which a page sends a
+                            // load's file to S3, signed with a key of the server's settings and each its caller's folder's
+                            // -- a text made, nothing sent; no session, no JDBC, no value computed
+                            "S3Folder.java",
+                            "UploadLinks.java",
                             "PureLspServer.java",
                             // 2026-10-10/11, DataCube's Create a Class…, an Association…, a Data Space…
                             // (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §15.6a): the model's writer and its three

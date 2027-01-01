@@ -228,7 +228,8 @@ public final class UpstreamPrints {
      */
     private static boolean holdsAPrintAsPlanned(TypedSpec statement, List<TypedSpec> before, int at,
             com.legend.TypedQuery typed) {
-        List<TypedSpec> program = new ArrayList<>(letsRead(statement, before));
+        List<TypedSpec> program = new ArrayList<>(
+                com.legend.compiler.spec.typed.Lets.readBy(statement, before));
         program.add(statement instanceof TypedLet let ? let.value() : statement);
         TypedSpec inlined;
         try {
@@ -239,22 +240,6 @@ public final class UpstreamPrints {
         }
         return marksAPrint(statement instanceof TypedLet let ? new TypedLet(let.name(), inlined, let.info()) : inlined,
                 before, typed);
-    }
-
-    /** The lets among {@code before} that {@code statement} reads, directly or through another of them, in their
-     *  order: for each name, the last let before the statement that binds it. */
-    private static List<TypedSpec> letsRead(TypedSpec statement, List<TypedSpec> before) {
-        Set<String> wanted = new java.util.HashSet<>(com.legend.compiler.spec.typed.FreeVars.of(
-                statement instanceof TypedLet let ? let.value() : statement));
-        List<TypedSpec> read = new ArrayList<>();
-        for (int j = before.size() - 1; j >= 0 && !wanted.isEmpty(); j--) {
-            if (before.get(j) instanceof TypedLet let && wanted.remove(let.name())) {
-                read.add(let);
-                wanted.addAll(com.legend.compiler.spec.typed.FreeVars.of(let.value()));
-            }
-        }
-        java.util.Collections.reverse(read);
-        return read;
     }
 
     /** Whether {@code statement}, a call of the test's own, answers what a statement holding a print the door marks
@@ -674,7 +659,7 @@ public final class UpstreamPrints {
             default -> throw new IllegalStateException("a print's tail answers a String, a list of them, an Integer or"
                     + " a Boolean");
         };
-        return new com.legend.compiler.spec.typed.TypedPrinted(operand, print, answers);
+        return new com.legend.compiler.spec.typed.TypedPrinted(operand, print, PrintedSides.within(print), answers);
     }
 
     /** Whether {@code side} is a table's rows each printed by a text the test wrote, where the PROGRAM SORTS the table

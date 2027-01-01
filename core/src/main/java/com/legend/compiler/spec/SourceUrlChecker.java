@@ -26,7 +26,7 @@ final class SourceUrlChecker {
 
     static TypedSpec check(Typer t, AppliedFunction af, Env env) {
         if (af.parameters().size() != 1 || !(af.parameters().get(0) instanceof CString url)) {
-            throw new TypeInferenceException("sourceUrl expects a string-literal URL");
+            throw noUrl();
         }
         // Validate against the registered native signature — never ignored.
         // (lite-INTERNAL vocabulary: resolve by exact identity, the bare
@@ -39,5 +39,10 @@ final class SourceUrlChecker {
                 "data", new Type.ClassType(com.legend.compiler.element.type.PlatformTypes.VARIANT), Multiplicity.Bounded.ONE)));
         return new TypedSourceUrl(url.value(),
                 new ExprType(Type.relation(schema), sig.output().multiplicity()));
+    }
+
+    /** The refusal of a source whose URL is not written where it is read. */
+    static TypeInferenceException noUrl() {
+        return new TypeInferenceException("sourceUrl expects a string-literal URL");
     }
 }

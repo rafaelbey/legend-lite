@@ -1,0 +1,34 @@
+diff --git a/core/src/main/java/com/legend/sql/dialect/Databricks.java b/core/src/main/java/com/legend/sql/dialect/Databricks.java
+index 2e42034d64..3cb8f0a73d 100644
+--- a/core/src/main/java/com/legend/sql/dialect/Databricks.java
++++ b/core/src/main/java/com/legend/sql/dialect/Databricks.java
+@@ -45,6 +45,29 @@ import java.util.Set;
+ // @SpellingArm methods alone (EdgeSpellingHookTest; phase D's D1.0, 2026-11-12; noted 2026-11-15, the D part 1 audit)
+ public class Databricks extends AnsiSqlRenderer {
+ 
++    /** SPIKE (2026-12-21, pricing spike 5, not for main): a recursion past Databricks's defaults of 100 levels and a
++     *  million rows (both refused by name, measured): MAX RECURSION LEVEL on the recursive name, LIMIT ALL on its read
++     *  (lite's recursion reads its walk once, a plain SELECT * with no limit of its own). */
++    @Override
++    protected SqlWriter query(SqlWriter writer, com.legend.sql.SqlQuery q, int depth) {
++        if (q instanceof com.legend.sql.SqlWith w && w.recursive()) {
++            writer.append("WITH RECURSIVE ");
++            for (int i = 0; i < w.ctes().size(); i++) {
++                if (i > 0) {
++                    writer.append(", ");
++                }
++                writer.append(cteName(w.ctes().get(i).name())).append(" MAX RECURSION LEVEL 1000")
++                        .append(cteAs(w.ctes().get(i)));
++                query(writer, w.ctes().get(i).query(), depth + 1);
++                writer.append(')');
++            }
++            nl(writer, depth);
++            query(writer, w.body(), depth);
++            return writer.append(" LIMIT ALL");
++        }
++        return super.query(writer, q, depth);
++    }
++
+     @Override
+     protected String product() {
+         return "Databricks";

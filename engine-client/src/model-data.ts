@@ -87,7 +87,7 @@ export function dataTables(elements: readonly ModelElement[]): DataTable[] {
  */
 export interface FileSink {
   registerFileBuffer(name: string, bytes: Uint8Array): Promise<void>;
-  dropFile?(name: string): Promise<void>;
+  dropFile?(name: string): Promise<unknown>;
   /** The connection held for `work`: each statement run with its bound values, no other query between them. */
   hold<T>(work: (run: (sql: PlannedSql, params: readonly PlanValue[]) => Promise<unknown>) => Promise<T>): Promise<T>;
 }

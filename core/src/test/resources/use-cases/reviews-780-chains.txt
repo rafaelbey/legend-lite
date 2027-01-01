@@ -1,0 +1,1547 @@
+An object read as a class under its own, through mappings that follow each other and across stores: the questions a review of subtypes asked, and the crossings asked beside them.
+@@model P
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Loc { zip: String[1]; one: s::Own[0..1]; owns: s::Own[*]; }
+Class m::Loc { zip: String[1]; raw: s::Own[*]; r1: s::Own[0..1]; }
+Class t::P { nm: String[1]; sub: String[0..1]; }
+Class t::L { zip: String[1]; ps: t::P[*]; }
+Class t::O { zip: String[1]; ps: t::P[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB (  )
+###Mapping
+Mapping t::M
+(
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip, raw: $src.owns, r1: $src.one }
+  *t::P: Pure { ~src s::Sub nm: $src.name, sub: $src.sub }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::L: Pure { ~src m::Loc zip: $src.zip, ps: $src.raw->filter(o|$o->instanceOf(s::Sub))->cast(@s::Sub) }
+  *t::O: Pure { ~src m::Loc zip: $src.zip, ps: $src.r1->cast(@s::Sub) }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","one":{"name":"o","sub":"so","@type":"s::Sub"},"owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::Sub"}]}]'; } }# ] ]; }
+@@q P A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{},{"sub":"sb"}]}},"value":{"zip":"1","raw":[{},{"sub":"sb"}]}},"value":{"zip":"1","addr":"sb"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{},{"sub":"sb"}]}},"value":{"zip":"1","addr":"sb"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","raw":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","addr":"ta,sb"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P L t::RT
+t::L.all()->graphFetch(#{t::L{zip,ps{nm,sub}}}#)->serialize(#{t::L{zip,ps{nm,sub}}}#)
+@@a
+[{"zip":"1","ps":[{"nm":"b","sub":"sb"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P LChecked t::RT
+t::L.all()->graphFetchChecked(#{t::L{zip,ps{nm,sub}}}#)->serialize(#{t::L{zip,ps{nm,sub}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{"name":"a"},{"name":"b","sub":"sb"}]}},"value":{"zip":"1","raw":[{"name":"a"},{"name":"b","sub":"sb"}]}},"value":{"zip":"1","ps":[{"nm":"b","sub":"sb"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P O t::RT
+t::O.all()->graphFetch(#{t::O{zip,ps{nm,sub}}}#)->serialize(#{t::O{zip,ps{nm,sub}}}#)
+@@a
+[{"zip":"1","ps":{"nm":"o","sub":"so"}}]
+@@q P OChecked t::RT
+t::O.all()->graphFetchChecked(#{t::O{zip,ps{nm,sub}}}#)->serialize(#{t::O{zip,ps{nm,sub}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","one":{"name":"o","sub":"so"}}},"value":{"zip":"1","r1":{"name":"o","sub":"so"}}},"value":{"zip":"1","ps":{"nm":"o","sub":"so"}}}]
+@@model P3
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Loc { zip: String[1]; one: s::Own[0..1]; owns: s::Own[*]; }
+Class m::Loc { zip: String[1]; raw: s::Own[*]; r1: s::Own[0..1]; }
+Class n::Loc { zip: String[1]; raw: s::Own[*]; r1: s::Own[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::O { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip, raw: $src.owns, r1: $src.one }
+  *n::Loc: Pure { ~src m::Loc zip: $src.zip, raw: $src.raw, r1: $src.r1 }
+  *t::A: Pure { ~src n::Loc zip: $src.zip, addr: $src.raw->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src n::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src n::Loc zip: $src.zip, addr: $src.raw.name->joinStrings(',') }
+  *t::O: Pure { ~src n::Loc zip: $src.zip, addr: if($src.r1->toOne()->instanceOf(s::Sub), |$src.r1->toOne()->cast(@s::Sub).sub, |'x') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","one":{"name":"o","sub":"so","@type":"s::Sub"},"owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::Sub"}]},{"zip":"2","one":{"name":"p","town":"tp"},"owns":[]}]'; } }# ] ]; }
+@@q P3 AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{},{"sub":"sb"}]}},"value":{"zip":"1","raw":[{},{"sub":"sb"}]}},"value":{"zip":"1","raw":[{},{"sub":"sb"}]}},"value":{"zip":"1","addr":"sb"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"one\":{\"name\":\"p\",\"town\":\"tp\"},\"owns\":[]}"},"value":{"zip":"2","owns":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P3 A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P3 CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","raw":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","raw":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","addr":"ta,sb"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"one\":{\"name\":\"p\",\"town\":\"tp\"},\"owns\":[]}"},"value":{"zip":"2","owns":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P3 C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P3 DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{"name":"a"},{"name":"b"}]}},"value":{"zip":"1","raw":[{"name":"a"},{"name":"b"}]}},"value":{"zip":"1","raw":[{"name":"a"},{"name":"b"}]}},"value":{"zip":"1","addr":"a,b"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"one\":{\"name\":\"p\",\"town\":\"tp\"},\"owns\":[]}"},"value":{"zip":"2","owns":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q P3 D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"a,b"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q P3 OChecked t::RT
+t::O.all()->graphFetchChecked(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s12.$held:one' used as a whole value is graph output (Phase H4)
+@@q P3 O t::RT
+t::O.all()->graphFetch(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s7.$held:one' used as a whole value is graph output (Phase H4)
+@@model PM
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Loc { zip: String[1]; one: s::Own[0..1]; owns: s::Own[*]; }
+Class m::Loc { zip: String[1]; raw: s::Own[*]; r1: s::Own[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::O { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip, raw: $src.owns->map(o|^s::Sub(name = $o.name, sub = 'k')), r1: ^s::Sub(name = $src.zip, sub = 'k1') }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw.name->joinStrings(',') }
+  *t::O: Pure { ~src m::Loc zip: $src.zip, addr: if($src.r1->toOne()->instanceOf(s::Sub), |$src.r1->toOne()->cast(@s::Sub).sub, |'x') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","one":{"name":"o","sub":"so","@type":"s::Sub"},"owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::Sub"}]},{"zip":"2","one":{"name":"p","town":"tp"},"owns":[]}]'; } }# ] ]; }
+@@q PM AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q PM A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q PM CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q PM C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q PM DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","owns":[{"name":"a"},{"name":"b"}]}},"value":{"zip":"1","raw":[{"name":"a"},{"name":"b"}]}},"value":{"zip":"1","addr":"a,b"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"one\":{\"name\":\"p\",\"town\":\"tp\"},\"owns\":[]}"},"value":{"zip":"2","owns":[]}},"value":{"zip":"2","raw":[]}},"value":{"zip":"2","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q PM D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"a,b"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q PM OChecked t::RT
+t::O.all()->graphFetchChecked(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@q PM O t::RT
+t::O.all()->graphFetch(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@seed PC
+D|1|1|{"zip":"1","one":{"name":"o","sub":"so","@type":"s::Sub"},"owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::Sub"}]}
+D|2|2|{"zip":"2","one":{"name":"p","town":"tp"},"owns":[]}
+@@model PC
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Loc { zip: String[1]; one: s::Own[0..1]; owns: s::Own[*]; }
+Class s::Row { key: String[1]; loc: s::Loc[0..1]; }
+Class m::Loc { zip: String[1]; raw: s::Own[*]; r1: s::Own[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::O { zip: String[1]; addr: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s::Loc, s::Own, s::Sub ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row[r]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, loc: Binding s::Json : [t::DB]D.DOC }
+  *m::Loc: Pure { ~src s::Row zip: $src.key, raw: $src.loc.owns, r1: $src.loc.one }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw.name->joinStrings(',') }
+  *t::O: Pure { ~src m::Loc zip: $src.zip, addr: if($src.r1->toOne()->instanceOf(s::Sub), |$src.r1->toOne()->cast(@s::Sub).sub, |'x') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q PC AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+@@q PC A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q PC CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+@@q PC C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q PC DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+@@q PC D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"a,b"}]
+[{"zip":"2","addr":""}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q PC OChecked t::RT
+t::O.all()->graphFetchChecked(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds, read as 's::Sub', a class under their own, is not supported yet
+@@q PC O t::RT
+t::O.all()->graphFetch(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@seed PU
+D1|1|1|{"zip":"1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::Sub"}]}
+D2|2|2|{"zip":"2","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]}
+@@model PU
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Loc { zip: String[1]; owns: s::Own[*]; }
+Class s::Row { key: String[1]; loc: s::Loc[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s::Loc, s::Own, s::Sub ]; }
+###Relational
+Database t::DB ( Table D1 (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), DOC SEMISTRUCTURED) Table D2 (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(r1, r2) }
+  s::Row[r1]: Relational { ~mainTable [t::DB]D1 key: [t::DB]D1.ZIP, loc: Binding s::Json : [t::DB]D1.DOC }
+  s::Row[r2]: Relational { ~mainTable [t::DB]D2 key: [t::DB]D2.ZIP, loc: Binding s::Json : [t::DB]D2.DOC }
+  *t::A: Pure { ~src s::Row zip: $src.key, addr: $src.loc.owns->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src s::Row zip: $src.key, addr: $src.loc.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src s::Row zip: $src.key, addr: $src.loc.owns.name->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q PU AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q PU A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q PU CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->map is not supported (the aggregate demand scan did not recognize this shape)
+@@q PU C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->map is not supported (the aggregate demand scan did not recognize this shape)
+@@q PU DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet [assocs=[]; head subNavs=-; head binding=TypedNewInstance]
+@@q PU D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet [assocs=[]; head subNavs=-; head binding=TypedNewInstance]
+@@seed PT
+T|1|1
+T|2|2
+OWN|1|1|ann|sa|ta
+OWN|2|2|bob|sb|tb
+@@model PT
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Loc { zip: String[1]; owns: s::Own[*]; }
+Class m::Loc { zip: String[1]; raw: s::Own[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ( Table T (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20)) Table OWN (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20), TOWN VARCHAR(20)) Join j(T.ZIP = OWN.ZIP) )
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [t::DB]T zip: [t::DB]T.ZIP, owns[o]: [t::DB]@j }
+  *s::Own[o]: Relational { ~mainTable [t::DB]OWN name: [t::DB]OWN.NAME, town: [t::DB]OWN.TOWN }
+  *s::Sub[u]: Relational { ~mainTable [t::DB]OWN name: [t::DB]OWN.NAME, town: [t::DB]OWN.TOWN, sub: [t::DB]OWN.SUB }
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip, raw: $src.owns }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw.name->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q PT AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"1"}},"value":{"zip":"1"}},"value":{"zip":"1","addr":"sa"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2"}},"value":{"zip":"2","addr":"sb"}}]
+@@q PT A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sa"}]
+[{"zip":"2","addr":"sb"}]
+@@q PT CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"1"}},"value":{"zip":"1"}},"value":{"zip":"1","addr":"sa"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2"}},"value":{"zip":"2","addr":"sb"}}]
+@@q PT C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sa"}]
+[{"zip":"2","addr":"sb"}]
+@@q PT DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"1","owns":[{"name":"ann"}]}},"value":{"zip":"1","raw":[{"name":"ann"}]}},"value":{"zip":"1","addr":"ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"2","owns":[{"name":"bob"}]}},"value":{"zip":"2","raw":[{"name":"bob"}]}},"value":{"zip":"2","addr":"bob"}}]
+@@q PT D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ann"}]
+[{"zip":"2","addr":"bob"}]
+@@seed XJC
+D|1|1|{"name":"ann","town":"t1"}
+D|2|2|{"name":"bob","sub":"sb","@type":"s::Sub"}
+@@model XJC
+###Pure
+Class s::Rec { zip: String[1]; nm: String[0..1]; }
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class s::Row { key: String[1]; doc: s::Own[0..1]; }
+Class m::Loc { zip: String[1]; nm: String[0..1]; }
+Association m::LR { loc: m::Loc[0..1]; rows: s::Row[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s::Own, s::Sub ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *m::Loc[l]: Pure { ~src s::Rec zip: $src.zip, nm: $src.nm }
+  *s::Row[r]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, doc: Binding s::Json : [t::DB]D.DOC }
+  m::LR: XStore { rows[l, r]: $this.zip == $that.key }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows.doc.name->joinStrings(',') }
+  *t::B: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows->map(r|$r.doc->toOne()->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows->map(r|$r.doc->toOne()->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows->map(r|if($r.doc->toOne()->instanceOf(s::Sub), |'s', |'o'))->joinStrings(',') }
+  *t::E: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows->map(r|$r.doc->toOne()->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.name]))->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ], ModelStore: [ json: #{ JsonModelConnection { class: s::Rec; url: 'data:application/json,[{"zip":"1","nm":"n1"},{"zip":"2"}]'; } }# ] ]; }
+@@q XJC AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@q XJC A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ann"}]
+[{"zip":"2","addr":"bob"}]
+@@q XJC BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@q XJC B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@q XJC CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q XJC C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q XJC DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@q XJC D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@q XJC EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q XJC E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@seed XU
+OWN|1|1|ann|t1
+SUBT|2|2|bob|sb
+@@model XU
+###Pure
+Class s::Rec { zip: String[1]; nm: String[0..1]; }
+Class s::Own { key: String[1]; name: String[1]; }
+Class s::Plain extends s::Own { town: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class m::Loc { zip: String[1]; nm: String[0..1]; }
+Association m::LO { loc: m::Loc[0..1]; owns: s::Own[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ( Table OWN (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), TOWN VARCHAR(20)) Table SUBT (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20)) )
+###Mapping
+Mapping t::M
+(
+  *m::Loc[l]: Pure { ~src s::Rec zip: $src.zip, nm: $src.nm }
+  *s::Own[o]: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Plain[p]: Relational { ~mainTable [t::DB]OWN key: [t::DB]OWN.ZIP, name: [t::DB]OWN.NAME, town: [t::DB]OWN.TOWN }
+  *s::Sub[u]: Relational { ~mainTable [t::DB]SUBT key: [t::DB]SUBT.ZIP, name: [t::DB]SUBT.NAME, sub: [t::DB]SUBT.SUB }
+  m::LO: XStore { owns[l, o]: $this.zip == $that.key }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns.name->joinStrings(',') }
+  *t::B: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Plain[1]|$y.town, z: s::Own[1]|'z']))->joinStrings(',') }
+  *t::D: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns->map(o|if($o->instanceOf(s::Sub), |'s', |'o'))->joinStrings(',') }
+  *t::E: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.name]))->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ], ModelStore: [ json: #{ JsonModelConnection { class: s::Rec; url: 'data:application/json,[{"zip":"1","nm":"n1"},{"zip":"2"}]'; } }# ] ]; }
+@@q XU AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\"}"},"value":{"zip":"1","owns":[{"name":"ann"}]}},"value":{"zip":"1","owns":[{"name":"ann"}]}},"value":{"zip":"1","addr":"ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\"}"},"value":{"zip":"2","owns":[{"name":"bob"}]}},"value":{"zip":"2","owns":[{"name":"bob"}]}},"value":{"zip":"2","addr":"bob"}}]
+@@q XU A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ann"}]
+[{"zip":"2","addr":"bob"}]
+@@q XU BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to Sub
+@@q XU B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to Sub
+@@q XU CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\"}"},"value":{"zip":"1"}},"value":{"zip":"1"}},"value":{"zip":"1","addr":"t1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\"}"},"value":{"zip":"2"}},"value":{"zip":"2"}},"value":{"zip":"2","addr":"sb"}}]
+@@q XU C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"t1"}]
+[{"zip":"2","addr":"sb"}]
+@@q XU DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\"}"},"value":{"zip":"1"}},"value":{"zip":"1"}},"value":{"zip":"1","addr":"o"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\"}"},"value":{"zip":"2"}},"value":{"zip":"2"}},"value":{"zip":"2","addr":"s"}}]
+@@q XU D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"o"}]
+[{"zip":"2","addr":"s"}]
+@@q XU EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\"}"},"value":{"zip":"1"}},"value":{"zip":"1"}},"value":{"zip":"1","addr":"ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\"}"},"value":{"zip":"2"}},"value":{"zip":"2"}},"value":{"zip":"2","addr":"sb"}}]
+@@q XU E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ann"}]
+[{"zip":"2","addr":"sb"}]
+@@seed XN
+OWN|1|1|ann|sa
+OWN|2|2|bob|sb
+@@model XN
+###Pure
+Class s::In { name: String[1]; town: String[0..1]; }
+Class s::InSub extends s::In { sub: String[0..1]; }
+Class s::Rec { zip: String[1]; nm: String[0..1]; in: s::In[0..1]; ins: s::In[*]; }
+Class s::Lane extends s::Rec { lane: String[0..1]; }
+Class s::Own { key: String[1]; name: String[1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; }
+Class m::Loc { zip: String[1]; nm: String[0..1]; got: String[0..1]; }
+Association m::LO { loc: m::Loc[0..1]; owns: s::Own[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+Class t::F { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ( Table OWN (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20)) )
+###Mapping
+Mapping t::M
+(
+  *m::Loc[l]: Pure { ~src s::Rec zip: $src.zip, nm: $src.nm, got: $src.ins->map(i|$i->match([x: s::InSub[1]|$x.sub, y: s::In[1]|$y.town]))->joinStrings(',') }
+  *s::Own[o]: Relational { ~mainTable [t::DB]OWN key: [t::DB]OWN.ZIP, name: [t::DB]OWN.NAME }
+  *s::Sub[u]: Relational { ~mainTable [t::DB]OWN key: [t::DB]OWN.ZIP, name: [t::DB]OWN.NAME, sub: [t::DB]OWN.SUB }
+  m::LO: XStore { owns[l, o]: $this.zip == $that.key }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.got }
+  *t::B: Pure { ~src m::Loc zip: $src.zip, addr: $src.got->toOne() + '/' + $src.owns.name->joinStrings(',') }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.got->toOne() + '/' + $src.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.name]))->joinStrings(',') }
+  *t::D: Pure { ~src s::Rec zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Rec[1]|$o.in.name]) }
+  *t::E: Pure { ~src s::Rec zip: $src.zip, addr: $src.in->toOne()->match([x: s::InSub[1]|$x.sub, y: s::In[1]|$y.town]) }
+  *t::F: Pure { ~src s::Rec zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).lane, |$src.ins->filter(i|$i->instanceOf(s::InSub))->map(i|$i->cast(@s::InSub).sub)->joinStrings(',')) }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ], ModelStore: [ json: #{ JsonModelConnection { class: s::Rec; url: 'data:application/json,[{"zip":"1","nm":"n1","in":{"name":"i1","town":"t1"},"ins":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::InSub"}]},{"zip":"2","lane":"ln","@type":"s::Lane","in":{"name":"i2","sub":"s2","@type":"s::InSub"},"ins":[{"name":"c","sub":"sc","@type":"s::InSub"}]}]'; } }# ] ]; }
+@@q XN AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\",\"in\":{\"name\":\"i1\",\"town\":\"t1\"},\"ins\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"1","ins":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"got":"ta,sb","zip":"1"}},"value":{"zip":"1","addr":"ta,sb"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"@type\":\"s::Lane\",\"in\":{\"name\":\"i2\",\"sub\":\"s2\",\"@type\":\"s::InSub\"},\"ins\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"2","ins":[{"town":null,"sub":"sc"}]}},"value":{"got":"sc","zip":"2"}},"value":{"zip":"2","addr":"sc"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb"}]
+[{"zip":"2","addr":"sc"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\",\"in\":{\"name\":\"i1\",\"town\":\"t1\"},\"ins\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"1","ins":[{"town":"ta"},{"town":null,"sub":"sb"}],"owns":[{"name":"ann"}]}},"value":{"got":"ta,sb","zip":"1","owns":[{"name":"ann"}]}},"value":{"zip":"1","addr":"ta,sb/ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"@type\":\"s::Lane\",\"in\":{\"name\":\"i2\",\"sub\":\"s2\",\"@type\":\"s::InSub\"},\"ins\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"2","ins":[{"town":null,"sub":"sc"}],"owns":[{"name":"bob"}]}},"value":{"got":"sc","zip":"2","owns":[{"name":"bob"}]}},"value":{"zip":"2","addr":"sc/bob"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb/ann"}]
+[{"zip":"2","addr":"sc/bob"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\",\"in\":{\"name\":\"i1\",\"town\":\"t1\"},\"ins\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"1","ins":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"got":"ta,sb","zip":"1"}},"value":{"zip":"1","addr":"ta,sb/sa"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"@type\":\"s::Lane\",\"in\":{\"name\":\"i2\",\"sub\":\"s2\",\"@type\":\"s::InSub\"},\"ins\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"2","ins":[{"town":null,"sub":"sc"}]}},"value":{"got":"sc","zip":"2"}},"value":{"zip":"2","addr":"sc/sb"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb/sa"}]
+[{"zip":"2","addr":"sc/sb"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subType$s::Lane]; inner=TypedPropertyAccess; leaf=name]
+@@q XN D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subType$s::Lane]; inner=TypedPropertyAccess; leaf=name]
+@@q XN EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q XN E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q XN FChecked t::RT
+t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\",\"in\":{\"name\":\"i1\",\"town\":\"t1\"},\"ins\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"1","ins":[{},{"sub":"sb"}]}},"value":{"zip":"1","addr":"sb"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"@type\":\"s::Lane\",\"in\":{\"name\":\"i2\",\"sub\":\"s2\",\"@type\":\"s::InSub\"},\"ins\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"2","ins":[{"sub":"sc"}],"lane":"ln"}},"value":{"zip":"2","addr":"ln"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XN F t::RT
+t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb"}]
+[{"zip":"2","addr":"ln"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed V
+D|1|1|2|{"zip":"1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"d1","@type":"s::Sub"}]}
+D|2|2|1|{"zip":"2","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"d2","@type":"s::Sub"}]}
+@@model V
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own [ subRule: $this.sub->isNotEmpty() && ($this.sub->toOne() != 'sc') ] { sub: String[0..1]; n: Integer[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; owns: s::Own[*]; more: s::Own[*]; }
+Class s::Lane extends s::Loc [ laneRule: $this.lane == 'zz' ] { lane: String[1]; w: Float[0..1]; }
+Class s::Row { key: String[1]; loc: s::Loc[0..1]; }
+Association s::RR { par: s::Row[0..1]; kid: s::Row[0..1]; }
+Class m::Loc { zip: String[1]; owns: m::Own[*]; raw: s::Own[*]; pick: s::Own[*]; }
+Class m::Own { name: String[1]; }
+Class m::OSub extends m::Own { osub: String[0..1]; }
+Association m::LR { l1: m::Loc[0..1]; rows: s::Row[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+Class t::F { zip: String[1]; addr: String[0..1]; }
+Class t::H { zip: String[1]; addr: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), PAR INTEGER, DOC SEMISTRUCTURED) Join J(D.PAR = {target}.ID) )
+###Mapping
+Mapping t::M
+(
+  *m::Loc[ml]: Pure { ~src s::Loc zip: $src.zip, owns: $src.owns, raw: $src.owns, pick: if($src.nick->isEmpty(), |$src.owns, |$src.more) }
+  *m::Own: Pure { ~src s::Own name: $src.name }
+  *s::Row[r]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, loc: Binding s::Json : [t::DB]D.DOC }
+  m::LR: XStore { rows[ml, r]: $this.zip == $that.key }
+  s::RR: Relational { AssociationMapping ( par: [t::DB]@J, kid: [t::DB]@J ) }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows.loc.owns->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::B: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows.loc.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::E: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns->filter(o|$o->instanceOf(m::OSub))->map(o|$o->cast(@m::OSub).osub)->joinStrings(',') }
+  *t::F: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::H: Pure { ~src m::Loc zip: $src.zip, addr: $src.pick->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","nick":"n1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","n":3,"@type":"s::Sub"}],"more":[{"name":"m","sub":"sm","n":4,"@type":"Sub"}]},{"zip":"2","lane":"ln","w":1.5,"@type":"s::Lane","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]},{"zip":"3","owns":[]}]'; } }# ] ]; }
+@@q V A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+@@q V AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+@@q V B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+@@q V BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+@@q V E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads an object of m::Own given to meta::pure::functions::meta::instanceOf, which is not supported yet
+@@q V EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads an object of m::Own given to meta::pure::functions::meta::instanceOf, which is not supported yet
+@@q V F t::RT
+t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,sb"}]
+[{"zip":"2","addr":"sc"}]
+[{"zip":"3","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q V FChecked t::RT
+t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","owns":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","raw":[{"town":"ta"},{"town":null,"sub":"sb"}]}},"value":{"zip":"1","addr":"ta,sb"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","owns":[{"town":null,"sub":"sc"}]}},"value":{"zip":"2","raw":[{"town":null,"sub":"sc"}]}},"value":{"zip":"2","addr":"sc"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","owns":[]}},"value":{"zip":"3","raw":[]}},"value":{"zip":"3","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q V H t::RT
+t::H.all()->graphFetch(#{t::H{zip,addr}}#)->serialize(#{t::H{zip,addr}}#)
+@@a
+!! NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->map is not supported (the aggregate demand scan did not recognize this shape)
+@@q V HChecked t::RT
+t::H.all()->graphFetchChecked(#{t::H{zip,addr}}#)->serialize(#{t::H{zip,addr}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its own, is not supported yet
+@@seed Z
+D|1|1|2|{"zip":"1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"d1","@type":"s::Sub"}]}
+D|2|2|1|{"zip":"2","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"d2","@type":"s::Sub"}]}
+@@model Z
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own [ subRule: $this.sub->isNotEmpty() && ($this.sub->toOne() != 'sc') ] { sub: String[0..1]; n: Integer[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; owns: s::Own[*]; more: s::Own[*]; }
+Class s::Lane extends s::Loc [ laneRule: $this.lane == 'zz' ] { lane: String[1]; w: Float[0..1]; }
+Class s::Row { key: String[1]; loc: s::Loc[0..1]; }
+Association s::RR { par: s::Row[0..1]; kid: s::Row[0..1]; }
+Class m::Loc { zip: String[1]; owns: m::Own[*]; raw: s::Own[*]; mk: m::Own[*]; pick: s::Own[*]; }
+Class m::Own { name: String[1]; }
+Class m::OSub extends m::Own { osub: String[0..1]; }
+Association m::LR { l1: m::Loc[0..1]; rows: s::Row[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+Class t::F { zip: String[1]; addr: String[0..1]; }
+Class t::G { zip: String[1]; addr: String[0..1]; }
+Class t::H { zip: String[1]; addr: String[0..1]; }
+Class t::I { zip: String[1]; addr: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), PAR INTEGER, DOC SEMISTRUCTURED) Join J(D.PAR = {target}.ID) )
+###Mapping
+Mapping t::M
+(
+  *m::Loc[ml]: Pure { ~src s::Loc zip: $src.zip, owns: $src.owns, raw: $src.owns, mk: $src.owns->map(o|^m::Own(name=$o.name)), pick: if($src.nick->isEmpty(), |$src.owns, |$src.more) }
+  *m::Own: Pure { ~src s::Own name: $src.name }
+  *s::Row[r]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, loc: Binding s::Json : [t::DB]D.DOC }
+  m::LR: XStore { rows[ml, r]: $this.zip == $that.key }
+  s::RR: Relational { AssociationMapping ( par: [t::DB]@J, kid: [t::DB]@J ) }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows.loc.owns->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::B: Pure { ~src m::Loc zip: $src.zip, addr: $src.rows.loc.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::C: Pure { ~src s::Row zip: $src.key, addr: $src.kid.loc.owns->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::D: Pure { ~src s::Row zip: $src.key, addr: $src.kid.loc.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::E: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns->filter(o|$o->instanceOf(m::OSub))->map(o|$o->cast(@m::OSub).osub)->joinStrings(',') }
+  *t::F: Pure { ~src m::Loc zip: $src.zip, addr: $src.raw->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::G: Pure { ~src m::Loc zip: $src.zip, addr: $src.mk->filter(o|$o->instanceOf(m::OSub))->map(o|$o->cast(@m::OSub).osub)->joinStrings(',') }
+  *t::H: Pure { ~src m::Loc zip: $src.zip, addr: $src.pick->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+  *t::I: Pure { ~src s::Row zip: $src.key, addr: $src.loc.owns->map(o|$o->match([x: s::Sub[1]|$x.sub, y: s::Own[1]|$y.town]))->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","nick":"n1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","n":3,"@type":"s::Sub"}],"more":[{"name":"m","sub":"sm","n":4,"@type":"Sub"}]},{"zip":"2","lane":"ln","w":1.5,"@type":"s::Lane","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]},{"zip":"3","owns":[]}]'; } }# ] ]; }
+@@q Z A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a JSON document that a join leads to
+@@q Z CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+!! NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a JSON document that a join leads to
+@@q Z D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a JSON document that a join leads to
+@@q Z DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a JSON document that a join leads to
+@@q Z E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z F t::RT
+t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z FChecked t::RT
+t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z G t::RT
+t::G.all()->graphFetch(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z GChecked t::RT
+t::G.all()->graphFetchChecked(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z H t::RT
+t::H.all()->graphFetch(#{t::H{zip,addr}}#)->serialize(#{t::H{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z HChecked t::RT
+t::H.all()->graphFetchChecked(#{t::H{zip,addr}}#)->serialize(#{t::H{zip,addr}}#)
+@@a
+!! ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hierarchy of 's::Own'
+@@q Z I t::RT
+t::I.all()->graphFetch(#{t::I{zip,addr}}#)->serialize(#{t::I{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"ta,d1"}]
+[{"zip":"2","addr":"ta,d2"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q Z IChecked t::RT
+t::I.all()->graphFetchChecked(#{t::I{zip,addr}}#)->serialize(#{t::I{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"key":"1","loc":{"owns":[{"town":"ta"},{"town":null,"sub":"d1"}]}}},"value":{"zip":"1","addr":"ta,d1"}}]
+[{"defects":[],"source":{"defects":[],"value":{"key":"2","loc":{"owns":[{"town":"ta"},{"town":null,"sub":"d2"}]}}},"value":{"zip":"2","addr":"ta,d2"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed L
+D|1|1|ann|x1
+D|2|2|bob|x2
+@@model L
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own [ subRule: $this.sub->isNotEmpty() && ($this.sub->toOne() != 'sc') ] { sub: String[0..1]; n: Integer[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; owns: s::Own[*]; more: s::Own[*]; }
+Class s::Lane extends s::Loc [ laneRule: $this.lane == 'zz' ] { lane: String[1]; w: Float[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+Class m::Loc { zip: String[1]; nm: String[0..1]; owns: m::Own[*]; }
+Class m::Street extends m::Loc { st: String[0..1]; }
+Class m::Own { name: String[1]; sub: String[0..1]; }
+Class s::T { zip: String[1]; }
+Association m::LT { loc: s::Loc[0..1]; rows: s::R[*]; }
+Class s::R extends s::Own { key: String[1]; }
+Class s::RS extends s::R { sub2: String[0..1]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20)) )
+###Mapping
+Mapping t::M
+(
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip, nm: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|$o.nick]), owns: $src.owns->filter(o|$o->instanceOf(s::Sub))->cast(@s::Sub) }
+  *m::Own: Pure { ~src s::Sub name: $src.name, sub: $src.sub }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src->match([l: m::Street[1]|$l.st, o: m::Loc[1]|$o.nm]) }
+  *t::B: Pure { ~src m::Loc zip: $src.zip, addr: $src.owns.sub->joinStrings(',') }
+  *t::C: Pure { ~src s::Loc zip: $src.zip, addr: $src.rows->map(r|$r->match([x: s::RS[1]|$x.sub2, y: s::R[1]|$y.town]))->joinStrings(',') }
+  *t::D: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->concatenate($src.rows)->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::E: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|$o.rows.name->joinStrings(',')]) }
+  *s::R[r]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, name: [t::DB]D.NAME }
+  *s::RS[rs]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, name: [t::DB]D.NAME, sub2: [t::DB]D.SUB }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","nick":"n1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","n":3,"@type":"s::Sub"}],"more":[{"name":"m","sub":"sm","n":4,"@type":"Sub"}]},{"zip":"2","lane":"ln","w":1.5,"@type":"s::Lane","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]},{"zip":"3","owns":[]}]'; } }# ] ]; }
+@@q L A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in TypedVariable, which is not supported yet
+@@q L AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in TypedVariable, which is not supported yet
+@@q L B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb"}]
+[{"zip":"2","addr":"sc"}]
+[{"zip":"3","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","owns":[{},{"sub":"sb"}]}},"value":{"zip":"1","owns":[{"sub":"sb"}]}},"value":{"zip":"1","addr":"sb"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","owns":[{"sub":"sc"}]}},"value":{"zip":"2","owns":[{"sub":"sc"}]}},"value":{"zip":"2","addr":"sc"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","owns":[]}},"value":{"zip":"3","owns":[]}},"value":{"zip":"3","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":""}]
+[{"zip":"2","addr":""}]
+[{"zip":"3","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","rows":[]}},"value":{"zip":"1","addr":""}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","rows":[]}},"value":{"zip":"2","addr":""}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","rows":[]}},"value":{"zip":"3","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: instanceOf(s::Sub) over a row of s::R: the row carries no columns of 's::Sub' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [data, u_frame_of_0, u_frame_at]; subtype tables []]
+@@q L DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: instanceOf(s::Sub) over a row of s::R: the row carries no columns of 's::Sub' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [data, u_frame_of_0, u_frame_at]; subtype tables []]
+@@q L E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: navigation through class-typed slot property 'rows' is not supported yet [assocs=[subType$s::Lane]; inner=TypedPropertyAccess; leaf=name]
+@@q L EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+!! NotImplementedException: navigation through class-typed slot property 'rows' is not supported yet [assocs=[subType$s::Lane]; inner=TypedPropertyAccess; leaf=name]
+@@model K
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own [ subRule: $this.sub->isNotEmpty() && ($this.sub->toOne() != 'sc') ] { sub: String[0..1]; n: Integer[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; owns: s::Own[*]; more: s::Own[*]; }
+Class s::Lane extends s::Loc [ laneRule: $this.lane == 'zz' ] { lane: String[1]; w: Float[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+Class t::F { zip: String[1]; addr: String[0..1]; }
+Class t::P { nm: String[1]; sub: String[0..1]; n: Integer[0..1]; }
+Class t::W { zip: String[1]; ps: t::P[*]; }
+Class t::V { zip: String[1]; ps: t::P[*]; }
+function s::f(l: s::Loc[1]): String[0..1] { if($l->instanceOf(s::Lane), |$l->cast(@s::Lane).lane, |$l.nick) }
+###Relational
+Database t::DB (  )
+###Mapping
+Mapping t::M
+(
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: s::f($src) }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->concatenate($src.more)->filter(o|$o->instanceOf(s::Sub))->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::C: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).w->toOne()->toString(), |$src.nick) }
+  *t::D: Pure { ~src s::Loc ~filter $src->instanceOf(s::Lane) || ($src.zip == '3') zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|$o.nick]) }
+  *t::E: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->exists(o|$o->instanceOf(s::Sub) && ($o->cast(@s::Sub).sub == 'sb'))->toString() }
+  *t::F: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->filter(o|!$o->instanceOf(s::Sub)).name->joinStrings(',') }
+  *t::P: Pure { ~src s::Sub nm: $src.name, sub: $src.sub, n: $src.n }
+  *t::W: Pure { ~src s::Loc zip: $src.zip, ps: $src.owns->concatenate($src.more)->filter(o|$o->instanceOf(s::Sub))->cast(@s::Sub) }
+  *t::V: Pure { ~src s::Loc zip: $src.zip, ps: if($src.nick->isEmpty(), |$src.owns, |$src.more)->filter(o|$o->instanceOf(s::Sub))->cast(@s::Sub) }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","nick":"n1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","n":3,"@type":"s::Sub"}],"more":[{"name":"m","sub":"sm","n":4,"@type":"Sub"}]},{"zip":"2","lane":"ln","w":1.5,"@type":"s::Lane","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]},{"zip":"3","owns":[]}]'; } }# ] ]; }
+@@q K A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"n1"}]
+[{"zip":"2","addr":"ln"}]
+[{"zip":"3","addr":null}]
+@@q K AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"nick":"n1","zip":"1"}},"value":{"zip":"1","addr":"n1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"nick":null,"zip":"2","lane":"ln"}},"value":{"zip":"2","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"nick":null,"zip":"3"}},"value":{"zip":"3","addr":null}}]
+@@q K B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"sb,sm"}]
+[{"zip":"2","addr":"sc"}]
+[{"zip":"3","addr":""}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q K BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","more":[{"sub":"sm"}],"owns":[{},{"sub":"sb"}]}},"value":{"zip":"1","addr":"sb,sm"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","more":[],"owns":[{"sub":"sc"}]}},"value":{"zip":"2","addr":"sc"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","more":[],"owns":[]}},"value":{"zip":"3","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q K C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"n1"}]
+[{"zip":"2","addr":"1.5"}]
+[{"zip":"3","addr":null}]
+@@q K CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"nick":"n1","zip":"1"}},"value":{"zip":"1","addr":"n1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"nick":null,"zip":"2","w":1.5}},"value":{"zip":"2","addr":"1.5"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"nick":null,"zip":"3"}},"value":{"zip":"3","addr":null}}]
+@@q K D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"ln"}]
+[{"zip":"3","addr":null}]
+@@q K DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"nick":null,"zip":"2","lane":"ln"}},"value":{"zip":"2","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"nick":null,"zip":"3"}},"value":{"zip":"3","addr":null}}]
+@@q K E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"true"}]
+[{"zip":"2","addr":"false"}]
+[{"zip":"3","addr":"false"}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q K EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","owns":[{},{"sub":"sb"}]}},"value":{"zip":"1","addr":"true"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","owns":[{"sub":"sc"}]}},"value":{"zip":"2","addr":"false"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","owns":[]}},"value":{"zip":"3","addr":"false"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q K F t::RT
+t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"a"}]
+[{"zip":"2","addr":""}]
+[{"zip":"3","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q K FChecked t::RT
+t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","owns":[{"name":"a"},{"name":"b"}]}},"value":{"zip":"1","addr":"a"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","owns":[{"name":"c"}]}},"value":{"zip":"2","addr":""}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","owns":[]}},"value":{"zip":"3","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q K W t::RT
+t::W.all()->graphFetch(#{t::W{zip,ps{nm,sub,n}}}#)->serialize(#{t::W{zip,ps{nm,sub,n}}}#)
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet
+@@q K WChecked t::RT
+t::W.all()->graphFetchChecked(#{t::W{zip,ps{nm,sub,n}}}#)->serialize(#{t::W{zip,ps{nm,sub,n}}}#)
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet
+@@q K V t::RT
+t::V.all()->graphFetch(#{t::V{zip,ps{nm,sub,n}}}#)->serialize(#{t::V{zip,ps{nm,sub,n}}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its own, is not supported yet
+@@q K VChecked t::RT
+t::V.all()->graphFetchChecked(#{t::V{zip,ps{nm,sub,n}}}#)->serialize(#{t::V{zip,ps{nm,sub,n}}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its own, is not supported yet
+@@q K projA t::RT
+t::A.all()->project([x|$x.zip,x|$x.addr],['z','a'])
+@@a
+[1, n1]
+[2, ln]
+[3, null]
+@@q K projD t::RT
+t::D.all()->project([x|$x.zip,x|$x.addr],['z','a'])
+@@a
+[2, ln]
+[3, null]
+@@q K projC t::RT
+t::C.all()->project([x|$x.zip,x|$x.addr],['z','a'])
+@@a
+[1, n1]
+[2, 1.5]
+[3, null]
+@@q K filtA t::RT
+t::A.all()->filter(x|$x.addr=='ln')->project([x|$x.zip],['z'])
+@@a
+[2]
+@@q K projB t::RT
+t::B.all()->project([x|$x.zip,x|$x.addr],['z','a'])
+@@a
+[1, sb,sm]
+[2, sc]
+[3, ]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q K grpA t::RT
+t::A.all()->groupBy([x|$x.addr],[agg(x|$x.zip,y|$y->count())],['a','c'])
+@@a
+[ln, 1]
+[n1, 1]
+[null, 1]
+@@q K own t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Lane){lane,w},owns{name,->subType(@s::Sub){sub}}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane,w},owns{name,->subType(@s::Sub){sub}}}}#)
+@@a
+!! ParseException: ->subType() is supported only at root level
+@@q K ownChecked t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,->subType(@s::Lane){lane,w},owns{name,->subType(@s::Sub){sub}}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane,w},owns{name,->subType(@s::Sub){sub}}}}#)
+@@a
+!! ParseException: ->subType() is supported only at root level
+@@q K ownType t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=true, includeEnumType=false, removePropertiesWithNullValues=false, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=true, includeObjectReference=false))
+@@a
+[{"@type":"s::Lane","zip":"2","lane":"ln"}]
+[{"@type":"s::Loc","zip":"1"}]
+[{"@type":"s::Loc","zip":"3"}]
+@@seed N
+D|1|1|ann|x1
+D|2|2|bob|x2
+@@model N
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; }
+Class s::Sub extends s::Own [ subRule: $this.sub->isNotEmpty() && ($this.sub->toOne() != 'sc') ] { sub: String[0..1]; n: Integer[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; owns: s::Own[*]; more: s::Own[*]; }
+Class s::Lane extends s::Loc [ laneRule: $this.lane == 'zz' ] { lane: String[1]; w: Float[0..1]; label(){$this.lane + '!'}: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; addr: String[0..1]; }
+Class t::E { zip: String[1]; addr: String[0..1]; }
+Class t::F { zip: String[1]; addr: String[0..1]; }
+Class t::G { zip: String[1]; addr: String[0..1]; }
+Class s::RecJ { k: String[1]; jn: String[0..1]; }
+Class s::RecS extends s::RecJ { js: String[0..1]; }
+Class m::Loc { zip: String[1]; nm: String[0..1]; }
+Class s::Own2 { key: String[1]; name: String[1]; }
+Association m::LJ { l1: m::Loc[0..1]; js: s::RecJ[*]; }
+Association m::LO { l2: m::Loc[0..1]; ts: s::Own2[*]; }
+Class t::P { nm: String[0..1]; }
+Class t::W { zip: String[1]; ps: t::P[*]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20)) )
+###Mapping
+Mapping t::M
+(
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).label, |'x') }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.label, o: s::Loc[1]|$o.owns->filter(w|$w->instanceOf(s::Sub))->map(w|$w->cast(@s::Sub).sub)->joinStrings(',')]) }
+  *m::Loc[ml]: Pure { ~src s::Loc zip: $src.zip, nm: $src.nick }
+  *s::RecJ[rj]: Pure { ~src s::RecJ k: $src.k, jn: $src.jn }
+  m::LJ: XStore { js[ml, rj]: $this.zip == $that.k }
+  *s::Own2[oo]: Relational { ~mainTable [t::DB]D key: [t::DB]D.ZIP, name: [t::DB]D.NAME }
+  m::LO: XStore { ts[ml, oo]: $this.zip == $that.key }
+  *t::C: Pure { ~src m::Loc zip: $src.zip, addr: $src.js.jn->joinStrings(',') }
+  *t::D: Pure { ~src m::Loc zip: $src.zip, addr: $src.js->map(r|$r->match([x: s::RecS[1]|$x.js, y: s::RecJ[1]|$y.jn]))->joinStrings(',') }
+  *t::E: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.w->toOne()->toString(), o: s::Loc[1]|'x']) }
+  *t::F: Pure { ~src s::Loc ~filter $src.owns->exists(w|$w->instanceOf(s::Sub)) zip: $src.zip, addr: $src.nick }
+  *t::G: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->sortBy(w|$w.name)->map(w|if($w->instanceOf(s::Sub),|$w->cast(@s::Sub).n->toOne()->toString(),|$w.name))->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","nick":"n1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","n":3,"@type":"s::Sub"}],"more":[{"name":"m","sub":"sm","n":4,"@type":"Sub"}]},{"zip":"2","lane":"ln","w":1.5,"@type":"s::Lane","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]},{"zip":"3","owns":[]}]'; } }#, j2: #{ JsonModelConnection { class: s::RecJ; url: 'data:application/json,[{"k":"1","jn":"j1"},{"k":"2","jn":"j2","js":"jj","@type":"RecS"}]'; } }# ] ]; }
+@@q N A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"x"}]
+[{"zip":"2","addr":"ln!"}]
+[{"zip":"3","addr":"x"}]
+@@q N AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","lane":"ln"}},"value":{"zip":"2","addr":"ln!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3"}},"value":{"zip":"3","addr":"x"}}]
+@@q N B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q N BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q N C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"j1"}]
+[{"zip":"2","addr":"j2"}]
+[{"zip":"3","addr":""}]
+@@q N CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","js":[{"jn":"j1"}]}},"value":{"zip":"1","js":[{"jn":"j1"}]}},"value":{"zip":"1","addr":"j1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","js":[{"jn":"j2"}]}},"value":{"zip":"2","js":[{"jn":"j2"}]}},"value":{"zip":"2","addr":"j2"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","js":[]}},"value":{"zip":"3","js":[]}},"value":{"zip":"3","addr":""}}]
+@@q N D t::RT
+t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of s::RecJ in TypedVariable, which is not supported yet
+@@q N DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of s::RecJ in TypedVariable, which is not supported yet
+@@q N E t::RT
+t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"x"}]
+[{"zip":"2","addr":"1.5"}]
+[{"zip":"3","addr":"x"}]
+@@q N EChecked t::RT
+t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","w":1.5}},"value":{"zip":"2","addr":"1.5"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3"}},"value":{"zip":"3","addr":"x"}}]
+@@q N F t::RT
+t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"n1"}]
+[{"zip":"2","addr":null}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q N FChecked t::RT
+t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"nick":"n1","zip":"1"}},"value":{"zip":"1","addr":"n1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"nick":null,"zip":"2"}},"value":{"zip":"2","addr":null}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q N G t::RT
+t::G.all()->graphFetch(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"a,3"}]
+[{"zip":"2","addr":""}]
+[{"zip":"3","addr":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q N GChecked t::RT
+t::G.all()->graphFetchChecked(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"n\":3,\"@type\":\"s::Sub\"}],\"more\":[{\"name\":\"m\",\"sub\":\"sm\",\"n\":4,\"@type\":\"Sub\"}]}"},"value":{"zip":"1","owns":[{"name":"a"},{"name":"b","n":3}]}},"value":{"zip":"1","addr":"a,3"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","owns":[{"name":"c","n":null}]}},"value":{"zip":"2","addr":""}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"owns\":[]}"},"value":{"zip":"3","owns":[]}},"value":{"zip":"3","addr":""}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q N fA t::RT
+t::A.all()->filter(x|$x.addr=='ln!')->graphFetchChecked(#{t::A{zip}}#)->serialize(#{t::A{zip}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","lane":"ln"}},"value":{"zip":"2"}}]
+@@q N fE t::RT
+t::E.all()->filter(x|$x.addr=='1.5')->graphFetchChecked(#{t::E{zip}}#)->serialize(#{t::E{zip}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"w\":1.5,\"@type\":\"s::Lane\",\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","w":1.5}},"value":{"zip":"2"}}]
+@@q N own t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Lane){lane,w}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane,w}}}#)
+@@a
+[{"zip":"1"}]
+[{"zip":"2","lane":"ln","w":1.5}]
+[{"zip":"3"}]
+@@q N ownChecked t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,->subType(@s::Lane){lane,w}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane,w}}}#)
+@@a
+[{"defects":[],"value":{"lane":"ln","w":1.5}}]
+[{"defects":[],"value":{}}]
+[{"defects":[],"value":{}}]
+@@q N ownDer t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Lane){label}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){label}}}#)
+@@a
+!! NotImplementedException: 'label' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree is not supported yet
+@@q N ownF t::RT
+s::Loc.all()->filter(x|$x->instanceOf(s::Lane))->graphFetch(#{s::Loc{zip,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane}}}#)
+@@a
+[{"zip":"2","lane":"ln"}]
+@@q N ownP t::RT
+s::Loc.all()->project([x|$x.zip,x|$x->whenSubType(@s::Lane).lane],['z','l'])
+@@a
+!! MappingResolutionException: property 'stc_s__Lane___lane' of class 's::Loc' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q N plain t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip}}#)->serialize(#{s::Loc{zip}}#)
+@@a
+[{"defects":[],"value":{"zip":"1"}}]
+[{"defects":[],"value":{"zip":"2"}}]
+[{"defects":[],"value":{"zip":"3"}}]
+@@q N plain2 t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,nick}}#)->serialize(#{s::Loc{zip,nick}}#)
+@@a
+[{"defects":[],"value":{"zip":"1","nick":"n1"}}]
+[{"defects":[],"value":{"zip":"2","nick":null}}]
+[{"defects":[],"value":{"zip":"3","nick":null}}]
+@@q N sub t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane}}}#)
+@@a
+[{"defects":[],"value":{"lane":"ln"}}]
+[{"defects":[],"value":{}}]
+[{"defects":[],"value":{}}]
+@@q N sub2 t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)
+@@a
+[{"defects":[],"value":{"lane":"ln"}}]
+[{"defects":[],"value":{}}]
+[{"defects":[],"value":{}}]
+@@q N subOnly t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{nick,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{nick,->subType(@s::Lane){lane}}}#)
+@@a
+[{"defects":[],"value":{"lane":"ln"}}]
+[{"defects":[],"value":{}}]
+[{"defects":[],"value":{}}]
+@@q N subU t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)
+@@a
+[{"zip":"1","nick":"n1"}]
+[{"zip":"2","nick":null,"lane":"ln"}]
+[{"zip":"3","nick":null}]
+@@model C
+###Pure
+Class s::P { fullName: String[1]; }
+Class s::PA extends s::P { aName: String[0..1]; }
+Class s::PB extends s::P { bName: String[0..1]; }
+Class s::Firm { name: String[1]; lead: s::P[0..1]; staff: s::P[*]; }
+Class t::P { nm: String[1]; a: String[0..1]; }
+Class t::PP { nm: String[1]; }
+Class t::A { n: String[1]; l: t::P[*]; }
+Class t::B { n: String[1]; l: t::P[*]; }
+Class t::C { n: String[1]; l: t::P[*]; }
+Class t::D { n: String[1]; l: t::P[*]; }
+Class t::E { n: String[1]; l: t::P[*]; }
+Class t::F { n: String[1]; l: t::P[*]; }
+Class t::G { n: String[1]; l: t::PP[*]; }
+Class t::H { n: String[1]; l: t::PP[0..1]; }
+###Relational
+Database t::DB (  )
+###Mapping
+Mapping t::M
+(
+  *t::P[x]: Pure { ~src s::PA nm: $src.fullName, a: $src.aName }
+  *t::PP[y]: Pure { ~src s::PA nm: $src.fullName }
+  *t::A: Pure { ~src s::Firm n: $src.name, l[x]: $src.lead->cast(@s::PA) }
+  *t::B: Pure { ~src s::Firm n: $src.name, l[x]: $src.staff->cast(@s::PA) }
+  *t::C: Pure { ~src s::Firm n: $src.name, l[x]: $src.staff->filter(e|$e->instanceOf(s::PA))->cast(@s::PA)->sortBy(a|$a.aName) }
+  *t::D: Pure { ~src s::Firm n: $src.name, l[x]: $src.staff->filter(e|$e->instanceOf(s::PA))->cast(@s::PA)->filter(a|$a.aName == 'A3') }
+  *t::G: Pure { ~src s::Firm n: $src.name, l[y]: $src.staff->cast(@s::PA) }
+  *t::H: Pure { ~src s::Firm n: $src.name, l[y]: $src.lead->cast(@s::PA) }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"GS","lead":{"fullName":"Bo","bName":"B1","@type":"s::PB"},"staff":[{"fullName":"Rob","aName":"A3","@type":"s::PA"},{"fullName":"Den","bName":"B","@type":"s::PB"},{"fullName":"Jo","aName":"A2","@type":"s::PA"}]}]'; } }# ] ]; }
+@@q C A t::RT
+t::A.all()->graphFetch(#{t::A{n,l{nm,a}}}#)->serialize(#{t::A{n,l{nm,a}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@q C AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{n,l{nm,a}}}#)->serialize(#{t::A{n,l{nm,a}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@q C B t::RT
+t::B.all()->graphFetch(#{t::B{n,l{nm,a}}}#)->serialize(#{t::B{n,l{nm,a}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{n,l{nm,a}}}#)->serialize(#{t::B{n,l{nm,a}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C C t::RT
+t::C.all()->graphFetch(#{t::C{n,l{nm,a}}}#)->serialize(#{t::C{n,l{nm,a}}}#)
+@@a
+[{"n":"GS","l":[{"nm":"Jo","a":"A2"},{"nm":"Rob","a":"A3"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{n,l{nm,a}}}#)->serialize(#{t::C{n,l{nm,a}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Bo\",\"bName\":\"B1\",\"@type\":\"s::PB\"},\"staff\":[{\"fullName\":\"Rob\",\"aName\":\"A3\",\"@type\":\"s::PA\"},{\"fullName\":\"Den\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo\",\"aName\":\"A2\",\"@type\":\"s::PA\"}]}"},"value":{"name":"GS","staff":[{"fullName":"Rob","aName":"A3"},{"fullName":"Den"},{"fullName":"Jo","aName":"A2"}]}},"value":{"n":"GS","l":[{"nm":"Jo","a":"A2"},{"nm":"Rob","a":"A3"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C D t::RT
+t::D.all()->graphFetch(#{t::D{n,l{nm,a}}}#)->serialize(#{t::D{n,l{nm,a}}}#)
+@@a
+[{"n":"GS","l":[{"nm":"Rob","a":"A3"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{n,l{nm,a}}}#)->serialize(#{t::D{n,l{nm,a}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Bo\",\"bName\":\"B1\",\"@type\":\"s::PB\"},\"staff\":[{\"fullName\":\"Rob\",\"aName\":\"A3\",\"@type\":\"s::PA\"},{\"fullName\":\"Den\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo\",\"aName\":\"A2\",\"@type\":\"s::PA\"}]}"},"value":{"name":"GS","staff":[{"fullName":"Rob","aName":"A3"},{"fullName":"Den"},{"fullName":"Jo","aName":"A2"}]}},"value":{"n":"GS","l":[{"nm":"Rob","a":"A3"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C G t::RT
+t::G.all()->graphFetch(#{t::G{n,l{nm}}}#)->serialize(#{t::G{n,l{nm}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C GChecked t::RT
+t::G.all()->graphFetchChecked(#{t::G{n,l{nm}}}#)->serialize(#{t::G{n,l{nm}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C H t::RT
+t::H.all()->graphFetch(#{t::H{n,l{nm}}}#)->serialize(#{t::H{n,l{nm}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@q C HChecked t::RT
+t::H.all()->graphFetchChecked(#{t::H{n,l{nm}}}#)->serialize(#{t::H{n,l{nm}}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@q C Bn t::RT
+t::B.all()->graphFetch(#{t::B{n}}#)->serialize(#{t::B{n}}#)
+@@a
+[{"n":"GS"}]
+@@q C BnChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{n}}#)->serialize(#{t::B{n}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Bo\",\"bName\":\"B1\",\"@type\":\"s::PB\"},\"staff\":[{\"fullName\":\"Rob\",\"aName\":\"A3\",\"@type\":\"s::PA\"},{\"fullName\":\"Den\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo\",\"aName\":\"A2\",\"@type\":\"s::PA\"}]}"},"value":{"name":"GS"}},"value":{"n":"GS"}}]
+@@q C pC t::RT
+t::C.all()->project([x|$x.n,x|$x.l.a->joinStrings(',')],['n','l'])
+@@a
+[GS, A2,A3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C pG t::RT
+t::G.all()->project([x|$x.n,x|$x.l.nm->joinStrings(',')],['n','l'])
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q C pH t::RT
+t::H.all()->project([x|$x.n,x|$x.l.nm],['n','l'])
+@@a
+!! NotImplementedException: class-typed property '$x.lead' used as a whole value is graph output (Phase H4)
+@@q C sz t::RT
+t::G.all()->project([x|$x.n,x|$x.l->size()],['n','l'])
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to PA
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed I
+D|1|1|ann|x1
+E|2|2|bob|x2
+@@model I
+###Pure
+Class s::Loc [ locRule: $this.zip == '9' ] { zip: String[1]; nick: String[0..1]; }
+Class s::Lane extends s::Loc [ laneRule: $this.lane == 'zz' ] { lane: String[1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20)) Table E (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20)) )
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Lane[a]: Relational { ~mainTable [t::DB]D zip: [t::DB]D.ZIP, nick: [t::DB]D.NAME, lane: [t::DB]D.SUB }
+  *s::Road[b]: Relational { ~mainTable [t::DB]E zip: [t::DB]E.ZIP, nick: [t::DB]E.NAME, road: [t::DB]E.SUB }
+)
+###Connection
+RelationalDatabaseConnection t::Con { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ] ]; }
+@@q I plain t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,nick}}#)->serialize(#{s::Loc{zip,nick}}#)
+@@a
+[{"defects":[{"id":"locRule","externalId":null,"message":"Constraint :[locRule] violated in the Class Loc","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::Loc","path":[]}],"value":{"zip":"1","nick":"ann"}}]
+[{"defects":[{"id":"locRule","externalId":null,"message":"Constraint :[locRule] violated in the Class Loc","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::Loc","path":[]}],"value":{"zip":"2","nick":"bob"}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q I sub t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)
+@@a
+[{"defects":[{"id":"locRule","externalId":null,"message":"Constraint :[locRule] violated in the Class Loc","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::Loc","path":[]}],"value":{"lane":"x1"}}]
+[{"defects":[{"id":"locRule","externalId":null,"message":"Constraint :[locRule] violated in the Class Loc","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::Loc","path":[]}],"value":{}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q I subU t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)->serialize(#{s::Loc{zip,nick,->subType(@s::Lane){lane}}}#)
+@@a
+[{"zip":"1","nick":"ann","lane":"x1"}]
+[{"zip":"2","nick":"bob"}]

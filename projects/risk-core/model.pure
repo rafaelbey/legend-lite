@@ -68,14 +68,17 @@ Class risk_core::RskRiskFactor
    isBasisPointQuoted() { $this.quotationUnit == 'BP' } : Boolean[1];
 }
 
-// A rates factor: a point on a discount or projection curve. What a swap's DV01 is measured
-// against.
+// A rates factor: a whole discount or projection curve. Its curveName is market-data's CURVE_ID, and
+// its pillars are that curve's.
 Class risk_core::RskRatesFactor extends risk_core::RskRiskFactor
 {
    curveConvention: String[0..1];
    compounding: String[0..1];
    indexTenor: String[0..1];
    isOvernightIndex: Boolean[0..1];
+
+   // one for each model that builds the curve
+   curves: market_data::MdCurve[*];
 }
 
 // A credit-spread factor: the issuer or index spread a CDS and a corporate bond are both
@@ -201,7 +204,7 @@ Class risk_core::RskSensitivity
    instrumentId: String[1];
    // CHAR(3): the currency the greeks are expressed in.
    currency: String[1];
-   // NUMERIC(24,8) each: the greek vector. Delta first because it is the one every leg has
+   // The greek vector. Delta first because it is the one every leg has
    // and the one the store view sums.
    deltaValue: Float[1];
    gammaValue: Float[1];
@@ -473,35 +476,64 @@ Class risk_core::RskStressScenario
    scenarioName: String[1];
    // HISTORICAL, HYPOTHETICAL, REGULATORY.
    scenarioType: String[1];
-   // SMALLINT: 1 to 5, how hard the scenario bites.
-   severity: Integer[1];
+   // SMALLINT: 1 to 5, how hard the scenario bites. A bump has none.
+   severity: Integer[0..1];
    referencePeriod: String[0..1];
    // SMALLINT: how many days the shocks are assumed to arrive over.
-   horizonDays: Integer[1];
+   horizonDays: Integer[0..1];
    isRegulatory: Boolean[1];
-   ownerTeam: String[1];
+   ownerTeam: String[0..1];
    approvedOn: StrictDate[0..1];
 
    shocks: risk_core::RskScenarioShock[*];
    results: risk_core::RskStressResult[*];
 
    // Whether the scenario is severe enough to be reported upward whatever the result.
-   isSevere() { $this.severity >= 4 } : Boolean[1];
+   isSevere() { $this.severity->isNotEmpty() && ($this.severity->toOne() >= 4) } : Boolean[1];
 }
 
-// One factor's move inside one scenario -- the shock itself. Keyed by (scenario, factor),
-// because a scenario says exactly one thing about each factor it touches.
+// What is valued, whatever the scenario: a market, on the market's day, with what was known at valuationTs.
+Class risk_core::RskValuation
+{
+   valuationId: String[1];
+   marketId: String[1];
+   valuationTs: DateTime[1];
+
+   market: market_data::MdMarket[0..1];
+}
+
+// Scenarios valued together, and the one their P&L is measured from.
+Class risk_core::RskScenarioSet
+{
+   scenarioSetId: String[1];
+   setName: String[1];
+   baseScenarioId: String[1];
+
+   baseScenario: risk_core::RskStressScenario[0..1];
+   members: risk_core::RskScenarioSetMember[*];
+}
+
+Class risk_core::RskScenarioSetMember
+{
+   scenarioSetId: String[1];
+   scenarioId: String[1];
+
+   scenario: risk_core::RskStressScenario[0..1];
+}
+
+// One factor's move inside one scenario -- the shock itself. Keyed by (scenario, factor, pillar), where the pillar
+// ALL is the whole factor.
 Class risk_core::RskScenarioShock
 {
    scenarioId: String[1];
    factorId: String[1];
+   pillar: String[1];
    // ABSOLUTE or RELATIVE: +100bp is one, -20% is the other, and applying one as the other
    // is the classic stress-testing error.
    shockType: String[1];
-   // NUMERIC(24,8): the size of the move, in shockUnit.
+   // The size of the move, in shockUnit.
    shockValue: Float[1];
    shockUnit: String[1];
-   isRelative: Boolean[1];
 
    scenario: risk_core::RskStressScenario[0..1];
    factor: risk_core::RskRiskFactor[0..1];
@@ -515,7 +547,7 @@ Class risk_core::RskStressResult
    scenarioId: String[1];
    portfolioId: String[1];
    cobDate: StrictDate[1];
-   // NUMERIC(24,8): the impact and the two valuations it is the difference of.
+   // The impact and the two valuations it is the difference of.
    pnlImpact: Float[1];
    baseValue: Float[1];
    stressedValue: Float[1];

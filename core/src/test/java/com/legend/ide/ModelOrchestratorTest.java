@@ -203,8 +203,8 @@ final class ModelOrchestratorTest {
         // Pinning the exact AST shape proves the demand-driven slice path
         // produces the same body the eager path would; a slice that
         // truncates or extends would yield a different (or rejected) AST.
-        assertEquals(1, fn.body().size());
-        AppliedFunction toUpper = assertInstanceOf(AppliedFunction.class, fn.body().get(0));
+        assertEquals(1, fn.statements().size());
+        AppliedFunction toUpper = assertInstanceOf(AppliedFunction.class, fn.statements().get(0));
         assertEquals("toUpper", toUpper.function());
         assertEquals(1, toUpper.parameters().size());
         AppliedProperty pName = assertInstanceOf(AppliedProperty.class, toUpper.parameters().get(0));

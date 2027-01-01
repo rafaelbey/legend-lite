@@ -9,22 +9,18 @@ load("//tools/runfiles:defs.bzl", "executable_of")
 load("//tools/java_run:defs.bzl", "java_run")
 load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/teavm:defs.bzl", "teavm_wasm")
-load("//tools/platforms:defs.bzl", "compatible_with", "platform_select")
+load("//tools/platforms:defs.bzl", "compatible_with")
 load(":defs.bzl", "POSTGRES_EXTENSION", "POSTGRES_EXTENSION_COMPATIBLE", "jar_entry", "warehouse_folder")
+load("//duckdb:defs.bzl", "DUCKDB_LIBRARY", "DUCKDB_LIBRARY_COMPATIBLE")
 load("//tools/postgres:defs.bzl", "EMBEDDED_POSTGRES_COMPATIBLE")
 load("@bazel_lib//lib:copy_file.bzl", "copy_file")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("//tools/guards:defs.bzl", "guards_package")
 
-# DuckDB's native library for this platform, out of its JDBC jar (//tools/platforms; Bazel workplan P1-19)
-_DUCKDB_LIBRARY, _DUCKDB_LIBRARY_COMPATIBLE = platform_select({
-    "macos_arm64": "libduckdb_java.so_osx_universal",
-    "macos_x86_64": "libduckdb_java.so_osx_universal",
-    "linux_x86_64": "libduckdb_java.so_linux_amd64",
-    "linux_aarch64": "libduckdb_java.so_linux_arm64",
-    "windows_x86_64": "libduckdb_java.so_windows_amd64",
-}, "native library in DuckDB's JDBC jar")
+# DuckDB's native library for this platform, in core's JDBC jar, and so where the server runs (//duckdb:defs.bzl, one
+# table with //duckdb:library's; Bazel workplan P1-19)
+_DUCKDB_LIBRARY, _DUCKDB_LIBRARY_COMPATIBLE = DUCKDB_LIBRARY, DUCKDB_LIBRARY_COMPATIBLE
 
 package(default_visibility = ["//visibility:public"])
 
@@ -61,7 +57,8 @@ legend_java_library(
     visibility = ["//spec:__pkg__"],
 )
 
-# The process: the JDK's HTTP server, DuckDB 1.5.5.1 (its own Maven set).
+# The process: the JDK's HTTP server, and DuckDB through //duckdb, on core's library (2.0.1 since 2026-12-20; the
+# warehouse's own 1.5.5.1 until then).
 legend_java_library(
     name = "server_lib",
     srcs = glob(["src/main/java/com/legend/warehouse/server/**/*.java"]),
@@ -151,6 +148,9 @@ legend_java_library(
             "src/test/java/com/legend/warehouse/server/duck/ReachabilityMetadata.java",
         ],
     ),
+    # DuckDB's own functions as the last review admitted them for readers (ReaderFunctionsTest, 2026-12-20)
+    resource_strip_prefix = "warehouse/src/test/resources",
+    resources = ["src/test/resources/com/legend/warehouse/server/duckdb-functions.txt"],
     deps = [
         ":client",
         ":server_lib",
@@ -159,7 +159,7 @@ legend_java_library(
         "//duckdb",
         "//json",
         "//testing",
-        "@duckdb_jdbc_warehouse//jar",
+        "@duckdb_jdbc//jar",
         "@maven_test//:org_junit_jupiter_junit_jupiter",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
@@ -321,12 +321,14 @@ junit_test(
     runtime_deps = [":tests_lib"],
 )
 
-# DuckDB's native library for this platform, out of its JDBC jar: what the image loads, from beside itself in
-# bazel-bin, under the name DuckLibrary looks for (this platform name, or libduckdb_java.so).
+# DuckDB's native library for this platform, out of core's JDBC jar (//duckdb:library's file, since 2026-12-20; the
+# warehouse's own 1.5.5.1 jar until then): what the image loads, from beside itself in bazel-bin, under the name
+# DuckLibrary looks for (this platform name, or libduckdb_java.so). Extracted here, not aliased, so it lands in this
+# package's folder, beside the image.
 jar_entry(
     name = "duckdb_library",
     entry = _DUCKDB_LIBRARY,
-    jar = "@duckdb_jdbc_warehouse//jar",
+    jar = "@duckdb_jdbc//jar",
     target_compatible_with = _DUCKDB_LIBRARY_COMPATIBLE,
 )
 

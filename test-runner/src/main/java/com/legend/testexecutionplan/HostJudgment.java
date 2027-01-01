@@ -214,8 +214,8 @@ public sealed interface HostJudgment permits HostJudgment.AllRows, HostJudgment.
             Keys keys, FlatFacts flat) implements HostJudgment {
     }
 
-    /** {@code assertJsonStringsEqual(golden, actual)}: whether the actual root's order is incidental. */
-    record Json(boolean incidentalRoot) implements HostJudgment {
+    /** {@code assertJsonStringsEqual(golden, actual)}: which arrays of the actual document have no order of their own. */
+    record Json(JsonOrder order) implements HostJudgment {
     }
 
     /** {@code j} with its wrapper taken off ({@link Messaged}: a caller's message, which does not change what the

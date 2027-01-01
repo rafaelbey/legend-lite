@@ -1,0 +1,193 @@
+@@seed H
+S|1|a|x1|z1|10|{"p":1,"q":{"r":"deep"},"l":["u","v"]}|2020-01-02|1.50|1
+S|2|b|x2|z2|20|{"p":2,"q":{"r":"down"},"l":[]}|2021-03-04|2.25|9
+N|1|1|n1|5
+N|2|1|n2|6
+N|3|2|n3|7
+D|1|d-one
+D|2|d-two
+@@model H
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; names: String[*]; tagged: String[*]; desc: String[0..1]; ctag: String[0..1]; emb: t::Em[0..1]; oth: t::Ot[0..1]; col: t::Col[0..1]; day: StrictDate[1]; dec: Decimal[1]; nav: t::N[*]; one: t::Ds[0..1]; full() { $this.name + '-' + $this.k->toString() }: String[1]; }
+Enum t::Col { RED, BLUE }
+Class t::Em { x: String[1]; z: String[1]; more: t::Em2[0..1]; }
+Class t::Em2 { zz: String[1]; }
+Class t::Ot { x: String[0..1]; txt: String[0..1]; }
+Class t::N { txt: String[1]; n: Integer[1]; }
+Class t::Ds { txt: String[1]; }
+Class t::T { k: Integer[1]; names: String[*]; tagged: String[*]; desc: String[0..1]; ctag: String[0..1]; ex: String[0..1]; emb: t::TEm[0..1]; oth: t::TOt[0..1]; col: t::TCol[0..1]; cols: t::Col[0..1]; day: StrictDate[1]; year: Integer[1]; dec: Decimal[1]; ntxt: String[*]; nsum: Integer[1]; ncount: Integer[1]; onetxt: String[0..1]; full: String[1]; nav: t::TN[*]; navf: t::TN[*]; nav1: t::TN[0..1]; one: t::TDs[0..1]; made: t::TDs[1]; big: Boolean[1]; joined: String[1]; anyn: Boolean[1]; navsort: t::TN[*]; made2: t::TN[*]; }
+Enum t::TCol { R, B }
+Class t::TEm { x: String[1]; more: t::TEm2[0..1]; }
+Class t::TEm2 { zz: String[1]; }
+Class t::TOt { x: String[0..1]; txt: String[0..1]; }
+Class t::TN { txt: String[1]; n: Integer[1]; }
+Class t::TDs { txt: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, X VARCHAR(20), Z VARCHAR(20), AMT INTEGER NOT NULL, J VARCHAR(500), D DATE NOT NULL, DEC1 DECIMAL(10,2) NOT NULL, DID INTEGER)
+  Table N (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, NUM INTEGER NOT NULL)
+  Table D (ID INTEGER PRIMARY KEY, TXT VARCHAR(20) NOT NULL)
+  Join SN (S.K = N.SK)
+  Join SD (S.DID = D.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, names: [t::DB]@SN | N.TXT, tagged: concat('t', [t::DB]@SN | N.TXT), desc: [t::DB]@SD | D.TXT, ctag: concat([t::DB]S.NAME, [t::DB]@SD | D.TXT),
+    emb ( x: [t::DB]S.X, z: [t::DB]S.Z, more ( zz: [t::DB]S.Z ) ), oth ( x: [t::DB]S.X ) Otherwise ( [ot]: [t::DB]@SD ), col: EnumerationMapping CM: [t::DB]S.NAME, day: [t::DB]S.D, dec: [t::DB]S.DEC1, nav: [t::DB]@SN, one: [t::DB]@SD }
+  t::Ot[ot]: Relational { ~mainTable [t::DB]D x: 'dx', txt: [t::DB]D.TXT }
+  *t::N: Relational { ~mainTable [t::DB]N txt: [t::DB]N.TXT, n: [t::DB]N.NUM }
+  *t::Ds: Relational { ~mainTable [t::DB]D txt: [t::DB]D.TXT }
+  t::Col: EnumerationMapping CM { RED: ['a'], BLUE: ['b'] }
+  t::TCol: EnumerationMapping TCM { R: [t::Col.RED], B: [t::Col.BLUE] }
+  *t::T: Pure { ~src t::S k: $src.k, names: $src.names, tagged: $src.tagged, desc: $src.desc, ctag: $src.ctag, ex: $src.emb.x, emb: $src.emb, oth: $src.oth, col: EnumerationMapping TCM: $src.col, cols: $src.col, day: $src.day, year: $src.day->year(), dec: $src.dec, ntxt: $src.nav.txt, nsum: $src.nav.n->sum(), ncount: $src.nav->size(), onetxt: $src.one.txt, full: $src.full(), nav: $src.nav, navf: $src.nav->filter(n|$n.n > 5), nav1: $src.nav->first(), one: $src.one, made: ^t::Ds(txt = $src.name), big: $src.k > 1, joined: $src.names->joinStrings('+'), anyn: $src.nav->exists(n|$n.n > 6), navsort: $src.nav->sortBy(n|$n.n), made2: $src.nav->map(n|^t::N(txt = $n.txt, n = $n.n + 1)) }
+  *t::TEm: Pure { ~src t::Em x: $src.x, more: $src.more }
+  *t::TEm2: Pure { ~src t::Em2 zz: $src.zz }
+  *t::TOt: Pure { ~src t::Ot x: $src.x, txt: $src.txt }
+  *t::TN: Pure { ~src t::N txt: $src.txt, n: $src.n }
+  *t::TDs: Pure { ~src t::Ds txt: $src.txt }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q H p_names t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.names])->sort(~k->ascending())
+@@a in order
+[1, n1]
+[1, n2]
+[2, n3]
+@@q H p_tagged t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.tagged])->sort(~k->ascending())
+@@a in order
+[1, tn1]
+[1, tn2]
+[2, tn3]
+@@q H p_desc t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.desc])->sort(~k->ascending())
+@@a in order
+[1, d-one]
+[2, null]
+@@q H p_ctag t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.ctag])->sort(~k->ascending())
+@@a in order
+[1, ad-one]
+[2, b]
+@@q H p_ex t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.ex])->sort(~k->ascending())
+@@a in order
+[1, x1]
+[2, x2]
+@@q H p_col t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.col])->sort(~k->ascending())
+@@a in order
+[1, R]
+[2, B]
+@@q H p_cols t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.cols])->sort(~k->ascending())
+@@a in order
+[1, RED]
+[2, BLUE]
+@@q H p_day t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.day])->sort(~k->ascending())
+@@a in order
+[1, 2020-01-02]
+[2, 2021-03-04]
+@@q H p_year t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.year])->sort(~k->ascending())
+@@a in order
+[1, 2020]
+[2, 2021]
+@@q H p_dec t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.dec])->sort(~k->ascending())
+@@a in order
+[1, 1.50]
+[2, 2.25]
+@@q H p_ntxt t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.ntxt])->sort(~k->ascending())
+@@a in order
+[1, n1]
+[1, n2]
+[2, n3]
+@@q H p_nsum t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.nsum])->sort(~k->ascending())
+@@a in order
+[1, 11]
+[2, 7]
+@@q H p_ncount t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.ncount])->sort(~k->ascending())
+@@a in order
+[1, 2]
+[2, 1]
+@@q H p_onetxt t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.onetxt])->sort(~k->ascending())
+@@a in order
+[1, d-one]
+[2, null]
+@@q H p_full t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.full])->sort(~k->ascending())
+@@a in order
+[1, a-1]
+[2, b-2]
+@@q H p_big t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.big])->sort(~k->ascending())
+@@a in order
+[1, false]
+[2, true]
+@@q H p_joined t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.joined])->sort(~k->ascending())
+@@a in order
+[1, n1+n2]
+[2, n3]
+@@q H p_anyn t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.anyn])->sort(~k->ascending())
+@@a in order
+[1, false]
+[2, true]
+@@q H p_emb t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.emb.x])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, x1]
+[2, x2]
+@@q H p_oth t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.oth.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, d-one]
+[2, null]
+@@q H p_nav t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.nav.n])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, 5]
+[1, 6]
+[2, 7]
+@@q H p_navf t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.navf.n])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, 6]
+[2, 7]
+@@q H p_one t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.one.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, d-one]
+[2, null]
+@@q H f_col t::RT
+t::T.all()->filter(t|$t.col == t::TCol.R)->project(~[k: t|$t.k])
+@@a
+[1]
+@@q H f_cols t::RT
+t::T.all()->filter(t|$t.cols == t::Col.RED)->project(~[k: t|$t.k])
+@@a
+[1]
+@@q H f_ex t::RT
+t::T.all()->filter(t|$t.emb.x == 'x1')->project(~[k: t|$t.k])
+@@a
+[1]
+@@q H f_nav t::RT
+t::T.all()->filter(t|$t.nav->exists(n|$n.n == 7))->project(~[k: t|$t.k])
+@@a
+[2]
+@@q H f_names t::RT
+t::T.all()->filter(t|$t.names->contains('n3'))->project(~[k: t|$t.k])
+@@a
+[2]

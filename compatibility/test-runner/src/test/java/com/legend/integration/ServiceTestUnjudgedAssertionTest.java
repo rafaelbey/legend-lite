@@ -20,7 +20,24 @@ import org.junit.jupiter.api.Test;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class ServiceTestUnjudgedAssertionTest {
 
-    private static String model(String contentType) {
+    private static String json(String contentType) {
+        return """
+                EqualToJson
+                #{
+                  expected:
+                    ExternalFormat
+                    #{
+                      contentType: '%s';
+                      data: '[{"name":"a"}]';
+                    }#;
+                }#""".formatted(contentType);
+    }
+
+    private static String equalTo(String expected) {
+        return "EqualTo #{ expected: " + expected + "; }#";
+    }
+
+    private static String model(String query, String assertion) {
         return """
                 ###Pure
                 Class local::P { name: String[1]; }
@@ -70,26 +87,23 @@ class ServiceTestUnjudgedAssertionTest {
                           asserts:
                           [
                             rows:
-                              EqualToJson
-                              #{
-                                expected:
-                                  ExternalFormat
-                                  #{
-                                    contentType: '%s';
-                                    data: '[{"name":"a"}]';
-                                  }#;
-                              }#
+                              EqualTo #{ expected: 'the assertion'; }#
                           ]
                         }
                       ]
                     }
                   ]
                 }
-                """.formatted(contentType);
+                """.replace("local::P.all()->project(~[name: x | $x.name])", query)
+                .replace("EqualTo #{ expected: 'the assertion'; }#", assertion);
     }
 
-    private static ServiceTestRunner.Result run(String contentType) {
-        String model = model(contentType);
+    private static ServiceTestRunner.Result run(String assertion) {
+        return run("local::P.all()->project(~[name: x | $x.name])", assertion);
+    }
+
+    private static ServiceTestRunner.Result run(String query, String assertion) {
+        String model = model(query, assertion);
         var ctx = Compiler.compileModel(model);
         ServiceDefinition svc = Own.model(model).elements().stream()
                 .filter(e -> e instanceof ServiceDefinition)
@@ -104,15 +118,35 @@ class ServiceTestUnjudgedAssertionTest {
 
     @Test
     void anAssertionItJudgesPasses() {
-        ServiceTestRunner.Result r = run("application/json");
+        ServiceTestRunner.Result r = run(json("application/json"));
         assertEquals(ServiceTestRunner.Status.PASS, r.status(), r.reason());
     }
 
     @Test
     void anAssertionItDoesNotJudgeFailsRefusedByName_neverSkipped() {
-        ServiceTestRunner.Result r = run("application/xml");
+        ServiceTestRunner.Result r = run(json("application/xml"));
         assertEquals(ServiceTestRunner.Status.FAIL, r.status(), r.reason());
         assertEquals("refused by name: assertion 'rows': content type 'application/xml' is not judged by this runner",
                 r.reason());
+    }
+
+    /** An {@code EqualTo} holds the answer's text in the test's format, character for character. */
+    @Test
+    void anEqualToJudgesTheAnswersText() {
+        ServiceTestRunner.Result same = run(equalTo("'[{\"name\":\"a\"}]'"));
+        assertEquals(ServiceTestRunner.Status.PASS, same.status(), same.reason());
+        ServiceTestRunner.Result spaced = run(equalTo("'[{\"name\": \"a\"}]'"));
+        assertEquals(ServiceTestRunner.Status.FAIL, spaced.status(), spaced.reason());
+        assertEquals("rows: expected:[{\"name\": \"a\"}], Found : [{\"name\":\"a\"}]", spaced.reason());
+    }
+
+    /** A query that answers one text answers the text itself, not its JSON. */
+    @Test
+    void anEqualToJudgesAQuerysOneText() {
+        ServiceTestRunner.Result one = run("'a' + 'b'", equalTo("'ab'"));
+        assertEquals(ServiceTestRunner.Status.PASS, one.status(), one.reason());
+        ServiceTestRunner.Result number = run("1 + 1", equalTo("2"));
+        assertEquals("refused by name: assertion 'rows': EqualTo a value that is no text is not judged by this runner",
+                number.reason());
     }
 }

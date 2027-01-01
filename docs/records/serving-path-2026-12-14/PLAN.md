@@ -50,7 +50,7 @@ names the last audit that judged the piece, its verdict and its effort.
 | 6 | The pool for server databases | L5 | #276 (`42c85cce33`) | CI green at `7a53fb6c04` | none passed | | its key has no identity (phase 3) |
 | 7 | The keep-alive | L1 | #276 (`b14381a6b1`) | CI green at `7a53fb6c04` | none passed | V6 | |
 | 8 | Step 7: Arrow's answer says whether it is whole | L6 | #276 (`2b05fbe9e5`) | CI green at `7a53fb6c04` | none passed | | |
-| 9 | Step 5 and step 7's JSON half | L6 | PR #259 (the contributor's) | | | waits on #259 (ruled) | |
+| 9 | Step 5 and step 7's JSON half | L6 | step 5: PR #262 (the contributor's; #259 closed as superseded), landed by #623, which carries its commits; step 7's JSON half: built 2026-12-25 on #623 (a failed answer's status; a whole answer ends with its own brace and carries none) | CI green on #262 at `d9ab8a7c61`, before the merge; on `9ab80a2fa1` and `36c121942b` red in one job, TeaVM out of its 2 GB heap building `//wasm:engine_planner` (not from the change, as far as round 3 showed), so four shards did not run; `main`'s 3 GB (#342) merged in 2026-12-20, green on `42d10def44` and, on the third merge, on `5a8de926fa` and `b2a26a902c`; on the commits after it, pending | rounds 3 (xhigh, `9ab80a2fa1`) and 4 (low, its fixes, `36c121942b`) passed, and a second look (medium, the third merge's one conflict and a fix after it, `b2a26a902c`) passed; rounds 1 and 2 failed (2026-12-14, 2026-12-15), their findings answered; #623's one review passed (medium, `a1b019f38d`, no finding) | nothing: step 5 accepted as built, its guard rows and pins as listed (2026-12-24, on #262) | its departures and questions: the PR and its gates log entry |
 | 10 | Sight: a line a request, counters | L7 | the line (D5); counters not checked | to show in phase 1 | | | |
 | 11 | The database contract | L4 | not written | | | its page (phase 2) | `DatabaseConnector` and `Sessions.Session` are JDBC at the root today |
 | 12 | The one wait and its guard | L5 | `exec/Turn`, for one case | | | | the keeper's files, lender and pool and the catalog each wait in a loop of their own |
@@ -367,7 +367,7 @@ them but one (the last row). Each row is ruled as recommended.
 | What a setup left | gone when its kept database is closed for being idle; lite's answer is pinned by a test |
 | A kept DuckDB file's memory | DuckDB's own limit, said at the server's start; a bound is F8 |
 | The warehouse (phase 6) | lands without it; F10 |
-| The first-byte gate (D24's table) | the pin at 25 % of the request, measured 22 to 23 %; an absolute time later |
+| The first-byte gate (D24's table) | the pin at 25 % of the request, measured 22 to 23 %; an absolute time later. **Since 2026-12-25** the time against a one-row answer's in the same run, 100 % + 15 % (the user, told of the change: "Yes do it") |
 | "Within 2 times the floor" (D24) | accepted as measured: 1.3 times in process, 2.2 to 2.4 times over HTTP |
 | DuckDB's library | handed to every test and program launcher, not only those that reach DuckDB |
 | Phase 7's exclusions | an object carried as JSON text, a fixed-length array and a column of mixed number kinds stay cell by cell |

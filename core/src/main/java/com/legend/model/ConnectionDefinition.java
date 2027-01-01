@@ -35,6 +35,9 @@ import java.util.Objects;
  *                       declares none: a bound on the time of a run that reaches it, from the run's start (the serving
  *                       path's follow-up, ruled by the user 2026-12-13, "1 - B yes"; register row
  *                       {@code connection-query-timeout-bounds-the-run}); kept as written, its meaning exec's
+ * @param generationFeatures the features its query generation configuration names, checked only
+ * @param relationalMappers each {@code relationalMapper} post-processor's mappers, checked only (lite applies none:
+ *                       {@code rowMappers} names the post-processor, and a query on the connection is refused)
  */
 public record ConnectionDefinition(
         String qualifiedName,
@@ -44,7 +47,9 @@ public record ConnectionDefinition(
         AuthenticationSpec authentication,
         List<String> rowMappers,
         ConnectionData data,
-        @com.legend.base.Nullable Long queryTimeOutInSeconds) implements PackageableElement {
+        @com.legend.base.Nullable Long queryTimeOutInSeconds,
+        GenerationFeatures generationFeatures,
+        List<List<RelationalMapperDefinition.Ref>> relationalMappers) implements PackageableElement {
 
     public ConnectionDefinition {
         Objects.requireNonNull(qualifiedName, "Qualified name cannot be null");
@@ -53,6 +58,45 @@ public record ConnectionDefinition(
         Objects.requireNonNull(authentication, "Authentication cannot be null");
         rowMappers = List.copyOf(rowMappers);
         Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(generationFeatures, "generationFeatures");
+        relationalMappers = relationalMappers.stream().map(List::copyOf).toList();
+    }
+
+    /** {@link #ConnectionDefinition(String, String, DatabaseType, ConnectionSpecification, AuthenticationSpec, List,
+     *  ConnectionData, Long, GenerationFeatures, List)} with no {@code relationalMapper} post-processor. */
+    public ConnectionDefinition(String qualifiedName, @com.legend.base.Nullable String storeName,
+            DatabaseType databaseType, ConnectionSpecification specification, AuthenticationSpec authentication,
+            List<String> rowMappers, ConnectionData data, @com.legend.base.Nullable Long queryTimeOutInSeconds,
+            GenerationFeatures generationFeatures) {
+        this(qualifiedName, storeName, databaseType, specification, authentication, rowMappers, data,
+                queryTimeOutInSeconds, generationFeatures, List.of());
+    }
+
+    /** {@link #ConnectionDefinition(String, String, DatabaseType, ConnectionSpecification, AuthenticationSpec, List,
+     *  ConnectionData, Long, GenerationFeatures, List)} with no query generation configuration and no
+     *  {@code relationalMapper} post-processor. */
+    public ConnectionDefinition(String qualifiedName, @com.legend.base.Nullable String storeName,
+            DatabaseType databaseType, ConnectionSpecification specification, AuthenticationSpec authentication,
+            List<String> rowMappers, ConnectionData data, @com.legend.base.Nullable Long queryTimeOutInSeconds) {
+        this(qualifiedName, storeName, databaseType, specification, authentication, rowMappers, data,
+                queryTimeOutInSeconds, GenerationFeatures.NONE);
+    }
+
+    /** The features a relational connection's {@code queryGenerationConfigs} enable and disable, by name, as written.
+     *  Lite generates its SQL its own way and reads none of them; the model's check holds that each is one
+     *  legend-engine knows ({@link #KNOWN}). */
+    public record GenerationFeatures(List<String> enabled, List<String> disabled) {
+        /** legend-engine's knownGenerationFeatures() at the pin, 4.145.0, in its order (read off the running engine's
+         *  refusal of an unknown one, 2026-12-20). */
+        public static final List<String> KNOWN = List.of("REMOVE_UNION_OR_JOINS",
+                "USE_DB_NATIVE_IMPLICIT_NULL_ORDERING");
+
+        public static final GenerationFeatures NONE = new GenerationFeatures(List.of(), List.of());
+
+        public GenerationFeatures {
+            enabled = List.copyOf(enabled);
+            disabled = List.copyOf(disabled);
+        }
     }
 
     /** A connection the model declares as an element, with the post-processors that map its tables: named in an object
@@ -76,7 +120,7 @@ public record ConnectionDefinition(
     /** This connection with a door's {@code data} (an overlay of the door's model, never the model's text). */
     public ConnectionDefinition withData(ConnectionData data) {
         return new ConnectionDefinition(qualifiedName, storeName, databaseType, specification, authentication,
-                rowMappers, data, queryTimeOutInSeconds);
+                rowMappers, data, queryTimeOutInSeconds, generationFeatures, relationalMappers);
     }
 
     /** A connection that declares no post-processor that maps its tables (the common form). */
@@ -123,6 +167,21 @@ public record ConnectionDefinition(
         // 2026-10-16 (docs/MONGODB_PLAN_2026_10_16.md, D4): lite's own, as SQLite, MariaDB and MySQL are -- the
         // database a MongoDBConnection (legend-engine's non-relational store connection) declares, never
         // writable in a RelationalDatabaseConnection (the grammar's lite types do not list it)
-        MongoDB
+        MongoDB,
+        // not in legend-engine's DatabaseType either (2026-10-22, docs/DEEPHAVEN_PLAN_2026_10_22.md): a Deephaven
+        // server, whose tables an ordinary ###Relational store declares; its own specification and authentication
+        Deephaven,
+        // lite's own as Deephaven is (2026-11-14, docs/DEEPHAVEN_TABLES_AND_SOURCES_2026_10_29.md §4.6, the desk
+        // roadmap's B2): a topic store's brokers, whose topics an ordinary ###Relational store declares as tables; no
+        // query runs on it -- a stream's ingest reads its topics
+        Kafka,
+        // lite's own (2026-11-15, docs/DEPLOYMENT_DESIGN_2026_11_14.md §11, step 4): a drop location, where a delivered
+        // ingest's files arrive; no query runs on it -- a deployment lands its files
+        Files,
+        // lite's own (2026-11-15, docs/DEPLOYMENT_DESIGN_2026_11_14.md §9, step 5): a world simulated where its rows land
+        // (a browser tab opens no Kafka connection); no query runs on it -- a deployment lands from it
+        Simulated,
+        // lite's own: a catalog of Iceberg tables; no query runs on it -- a database that writes such tables is told of it
+        Iceberg
     }
 }

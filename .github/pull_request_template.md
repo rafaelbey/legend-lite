@@ -27,9 +27,12 @@ Design:
 
 ## Independent review
 
-<!-- An audit from tools/ci/AUDIT_BRIEF.md at an effort proportional to the change (at most the tier's), by an agent or
-a person who wrote none of it. Its
-report is posted on the PR as a comment starting with its record line:
-independent-audit sha=<head> tier=<n> effort=<e> verdict=pass design=<docs/designs/....md|docs/decisions/....md|none:<kind>>
-A new push needs a new record for its sha (the fix's diff alone, re-audited with the earlier reports), unless every
-commit since the last record is Markdown outside the rules or a clean merge of main: the gate carries that record. -->
+<!-- One review from tools/ci/AUDIT_BRIEF.md, once CI is green, on Opus at medium, by an agent or a person who wrote
+none of it: four questions (correct; the right design in the right place; the root cause fixed; anything needing the
+user's decision), every finding a concrete failure. Its report is posted on the PR as a comment starting with its
+record line:
+independent-audit sha=<head> tier=<n> effort=medium verdict=pass design=<docs/designs/....md|docs/decisions/....md|none:<kind>>
+A new push needs a new record for its sha, unless the gate carries the last one: every commit since it is Markdown
+outside the rules or a clean merge of main, or a comment starting
+independent-audit-carry sha=<head> from=<reviewed> why=<...>
+names it a fix the review asked for or a change to no product code, none touching the rules' text. -->

@@ -1,0 +1,45 @@
+@@seed Said
+P|1|10|Y
+P|2|20|N
+P|3|30|N
+F|10|Y|2
+F|20|N|1
+F|30|N|2
+@@model Said
+###Pure
+Class t::P { id: Integer[1]; own: Boolean[0..1]; far: Boolean[0..1]; asIf: Boolean[0..1]; inner: Boolean[0..1]; grouped: Boolean[0..1]; }
+###Relational
+Database t::DB
+(
+  Table P (ID INTEGER PRIMARY KEY, FIRM INTEGER, ST VARCHAR(5))
+  Table F (ID INTEGER PRIMARY KEY, ST VARCHAR(5), LVL INTEGER)
+  Join PF(P.FIRM = F.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P[p]: Relational
+  {
+    ~mainTable [t::DB]P
+    id: [t::DB]P.ID,
+    own: case(equal([t::DB]P.ST, 'Y'), 'true', 'false'),
+    far: [t::DB]@PF | case(equal([t::DB]F.ST, 'Y'), 'true', 'false'),
+    asIf: [t::DB]@PF | if(equal([t::DB]F.ST, 'Y'), 'false', 'true'),
+    inner: [t::DB]@PF | case(equal([t::DB]F.ST, 'Y'), 'true', equal([t::DB]F.LVL, 1), if(equal([t::DB]F.ID, 20), 'true', 'false'), 'false'),
+    grouped: [t::DB]@PF | group(case(equal([t::DB]F.LVL, 2), (case(equal([t::DB]F.ST, 'Y'), 'true', 'false')), 'true'))
+  }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q Said truths t::RT
+t::P.all()->project([x|$x.id, x|$x.own, x|$x.far, x|$x.asIf, x|$x.inner, x|$x.grouped],['id','own','far','asIf','inner','grouped'])
+@@a
+[1, true, true, false, true, true]
+[2, false, false, true, true, true]
+[3, false, false, true, false, false]
+@@q Said truths_asked t::RT
+t::P.all()->filter(x|$x.inner == true && $x.far == false)->project([x|$x.id],['id'])
+@@a
+[2]

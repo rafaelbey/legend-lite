@@ -16,12 +16,15 @@ import java.util.concurrent.atomic.AtomicReference;
  * by name, never let close the open one silently. Its transactions are JDBC's shape, the binding being the driver: each
  * statement commits itself until {@link #setAutoCommit} turns that off; then a transaction begins with the next
  * statement sent and ends at {@link #commit} or {@link #rollback} (DuckDB's {@code BEGIN TRANSACTION}, {@code COMMIT},
- * {@code ROLLBACK}, sent here and nowhere else), and turning auto-commit back on commits an open one.
+ * {@code ROLLBACK}, sent here and nowhere else), and turning auto-commit back on commits an open one. On a read-only
+ * connection every transaction is {@code READ ONLY}, a statement's in auto-commit too: begun for it alone, and ended
+ * with its answer.
  */
 public final class DuckConnection implements AutoCloseable {
 
     private final MemorySegment handle;
     private final String name;
+    private final boolean readOnly;
     private final AtomicBoolean closed = new AtomicBoolean();
     /** The streamed result open on it, or null. */
     private final AtomicReference<@Nullable DuckResult> streaming = new AtomicReference<>();
@@ -29,7 +32,8 @@ public final class DuckConnection implements AutoCloseable {
     private final AtomicBoolean interruptAsked = new AtomicBoolean();
     /** Whether each statement commits itself (JDBC's auto-commit). One caller's at a time, as the connection is. */
     private boolean autoCommit = true;
-    /** Whether a transaction this connection began is open: auto-commit off, and a statement sent since the last end. */
+    /** Whether a transaction this connection began is open: the caller's (auto-commit off, and a statement sent since
+     *  the last end), or one statement's on a read-only connection in auto-commit. */
     private boolean inTransaction;
     /** What is told each statement's text as it runs ({@link #whenSent}). */
     private final java.util.List<java.util.function.Consumer<String>> whenSent =
@@ -37,9 +41,10 @@ public final class DuckConnection implements AutoCloseable {
     /** What runs once it is closed ({@link #whenClosed}). */
     private final java.util.List<Runnable> whenClosed = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    DuckConnection(MemorySegment handle, String name) {
+    DuckConnection(MemorySegment handle, String name, boolean readOnly) {
         this.handle = handle;
         this.name = name;
+        this.readOnly = readOnly;
     }
 
     /** Its database's name: its file, or {@code :memory:}. */
@@ -222,11 +227,21 @@ public final class DuckConnection implements AutoCloseable {
         }
     }
 
-    /** A transaction begun, where auto-commit is off and none is open: before a statement is sent. */
+    /** A transaction begun before a statement is sent, where none is open and the statement is not to commit itself:
+     *  auto-commit is off, or the connection is read only. */
     void beginIfAsked() throws DuckException {
-        if (!autoCommit && !inTransaction) {
-            control("BEGIN TRANSACTION");
+        if (!inTransaction && (readOnly || !autoCommit)) {
+            control(readOnly ? "BEGIN TRANSACTION READ ONLY" : "BEGIN TRANSACTION");
             inTransaction = true;
+        }
+    }
+
+    /** The transaction begun for one statement alone, if any, ended with it: committed (a temporary table it made
+     *  stays), or rolled back where it failed, since DuckDB commits no failed transaction. */
+    void statementEnded(boolean failed) throws DuckException {
+        if (autoCommit && inTransaction) {
+            inTransaction = false;
+            control(failed ? "ROLLBACK" : "COMMIT");
         }
     }
 
@@ -275,16 +290,23 @@ public final class DuckConnection implements AutoCloseable {
         return interruptAsked.get();
     }
 
-    /** Whether a transaction it began is open. */
-    boolean inTransaction() {
-        return inTransaction;
+    /** Whether a transaction of its caller's is open. */
+    boolean inCallersTransaction() {
+        return inTransaction && !autoCommit;
     }
 
     void streamOpened(DuckResult result) {
         streaming.set(result);
     }
 
+    /** The streamed result let go, and the transaction begun for its statement alone: rolled back, for a read has
+     *  nothing to keep, and it may have failed unseen past the last chunk asked for. */
     void streamClosed(DuckResult result) {
         streaming.compareAndSet(result, null);
+        try {
+            statementEnded(true);
+        } catch (DuckException stillOpen) {
+            // the next statement is refused as it begins its own; the connection's close ends it
+        }
     }
 }

@@ -5,14 +5,13 @@ package com.legend.exec;
 
 import com.legend.base.Nullable;
 import com.legend.duckdb.DuckConnection;
-import com.legend.duckdb.DuckDatabase;
 import com.legend.duckdb.DuckException;
 
 /**
  * DuckDB's sessions, read through DuckDB's C library ({@code //duckdb}; the serving path's step 8, D16), never its
- * JDBC driver: a session is the binding's connection and its statements {@link DuckDbStatements}; a kept file's holder
- * ({@link Keeper.Holder}) is the binding's database on the file. DuckDB's own, as its connector is: exec's other classes
- * reach it through {@link Sessions.Library} and {@link Keeper.Holder} and name no database.
+ * JDBC driver: a session is the binding's connection and its statements {@link DuckDbStatements}, a kept file's as
+ * any other's. DuckDB's own, as its connector is: exec's other classes reach it through {@link Sessions.Library} and
+ * name no database.
  */
 public final class DuckDbSessions {
 
@@ -47,6 +46,33 @@ public final class DuckDbSessions {
         return new Native(connection, false, folder);
     }
 
+    /** A DuckDB file open in this process: opening it is what costs, a connection to it almost nothing. */
+    record OpenFile(com.legend.duckdb.DuckDatabase database) implements DatabaseConnector.OpenFile {
+        @Override
+        public Sessions.Session connect(boolean writes) {
+            try {
+                return owned(database.connect(!writes));
+            } catch (DuckException e) {
+                throw connectionError(e);
+            }
+        }
+
+        @Override
+        public void attach(DatabaseConnector.Catalog catalog) {
+            try {
+                database.attach(new com.legend.duckdb.DuckDatabase.Catalog(catalog.at().name(), catalog.at().uri(),
+                        catalog.values()), connection -> new DuckDbStatements(connection, new SessionState()).signsIn(catalog));
+            } catch (DuckException e) {
+                throw connectionError(e);
+            }
+        }
+
+        @Override
+        public void close() {
+            database.close();
+        }
+    }
+
     /** The DuckDB connection beneath {@code session}, or null for a session of any other database: what exec's own
      *  tests read the session's database through (a statement of their own, beside the plan's). */
     static @Nullable DuckConnection duckOf(Sessions.Session session) {
@@ -58,37 +84,6 @@ public final class DuckDbSessions {
     static com.legend.error.DataError connectionError(DuckException e) {
         String own = String.valueOf(e.getMessage());
         return com.legend.error.DataError.database(com.legend.error.ErrorKind.CONNECTION_ERROR, null, own, own, e);
-    }
-
-    /** A kept file's holder: the DuckDB file {@code path} opened with {@code settings} (its {@code access_mode}). */
-    static Keeper.Holder keptFile(String path, java.util.Map<String, String> settings) {
-        try {
-            return new Held(DuckDatabase.file(path, settings));
-        } catch (DuckException e) {
-            throw connectionError(e);
-        }
-    }
-
-    /** A kept DuckDB file's database: each session a connection of its own to it. */
-    private record Held(DuckDatabase database) implements Keeper.Holder {
-        @Override
-        public Sessions.Session connect() {
-            try {
-                return new Native(database.connect(), true, null);
-            } catch (DuckException e) {
-                throw connectionError(e);
-            }
-        }
-
-        @Override
-        public void close() {
-            try {
-                database.close();
-            } catch (IllegalStateException e) {
-                // DuckDB's close answers nothing: the binding's call failing is its one failure (Duck.fail)
-                throw new com.legend.error.DataError("DuckDB's database file did not close: " + e.getMessage(), e);
-            }
-        }
     }
 
     /**
@@ -152,9 +147,8 @@ public final class DuckDbSessions {
                 try {
                     c.close();
                 } catch (IllegalStateException e) {
-                    // the binding's call failing is its one failure (Duck.fail), a DataError as the holder's close is:
-                    // the keeper drops a close's DataError as one that closed, and its sweep goes on (the round 13
-                    // audit's nit 1: anything else ended the sweep's thread, and the idle close and the cap with it)
+                    // the binding's call failing is its one failure (Duck.fail), a DataError as the holder's close is
+                    // (the pool drops any close's failure, its evictor going on)
                     throw new com.legend.error.DataError("DuckDB's connection did not close: " + e.getMessage(), e);
                 }
             }

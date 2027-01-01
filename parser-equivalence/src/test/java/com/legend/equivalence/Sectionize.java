@@ -34,11 +34,17 @@ final class Sectionize {
             case com.legend.model.ServiceDefinition s -> "Service";
             case com.legend.model.ExecutionEnvironmentDefinition s -> "Service";
             case com.legend.model.DataSpaceDefinition d -> "DataSpace";
+            case com.legend.model.IngestDefinition i -> "Lakehouse";
+            // the deployment program's elements (docs/DEPLOYMENT_DESIGN_2026_11_14.md, steps 1 and 2)
+            case com.legend.model.DeploymentDefinition d -> "Lakehouse";
+            case com.legend.model.DataProductDefinition d -> "DataProduct";
+            case com.legend.model.DataQualityDefinition d -> "DataQualityValidation";
             case com.legend.model.DataDefinition d -> "Data";
             // section carriers already know their section — never a move
             case com.legend.model.GenericSectionElementDefinition g ->
                     g.section();
             case com.legend.model.OpaqueElementDefinition o -> o.sectionName();
+            case com.legend.model.RelationalMapperDefinition r -> "QueryPostProcessor";
             case com.legend.model.PersistenceDefinition p -> "Persistence";
             case com.legend.model.PersistenceContextDefinition p ->
                     "Persistence";

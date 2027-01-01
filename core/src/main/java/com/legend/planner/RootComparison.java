@@ -147,17 +147,16 @@ final class RootComparison {
                 readable.add(named.name());
             }
         }
-        java.util.Set<String> bound = new java.util.LinkedHashSet<>();
         if (!body.isEmpty()) {
-            lambdaBound(body.get(body.size() - 1), bound);
+            readable.removeAll(com.legend.compiler.spec.typed.FreeVars.binders(body.get(body.size() - 1)));
         }
-        readable.removeAll(bound);
         // the comparisons that stand inside a list's function: compared where they stand, as the values they are (no
         // statement of its own can be read there on a database whose list functions run no sub-query, and one
         // equality answers the same in both -- lowering.EqForm and EqSame; the clean equality, 2026-11-28)
-        java.util.Set<TypedSpec> inAListFunction = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.Set<TypedSpec> inAListFunction = TypedSpec.nodeSet();
+        java.util.Set<TypedSpec> outsideAny = TypedSpec.nodeSet();
         for (TypedSpec statement : body) {
-            insideLambdas(statement, false, inAListFunction);
+            insideLambdas(statement, false, inAListFunction, outsideAny);
         }
         java.util.Map<String, TypedSpec> seededLets =
                 java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(seeded));
@@ -244,36 +243,20 @@ final class RootComparison {
         return comparison.args().stream().anyMatch(com.legend.lowering.EqForm::containerHoldingAnObject);
     }
 
-    /** Every call beneath {@code n} that stands inside the lambda of a LIST's function (a relation's filter or
-     *  extend runs a statement of its own as any query does), into {@code out}. */
-    private static void insideLambdas(TypedSpec n, boolean inside, java.util.Set<TypedSpec> out) {
-        if (inside && n instanceof TypedNativeCall) {
-            out.add(n);
+    /** Every node beneath {@code n} that stands inside the lambda of a LIST's function (a relation's filter or
+     *  extend runs a statement of its own as any query does), into {@code inner}; the others into {@code outer}. Each
+     *  node is entered once inside and once outside. */
+    private static void insideLambdas(TypedSpec n, boolean inside, java.util.Set<TypedSpec> inner,
+            java.util.Set<TypedSpec> outer) {
+        if (!(inside ? inner : outer).add(n)) {
+            return;
         }
         boolean overARelation = n.children().stream().anyMatch(c -> !(c instanceof
                 com.legend.compiler.spec.typed.TypedLambda) && com.legend.compiler.element.type.Type.isRelation(
                         c.info().type()));
         for (TypedSpec c : n.children()) {
-            insideLambdas(c, inside || c instanceof com.legend.compiler.spec.typed.TypedLambda && !overARelation, out);
-        }
-    }
-
-    /** Every name a lambda or a match beneath {@code n} binds. */
-    private static void lambdaBound(TypedSpec n, java.util.Set<String> out) {
-        switch (n) {
-            case com.legend.compiler.spec.typed.TypedLambda l -> out.addAll(l.parameters());
-            case com.legend.compiler.spec.typed.TypedMatch m -> {
-                out.add(m.param());
-                m.extraParam().ifPresent(out::add);
-            }
-            case com.legend.compiler.spec.typed.TypedMatchRuntime mr -> {
-                mr.arms().forEach(arm -> out.add(arm.param()));
-                mr.extraParam().ifPresent(out::add);
-            }
-            default -> { }
-        }
-        for (TypedSpec c : n.children()) {
-            lambdaBound(c, out);
+            insideLambdas(c, inside || c instanceof com.legend.compiler.spec.typed.TypedLambda && !overARelation,
+                    inner, outer);
         }
     }
 

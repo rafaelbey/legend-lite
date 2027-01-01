@@ -73,9 +73,38 @@ public final class TestBackends {
             case BigQuery -> BigQueryBackend.INSTANCE;
             case MongoDB -> MongoDbBackend.INSTANCE;
             case DB2, MemSQL, Sybase, SybaseIQ, Composite, SqlServer, Hive, Presto, Redshift, Spanner, Athena, Oracle,
-                 Aurora -> throw new com.legend.error.NotImplementedException(
+                 Aurora, Deephaven, Kafka, Files, Simulated, Iceberg -> throw new com.legend.error.NotImplementedException(
                          "no test backend for database type '" + type + "': the platform does not execute on it");
         };
+    }
+
+    /** The properties file the clouds' backends sign in with ({@link CloudBackend}): what a test declares a connection
+     *  from. */
+    public static java.util.Properties cloudAccounts() {
+        return CloudBackend.properties();
+    }
+
+    private static final java.util.Map<DatabaseType, Sessions.Session> SYSTEMS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The JVM's one session with the settings the platform's own has ({@link TestBackend#openSystem}): closing it closes
+     *  nothing, the JVM's exit does. */
+    public static Sessions.Session heldSystem(DatabaseType type) {
+        return SYSTEMS.computeIfAbsent(type, t -> {
+            try {
+                Connection opened = of(t).openSystem();
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    try {
+                        opened.close();
+                    } catch (SQLException e) {
+                        System.err.println("closing the system session on " + t + ": " + e.getMessage());
+                    }
+                }));
+                return TestSessions.over(opened);
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
+        });
     }
 
     /** The platform's engine ({@code Databases.PLATFORM}, DuckDB) on a database in {@code file}, on a connection of its
@@ -121,6 +150,14 @@ public final class TestBackends {
         } catch (SQLException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
+    }
+
+    /** A session on a Postgres database of its own that a deploy can make functions in: an administrator has said that not
+     *  everybody may call each new one of this account's. */
+    public static Sessions.Session postgresToDeployOn() {
+        Sessions.Session session = of(DatabaseType.Postgres).openWorkspaceSession();
+        Fixture.on(session).execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        return session;
     }
 
     /** A session on the bare in-memory H2 database {@code name} ({@link #bare}, as the engine comes): every session

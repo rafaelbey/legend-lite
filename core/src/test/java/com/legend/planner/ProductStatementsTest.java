@@ -179,7 +179,7 @@ class ProductStatementsTest {
         // no Lowerer at all
         assertTrue(QueryDoor.isRawSqlRefusal(assertThrows(com.legend.error.NotImplementedException.class,
                 () -> Lowered.lowerInZone(raw, "EST", List.of(),
-                        com.legend.sql.SqlExpr.FloatLit.Kind.DOUBLE))));
+                        com.legend.database.Databases.dialect(com.legend.database.Databases.PLATFORM).facts()))));
         for (java.lang.reflect.Method m : Lowered.class.getDeclaredMethods()) {
             assertTrue(m.getReturnType() != com.legend.lowering.Lowerer.class, m.toString());
         }

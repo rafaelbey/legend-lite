@@ -111,6 +111,29 @@ public record GraphFetchLiteral(
         return new GraphFetchLiteral(className, nodes, subTypes, pos);
     }
 
+    /** This tree with the property that the names of {@code path} lead to, one after the other: nothing more where it has
+     *  it already. */
+    public GraphFetchLiteral with(List<String> path) {
+        return new GraphFetchLiteral(className, with(subTrees, path), subTypeTrees, pos);
+    }
+
+    private static List<Node> with(List<Node> nodes, List<String> path) {
+        if (path.isEmpty()) {
+            return nodes;
+        }
+        List<String> below = path.subList(1, path.size());
+        List<Node> out = new ArrayList<>(nodes);
+        for (int i = 0; i < out.size(); i++) {
+            Node n = out.get(i);
+            if (n.property().equals(path.get(0))) {
+                out.set(i, new Node(n.property(), n.pos(), n.parameters(), n.alias(), n.subType(), with(n.subTrees(), below)));
+                return out;
+            }
+        }
+        out.add(new Node(path.get(0), null, List.of(), null, null, with(List.of(), below)));
+        return out;
+    }
+
     /** This tree with every class name -- the root's, each subtype entry's and view's -- through {@code rename}. */
     public GraphFetchLiteral withClassNames(java.util.function.UnaryOperator<String> rename) {
         List<SubTypeNode> subTypes = new ArrayList<>(subTypeTrees.size());

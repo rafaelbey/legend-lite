@@ -182,6 +182,29 @@ public final class Sessions {
         }
     }
 
+    /** How long after its run is cancelled a read still waits for the database: far longer than a cancelled
+     *  statement's answer and a rollback take. */
+    private static final java.time.Duration AFTER_CANCEL = java.time.Duration.ofSeconds(10);
+
+    /**
+     * {@code c}'s reads bounded by the run on this thread: one that gets no byte for as long as the run has left, and
+     * {@link #AFTER_CANCEL} more, fails, and the driver closes the connection. A cancel ends any other read first; it
+     * cannot cross a network that lost the database. Never longer than the driver's own bound, which is answered (0:
+     * none), and no bound where nothing cancels the run.
+     */
+    private static int readsBoundedByTheRun(Connection c) throws SQLException {
+        int own = c.getNetworkTimeout();
+        com.legend.base.RunControl control = com.legend.base.RunScope.waitControl();
+        java.time.Duration left = control == null ? null : control.untilCancelled();
+        if (left != null) {
+            int within = Math.toIntExact(left.plus(AFTER_CANCEL).toMillis());
+            if (own == 0 || within < own) {
+                c.setNetworkTimeout(Runnable::run, within);
+            }
+        }
+        return own;
+    }
+
     /**
      * A session read through a library of its database's own, never a JDBC driver (DuckDB's C library, the serving
      * path's step 8, D16: {@code DuckDbSessions}, its database's own file): it has no JDBC connection --
@@ -215,10 +238,8 @@ public final class Sessions {
                 s = v.owner;
             } else if (s instanceof Locked l) {
                 s = l.owner;
-            } else if (s instanceof Returning r) {
-                s = r.joined;
-            } else if (s instanceof OnKeptFile k) {
-                s = k.session;
+            } else if (s instanceof Lent l) {
+                s = l.borrowed.held();
             } else if (s instanceof Lazy l) {
                 s = l.opened();
             } else {
@@ -386,55 +407,102 @@ public final class Sessions {
      *  wait its run's caller named ({@code RunControl.busyAfter}: lite's own HTTP door names one; a run that names
      *  none waits its turn; the serving path's D13, ruled 2026-12-15). */
     static Session locked(Session owner) {
-        return locked(owner, null);
-    }
-
-    /** {@code session}'s kept in-memory database never lent again, where it is one the keeper lent ({@link #lent}): a
-     *  load run on it failed part-way, so it may not hold what its key names ({@link Keeper.Loan#spoil}). Any other
-     *  session is left as it is (the caller's own, or one opened for this use alone). */
-    static void spoil(Session session) {
-        if (session instanceof Locked l && l.loan != null) {
-            l.loan.spoil();
-        }
-    }
-
-    /** {@link #locked(Session)} on a kept in-memory database lent by the keeper ({@link Keeper.Databases#lend}): the
-     *  loan given back when the view is closed, or where its turn is not taken (stopped, or busy). */
-    static Session lent(Keeper.Loan<Session> loan) {
-        boolean made = false;
-        try {
-            Session view = locked(loan.held(), loan);
-            made = true;
-            return view;
-        } finally {
-            if (!made) {
-                loan.close();
-            }
-        }
-    }
-
-    private static Session locked(Session owner, Keeper.@com.legend.base.Nullable Loan<?> loan) {
         Session root = owner;
         while (root instanceof View v) {
             root = v.owner;
         }
-        return new Locked(owner, root.requests, loan);
+        return new Locked(owner, root.requests);
     }
 
-    /** {@link #locked}'s view: the turn held from its making to its first close, and the keeper's loan, where there is
-     *  one, given back after it. */
+    /** {@code session}'s kept in-memory database never lent again, where it is one the pool lent ({@link #lent}): a
+     *  load run on it failed part-way, so it may not hold what its key names: closed when it is given back, and made
+     *  again from its loads by the next request that needs it. Any other session is left as it is (the caller's own,
+     *  or one opened for this use alone). */
+    static void spoil(Session session) {
+        if (session instanceof Lent l) {
+            l.spoiled.set(true);
+        }
+    }
+
+    /** {@code kind}'s kept in-memory database {@code key} names, borrowed from the process's pool
+     *  ({@link ConnectionPool#borrow}): made by {@code make} on this thread where none is kept, lent to this request
+     *  alone until the view is closed (the borrow is its turn), and given back then, closed where it was spoiled. */
+    static Session lent(ConnectionPool.Kind<Session> kind, com.legend.cache.Hash key,
+            java.util.function.Supplier<Session> make) {
+        return lent(kind, new ConnectionPool.Key(java.util.List.of(key.hex())), make);
+    }
+
+    /** {@link #lent(ConnectionPool.Kind, com.legend.cache.Hash, java.util.function.Supplier)} by a pool's own key. */
+    static Session lent(ConnectionPool.Kind<Session> kind, ConnectionPool.Key key,
+            java.util.function.Supplier<Session> make) {
+        return new Lent(ConnectionPool.inUse().borrow(kind, key, make::get, com.legend.base.RunScope.waitControl()));
+    }
+
+    /** A kept in-memory database's kind: one a key, lent one request at a time, alive while its
+     *  connection is open ({@link #closed}), closed by its session's close. */
+    static ConnectionPool.Kind<Session> keptDatabases(String name) {
+        return new ConnectionPool.Kind<>(name, ConnectionPool.Shape.DATABASE, held -> !closed(held), Session::close);
+    }
+
+    /** {@link #lent}'s view: the borrowed database's connection and state; its close gives it back, to be kept unless
+     *  it was spoiled ({@link #spoil}) or a program's own SQL ran on it ({@link SessionState#sentProgramsOwnSql}: it
+     *  may leave anything on the session, a temporary table, a variable, a transaction it opened, and the next request
+     *  would read it), as a server database's pooled connection is closed then. */
+    private static final class Lent extends Session {
+        private final ConnectionPool.Lent<Session> borrowed;
+        private final java.util.concurrent.atomic.AtomicBoolean spoiled = new java.util.concurrent.atomic.AtomicBoolean();
+
+        Lent(ConnectionPool.Lent<Session> borrowed) {
+            this.borrowed = borrowed;
+        }
+
+        @Override
+        Connection connection() {
+            return borrowed.held().connection();
+        }
+
+        @Override
+        Object identity() {
+            return borrowed.held().identity();
+        }
+
+        @Override
+        @com.legend.base.Nullable FileFolder fileFolder() {
+            return borrowed.held().fileFolder();
+        }
+
+        @Override
+        public SessionState state() {
+            return borrowed.held().state();
+        }
+
+        @Override
+        Statements statementsOf() {
+            return borrowed.held().statementsOf();
+        }
+
+        @Override
+        Statements statementsWith(SessionState state) {
+            return borrowed.held().statementsWith(state);
+        }
+
+        @Override
+        public void close() {
+            borrowed.giveBack(!spoiled.get() && !state().sentProgramsOwnSql());
+        }
+    }
+
+    /** {@link #locked}'s view: the turn held from its making to its first close. */
     private static final class Locked extends Session {
         private final Session owner;
         private final Wait.Turn turn;
-        private final Keeper.@com.legend.base.Nullable Loan<?> loan;
         private final java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        Locked(Session owner, Wait.Turn turn, Keeper.@com.legend.base.Nullable Loan<?> loan) {
+        Locked(Session owner, Wait.Turn turn) {
             com.legend.base.RunControl control = com.legend.base.RunScope.waitControl();
             turn.take(control, control == null ? null : control.busy());
             this.owner = owner;
             this.turn = turn;
-            this.loan = loan;
         }
 
         @Override
@@ -469,72 +537,9 @@ public final class Sessions {
 
         @Override
         public void close() {
-            // a view: the owner closes; the request's turn goes, then its loan
+            // a view: the owner closes; the request's turn goes
             if (held.compareAndSet(true, false)) {
-                try {
-                    turn.give();
-                } finally {
-                    if (loan != null) {
-                        loan.close();
-                    }
-                }
-            }
-        }
-    }
-
-    /** {@code joined}, a session of its own on a kept database ({@link #joinKept}), closing which also gives back the
-     *  keeper's {@code loan} of the database. */
-    static Session returning(Session joined, Keeper.Loan<?> loan) {
-        return new Returning(joined, loan);
-    }
-
-    /** {@link #returning}'s session: {@code joined}'s connection and state; its close closes it, then gives the loan
-     *  back. */
-    private static final class Returning extends Session {
-        private final Session joined;
-        private final Keeper.Loan<?> loan;
-
-        Returning(Session joined, Keeper.Loan<?> loan) {
-            this.joined = joined;
-            this.loan = loan;
-        }
-
-        @Override
-        Connection connection() {
-            return joined.connection();
-        }
-
-        @Override
-        Object identity() {
-            return joined.identity();
-        }
-
-        @Override
-        @com.legend.base.Nullable FileFolder fileFolder() {
-            return joined.fileFolder();
-        }
-
-        @Override
-        public SessionState state() {
-            return joined.state();
-        }
-
-        @Override
-        Statements statementsOf() {
-            return joined.statementsOf();
-        }
-
-        @Override
-        Statements statementsWith(SessionState state) {
-            return joined.statementsWith(state);
-        }
-
-        @Override
-        public void close() {
-            try {
-                joined.close();
-            } finally {
-                loan.close();
+                turn.give();
             }
         }
     }
@@ -552,11 +557,8 @@ public final class Sessions {
      *  (a connector's own) is never closed by this test: none is kept in a handle store. */
     public static boolean closed(Session session) {
         Session s = session;
-        while (s instanceof View || s instanceof Locked) {
-            s = s instanceof View v ? v.owner : ((Locked) s).owner;
-        }
-        if (s instanceof OnKeptFile k) {
-            s = k.session;
+        while (s instanceof View || s instanceof Locked || s instanceof Lent) {
+            s = s instanceof View v ? v.owner : s instanceof Locked l ? l.owner : ((Lent) s).borrowed.held();
         }
         if (s instanceof Lazy l) {
             Session o = l.ifOpened();
@@ -778,8 +780,7 @@ public final class Sessions {
     }
 
     /** The opening for {@code def}: its database's connector's, from its specification, with its authentication
-     *  checked first: one that carries a credential is refused by name, never ignored (no session the platform opens
-     *  reads one yet). */
+     *  checked first: one that carries a credential is refused by name, never ignored. */
     public static Opening openingFor(com.legend.executionplan.Connection def) {
         if (!def.authentication().credentialFree()) {
             throw new com.legend.error.NotImplementedException(def.authentication().getClass().getSimpleName()
@@ -799,93 +800,197 @@ public final class Sessions {
         return open(url, connector, settings, false, java.util.List.of());
     }
 
-    /** {@link #open(Opening.Url, DatabaseConnector, ExecutionPlan.DatabaseSettings)} for a session that reads, or one
-     *  that {@code writes}: where the connector keeps its files ({@link DatabaseConnector#keepsFiles}, the serving
-     *  path's D27), a session on the file held open across sessions ({@link Keeper}), read-only where it only
-     *  reads; where the connector's connections are pooled ({@link DatabaseConnector#pooled}: the serving path's step
-     *  6, pooling), a connection from the server database's pool ({@link Keeper#borrow}), set up by {@code opening},
-     *  its target's session statements, as it was opened, and given back when the session closes; else a connection
-     *  opened for this session alone, on which the target's session statements run as before. */
+    /** {@link #open(Opening.Url, DatabaseConnector, ExecutionPlan.DatabaseSettings, boolean, List, List)} of a plan that
+     *  names no catalog's table. */
     static Session open(Opening.Url url, DatabaseConnector connector,
             com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings, boolean writes,
             java.util.List<com.legend.executionplan.PlannedSql> opening) {
+        return open(url, connector, settings, writes, opening, java.util.List.of());
+    }
+
+    /** {@link #open(Opening.Url, DatabaseConnector, ExecutionPlan.DatabaseSettings)} for a session that reads, or one
+     *  that {@code writes} (which alone may make a kept file that is not there): where the connector keeps its
+     *  files ({@link DatabaseConnector#keepsFiles}), a connection of this session's own to the file, which the pool
+     *  keeps open ({@link ConnectionPool#join}); where the connector's connections are pooled ({@link DatabaseConnector#pooled}: the serving path's step
+     *  6, pooling), a connection from the server database's pool ({@link ConnectionPool#borrow}), set up by {@code opening},
+     *  its target's session statements, as it was opened, and given back when the session closes; else a connection
+     *  opened for this session alone, on which the target's session statements run as before. {@code catalogs}: those its
+     *  statements name tables of, told to the file as it is opened; no other database is told of any. */
+    static Session open(Opening.Url url, DatabaseConnector connector,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings, boolean writes,
+            java.util.List<com.legend.executionplan.PlannedSql> opening, java.util.List<DatabaseConnector.Catalog> catalogs) {
         com.legend.base.RunScope.opening("a session opened");
-        if (settings != null && !settings.theDatabasesOwn()) {
-            throw new IllegalStateException("a " + connector.type() + " database a connection declares is opened as"
-                    + " declared and never modified, and the plan's target declares settings to write on it "
-                    + settings.required() + ": a planner defect");
+        asDeclared(connector, settings);
+        if (!catalogs.isEmpty() && !connector.keepsFiles()) {
+            throw new IllegalStateException("a " + connector.type() + " database is told of no catalog, and its plan names "
+                    + catalogs + ": a planner defect");
         }
         if (connector.keepsFiles()) {
-            Session session = new OnKeptFile(Keeper.lease(url.url(), connector, writes));
+            Session session = ConnectionPool.inUse().<DatabaseConnector.OpenFile, Session, RuntimeException>join(
+                    KEPT_FILES, new ConnectionPool.Key(java.util.List.of(url.url())),
+                    () -> connector.keepFile(url.url(), writes), file -> {
+                        catalogs.forEach(file::attach);
+                        return file.connect(writes);
+                    },
+                    com.legend.base.RunScope.waitControl());
             session.state().settingsHeld(settings);
             return session;
         }
         try {
             if (connector.pooled()) {
-                Session session = pooled(url.url(), connector, opening);
+                Session session = pooled(url.url(), connector, SERVER_CONNECTIONS, opening);
                 session.state().settingsHeld(settings);
                 return session;
             }
-            return opened(DriverManager.getConnection(url.url(), connector.serverAccess()), settings);
+            return openedAt(connection(url, connector, connector.serverAccess()), settings);
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
         }
     }
 
-    /** Closes the holder of every kept database file ({@link Keeper}) no session uses, now, so the files are free
-     *  before they would be idle: a test that deletes its file. A file still in use stays held until it is idle. */
+    /** A connection to {@code url}, or a refusal that says its database's driver is missing: not every one is part of the
+     *  program. */
+    private static Connection connection(Opening.Url url, DatabaseConnector connector, java.util.Properties access)
+            throws SQLException {
+        try {
+            DriverManager.getDriver(url.url());
+        } catch (SQLException e) {
+            throw new SQLException("the class path has no JDBC driver for " + connector.type() + ": add its jar",
+                    e.getSQLState(), e);
+        }
+        return DriverManager.getConnection(url.url(), access);
+    }
+
+    /** A session on a connection to the server {@code url} reaches, signed in with {@code credentials} (the connector's
+     *  {@link DatabaseConnector#signsIn}), for this session alone: never pooled, so nothing signed in outlives it. */
+    static Session signedIn(Opening.Url url, DatabaseConnector connector, java.util.Properties credentials,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
+        com.legend.base.RunScope.opening("a session opened");
+        asDeclared(connector, settings);
+        java.util.Properties access = connector.serverAccess();
+        access.putAll(credentials);
+        try {
+            return openedAt(connection(url, connector, access), settings);
+        } catch (SQLException e) {
+            throw RaisedErrors.connectionError(e);
+        }
+    }
+
+    /** A session on a connection to the server {@code url} reaches, opened with {@code access} (the connector's
+     *  {@link DatabaseConnector#tokenAccess} of {@code token}), for this session alone: never pooled, so nothing signed in
+     *  outlives it. A failure says the token nowhere; one that is the server's refusal of it is said after {@code opens}. */
+    static Session withToken(Opening.Url url, DatabaseConnector connector, java.util.Properties access,
+            com.legend.caller.DatabaseToken token, String opens,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
+        com.legend.base.RunScope.opening("a session opened");
+        asDeclared(connector, settings);
+        java.util.Properties with = connector.serverAccess();
+        with.putAll(access);
+        Connection made;
+        try {
+            made = connection(url, connector, with);
+        } catch (SQLException e) {
+            // without the driver's own error, which may say what it was given
+            String why = String.valueOf(token.hiddenIn(e.getMessage()));
+            if (connector.refusesWhoAsks(e.getErrorCode())) {
+                throw new com.legend.error.NotSignedIn(opens + connector.type() + " does not take the token: " + why, true);
+            }
+            throw RaisedErrors.connectionError(new SQLException(why, e.getSQLState(), e.getErrorCode()));
+        }
+        try {
+            return openedAt(made, settings);
+        } catch (SQLException e) {
+            throw RaisedErrors.connectionError(e);
+        }
+    }
+
+    /** A session on a connection to the server {@code url} reaches, opened with {@code access} (the connector's
+     *  {@link DatabaseConnector#callerAccess}) as {@code caller}, with their ticket, for this session alone. */
+    static Session asCaller(Opening.Url url, DatabaseConnector connector, java.util.Properties access,
+            com.legend.caller.Caller caller,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
+        com.legend.base.RunScope.opening("a session opened");
+        asDeclared(connector, settings);
+        access.setProperty("user", caller.user());
+        try {
+            Connection made = caller.with(() -> connection(url, connector, access));
+            try {
+                // the bound on the sign-in's reads ends with it: the run bounds its own
+                made.setNetworkTimeout(Runnable::run, 0);
+            } catch (SQLException e) {
+                closeAfterFailure(made);
+                throw e;
+            }
+            return openedAt(made, settings);
+        } catch (SQLException e) {
+            throw RaisedErrors.connectionError(e);
+        } catch (java.util.concurrent.CompletionException e) {
+            if (e.getCause() instanceof SQLException refused) {
+                throw RaisedErrors.connectionError(refused);
+            }
+            throw e;
+        }
+    }
+
+    /** Refuses {@code settings} a target would write on a database its connection declares. */
+    private static void asDeclared(DatabaseConnector connector,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
+        if (settings != null && !settings.theDatabasesOwn()) {
+            throw new IllegalStateException("a " + connector.type() + " database a connection declares is opened as"
+                    + " declared and never modified, and the plan's target declares settings to write on it "
+                    + settings.required() + ": a planner defect");
+        }
+    }
+
+    /** Every kept database file let go now, so it is free before it would be idle: a load that has ended, a test that
+     *  deletes its file. One a request is on stays open until that request ends. */
     public static void releaseKeptFiles() {
-        Keeper.releaseIdle();
+        ConnectionPool.inUse().closeIdle(KEPT_FILES);
     }
 
-    /** A session on a kept database file (D27, {@link Keeper}): a session of its own beside the file's holder (its
-     *  connector's, {@link Keeper.Holder}), closed with this one, and its place on the file returned. */
-    private static final class OnKeptFile extends Session {
-        private final Keeper.Lease lease;
-        private final Session session;
+    /** Database files this process keeps open: one a path, closed when idle. */
+    static final ConnectionPool.Kind<DatabaseConnector.OpenFile> KEPT_FILES = new ConnectionPool.Kind<>(
+            "database file", ConnectionPool.Shape.DATABASE, file -> true, DatabaseConnector.OpenFile::close);
 
-        OnKeptFile(Keeper.Lease lease) {
-            this.lease = lease;
-            this.session = lease.session();
-        }
-
-        @Override
-        Connection connection() {
-            return session.connection();
-        }
-
-        @Override
-        Statements statementsWith(SessionState state) {
-            return session.statementsWith(state);
-        }
-
-        @Override
-        @com.legend.base.Nullable FileFolder fileFolder() {
-            return null;
-        }
-
-        @Override
-        public SessionState state() {
-            return session.state();
-        }
-
-        @Override
-        public void close() {
-            lease.close();
-        }
-    }
-
-    /** A session on a connection from the pool of the server database {@code url} reaches ({@link Keeper#borrow}),
+    /** A session on a connection from the pool of the server database {@code url} reaches ({@link ConnectionPool#borrow}),
      *  among those opened as {@code connector}'s identity ({@link DatabaseConnector#identity}) with {@code opening}:
      *  one the pool opens is set up by them as it is opened, outside any transaction, so they hold for its life and
      *  are not sent on it again ({@link SessionState#openedWith}). */
-    static Session pooled(String url, DatabaseConnector connector,
+    static Session pooled(String url, DatabaseConnector connector, ConnectionPool.Kind<Connection> pooling,
             java.util.List<com.legend.executionplan.PlannedSql> opening) throws SQLException {
         java.util.List<String> texts = opening.stream().map(com.legend.executionplan.PlannedSql::text).toList();
-        Session session = new OnPooled(Keeper.borrow(url, connector.identity(), texts,
-                () -> openedForPool(url, connector, opening)));
+        java.util.List<String> rest = new java.util.ArrayList<>();
+        rest.add(connector.identity());
+        rest.addAll(texts);
+        ConnectionPool.Lent<Connection> borrowed = ConnectionPool.inUse().<Connection, SQLException>borrow(pooling,
+                ConnectionPool.Key.of(url, rest), () -> openedForPool(url, connector, opening),
+                com.legend.base.RunScope.waitControl());
+        int own;
+        try {
+            own = readsBoundedByTheRun(borrowed.held());
+        } catch (SQLException e) {
+            borrowed.giveBack(false);
+            throw e;
+        }
+        Session session = new OnPooled(borrowed, own);
         session.state().connectionOpenedWith(texts);
         return session;
+    }
+
+    /** A server database's JDBC connections, as a pool keeps them: alive where the driver answers
+     *  so within a second ({@link Connection#isValid}; a failure answers no), closed by the driver: the kind of a
+     *  connector that pools its connections ({@link DatabaseConnector#pooled}). */
+    static final ConnectionPool.Kind<Connection> SERVER_CONNECTIONS = new ConnectionPool.Kind<>(
+            "connection of the database this request reads", ConnectionPool.Shape.CONNECTIONS, Sessions::alive,
+            Connection::close);
+
+    /** Whether {@code c} answers that it is alive within a second; a failure answers no. */
+    private static boolean alive(Connection c) {
+        try {
+            return c.isValid(1);
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     /** A connection to {@code url} opened with {@code connector}'s properties ({@link DatabaseConnector#serverAccess})
@@ -895,7 +1000,9 @@ public final class Sessions {
         Connection made = DriverManager.getConnection(url, connector.serverAccess());
         boolean setUp = false;
         try {
+            int own = readsBoundedByTheRun(made);
             JdbcStatements.setUp(made, opening);
+            made.setNetworkTimeout(Runnable::run, own);
             setUp = true;
             return made;
         } finally {
@@ -914,18 +1021,21 @@ public final class Sessions {
         }
     }
 
-    /** A session on a server database's pooled connection (the serving path's step 6, pooling; {@link Keeper#borrow}):
+    /** A session on a server database's pooled connection (the serving path's step 6, pooling; {@link ConnectionPool#borrow}):
      *  its state its own, as a fresh session's, and the connection given back when the session closes: its open
      *  transaction rolled back ({@link JdbcStatements#endTransaction}), and nothing else sent, since a request leaves
      *  nothing on it but its transaction; closed instead where that failed, or where a program sent SQL of its own on
      *  it ({@link SessionState#sentProgramsOwnSql}). */
     private static final class OnPooled extends Session {
-        private final Keeper.Borrowed borrowed;
+        private final ConnectionPool.Lent<Connection> borrowed;
+        /** The driver's own bound on the connection's reads, put back as it is given back. */
+        private final int ownReads;
         private final Jdbc session;
 
-        OnPooled(Keeper.Borrowed borrowed) {
+        OnPooled(ConnectionPool.Lent<Connection> borrowed, int ownReads) {
             this.borrowed = borrowed;
-            this.session = new Jdbc(borrowed.connection(), false, null);
+            this.ownReads = ownReads;
+            this.session = new Jdbc(borrowed.held(), false, null);
         }
 
         @Override
@@ -949,7 +1059,8 @@ public final class Sessions {
         public void close() {
             boolean ended = false;
             try {
-                JdbcStatements.endTransaction(borrowed.connection());
+                JdbcStatements.endTransaction(borrowed.held());
+                borrowed.held().setNetworkTimeout(Runnable::run, ownReads);
                 ended = true;
             } catch (SQLException e) {
                 // not as it was lent: never lent again (dropped, as a close's failure is: the product writes no log of
@@ -967,6 +1078,17 @@ public final class Sessions {
         Session session = owned(connection);
         session.state().settingsHeld(settings);
         return session;
+    }
+
+    /** {@link #opened}, for a connection to a database a URL reaches: its reads bounded by its run. */
+    private static Session openedAt(Connection connection, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
+        try {
+            readsBoundedByTheRun(connection);
+        } catch (SQLException e) {
+            closeAfterFailure(connection);
+            throw e;
+        }
+        return opened(connection, settings);
     }
 
     /** Opens a session on {@code named}'s in-memory database {@code name}, which outlives it, with {@code settings}. */

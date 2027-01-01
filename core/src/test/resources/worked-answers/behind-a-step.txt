@@ -1,0 +1,817 @@
+@@seed D
+S|1|a|2020-06-01|2|20
+S|2|b|2021-06-01|3|5
+S|3|c|2020-06-01|1|30
+V|1|1|old|2020-01-01|2021-01-01
+V|2|1|new|2021-01-01|9999-12-31
+V|3|2|two-old|2020-01-01|2021-01-01
+V|4|2|two-new|2021-01-01|9999-12-31
+V|5|3|three-old|2020-01-01|2021-01-01
+V|6|3|three-new|2021-01-01|9999-12-31
+B|1|1|b1-p0b0|2020-01-01|2021-01-01|2020-01-01|2021-01-01
+B|2|1|b1-p0b1|2020-01-01|2021-01-01|2021-01-01|9999-12-31
+B|3|1|b1-p1b0|2021-01-01|9999-12-31|2020-01-01|2021-01-01
+B|4|1|b1-p1b1|2021-01-01|9999-12-31|2021-01-01|9999-12-31
+B|5|2|b2-p0b0|2020-01-01|2021-01-01|2020-01-01|2021-01-01
+B|6|2|b2-p0b1|2020-01-01|2021-01-01|2021-01-01|9999-12-31
+B|7|2|b2-p1b0|2021-01-01|9999-12-31|2020-01-01|2021-01-01
+B|8|2|b2-p1b1|2021-01-01|9999-12-31|2021-01-01|9999-12-31
+B|9|3|b3-p0b0|2020-01-01|2021-01-01|2020-01-01|2021-01-01
+B|10|3|b3-p0b1|2020-01-01|2021-01-01|2021-01-01|9999-12-31
+B|11|3|b3-p1b0|2021-01-01|9999-12-31|2020-01-01|2021-01-01
+B|12|3|b3-p1b1|2021-01-01|9999-12-31|2021-01-01|9999-12-31
+@@model D
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; d: Date[1]; amt: Integer[1]; nxt: t::S[0..1]; nxts: t::S[*]; vs: t::SV[*]; bs: t::SB[*]; emb: t::E[1]; }
+Class t::E { n: String[1]; evs: t::SV[*]; ebs: t::SB[*]; }
+Class <<temporal.businesstemporal>> t::SV { txt: String[1]; same: t::SV[*]; of: t::S[0..1]; now(){$this.same($this.businessDate).txt}: String[*]; }
+Class <<temporal.bitemporal>> t::SB { txt: String[1]; }
+Association t::AB { boss: t::S[0..1]; reports: t::S[*]; }
+Association t::AV { owner: t::S[0..1]; avs: t::SV[*]; }
+Association t::ABB { bowner: t::S[0..1]; abs: t::SB[*]; }
+Class t::T { k: Integer[1]; name: String[1]; d: Date[1]; nxt: t::T[0..1]; nxts: t::T[*]; boss: t::T[0..1]; reports: t::T[*]; vs: t::V[*]; avs: t::V[*]; bs: t::B[*]; abs: t::B[*]; }
+Class <<temporal.businesstemporal>> t::V { txt: String[1]; same: t::V[*]; of: t::T[0..1]; now(){$this.same($this.businessDate).txt}: String[*]; }
+Class <<temporal.bitemporal>> t::B { txt: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, D DATE NOT NULL, NXT INTEGER, AMT INTEGER NOT NULL)
+  Table V ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table B ( milestoning( processing(PROCESSING_IN = P_IN, PROCESSING_OUT = P_OUT), business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, P_IN DATE, P_OUT DATE, D_FROM DATE, D_THRU DATE )
+  Join SV (S.K = V.SK)
+  Join SB (S.K = B.SK)
+  Join SN (S.NXT = {target}.K)
+  Join VV (V.SK = {target}.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, d: [t::DB]S.D, amt: [t::DB]S.AMT, nxt: [t::DB]@SN, nxts: [t::DB]@SN, vs: [t::DB]@SV, bs: [t::DB]@SB, emb ( n: [t::DB]S.NAME, evs: [t::DB]@SV, ebs: [t::DB]@SB ) }
+  *t::SV: Relational { ~mainTable [t::DB]V txt: [t::DB]V.TXT, same: [t::DB]@VV, of: [t::DB]@SV }
+  *t::SB: Relational { ~mainTable [t::DB]B txt: [t::DB]B.TXT }
+  t::AB: Relational { AssociationMapping ( boss: [t::DB]@SN, reports: [t::DB]@SN ) }
+  t::AV: Relational { AssociationMapping ( owner: [t::DB]@SV, avs: [t::DB]@SV ) }
+  t::ABB: Relational { AssociationMapping ( bowner: [t::DB]@SB, abs: [t::DB]@SB ) }
+  *t::T: Pure { ~src t::S k: $src.k, name: $src.name, d: $src.d, nxt: $src.nxt, nxts: $src.nxts, boss: $src.boss, reports: $src.reports, vsAllVersions[v]: $src.vsAllVersions, avsAllVersions[v]: $src.avsAllVersions, bsAllVersions[b]: $src.bsAllVersions, absAllVersions[b]: $src.absAllVersions }
+  *t::V[v]: Pure { ~src t::SV txt: $src.txt, sameAllVersions[v]: $src.sameAllVersions, of: $src.of }
+  *t::B[b]: Pure { ~src t::SB txt: $src.txt }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D plain_filtered_behind t::RT
+t::S.all()->project(~[k: x|$x.k, a: x|$x.boss.nxts->filter(z|$z.k > 1).name])
+@@a
+[1, c]
+[2, null]
+[3, b]
+@@q D mapped_filtered_behind t::RT
+t::T.all()->project(~[k: x|$x.k, a: x|$x.boss.nxts->filter(z|$z.k > 1).name])
+@@a
+[1, c]
+[2, null]
+[3, b]
+@@q D plain_filtered_and_plain_behind t::RT
+t::S.all()->project(~[k: x|$x.k, a: x|$x.boss.nxts->filter(z|$z.k > 1).name, b: x|$x.boss.nxts.name])
+@@a
+[1, c, c]
+[2, null, a]
+[3, b, b]
+@@q D mapped_filtered_and_plain_behind t::RT
+t::T.all()->project(~[k: x|$x.k, a: x|$x.boss.nxts->filter(z|$z.k > 1).name, b: x|$x.boss.nxts.name])
+@@a
+[1, c, c]
+[2, null, a]
+[3, b, b]
+@@q D plain_two_filters_behind t::RT
+t::S.all()->project(~[k: x|$x.k, a: x|$x.boss.nxt->filter(z|$z.k > 1).name, b: x|$x.boss.nxt->filter(z|$z.k < 3).name])
+@@a
+[1, c, null]
+[2, null, a]
+[3, b, b]
+@@q D mapped_two_filters_behind t::RT
+t::T.all()->project(~[k: x|$x.k, a: x|$x.boss.nxt->filter(z|$z.k > 1).name, b: x|$x.boss.nxt->filter(z|$z.k < 3).name])
+@@a
+[1, c, null]
+[2, null, a]
+[3, b, b]
+@@q D plain_filtered_and_plain_after t::RT
+t::S.all()->map(x|$x.nxts)->project(~[k: n|$n.k, a: n|$n.nxt->filter(z|$z.k > 1).name, b: n|$n.nxt.name])
+@@a
+[1, b, b]
+[2, c, c]
+[3, null, a]
+@@q D mapped_filtered_and_plain_after t::RT
+t::T.all()->map(x|$x.nxts)->project(~[k: n|$n.k, a: n|$n.nxt->filter(z|$z.k > 1).name, b: n|$n.nxt.name])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'nxts' leads to as its rows, which is not supported yet
+@@q D plain_two_filters_after t::RT
+t::S.all()->map(x|$x.boss)->project(~[k: n|$n.k, a: n|$n.nxts->filter(z|$z.k > 1).name, b: n|$n.nxts->filter(z|$z.k < 3).name])
+@@a
+[1, b, b]
+[2, c, null]
+[3, null, a]
+@@q D mapped_two_filters_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, a: n|$n.nxts->filter(z|$z.k > 1).name, b: n|$n.nxts->filter(z|$z.k < 3).name])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'boss' leads to as its rows, which is not supported yet
+@@q D plain_two_dates_after t::RT
+t::S.all()->map(x|$x.nxt)->project(~[k: n|$n.k, a: n|$n.vs(%2020-06-01).txt, b: n|$n.vs(%2024-06-01).txt])
+@@a
+[1, old, new]
+[2, two-old, two-new]
+[3, three-old, three-new]
+@@q D mapped_two_dates_after t::RT
+t::T.all()->map(x|$x.nxt)->project(~[k: n|$n.k, a: n|$n.vs(%2020-06-01).txt, b: n|$n.vs(%2024-06-01).txt])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'nxt' leads to as its rows, which is not supported yet
+@@q D plain_two_dates_of_a_link_after t::RT
+t::S.all()->map(x|$x.boss)->project(~[k: n|$n.k, a: n|$n.avs(%2020-06-01).txt, b: n|$n.avs(%2024-06-01).txt])
+@@a
+[1, old, new]
+[2, two-old, two-new]
+[3, three-old, three-new]
+@@q D mapped_two_dates_of_a_link_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, a: n|$n.avs(%2020-06-01).txt, b: n|$n.avs(%2024-06-01).txt])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'boss' leads to as its rows, which is not supported yet
+@@q D plain_two_dates_one_in_a_filter_after t::RT
+t::S.all()->map(x|$x.nxts)->filter(n|$n.vs(%2020-06-01).txt != 'zz')->project(~[k: n|$n.k, b: n|$n.vs(%2024-06-01).txt])
+@@a
+[1, new]
+[2, two-new]
+[3, three-new]
+@@q D mapped_two_dates_one_in_a_filter_after t::RT
+t::T.all()->map(x|$x.nxts)->filter(n|$n.vs(%2020-06-01).txt != 'zz')->project(~[k: n|$n.k, b: n|$n.vs(%2024-06-01).txt])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'nxts' leads to as its rows, which is not supported yet
+@@q D plain_its_own_date_of_a_link_after t::RT
+t::S.all()->map(x|$x.nxt)->project(~[k: n|$n.k, v: n|$n.avs($n.d).txt, w: n|$n.reports.name])
+@@a
+[1, old, c]
+[2, two-new, a]
+[3, three-old, b]
+@@q D mapped_its_own_date_of_a_link_after t::RT
+t::T.all()->map(x|$x.nxt)->project(~[k: n|$n.k, v: n|$n.avs($n.d).txt, w: n|$n.reports.name])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'nxt' leads to as its rows, which is not supported yet
+@@q D plain_another_steps_date_after t::RT
+t::S.all()->map(x|$x.boss)->project(~[k: n|$n.k, v: n|$n.vs($n.nxt.d->toOne()).txt])
+@@a
+[1, new]
+[2, two-old]
+[3, three-old]
+@@q D mapped_another_steps_date_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, v: n|$n.vs($n.nxt.d->toOne()).txt])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'boss' leads to as its rows, which is not supported yet
+@@q D plain_another_steps_date_of_a_link_after t::RT
+t::S.all()->map(x|$x.boss)->project(~[k: n|$n.k, v: n|$n.avs($n.nxt.d->toOne()).txt])
+@@a
+[1, new]
+[2, two-old]
+[3, three-old]
+@@q D mapped_another_steps_date_of_a_link_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, v: n|$n.avs($n.nxt.d->toOne()).txt])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'boss' leads to as its rows, which is not supported yet
+@@q D plain_a_date_given_with_the_query t::RT day=2020-06-01
+{day:Date[1]|t::S.all()->project(~[k: x|$x.k, v: x|$x.nxt.vs($day).txt])}
+@@a
+[1, two-old]
+[2, three-old]
+[3, old]
+@@q D plain_a_date_given_with_the_query_in_a_filter t::RT day=2020-06-01
+{day:Date[1]|t::S.all()->filter(x|$x.nxt.vs($day).txt == 'old')->project(~[k: x|$x.k])}
+@@a
+[3]
+@@q D mapped_a_date_given_with_the_query t::RT day=2020-06-01
+{day:Date[1]|t::T.all()->project(~[k: x|$x.k, v: x|$x.nxt.vs($day).txt])}
+@@a
+[1, two-old]
+[2, three-old]
+[3, old]
+@@q D mapped_a_date_given_with_the_query_in_a_filter t::RT day=2020-06-01
+{day:Date[1]|t::T.all()->filter(x|$x.nxt.vs($day).txt == 'old')->project(~[k: x|$x.k])}
+@@a
+[3]
+@@seed W
+S|1|a|2020-06-01|2|20
+S|2|b|2021-06-01|3|5
+S|3|c|2020-06-01|1|30
+V|1|1|old|2020-01-01|2021-01-01
+V|2|1|new|2021-01-01|9999-12-31
+V|3|2|two-old|2020-01-01|2021-01-01
+V|4|2|two-new|2021-01-01|9999-12-31
+V|5|3|three-old|2020-01-01|2021-01-01
+V|6|3|three-new|2021-01-01|9999-12-31
+W|10|1|w1a|2020-01-01|2021-01-01
+W|11|1|w1b|2021-01-01|9999-12-31
+W|20|2|w2a|2020-01-01|2021-01-01
+W|21|2|w2b|2021-01-01|9999-12-31
+W|30|3|w3a|2020-01-01|2021-01-01
+W|31|3|w3b|2021-01-01|9999-12-31
+W|40|4|w4a|2020-01-01|2021-01-01
+W|41|4|w4b|2021-01-01|9999-12-31
+W|50|5|w5a|2020-01-01|2021-01-01
+W|51|5|w5b|2021-01-01|9999-12-31
+W|60|6|w6a|2020-01-01|2021-01-01
+W|61|6|w6b|2021-01-01|9999-12-31
+@@model W
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; d: Date[1]; amt: Integer[1]; nxt: t::S[0..1]; nxts: t::S[*]; vs: t::SV[*]; emb: t::E[1]; opt: Date[0..1]; }
+Class t::E { n: String[1]; evs: t::SV[*]; }
+Association t::AV { owner: t::S[0..1]; avs: t::SV[*]; }
+Class <<temporal.businesstemporal>> t::SV { txt: String[1]; ws: t::SW[*]; }
+Class <<temporal.businesstemporal>> t::SW { w: String[1]; }
+Class t::T { k: Integer[1]; dd: Date[1]; vs: t::V[*]; nxt: t::T[0..1]; kids: t::T[*]; }
+Class <<temporal.businesstemporal>> t::V { txt: String[1]; ws: t::W[*]; }
+Class <<temporal.businesstemporal>> t::W { w: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, D DATE NOT NULL, NXT INTEGER, AMT INTEGER NOT NULL)
+  Table V ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table W ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, VK INTEGER NOT NULL, W VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Join VW (V.SK = W.VK)
+  Join SV (S.K = V.SK)
+  Join SN (S.NXT = {target}.K)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, d: [t::DB]S.D, amt: [t::DB]S.AMT, nxt: [t::DB]@SN, nxts: [t::DB]@SN, vs: [t::DB]@SV, emb ( n: [t::DB]S.NAME, evs: [t::DB]@SV ) }
+  t::AV: Relational { AssociationMapping ( owner: [t::DB]@SV, avs: [t::DB]@SV ) }
+  *t::SV: Relational { ~mainTable [t::DB]V txt: [t::DB]V.TXT, ws: [t::DB]@VW }
+  *t::SW: Relational { ~mainTable [t::DB]W w: [t::DB]W.W }
+  *t::T: Pure { ~src t::S k: $src.k, dd: $src.d, vsAllVersions[v]: $src.vsAllVersions, nxt: $src.nxt, kids: $src.nxts }
+  *t::V[v]: Pure { ~src t::SV txt: $src.txt, wsAllVersions[w]: $src.wsAllVersions }
+  *t::W[w]: Pure { ~src t::SW w: $src.w }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q W plain_a_text_behind_two_steps t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x.nxts.nxt.vs($x.d).txt->joinStrings(',')])
+@@a
+[1, three-old]
+[2, new]
+[3, two-old]
+@@q W mapped_a_text_behind_two_steps t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.kids.nxt.vs($x.dd).txt->joinStrings(',')])
+@@a
+[1, three-old]
+[2, new]
+[3, two-old]
+@@q W plain_the_date_handed_on t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x.vs($x.d).ws.w])
+@@a
+[1, w1a]
+[2, w2b]
+[3, w3a]
+@@q W mapped_the_date_handed_on t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs($x.dd).ws.w])
+@@a
+[1, w1a]
+[2, w2b]
+[3, w3a]
+@@q W plain_the_date_then_another t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x.vs($x.d).ws(%2020-06-01).w])
+@@a
+[1, w1a]
+[2, w2a]
+[3, w3a]
+@@q W mapped_the_date_then_another t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs($x.dd).ws(%2020-06-01).w])
+@@a
+[1, w1a]
+[2, w2a]
+[3, w3a]
+@@q W plain_a_written_date_behind t::RT
+|let day = %2020-06-01; t::S.all()->project(~[k: x|$x.k, v: x|$x.nxt.vs($day).txt]);
+@@a
+[1, two-old]
+[2, three-old]
+[3, old]
+@@q W mapped_a_written_date_behind t::RT
+|let day = %2020-06-01; t::T.all()->project(~[k: x|$x.k, v: x|$x.nxt.vs($day).txt]);
+@@a
+[1, two-old]
+[2, three-old]
+[3, old]
+@@q W plain_a_written_date_twice t::RT
+|let day = %2020-06-01; t::S.all()->project(~[k: x|$x.k, v: x|$x.vs($day).ws($day).w]);
+@@a
+[1, w1a]
+[2, w2a]
+[3, w3a]
+@@q W mapped_a_written_date_twice t::RT
+|let day = %2020-06-01; t::T.all()->project(~[k: x|$x.k, v: x|$x.vs($day).ws($day).w]);
+@@a
+[1, w1a]
+[2, w2a]
+[3, w3a]
+@@q W plain_a_written_date_in_a_filter t::RT
+|let day = %2020-06-01; t::S.all()->filter(x|$x.nxt.vs($day).txt == 'old')->project(~[k: x|$x.k]);
+@@a
+[3]
+@@q W mapped_a_written_date_in_a_filter t::RT
+|let day = %2020-06-01; t::T.all()->filter(x|$x.nxt.vs($day).txt == 'old')->project(~[k: x|$x.k]);
+@@a
+[3]
+@@q W plain_a_date_given_with_the_query_twice t::RT day=2020-06-01
+{day:Date[1]|t::S.all()->project(~[k: x|$x.k, v: x|$x.vs($day).ws($day).w])}
+@@a
+[1, w1a]
+[2, w2a]
+[3, w3a]
+@@q W mapped_a_date_given_with_the_query_twice t::RT day=2020-06-01
+{day:Date[1]|t::T.all()->project(~[k: x|$x.k, v: x|$x.vs($day).ws($day).w])}
+@@a
+[1, w1a]
+[2, w2a]
+[3, w3a]
+@@q W plain_embedded t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x.emb.evs($x.d).txt])
+@@a
+[1, old]
+[2, two-new]
+[3, three-old]
+@@q W plain_embedded_in_a_filter t::RT
+t::S.all()->filter(x|$x.emb.evs($x.d).txt == 'two-new')->project(~[k: x|$x.k])
+@@a
+[2]
+@@seed L
+S|1|a|2|20
+S|2|b|3|5
+S|3|c|1|30
+S|4|a|1|40
+S|5|a|1|50
+S|6|d|2|7
+G|1|1|x
+G|2|1|y
+G|3|2|x
+G|4|3|y
+G|5|3|y
+G|6|2|z
+@@model L
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; amt: Integer[1]; next: t::S[0..1]; backs: t::S[*]; tags: String[*]; }
+Class t::T { k: Integer[1]; kept: t::K[0..1]; deal: t::Y[0..1]; }
+Class t::K { names: String[*]; tags: String[*]; loud: String[*]; backs: t::B[*]; next: t::B[0..1]; mate: t::K[0..1]; n: Integer[1]; has: Boolean[1]; }
+Class t::Y { name: String[1]; n: Integer[1]; word: String[1]; }
+Class t::B { name: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, NXT INTEGER NOT NULL, AMT INTEGER NOT NULL)
+  Table G (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TAG VARCHAR(20) NOT NULL)
+  Join SN (S.NXT = {target}.K)
+  Join SB (S.K = {target}.NXT)
+  Join SG (S.K = G.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, next: [t::DB]@SN, backs: [t::DB]@SB, tags: [t::DB]@SG | G.TAG }
+  *t::T: Pure { ~src t::S k: $src.k, kept: $src, deal: $src }
+  *t::K: Pure { ~src t::S ~filter $src.amt > 10 names: $src.backs.name, tags: $src.tags, loud: $src.tags->map(t|$t + '!'), backs: $src.backs, next: $src.next, mate: $src.next, n: $src.backs->size(), has: $src.tags->contains('y') }
+  *t::Y: Pure { ~src t::S ~filter $src.tags->contains('y') name: $src.name, n: $src.backs->size(), word: 'deal' }
+  *t::B: Pure { ~src t::S name: $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q L plain_kept_size t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.backs->size() > 1).backs.name])
+@@a
+[1, a]
+[1, a]
+[1, c]
+[2, a]
+[2, d]
+[3, null]
+[4, null]
+[5, null]
+[6, null]
+@@q L plain_kept_there t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.backs->isNotEmpty()).backs.name])
+@@a
+[1, a]
+[1, a]
+[1, c]
+[2, a]
+[2, d]
+[3, b]
+[4, null]
+[5, null]
+[6, null]
+@@q L plain_kept_exists t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.backs->exists(q|$q.amt > 5)).backs.name])
+@@a
+[1, a]
+[1, a]
+[1, c]
+[2, a]
+[2, d]
+[3, null]
+[4, null]
+[5, null]
+[6, null]
+@@q L plain_kept_beside_all t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10).backs.name, w: x|$x.backs.name])
+@@a
+[1, a, a]
+[1, a, a]
+[1, c, c]
+[2, null, a]
+[2, null, d]
+[3, b, b]
+[4, null, null]
+[5, null, null]
+[6, null, null]
+@@q L counted_there t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.kept.n])
+@@a
+[1, 3]
+[2, null]
+[3, 1]
+[4, 0]
+[5, 0]
+[6, null]
+@@q L plain_kept_text t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z.name + '!')])
+@@a
+[1, a!]
+[2, null]
+[3, c!]
+[4, a!]
+[5, a!]
+[6, null]
+@@q L plain_kept_counts t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z.backs->size())])
+@@a
+[1, 3]
+[2, null]
+[3, 1]
+[4, 0]
+[5, 0]
+[6, null]
+@@q L plain_kept_has t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z.tags->contains('y'))])
+@@a
+[1, true]
+[2, null]
+[3, true]
+[4, false]
+[5, false]
+[6, null]
+@@q L plain_kept_choice t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|if($z.amt > 25, |'big', |'small'))])
+@@a
+[1, small]
+[2, null]
+[3, big]
+[4, big]
+[5, big]
+[6, null]
+@@q L plain_kept_twice t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z->filter(w|$w.amt < 40)->map(w|$w.name))])
+@@a
+[1, a]
+[2, null]
+[3, c]
+[4, null]
+[5, null]
+[6, null]
+@@q L plain_kept_and_the_row t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z.amt + $x.k)])
+@@a
+[1, 21]
+[2, null]
+[3, 33]
+[4, 44]
+[5, 55]
+[6, null]
+@@q L plain_kept_joined t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10)->map(z|$z.backs.name->sort()->joinStrings(','))])
+@@a
+[1, a,a,c]
+[2, null]
+[3, b]
+[4, null]
+[5, null]
+[6, null]
+@@q L plain_kept_counted t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10).name->count()])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+[5, 1]
+[6, 0]
+@@q L plain_kept_in_a_filter t::RT
+t::S.all()->filter(x|$x->filter(y|$y.amt > 10)->map(z|$z.backs->size()) == 3)->project(~[k: x|$x.k])
+@@a
+[1]
+@@q L plain_kept_one_exists t::RT
+t::S.all()->filter(x|$x->filter(y|$y.amt > 10).k->exists(k|$k > 1))->project(~[k: x|$x.k])
+@@a
+[3]
+[4]
+[5]
+@@q L plain_nothing_kept_behind t::RT
+t::S.all()->filter(x|$x->filter(y|$y.amt > 10).next->filter(y|$y.amt > 10).name->isEmpty())->project(~[k: x|$x.k])
+@@a
+[1]
+[2]
+[6]
+@@q L has_there t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.kept.has])
+@@a
+[1, true]
+[2, null]
+[3, true]
+[4, false]
+[5, false]
+[6, null]
+@@q L has_in_a_filter t::RT
+t::T.all()->filter(x|$x.kept.has == true)->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q L kept_by_what_it_has t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.deal.name, n: x|$x.deal.n, w: x|$x.deal.word])
+@@a
+[1, a, 3, deal]
+[2, null, null, null]
+[3, c, 1, deal]
+[4, null, null, null]
+[5, null, null, null]
+[6, null, null, null]
+@@q L kept_by_what_it_has_in_a_filter t::RT
+t::T.all()->filter(x|$x.deal.word == 'deal')->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q L one_counted t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.kept.n->count()])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+[5, 1]
+[6, 0]
+@@q L one_exists t::RT
+t::T.all()->filter(x|$x.kept.n->exists(z|$z == 1))->project(~[k: x|$x.k])
+@@a
+[3]
+@@q L one_for_all t::RT
+t::T.all()->filter(x|$x.kept.n->forAll(z|$z == 1))->project(~[k: x|$x.k])
+@@a
+[2]
+[3]
+[6]
+@@q L plain_kept_behind_kept t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10).next->filter(y|$y.amt > 10)->map(z|$z.backs->size())])
+@@a
+[1, null]
+[2, null]
+[3, 3]
+[4, 3]
+[5, 3]
+[6, null]
+@@q L plain_text_behind_kept t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.amt > 10).next->map(z|$z.name + '!'), w: x|$x->filter(y|$y.amt > 10).next->filter(y|$y.amt > 10)->map(z|$z.name + '!')])
+@@a
+[1, b!, null]
+[2, null, null]
+[3, a!, a!]
+[4, a!, a!]
+[5, a!, a!]
+[6, null, null]
+@@q L kept_behind_kept t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.kept.mate.n, w: x|$x.kept.mate.has])
+@@a
+[1, null, null]
+[2, null, null]
+[3, 3, true]
+[4, 3, true]
+[5, 3, true]
+[6, null, null]
+@@q L kept_behind_a_step t::RT
+t::K.all()->project(~[n: x|$x.n, v: x|$x.mate.n, w: x|$x.mate.has])
+@@a
+[0, 3, true]
+[0, 3, true]
+[1, 3, true]
+[3, null, null]
+@@q D plain_own_date_behind t::RT
+t::SV.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same.now])
+@@a
+[old, old]
+[three-old, three-old]
+[two-old, two-old]
+@@q D mapped_own_date_behind t::RT
+t::V.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same.now])
+@@a
+[old, old]
+[three-old, three-old]
+[two-old, two-old]
+@@q D plain_own_date_behind_undated t::RT
+t::SV.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.of.vs($v.businessDate).txt])
+@@a
+[old, old]
+[three-old, three-old]
+[two-old, two-old]
+@@q D mapped_own_date_behind_undated t::RT
+t::V.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.of.vs($v.businessDate).txt])
+@@a
+[old, old]
+[three-old, three-old]
+[two-old, two-old]
+@@q D plain_own_date_of_another_day t::RT
+t::SV.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same(%2021-06-01).now])
+@@a
+[old, new]
+[three-old, three-new]
+[two-old, two-new]
+@@q D mapped_own_date_of_another_day t::RT
+t::V.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same(%2021-06-01).now])
+@@a
+[old, new]
+[three-old, three-new]
+[two-old, two-new]
+@@q D plain_own_date_of_another_day_in_text t::RT
+t::SV.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same(%2021-06-01)->map(s|$s.txt + '/' + $s.same($s.businessDate)->toOne().txt)])
+@@a
+[old, new/new]
+[three-old, three-new/three-new]
+[two-old, two-new/two-new]
+@@q D mapped_own_date_of_another_day_in_text t::RT
+t::V.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same(%2021-06-01)->map(s|$s.txt + '/' + $s.same($s.businessDate)->toOne().txt)])
+@@a
+[old, new/new]
+[three-old, three-new/three-new]
+[two-old, two-new/two-new]
+@@q D plain_own_date_of_the_rows_day_joined t::RT
+t::S.all()->project(~[k: x|$x.k, a: x|$x.vs($x.d).now->joinStrings(',')])
+@@a
+[1, old]
+[2, two-new]
+[3, three-old]
+@@q D mapped_own_date_of_the_rows_day_joined t::RT
+t::T.all()->project(~[k: x|$x.k, a: x|$x.vs($x.d).now->joinStrings(',')])
+@@a
+[1, old]
+[2, two-new]
+[3, three-old]
+@@q D plain_own_date_through_a_function t::RT
+t::SV.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.of->map(o|$o.vs(%2021-06-01)).now])
+@@a
+[old, new]
+[three-old, three-new]
+[two-old, two-new]
+@@q D mapped_own_date_through_a_function t::RT
+t::V.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.of->map(o|$o.vs(%2021-06-01)).now])
+@@a
+[old, new]
+[three-old, three-new]
+[two-old, two-new]
+@@q D plain_own_date_of_the_first t::RT
+t::SV.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same($v.same(%2021-06-01)->sortBy(s|$s.txt)->first()->toOne().businessDate).txt])
+@@a
+[old, new]
+[three-old, three-new]
+[two-old, two-new]
+@@q D mapped_own_date_of_the_first t::RT
+t::V.all(%2020-06-01)->project(~[k: v|$v.txt, a: v|$v.same($v.same(%2021-06-01)->sortBy(s|$s.txt)->first()->toOne().businessDate).txt])
+@@a
+[old, new]
+[three-old, three-new]
+[two-old, two-new]
+@@q L a_function_of_a_function t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.kept->map(k|$k.mate)->map(o|'deal')])
+@@a
+[1, null]
+[2, null]
+[3, deal]
+[4, deal]
+[5, deal]
+[6, null]
+@@seed N
+S|1|a|2
+S|2|b|3
+S|3|c|null
+@@model N
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; next: t::S[0..1]; }
+Class t::T { k: Integer[1]; name: String[1]; next: t::T[0..1]; }
+###Relational
+Database t::DB ( Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, NXT INTEGER) Join SN (S.NXT = {target}.K) )
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, next: [t::DB]@SN }
+  *t::T: Pure { ~src t::S k: $src.k, name: $src.name, next: $src.next }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q N plain_a_function_of_a_function t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x.next->map(n|$n.next)->map(o|'deal'), w: x|$x.next->map(n|$n.next)->map(o|$o.name + '!')])
+@@a
+[1, deal, c!]
+[2, null, null]
+[3, null, null]
+@@q N mapped_a_function_of_a_function t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.next->map(n|$n.next)->map(o|'deal'), w: x|$x.next->map(n|$n.next)->map(o|$o.name + '!')])
+@@a
+[1, deal, c!]
+[2, null, null]
+[3, null, null]
+@@q D plain_a_list_of_the_row_kept t::RT
+t::S.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.k > 1).nxts.name])
+@@a
+[1, null]
+[2, c]
+[3, a]
+@@q D mapped_a_list_of_the_row_kept t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x->filter(y|$y.k > 1).nxts.name])
+@@a
+[1, null]
+[2, c]
+[3, a]
+@@q D mapped_a_list_of_the_row_kept_in_a_filter t::RT
+t::T.all()->filter(x|$x->filter(y|$y.k > 1).nxts.name->contains('a'))->project(~[k: x|$x.k])
+@@a
+[3]
+@@q D plain_a_filter_through_two_links_then_one_of_them t::RT
+t::S.all()->filter(x|$x.nxt.k > 1 && $x.boss.name != 'c').nxt->project(~[n: y|$y.name])
+@@a
+[b]
+@@q D plain_a_filter_through_two_links_in_a_question t::RT
+t::S.all()->filter(x|$x.nxts->filter(n|($n.name == $n.nxt.name) || ($n.boss.k > 1)).nxt->exists(d|$d.k > 0))->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q D mapped_a_filter_through_two_links_in_a_question t::RT
+t::T.all()->filter(x|$x.nxts->filter(n|($n.name == $n.nxt.name) || ($n.boss.k > 1)).nxt->exists(d|$d.k > 0))->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q D plain_a_sort_by_two_links_then_one_of_them t::RT
+t::S.all()->sortBy(x|$x.nxt.k->toOne() * 10 + $x.boss.k->toOne()).nxt->project(~[k: x|$x.k])
+@@a
+!! NotImplementedException: hop-colliding below-op kind TypedSortBy is not supported yet
+@@seed H
+S|1|a|2
+S|2|b|3
+S|3|c|1
+O|1|p
+O|2|q
+O|3|r
+@@model H
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::P { k: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+###Relational
+Database t::DB ( Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER) Table O (ID INTEGER PRIMARY KEY, NM VARCHAR(20) NOT NULL) Join SO (S.KY = O.ID) )
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, o: [t::DB]@SO, os: [t::DB]@SO }
+  *t::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM }
+  *t::P: Pure { ~src t::S k: $src.k, o: $src.o, os: $src.os }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q H mapped_a_step_to_a_table_set t::RT
+t::P.all().o->project(~[i: x|$x.id, n: x|$x.nm])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::P', reads the objects that 'o' leads to as its rows, which is not supported yet
+@@q H mapped_a_step_to_a_table_set_from_a_cut t::RT
+t::P.all()->sortBy(x|-$x.k)->take(2).os.nm
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::P', reads the objects that 'os' leads to as its rows, which is not supported yet
+@@q H mapped_a_path_to_a_table_set t::RT
+t::P.all().os.nm
+@@a
+[p]
+[q]
+[r]
+@@q H mapped_a_list_of_a_table_set t::RT
+t::P.all()->project(~[k: x|$x.k, v: x|$x.o.nm, w: x|$x.os->filter(o|$o.id > 1)->size()])
+@@a
+[1, q, 1]
+[2, r, 1]
+[3, p, 0]

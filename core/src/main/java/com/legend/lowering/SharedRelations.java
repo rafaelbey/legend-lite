@@ -5,14 +5,18 @@ package com.legend.lowering;
 
 import com.legend.compiler.spec.typed.FreeVars;
 import com.legend.compiler.spec.typed.TypedFrameRef;
+import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSourceUrl;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedTds;
 import com.legend.compiler.spec.typed.TypedVariable;
 
+import com.legend.sql.SaidColumns;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlUnion;
 import com.legend.sql.SqlWith;
 
 import java.util.ArrayDeque;
@@ -54,7 +58,9 @@ final class SharedRelations {
             Integer before = reads.put(n, reads.getOrDefault(n, 0) + 1);
             if (before == null) {
                 for (TypedSpec c : n.children()) {
-                    todo.push(c);
+                    if (!isTheRowsItIsWrittenOver(n, c)) {
+                        todo.push(c);
+                    }
                 }
             }
         }
@@ -69,6 +75,12 @@ final class SharedRelations {
         return shared;
     }
 
+    /** Whether {@code c} is the rows of {@code n}, an object written over its owner's row: the lowering writes such an
+     *  object from the row its owner reads, and reads no rows for it. */
+    private static boolean isTheRowsItIsWrittenOver(TypedSpec n, TypedSpec c) {
+        return n instanceof TypedSerializeGraph g && g.inlineChild() && c == g.source();
+    }
+
     /** One statement's shared relations while it lowers: the nodes; each one's expression once it is lowered; the
      *  expressions in the order they were lowered (an expression another reads is lowered, and written, first); and
      *  the nodes being lowered now (a node's own lowering writes it, never a read of itself). */
@@ -76,6 +88,8 @@ final class SharedRelations {
         final Set<TypedSpec> nodes;
         final Map<TypedSpec, SqlSource.Cte> read = new IdentityHashMap<>();
         final List<SqlWith.Cte> written = new ArrayList<>();
+        /** The names of those whose star gives the columns that the statement says ({@link SaidColumns}). */
+        final Set<String> said = new java.util.HashSet<>();
         final Set<TypedSpec> lowering = Collections.newSetFromMap(new IdentityHashMap<>());
 
         Frame(Set<TypedSpec> nodes) {
@@ -92,10 +106,20 @@ final class SharedRelations {
                         || s.from() instanceof SqlSource.Pivot);
     }
 
-    /** Whether {@code n}'s SQL is larger than a reference to it: a read of a store, a frame, a literal grid or a
-     *  variable is not. */
+    /** The query that gives the rows of {@code s}: a union's own where {@code s} is every row and column of it. */
+    static SqlQuery unframed(SqlSelect s) {
+        return s.projections().isEmpty() && s.where() == null && s.groupBy().isEmpty() && s.having() == null
+                && s.qualify() == null && s.orderBy().isEmpty() && s.limit() == null && s.offset() == null
+                && !s.distinct() && s.from() instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlUnion u
+                && u.outputs().equals(s.outputs()) ? u : s;
+    }
+
+    /** Whether {@code n}'s SQL is larger than a reference to it: a read of a store, a frame, a held table, a literal
+     *  grid or a variable is not. */
     private static boolean worth(TypedSpec n) {
         return !(n instanceof TypedTableReference || n instanceof TypedSourceUrl || n instanceof TypedFrameRef
-                || n instanceof TypedTds || n instanceof TypedVariable);
+                || n instanceof com.legend.compiler.spec.typed.TypedHeldTable || n instanceof TypedTds
+                || n instanceof com.legend.compiler.spec.typed.TypedDeployedRead read && read.values().isEmpty()
+                || n instanceof TypedVariable);
     }
 }

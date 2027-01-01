@@ -17,9 +17,9 @@ import { MARKETS_PROJECT } from './markets-classes.ts';
 import { marketsPage } from './markets.ts';
 import { timeseriesGalleryPage } from './timeseries-gallery.ts';
 
-/** Every grid's execution context: the project's own mapping (the trading model's stress::AllMapping and the macro
- *  class's) and runtime (datacube/tools/markets-data/markets-model.pure). */
-const CONTEXT = { _type: 'explicitExecutionContext', mapping: 'markets::Mapping', runtime: 'markets::RT' } as const;
+/** Every saved query's execution context: the project's data space (datacube/tools/markets-data/markets-model.pure),
+ *  its data product's model -- the trading model's stress::AllMapping and the macro class's -- on its one runtime. */
+const CONTEXT = { _type: 'dataSpaceExecutionContext', dataSpacePath: 'markets::Markets' } as const;
 
 /** A column of a class grid: its name and type as the sample's, and its value from the object. */
 interface ClassColumn extends ColumnSpec {

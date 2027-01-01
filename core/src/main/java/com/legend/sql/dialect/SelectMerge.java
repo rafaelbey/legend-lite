@@ -48,7 +48,11 @@ import java.util.Map;
  *       program's H11 record, §8 P1, 2026-11-19), and Postgres refused the chunked form ("window functions are not
  *       allowed in functions in FROM"). Such a value stays a column of the subselect, read by name: the level the
  *       lowering made;</li>
- *   <li>no GROUP BY or ORDER BY key becomes a constant (a column's position on some databases).</li>
+ *   <li>no GROUP BY or ORDER BY key becomes a constant (a column's position on some databases);</li>
+ *   <li>an aggregate of the outer select still reads a column of the rows it is worked out over, or no column: one
+ *       whose values, written into it, read only the rows around the select is the aggregate of a query around it
+ *       (a database gives an aggregate to the innermost query one of whose columns it reads; H2 works it out
+ *       where it is written, and merges).</li>
  * </ul>
  * Not on the engine-text printers: legend-engine's text keeps its levels.
  */
@@ -70,9 +74,19 @@ final class SelectMerge extends SqlRewriter {
     /** A dialect that writes every operation's operands in its own select. */
     static final java.util.function.Predicate<SqlExpr> IN_PLACE = e -> false;
 
+    /** Whether the database works an aggregate out over the rows of the select it is written in, whatever it reads
+     *  (H2): elsewhere one that reads only the rows around its select is the aggregate of a query around it. */
+    private final boolean aggregatesWhereWritten;
+
     SelectMerge(java.util.function.UnaryOperator<String> bareLabel, java.util.function.Predicate<SqlExpr> queried) {
+        this(bareLabel, queried, false);
+    }
+
+    SelectMerge(java.util.function.UnaryOperator<String> bareLabel, java.util.function.Predicate<SqlExpr> queried,
+            boolean aggregatesWhereWritten) {
         this.bareLabel = bareLabel;
         this.queried = queried;
+        this.aggregatesWhereWritten = aggregatesWhereWritten;
     }
 
     /** The {@link #queried} rule of a dialect that writes {@code fns} as queries of their own: a call of one of them,
@@ -138,7 +152,8 @@ final class SelectMerge extends SqlRewriter {
     @Override
     protected SqlQuery select(SqlSelect s) {
         SqlSelect out = s;
-        for (SqlSelect next = merged(out, bareLabel, queried); next != null; next = merged(out, bareLabel, queried)) {
+        for (SqlSelect next = merged(out, bareLabel, queried, aggregatesWhereWritten); next != null;
+                next = merged(out, bareLabel, queried, aggregatesWhereWritten)) {
             out = next;
         }
         return out;
@@ -146,7 +161,7 @@ final class SelectMerge extends SqlRewriter {
 
     /** {@code s} merged with its one subselect, or null where the merge could change the answer. */
     private static @Nullable SqlSelect merged(SqlSelect s, java.util.function.UnaryOperator<String> bareLabel,
-            java.util.function.Predicate<SqlExpr> queried) {
+            java.util.function.Predicate<SqlExpr> queried, boolean aggregatesWhereWritten) {
         if (!(s.from() instanceof SqlSource.Subselect sub) || !(sub.inner() instanceof SqlSelect in)
                 || in.projections().isEmpty() || in.distinct() || !in.orderBy().isEmpty() || in.limit() != null
                 || in.offset() != null) {
@@ -205,6 +220,12 @@ final class SelectMerge extends SqlRewriter {
             return null;
         }
         Substitute sub2 = new Substitute(sub.alias(), byName);
+        java.util.Set<String> rows = com.legend.sql.OuterReads.aliases(in.from());
+        if (!aggregatesWhereWritten && (outer.stream().anyMatch(p -> strays(p.expr(), sub2, rows))
+                || s.having() != null && strays(s.having(), sub2, rows)
+                || s.orderBy().stream().anyMatch(k -> strays(k.expr(), sub2, rows)))) {
+            return null;
+        }
         List<SqlSelect.Projection> ps = new ArrayList<>(outer.size());
         for (SqlSelect.Projection p : outer) {
             String name = p.outputName();
@@ -251,6 +272,21 @@ final class SelectMerge extends SqlRewriter {
                 || o == com.legend.sql.OutputCol.Origin.PHYSICAL && bareLabel.apply(name).equals(name);
     }
 
+    /** Whether an aggregate in {@code e}, a term of the outer select, would read columns and none of {@code rows},
+     *  the sources it would be worked out over, with the subselect's values written into it. */
+    private static boolean strays(SqlExpr e, Substitute values, java.util.Set<String> rows) {
+        if (e instanceof SqlExpr.ScalarSubquery || e instanceof SqlExpr.Exists || e instanceof SqlExpr.InSubquery
+                || e instanceof SqlExpr.Quantified || e instanceof SqlExpr.WindowCall) {
+            return false;
+        }
+        if (e instanceof SqlAgg.Reducer || e instanceof SqlExpr.OrderedListAgg || e instanceof SqlExpr.JsonArrayAgg) {
+            java.util.Set<String> reads = com.legend.sql.OuterReads.of(values.apply(e));
+            return !reads.isEmpty() && !reads.contains(com.legend.sql.OuterReads.UNNAMED)
+                    && java.util.Collections.disjoint(reads, rows);
+        }
+        return e.children().stream().anyMatch(c -> strays(c, values, rows));
+    }
+
     /** Whether {@code e} reads no column: a constant, whatever its spelling. */
     private static boolean constant(SqlExpr e) {
         if (e instanceof SqlExpr.Column || e instanceof SqlExpr.WindowCall || SqlAgg.aggregatesSelect(e)) {
@@ -282,7 +318,7 @@ final class SelectMerge extends SqlRewriter {
 
     /** Whether {@code e} holds an aggregate, a window or an UNNEST: a value of its select's level, not of a row of its
      *  source. */
-    private static boolean levelled(SqlExpr e) {
+    static boolean levelled(SqlExpr e) {
         if (e instanceof SqlExpr.WindowCall || SqlAgg.aggregatesSelect(e)
                 || e instanceof SqlExpr.Call c && c.fn() == SqlFn.UNNEST) {
             return true;

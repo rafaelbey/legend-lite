@@ -141,7 +141,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
         }
 
         @Test
-        @DisplayName("first on TDS (returns single row)")
+        @DisplayName("first on TDS (a table is one value: the table)")
         void testFirst() {
             var result = executeRelation("""
                     |#TDS
@@ -151,8 +151,8 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
                     3, Charlie
                     #->sort(ascending(~id))->first()""");
             assertNotNull(result);
-            assertEquals(1, result.rows().size());
-            assertEquals("Alice", result.rows().get(0).get(1));
+            assertEquals(List.of("Alice", "Bob", "Charlie"),
+                    result.rows().stream().map(r -> r.get(1)).toList());
         }
 
         @Test

@@ -1,0 +1,27 @@
+// trees: American puts on fixed price levels, two steps a round, only the levels that can change the price
+{|let n = 1000;
+let dt = 1.0 / 1000.0;
+let dx = 0.3 * sqrt($dt);
+let pu = 0.5 + ((0.5 * (((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt)) / $dx);
+let disc = exp(0.0 - (0.05 * $dt));
+let drift = (0.05 - 0.02) - (0.5 * (0.3 * 0.3));
+// what cannot change a price is left out: below low even a put that never expires is exercised, and above high,
+// 5 standard deviations over the strike, it is worth nothing
+let gamma = ((0.0 - $drift) - sqrt(($drift * $drift) + ((2.0 * 0.05) * (0.3 * 0.3)))) / (0.3 * 0.3);
+let low = log($gamma / ($gamma - 1.0));
+let high = 5.0 * 0.3;
+// the last step. Level l is the stock price 100 exp(l dx); two steps a round, so a row keeps its levels
+let leaves = #>{e::DB.trades}#->lateral(t|range(-500, 501)->flatten(~x))
+  ->project(~[trade:x|$x.trade, k:x|$x.k, l:x|2 * $x.x->toOne()])
+  ->filter(x|(($x.l->toFloat() * $dx) >= (log($x.k / 100.0) + $low)) && (($x.l->toFloat() * $dx) <= (log($x.k / 100.0) + $high)))
+  ->project(~[trade:x|$x.trade, k:x|$x.k, i:x|$n, l:x|$x.l, v:x|max($x.k - (100.0 * exp($x.l->toFloat() * $dx)), 0.0)]);
+// two steps a round: the neighbours by a window, then a step up, a step down and back
+let walk = meta::legend::lite::recurse($leaves, r|$r->filter(x|$x.i > 0)
+  ->extend(over(~trade, ~l->ascending()), ~[dn:{p,w,r|$p->lag($r).v}, up:{p,w,r|$p->lead($r).v}])
+  ->extend(~s:x|100.0 * exp($x.l->toFloat() * $dx))
+  ->extend(~above:x|if($x.up->isEmpty(), |0.0, |$x.up->toOne()))
+  ->extend(~below:x|if($x.dn->isEmpty(), |$x.k - (100.0 * exp(($x.l - 2)->toFloat() * $dx)), |$x.dn->toOne()))
+  ->extend(~vu:x|max($x.k - ($x.s * exp($dx)), $disc * (($pu * $x.above) + ((1.0 - $pu) * $x.v))))
+  ->extend(~vd:x|max($x.k - ($x.s * exp(0.0 - $dx)), $disc * (($pu * $x.v) + ((1.0 - $pu) * $x.below))))
+  ->project(~[trade:x|$x.trade, k:x|$x.k, i:x|$x.i - 2, l:x|$x.l, v:x|max($x.k - $x.s, $disc * (($pu * $x.vu) + ((1.0 - $pu) * $x.vd)))]));
+$walk->filter(x|($x.i == 0) && ($x.l == 0))->select(~[trade, v])->sort(~trade->ascending());}

@@ -1,0 +1,44 @@
+// SCRATCH (never committed): each recorded case through lite's Studio compile route (engine mode), as text and as the
+// PMCD JSON the engine's mapper wrote.
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+public class LiteProbe {
+    static String ask(String body) {
+        try {
+            com.legend.server.LiteV1Api.Answer a = com.legend.edge.wasm.EdgeBoundary.pureV1("/api/pure/v1/compilation/compile", "", body);
+            return a.status() + "\n" + a.json();
+        } catch (Throwable t) {
+            StringWriter w = new StringWriter();
+            t.printStackTrace(new PrintWriter(w));
+            return "CRASH\n" + w;
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        Path dir = Path.of(a[0]);
+        List<Path> cases;
+        try (Stream<Path> s = Files.list(dir)) {
+            cases = s.filter(p -> p.getFileName().toString().endsWith(".pure")).sorted().collect(Collectors.toList());
+        }
+        int n = 0;
+        for (Path p : cases) {
+            String stem = p.getFileName().toString().replace(".pure", "");
+            String text = Files.readString(p, StandardCharsets.UTF_8);
+            Files.writeString(dir.resolve(stem + ".lite-text"),
+                    ask("{\"_type\":\"text\",\"code\":\"" + com.legend.json.Json.escape(text) + "\"}"), StandardCharsets.UTF_8);
+            Path json = dir.resolve(stem + ".json");
+            if (Files.exists(json)) {
+                Files.writeString(dir.resolve(stem + ".lite-json"), ask(Files.readString(json, StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
+            }
+            n++;
+        }
+        System.out.println("LITE DONE " + n);
+    }
+}

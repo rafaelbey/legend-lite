@@ -1654,9 +1654,21 @@ class OneSeamScoreboardTest {
             // 2026-12-06: first pinned on main (e515db55), at what the guard measures there, as its report prints it;
             // the rows' history before it is the guard's branch's (claude/build-guard-f4703r, build-5.md), the
             // changes on main in docs/records/build-guard-pin-2026-12-06/BUILD.md
-            Map.entry("com.legend.compiler.spec.CrossTypeRule", c(43, 40, 40, 0, 43, 0, 0)),
+            // CrossTypeRule 43 -> 42 and EditionRows 147 -> 146 (2026-12-22, PR #445, planning visits each part of a
+            // program once; a shrink): UserCallInliner's two calls of OutsideAStoreQuery.node are one
+            // EditionRows 146 -> 145 (2026-12-23, PR #469, a runtime value's JSON connection is read however it is
+            // written; a shrink): FromChecker and Overloads typed a let's value each its own way, and LetChecker does
+            // CrossTypeRule 42 -> 41 and EditionRows 145 -> 144 (2026-12-23, PR #469, a runtime's model connections are
+            // read off its inlined value; a shrink): the resolver, the edge and the harness each inlined an execute's
+            // runtime argument, and ExecuteChainAssembly.contextOf does
+            // EditionRows 144 -> 145 (2026-12-26, PR #601, a mapping's functions are typed from set nodes, not from
+            // written Pure; the user, asked "Do you allow the scoreboard's count to rise from 144 to 145 for pull
+            // request 601?": "Yes on scoreboard count"): SetTyper hands an expression a person wrote in a mapping to
+            // the one type-checker (Typer.typeBody), which asks the rows. The ruled measure is still 0: the call is
+            // inside the type-checker
+            Map.entry("com.legend.compiler.spec.CrossTypeRule", c(41, 38, 38, 0, 41, 0, 0)),
             Map.entry("com.legend.compiler.spec.OrderedAsserts$AtAssert", c(4, 4, 4, 0, 4, 0, 0)),
-            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(147, 147, 0, 0, 147, 0, 0)),
+            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(145, 145, 0, 0, 145, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedJudgedAtEdge$Judgment", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedPrinted$Print", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.error.ErrorRecord$Words", c(15, 15, 15, 0, 15, 0, 0)),
@@ -1673,7 +1685,10 @@ class OneSeamScoreboardTest {
             // "1 - option a"), so no counted way in. The one left is the edge's loopback server
             Map.entry("com.legend.server.LegendHttpServer$Mount", c(1, 1, 1, 0, 0, 1, 1)),
             Map.entry("com.legend.server.LegendHttpServer$Routes", c(3, 3, 3, 0, 0, 3, 1)),
-            Map.entry("com.legend.server.LiteV1Api$Models", c(7, 7, 7, 1, 0, 3, 3)),
+            // 7 -> 5, at its place 3 -> 1 (2026-12-25, docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its
+            // first step; a shrink): LiteV1Api#operate asks for a request's model in one place, whatever the operation,
+            // where query/type, query/plan and ts/statement each did
+            Map.entry("com.legend.server.LiteV1Api$Models", c(5, 5, 5, 1, 0, 1, 3)),
             Map.entry("com.legend.server.LiteV1Api$Runner", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.server.LiteV1Planning$Runner", c(2, 2, 2, 1, 0, 0, 0)),
             Map.entry("com.legend.server.MountProvider", c(3, 3, 3, 0, 0, 3, 0)),
@@ -1699,11 +1714,24 @@ class OneSeamScoreboardTest {
     // 2026-12-15, the serving path's phase 5, the one batch (a shrink): ruled 164 -> 160, raw 318 -> 314, method
     // level 315 -> 311, layer 255 -> 251 -- ResultSink's four callers through Batcher#row and Batcher#start, gone
     // with the reader a row at a time (the plan's 5.4)
-    static final int RULED_TOTAL = 160;
-    static final int RAW_TOTAL = 314;
-    static final int METHOD_TOTAL = 311;
+    // 2026-12-22, PR #445, planning visits each part of a program once (a shrink): ruled 160 -> 159, raw 314 -> 312,
+    // method level 311 -> 309, layer 251 -> 249 -- UserCallInliner's two calls of OutsideAStoreQuery.node, now one
+    // 2026-12-23, PR #469, a runtime value's JSON connection is read however it is written (a shrink): raw 312 -> 311,
+    // method level 309 -> 308, layer 249 -> 248 -- FromChecker's and Overloads' two typings of a let's value, now one
+    // 2026-12-23, PR #469, a runtime's model connections are read off its inlined value (a shrink): ruled 159 -> 158,
+    // raw 311 -> 309, method level 308 -> 306, layer 248 -> 246 -- the inlinings of an execute's runtime argument, now
+    // one
+    // 2026-12-25, deployment/plan (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step; a shrink):
+    // ruled 158 -> 156, raw 309 -> 307, method level 306 -> 304 -- lite's operations ask for a request's model in one
+    // place
+    // 2026-12-26, PR #601, a mapping's functions are typed from set nodes (the user: "Yes on scoreboard count"): raw
+    // 307 -> 308, method level 304 -> 305, layer 246 -> 247 -- SetTyper's one call of Typer.typeBody, for an
+    // expression a person wrote in a mapping
+    static final int RULED_TOTAL = 156;
+    static final int RAW_TOTAL = 308;
+    static final int METHOD_TOTAL = 305;
     static final int COUNTED_TOTAL = 23;
-    static final int LAYER_TOTAL = 251;
+    static final int LAYER_TOTAL = 247;
 
     /** M2's chain ends: every method where a wrapper's chain ends (the raw view), a label in effect. */
     static final Set<String> CHAIN_ENDS = Set.of(
@@ -1835,8 +1863,6 @@ class OneSeamScoreboardTest {
             // the rows' history before it is the guard's branch's (claude/build-guard-f4703r, build-5.md), the
             // changes on main in docs/records/build-guard-pin-2026-12-06/BUILD.md
             "com.legend.compiler.spec.AssertConditions.unrolledElement(com.legend.compiler.spec.SpecCompiler, java.util.List, com.legend.compiler.spec.typed.TypedLambda, com.legend.compiler.spec.typed.TypedSpec, java.util.function.BiFunction) <- com.legend.compat.SqlTextAtTheDoor",
-            "com.legend.compiler.spec.typed.ExecutionContext$Reader.bind(java.util.function.UnaryOperator) <- com.legend.compat.SqlTextAtTheDoor",
-            "com.legend.compiler.spec.typed.ExecutionContext$Reader.bind(java.util.function.UnaryOperator) <- com.legend.edge.RuntimeContexts",
             "com.legend.compiler.spec.typed.TypedSpec.mapChildren(java.util.function.UnaryOperator) <- com.legend.compat.UpstreamDdlTexts",
             "com.legend.compiler.spec.typed.TypedSpec.mapChildren(java.util.function.UnaryOperator) <- com.legend.compat.UpstreamTestBodies",
             "com.legend.result.ArrowWriter.<init>(java.io.OutputStream, java.util.function.Function) <- com.legend.edge.EngineAnswers",
@@ -1979,7 +2005,9 @@ class OneSeamScoreboardTest {
                     new Kinded(DoorKind.DATA, "why the CASE stands in the statement: copied, or its declared type")),
             Map.entry("record com.legend.sql.SqlExpr$Cast.<init>(com.legend.sql.SqlExpr, com.legend.sql.SqlType, com.legend.sql.SqlExpr$Reason) <- com.legend.edge.TestDataRoutes",
                     new Kinded(DoorKind.DATA, "why the cast stands in the statement: copied, or its declared type")),
-            Map.entry("record com.legend.sql.SqlExpr$JsonArrayAgg$Key.<init>(com.legend.sql.SqlExpr, boolean) <- com.legend.edge.TestDataRoutes",
+            // RENAMED, not added, 2026-12-24 (the graph fetch's order, docs/designs/2026-12-24-graph-fetch-order.md): a
+            // JSON array's key is the statement's own SortKey, JsonArrayAgg's record of one deleted; one row before, one now
+            Map.entry("record com.legend.sql.SqlSelect$SortKey.<init>(com.legend.sql.SqlExpr, boolean, com.legend.sql.SqlSelect$SortKey$NullOrder, java.lang.String) <- com.legend.edge.TestDataRoutes",
                     new Kinded(DoorKind.DATA, "the aggregate's own sort direction")),
             Map.entry("record com.legend.sql.SqlSelect.<init>(java.util.List, boolean, com.legend.sql.SqlSource, com.legend.sql.SqlExpr, java.util.List, com.legend.sql.SqlExpr, com.legend.sql.SqlExpr, java.util.List, java.lang.Long, java.lang.Long, java.util.List) <- com.legend.edge.TestDataRoutes",
                     new Kinded(DoorKind.DATA, "the statement's own DISTINCT")),

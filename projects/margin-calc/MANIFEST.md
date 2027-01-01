@@ -1,6 +1,6 @@
 # margin-calc
 
-Layer 2. Depends on **position-keeping** and **risk-core**, and on nothing else. A DIAMOND:
+Layer 3. Depends on **position-keeping** and **risk-core**, and on nothing else. A DIAMOND:
 both dependencies include core-instrument, so that project's store and mapping arrive down
 two paths and resolve to one.
 

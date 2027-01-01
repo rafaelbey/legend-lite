@@ -3,11 +3,18 @@
 
 package com.legend.resolver;
 
+import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedCInteger;
+import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSortBy;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedVariable;
+import java.util.List;
 
 /**
  * Class-space sorts recognized as the relation sort ({@code sortBy(coll,
@@ -22,12 +29,34 @@ final class ClassSorts {
     private static final String SORT_BY_FQN = "meta::pure::functions::collection::sortBy";
     private static final String SORT_BY_REV_FQN = "meta::pure::functions::collection::sortByReversed";
     private static final String COMPARE_FQN = "meta::pure::functions::lang::compare";
+    private static final String REVERSE_FQN = "meta::pure::functions::collection::reverse";
 
     /** first()/head() over an object-space chain — LIMIT 1 in disguise. */
     static boolean isFirstLike(TypedNativeCall c) {
         String fqn = c.callee().qualifiedName();
         return c.args().size() == 1
                 && (StoreResolver.FIRST_FQN.equals(fqn) || StoreResolver.HEAD_FQN.equals(fqn));
+    }
+
+    /** {@code n}, a native over a list of objects, as what it does to the rows they are: the first or the one at a place
+     *  is a cut, and a comparator's sort one by a key; null where it is none of these. */
+    static @com.legend.base.Nullable TypedSpec ofRows(TypedSpec n) {
+        if (n instanceof TypedNativeCall c && Pipelines.isClassDistinct(c)) {
+            // no column named: the whole row, for two sets may hold the same object
+            return new TypedDistinct(c.args().get(0), List.of(), c.info());
+        }
+        if (n instanceof TypedNativeCall c && isFirstLike(c)) {
+            return new TypedLimit(c.args().get(0), number(1), c.info());
+        }
+        if (n instanceof TypedNativeCall c && Anchors.isStaticAt(c)) {
+            long at = ((TypedCInteger) c.args().get(1)).value().longValue();
+            return new TypedSlice(c.args().get(0), number(at), number(at + 1), c.info(), TypedSlice.OF_A_LIST);
+        }
+        return classSortOf(n);
+    }
+
+    private static TypedCInteger number(long n) {
+        return new TypedCInteger(n, ExprType.one(Type.Primitive.INTEGER));
     }
 
     /**
@@ -37,6 +66,14 @@ final class ClassSorts {
      * descending). Anything richer has no relation sort shape.
      */
     static @com.legend.base.Nullable TypedSortBy classSortOf(TypedSpec n) {
+        // reverse() over a class-space sort IS that sort the other way
+        // (2026-10-27: sortBy(..)->reverse() fell to the value lowering, an
+        // internal error); reverse over an unsorted extent has no order to
+        // turn, and stays unrecognized
+        if (n instanceof TypedNativeCall rv && rv.args().size() == 1
+                && REVERSE_FQN.equals(rv.callee().qualifiedName())) {
+            return ChainNormalizer.reversed(rv.args().get(0)) instanceof TypedSortBy other ? other : null;
+        }
         // class-space sortBy(coll, key)/sortByReversed — the 2-arg native
         // spelling of the relation sort (computed keys substitute like any)
         if (n instanceof TypedNativeCall sb && sb.args().size() == 2

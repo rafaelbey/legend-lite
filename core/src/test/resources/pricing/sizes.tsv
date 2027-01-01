@@ -1,0 +1,12 @@
+duckdb	values	80147
+duckdb	results	99548
+duckdb	scenarioValues	108401
+postgres	values	102653
+postgres	results	128796
+postgres	scenarioValues	140236
+sqlite	values	157919
+sqlite	results	183236
+sqlite	scenarioValues	192933
+duckdb	cashflows	52109
+postgres	cashflows	66074
+sqlite	cashflows	128944

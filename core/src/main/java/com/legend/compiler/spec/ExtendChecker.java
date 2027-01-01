@@ -47,7 +47,13 @@ final class ExtendChecker {
         if (af.function().contains("::")) {
             af = Calls.platform("extend", af.parameters());
         }
-        af = normalizeLegacyCols(af);
+        AppliedFunction modern = normalizeLegacyCols(af);
+        // legacy col(fn, 'name') specs are upstream's extend of a TabularDataSet
+        return modern == af ? extended(t, af, env)
+                : LegacyTdsColumns.typed(t, af, 1, () -> extended(t, modern, env));
+    }
+
+    private static TypedSpec extended(Typer t, AppliedFunction af, Env env) {
         if (af.parameters().size() == 3) {
             Application a = t.checkGeneric(af, env);
             if (!(a.args().get(1) instanceof TypedOver window)) {

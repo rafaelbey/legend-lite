@@ -14,7 +14,12 @@ export interface QueryStereotype {
 
 export type QueryExecutionContext =
   | { readonly _type: 'explicitExecutionContext'; readonly mapping: string; readonly runtime: string }
-  | { readonly _type: 'dataSpaceExecutionContext'; readonly dataSpacePath: string; readonly executionKey?: string | null };
+  | { readonly _type: 'dataSpaceExecutionContext'; readonly dataSpacePath: string; readonly executionKey?: string | null }
+  // what a project publishes, read directly: a data product's model access group or one of its access points, or an
+  // ingest's dataset; none names a runtime (context.ts)
+  | { readonly _type: 'dataProductModelAccessExecutionContext'; readonly dataProductPath: string; readonly accessPointGroupId: string }
+  | { readonly _type: 'dataProductLakehouseAccessExecutionContext'; readonly dataProductPath: string; readonly accessGroupId: string; readonly accessPointId: string }
+  | { readonly _type: 'ingestExecutionContext'; readonly ingestDefinitionPath: string; readonly dataSet: string };
 
 /** `Query`: a saved query, as the store keeps it. */
 export interface Query {

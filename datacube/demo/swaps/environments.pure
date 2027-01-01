@@ -1,0 +1,58 @@
+// THE SWAPS DESK'S ENVIRONMENT, one for now: this browser tab, its rates market simulated in it.
+
+###Connection
+// THE TAB'S OWN DUCKDB: every store of the desk's reads it, so a query over several is one query
+RelationalDatabaseConnection swaps::InTab
+{
+  store: swaps::Lake;
+  type: DuckDB;
+  specification: DuckDB { };
+  auth: Test;
+}
+// THE WORLD IN THE TAB: a browser reaches no bank's systems, so their tables are published by a simulation inside it
+RelationalDatabaseConnection swaps::SimulatedWorld
+{
+  type: Simulated;
+  specification: Simulated { world: 'rates'; };
+  auth: Test;
+}
+
+###Runtime
+Runtime swaps::InTabRuntime
+{
+  mappings: [ swaps::mapping::Desk ];
+  connections: [ swaps::Lake: [ live: swaps::InTab ], store::DB: [ live: swaps::InTab ] ];
+}
+// the pricing run's: the library as it is, its stores the landed tables
+Runtime swaps::PricingRuntime
+{
+  mappings: [ pricing::Mapping ];
+  connections: [ pricing::Store: [ live: swaps::InTab ], swaps::PricingRun: [ live: swaps::InTab ], store::DB: [ live: swaps::InTab ] ];
+}
+
+###Lakehouse
+// WHAT LANDS IN THE TAB, from the simulation: every table the desk's data products read, each row as it stands
+Deployment swaps::DeskInTab
+{
+  deploys: [ swaps::PricingInputs, swaps::Desk ];
+  sources: [ swaps::SimulatedWorld: [ trade_capture::Store, core_book::Store, pricing::Store, market_data::Store, core_calendar::Store,
+    risk_core::Store, swaps::PricingRun, store::DB, tickerplant::Topics, hr::Topics, clientmaster::Topics, positions::StartOfDay ] ];
+  live: swaps::InTab keep [ appended: all, milestoned: current ];
+}
+
+###DataSpace
+DataSpace swaps::SwapsDesk
+{
+  executionContexts:
+  [
+    {
+      name: 'In this tab';
+      title: 'In this tab (DuckDB)';
+      mappingProvider: swaps::Desk.model;
+      defaultRuntime: swaps::InTabRuntime;
+    }
+  ];
+  defaultExecutionContext: 'In this tab';
+  title: 'Swaps desk';
+  description: 'A desk\'s interest-rate swaps, priced live from their own terms: the book, its clients, the market and its history.';
+}

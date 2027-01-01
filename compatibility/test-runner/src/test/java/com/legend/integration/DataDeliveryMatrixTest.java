@@ -799,6 +799,8 @@ class DataDeliveryMatrixTest {
                                 }
                                 case com.legend.executionplan.ExecutionPlan.LoadStep.File f ->
                                         throw new IllegalStateException("a seed's copy reads no file: " + f.ref());
+                                case com.legend.executionplan.ExecutionPlan.LoadStep.Located l ->
+                                        throw new IllegalStateException("a seed's copy reads no file: " + l.address());
                                 case com.legend.executionplan.ExecutionPlan.LoadStep.Bound b ->
                                         throw new IllegalStateException("a seed's copy binds nothing from a host: " + b.sql());
                                 case com.legend.executionplan.ExecutionPlan.LoadStep.Stream r ->

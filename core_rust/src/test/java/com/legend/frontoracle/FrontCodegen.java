@@ -105,7 +105,7 @@ public final class FrontCodegen {
             }
             if (c.isRecord()) {
                 records.add(c);
-                for (RecordComponent rc : c.getRecordComponents()) {
+                for (RecordComponent rc : RecordCodec.coded(c)) {
                     todo.push(rc.getGenericType());
                 }
             } else if (c.isSealed()) {
@@ -190,7 +190,7 @@ public final class FrontCodegen {
         for (Class<?> c : records) {
             Map<String, Boolean> nulls = nullability(c);
             List<String[]> fields = new ArrayList<>();
-            for (RecordComponent rc : c.getRecordComponents()) {
+            for (RecordComponent rc : RecordCodec.coded(c)) {
                 String t = componentType(c, rc, "v").spelling();
                 fields.add(new String[] {field(rc.getName()), nulls.get(rc.getName()) ? "Option<" + t + ">" : t});
             }
@@ -345,7 +345,7 @@ public final class FrontCodegen {
         }
         Set<Class<?>> seen = new HashSet<>();
         Deque<Type> todo = new ArrayDeque<>();
-        for (RecordComponent rc : record.getRecordComponents()) {
+        for (RecordComponent rc : RecordCodec.coded(record)) {
             todo.push(rc.getGenericType());
         }
         while (!todo.isEmpty()) {
@@ -356,7 +356,7 @@ public final class FrontCodegen {
                 }
             } else if (t instanceof Class<?> c && seen.add(c)) {
                 if (c.isRecord()) {
-                    for (RecordComponent rc : c.getRecordComponents()) {
+                    for (RecordComponent rc : RecordCodec.coded(c)) {
                         todo.push(rc.getGenericType());
                     }
                 } else if (c.isSealed()) {
@@ -398,7 +398,7 @@ public final class FrontCodegen {
             Map<String, Boolean> nulls = nullability(s);
             StringBuilder fields = new StringBuilder();
             boolean plain = true;
-            for (RecordComponent rc : s.getRecordComponents()) {
+            for (RecordComponent rc : RecordCodec.coded(s)) {
                 String t = componentType(s, rc, "v").spelling();
                 String empty;
                 if (nulls.get(rc.getName())) {
@@ -419,7 +419,7 @@ public final class FrontCodegen {
                 }
                 fields.append(fields.isEmpty() ? " " : ", ").append(field(rc.getName())).append(": ").append(empty);
             }
-            if (plain && (best == null || s.getRecordComponents().length < best.getRecordComponents().length)) {
+            if (plain && (best == null || RecordCodec.coded(s).length < RecordCodec.coded(best).length)) {
                 best = s;
                 bestFields = fields + (fields.isEmpty() ? "" : " ");
             }
@@ -500,8 +500,16 @@ public final class FrontCodegen {
                 continue;
             }
             out.append("\n");
+            // the key as the writers write it is after a comma, but for the first WRITTEN component after an
+            // untagged brace; a derived component (RecordCodec.derived) has no key: it is computed, not read
+            int written = 0;
             for (int i = 0; i < comps.length; i++) {
                 RecordComponent rc = comps[i];
+                if (RecordCodec.derived(c, rc.getName())) {
+                    out.append("                ").append(derivedRead(c, rc))
+                            .append(i + 1 < comps.length ? ",\n" : "));\n");
+                    continue;
+                }
                 // each component read through FrontRead.component, so a refusal names its record and component
                 String helper = nulls.get(rc.getName()) ? "nullableComponent" : "component";
                 String value = javaRead(rc.getGenericType(), "c", 0);
@@ -520,7 +528,7 @@ public final class FrontCodegen {
                 helper = "FrontRead." + helper;
                 // the key as the writers write it: after a comma, but for the first after an untagged brace
                 String key = jsonLiteral(rc.getName()) + ":";
-                String keyRead = i == 0
+                String keyRead = written++ == 0
                         ? "tagged ? " + javaString("," + key) + " : " + javaString(key)
                         : javaString("," + key);
                 String read = helper + "(r, \"" + name + "." + rc.getName() + "\", " + keyRead + ", c -> " + value
@@ -542,6 +550,18 @@ public final class FrontCodegen {
         }
         out.append("}\n");
         return out.toString();
+    }
+
+    /** The Java expression that COMPUTES a derived component ({@link RecordCodec#derived}) where the reader builds
+     *  its record: nothing of the answer is read for it. One today: {@code PmcdParser.Parsed.lineStart}, from the text
+     *  the cursor was opened with ({@code FrontRead.lineStart}). */
+    private static String derivedRead(Class<?> record, RecordComponent rc) {
+        if (record.getName().equals("com.legend.parser.PmcdParser$Parsed") && rc.getName().equals("lineStart")
+                && rc.getType() == java.util.function.IntUnaryOperator.class) {
+            return "FrontRead.lineStart(r)";
+        }
+        throw new IllegalStateException(record.getName() + "." + rc.getName() + " is derived, and the reader has no"
+                + " rule that computes it");
     }
 
     /**
@@ -647,7 +667,7 @@ public final class FrontCodegen {
     private void record(StringBuilder out, Class<?> c) throws Exception {
         String name = names.get(c);
         Map<String, Boolean> nulls = nullability(c);
-        RecordComponent[] comps = c.getRecordComponents();
+        RecordComponent[] comps = RecordCodec.coded(c);
         out.append("/// `").append(c.getName()).append("`\n");
         out.append("#[derive(Clone, Debug, PartialEq)]\npub struct ").append(name).append(" {\n");
         List<RustType> types = new ArrayList<>();
@@ -996,13 +1016,45 @@ public final class FrontCodegen {
      * holds it (p::, an Arc for a ValueSpecification node, a Box otherwise); the walk stops there. Equality is the
      * record's: no model record writes its own equals (2026-11-12, searched), so every one derives PartialEq, and Eq and
      * Hash where every component has them.
+     *
+     * THE RULES ADDED AT MAIN e1ec68ff6f (stage R, step R2, 2027-01-01: the floor the replay of step R3 stands on).
+     * (1) AN ENUM IS AN ENUM, whatever its package: a Java enum the model holds that is neither the model's nor one
+     * the protocol's records reach (com.legend.error.CatalogFeature, held by model.Withheld; main's layer file has
+     * `model -> error` since PR #384) is written in this file beside the model's own enums, by reflection, so the diff
+     * test holds its constants to main's and rust/lite-model gains no crate edge. Only what the codec writes travels
+     * (name, ordinal, values): CatalogFeature.id() has no twin here. R3 may re-home it in rust/lite-error when it
+     * replays the catalog; this rule then spells it there.
+     * (2) A SET is an array in its iteration order, as a list is (RecordCodec writes it so): the one the model holds,
+     * MappingDefinition.NormalizationFacts.withheld, is Set.of() or an unmodifiable LinkedHashSet (its compact
+     * constructor).
+     * (3) AN OPEN INTERFACE -- a model interface that is neither sealed nor a record, so its implementors are not the
+     * model's to list: they are behaviour another layer supplies -- is NOT GENERATED. The file spells it
+     * `crate::open::<Name>`, a type rust/lite-model writes by hand (src/open.rs), and the walk stops there (nothing
+     * its methods answer is reached through it: MappingExpansion's nested records are not in the file unless a
+     * record holds one). It is named HERE, one by one ({@link #MODEL_OPEN}): a new open interface stops the generator
+     * until it is ruled. The two at e1ec68ff6f: model.MappingExpansion (NormalizedModel.expansions and .records: the
+     * normalizer on demand) and model.FunctionBody.Generated (the non-sealed arm of the sealed FunctionBody: a body
+     * the type-checker writes). It writes itself through the codec as a sealed slot's value does (its tag first:
+     * the declared type does not fix the runtime class); RecordCodec has no rule for an implementor that is not a
+     * record and throws, which is what the hand-written type must do until it is one. An open slot derives neither
+     * Eq nor Hash.
+     * Every type with no rule is reported in ONE run ({@link #modelProblems}), not the first alone.
      */
 
     private final List<Class<?>> modelRecords = new ArrayList<>();
     private final List<Class<?>> modelSealed = new ArrayList<>();
     private final List<Class<?>> modelEnums = new ArrayList<>();
+    /** The open interfaces reached (rule 3), each one of {@link #MODEL_OPEN}. */
+    private final List<Class<?>> modelOpen = new ArrayList<>();
     private final Map<Class<?>, String> modelNames = new HashMap<>();
     private final Map<Class<?>, Boolean> modelHashable = new HashMap<>();
+    /** What the model holds that no rule covers: every one, reported together. */
+    private final List<String> modelProblems = new ArrayList<>();
+
+    /** The model's open interfaces that rust/lite-model writes by hand (rule 3), by binary name. */
+    private static final Set<String> MODEL_OPEN = Set.of(
+            "com.legend.model.MappingExpansion",
+            "com.legend.model.FunctionBody$Generated");
 
     private static boolean isModel(Class<?> c) {
         return c.getName().startsWith("com.legend.model.");
@@ -1013,15 +1065,29 @@ public final class FrontCodegen {
                 com.legend.model.Function.class, com.legend.model.FunctionId.class,
                 com.legend.model.ClassMember.class));
         hashability();
+        // every component's rule, asked once before a line is written: a type with none joins the list
+        for (Class<?> c : modelRecords) {
+            for (RecordComponent rc : c.getRecordComponents()) {
+                try {
+                    modelComponentType(c, rc, "v");
+                } catch (IllegalArgumentException e) {
+                    modelProblems.add(c.getName() + "." + rc.getName() + ": " + e.getMessage());
+                }
+            }
+        }
+        requireNoModelProblems();
         StringBuilder out = new StringBuilder();
         out.append("""
-                // GENERATED by //core:model_records_rs (core/src/test/java/com/legend/frontoracle/FrontCodegen.java, its
-                // model mode) from the model's records (com.legend.model) -- do not edit; regenerate with
+                // GENERATED by //core_rust:model_records_rs (core_rust/src/test/java/com/legend/frontoracle/FrontCodegen.java,
+                // its model mode) from the model's records (com.legend.model) -- do not edit; regenerate with
                 // `bazel run //rust/lite-model:update_generated`. A struct per record, its components in canonical order
                 // (`Option` exactly where the record's source says @Nullable); an enum per sealed parent and per Java
                 // enum; the lossless codec's writer, byte for byte the JVM's (RecordCodec). The model tier is `Arc`
-                // (docs/rust-port/PHASE3_DESIGN.md §6 ruling 1): a model record held as `Arc<R>`, a list `Arc<[T]>`, a map
-                // `Arc<[(K, V)]>` in its iteration order; a protocol record as rust/lite-front holds it.
+                // (docs/rust-port/PHASE3_DESIGN.md §6 ruling 1): a model record held as `Arc<R>`, a list `Arc<[T]>`, a set
+                // `Arc<[T]>` and a map `Arc<[(K, V)]>` in their iteration order; a protocol record as rust/lite-front
+                // holds it; an enum of another package the model holds (com.legend.error.CatalogFeature) beside the
+                // model's own; an OPEN interface of the model (neither sealed nor a record: MappingExpansion,
+                // FunctionBody.Generated) as `crate::open::<Name>`, written by hand in src/open.rs.
 
                 #![allow(clippy::all, non_camel_case_types, unused_variables, unused_imports)]
 
@@ -1059,8 +1125,11 @@ public final class FrontCodegen {
                 continue;
             }
             if (!isModel(c)) {
-                if ((c.isRecord() || c.isSealed() || c.isEnum()) && !names.containsKey(c)) {
-                    throw new IllegalStateException("the model holds " + c.getName()
+                if (c.isEnum() && !names.containsKey(c)) {
+                    // rule 1: an enum is an enum, whatever its package
+                    modelEnums.add(c);
+                } else if ((c.isRecord() || c.isSealed()) && !names.containsKey(c)) {
+                    modelProblems.add("the model holds " + c.getName()
                             + ", which the protocol's records do not reach: rust/lite-front has no type for it");
                 }
                 continue;
@@ -1077,13 +1146,23 @@ public final class FrontCodegen {
                 }
             } else if (c.isEnum()) {
                 modelEnums.add(c);
+            } else if (MODEL_OPEN.contains(c.getName())) {
+                // rule 3: an open interface is hand-written, and the walk stops at it
+                modelOpen.add(c);
             } else {
-                throw new IllegalStateException("the model holds " + c.getName()
-                        + ", neither a record, a sealed interface nor an enum");
+                modelProblems.add("the model holds " + c.getName()
+                        + ", neither a record, a sealed interface nor an enum, and not one of the open interfaces"
+                        + " rust/lite-model writes by hand (MODEL_OPEN)");
+            }
+        }
+        for (String open : MODEL_OPEN) {
+            if (modelOpen.stream().noneMatch(c -> c.getName().equals(open))) {
+                modelProblems.add("MODEL_OPEN names " + open + ", which the model no longer holds as an open"
+                        + " interface: drop the row (and rust/lite-model/src/open.rs's type)");
             }
         }
         Map<String, Class<?>> byModelName = new HashMap<>();
-        for (List<Class<?>> l : List.of(modelRecords, modelSealed, modelEnums)) {
+        for (List<Class<?>> l : List.of(modelRecords, modelSealed, modelEnums, modelOpen)) {
             l.sort(java.util.Comparator.comparing(RecordCodec::tag));
             for (Class<?> c : l) {
                 String n = rustName(c);
@@ -1096,12 +1175,21 @@ public final class FrontCodegen {
         }
     }
 
+    /** Every type of the model with no rule, in one refusal. */
+    private void requireNoModelProblems() {
+        if (!modelProblems.isEmpty()) {
+            throw new IllegalStateException(modelProblems.size() + " type(s) of the model have no rule:\n  "
+                    + String.join("\n  ", modelProblems));
+        }
+    }
+
     /** Which model types can derive {@code Eq} and {@code Hash}: every component a leaf that has them, or a model
      *  type that does (a fixpoint, the types being recursive); a protocol type never does (lite-front derives
      *  {@code PartialEq} alone), nor a {@code double} or an open slot. */
     private void hashability() {
         for (Class<?> c : modelNames.keySet()) {
-            modelHashable.put(c, true);
+            // an open slot has neither Eq nor Hash
+            modelHashable.put(c, !modelOpen.contains(c));
         }
         boolean changed = true;
         while (changed) {
@@ -1141,7 +1229,7 @@ public final class FrontCodegen {
                 || c == Boolean.class || c == String.class || c == java.math.BigDecimal.class) {
             return true;
         }
-        if (isModel(c)) {
+        if (modelNames.containsKey(c)) {
             return modelHashable.get(c);
         }
         return false;
@@ -1208,7 +1296,8 @@ public final class FrontCodegen {
         if (t instanceof ParameterizedType p) {
             Class<?> raw = (Class<?>) p.getRawType();
             Type[] a = p.getActualTypeArguments();
-            if (raw == List.class) {
+            if (raw == List.class || raw == Set.class) {
+                // (rule 2: a set in its iteration order, as the codec writes it)
                 RustType e = modelType(a[0], "x");
                 return new RustType("Arc<[" + e.spelling() + "]>",
                         "{ w.raw(\"[\"); for (i, x) in " + v + ".iter().enumerate() { if i > 0 { w.raw(\",\"); } "
@@ -1252,13 +1341,15 @@ public final class FrontCodegen {
         if (c == Number.class || c == Object.class) {
             return new RustType("JValue", "w.value(" + v + ");");
         }
-        if (isModel(c)) {
+        if (modelNames.containsKey(c)) {
             if (c.isRecord()) {
                 return new RustType("Arc<" + modelNames.get(c) + ">", v + ".write(w, true);");
             }
             if (c.isSealed() || c.isEnum()) {
                 return new RustType(modelNames.get(c), v + ".write(w, true);");
             }
+            // rule 3: an open interface's slot never fixes the runtime class, so its value writes its tag
+            return new RustType(OPEN + modelNames.get(c), v + ".write(w, false);");
         } else if (names.containsKey(c)) {
             if (c.isRecord()) {
                 // a derived property definition is SHARED (2026-11-15, the normalizer batch, item 10): the knowledge
@@ -1273,6 +1364,9 @@ public final class FrontCodegen {
         throw new IllegalArgumentException("no Rust rule for a model component of " + c.getName());
     }
 
+    /** Where rust/lite-model's hand-written open interfaces are (rule 3). */
+    private static final String OPEN = "crate::open::";
+
     private void modelSealedType(StringBuilder out, Class<?> c) {
         String name = modelNames.get(c);
         out.append("/// `").append(c.getName()).append("` (sealed)\n");
@@ -1280,7 +1374,8 @@ public final class FrontCodegen {
         out.append("pub enum ").append(name).append(" {\n");
         for (Class<?> s : c.getPermittedSubclasses()) {
             String sn = modelNames.get(s);
-            out.append("    ").append(sn).append("(").append(s.isRecord() ? "Arc<" + sn + ">" : sn).append("),\n");
+            String held = s.isRecord() ? "Arc<" + sn + ">" : modelOpen.contains(s) ? OPEN + sn : sn;
+            out.append("    ").append(sn).append("(").append(held).append("),\n");
         }
         out.append("}\n\n");
         out.append("impl Codec for ").append(name).append(" {\n");
@@ -1370,6 +1465,7 @@ public final class FrontCodegen {
         discoverModel(List.of(com.legend.model.ParsedModel.class, com.legend.model.NormalizedModel.class,
                 com.legend.model.Function.class, com.legend.model.FunctionId.class,
                 com.legend.model.ClassMember.class));
+        requireNoModelProblems();
         List<Type> roots = new ArrayList<>();
         for (String n : ELEMENT_ROOTS) {
             // initialize false: a projection's class is read, its outer class (ElementAnswers, which boots the

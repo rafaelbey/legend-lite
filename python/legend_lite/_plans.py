@@ -7,6 +7,7 @@ of it calls the native library: Python's standard library alone, as the compiler
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -167,10 +168,16 @@ def statement_params(
     """The payloads ``statement``'s slots bind (``plan_params``' rule), in its placeholders' order. What the planner always
     writes is required, never defaulted (G7; the final audit, 2026-11-12, plan-params.ts's twin): a statement with no
     slots, and a payload its statement does not carry (no digest, no content), each refused by name. A ``one`` slot of a
-    parameter in ``declared_names`` is the run's to bind (``plan_binding``), its ``asText`` too; any other refused."""
+    parameter in ``declared_names`` is the run's to bind (``plan_binding``), its ``asText`` too; any other refused. A
+    statement sent as its ``request`` (plan JSON v63: Deephaven's) is refused by name: no Python session sends one."""
     if "slots" not in statement:
         raise PlanParamsRefused("this plan's statement does not carry its slots")
-    content = statement.get("content")
+    if statement.get("request") is not None:
+        # plan JSON v63: its text is the readable form, which no session sends
+        raise PlanParamsRefused(
+            "this plan's statement is sent as its request, by a session of its database (one that reads a binary"
+            " protocol): Python has no such session, and never sends the statement's text in its place"
+        )
     out = []
     for slot in statement["slots"]:
         kind = slot["binding"].get("_type")
@@ -183,22 +190,25 @@ def statement_params(
             raise PlanParamsRefused(
                 f"'{slot['parameter']}' binds {what}, which a host running the plan's text does not bind"
             )
-        digest = slot["binding"].get("digest")
-        if digest is None or content is None:
-            raise PlanParamsRefused(f"'{slot['parameter']}' binds a payload its statement does not carry")
-        text = content.get(digest)
-        if text is None:
-            raise PlanParamsRefused(
-                f"the plan's statement binds the payload {digest}, which its content does not carry"
-            )
-        actual = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        if actual != digest:
-            raise PlanParamsRefused(
-                f"the data: source's payload is not the data it was planned against: its digest is "
-                f"{actual}, where the plan names {digest}"
-            )
-        out.append(text)
+        out.append(payload_of(statement, slot["parameter"], slot["binding"].get("digest")))
     return tuple(out)
+
+
+def payload_of(statement: Mapping[str, Any], name: str, digest: str | None) -> str:
+    """The payload that ``statement`` binds at ``name``, a text of its own content, held to its ``digest``."""
+    content = statement.get("content")
+    if digest is None or content is None:
+        raise PlanParamsRefused(f"'{name}' binds a payload its statement does not carry")
+    text = content.get(digest)
+    if text is None:
+        raise PlanParamsRefused(f"the plan's statement binds the payload {digest}, which its content does not carry")
+    actual = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if actual != digest:
+        raise PlanParamsRefused(
+            f"the data: source's payload is not the data it was planned against: its digest is "
+            f"{actual}, where the plan names {digest}"
+        )
+    return text
 
 
 def host_rows(names: list[str], rows: list[tuple]) -> str:

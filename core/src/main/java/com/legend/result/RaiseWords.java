@@ -58,6 +58,7 @@ public final class RaiseWords {
                 case Operand.Bool b -> Boolean.toString(b.value());
                 case Operand.Day d -> d.iso();
                 case Operand.Instant t -> t.iso();
+                case Operand.OneOf one -> anyOf(one);
                 case Operand.Computed c -> COMPUTED;
             };
             // a number's intValue, as legend-pure's date() validates a fractional second (CoreHelper.newDate): a
@@ -82,8 +83,14 @@ public final class RaiseWords {
             case Operand.Dec d -> d.value().toPlainString();
             case Operand.Bool b -> Boolean.toString(b.value());
             case Operand.Instant ts -> ts.iso();
+            case Operand.OneOf one -> anyOf(one);
             case Operand.Computed c -> COMPUTED;
         };
+    }
+
+    /** Which of them it is, only a raise says. */
+    private static String anyOf(Operand.OneOf one) {
+        return String.join(" or ", one.names());
     }
 
     /** A date literal at the precision it was written, {@code +0000} from a minute on: legend-pure's

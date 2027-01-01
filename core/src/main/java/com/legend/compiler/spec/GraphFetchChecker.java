@@ -51,9 +51,10 @@ final class GraphFetchChecker {
                 .findFirst().orElseThrow(() -> new TypeInferenceException(
                         "no registered 'graphFetchChecked' overload accepts "
                         + arity + " argument(s)"));
-        return new TypedGraphFetch(c.source(), c.tree(),
-                new ExprType(sig.returnType(), sig.returnMultiplicity()),
-                true);
+        Bindings b = new Bindings();
+        t.kernel().unify(sig.parameters().get(0).type(), c.source().info().type(), b);
+        Type answer = t.kernel().resolve(sig.returnType(), b);
+        return new TypedGraphFetch(c.source(), c.tree(), new ExprType(answer, sig.returnMultiplicity()), true);
     }
 
     static TypedSpec serialize(Typer t, AppliedFunction af, Env env) {
@@ -104,16 +105,81 @@ final class GraphFetchChecker {
             throw new TypeInferenceException(fn + " expects (classCollection, #{Class{…}}#)");
         }
         TypedSpec source = t.synth(af.parameters().get(0), env);
+        rootSubTypes(tree);
         // serialize over a CHECKED projection: the tree validates against
         // the FETCHED class (the Checked carrier is envelope-only)
-        Type srcType = source instanceof TypedGraphFetch gf && gf.checked()
-                ? gf.source().info().type() : source.info().type();
+        Type srcType = objectsOf(t, source.info().type());
         if (!(srcType instanceof Type.ClassType ct)) {
             throw new TypeInferenceException(fn + " requires a class-typed source, got "
                     + srcType.typeName());
         }
+        // the tree names its root class: a class of the model, or the source's class by its name (lite validates the
+        // tree against the source); a name that is neither is legend-engine's refusal, in its words
+        if (t.model().findClass(tree.className()).isEmpty()
+                && !com.legend.protocol.Protocol.splitFqn(ct.fqn())[1].equals(tree.className())) {
+            throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.TYPE,
+                    com.legend.error.CompileKind.MISSING, List.of("class", tree.className()));
+        }
         return new Checked(source, validate(t, ct.fqn(), tree.subTrees(), tree.subTypeTrees(), fn, env));
     }
+
+    /** The type of the objects in {@code fetched}: those of a checked graph fetch stand inside what it is declared to
+     *  answer, {@code Checked<T>}. */
+    private static Type objectsOf(Typer t, Type fetched) {
+        var checked = t.formCandidates(CoreFn.GRAPH_FETCH_CHECKED, 2).getFirst();
+        if (!(fetched instanceof Type.GenericType) || !t.kernel().accepts(checked.returnType(), fetched)) {
+            return fetched;
+        }
+        Bindings b = new Bindings();
+        t.kernel().unify(checked.returnType(), fetched, b);
+        return t.kernel().resolve(checked.parameters().get(0).type(), b);
+    }
+
+    /** A tree written as a VALUE ({@link com.legend.compiler.spec.typed.TypedGraphTreeValue}): legend-engine's
+     *  {@code RootGraphFetchTree<T>[1]}, its root a class of the model (legend-engine's refusal, in its words,
+     *  otherwise) and its nodes validated as a tree argument's are. */
+    static TypedSpec treeValue(Typer t, GraphFetchLiteral tree, Env env) {
+        rootSubTypes(tree);
+        String root = t.model().findClass(tree.className()).map(c -> c.qualifiedName()).orElseThrow(() ->
+                new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.TYPE,
+                        com.legend.error.CompileKind.MISSING, List.of("class", tree.className())));
+        List<TypedGraphTree> nodes = validate(t, root, tree.subTrees(), tree.subTypeTrees(), "graph-fetch tree", env);
+        return new com.legend.compiler.spec.typed.TypedGraphTreeValue(root, nodes,
+                new com.legend.compiler.element.type.ExprType(new Type.GenericType(ROOT_TREE,
+                        List.of(new Type.ClassType(root)), List.of()),
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+    }
+
+    /** legend-engine's two rules of a ROOT tree's subtype trees, in its words and its order, before anything else of
+     *  the tree is read (HelperValueSpecificationBuilder.buildRootGraphFetchTree): one subtype tree a class, and no
+     *  property in one that the root level names, each named by its alias, else its property's name. */
+    private static void rootSubTypes(GraphFetchLiteral tree) {
+        java.util.Set<String> atRoot = new java.util.HashSet<>();
+        for (Node n : tree.subTrees()) {
+            atRoot.add(identifier(n));
+        }
+        java.util.Set<String> subTypes = new java.util.HashSet<>();
+        for (SubTypeNode st : tree.subTypeTrees()) {
+            if (!subTypes.add(st.subTypeClass())) {
+                throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.TYPE,
+                        com.legend.error.CompileKind.GRAPH_TREE_SUBTYPE_REPEATED, List.of(st.subTypeClass()));
+            }
+            for (Node n : st.subTrees()) {
+                if (atRoot.contains(identifier(n))) {
+                    throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.TYPE,
+                            com.legend.error.CompileKind.GRAPH_TREE_SUBTYPE_PROPERTY_AT_ROOT, List.of(identifier(n)));
+                }
+            }
+        }
+    }
+
+    /** A node's name in its tree: its alias, else its property's (legend-engine's getPropertyIdentifier). */
+    private static String identifier(Node n) {
+        return n.alias() != null ? n.alias() : n.property();
+    }
+
+    /** legend-pure's root graph-fetch tree class (m2-dsl-graph's graph.pure), the type of a tree as a value. */
+    private static final String ROOT_TREE = "meta::pure::graphFetch::RootGraphFetchTree";
 
     /** Validate one tree level against its owner class: its property nodes, then its subtype views. */
     private static List<TypedGraphTree> validate(Typer t, String classFqn, List<Node> nodes,

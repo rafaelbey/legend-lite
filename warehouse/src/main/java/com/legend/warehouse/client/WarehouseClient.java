@@ -131,7 +131,7 @@ public final class WarehouseClient {
 
     /** A session on the catalog: statements in it share one connection, in order. */
     public SqlApi.Session openSession(String catalog) throws IOException, InterruptedException {
-        return binding.session(send(binding.openSession(catalog, token())));
+        return binding.session(send(binding.openSession(catalog, null, token())));
     }
 
     public void closeSession(String sessionId) throws IOException, InterruptedException {

@@ -1,0 +1,50 @@
+@@seed G
+S|1|a|["p","q"]
+S|2|b|[]
+S|3|c|["r"]
+N|1|1|x|5
+N|2|1|y|6
+N|3|2|z|7
+@@model G
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; names: String[*]; tagged: String[*]; upper: String[*]; ns: Integer[*]; plus: Integer[*]; nav: t::N[*]; }
+Class t::N { txt: String[1]; n: Integer[1]; }
+Class t::T { k: Integer[1]; names: String[*]; tagged: String[*]; loud: String[*]; joined: String[1]; plusTwo: Integer[*]; miss: String[*]; missOne: String[0..1]; one: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, TAGS VARCHAR(200))
+  Table N (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, NUM INTEGER NOT NULL)
+  Join SN (S.K = N.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, names: [t::DB]@SN | N.TXT, tagged: concat('t', [t::DB]@SN | N.TXT), upper: toUpper([t::DB]@SN | N.TXT), ns: [t::DB]@SN | N.NUM, plus: plus([t::DB]@SN | N.NUM, 1), nav: [t::DB]@SN }
+  *t::N: Relational { ~mainTable [t::DB]N txt: [t::DB]N.TXT, n: [t::DB]N.NUM }
+  *t::T: Pure { ~src t::S k: $src.k, names: $src.names, tagged: $src.tagged, loud: $src.names->map(n|$n->toUpper()), joined: $src.names->joinStrings(','), plusTwo: $src.plus->map(n|$n + 2) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q G t_project t::RT
+t::T.all()->project(~[k: s|$s.k, g: s|$s.tagged, l: s|$s.loud])->sort([~k->ascending(), ~g->ascending()])
+@@a in order
+[1, tx, X]
+[1, ty, Y]
+[2, tz, Z]
+[3, t, null]
+@@q G t_project_names t::RT
+t::T.all()->project(~[k: s|$s.k, g: s|$s.names])->sort([~k->ascending(), ~g->ascending()])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+[3, null]
+@@q G t_miss_project t::RT
+t::T.all()->project(~[k: s|$s.k, g: s|$s.miss])->sort([~k->ascending()])
+@@a in order
+[1, null]
+[2, null]
+[3, null]

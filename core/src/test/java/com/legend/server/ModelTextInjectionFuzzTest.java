@@ -204,41 +204,12 @@ class ModelTextInjectionFuzzTest {
         return out;
     }
 
-    /** A sample's CSV, as RFC 4180 reads it: its rows, each its cells. */
+    /** A sample's CSV, as the product's reader of relational test data reads it: its rows, each its cells. */
     static List<List<String>> csv(String text) {
+        com.legend.setup.CsvSeed.Block block = com.legend.setup.CsvSeed.blocks("default\nT\n" + text).get(0);
         List<List<String>> rows = new ArrayList<>();
-        List<String> row = new ArrayList<>();
-        StringBuilder cell = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (quoted) {
-                if (c == '"' && i + 1 < text.length() && text.charAt(i + 1) == '"') {
-                    cell.append('"');
-                    i++;
-                } else if (c == '"') {
-                    quoted = false;
-                } else {
-                    cell.append(c);
-                }
-            } else if (c == '"') {
-                quoted = true;
-            } else if (c == ',') {
-                row.add(cell.toString());
-                cell.setLength(0);
-            } else if (c == '\n') {
-                row.add(cell.toString());
-                cell.setLength(0);
-                rows.add(row);
-                row = new ArrayList<>();
-            } else {
-                cell.append(c);
-            }
-        }
-        if (cell.length() > 0 || !row.isEmpty()) {
-            row.add(cell.toString());
-            rows.add(row);
-        }
+        rows.add(block.header());
+        rows.addAll(block.rows());
         return rows;
     }
 

@@ -212,6 +212,9 @@ final class DatabaseOwners {
             // 2026-11-11 (the user: JSON on every database): a data: source on each embedded server, by the delivery
             // each dialect declares, by design
             "core/src/test/java/com/legend/exec/DataSourceServersTest.java",
+            // 2026-12-23 (docs/designs/2026-12-20-commons-pool.md, departure (m)): every driver on a server that never
+            // answers, one row a database: how its server is reached, and which drivers still wait
+            "core/src/test/java/com/legend/exec/DriverTimeoutsTest.java",
             // 2026-11-11 (the lanes' probes, relayed): Snowflake's, BigQuery's and Databricks' forms of a data: payload and
             // the empty payload on every database that writes it as rows, each named, by design
             "core/src/test/java/com/legend/planner/DataSourcesDeliveryTest.java",
@@ -254,6 +257,7 @@ final class DatabaseOwners {
         // A2 of the compatibility program, CP-4)
         if (rel.startsWith(MAIN + "sql/dialect/") || rel.startsWith("core/src/main/duckdb/")
                 || rel.startsWith("core/src/main/mongodb/") || rel.startsWith("core/src/main/postgres/")
+                || rel.startsWith("core/src/main/bigquery/") || rel.startsWith("core/src/main/snowflake/")
                 // (legend-engine's H2 text translation and the harness's two dialects' file, owners here until step 9's
                 // S6, count 8, 2026-11-30: compatibility's test harness's, SystemDatabaseOwners)
                 || rel.matches(MAIN + "edge/EngineStyle\\w+\\.java")) {

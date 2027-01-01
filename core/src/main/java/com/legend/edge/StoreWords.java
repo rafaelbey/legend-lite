@@ -69,6 +69,17 @@ public final class StoreWords {
             java.util.Map.entry("mapping", "Query mapping is missing or empty"),
             java.util.Map.entry("runtime", "Query runtime is missing or empty"),
             java.util.Map.entry("dataSpacePath", "Query data Space execution context dataSpace path is missing or empty"),
+            java.util.Map.entry("dataProductPath",
+                    "Query data product execution context dataProduct path is missing or empty"),
+            java.util.Map.entry("accessPointGroupId",
+                    "Query data product model access execution context accessPointGroupId is missing or empty"),
+            java.util.Map.entry("accessGroupId",
+                    "Query data product lakehouse access point context accessGroupId is missing or empty"),
+            java.util.Map.entry("accessPointId",
+                    "Query data product lakehouse access point context accessPointId is missing or empty"),
+            java.util.Map.entry("ingestDefinitionPath",
+                    "Query ingest execution context ingestDefinitionPath is missing or empty"),
+            java.util.Map.entry("dataSet", "Query ingest execution context dataSet is missing or empty"),
             java.util.Map.entry("pageContent", "Query content is missing"));
 
     /** {@code key}'s entry in {@code table}; a key it lacks is refused by name, never defaulted. */

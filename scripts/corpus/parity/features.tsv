@@ -1,0 +1,219 @@
+# the stress corpus's features, a row a feature (scripts/corpus/parity.py; bazel run //scripts/corpus:update_parity)
+id	family	scope	name	engine	duckdb	blocked by
+a10-src-tgt-ids	mapping	in	A10 src/tgt ids	tested	right	
+a2-join-chain	mapping	in	A2  join chain	tested	right	
+a3-dynafunction	mapping	in	A3  dynafunction	tested	right	
+a4-dyna-over-join	mapping	in	A4  dyna over join	tested	right	
+a5-enum-transformer	mapping	in	A5  enum transformer	tested	right	
+a6-embedded	mapping	in	A6  embedded	tested	right	
+a7-otherwise	mapping	in	A7  Otherwise	tested	right	
+a8-inline	mapping	in	A8  Inline	tested	right	
+a9-binding-transformer	mapping	in	A9  Binding transformer	tested	right	
+b10-scope-block	mapping	in	B10 scope block	tested	right	
+b2-filter	mapping	in	B2  ~filter	tested	right	
+b3-filter-via-join	mapping	in	B3  ~filter via join	tested	right	
+b4-distinct	mapping	in	B4  ~distinct	tested	right	
+b5-groupby	mapping	in	B5  ~groupBy	tested	right	
+b6-primarykey	mapping	in	B6  ~primaryKey	tested	right	
+b9-extends-id	mapping	in	B9  extends [id]	tested	right	
+c2-store-substitution	mapping	in	C2  store substitution	tested	right	
+c5-local-property	mapping	in	C5  local property +	tested	right	
+c8-constraint-exists-forall	constraints	in	C8  constraint exists/forAll	tested	right	
+c8-constraint-if	constraints	in	C8  constraint if	tested	right	
+c8-constraint-navigation	constraints	in	C8  constraint navigation	tested	right	
+c8-constraint-over-an-enumeration	constraints	in	C8  constraint over an enumeration	tested	right	
+c8-constraint-over-dates	constraints	in	C8  constraint over dates	tested	right	
+c8-constraint-string-function	constraints	in	C8  constraint string function	tested	right	
+c8-constraint-warn-with-a-message	constraints	in	C8  constraint Warn with a message	tested	right	
+c8-graphfetchchecked	constraints	in	C8  graphFetchChecked	tested	right	
+c8-nested-defect-path	constraints	in	C8  nested defect path	tested	right	
+c8-unchecked-fetch-of-a-constrained-class	constraints	in	C8  unchecked fetch of a constrained class	tested	right	
+cm-asks-absent	class mapping	in	CM asks absent	tested	right	
+cm-asks-back	class mapping	in	CM asks back	tested	right	
+cm-asks-exists	class mapping	in	CM asks exists	tested	right	
+cm-asks-filter	class mapping	in	CM asks filter	tested	right	
+cm-asks-group	class mapping	in	CM asks group	tested	right	
+cm-asks-present	class mapping	in	CM asks present	tested	right	
+cm-asks-reached	class mapping	in	CM asks reached	tested	right	
+cm-dates-both	class mapping	in	CM dates both	tested	right	
+cm-dates-business	class mapping	in	CM dates business	tested	right	
+cm-dates-processing	class mapping	in	CM dates processing	tested	right	
+cm-extends-deep	class mapping	in	CM extends deep	tested	right	
+cm-extends-override	class mapping	in	CM extends override	tested	right	
+cm-extends-own	class mapping	in	CM extends own	tested	right	
+cm-extends-super	class mapping	in	CM extends super	tested	right	
+cm-form-graph	class mapping	in	CM form graph	tested	right	
+cm-form-relation	class mapping	in	CM form relation	tested	right	
+cm-place-included	class mapping	in	CM place included	tested	right	
+cm-place-nested	class mapping	in	CM place nested	tested	right	
+cm-place-split	class mapping	in	CM place split	tested	right	
+cm-property-association	class mapping	in	CM property association	tested	right	
+cm-property-case	class mapping	in	CM property case	tested	right	
+cm-property-chained	class mapping	in	CM property chained	tested	right	
+cm-property-embedded	class mapping	in	CM property embedded	tested	right	
+cm-property-enum	class mapping	in	CM property enum	tested	right	
+cm-property-expression	class mapping	in	CM property expression	tested	right	
+cm-property-inline	class mapping	in	CM property inline	tested	right	
+cm-property-joined	class mapping	in	CM property joined	tested	right	
+cm-property-tomany	class mapping	in	CM property tomany	tested	right	
+cm-property-toone	class mapping	in	CM property toone	tested	right	
+cm-rows-distinct	class mapping	in	CM rows distinct	tested	right	
+cm-rows-filter	class mapping	in	CM rows filter	tested	right	
+cm-rows-groupby	class mapping	in	CM rows groupby	tested	right	
+cm-rows-joinfilter	class mapping	in	CM rows joinfilter	tested	right	
+cm-rows-key	class mapping	in	CM rows key	tested	right	
+cm-sets-two	class mapping	in	CM sets two	tested	right	
+cm-sets-union	class mapping	in	CM sets union	tested	right	
+cm-source-m2m	class mapping	in	CM source m2m	tested	right	
+cm-source-relation	class mapping	in	CM source relation	tested	right	
+cm-source-view	class mapping	in	CM source view	tested	right	
+cm-then-cut	class mapping	in	CM then cut	tested	right	
+cm-then-doubled	class mapping	in	CM then doubled	tested	right	
+cm-then-drop	class mapping	in	CM then drop	tested	right	
+cm-then-extended	class mapping	in	CM then extended	tested	right	
+cm-then-kept	class mapping	in	CM then kept	tested	right	
+cm-then-matched	class mapping	in	CM then matched	tested	right	
+cm-then-ranked	class mapping	in	CM then ranked	tested	right	
+cm-then-slice	class mapping	in	CM then slice	tested	right	
+cm-then-totals	class mapping	in	CM then totals	tested	right	
+cm-then-unique	class mapping	in	CM then unique	tested	right	
+composite-pk	store	in	--  composite PK	tested	right	
+d10-tabularfunction	store	in	D10 TabularFunction	cannot be tested	-	
+d11-multigrainfilter	store	in	D11 MultiGrainFilter	tested	right	
+d3-multi-column-join	store	in	D3  multi-column join	tested	right	
+d4-join-w-dynafunction	store	in	D4  join w/ dynafunction	tested	right	
+d5-self-join-target	store	in	D5  self-join {target}	tested	right	
+d6-filter	store	in	D6  Filter	tested	right	
+d7-view	store	in	D7  View	tested	right	
+d8-schema	store	in	D8  Schema	tested	right	
+e2-pure-m2m-src	model-to-model	in	E2  Pure/M2M ~src	tested	right	
+e3-xstore	cross-store	in	E3  XStore	tested	right	
+e4-aggregationaware	mapping	in	E4  AggregationAware	tested	right	
+e5-relation-func	relation mapping	in	E5  Relation ~func	tested	right	
+e6-operation-union	mapping	in	E6  Operation union	tested	right	
+join-non-equality	store	in	--  join non-equality	tested	right	
+join-with-or	store	in	--  join with or	tested	right	
+m3-allversions	milestoning	in	M3  allVersions	tested	right	
+m3-allversionsinrange	milestoning	in	M3  allVersionsInRange	tested	right	
+m3-date-propagation	milestoning	in	M3  date propagation	tested	right	
+m3-dated-navigation	milestoning	in	M3  dated navigation	tested	right	
+m3-datetime-milestoning-date	milestoning	in	M3  DateTime milestoning date	tested	right	
+m3-milestoning-date-from-the-row	milestoning	in	M3  milestoning date from the row	tested	right	
+m3-milestoning-date-parameter	milestoning	in	M3  milestoning date parameter	tested	right	
+m3-navigation-allversions	milestoning	in	M3  navigation AllVersions	tested	right	
+m3-processing-temporal-root	milestoning	in	M3  processing-temporal root	tested	right	
+m5-m2m-chained-relational	model-to-model	in	M5  M2M chained relational	tested	right	
+m5-m2m-complex-property-passthrough	model-to-model	in	M5  M2M complex property passthrough	tested	right	
+m5-m2m-derived-source-property	model-to-model	in	M5  M2M derived source property	tested	right	
+m5-m2m-enumeration-transform	model-to-model	in	M5  M2M enumeration transform	tested	right	
+m5-m2m-filter	model-to-model	in	M5  M2M ~filter	tested	right	
+m5-m2m-local-property	model-to-model	in	M5  M2M local property	tested	refused	unnamed: execute: property 'localTag' of 'surface::GapTgt' is not supported: MNM local ma
+m5-m2m-nested-set	model-to-model	in	M5  M2M nested set	tested	right	
+m5-m2m-target-instantiation	model-to-model	in	M5  M2M target instantiation	tested	right	
+m5-m2m-transform	model-to-model	in	M5  M2M transform	tested	right	
+m5-m2m-transform-over-a-to-many	model-to-model	in	M5  M2M transform over a to-many	tested	right	
+m5-m2m-union	model-to-model	in	M5  M2M union	tested	right	
+milestoning	milestoning	in	--  milestoning	tested	right	
+nj-a-connection-s-json	nested JSON	in	NJ a connection's JSON	tested	right	
+nj-a-filter-in-a-line	nested JSON	in	NJ a filter in a line	tested	right	
+nj-a-filter-on-a-nested-value	nested JSON	in	NJ a ~filter on a nested value	tested	right	
+nj-a-list-of-nested-objects	nested JSON	in	NJ a list of nested objects	tested	right	
+nj-a-nested-object	nested JSON	in	NJ a nested object	tested	right	
+nj-a-nested-object-s-computed-property	nested JSON	in	NJ a nested object's computed property	tested	right	
+nj-a-nested-object-s-filter	nested JSON	in	NJ a nested object's ~filter	tested	right	
+nj-a-nested-value	nested JSON	in	NJ a nested value	tested	right	
+nj-a-query-s-filter-on-a-nested-value	nested JSON	in	NJ a query's filter on a nested value	tested	right	
+nj-a-size	nested JSON	in	NJ a size	tested	right	
+nj-a-test-s-json	nested JSON	in	NJ a test's JSON	tested	right	
+nj-over-a-chain	nested JSON	in	NJ over a chain	tested	right	
+nj-the-first-of-a-list	nested JSON	in	NJ the first of a list	tested	right	
+nj-two-levels	nested JSON	in	NJ two levels	tested	right	
+nj-two-mappings-that-compute	nested JSON	in	NJ two mappings that compute	tested	right	
+nj-under-a-chain	nested JSON	in	NJ under a chain	tested	right	
+nj-values-of-nested-lists	nested JSON	in	NJ values of nested lists	tested	right	
+o9-filter-through-an-inner-join	store	in	O9  ~filter through an INNER join	tested	right	
+o9-filter-through-an-outer-join	store	in	O9  ~filter through an OUTER join	tested	right	
+o9-filter-through-an-untyped-join	store	in	O9  ~filter through an untyped join	tested	right	
+o9-typed-hop-in-a-property-chain	store	in	O9  typed hop in a property chain	tested	right	
+q-count-over-to-many	query	in	Q   count over to-many	tested	right	
+q-derived-property	query	in	Q   derived property	tested	right	
+q-emptiness-over-to-many	query	in	Q   emptiness over to-many	tested	right	
+q-graph-fetch	query	in	Q   graph fetch	tested	right	
+q-groupby	query	in	Q   groupBy	tested	right	
+q-milestoned-as-of	query	in	Q   milestoned as-of	tested	right	
+q-navigation-depth-3	query	in	Q   navigation depth 3+	tested	right	
+q-projection	query	in	Q   projection	tested	right	
+q-qualified-property	query	in	Q   qualified property	tested	right	
+q-query-filter	query	in	Q   query filter	tested	right	
+q1-datetime-literal	query	in	Q1  DateTime literal	tested	right	
+q1-decimal-literal	query	in	Q1  Decimal literal	tested	right	
+q1-enumeration-literal	query	in	Q1  enumeration literal	tested	right	
+q1-filter-in	query	in	Q1  filter in	tested	right	
+q1-filter-not	query	in	Q1  filter not	tested	right	
+q1-filter-or	query	in	Q1  filter or	tested	right	
+q1-parameter	parameters	in	Q1  parameter [*]	tested	right	
+q1-parameter-0-1	parameters	in	Q1  parameter [0..1]	tested	right	
+q1-parameter-1	parameters	in	Q1  parameter [1]	tested	right	
+q4-aggregate-in-a-groupby	query	in	Q4  aggregate in a groupBy	tested	right	
+q4-aggregate-over-pairs	query	in	Q4  aggregate over pairs	tested	right	
+q4-aggregate-then-a-function	query	in	Q4  aggregate then a function	tested	right	
+q4-aggregate-with-arguments	query	in	Q4  aggregate with arguments	tested	right	
+q4-exists-over-a-to-many	query	in	Q4  exists over a to-many	tested	right	
+q4-function-as-an-argument	query	in	Q4  function as an argument	tested	right	
+q4-function-chain	query	in	Q4  function chain	tested	right	
+q4-function-in-a-filter	query	in	Q4  function in a filter	tested	right	
+q4-function-in-a-projection	query	in	Q4  function in a projection	tested	right	
+q4-function-over-a-list	query	in	Q4  function over a list	tested	right	
+q4-function-through-map	query	in	Q4  function through map	tested	right	
+q4-if	query	in	Q4  if	tested	right	
+q4-let	query	in	Q4  let	tested	right	
+q4-relation-concatenate	query	in	Q4  relation concatenate	tested	right	
+q4-relation-extend	query	in	Q4  relation extend	tested	right	
+q4-relation-join	query	in	Q4  relation join	tested	right	
+q4-relation-ordinal	query	in	Q4  relation ordinal	tested	right	
+q4-relation-rename-select-distinct	query	in	Q4  relation rename/select/distinct	tested	right	
+q4-relation-window	query	in	Q4  relation window	tested	right	
+q4-relation-window-offset	query	in	Q4  relation window offset	tested	right	
+q4-tds-extend	query	in	Q4  TDS extend	tested	right	
+q4-tds-join	query	in	Q4  TDS join	tested	right	
+q4-tds-olapgroupby	query	in	Q4  TDS olapGroupBy	tested	right	
+q4-tds-ordinal	query	in	Q4  TDS ordinal	tested	right	
+q4-tds-restrict-rename-distinct	query	in	Q4  TDS restrict/rename/distinct	tested	right	
+r6-relation-binding-transformer	relation mapping	in	R6  relation binding transformer	tested	right	
+r6-relation-embedded	relation mapping	in	R6  relation embedded	tested	right	
+r6-relation-expression-right-hand-side	relation mapping	in	R6  relation expression right-hand side	tested	right	
+r6-relation-filter	relation mapping	in	R6  relation filter	tested	right	
+r6-relation-group-by	relation mapping	in	R6  relation group-by	tested	right	
+r6-relation-inline-embedded	relation mapping	in	R6  relation inline embedded	tested	right	
+r6-relation-local-property	relation mapping	in	R6  relation local property	tested	right	
+r6-relation-model-join	relation mapping	in	R6  relation model join	tested	right	
+r6-relation-primary-key	relation mapping	in	R6  relation primary key	tested	right	
+r6-relation-src	relation mapping	in	R6  relation ~src	tested	right	
+r6-relation-union	relation mapping	in	R6  relation union	tested	right	
+r6-relation-window-function	relation mapping	in	R6  relation window function	tested	right	
+r6-relation-xstore-association	relation mapping	in	R6  relation XStore association	tested	right	
+s9-binding-over-a-semi-structured-column	semi-structured	in	S9  Binding over a semi-structured column	tested	right	
+s9-semi-structured-array-function	semi-structured	in	S9  semi-structured array function	tested	right	
+s9-semi-structured-array-index	semi-structured	in	S9  semi-structured array index	tested	right	
+s9-semi-structured-explode	semi-structured	in	S9  semi-structured explode	tested	refused	a function lite does not have; test data: a quoted CSV cell
+s9-semi-structured-filter	semi-structured	in	S9  semi-structured filter	tested	right	
+s9-semi-structured-flatten	semi-structured	in	S9  semi-structured flatten	tested	right	
+s9-semi-structured-navigation	semi-structured	in	S9  semi-structured navigation	tested	right	
+s9-semi-structured-quoted-key	semi-structured	in	S9  semi-structured quoted key	tested	right	
+s9-semi-structured-store-filter	semi-structured	in	S9  semi-structured store filter	tested	right	
+s9-semi-structured-wildcard-path	semi-structured	in	S9  semi-structured wildcard path	tested	right	
+t8-equalto-assertion	tests	in	T8  EqualTo assertion	tested	right	
+t8-mapping-test-suite	tests	in	T8  mapping test suite	tested	right	
+t8-several-assertions-in-a-test	tests	in	T8  several assertions in a test	tested	right	
+t8-several-tests-in-a-suite	tests	in	T8  several tests in a suite	tested	right	
+u1-densemapping-respelling	mapping	in	U1  DenseMapping respelling	tested	right	
+u2-router-union	mapping	in	U2  router union	tested	right	
+u3-inheritance-dispatch	mapping	in	U3  inheritance dispatch	tested	right	
+u4-merge-operation	mapping	in	U4  merge operation	tested	right	
+u5-corpus-profile	mapping	in	U5  corpus profile	tested	right	
+u6-join-chain-ending-in-an-expression	mapping	in	U6  join chain ending in an expression	tested	right	
+u7-join-not-equal	mapping	in	U7  join not-equal	tested	right	
+u8-join-numeric-constant	mapping	in	U8  join numeric constant	tested	right	
+u9-polymorphic-query-subtype-over-inheritance	mapping	in	U9  polymorphic query (subType over inheritance)	tested	right	
+v8-a-query-s-own-runtime	service	in	V8  a query's own runtime	tested	right	
+v8-execution-environment-by-key	service	in	V8  execution environment by key	tested	right	

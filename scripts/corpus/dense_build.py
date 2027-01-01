@@ -1,6 +1,6 @@
 """
-Writes the three stress files that build.py does not: 59-dense-mapping.pure (dense_mapping),
-60-dense-store.pure (dense_store) and 64-combinations.pure (combos).
+Writes the four stress files that build.py does not: 59-dense-mapping.pure (dense_mapping),
+60-dense-store.pure (dense_store), 64-combinations.pure (combos) and 8120-m2m-cross.pure (m2m_cross).
 
   scripts/corpus/dense_build.py --out DIR
 
@@ -23,12 +23,14 @@ def generate() -> dict[str, str]:
     import dense_mapping
     import dense_store
     import flat
+    import m2m_cross
 
     c = model.load()
     seeded = {t for t, rows in flat.all_tables(c).items() if rows}
     return {"59-dense-mapping.pure": dense_mapping.build(c, seeded),
             "60-dense-store.pure": dense_store.build(c),
-            "64-combinations.pure": combos.build_source()}
+            "64-combinations.pure": combos.build_source(),
+            "8120-m2m-cross.pure": m2m_cross.build_source()}
 
 
 def main() -> None:

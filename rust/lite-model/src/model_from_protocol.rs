@@ -232,15 +232,30 @@ fn converted(e: &p::Element) -> Result<PackageableElement, Thrown> {
         p::Element::PMongoDatabase(m) => {
             E::DatabaseDefinition(Arc::new(crate::mongo_declarations::to_database_definition(m)?))
         }
-        p::Element::PDataQualityValidation(v) => {
+        // main e1ec68ff6f's records (stage R, step R2): built only by what the Rust parser REFUSES under the swap
+        // (rulings 71, 72), and this crate holds no model record for them yet (the compiler+plan stage's replay):
+        // loud, never a guessed or a dropped element
+        p::Element::PIngest(_) | p::Element::PDeployment(_) => {
+            return Err(Thrown::Java(lite_front::swap_refusal::never_built(
+                "PIngest or PDeployment",
+                lite_front::swap_refusal::Area::LakehouseSection,
+            )));
+        }
+        p::Element::PDataProduct(_) => {
+            return Err(Thrown::Java(lite_front::swap_refusal::never_built(
+                "PDataProduct",
+                lite_front::swap_refusal::Area::DataProductSection,
+            )));
+        }
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityValidation(v)) => {
             carried("DataQualityValidation", "DataQualityValidation", qn(&v.pkg, &v.name))
         }
-        p::Element::PDataQualityRelationValidation(v) => carried(
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationValidation(v)) => carried(
             "DataQualityValidation",
             "DataQualityRelationValidation",
             qn(&v.pkg, &v.name),
         ),
-        p::Element::PDataQualityRelationComparison(v) => carried(
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationComparison(v)) => carried(
             "DataQualityValidation",
             "DataQualityRelationComparison",
             qn(&v.pkg, &v.name),
@@ -357,9 +372,12 @@ pub fn path_of(e: &p::Element) -> JStr {
         p::Element::PDeephavenDatabase(x) => qn(&x.pkg, &x.name).0,
         p::Element::PElasticsearch7Cluster(x) => qn(&x.pkg, &x.name).0,
         p::Element::PMongoDatabase(x) => qn(&x.pkg, &x.name).0,
-        p::Element::PDataQualityValidation(x) => qn(&x.pkg, &x.name).0,
-        p::Element::PDataQualityRelationValidation(x) => qn(&x.pkg, &x.name).0,
-        p::Element::PDataQualityRelationComparison(x) => qn(&x.pkg, &x.name).0,
+        p::Element::PIngest(x) => qn(&x.pkg, &x.name).0,
+        p::Element::PDeployment(x) => qn(&x.pkg, &x.name).0,
+        p::Element::PDataProduct(x) => qn(&x.pkg, &x.name).0,
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityValidation(x)) => qn(&x.pkg, &x.name).0,
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationValidation(x)) => qn(&x.pkg, &x.name).0,
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationComparison(x)) => qn(&x.pkg, &x.name).0,
         p::Element::PSchemaSet(x) => qn(&x.pkg, &x.name).0,
         p::Element::PBinding(x) => qn(&x.pkg, &x.name).0,
         p::Element::PServiceStoreDefinition(x) => qn(&x.pkg, &x.name).0,
@@ -399,9 +417,12 @@ pub fn span_of(e: &p::Element) -> Option<&p::SourceInfo> {
         p::Element::PDeephavenDatabase(x) => x.source_information.as_deref(),
         p::Element::PElasticsearch7Cluster(x) => x.source_information.as_deref(),
         p::Element::PMongoDatabase(x) => x.source_information.as_deref(),
-        p::Element::PDataQualityValidation(x) => x.source_information.as_deref(),
-        p::Element::PDataQualityRelationValidation(x) => x.source_information.as_deref(),
-        p::Element::PDataQualityRelationComparison(x) => x.source_information.as_deref(),
+        p::Element::PIngest(x) => x.source_information.as_deref(),
+        p::Element::PDeployment(x) => x.source_information.as_deref(),
+        p::Element::PDataProduct(x) => x.source_information.as_deref(),
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityValidation(x)) => x.source_information.as_deref(),
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationValidation(x)) => x.source_information.as_deref(),
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationComparison(x)) => x.source_information.as_deref(),
         p::Element::PSchemaSet(x) => x.source_information.as_deref(),
         p::Element::PBinding(x) => x.source_information.as_deref(),
         p::Element::PServiceStoreDefinition(x) => x.source_information.as_deref(),

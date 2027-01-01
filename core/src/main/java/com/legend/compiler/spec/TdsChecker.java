@@ -169,7 +169,7 @@ final class TdsChecker {
         return switch (typeName) {
             case "Integer" -> Type.Primitive.INTEGER;
             case "Float", "Number" -> Type.Primitive.FLOAT;
-            case "Decimal" -> new Type.PrecisionDecimal(Type.PrecisionDecimal.MAX_PRECISION, 0);
+            case "Decimal" -> Type.Primitive.DECIMAL;
             case "Boolean" -> Type.Primitive.BOOLEAN;
             case "String" -> Type.Primitive.STRING;
             case "StrictDate" -> Type.Primitive.STRICT_DATE;
@@ -272,7 +272,7 @@ final class TdsChecker {
      * gate's pinned case ('[tag]' bracket-shaped STRING data) still
      * refuses, and the reader's leading-zero/trailing-dot number
      * leniencies match what this validator already accepted. */
-    private static boolean isValidJson(String s) {
+    static boolean isValidJson(String s) {
         try {
             com.legend.sql.Json.parse(s);
             return true;

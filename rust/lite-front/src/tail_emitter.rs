@@ -2234,7 +2234,7 @@ pub fn data_quality_validation(b: &mut Buf, v: &PDataQualityValidation) -> Em {
     dq_tree(b, &v.validation_tree, true)?;
     if let Some(f) = &v.filter {
         b.a(",\"filter\":");
-        value_spec(b, f)?;
+        lambda_spec(b, f)?;
     }
     b.a(",\"name\":");
     str(b, &v.name);
@@ -2256,17 +2256,11 @@ fn dq_context(b: &mut Buf, v: &PDataQualityValidation) -> Em {
         b.a("{\"_type\":\"mappingAndRuntimeDataQualityExecutionContext\",\"_type\":\"mappingAndRuntimeDataQualityExecutionContext\",\"mapping\":");
         pointer(b, &v.context_path, v.context_path_span.as_deref(), "MAPPING");
         b.a(",\"runtime\":");
-        let Some(second) = &v.context_second else {
-            return Err(missing_second_context_argument(v));
-        };
-        pointer(b, second, v.context_second_span.as_deref(), "RUNTIME");
+        pointer(b, &v.context_second, v.context_second_span.as_deref(), "RUNTIME");
         b.ch(b'}');
     } else if v.context_kind == "fromDataSpace" {
         b.a("{\"_type\":\"dataSpaceDataQualityExecutionContext\",\"_type\":\"dataSpaceDataQualityExecutionContext\",\"context\":");
-        let Some(second) = &v.context_second else {
-            return Err(missing_second_context_argument(v));
-        };
-        str(b, second);
+        str(b, &v.context_second);
         b.a(",\"dataSpace\":");
         pointer(b, &v.context_path, v.context_path_span.as_deref(), "DATASPACE");
         b.ch(b'}');
@@ -2283,14 +2277,10 @@ fn dq_context(b: &mut Buf, v: &PDataQualityValidation) -> Em {
     Ok(())
 }
 
-/// A context with one argument where the engine's grammar wants two: it refuses the `)`, just after the first (PARITY
-/// row 76).
-fn missing_second_context_argument(v: &PDataQualityValidation) -> JavaError {
-    let (line, column) = v
-        .context_path_span
-        .as_deref()
-        .map_or((0, 0), |at| (at.end_line, at.end_column + 1));
-    JavaError::parse(JStr::from("Unexpected token ')'"), line, column).as_refusal()
+/// `ProtocolEmitter.valueSpec` of a component main's records declare a `LambdaFunction` since e1ec68ff6f (the
+/// DataQuality records' `filter`, `query`, `assertion`, `source`, `target`): the lambda as a value specification.
+fn lambda_spec(b: &mut Buf, l: &std::sync::Arc<crate::records::LambdaFunction>) -> Em {
+    value_spec(b, &ValueSpecification::LambdaFunction(l.clone()))
 }
 
 /// `TailEmitter.pointer(b, path, span, type)`: a typed element pointer.
@@ -2359,7 +2349,7 @@ pub fn data_quality_relation_validation(b: &mut Buf, v: &PDataQualityRelationVal
     b.a(",\"package\":");
     str(b, &v.pkg);
     b.a(",\"query\":");
-    value_spec(b, &v.query)?;
+    lambda_spec(b, &v.query)?;
     b.a(",\"sourceInformation\":");
     src_info(b, v.source_information.as_deref());
     b.a(",\"stereotypes\":");
@@ -2376,7 +2366,7 @@ pub fn data_quality_relation_validation(b: &mut Buf, v: &PDataQualityRelationVal
             b.ch(b',');
         }
         b.a("{\"assertion\":");
-        value_spec(b, &ch.assertion)?;
+        lambda_spec(b, &ch.assertion)?;
         if let Some(d) = &ch.description {
             b.a(",\"description\":");
             str(b, d);
@@ -2409,7 +2399,7 @@ pub fn data_quality_relation_comparison(b: &mut Buf, v: &PDataQualityRelationCom
     b.a(",\"package\":");
     str(b, &v.pkg);
     b.a(",\"source\":");
-    value_spec(b, &v.source)?;
+    lambda_spec(b, &v.source)?;
     b.a(",\"sourceInformation\":");
     src_info(b, v.source_information.as_deref());
     b.a(",\"strategy\":{\"_type\":\"");
@@ -2431,7 +2421,7 @@ pub fn data_quality_relation_comparison(b: &mut Buf, v: &PDataQualityRelationCom
         str(b, c);
     }
     b.a("},\"target\":");
-    value_spec(b, &v.target)?;
+    lambda_spec(b, &v.target)?;
     if let Some(suites) = &v.test_suites {
         b.a(",\"testSuites\":");
         dq_test_suites(b, suites, "dataQualityRelationComparison")?;
@@ -2500,8 +2490,9 @@ fn dq_test_suites(b: &mut Buf, suites: &[Box<PDqTestSuite>], owner: &str) -> Em 
     Ok(())
 }
 
-/// One named test assertion: the three expected-value spellings, keyed by the assertion's own id.
-fn test_assertion(b: &mut Buf, a: &PTestAssertion) -> Em {
+/// One named test assertion: the three expected-value spellings, keyed by the assertion's own id
+/// (`MappingEmitter.assertion` at main e1ec68ff6f: a mapping's, a service's or a function's alike).
+pub(crate) fn test_assertion(b: &mut Buf, a: &PTestAssertion) -> Em {
     crate::stack::check();
     test_assertion_expected(b, &a.expected)?;
     b.a(",\"id\":");

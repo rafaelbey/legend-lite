@@ -1,0 +1,26 @@
+// paths: an Asian call, one row a path and a column a date
+{|let ig = 1.0 / 1.0570505752212285;
+let dt = 1.0 / 12.0;
+#>{e::DB.one}#->lateral(t|range(0, 500)->flatten(~block))->select(~[block])->distinct()->project(~[start:x|$x.block->toOne() * 2000])
+  ->lateral(t|range($t.start, $t.start + 2000)->flatten(~n))->project(~[n:x|$x.n->toOne()])
+  // each date's number in the sequence, a column a date
+  ->extend(~[y1:x|0.5 + (($x.n + 1)->toFloat() * (exp(1.0 * log($ig)) - floor(exp(1.0 * log($ig)))->toFloat())), y2:x|0.5 + (($x.n + 1)->toFloat() * (exp(2.0 * log($ig)) - floor(exp(2.0 * log($ig)))->toFloat())), y3:x|0.5 + (($x.n + 1)->toFloat() * (exp(3.0 * log($ig)) - floor(exp(3.0 * log($ig)))->toFloat())), y4:x|0.5 + (($x.n + 1)->toFloat() * (exp(4.0 * log($ig)) - floor(exp(4.0 * log($ig)))->toFloat())), y5:x|0.5 + (($x.n + 1)->toFloat() * (exp(5.0 * log($ig)) - floor(exp(5.0 * log($ig)))->toFloat())), y6:x|0.5 + (($x.n + 1)->toFloat() * (exp(6.0 * log($ig)) - floor(exp(6.0 * log($ig)))->toFloat())), y7:x|0.5 + (($x.n + 1)->toFloat() * (exp(7.0 * log($ig)) - floor(exp(7.0 * log($ig)))->toFloat())), y8:x|0.5 + (($x.n + 1)->toFloat() * (exp(8.0 * log($ig)) - floor(exp(8.0 * log($ig)))->toFloat())), y9:x|0.5 + (($x.n + 1)->toFloat() * (exp(9.0 * log($ig)) - floor(exp(9.0 * log($ig)))->toFloat())), y10:x|0.5 + (($x.n + 1)->toFloat() * (exp(10.0 * log($ig)) - floor(exp(10.0 * log($ig)))->toFloat())), y11:x|0.5 + (($x.n + 1)->toFloat() * (exp(11.0 * log($ig)) - floor(exp(11.0 * log($ig)))->toFloat())), y12:x|0.5 + (($x.n + 1)->toFloat() * (exp(12.0 * log($ig)) - floor(exp(12.0 * log($ig)))->toFloat()))])
+  // made normal
+  ->extend(~[z1:x|e::ppnd16($x.y1 - floor($x.y1)->toFloat()), z2:x|e::ppnd16($x.y2 - floor($x.y2)->toFloat()), z3:x|e::ppnd16($x.y3 - floor($x.y3)->toFloat()), z4:x|e::ppnd16($x.y4 - floor($x.y4)->toFloat()), z5:x|e::ppnd16($x.y5 - floor($x.y5)->toFloat()), z6:x|e::ppnd16($x.y6 - floor($x.y6)->toFloat()), z7:x|e::ppnd16($x.y7 - floor($x.y7)->toFloat()), z8:x|e::ppnd16($x.y8 - floor($x.y8)->toFloat()), z9:x|e::ppnd16($x.y9 - floor($x.y9)->toFloat()), z10:x|e::ppnd16($x.y10 - floor($x.y10)->toFloat()), z11:x|e::ppnd16($x.y11 - floor($x.y11)->toFloat()), z12:x|e::ppnd16($x.y12 - floor($x.y12)->toFloat())])
+  // the running sums: additions, with no window and no group
+  ->extend(~s1:x|(((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z1))))
+  ->extend(~s2:x|$x.s1 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z2))))
+  ->extend(~s3:x|$x.s2 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z3))))
+  ->extend(~s4:x|$x.s3 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z4))))
+  ->extend(~s5:x|$x.s4 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z5))))
+  ->extend(~s6:x|$x.s5 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z6))))
+  ->extend(~s7:x|$x.s6 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z7))))
+  ->extend(~s8:x|$x.s7 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z8))))
+  ->extend(~s9:x|$x.s8 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z9))))
+  ->extend(~s10:x|$x.s9 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z10))))
+  ->extend(~s11:x|$x.s10 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z11))))
+  ->extend(~s12:x|$x.s11 + (((((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt) + ((0.3 * sqrt($dt)) * $x.z12))))
+  // each path's two averages, then their averages
+  ->project(~[a:x|(((((((((((exp(log(100.0) + $x.s1) + exp(log(100.0) + $x.s2)) + exp(log(100.0) + $x.s3)) + exp(log(100.0) + $x.s4)) + exp(log(100.0) + $x.s5)) + exp(log(100.0) + $x.s6)) + exp(log(100.0) + $x.s7)) + exp(log(100.0) + $x.s8)) + exp(log(100.0) + $x.s9)) + exp(log(100.0) + $x.s10)) + exp(log(100.0) + $x.s11)) + exp(log(100.0) + $x.s12)) / 12.0, g:x|((((((((((($x.s1 + $x.s2) + $x.s3) + $x.s4) + $x.s5) + $x.s6) + $x.s7) + $x.s8) + $x.s9) + $x.s10) + $x.s11) + $x.s12) / 12.0])
+  ->aggregate(~[ari:x|max($x.a - 100.0, 0.0):y|$y->average(), geo:x|max(exp(log(100.0) + $x.g) - 100.0, 0.0):y|$y->average()])
+  ->project(~[ari:x|exp(0.0 - 0.05) * $x.ari->toOne(), geo:x|exp(0.0 - 0.05) * $x.geo->toOne()]);}

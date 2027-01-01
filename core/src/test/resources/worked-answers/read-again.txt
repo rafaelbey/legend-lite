@@ -1,0 +1,124 @@
+A list read again inside a function of each of its items is every item's whole list. The planner would put both
+reads on the list's own rows, each item seeing one value, so it is refused by name: in a query over records (AgainJ)
+and over tables (AgainT), a value of the list (again), a function of each (againMap) and of an item and each
+(againVal), and in a mapping's line that makes an object for each (MadeList, as columns). A question about the list
+answers (againBoth).
+@@model AgainJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { owner: String[1]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src } *ask::E: Pure { ~src ask::S owner: $src.first, item*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"}},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q AgainJ again ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)], ['k','a'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q AgainJ againMap ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->map(z|$z.item))], ['k','a'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q AgainJ againBoth ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.orders.item->joinStrings(','))], ['k','a'])
+@@a
+[1, ink:pen,ink]
+[1, pen:pen,ink]
+[2, null]
+[3, cup:cup]
+[4, box:box]
+@@q AgainJ againVal ask::RT
+ask::S.all()->map(s|$s.orders->map(o|$s.orders->map(z|$o.item + $z.item)))
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@seed AgainT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+ORD|41|4|box|5|big|null
+@@model AgainT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { owner: String[1]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src } *ask::E: Pure { ~src ask::S owner: $src.first, item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MK = MK.NAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q AgainT again ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)], ['k','a'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q AgainT againMap ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->map(z|$z.item))], ['k','a'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q AgainT againBoth ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.orders.item->joinStrings(','))], ['k','a'])
+@@a
+[1, ink:pen,ink]
+[1, pen:pen,ink]
+[2, null]
+[3, cup:cup]
+[4, box:box]
+@@q AgainT againVal ask::RT
+ask::S.all()->map(s|$s.orders->map(o|$s.orders->map(z|$o.item + $z.item)))
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@model MadeListJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src.orders->map(o|^ask::E(all=$src.orders->map(z|$z.item),item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"}},{"id":12,"item":"ink","qty":1}],"nick":"A","boss":null},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q MadeListJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q MadeListJ only ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all],['0','1'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet

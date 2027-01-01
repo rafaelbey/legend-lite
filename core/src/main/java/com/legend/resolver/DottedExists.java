@@ -143,7 +143,9 @@ final class DottedExists {
             }
             String leafName = path.get(path.size() - 1);
             String leaf = SyntheticHeads.realHead(leafName);
-            ClassSource parent = sources.get(cs.mappingFqn(), chain.targetClassFqn(), cs.scope());
+            ClassSource at = sources.sourceAt(cs, path.subList(0, path.size() - 1));
+            ClassSource parent = at != null ? at
+                    : sources.get(cs.mappingFqn(), chain.targetClassFqn(), cs.context());
             TypedLambda cond;
             TypedSpec tPipe;
             ClassSource t;
@@ -161,10 +163,10 @@ final class DottedExists {
                 var nav = alias == null ? null : pNavSteps.get(alias);
                 if (nav == null || !(nav.target()
                         instanceof TypedGetAll tg)
-                        || !sources.binds(cs.mappingFqn(), tg.classFqn())) {
+                        || !sources.bindsTarget(parent, nav)) {
                     continue;
                 }
-                t = sources.navTarget(cs, tg.classFqn(), nav, java.util.Objects.requireNonNull(alias));
+                t = sources.navTarget(parent, tg.classFqn(), nav, leaf);
                 Pipelines.Materialized tm = Pipelines.materialize(
                         t.pipeline(), Set.of(), t.classFqn());
                 TypedSpec p0 = tm.pipeline();
@@ -177,15 +179,15 @@ final class DottedExists {
                     }
                     p0 = StackBuilder.demandForKeys(p0, tgtReads);
                 }
-                tPipe = temporal.temporalTargetPipe(parent, t, dotted,
-                        temporal.applyJoinTemporalFilters(p0, t, Map.of()));
+                tPipe = temporal.targetAt(parent, t, dotted,
+                        new Pipelines.Materialized(p0, tm.slotPrefixes(), tm.stripped()), List.of(), Map.of());
                 tPrefixes = tm.slotPrefixes();
                 final TypedSpec tp = tPipe;
                 final var tpx = tPrefixes;
                 final ClassSource tt = t;
                 StoreResolver.requireNoCorrelatedPred(synthetics, leafName, "exists-navigation");
-                tPipe = synthetics.applyToPipe(leafName, tp, (p, pred) ->
-                        CorrelatedSubselects.predFilteredPipe(p, tt, tpx, pred, cs.mappingFqn()));
+                tPipe = synthetics.applyToPipe(leafName, tp, tt, temporal.nestedFrame(tt.classFqn(), dotted), (p, pred) ->
+                        CorrelatedSubselects.predFilteredPipe(p, tt, tpx, pred));
             } else if (ctx.findAssociationOf(parent.classFqn(), leaf)
                     .isPresent()) {
                 // the nested predicate's path HEADS demand target slots —

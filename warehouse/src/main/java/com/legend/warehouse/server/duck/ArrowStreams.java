@@ -23,7 +23,7 @@ import java.util.List;
  * track A). The type decisions are ours
  * (docs/WAREHOUSE_FFM_HOMEWORK_2026_09_26.md §3): UHUGEINT as its decimal text
  * (no signed 128-bit integer holds it), ENUM as text (not a dictionary),
- * TIMESTAMP WITH TIME ZONE tagged UTC; everything else as DuckDB writes it.
+ * TIMESTAMP WITH TIME ZONE tagged UTC; everything else as DuckDB writes it (DuckDB 2's NULL type as Arrow's Null).
  * A chunk holds whole 2,048-row batches: at least the rows asked for, but the last.
  */
 public final class ArrowStreams {
@@ -111,6 +111,7 @@ public final class ArrowStreams {
         if (t instanceof DuckType.MapOf) return new ArrowType.Map(false);
         String base = ((DuckType.Scalar) t).base();
         return switch (base) {
+            case DuckType.NULL -> new ArrowType.Null();
             case "BOOLEAN" -> new ArrowType.Bool();
             case "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT" ->
                     new ArrowType.Int(8 * Columnar.width(base), !base.startsWith("U"));
@@ -145,6 +146,7 @@ public final class ArrowStreams {
     /** The column's nodes and buffers, depth first, as a record batch lists them. */
     private static void layout(Columnar c, ArrowIpc.Layout out) {
         out.node(c.length, c.nulls);
+        if (DuckType.isNull(c.type)) return;   // Arrow's Null: its node alone, no buffer
         byte[] v = c.validity;
         out.buffer(v == null ? new byte[0] : v);
         switch (c.type) {

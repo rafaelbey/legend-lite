@@ -4,6 +4,7 @@
 package com.legend.testexec;
 
 
+import com.legend.testexecutionplan.JsonOrder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -301,10 +302,10 @@ class PureAssertsTest {
     void documentCompare() {
         assertNull(Equality.pureJson(
                 Map.of("a", new BigDecimal("1.0")),
-                Map.of("a", new BigDecimal("1.00"))));
+                Map.of("a", new BigDecimal("1.00")), JsonOrder.WRITTEN));
         String d = Equality.pureJson(
                 Map.of("a", List.of("x", "y")),
-                Map.of("a", List.of("x", "z")));
+                Map.of("a", List.of("x", "z")), JsonOrder.WRITTEN);
         assertTrue(d != null && d.startsWith("$.a[1] "), String.valueOf(d));
     }
 

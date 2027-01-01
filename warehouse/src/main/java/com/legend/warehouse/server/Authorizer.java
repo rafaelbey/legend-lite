@@ -26,8 +26,11 @@ import java.util.Set;
  *   <li>a table function: granted, or a harmless generator ({@code range}, {@code generate_series},
  *       {@code unnest}); {@code query} and {@code query_table} never (they reach a table named only
  *       in a string, which no parse shows);</li>
- *   <li>a function call: one of DuckDB's own, but for a few with side effects or that read the
- *       server's settings; anything else (a deployed macro) must be granted;</li>
+ *   <li>a function call: one of DuckDB's own, but for those {@link #DENIED_FUNCTIONS} names;
+ *       anything else (a deployed macro) must be granted. DuckDB's own functions are reviewed whenever
+ *       DuckDB changes: ReaderFunctionsTest holds the list a review admitted, and fails on any other;</li>
+ *   <li>what a deployed function is given: values ({@link #VALUES}), never a column, but where the function only
+ *       computes;</li>
  *   <li>only structural pieces this check knows: anything else ({@code SHOW}, a new kind in a later
  *       DuckDB) is denied, never passed.</li>
  * </ul>
@@ -44,10 +47,38 @@ final class Authorizer {
         }
     }
 
-    private static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
+    /** The table functions a reader calls with no grant: they read nothing but their arguments. */
+    static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
     private static final Set<String> NEVER = Set.of("query", "query_table");
-    private static final Set<String> DENIED_FUNCTIONS = Set.of(
-            "sleep_ms", "pg_sleep", "nextval", "currval", "setseed", "current_setting", "write_log");
+    /**
+     * DuckDB's own functions a reader may not call, though they need no grant: those with an effect beyond the
+     * reader's own statement (a sequence's value, the random seed, a pause, the log) and those that read what the
+     * reader was not granted, named in their arguments (a setting, a table's index). DuckDB 2.0.1 added
+     * {@code setval} and {@code index_key} (2026-12-20, #405); ReaderFunctionsTest holds the review.
+     *
+     * <p>Among them, DuckDB's own macros that read a relation: the check sees a macro's name, never its body, so what
+     * its body reads is never checked against the reader's grants. Four read a catalog table function a reader would
+     * need a grant to name, by a number or a name in their arguments: {@code pg_get_viewdef} a view's text
+     * ({@code duckdb_views}), {@code pg_get_constraintdef} a constraint's ({@code duckdb_constraints}),
+     * {@code format_type} a type's name ({@code duckdb_types}) and {@code get_block_size} a database's block size,
+     * so whether it is attached ({@code pragma_database_size}). DuckDB 1.5.5 had all four, admitted until #405's
+     * audit 4 (2026-12-20); ReaderFunctionsTest fails on any macro of DuckDB's that reads a relation and is not here.
+     *
+     * <p>And three that tell what DuckDB knows beyond the reader's rows: {@code stats} and {@code bitstring_agg} a
+     * column's smallest and largest value over the whole table behind a view, and {@code json_serialize_plan} the plan
+     * of a query given as text, which names the columns of any table and shows whether a condition on them can hold.
+     */
+    static final Set<String> DENIED_FUNCTIONS = Set.of(
+            "sleep_ms", "pg_sleep", "nextval", "currval", "setval", "setseed", "current_setting", "write_log",
+            "index_key", "pg_get_viewdef", "pg_get_constraintdef", "format_type", "get_block_size", "stats",
+            "bitstring_agg", "json_serialize_plan");
+    /**
+     * The kinds of expression ({@code "class"}) a value given to a deployed function may be made of: constants, the
+     * statement's parameters, and what is computed from them. DuckDB writes what a function is given into the function's
+     * own text, so a column named there is one of the function's own tables', of the rows it hides too.
+     */
+    private static final Set<String> VALUES = Set.of(
+            "CONSTANT", "PARAMETER", "CAST", "FUNCTION", "OPERATOR", "COMPARISON", "CONJUNCTION", "BETWEEN", "CASE");
     /**
      * The kinds (a {@code "type"} outside an expression) a reader's SELECT may contain: query nodes,
      * table references, modifiers, sort directions and type details. Anything else is denied.
@@ -55,7 +86,10 @@ final class Authorizer {
     private static final Set<String> STRUCTURE = Set.of(
             "SELECT_NODE", "SET_OPERATION_NODE", "RECURSIVE_CTE_NODE", "CTE_NODE",
             "BASE_TABLE", "JOIN", "SUBQUERY", "TABLE_FUNCTION", "EMPTY", "EXPRESSION_LIST", "PIVOT",
-            "ORDER_MODIFIER", "LIMIT_MODIFIER", "LIMIT_PERCENT_MODIFIER", "DISTINCT_MODIFIER",
+            // a LIMIT n% is LEGACY_LIMIT_PERCENT_MODIFIER: DuckDB 2.0.1's name for 1.5's LIMIT_PERCENT_MODIFIER, which it
+            // writes because the database keeps DuckDB 1's storage format (DuckDatabase.FIXED_SETTINGS; measured
+            // 2026-12-20: without that setting it writes a LIMIT_MODIFIER whose limit_type is PERCENTAGE)
+            "ORDER_MODIFIER", "LIMIT_MODIFIER", "LEGACY_LIMIT_PERCENT_MODIFIER", "DISTINCT_MODIFIER",
             // an ORDER BY's direction (in a window, an aggregate, a query)
             "ORDER_DEFAULT", "ASCENDING", "DESCENDING",
             // a type's details (a CAST's DECIMAL(p, s), LIST, STRUCT, ENUM, ...): DuckDB's ExtraTypeInfoType
@@ -83,10 +117,7 @@ final class Authorizer {
 
     /** Throws {@link Denied} unless {@code user} may run {@code sql} against {@code catalog}. */
     void check(Conn conn, String sql, String catalog, String user) throws Denied, Exception {
-        Json.Obj parsed;
-        try (Result r = conn.execute("SELECT json_serialize_sql(?::VARCHAR)", sql)) {
-            parsed = Json.parseObject(((Json.Str) Collect.json(r, 1).get(0).get(0)).value());
-        }
+        Json.Obj parsed = parse(conn, sql);
         if (parsed.getBoolOr("error", false)) {
             String m = parsed.getStringOr("error_message", "");
             // DuckDB's kinds: "parser" for SQL it cannot read; "not implemented" for anything but SELECT
@@ -95,19 +126,27 @@ final class Authorizer {
         }
         List<Json.Node> statements = parsed.getArr("statements").items();
         if (statements.size() != 1) throw new Denied("readers may run one statement at a time", false);
-        new Walk(catalog, grants.principals(user)).node(statements.get(0), Set.of());
+        new Walk(conn, catalog, grants.principals(user)).node(statements.get(0), Set.of());
+    }
+
+    private static Json.Obj parse(Conn conn, String sql) throws Exception {
+        try (Result r = conn.execute("SELECT json_serialize_sql(?::VARCHAR)", sql)) {
+            return Json.parseObject(((Json.Str) Collect.json(r, 1).get(0).get(0)).value());
+        }
     }
 
     private final class Walk {
+        private final Conn conn;
         private final String catalog;
         private final Set<String> principals;
 
-        Walk(String catalog, Set<String> principals) {
+        Walk(Conn conn, String catalog, Set<String> principals) {
+            this.conn = conn;
             this.catalog = catalog;
             this.principals = principals;
         }
 
-        void node(Json.Node n, Set<String> ctes) throws Denied {
+        void node(Json.Node n, Set<String> ctes) throws Exception {
             if (n instanceof Json.Arr a) {
                 for (Json.Node x : a.items()) node(x, ctes);
                 return;
@@ -172,15 +211,63 @@ final class Authorizer {
             if (NEVER.contains(name)) throw new Denied(name + "() reads a table named in a string: readers may not call it", false);
             if (c.isEmpty() && s.isEmpty() && GENERATORS.contains(name)) return;
             object(c, s, name, "table function");
+            if (!values(fn)) throw givenMore(name);
         }
 
-        private void function(Json.Obj call, String fn) throws Denied {
+        private void function(Json.Obj call, String fn) throws Exception {
             String name = Grants.norm(fn);
             if (DENIED_FUNCTIONS.contains(name)) throw new Denied("readers may not call " + name + "()", false);
+            if (duckDbs(call, name)) return;
             String c = text(call, "catalog"), s = text(call, "schema");
-            boolean identity = name.equals("authenticated_user") && (c.isEmpty() || c.equals("system"));
-            if (identity || (builtins.contains(name) && (c.isEmpty() || c.equals("system")))) return;
             object(c, s, name, "function");
+            if (!values(call) && !computes(s.isEmpty() ? "main" : Grants.norm(s), name)) throw givenMore(name);
+        }
+
+        /** Whether {@code name} is one of DuckDB's own functions, or the one that says who is asking. */
+        private boolean duckDbs(Json.Obj call, String name) {
+            String c = text(call, "catalog");
+            return (c.isEmpty() || c.equals("system")) && (builtins.contains(name) || name.equals("authenticated_user"));
+        }
+
+        /** Whether a call, and all it is given, is made of {@link #VALUES}. */
+        private static boolean values(Json.Node n) {
+            if (n instanceof Json.Arr a) return a.items().stream().allMatch(Walk::values);
+            if (!(n instanceof Json.Obj o)) return true;
+            if (o.fields().get("class") instanceof Json.Str kind && !VALUES.contains(kind.value())) return false;
+            return o.fields().values().stream().allMatch(Walk::values);
+        }
+
+        private static Denied givenMore(String name) {
+            return new Denied(name + "() takes values, not a column or a query: DuckDB would look for them in the"
+                    + " function's own tables. A word such as current_date is a column's name too: write current_date()",
+                    false);
+        }
+
+        /** Whether a deployed function only computes: its text, as DuckDB keeps it, holds no query and calls none but
+         *  DuckDB's own functions, so a column it is given is the reader's own. */
+        private boolean computes(String schema, String name) throws Exception {
+            try (Result r = conn.execute("SELECT macro_definition FROM duckdb_functions() WHERE NOT internal"
+                    + " AND function_type = 'macro' AND lower(schema_name) = ? AND lower(function_name) = ?", schema, name)) {
+                List<List<Json.Node>> texts = Collect.json(r, Long.MAX_VALUE);
+                for (List<Json.Node> text : texts) {
+                    if (!(text.get(0) instanceof Json.Str t) || !onlyComputes(parse(conn, "SELECT " + t.value()))) return false;
+                }
+                return !texts.isEmpty();
+            }
+        }
+
+        private boolean onlyComputes(Json.Node n) {
+            if (n instanceof Json.Arr a) return a.items().stream().allMatch(this::onlyComputes);
+            if (!(n instanceof Json.Obj o)) return true;
+            Map<String, Json.Node> f = o.fields();
+            if (o.getBoolOr("error", false) || f.get("class") instanceof Json.Str kind && kind.value().equals("SUBQUERY")) {
+                return false;
+            }
+            if (f.get("function_name") instanceof Json.Str fn && !o.getBoolOr("is_operator", false)
+                    && !duckDbs(o, Grants.norm(fn.value()))) {
+                return false;
+            }
+            return f.values().stream().allMatch(this::onlyComputes);
         }
 
         /** A named object: granted to one of the reader's principals, or denied. */
@@ -192,7 +279,7 @@ final class Authorizer {
             }
         }
 
-        private String text(Json.Obj o, String key) {
+        private static String text(Json.Obj o, String key) {
             return o.get(key) instanceof Json.Str s ? s.value() : "";
         }
     }

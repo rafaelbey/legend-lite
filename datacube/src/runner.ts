@@ -21,15 +21,16 @@
 // could, a health-check fallback hid three real bugs for the life of
 // the project.
 
-import { ExactNumber, type Lambda, type ValueSpecification } from '../../pure-protocol/src/index.ts';
+import { ExactNumber, fn, lit, variable, type Lambda, type ValueSpecification } from '../../pure-protocol/src/index.ts';
 import type { PrintStyle } from './planner-types.ts';
-import type { QueryEngine } from '../../engine-client/src/engine.ts';
+import type { QueryEngine, ResultWindow, WindowedResult } from '../../engine-client/src/engine.ts';
 import type { Planner, TsShown } from './planner-types.ts';
 import type { RemoteExecutor } from '../../engine-client/src/remote-executor.ts';
 import type { CubeSnapshot, LevelScope } from './snapshot.ts';
 import type { ResultTable } from '../../engine-client/src/result.ts';
 import type { Plan, PlanColumn } from '../../engine-client/src/relation-type.ts';
 import { inRun } from '../../engine-client/src/run-frame.ts';
+import { measured } from '../../engine-client/src/timeline.ts';
 
 export interface RunOutcome {
   readonly rows: ResultTable;
@@ -42,6 +43,17 @@ export interface RunOutcome {
    */
   readonly sql: string;
 }
+
+/** A window of a query's result (docs/DEEPHAVEN_PLAN_2026_10_22.md V1): its rows and SQL, where the first row is in
+ *  the result, and how many rows the result has. */
+export interface WindowOutcome extends RunOutcome {
+  readonly offset: number;
+  readonly total: number;
+}
+
+/** A runner's window of a query's result, for a runner whose engine has windows (`QueryEngine.executeWindow`). */
+export type RunWindow = (query: Lambda, snapshot: CubeSnapshot, window: ResultWindow, signal?: AbortSignal)
+  => Promise<WindowOutcome>;
 
 /**
  * A query that failed, with what was sent: upstream's
@@ -75,6 +87,11 @@ export interface QueryRunner {
   readonly name: string;
   run(query: Lambda, snapshot: CubeSnapshot, scope?: LevelScope, signal?: AbortSignal): Promise<RunOutcome>;
   /**
+   * A WINDOW of a query's result and the result's size, where the engine keeps a result and follows part of it (a
+   * Deephaven server's viewport: docs/DEEPHAVEN_PLAN_2026_10_22.md V1); absent, a runner whose results are read whole.
+   */
+  readonly window?: RunWindow | undefined;
+  /**
    * Run a query and hand its rows over a chunk at a time, none kept: reading every row of
    * a column in flat memory (`JsonColumnReader.all`). A plane that returns whole results
    * hands the one result over as one chunk. Resolves after the last chunk.
@@ -107,14 +124,17 @@ export type QueryLens = (query: Lambda) => Lambda;
 
 /**
  * `runner`, each query it plans, runs, compiles or types first rewritten by `lens`: a grid's levels, its typing, its
- * pivot's values, its charts', its exports' and its drills' queries alike. A parse and a print are the person's own.
+ * pivot's values, its charts', its exports' and its drills' queries alike, each with its grid's snapshot (a typing has
+ * none). A parse and a print are the person's own.
  */
-export function lensed(runner: QueryRunner, lens: QueryLens): QueryRunner {
+export function lensed(runner: QueryRunner, lens: (query: Lambda, snapshot?: CubeSnapshot) => Lambda): QueryRunner {
+  const window = runner.window;
   return {
     name: runner.name,
-    run: (query, snapshot, scope, signal) => runner.run(lens(query), snapshot, scope, signal),
-    stream: (query, snapshot, onChunk, signal) => runner.stream(lens(query), snapshot, onChunk, signal),
-    compile: (query, snapshot, signal) => runner.compile(lens(query), snapshot, signal),
+    run: (query, snapshot, scope, signal) => runner.run(lens(query, snapshot), snapshot, scope, signal),
+    ...(window ? { window: ((query, snapshot, w, signal) => window(lens(query, snapshot), snapshot, w, signal)) satisfies RunWindow } : {}),
+    stream: (query, snapshot, onChunk, signal) => runner.stream(lens(query, snapshot), snapshot, onChunk, signal),
+    compile: (query, snapshot, signal) => runner.compile(lens(query, snapshot), snapshot, signal),
     relationType: (query, signal) => runner.relationType(lens(query), signal),
     parse: (text, signal) => runner.parse(text, signal),
     print: (query, style, signal) => runner.print(query, style, signal),
@@ -123,7 +143,7 @@ export function lensed(runner: QueryRunner, lens: QueryLens): QueryRunner {
 }
 
 /** Whether two parts of a query are the same, part for part (the order a reader wrote an object's keys in aside). */
-function sameSpec(a: unknown, b: unknown): boolean {
+export function sameSpec(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a instanceof ExactNumber || b instanceof ExactNumber) {
     return a instanceof ExactNumber && b instanceof ExactNumber && a.text === b.text;
@@ -138,8 +158,9 @@ function sameSpec(a: unknown, b: unknown): boolean {
     && ka.every((k) => sameSpec((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
-/** `node` with every part the same as `live` (sameSpec) read as `copy` instead. */
-function rebase<T>(node: T, live: ValueSpecification, copy: ValueSpecification): T {
+/** `node` with every part the same as `live` (sameSpec) read as `copy` instead: a snapped grid's copy (`rebased`), and a
+ *  grid's base read as the `let` its query writes it as (`letBased`). */
+export function rebase<T>(node: T, live: ValueSpecification, copy: ValueSpecification): T {
   const walk = (n: unknown): unknown => {
     if (sameSpec(n, live)) return copy;
     if (Array.isArray(n)) return n.map(walk);
@@ -150,6 +171,20 @@ function rebase<T>(node: T, live: ValueSpecification, copy: ValueSpecification):
 }
 
 /**
+ * A GRID'S QUERY, ITS BASE A `let` (docs/designs/2026-12-18-deephaven-landing-phase-5.md, approach point 1, as ruled
+ * 2026-11-16: docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §5.2), on every engine: `query`, wherever it reads `base` -- its
+ * grid's source and calculated columns (query.ts `sourceWithDerived`) -- written
+ * `{| let base = <the base>; <the query, reading $base> }`. The planner decides by the database: a SQL database's splices
+ * the `let` (or writes it once as a `WITH`); Deephaven's keeps it as a statement of its own, made once and read by every
+ * query over the same base (SqlDialect.keepsRelationLets). A query that reads no base of its grid's (one a person wrote
+ * in Ad Hoc mode) is sent as it is written.
+ */
+export function letBased(query: Lambda, base: ValueSpecification): Lambda {
+  const body = rebase(query.body, base, variable('base'));
+  return sameSpec(body, query.body) ? query : { ...query, body: [fn('letFunction', lit.string('base'), base), ...body] };
+}
+
+/**
  * `runner`, reading `copy` wherever a query reads `live`: a snapped grid's runner (cube.ts, §18.3). Its copy has a
  * model of its own, declaring the copy alone, so a query a host built from the grid's live base -- a chart's, Ad Hoc
  * mode's, a drill-through's, a calculated column's preview -- reads the copy, as the grid's own levels do. A parse and
@@ -157,9 +192,12 @@ function rebase<T>(node: T, live: ValueSpecification, copy: ValueSpecification):
  */
 export function rebased(runner: QueryRunner, live: ValueSpecification, copy: ValueSpecification): QueryRunner {
   const onCopy = (snapshot: CubeSnapshot): CubeSnapshot => rebase(snapshot, live, copy);
+  const window = runner.window;
   return {
     name: runner.name,
     run: (query, snapshot, scope, signal) => runner.run(rebase(query, live, copy), onCopy(snapshot), scope, signal),
+    ...(window ? { window: ((query, snapshot, w, signal) =>
+      window(rebase(query, live, copy), onCopy(snapshot), w, signal)) satisfies RunWindow } : {}),
     stream: (query, snapshot, onChunk, signal) =>
       runner.stream(rebase(query, live, copy), onCopy(snapshot), onChunk, signal),
     compile: (query, snapshot, signal) => runner.compile(rebase(query, live, copy), onCopy(snapshot), signal),
@@ -187,6 +225,9 @@ export interface PlanAndRunHost {
    * the plan, without SQL; after it, with the SQL that was run.
    */
   planAndRun(query: Lambda, epoch: number, signal?: AbortSignal): Promise<{ readonly plan: Plan; readonly rows: ResultTable }>;
+  /** The same for a window of the result, where the engine has windows (`QueryEngine.executeWindow`). */
+  readonly planAndWindow?: ((query: Lambda, epoch: number, window: ResultWindow, signal?: AbortSignal)
+    => Promise<{ readonly plan: Plan; readonly rows: WindowedResult }>) | undefined;
   /** The same, its rows handed over a chunk at a time (`QueryRunner.stream`). */
   stream(query: Lambda, epoch: number, onChunk: (chunk: ResultTable) => void, signal?: AbortSignal): Promise<void>;
 }
@@ -195,10 +236,16 @@ export interface PlanAndRunHost {
 export class PlanAndRun implements QueryRunner {
   readonly name: string;
   readonly host: PlanAndRunHost;
+  readonly window: RunWindow | undefined;
 
   constructor(host: PlanAndRunHost) {
     this.host = host;
     this.name = host.name;
+    const planAndWindow = host.planAndWindow;
+    this.window = planAndWindow === undefined ? undefined : async (query, snapshot, window, signal) => {
+      const { plan, rows } = await planAndWindow(query, snapshot.epoch, window, signal);
+      return { rows: rows.rows, sql: plan.sql, offset: rows.offset, total: rows.total };
+    };
   }
 
   async run(query: Lambda, snapshot: CubeSnapshot, _scope?: LevelScope, signal?: AbortSignal): Promise<RunOutcome> {
@@ -250,11 +297,21 @@ async function step<T>(query: Lambda, sql: string | undefined, signal: AbortSign
 
 /** THE TAB'S HOST: its planner plans in the page (its module, or a server it asks), its engine runs the SQL here. */
 export function localHost(planner: Planner, engine: QueryEngine): PlanAndRunHost {
+  const executeWindow = engine.executeWindow?.bind(engine);
   return {
     name: `plan+${engine.name}`,
     planner,
-    async planAndRun(query, epoch, signal) {
+    planAndWindow: executeWindow === undefined ? undefined : async (query, epoch, window, signal) => {
       const plan = await step(query, undefined, signal, () => planner.plan(query, signal));
+      // a window's run a run too (run-frame.ts), as the grid query's below
+      return { plan, rows: await step(query, plan.sql, signal,
+        () => inRun('a grid query, windowed', () => executeWindow(plan, epoch, window, signal))) };
+    },
+    async planAndRun(query, epoch, signal) {
+      const planning = performance.now();
+      const plan = await step(query, undefined, signal, () => planner.plan(query, signal));
+      // the planner's time on the browser's timeline, beside its engine's steps (docs/DEEPHAVEN_PLAN_2026_10_22.md O1)
+      measured('plan', planning);
       // the engine types every column by the plan (engine.ts typedByPlan); its run a run, which plans nothing
       // (run-frame.ts: the grid road's run marker, the witness's first, 2026-11-13)
       return { plan, rows: await step(query, plan.sql, signal, () => inRun('a grid query', () => engine.execute(plan, epoch, signal))) };

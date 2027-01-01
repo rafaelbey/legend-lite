@@ -1,0 +1,140 @@
+###Pure
+// market-data -- rate indices and their fixings, and the curves a model builds from a market.
+//
+// Every convention is one of a closed list, and nothing defaults: a missing or unknown one is refused, never guessed.
+
+Enum market_data::MdRateIndexKind
+{
+   TERM,
+   OVERNIGHT
+}
+
+// A tenor's unit. Years are twelve months each, so one length has one spelling.
+Enum market_data::MdPeriodUnit
+{
+   WEEK,
+   MONTH
+}
+
+Enum market_data::MdDayCount
+{
+   ACT_360,
+   ACT_365F,
+   // ISDA's bond basis
+   THIRTY_360,
+   // the Eurobond basis
+   THIRTY_E_360,
+   // reads the contract's last date: the end of February counts as the 30th on every date but that one
+   THIRTY_E_360_ISDA,
+   ACT_ACT_ISDA
+}
+
+Enum market_data::MdBusinessDayConvention
+{
+   FOLLOWING,
+   MODIFIED_FOLLOWING,
+   PRECEDING,
+   MODIFIED_PRECEDING,
+   UNADJUSTED
+}
+
+Enum market_data::MdKnotValueKind
+{
+   // continuously compounded, on ACT/365F time
+   ZERO_RATE,
+   DISCOUNT_FACTOR
+}
+
+Enum market_data::MdInterpMethod
+{
+   LOG_LINEAR_DF,
+   LINEAR_ZERO,
+   LINEAR_DF
+}
+
+// What a curve does after its last knot.
+Enum market_data::MdExtrapMethod
+{
+   FLAT_ZERO,
+   FLAT_FORWARD
+}
+
+Class market_data::MdRateIndex
+{
+   rateIndex: String[1];
+   currency: String[1];
+   indexKind: market_data::MdRateIndexKind[1];
+   tenorLength: Integer[0..1];
+   tenorUnit: market_data::MdPeriodUnit[0..1];
+   dayCount: market_data::MdDayCount[1];
+   businessDayConvention: market_data::MdBusinessDayConvention[1];
+   isEndOfMonth: Boolean[1];
+   fixingCalendarId: String[1];
+   fixingOffsetDays: Integer[1];
+
+   fixingCalendar: core_calendar::CcCalendar[0..1];
+   fixings: market_data::MdFixing[*];
+}
+
+Class market_data::MdMarket
+{
+   marketId: String[1];
+   marketDate: StrictDate[1];
+
+   knots: market_data::MdCurveKnot[*];
+}
+
+Class market_data::MdFixing
+{
+   rateIndex: String[1];
+   fixingDate: StrictDate[1];
+   receivedAt: DateTime[1];
+   fixingRate: Float[1];
+}
+
+Class market_data::MdCurve
+{
+   modelId: String[1];
+   curveId: String[1];
+   currency: String[1];
+   knotValueKind: market_data::MdKnotValueKind[1];
+   interpMethod: market_data::MdInterpMethod[1];
+   extrapMethod: market_data::MdExtrapMethod[1];
+
+   knots: market_data::MdCurveKnot[*];
+}
+
+Class market_data::MdCurveKnot
+{
+   modelId: String[1];
+   marketId: String[1];
+   curveId: String[1];
+   layerId: String[1];
+   pillar: String[1];
+   knotDate: StrictDate[1];
+   knotValue: Float[1];
+
+   curve: market_data::MdCurve[0..1];
+   market: market_data::MdMarket[0..1];
+}
+
+Class market_data::MdDiscountBinding
+{
+   modelId: String[1];
+   currency: String[1];
+   csa: String[1];
+   discountCurveId: String[1];
+
+   discountCurve: market_data::MdCurve[0..1];
+}
+
+Class market_data::MdIndexBinding
+{
+   modelId: String[1];
+   csa: String[1];
+   rateIndex: String[1];
+   projCurveId: String[1];
+
+   projCurve: market_data::MdCurve[0..1];
+   index: market_data::MdRateIndex[0..1];
+}

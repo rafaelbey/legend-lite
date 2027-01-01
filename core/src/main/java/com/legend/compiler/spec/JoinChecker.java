@@ -54,12 +54,23 @@ final class JoinChecker {
         if (af.function().contains("::")) {
             af = Calls.platform("join", af.parameters());
         }
-        af = resolveLetBoundArgs(af, env);
-        TypedSpec shared = sharedKeyLegacyJoin(t, af, env);
-        if (shared != null) {
-            return shared;
+        AppliedFunction written = resolveLetBoundArgs(af, env);
+        List<ValueSpecification> ps = written.parameters();
+        if (ps.size() >= 3 && ps.get(2) instanceof EnumValue kind && legacyJoinType(kind)) {
+            // a legacy TDS join names its key columns, and its condition's getters their columns, by strings: a
+            // missing one is a legacy TDS's, where either source lacks it (LegacyTdsColumns). Its two sources typed
+            // once, by whichever form types it: the shared-key join, or the forms below where it is none
+            AppliedFunction legacy = written;
+            return LegacyTdsColumns.typed(t, legacy, 2, () -> {
+                TypedSpec shared = sharedKeyLegacyJoin(t, legacy, env);
+                return shared != null ? shared : joined(t, tdsLegacyToModern(legacy), env, liteSlotSpelling);
+            });
         }
-        af = tdsLegacyToModern(af);
+        return joined(t, tdsLegacyToModern(written), env, liteSlotSpelling);
+    }
+
+    /** The join {@code af}, any legacy spelling rewritten already. */
+    private static TypedSpec joined(Typer t, AppliedFunction af, Env env, boolean liteSlotSpelling) {
         if (af.parameters().size() == 3 && liteSlotSpelling) {
             return slot(t, af, env);
         }
@@ -237,14 +248,16 @@ final class JoinChecker {
      * {@code join(tds2, kind, 'lhsCol', 'rhsCol')} becomes the modern
      * condition lambda {@code {a,b|$a.lhsCol == $b.rhsCol}}.
      */
+    /** Whether {@code kind} is the legacy TDS's {@code JoinType} (not the relation API's {@code JoinKind}). EXACT
+     *  identification: the FQN, or the bare import spelling -- a suffix match would also capture a user enum named
+     *  {@code ...::JoinType}. */
+    static boolean legacyJoinType(EnumValue kind) {
+        return kind.fullPath().equals("meta::relational::metamodel::join::JoinType") || kind.fullPath().equals("JoinType");
+    }
+
     private static AppliedFunction tdsLegacyToModern(AppliedFunction af) {
         List<ValueSpecification> ps = af.parameters();
-        if (ps.size() < 3 || !(ps.get(2) instanceof EnumValue kind)
-                // EXACT identification: the FQN, or the bare import
-                // spelling — a suffix match would also capture a user enum
-                // named ...::JoinType
-                || !(kind.fullPath().equals("meta::relational::metamodel::join::JoinType")
-                        || kind.fullPath().equals("JoinType"))) {
+        if (ps.size() < 3 || !(ps.get(2) instanceof EnumValue kind) || !legacyJoinType(kind)) {
             return af;
         }
         String mapped = switch (kind.value()) {
@@ -295,9 +308,7 @@ final class JoinChecker {
     private static @com.legend.base.Nullable TypedSpec sharedKeyLegacyJoin(Typer t, AppliedFunction af, Env env) {
         List<ValueSpecification> ps = af.parameters();
         if ((ps.size() != 4 && ps.size() != 5)
-                || !(ps.get(2) instanceof EnumValue kind)
-                || !(kind.fullPath().equals("meta::relational::metamodel::join::JoinType")
-                        || kind.fullPath().equals("JoinType"))) {
+                || !(ps.get(2) instanceof EnumValue kind) || !legacyJoinType(kind)) {
             return null;
         }
         List<String> keys = columnNames(ps.get(3));
@@ -399,11 +410,6 @@ final class JoinChecker {
     private static TypedSpec slot(Typer t, AppliedFunction af, Env env) {
         // the slot overload is lite-INTERNAL vocabulary (not in the
         // user bare-name namespace) — resolve by exact identity
-        TypedFunction sig = t.model().findFunction(com.legend.builtin.Pure.Lite.JOIN_SLOT).stream()
-                .filter(c -> c.parameters().size() == 3)
-                .findFirst()
-                .orElseThrow(() -> new TypeInferenceException(
-                        "no 3-argument (slot) join overload is registered"));
         if (!(af.parameters().get(1) instanceof ColSpec cs)
                 || cs.function1() == null || !cs.function1().parameters().isEmpty()
                 || !(af.parameters().get(2) instanceof LambdaFunction condLam)) {
@@ -411,35 +417,28 @@ final class JoinChecker {
                     "join expects (rel1, rel2, JoinKind, {t,v|cond} [, 'prefix']) — or"
                             + " the pipeline slot form (rel, ~alias: <table>, {s,t|cond})");
         }
-        Bindings b = new Bindings();
-        TypedSpec source = t.synth(af.parameters().get(0), env);
-        t.kernel().unify(sig.parameters().get(0).type(), source.info().type(), b);
-        t.kernel().unifyMult(sig.parameters().get(0).multiplicity(),
-                source.info().multiplicity(), source.info().type(), b);
+        TypedSpec rows = t.synth(af.parameters().get(0), env);
+        return beside(rows, cs.name(), cs.alias(), t.answerOf(cs.function1(), env),
+                (left, right) -> t.condition(condLam, env, left, right));
+    }
 
-        // The slot thunk {->Relation<T>[1]} — typing it binds T to the target row.
-        Type.GenericType slotParam = (Type.GenericType) sig.parameters().get(1).type();
-        TypedLambda thunk = (TypedLambda) t.typeLambda(cs.function1(),
-                slotParam.arguments().get(0), b, env);
-        Type targetRow = thunk.functionType().result().type();
-        Type.RelationType targetSchema = Type.relationSchema(targetRow);
-        if (targetSchema == null) {
-            throw new TypeInferenceException(
-                    "join slot target must be a relation (a table reference), got "
-                            + targetRow.typeName());
-        }
-        // Z = (alias : TargetROW[1]) — the joined sub-row column IS one
-        // row of the target: the bare schema struct (Row-vs-Relation —
-        // the navigate slot's reads are per-row BY TYPE).
-        String zVar = ((Type.TypeVar) slotParam.arguments().get(1)).name();
-        b.bindType(zVar, new Type.RelationType(List.of(
-                new Type.Column(cs.name(), targetSchema,
-                        Multiplicity.Bounded.ONE))));
-        TypedLambda cond = (TypedLambda) t.typeLambda(condLam, sig.parameters().get(2).type(), b, env);
+    /**
+     * {@code rows} with the row of {@code joined} each meets beside them, under the name {@code slot}: both rows' types
+     * are known, so the condition's and the answer's are. {@code frame}: the name of the derived table a view-backed
+     * step reads.
+     */
+    static TypedSpec beside(TypedSpec rows, String slot, @com.legend.base.Nullable String frame, TypedSpec joined,
+            Overloads.On on) {
+        Type.RelationType row = InferenceKernel.rowOf(rows);
+        Type.RelationType other = InferenceKernel.rowOf(joined);
+        TypedLambda condition = on.over(row, other);
+        return new TypedJoinSlot(rows, slot, joined, condition, frame, slotted(row, slot, other));
+    }
 
-        ExprType out = t.kernel().resolveOutput(sig.returnType(), sig.returnMultiplicity(), b);
-        return new TypedJoinSlot(source, cs.name(), thunk.body().get(0), cond,
-                cs.alias(), out);
+    /** The rows of {@code row} with the slot {@code slot}, which holds one {@code held}. */
+    static ExprType slotted(Type.RelationType row, String slot, Type held) {
+        return new ExprType(Type.relation(InferenceKernel.beside(row,
+                new Type.Column(slot, held, Multiplicity.Bounded.ONE))), Multiplicity.Bounded.ONE);
     }
 
     private static TypedSpec withPrefix(Typer t, AppliedFunction af, Env env) {

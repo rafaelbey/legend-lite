@@ -261,15 +261,15 @@ public final class EngineSeedText {
     /** A CSV cell as the engine's {@code convertValuesToCsvH2} reads it, by its column's type: empty
      *  (or the engine's {@code ---null---}) is null; text, char and semi-structured are strings, a
      *  date and a timestamp their text; a bit is its truth (H2's {@code bitValueFromString}); a
-     *  number is its value, exact. The engine copies any other cell as raw text, which is SQL only
-     *  by accident, so such a cell is refused here, naming it (invariant 4). */
+     *  number is its value, exact; the word {@code null} in either is null. The engine copies any other cell as raw
+     *  text, which is SQL only by accident, so such a cell is refused here, naming it (invariant 4). */
     private static com.legend.sql.SqlExpr cell(String text, DatabaseDefinition.ColumnDefinition col, String table) {
         if (NULL_CELLS.contains(text)) {
             return new com.legend.sql.SqlExpr.NullLit();
         }
         RelationalDataType t = col.dataType();
         if (t instanceof RelationalDataType.Varchar || t instanceof RelationalDataType.Char_
-                || t instanceof RelationalDataType.SemiStructured) {
+                || t instanceof RelationalDataType.SemiStructured || t instanceof RelationalDataType.Json) {
             return new com.legend.sql.SqlExpr.StringLit(text);
         }
         // a date's and a timestamp's cell: its text quoted, as the engine's convertValuesToCsvH2 writes it -- a string
@@ -283,6 +283,9 @@ public final class EngineSeedText {
             // no form in the engine's seed text (legend-engine's printer refused a TIME cell by name, and still)
             throw new IllegalStateException("setUpDataSQLs: the TIME cell '" + text + "' of column '" + col.name()
                     + "' in table '" + table + "': the engine's seed text writes no time of day");
+        }
+        if ((t instanceof RelationalDataType.Bit || isNumericType(t)) && text.strip().equalsIgnoreCase("null")) {
+            return new com.legend.sql.SqlExpr.NullLit();
         }
         if (t instanceof RelationalDataType.Bit) {
             String b = text.strip().toLowerCase(java.util.Locale.ROOT);

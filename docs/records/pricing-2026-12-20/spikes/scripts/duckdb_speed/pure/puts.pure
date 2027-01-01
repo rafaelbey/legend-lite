@@ -1,0 +1,32 @@
+// trees: American puts, 5 levels to a row, 4 steps a round
+{|let n = 1000;
+let dt = 1.0 / 1000.0;
+let dx = 0.3 * sqrt($dt);
+let pu = 0.5 + ((0.5 * (((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) * $dt)) / $dx);
+let disc = exp(0.0 - (0.05 * $dt));
+// what a step up and a step down are worth: their odds, discounted
+let up = $disc * $pu;
+let down = $disc * (1.0 - $pu);
+let drift = (0.05 - 0.02) - (0.5 * (0.3 * 0.3));
+// what cannot change a price is left out: below low even a put that never expires is exercised, and above high,
+// 5 standard deviations over the strike, it is worth nothing
+let gamma = ((0.0 - $drift) - sqrt(($drift * $drift) + ((2.0 * 0.05) * (0.3 * 0.3)))) / (0.3 * 0.3);
+let low = log($gamma / ($gamma - 1.0));
+let high = 5.0 * 0.3;
+// the last step. Level l is the stock price 100 exp(l dx); two steps a round, so a row keeps its levels
+let leaves = #>{e::DB.trades}#->lateral(t|range(-101, 101)->flatten(~x))->project(~[trade:x|$x.trade, k:x|$x.k, b:x|$x.x->toOne()])
+  ->filter(x|((((2 * $x.b) * 5) + 8)->toFloat() * $dx >= (log($x.k / 100.0) + $low)) && (((2 * $x.b) * 5)->toFloat() * $dx <= (log($x.k / 100.0) + $high)))
+  ->project(~[id:x|($x.trade * 10000) + $x.b, trade:x|$x.trade, k:x|$x.k, i:x|$n, b:x|$x.b, v0:x|max($x.k - (100.0 * exp((((2 * $x.b) * 5) + 0)->toFloat() * $dx)), 0.0), v2:x|max($x.k - (100.0 * exp((((2 * $x.b) * 5) + 2)->toFloat() * $dx)), 0.0), v4:x|max($x.k - (100.0 * exp((((2 * $x.b) * 5) + 4)->toFloat() * $dx)), 0.0), v6:x|max($x.k - (100.0 * exp((((2 * $x.b) * 5) + 6)->toFloat() * $dx)), 0.0), v8:x|max($x.k - (100.0 * exp((((2 * $x.b) * 5) + 8)->toFloat() * $dx)), 0.0)]);
+// 4 steps a round: the neighbouring rows' levels, each level's exercise value, then one step after another
+let walk = meta::legend::lite::recurse($leaves, r|$r->filter(x|$x.i > 0)
+  ->join($r->project(~[pid:x|$x.id + 1, p8:x|$x.v8, p6:x|$x.v6]), JoinKind.LEFT, {a,b|$a.id == $b.pid})
+  ->join($r->project(~[nid:x|$x.id - 1, n0:x|$x.v0, n2:x|$x.v2]), JoinKind.LEFT, {a,b|$a.id == $b.nid})
+  ->extend(~base:x|100.0 * exp(((2 * $x.b) * 5)->toFloat() * $dx))
+  ->extend(~[qm3:x|$x.k - ($x.base * exp((0.0 - 3.0) * $dx)), qm2:x|$x.k - ($x.base * exp((0.0 - 2.0) * $dx)), qm1:x|$x.k - ($x.base * exp((0.0 - 1.0) * $dx)), q0:x|$x.k - ($x.base * exp(0.0 * $dx)), q1:x|$x.k - ($x.base * exp(1.0 * $dx)), q2:x|$x.k - ($x.base * exp(2.0 * $dx)), q3:x|$x.k - ($x.base * exp(3.0 * $dx)), q4:x|$x.k - ($x.base * exp(4.0 * $dx)), q5:x|$x.k - ($x.base * exp(5.0 * $dx)), q6:x|$x.k - ($x.base * exp(6.0 * $dx)), q7:x|$x.k - ($x.base * exp(7.0 * $dx)), q8:x|$x.k - ($x.base * exp(8.0 * $dx)), q9:x|$x.k - ($x.base * exp(9.0 * $dx)), q10:x|$x.k - ($x.base * exp(10.0 * $dx)), q11:x|$x.k - ($x.base * exp(11.0 * $dx))])
+  ->extend(~[vm2:x|if($x.p8->isEmpty(), |$x.k - ($x.base * exp((0.0 - 2.0) * $dx)), |$x.p8->toOne()), vm4:x|if($x.p6->isEmpty(), |$x.k - ($x.base * exp((0.0 - 4.0) * $dx)), |$x.p6->toOne()), v10:x|if($x.n0->isEmpty(), |0.0, |$x.n0->toOne()), v12:x|if($x.n2->isEmpty(), |0.0, |$x.n2->toOne())])
+  ->extend(~[s1_m3:x|max($x.qm3, ($up * $x.vm2) + ($down * $x.vm4)), s1_m1:x|max($x.qm1, ($up * $x.v0) + ($down * $x.vm2)), s1_1:x|max($x.q1, ($up * $x.v2) + ($down * $x.v0)), s1_3:x|max($x.q3, ($up * $x.v4) + ($down * $x.v2)), s1_5:x|max($x.q5, ($up * $x.v6) + ($down * $x.v4)), s1_7:x|max($x.q7, ($up * $x.v8) + ($down * $x.v6)), s1_9:x|max($x.q9, ($up * $x.v10) + ($down * $x.v8)), s1_11:x|max($x.q11, ($up * $x.v12) + ($down * $x.v10))])
+  ->extend(~[s2_m2:x|max($x.qm2, ($up * $x.s1_m1) + ($down * $x.s1_m3)), s2_0:x|max($x.q0, ($up * $x.s1_1) + ($down * $x.s1_m1)), s2_2:x|max($x.q2, ($up * $x.s1_3) + ($down * $x.s1_1)), s2_4:x|max($x.q4, ($up * $x.s1_5) + ($down * $x.s1_3)), s2_6:x|max($x.q6, ($up * $x.s1_7) + ($down * $x.s1_5)), s2_8:x|max($x.q8, ($up * $x.s1_9) + ($down * $x.s1_7)), s2_10:x|max($x.q10, ($up * $x.s1_11) + ($down * $x.s1_9))])
+  ->extend(~[s3_m1:x|max($x.qm1, ($up * $x.s2_0) + ($down * $x.s2_m2)), s3_1:x|max($x.q1, ($up * $x.s2_2) + ($down * $x.s2_0)), s3_3:x|max($x.q3, ($up * $x.s2_4) + ($down * $x.s2_2)), s3_5:x|max($x.q5, ($up * $x.s2_6) + ($down * $x.s2_4)), s3_7:x|max($x.q7, ($up * $x.s2_8) + ($down * $x.s2_6)), s3_9:x|max($x.q9, ($up * $x.s2_10) + ($down * $x.s2_8))])
+  ->extend(~[s4_0:x|max($x.q0, ($up * $x.s3_1) + ($down * $x.s3_m1)), s4_2:x|max($x.q2, ($up * $x.s3_3) + ($down * $x.s3_1)), s4_4:x|max($x.q4, ($up * $x.s3_5) + ($down * $x.s3_3)), s4_6:x|max($x.q6, ($up * $x.s3_7) + ($down * $x.s3_5)), s4_8:x|max($x.q8, ($up * $x.s3_9) + ($down * $x.s3_7))])
+  ->project(~[id:x|$x.id, trade:x|$x.trade, k:x|$x.k, i:x|$x.i - 4, b:x|$x.b, v0:x|$x.s4_0, v2:x|$x.s4_2, v4:x|$x.s4_4, v6:x|$x.s4_6, v8:x|$x.s4_8]));
+$walk->filter(x|($x.i == 0) && ($x.b == 0))->project(~[trade:x|$x.trade, v:x|$x.v0])->sort(~trade->ascending());}

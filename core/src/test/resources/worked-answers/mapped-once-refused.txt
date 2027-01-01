@@ -1,0 +1,393 @@
+@@seed F
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|1|y
+N|2|z
+@@model F
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; many() { $this.names->size() }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; each2: String[*]; each3: String[*]; each4: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { id: Integer[1]; kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; size: Integer[1]; many: Integer[1]; joined: String[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER, NAME VARCHAR(20)) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+  *f::Named[named]: Pure { ~src f::Part name: $src.name }
+  *f::View: Pure
+  {
+    ~src f::Src
+    id: $src.id,
+    loud: $src.names->map(n|$n->toUpper()),
+    each: $src.name->map(n|$src.names),
+    each2: $src.id->map(n|$src.names),
+    each3: if($src.id == 1, |$src.names, |[]),
+    each4: $src.name->concatenate($src.names),
+    any: $src.parts->isNotEmpty(),
+    alone: $src.main->isNotEmpty(),
+    routed[named]: $src.main,
+    passed: $src.main
+  }
+)
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src id: $src.id, kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src), size: $src.names->size(), many: $src.many(), joined: $src.names->joinStrings('+') } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@seed F1
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|2|z
+@@model F1
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; many() { $this.names->size() }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; each2: String[*]; each3: String[*]; each4: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { id: Integer[1]; kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; size: Integer[1]; many: Integer[1]; joined: String[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER, NAME VARCHAR(20)) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+  *f::Named[named]: Pure { ~src f::Part name: $src.name }
+  *f::View: Pure
+  {
+    ~src f::Src
+    id: $src.id,
+    loud: $src.names->map(n|$n->toUpper()),
+    each: $src.name->map(n|$src.names),
+    each2: $src.id->map(n|$src.names),
+    each3: if($src.id == 1, |$src.names, |[]),
+    each4: $src.name->concatenate($src.names),
+    any: $src.parts->isNotEmpty(),
+    alone: $src.main->isNotEmpty(),
+    routed[named]: $src.main,
+    passed: $src.main
+  }
+)
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src id: $src.id, kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src), size: $src.names->size(), many: $src.many(), joined: $src.names->joinStrings('+') } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@seed N
+DOC|1
+DOC|2
+DOC|3
+BODY|1|1|R1
+BODY|2|2|R2
+LEG|1|1|h1
+LEG|2|1|h2
+STOP|1|1|a
+STOP|2|1|b
+STOP|3|2|c
+@@model N
+###Pure
+Class s::Doc { id: Integer[1]; body: s::Body[0..1]; }
+Class s::Body { ref: String[0..1]; legs: s::Leg[*]; }
+Class s::Leg { hop: String[1]; stops: s::Stop[*]; }
+Class s::Stop { at: String[1]; }
+Class t::D { id: Integer[1]; ref: String[0..1]; hops: t::H[*]; one: t::H[*]; }
+Class t::B { hops: t::H[*]; }
+Class t::H { hop: String[1]; ats: String[1]; has: Boolean[1]; n: Integer[1]; up: String[*]; ex: Boolean[1]; }
+Class t::H2 { hop: String[1]; }
+Class t::D2 { id: Integer[1]; hops: t::H2[*]; }
+Class t::D3 { id: Integer[1]; bodies: t::B2[*]; }
+Class t::B2 { ref: String[0..1]; joined: String[1]; }
+###Relational
+Database t::DB
+(
+  Table DOC (ID INTEGER PRIMARY KEY)
+  Table BODY (ID INTEGER PRIMARY KEY, DOCID INTEGER NOT NULL, REF VARCHAR(20))
+  Table LEG (ID INTEGER PRIMARY KEY, BODYID INTEGER NOT NULL, HOP VARCHAR(20) NOT NULL)
+  Table STOP (ID INTEGER PRIMARY KEY, LEGID INTEGER NOT NULL, AT VARCHAR(20) NOT NULL)
+  Join DB (DOC.ID = BODY.DOCID)
+  Join BL (BODY.ID = LEG.BODYID)
+  Join LS (LEG.ID = STOP.LEGID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Doc: Relational { ~mainTable [t::DB]DOC id: [t::DB]DOC.ID, body: [t::DB]@DB }
+  *s::Body: Relational { ~mainTable [t::DB]BODY ref: [t::DB]BODY.REF, legs: [t::DB]@BL }
+  *s::Leg: Relational { ~mainTable [t::DB]LEG hop: [t::DB]LEG.HOP, stops: [t::DB]@LS }
+  *s::Stop: Relational { ~mainTable [t::DB]STOP at: [t::DB]STOP.AT }
+  *t::D: Pure { ~src s::Doc id: $src.id, ref: $src.body.ref, hops: $src.body.legs }
+  *t::B: Pure { ~src s::Body hops: $src.legs }
+  *t::H: Pure { ~src s::Leg hop: $src.hop, ats: $src.stops.at->joinStrings('+'), has: $src.stops->isNotEmpty(), n: $src.stops->size(), up: $src.stops.at->map(a|$a->toUpper()), ex: $src.stops->exists(s|$s.at == 'a') }
+  *t::D2: Pure { ~src s::Doc id: $src.id, hops: $src.body.legs }
+  *t::H2: Pure { ~src s::Leg hop: $src.hop }
+  *t::D3: Pure { ~src s::Doc id: $src.id, bodies: $src.body }
+  *t::B2: Pure { ~src s::Body ref: $src.ref, joined: $src.legs.hop->joinStrings('+') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@seed K
+F|1|Good
+F|2|Two
+F|3|Three
+P|1|Ann|1
+P|2|Bob|1
+P|3|Cy|2
+@@model K
+###Pure
+Class t::SF { id: Integer[1]; legal: String[1]; ps: t::SP[*]; allOk() { $this.ps.name->forAll(n|$n != 'Bob') }: Boolean[1]; anyBob() { $this.ps.name->exists(n|$n == 'Bob') }: Boolean[1]; count() { $this.ps.name->size() }: Integer[1]; has() { $this.ps.name->contains('Bob') }: Boolean[1]; some() { $this.ps.name->isNotEmpty() }: Boolean[1]; joined() { $this.ps.name->joinStrings(',') }: String[1]; }
+Class t::SP { id: Integer[1]; name: String[1]; f: t::SF[0..1]; }
+Class t::L1 [ short: $this.names->size() < 2 ] { id: Integer[1]; names: String[*]; }
+Class t::L2 [ noBob: $this.names->forAll(n|$n != 'Bob') ] { id: Integer[1]; names: String[*]; }
+Class t::L3 [ hasBob: $this.names->exists(n|$n == 'Bob') ] { id: Integer[1]; names: String[*]; }
+Class t::L4 [ hasBob: $this.names->contains('Bob') ] { id: Integer[1]; names: String[*]; }
+Class t::L5 [ some: $this.names->isNotEmpty() ] { id: Integer[1]; names: String[*]; }
+Class t::L6 [ joined: $this.names->joinStrings(',')->length() < 5 ] { id: Integer[1]; names: String[*]; }
+Class t::L7 { id: Integer[1]; names: String[*]; all: Boolean[1]; any: Boolean[1]; n: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table F (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(20))
+  Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), FID INTEGER)
+  Join FP (F.ID = P.FID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::SF: Relational { ~mainTable [t::DB]F id: [t::DB]F.ID, legal: [t::DB]F.LEGAL, ps: [t::DB]@FP }
+  *t::SP: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, name: [t::DB]P.NAME, f: [t::DB]@FP }
+  *t::L1: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+  *t::L2: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+  *t::L3: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+  *t::L4: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+  *t::L5: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+  *t::L6: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+  *t::L7: Pure { ~src t::SF id: $src.id, names: $src.ps.name, all: $src.ps.name->forAll(n|$n != 'Bob'), any: $src.ps.name->exists(n|$n == 'Bob'), n: $src.ps.name->size() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q F v_loud f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.loud])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, X]
+[1, Y]
+[2, Z]
+[3, null]
+@@q F v_each f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.each])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+[3, null]
+@@q F v_any f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.any])->sort(~i->ascending())
+@@a in order
+[1, true]
+[2, true]
+[3, false]
+@@q F c_kept f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.kept])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, y]
+[2, z]
+[3, null]
+@@q F c_loud f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.loud])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, X]
+[1, Y]
+[2, Z]
+[3, null]
+@@q F c_all f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.all])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, x,y]
+[2, z]
+[3, null]
+@@q F c_size f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.size])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, 2]
+[2, 1]
+[3, 0]
+@@q F c_many f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.many])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, 2]
+[2, 1]
+[3, 0]
+@@q F c_joined f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.joined])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, x+y]
+[2, z]
+[3, null]
+@@q F c_derived f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.derived])->sort(~i->ascending())
+@@a in order
+[1, 2]
+[2, 3]
+[3, 4]
+@@q F c_called f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.called])->sort(~i->ascending())
+@@a in order
+[1, 2]
+[2, 4]
+[3, 6]
+@@q F c_made f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.made.name])->sort(~i->ascending())
+@@a in order
+[1, 1]
+[2, 2]
+[3, 3]
+@@q F1 v_loud f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.loud])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, X]
+[2, Z]
+[3, null]
+@@q F1 v_each f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.each])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, x]
+[2, z]
+[3, null]
+@@q F1 v_any f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.any])->sort(~i->ascending())
+@@a in order
+[1, true]
+[2, true]
+[3, false]
+@@q F1 v_alone f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.alone])->sort(~i->ascending())
+@@a in order
+[1, true]
+[2, true]
+[3, false]
+@@q F1 v_routed f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.routed.name])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, x]
+[2, z]
+[3, null]
+@@q F1 v_passed f::R
+f::View.all()->project(~[i: x|$x.id, v: x|$x.passed.name])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, x]
+[2, z]
+[3, null]
+@@q F1 c_loud f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.loud])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, X]
+[2, Z]
+[3, null]
+@@q F1 c_derived f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.derived])->sort(~i->ascending())
+@@a in order
+[1, 2]
+[2, 3]
+[3, 4]
+@@q F1 c_called f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.called])->sort(~i->ascending())
+@@a in order
+[1, 2]
+[2, 4]
+[3, 6]
+@@q F1 c_made f::Over
+f::Calls.all()->project(~[i: x|$x.id, v: x|$x.made.name])->sort(~i->ascending())
+@@a in order
+[1, 1]
+[2, 2]
+[3, 3]
+@@q N p_two t::RT
+t::D.all()->project(~[i: x|$x.id, a: x|$x.hops.ats])->sort([~i->ascending(), ~a->ascending()])
+@@a in order
+[1, a+b]
+[1, c]
+[2, null]
+[3, null]
+@@q N p_one t::RT
+t::B.all()->project(~[a: x|$x.hops.ats])->sort([~a->ascending()])
+@@a in order
+[a+b]
+[c]
+[null]
+@@q N p_two_hop t::RT
+t::D.all()->project(~[i: x|$x.id, a: x|$x.hops.hop])->sort([~i->ascending(), ~a->ascending()])
+@@a in order
+[1, h1]
+[1, h2]
+[2, null]
+[3, null]
+@@q N p_h t::RT
+t::H.all()->project(~[h: x|$x.hop, a: x|$x.ats])->sort([~h->ascending()])
+@@a in order
+[h1, a+b]
+[h2, c]
+@@q N p_two_up t::RT
+t::D.all()->project(~[i: x|$x.id, a: x|$x.hops.up])->sort([~i->ascending(), ~a->ascending()])
+@@a in order
+[1, A]
+[1, B]
+[1, C]
+[2, null]
+[3, null]
+@@q N p_b2 t::RT
+t::D3.all()->project(~[i: x|$x.id, a: x|$x.bodies.joined])->sort([~i->ascending(), ~a->ascending()])
+@@a in order
+[1, h1+h2]
+[2, null]
+[3, null]
+@@q K l7_all t::RT
+t::L7.all()->project(~[i: x|$x.id, v: x|$x.all])->sort(~i->ascending())
+@@a in order
+[1, false]
+[2, true]
+[3, true]
+@@q K l7_any t::RT
+t::L7.all()->project(~[i: x|$x.id, v: x|$x.any])->sort(~i->ascending())
+@@a in order
+[1, true]
+[2, false]
+[3, false]
+@@q K l7_n t::RT
+t::L7.all()->project(~[i: x|$x.id, v: x|$x.n])->sort(~i->ascending())
+@@a in order
+[1, 2]
+[2, 1]
+[3, 0]

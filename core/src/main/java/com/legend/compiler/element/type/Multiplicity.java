@@ -182,6 +182,11 @@ public sealed interface Multiplicity permits Multiplicity.Bounded, Multiplicity.
             return upper == null;
         }
 
+        /** Whether every number of values {@code inner} admits this one admits (Pure's Multiplicity.subsumes). */
+        public boolean contains(Bounded inner) {
+            return lower <= inner.lower && (upper == null || inner.upper != null && inner.upper <= upper);
+        }
+
         /** {@code true} iff this multiplicity admits at most one value. */
         public boolean isToOne() {
             return upper != null && upper == 1;

@@ -1,0 +1,144 @@
+3	a rule reads a required property the mapping leaves out	alloy::constraints::constraintOnUnmappedRequiredFieldCanFail
+3	a rule reads a required property the mapping leaves out	alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed
+3	a rule reads a required property the mapping leaves out	alloy::dataQuality::unmappedConstraintPropertiesCauseDefects
+3	a rule reads a required property the mapping leaves out	alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects
+3, left	an object of the source written with nothing read of it	alloy::constraints::testGraphFetchWithPackageConflictingPropertyName
+3, left	an object of the source written with nothing read of it	alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree
+3, left	the source's own rules, not read or worked out yet	alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain
+3, left	the source's own rules, not read or worked out yet	alloy::chain::dataQuality::constraintFailureAtRootChain
+3, left	the source's own rules, not read or worked out yet	alloy::constraints::testSourceConstraintsWithNew
+3, left	the source's own rules, not read or worked out yet	alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource
+3, left	the source's own rules, not read or worked out yet	alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource
+3, left	the source's own rules, not read or worked out yet; then its rule's read through a list of the record	alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree
+3, not solved	a record that cannot be read	alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource
+3, not solved	a record that cannot be read	alloy::dataQuality::returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource
+3, not solved	a rule on a child through an association	alloy::constraints::testSourceConstraintsWithNewPropertyAssociation
+3, not solved	a rule on a child through an association	alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnChildOfTarget
+3, not solved	rules switched off by an option	alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed
+3, not solved	rules switched off by an option	alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnTargetWhenConstraintsSuppressed
+4	a merge	alloy::merge::mergeObjectsModelChainMapping
+4	a merge	alloy::merge::testMergeNonRoot
+4	a merge	alloy::merge::testPartialMerge
+4	a merge	alloy::merge::testSimplemerge
+4	a property led to several sets	alloy::simple::testDisjointUnionWithOptionalProperties
+4	a property led to several sets	alloy::simple::testLargeUnionAtProperty
+4	a property led to several sets	alloy::simple::testMultiLevelUnion
+4	a property led to several sets	alloy::simple::testSimpleUnionAtProperty
+4	an object of its owner that may be left out, fetched	alloy::simple::canHandleComplexPropertyMappedToNil
+4	an object of its owner that may be left out, fetched	alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance
+4	one object for each item of a list	alloy::explosion::testBasicExplosion
+4	one object for each item of a list	alloy::explosion::testExplosionAtPropertyLevel
+4	one object for each item of a list	alloy::explosion::testExplosionAtPropertyLevelNotUsingAllProperties
+4	one object for each item of a list	alloy::explosion::testExplosionAtPropertyLevelWithNullResult
+4	one object for each item of a list	alloy::explosion::testExplosionWithEnums
+4	one object for each item of a list	alloy::explosion::testMappingWithExplosionAtPropertyLevel
+4	one object for each item of a list	alloy::explosion::testMultiplePropertyExplosion
+4	one object for each item of a list	alloy::explosion::testTargetConstraintsViolatedWithExplosion
+4	one object for each item of a list	simple::testCartesianOnAssociation
+4	one object for each item of a list	simple::testCartesianOnAssociationMultiProperty
+4	one object for each item of a list	simple::testCartesianOnAssociationMultiPropertyOptional
+5	a list led to the sets of several subtypes	alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes
+5	a list led to the sets of several subtypes	alloy::simple::withSubType::mostSpecific::testAbstractPropertyRoutes
+5	a list led to the sets of several subtypes	alloy::simple::withSubType::mostSpecific::testMostSpecificWins
+5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference
+5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceChecked
+5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceHasDefectsIfMultipleClassesMatch
+5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked
+5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc
+5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSource
+5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSourceWithType
+5	match	alloy::match::checkMatchReturnMultiplicity
+5	match	alloy::simple::testMatchInMapping
+5	typeName	alloy::simple::testMappingWithTypeNameAndTypePath
+5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel
+5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathOnEnum
+6	a DateTime written with nine digits, where three are wanted	alloy::simple::supportForPrimitivesAndEnumerations
+6	a DateTime written with nine digits, where three are wanted	alloy::simple::supportForPrimitivesAndEnumerationsChecked
+6	a date from microseconds	alloy::simple::simpleM2MMappingEpochDateInMicrosecondsToDate
+6	a payload of one object, not a list	alloy::simple::simpleGraphFetchAndSerialize
+6	an enumeration's value read by name	alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyInput
+6	an enumeration's value read by name	alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyValue
+6	an enumeration's value read by name	alloy::extractEnumValue::testExtractEnumValueM2MWithNonEmptyInput
+6	an enumeration's value read by name	alloy::simple::canUseExternalEnumValuesInMapping
+6	an enumeration's value read by name	alloy::simple::canUseExternalEnumValuesInMappingFilter
+6	at() and first() of a list of objects in a line	alloy::simple::canUseFunctionsInAMapping
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithMilestonedModelsWithAllVersions
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithMilestonedModelsWithAllVersionsInRange
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedManyMilestonedTargetAndNonMilestonedSource
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndMilestonedSource
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSource
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSourceWithVariableDate
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedOptionalMilestonedTargetAndNonMilestonedSource
+6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndMilestonedSource
+6	defaultIfEmpty	alloy::simple::testDefaultIfEmptyFunctionUsageInMapping
+6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingExplicitAssert
+6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingImplicitAssert
+6	primitive types with a rule of their own	alloy::simple::testPrimitiveTypeMapping
+6	primitive types with a rule of their own	alloy::simple::testPrimitiveTypeMapping2
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeNoSubsecondsSerializedWithNanoseconds
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimePartialNoMinutesSerializedWithNanoseconds
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimePartialNoSecondsSerializedWithNanoseconds
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimePartialSubsecondsSerializedWithNanoseconds
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeTimezone
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeTimezoneWithNanoseconds
+6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeWithDifferentTimezone
+out	XML	xmlStore::simple::xmlDeserializeComplexObject
+out	XML	xmlStore::simple::xmlDeserializeComplexObjectChecked
+out	XML	xmlStore::simple::xmlDeserializeValueWithoutTagObject
+out	XML	xmlStore::simple::xmlIgnoresUnwantedValues
+out	XML	xmlStore::simple::xmlSerializeOfMultipleObjects
+out	XML	xmlStore::simple::xmlSerializeOfMultipleObjectsChecked
+out	XML	xmlStore::simple::xmlSerializeOfObjectWithAttributes
+out	XML	xmlStore::simple::xmlSerializeOfOneObject
+out	XML	xmlStore::simple::xmlSerializeOneObjectReverse
+out	XML	xmlStore::simple::xmlSupportForEmptyValues
+out	XML	xmlStore::simple::xmlSupportForPrimitivesAndEnumerations
+out	XML	xmlStore::simple::xmlSupportForReplacementUnsupportedCharactersInNames
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_instanceOf_Checked
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf_checked
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall_checked
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testSingleSubType_Checked
+out	objects held in memory, or a list with no stated order	createInstances::testCreateInstances
+out	objects held in memory, or a list with no stated order	createInstances::testCreateInstancesWithExtendedPrimitives
+out	objects held in memory, or a list with no stated order	delta::testSimpleDelta
+out	objects held in memory, or a list with no stated order	filter::testTypeFilter
+out	objects held in memory, or a list with no stated order	filter::testTypeFilterThoughGetter
+out	objects held in memory, or a list with no stated order	filter::testTypeFilterThoughProject
+out	objects held in memory, or a list with no stated order	filter::testTypeFilterWithExtendedPrimitives
+out	objects held in memory, or a list with no stated order	primitives::testWithPrimitiveTypes
+out	objects held in memory, or a list with no stated order	simple::testSimple
+out	objects held in memory, or a list with no stated order	simple::testSimpleAssociation
+out	objects held in memory, or a list with no stated order	simple::testSimpleFilter
+out	objects held in memory, or a list with no stated order	simple::testSimpleProject
+out	objects held in memory, or a list with no stated order	simple::testSimpleProjectAsso
+out	units of measure	alloy::units::testModelToModelMappingOfUnitToUnitInSameMeasure
+out	units of measure	alloy::units::testModelToModelMappingOfUnitToUnitTypeAndValue
+out	units of measure	alloy::units::testModelToModelMappingOfUnitTypeAndValueToUnit
+out	units of measure	alloy::units::testUnitToUnitIdentityMapping
+out	units of measure	alloy::units::testUnitToUnitIdentityMappingWithExtendedPrimitives
+out	units of measure	alloy::units::unitMappingPlanGenerationTest
+out	written in a form lite's runner cannot read	alloy::autoMapping::testAutomappedSubtypes
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThrougSourceTreeCalculation
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThrougSourceTreeCalculationWithSubType
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughAtPropertyLevel
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughSimple
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughViaPropertyAccess
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughViaUserDefinedFunction
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughWithConcatenateFunction
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughWithNestedProperties
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughWithNestedSubType
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughWithSubType
+out	written in a form lite's runner cannot read	alloy::autoMapping::testComplexTypePassThroughWithoutAnyOtherProperty
+out	written in a form lite's runner cannot read	alloy::autoMapping::testMultipleComplexTypePassThrough
+out	written in a form lite's runner cannot read	alloy::filter::canFilterInAMappingOnChildObjects
+out	written in a form lite's runner cannot read	alloy::filterGraphFetch::FilterOnEnum
+out	written in a form lite's runner cannot read	alloy::filterGraphFetch::filterOnAssociationChecked
+out	written in a form lite's runner cannot read	alloy::filterGraphFetch::filterOnAssociationNonChecked
+out	written in a form lite's runner cannot read	alloy::filterGraphFetch::simpleFilter
+out	written in a form lite's runner cannot read	alloy::filterGraphFetch::simpleFilterWithParameter
+out	written in a form lite's runner cannot read	alloy::multiStep::testMultiLevelModelToModelTransformation
+out	written in a form lite's runner cannot read	alloy::multiStep::testMultiLevelModelToModelTransformationChecked
+out	written in a form lite's runner cannot read	alloy::simple::TargetClassInstantiation
+out	written in a form lite's runner cannot read	alloy::simple::mapFunction::simpleM2MUsingMap
+out	written in a form lite's runner cannot read	alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypesForAutoMapping
+out	written in a form lite's runner cannot read	simple::testPropertyMappingWithFunctions

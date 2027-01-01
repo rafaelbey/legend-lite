@@ -95,6 +95,9 @@ export interface QuerySource {
   /** The query's name: what a person calls this source. */
   readonly name: string;
   readonly query: SharedQuery;
+  /** The deployment it runs on, where it reads a table (an ingest's dataset, a data product's access point): the
+   *  record names none. */
+  readonly deployment?: string;
   /** What it answered when the cube was saved. */
   readonly columns: readonly { readonly name: string; readonly type: string }[];
 }
@@ -731,6 +734,9 @@ function readQuerySource(s: Record<string, unknown>): QuerySource {
     || !columns.every((c) => isObject(c) && typeof c['name'] === 'string' && typeof c['type'] === 'string')) {
     throw new CubeDocumentError('the saved query source is incomplete (name, query, columns)');
   }
+  if (s['deployment'] !== undefined && (typeof s['deployment'] !== 'string' || s['deployment'] === '')) {
+    throw new CubeDocumentError('the saved query source names a deployment by its path');
+  }
   for (const f of ['name', 'groupId', 'artifactId', 'versionId', 'content']) {
     if (typeof q[f] !== 'string' || q[f] === '') throw new CubeDocumentError(`the saved query source has no ${f}`);
   }
@@ -994,7 +1000,7 @@ export function gridCapped(gridsOnPage: number): boolean {
 
 /** A NEW GRID'S CONFIGURATION (the one rule): titled by its source, its rows capped at the row limit when it shares its
  *  page (gridCapped). A source added from the picker, a host's grid made headless, a grid added to a cube's own board. */
-export function freshConfiguration(label: string, capped: boolean): CubeConfiguration {
+export function freshConfiguration(label: string, capped: boolean | undefined): CubeConfiguration {
   return { ...DEFAULT_CONFIGURATION, reportTitle: label, ...(capped ? { maxRows: DEFAULT_MAX_ROWS } : {}) };
 }
 
@@ -1019,7 +1025,7 @@ export function cubeTaken(changed: boolean, was: CubeSource, now: CubeSource): b
  * too, headless (docs/PYTHON_ASKS_DATACUBE_2026_10_15.md, item 2).
  */
 export function rebuilt(saved: CubeDocument | undefined, relation: ValueSpecification, columns: CubeSnapshot['columns'],
-  label: string, capped: boolean,
+  label: string, capped: boolean | undefined,
 ): {
   snapshot: CubeSnapshot; configuration: CubeConfiguration; tree?: TreeState; notes: readonly string[]; changed: boolean;
 } {

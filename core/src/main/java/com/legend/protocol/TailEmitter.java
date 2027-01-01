@@ -3,6 +3,10 @@
 
 package com.legend.protocol;
 
+import com.legend.protocol.spec.AppliedProperty;
+import com.legend.protocol.spec.LambdaFunction;
+import com.legend.protocol.spec.Variable;
+
 import java.util.List;
 
 
@@ -262,6 +266,436 @@ final class TailEmitter {
         b.append(",\"sourceInformation\":");
         ProtocolEmitter.srcInfo(b, s.sourceInformation());
         b.append('}');
+    }
+
+    /**
+     * {@code _type:"ingestDefinition"} (LITE-DESIGN-lakehouse): Legend's fields as legend-studio's round-trip fixtures
+     * write them -- every slot alphabetical, a dataset's partition, cluster and preprocessor lists always present, an
+     * owner's deployments {@code {appDirId, level: "DEPLOYMENT"}} -- and lite's additions in the same manner: a pull's
+     * {@code schedule}, a dataset's {@code retention} (docs/DEPLOYMENT_DESIGN_2026_11_14.md §5).
+     */
+    static void ingest(StringBuilder b, Protocol.PIngest g) {
+        b.append("{\"_type\":\"ingestDefinition\"");
+        if (g.autoTrigger() != null) {
+            b.append(",\"autoTrigger\":").append(g.autoTrigger());
+        }
+        if (g.barrier() != null) {
+            b.append(",\"barrier\":");
+            ProtocolEmitter.lambda(b, g.barrier());
+        }
+        if (g.batchAttributesType() != null) {
+            b.append(",\"batchAttributesType\":");
+            ProtocolEmitter.str(b, g.batchAttributesType());
+        }
+        if (g.datasetGroup() != null) {
+            b.append(",\"datasetGroup\":");
+            ProtocolEmitter.str(b, g.datasetGroup());
+        }
+        b.append(",\"datasets\":[");
+        for (int i = 0; i < g.datasets().size(); i++) {
+            if (i > 0) {
+                b.append(',');
+            }
+            ingestDataset(b, g.datasets().get(i));
+        }
+        b.append("],\"name\":");
+        ProtocolEmitter.str(b, g.name());
+        if (g.owner() != null) {
+            b.append(",\"owner\":{\"_type\":\"appDir\"");
+            if (g.owner().prodParallel() != null) {
+                b.append(",\"prodParallel\":");
+                appDirNode(b, g.owner().prodParallel());
+            }
+            b.append(",\"production\":");
+            appDirNode(b, g.owner().production());
+            b.append('}');
+        }
+        b.append(",\"package\":");
+        ProtocolEmitter.str(b, g.pkg());
+        if (g.readMode() != null) {
+            b.append(",\"readMode\":{\"_type\":");
+            ProtocolEmitter.str(b, g.readMode().kind());
+            if (g.readMode().deleteIndicator() != null) {
+                b.append(",\"deleteIndicator\":{\"deleteField\":");
+                ProtocolEmitter.str(b, g.readMode().deleteIndicator().deleteField());
+                b.append(",\"deleteValues\":[");
+                List<String> values = g.readMode().deleteIndicator().deleteValues();
+                for (int i = 0; i < values.size(); i++) {
+                    if (i > 0) {
+                        b.append(',');
+                    }
+                    ProtocolEmitter.str(b, values.get(i));
+                }
+                b.append("]}");
+            }
+            Protocol.PIngestFormat format = g.readMode().format();
+            if (format != null) {
+                b.append(",\"format\":{\"_type\":");
+                ProtocolEmitter.str(b, format.type());
+                if (!format.columnOverrides().isEmpty()) {
+                    b.append(",\"columnOverrides\":[");
+                    String comma = "";
+                    for (Protocol.PIngestColumnOverride o : format.columnOverrides()) {
+                        b.append(comma).append("{\"column\":");
+                        ProtocolEmitter.str(b, o.column());
+                        times(b, o.times());
+                        b.append('}');
+                        comma = ",";
+                    }
+                    b.append(']');
+                }
+                layout(b, format.layout(), format.times());
+                if (format.scanned().replaceInvalidCharacters() != null) {
+                    b.append(",\"replaceInvalidCharacters\":").append(format.scanned().replaceInvalidCharacters());
+                }
+                if (format.scanned().useVectorizedScanner() != null) {
+                    b.append(",\"useVectorizedScanner\":").append(format.scanned().useVectorizedScanner());
+                }
+                b.append('}');
+            }
+            b.append('}');
+        }
+        if (g.schedule() != null) {
+            b.append(",\"schedule\":");
+            switch (g.schedule()) {
+                case Protocol.PIngestDaily d -> {
+                    b.append("{\"_type\":\"Daily\",\"time\":");
+                    ProtocolEmitter.str(b, d.time());
+                    b.append(",\"timeZone\":");
+                    ProtocolEmitter.str(b, d.zone());
+                    b.append('}');
+                }
+                case Protocol.PIngestEvery e -> {
+                    b.append("{\"_type\":\"Every\",\"period\":");
+                    ProtocolEmitter.str(b, e.period());
+                    b.append('}');
+                }
+            }
+        }
+        b.append(",\"sourceInformation\":");
+        ProtocolEmitter.srcInfo(b, g.sourceInformation());
+        b.append(",\"stereotypes\":");
+        ProtocolEmitter.stereotypes(b, g.stereotypes());
+        b.append(",\"taggedValues\":");
+        ProtocolEmitter.taggedValues(b, g.taggedValues());
+        writeMode(b, g.writeMode(), g.businessTime());
+        b.append('}');
+    }
+
+    /** {@code _type:"lakehouseDeployment"}: lite's own (docs/DEPLOYMENT_DESIGN_2026_11_14.md §8), every slot
+     *  alphabetical as the ingest's. */
+    static void deployment(StringBuilder b, Protocol.PDeployment d) {
+        b.append("{\"_type\":\"lakehouseDeployment\",\"deploys\":");
+        strings(b, d.deploys());
+        if (d.history() != null) {
+            b.append(",\"history\":");
+            deploymentTarget(b, d.history());
+        }
+        if (d.live() != null) {
+            b.append(",\"live\":");
+            deploymentTarget(b, d.live());
+        }
+        b.append(",\"name\":");
+        ProtocolEmitter.str(b, d.name());
+        b.append(",\"package\":");
+        ProtocolEmitter.str(b, d.pkg());
+        b.append(",\"sourceInformation\":");
+        ProtocolEmitter.srcInfo(b, d.sourceInformation());
+        b.append(",\"sources\":[");
+        for (int i = 0; i < d.sources().size(); i++) {
+            Protocol.PDeploymentSource s = d.sources().get(i);
+            b.append(i > 0 ? "," : "").append("{\"connection\":");
+            ProtocolEmitter.str(b, s.connection());
+            b.append(",\"stores\":");
+            strings(b, s.stores());
+            b.append('}');
+        }
+        b.append("],\"stereotypes\":");
+        ProtocolEmitter.stereotypes(b, d.stereotypes());
+        b.append(",\"taggedValues\":");
+        ProtocolEmitter.taggedValues(b, d.taggedValues());
+        b.append('}');
+    }
+
+    /** {@code _type:"dataProduct"}: upstream's (legend-studio {@code V1_DataProductSerializationHelper.ts}), the part lite
+     *  carries, every key sorted and every list present (the engine's shape). */
+    static void dataProduct(StringBuilder b, Protocol.PDataProduct p) {
+        b.append("{\"_type\":\"dataProduct\",\"accessPointGroups\":[");
+        for (int i = 0; i < p.accessPointGroups().size(); i++) {
+            Protocol.PAccessPointGroup g = p.accessPointGroups().get(i);
+            b.append(i > 0 ? "," : "").append("{\"_type\":\"")
+                    .append(g.mapping() == null ? "defaultAccessPointGroup" : "modelAccessPointGroup")
+                    .append("\",\"accessPoints\":[");
+            for (int j = 0; j < g.accessPoints().size(); j++) {
+                Protocol.PLakehouseAccessPoint ap = g.accessPoints().get(j);
+                b.append(j > 0 ? "," : "").append("{\"_type\":\"lakehouseAccessPoint\"");
+                optional(b, "classification", ap.classification());
+                optional(b, "description", ap.description());
+                b.append(",\"func\":");
+                ProtocolEmitter.lambda(b, ap.func());
+                b.append(",\"id\":");
+                ProtocolEmitter.str(b, ap.id());
+                b.append(",\"reproducible\":").append(ap.reproducible()).append(",\"stereotypes\":[]");
+                optional(b, "targetEnvironment", ap.targetEnvironment());
+                b.append('}');
+            }
+            b.append(']');
+            optional(b, "description", g.description());
+            b.append(",\"id\":");
+            ProtocolEmitter.str(b, g.id());
+            if (g.mapping() != null) {
+                b.append(",\"mapping\":{\"path\":");
+                ProtocolEmitter.str(b, g.mapping());
+                b.append('}');
+            }
+            b.append(",\"stereotypes\":");
+            ProtocolEmitter.stereotypes(b, g.stereotypes());
+            b.append('}');
+        }
+        b.append(']');
+        optional(b, "description", p.description());
+        b.append(",\"name\":");
+        ProtocolEmitter.str(b, p.name());
+        b.append(",\"package\":");
+        ProtocolEmitter.str(b, p.pkg());
+        b.append(",\"sourceInformation\":");
+        ProtocolEmitter.srcInfo(b, p.sourceInformation());
+        b.append(",\"stereotypes\":");
+        ProtocolEmitter.stereotypes(b, p.stereotypes());
+        b.append(",\"taggedValues\":");
+        ProtocolEmitter.taggedValues(b, p.taggedValues());
+        optional(b, "title", p.title());
+        b.append('}');
+    }
+
+    private static void optional(StringBuilder b, String key, @com.legend.base.Nullable String value) {
+        if (value != null) {
+            b.append(",\"").append(key).append("\":");
+            ProtocolEmitter.str(b, value);
+        }
+    }
+
+    private static void deploymentTarget(StringBuilder b, Protocol.PDeploymentTarget t) {
+        b.append('{');
+        if (t.catalog() != null) {
+            b.append("\"catalog\":{\"connection\":");
+            ProtocolEmitter.str(b, t.catalog().connection());
+            b.append(",\"namespace\":");
+            ProtocolEmitter.str(b, t.catalog().namespace());
+            b.append("},");
+        }
+        b.append("\"connection\":");
+        ProtocolEmitter.str(b, t.connection());
+        if (t.format() != null) {
+            b.append(",\"format\":");
+            ProtocolEmitter.str(b, t.format().word());
+        }
+        b.append(",\"keep\":[");
+        for (int i = 0; i < t.keep().size(); i++) {
+            Protocol.PKeep k = t.keep().get(i);
+            b.append(i > 0 ? "," : "").append("{\"rule\":");
+            switch (k.rule()) {
+                case Protocol.PKeepRows r -> b.append("{\"_type\":\"LastRows\",\"rows\":").append(r.rows()).append('}');
+                case Protocol.PKeepFor f -> {
+                    b.append("{\"_type\":\"Last\",\"duration\":");
+                    ProtocolEmitter.str(b, f.duration());
+                    b.append('}');
+                }
+                case Protocol.PKeepAll a -> b.append("{\"_type\":\"All\"}");
+                case Protocol.PKeepCurrent c -> b.append("{\"_type\":\"Current\"}");
+                case Protocol.PKeepVersions v -> b.append("{\"_type\":\"Versions\"}");
+            }
+            b.append(",\"scope\":");
+            ProtocolEmitter.str(b, k.scope());
+            b.append('}');
+        }
+        b.append("]}");
+    }
+
+    /** What a CSV format says of its layout and, for every column, of its dates and times: each field where it is said,
+     *  in the wire's order. */
+    private static void layout(StringBuilder b, Protocol.PIngestLayout l, Protocol.PIngestTimes t) {
+        said(b, "dateFormat", t.dateFormat());
+        said(b, "escapeCharacter", l.escapeCharacter());
+        said(b, "fieldDelimiter", l.fieldDelimiter());
+        if (l.headerRowsToSkipCount() != null) {
+            b.append(",\"headerRowsToSkipCount\":").append(l.headerRowsToSkipCount());
+        }
+        if (l.parseHeader() != null) {
+            b.append(",\"parseHeader\":").append(l.parseHeader());
+        }
+        said(b, "quoteCharacter", l.quoteCharacter());
+        said(b, "recordDelimiter", l.recordDelimiter());
+        if (l.replaceInvalidCharacters() != null) {
+            b.append(",\"replaceInvalidCharacters\":").append(l.replaceInvalidCharacters());
+        }
+        said(b, "timeZone", t.timeZone());
+        said(b, "timestampFormat", t.timestampFormat());
+    }
+
+    private static void said(StringBuilder b, String field, @com.legend.base.Nullable String value) {
+        if (value != null) {
+            b.append(",\"").append(field).append("\":");
+            ProtocolEmitter.str(b, value);
+        }
+    }
+
+    /** What a column's override says of its dates and times, each field where it is said. */
+    private static void times(StringBuilder b, Protocol.PIngestTimes t) {
+        if (t.dateFormat() != null) {
+            b.append(",\"dateFormat\":");
+            ProtocolEmitter.str(b, t.dateFormat());
+        }
+        if (t.timeZone() != null) {
+            b.append(",\"timeZone\":");
+            ProtocolEmitter.str(b, t.timeZone());
+        }
+        if (t.timestampFormat() != null) {
+            b.append(",\"timestampFormat\":");
+            ProtocolEmitter.str(b, t.timestampFormat());
+        }
+    }
+
+    private static void appDirNode(StringBuilder b, String id) {
+        b.append("{\"appDirId\":").append(id).append(",\"level\":\"DEPLOYMENT\"}");
+    }
+
+    /** A dataset's columns, each by the function that reads it. */
+    private static void columnReads(StringBuilder b, List<String> names) {
+        b.append('[');
+        for (int i = 0; i < names.size(); i++) {
+            b.append(i > 0 ? "," : "");
+            Variable row = new Variable("x");
+            ProtocolEmitter.lambda(b, new LambdaFunction(List.of(row), List.of(new AppliedProperty(row, names.get(i)))));
+        }
+        b.append(']');
+    }
+
+    private static void writeMode(StringBuilder b, @com.legend.base.Nullable String mode,
+            Protocol.@com.legend.base.Nullable PIngestBusinessTime time) {
+        if (mode == null) {
+            return;
+        }
+        b.append(",\"writeMode\":{\"_type\":");
+        ProtocolEmitter.str(b, mode);
+        if (time != null && time.field() != null) {
+            b.append(",\"businessTemporalField\":");
+            ProtocolEmitter.str(b, time.field());
+        }
+        if (time != null && time.coalesceTimelineMode() != null) {
+            b.append(",\"coalesceTimelineMode\":");
+            ProtocolEmitter.str(b, time.coalesceTimelineMode());
+        }
+        Protocol.PIngestPassThrough both = time == null ? null : time.passThrough();
+        if (both != null) {
+            b.append(",\"temporalPassThrough\":{\"disableBusinessTimelineValidation\":").append(
+                    both.disableBusinessTimelineValidation());
+            if (both.infinityDate() != null) {
+                b.append(",\"infinityDate\":");
+                ProtocolEmitter.valueSpec(b, both.infinityDate());
+            }
+            b.append(",\"lakeFrom\":");
+            ProtocolEmitter.str(b, both.lakeFrom());
+            b.append(",\"lakeThru\":");
+            ProtocolEmitter.str(b, both.lakeThru());
+            if (both.lakeThruInfinityCutoff() != null) {
+                b.append(",\"lakeThruInfinityCutoff\":");
+                ProtocolEmitter.str(b, both.lakeThruInfinityCutoff());
+            }
+            b.append('}');
+        }
+        b.append('}');
+    }
+
+    private static void ingestDataset(StringBuilder b, Protocol.PIngestDataset d) {
+        b.append('{');
+        if (d.businessTime() != null && d.businessTime().field() != null) {
+            b.append("\"businessTemporalField\":");
+            ProtocolEmitter.str(b, d.businessTime().field());
+            b.append(',');
+        }
+        b.append("\"ingestPartitionColumns\":");
+        columnReads(b, d.ingestPartitionColumns());
+        b.append(",\"name\":");
+        ProtocolEmitter.str(b, d.name());
+        b.append(",\"preprocessors\":[");
+        for (int i = 0; i < d.preprocessors().size(); i++) {
+            b.append(i > 0 ? "," : "").append("{\"_type\":");
+            ProtocolEmitter.str(b, IngestWords.wordOf(d.preprocessors().get(i)));
+            if (d.preprocessors().get(i) instanceof Protocol.PIngestTakeMaxVersionFieldRecord highest) {
+                b.append(",\"requireIncreasingVersion\":").append(highest.requireIncreasingVersion());
+                if (highest.versionField() != null) {
+                    b.append(",\"versionField\":");
+                    ProtocolEmitter.str(b, highest.versionField());
+                }
+            }
+            b.append('}');
+        }
+        b.append("],\"primaryKey\":");
+        strings(b, d.primaryKey());
+        if (d.privacyClassification() != null) {
+            b.append(",\"privacyClassification\":{\"sensitivity\":");
+            ProtocolEmitter.str(b, d.privacyClassification());
+            b.append('}');
+        }
+        if (d.retention() != null) {
+            b.append(",\"retention\":");
+            switch (d.retention()) {
+                case Protocol.PIngestLast l -> {
+                    b.append("{\"_type\":\"Last\",\"duration\":");
+                    ProtocolEmitter.str(b, l.duration());
+                    b.append('}');
+                }
+                case Protocol.PIngestLastRows r -> b.append("{\"_type\":\"LastRows\",\"rows\":").append(r.rows())
+                        .append('}');
+            }
+        }
+        b.append(",\"source\":");
+        switch (d.source()) {
+            case Protocol.PIngestColumns cols -> {
+                b.append("{\"_type\":\"serializedSource\",\"schema\":{\"_type\":\"relationType\",\"columns\":[");
+                for (int i = 0; i < cols.columns().size(); i++) {
+                    if (i > 0) {
+                        b.append(',');
+                    }
+                    TypeExpression.Column col = cols.columns().get(i);
+                    b.append("{\"genericType\":");
+                    ProtocolEmitter.genericType(b, col.type());
+                    b.append(",\"multiplicity\":");
+                    ProtocolEmitter.multiplicity(b, col.multiplicity());
+                    b.append(",\"name\":");
+                    ProtocolEmitter.str(b, col.name());
+                    b.append(",\"sourceInformation\":");
+                    ProtocolEmitter.srcInfo(b, col.pos());
+                    b.append('}');
+                }
+                b.append("]}}");
+            }
+            case Protocol.PIngestFunction fn -> {
+                b.append("{\"_type\":\"FunctionSource\",\"function\":");
+                ProtocolEmitter.lambda(b, fn.function());
+                b.append('}');
+            }
+        }
+        b.append(",\"storageLayoutClusterColumns\":");
+        columnReads(b, d.storageLayoutClusterColumns());
+        b.append(",\"storageLayoutPartitionColumns\":");
+        columnReads(b, d.storageLayoutPartitionColumns());
+        Protocol.PIngestBusinessTime time = d.businessTime();
+        writeMode(b, d.writeMode(), time == null ? null : new Protocol.PIngestBusinessTime(null, time.passThrough(),
+                time.coalesceTimelineMode()));
+        b.append('}');
+    }
+
+    private static void strings(StringBuilder b, List<String> values) {
+        b.append('[');
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) {
+                b.append(',');
+            }
+            ProtocolEmitter.str(b, values.get(i));
+        }
+        b.append(']');
     }
 
     static void mongoDatabase(StringBuilder b, Protocol.PMongoDatabase m) {
@@ -1982,31 +2416,7 @@ final class TailEmitter {
                 if (j > 0) {
                     b.append(',');
                 }
-                Protocol.PTestAssertion a = t.assertions().get(j);
-                switch (a.expected()) {
-                    case Protocol.PExternalFormatData ef -> {
-                        b.append("{\"_type\":\"equalToJson\","
-                                + "\"expected\":");
-                        MappingEmitter.externalFormatData(b, ef);
-                    }
-                    case Protocol.PRelationElement re -> {
-                        // COMPACT-form `=> Relation #{...}#`
-                        // (ZServiceV2Probe): a BARE relation element
-                        b.append("{\"_type\":\"equalToRelation\","
-                                + "\"expected\":");
-                        MappingEmitter.relationElement(b, re);
-                    }
-                    case Protocol.PEqualToValue ev -> {
-                        b.append("{\"_type\":\"equalTo\","
-                                + "\"expected\":");
-                        ProtocolEmitter.valueSpec(b, ev.value());
-                    }
-                }
-                b.append(",\"id\":");
-                ProtocolEmitter.str(b, a.id());
-                b.append(",\"sourceInformation\":");
-                ProtocolEmitter.srcInfo(b, a.sourceInformation());
-                b.append('}');
+                MappingEmitter.assertion(b, t.assertions().get(j));
             }
             b.append(']');
             if (t.doc() != null) {
@@ -2033,7 +2443,7 @@ final class TailEmitter {
                     ProtocolEmitter.str(b,
                             t.parameters().get(j).name());
                     b.append(",\"value\":");
-                    paramValue(b, t.parameters().get(j).value());
+                    ProtocolEmitter.valueSpec(b, t.parameters().get(j).value());
                     b.append('}');
                 }
                 b.append(']');
@@ -2110,49 +2520,6 @@ final class TailEmitter {
         }
     }
 
-    /** Test-parameter values: the engine's TEST walker wires a REAL
-     *  enumValue node (span = the whole dotted text) where expression
-     *  position uses property-form; collections rewrite one level deep
-     *  (probed service-test-params). */
-    private static void paramValue(StringBuilder b,
-            com.legend.protocol.spec.ValueSpecification v) {
-        if (v instanceof com.legend.protocol.spec.EnumValue e) {
-            SourceInfo ep = e.enumerationPos();
-            SourceInfo vp = e.pos();
-            b.append("{\"_type\":\"enumValue\",\"fullPath\":");
-            ProtocolEmitter.str(b, e.fullPath());
-            b.append(",\"sourceInformation\":");
-            // a model read without source information has neither span
-            ProtocolEmitter.srcInfo(b, ep == null || vp == null ? null
-                    : new SourceInfo(ep.sourceId(), ep.startLine(), ep.startColumn(), vp.endLine(),
-                            vp.endColumn()));
-            b.append(",\"value\":");
-            ProtocolEmitter.str(b, e.value());
-            b.append('}');
-            return;
-        }
-        if (v instanceof com.legend.protocol.spec.PureCollection pc
-                && pc.values().stream().anyMatch(x -> x instanceof
-                        com.legend.protocol.spec.EnumValue)) {
-            b.append("{\"_type\":\"collection\",\"multiplicity\":"
-                    + "{\"lowerBound\":").append(pc.values().size())
-                    .append(",\"upperBound\":")
-                    .append(pc.values().size())
-                    .append("},\"sourceInformation\":");
-            ProtocolEmitter.srcInfo(b, pc.pos());
-            b.append(",\"values\":[");
-            for (int i = 0; i < pc.values().size(); i++) {
-                if (i > 0) {
-                    b.append(',');
-                }
-                paramValue(b, pc.values().get(i));
-            }
-            b.append("]}");
-            return;
-        }
-        ProtocolEmitter.valueSpec(b, v);
-    }
-
     /** The wire query is ALWAYS a lambda, and so is the record's — a bare
      *  expression is a zero-parameter lambda WITHOUT sourceInformation
      *  (DIFF-pinned; wrapped where it is parsed). */
@@ -2218,8 +2585,7 @@ final class TailEmitter {
                         + "\"mapping\":");
                 pointer(b, v.contextPath(), v.contextPathSpan(), "MAPPING");
                 b.append(",\"runtime\":");
-                pointer(b, java.util.Objects.requireNonNull(v.contextSecond()),
-                        v.contextSecondSpan(), "RUNTIME");
+                pointer(b, v.contextSecond(), v.contextSecondSpan(), "RUNTIME");
                 b.append('}');
             }
             case "fromDataSpace" -> {
@@ -2228,8 +2594,7 @@ final class TailEmitter {
                         + "\"_type\":"
                         + "\"dataSpaceDataQualityExecutionContext\","
                         + "\"context\":");
-                ProtocolEmitter.str(b,
-                        java.util.Objects.requireNonNull(v.contextSecond()));
+                ProtocolEmitter.str(b, v.contextSecond());
                 b.append(",\"dataSpace\":");
                 pointer(b, v.contextPath(), v.contextPathSpan(), "DATASPACE");
                 b.append('}');
@@ -2442,7 +2807,7 @@ final class TailEmitter {
                     if (k > 0) {
                         b.append(',');
                     }
-                    testAssertion(b, t.assertions().get(k));
+                    MappingEmitter.assertion(b, t.assertions().get(k));
                 }
                 b.append("],\"id\":");
                 ProtocolEmitter.str(b, t.id());
@@ -2453,30 +2818,6 @@ final class TailEmitter {
             b.append("]}");
         }
         b.append(']');
-    }
-
-    /** One named test assertion — the three expected-value spellings the
-     *  service suites carry, keyed by the assertion's own id. */
-    private static void testAssertion(StringBuilder b, Protocol.PTestAssertion a) {
-        switch (a.expected()) {
-            case Protocol.PExternalFormatData ef -> {
-                b.append("{\"_type\":\"equalToJson\",\"expected\":");
-                MappingEmitter.externalFormatData(b, ef);
-            }
-            case Protocol.PRelationElement re -> {
-                b.append("{\"_type\":\"equalToRelation\",\"expected\":");
-                MappingEmitter.relationElement(b, re);
-            }
-            case Protocol.PEqualToValue ev -> {
-                b.append("{\"_type\":\"equalTo\",\"expected\":");
-                ProtocolEmitter.valueSpec(b, ev.value());
-            }
-        }
-        b.append(",\"id\":");
-        ProtocolEmitter.str(b, a.id());
-        b.append(",\"sourceInformation\":");
-        ProtocolEmitter.srcInfo(b, a.sourceInformation());
-        b.append('}');
     }
 
     private static String strategyWire(String strategy) {

@@ -58,8 +58,19 @@ final class ProjectChecker {
             }
         }
         java.util.Map<String, String> docs = new java.util.LinkedHashMap<>();
-        AppliedFunction modern = normalizeLegacyForms(af, docs);
-        Application a = t.checkGeneric(withMappedColumns(modern), env);
+        AppliedFunction modern = normalizeLegacyForms(af, docs,
+                com.legend.compiler.spec.edition.EditionRules.legacyProjectColumns(t.edition()));
+        // a legacy form (col(fn, 'name'), lambdas and their names) is upstream's project to a TabularDataSet
+        return modern == af ? projected(t, modern, docs, env)
+                : LegacyTdsColumns.typed(t, af, 1, () -> projected(t, modern, docs, env));
+    }
+
+    private static TypedSpec projected(Typer t, AppliedFunction modern, java.util.Map<String, String> docs, Env env) {
+        return of(t.checkGeneric(withMappedColumns(modern), env), docs);
+    }
+
+    /** {@code project} applied as {@code a}; {@code docs}: the documentation of the columns that state one. */
+    static TypedSpec of(Application a, java.util.Map<String, String> docs) {
         List<TypedFuncCol> cols = Args.funcCols(a.args().get(1));
         if (!docs.isEmpty()) {
             // col()'s documentation rides the typed column (the
@@ -149,21 +160,22 @@ final class ProjectChecker {
     }
 
     private static AppliedFunction normalizeLegacyForms(AppliedFunction af,
-            java.util.Map<String, String> docsOut) {
+            java.util.Map<String, String> docsOut,
+            com.legend.compiler.spec.edition.EditionRules.LegacyProjectColumns pairing) {
         List<ValueSpecification> ps = af.parameters();
         if (ps.size() == 3) {
             ValueSpecification lambdas = ps.get(1) instanceof PureCollection ? ps.get(1)
                     : new PureCollection(List.of(ps.get(1)));
             ValueSpecification names = ps.get(2) instanceof PureCollection ? ps.get(2)
                     : new PureCollection(List.of(ps.get(2)));
-            return legacyToModern(af.withParameters(List.of(ps.get(0), lambdas, names)));
+            return legacyToModern(af.withParameters(List.of(ps.get(0), lambdas, names)), pairing);
         }
         if (ps.size() == 2 && (ps.get(1) instanceof LambdaFunction
                 || ps.get(1) instanceof com.legend.protocol.spec.PathLiteral
                 || isLegacyColumnCall(ps.get(1)))) {
             // scalar legacy column: project(col(fn,'name')) — wrap and recurse
             return normalizeLegacyForms(af.withParameters(List.of(ps.get(0), new PureCollection(List.of(ps.get(1))))),
-                    docsOut);
+                    docsOut, pairing);
         }
         if (ps.size() == 2 && ps.get(1) instanceof PureCollection lambdas) {
             List<ValueSpecification> exprs = new ArrayList<>(lambdas.values().size());
@@ -208,7 +220,8 @@ final class ProjectChecker {
                 exprs.add(v);
                 names.add(new CString(derivedColumnName(v)));
             }
-            return legacyToModern(af.withParameters(List.of(ps.get(0), new PureCollection(exprs), new PureCollection(names))));
+            return legacyToModern(af.withParameters(List.of(ps.get(0), new PureCollection(exprs),
+                    new PureCollection(names))), pairing);
         }
         return af;
     }
@@ -255,7 +268,7 @@ final class ProjectChecker {
                 // comment claimed it, the code lacked it): a CATALOG
                 // native in this shape is a computed column, never a
                 // dated property function
-                if (!com.legend.compiler.ResolvedNames.declaredNatives(laf).isEmpty()) {
+                if (com.legend.compiler.ResolvedNames.namesADeclaredNative(laf)) {
                     throw new TypeInferenceException("a name-less project"
                             + " column whose leaf calls the native '"
                             + laf.function() + "' is a computed column —"
@@ -272,20 +285,25 @@ final class ProjectChecker {
     /**
      * Desugar the legacy TDS {@code project(src, [p|expr, …], ['name', …])} into the
      * modern {@code project(src, ~[name:p|expr, …])} &mdash; a pure AST&rarr;AST
-     * rewrite (engine {@code ProjectChecker.rewriteLegacyProject}).
+     * rewrite (engine {@code ProjectChecker.rewriteLegacyProject}). The functions and the names pair as the edition
+     * says ({@link com.legend.compiler.spec.edition.EditionRules#legacyProjectColumns}): one name each in lite's, zipped
+     * in the upstream editions as legend-engine's tds.pure zips them.
      */
-    private static AppliedFunction legacyToModern(AppliedFunction af) {
+    private static AppliedFunction legacyToModern(AppliedFunction af,
+            com.legend.compiler.spec.edition.EditionRules.LegacyProjectColumns pairing) {
         List<ValueSpecification> ps = af.parameters();
         if (!(ps.get(1) instanceof PureCollection lambdas) || !(ps.get(2) instanceof PureCollection names)) {
             throw new TypeInferenceException(
                     "project(source, [lambdas], [names]) expects two collection literals");
         }
-        if (lambdas.values().size() != names.values().size()) {
+        if (lambdas.values().size() != names.values().size()
+                && pairing == com.legend.compiler.spec.edition.EditionRules.LegacyProjectColumns.ONE_NAME_EACH) {
             throw new TypeInferenceException("project has " + lambdas.values().size()
                     + " column expression(s) but " + names.values().size() + " name(s)");
         }
-        List<ColSpec> specs = new ArrayList<>(names.values().size());
-        for (int i = 0; i < names.values().size(); i++) {
+        int columns = Math.min(lambdas.values().size(), names.values().size());
+        List<ColSpec> specs = new ArrayList<>(columns);
+        for (int i = 0; i < columns; i++) {
             if (!(names.values().get(i) instanceof CString name)) {
                 throw new TypeInferenceException("expected a string-literal column name");
             }

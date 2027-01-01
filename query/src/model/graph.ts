@@ -8,10 +8,11 @@
 import type { GenericType, Multiplicity } from '../../../pure-protocol/src/index.ts';
 import {
   pathOf,
-  type Annotated, type PAssociation, type PClass, type PDataSpace, type PElement, type PEnumeration,
+  type Annotated, type PAssociation, type PClass, type PDataProduct, type PDataSpace, type PElement, type PEnumeration,
   type PFunction, type PMapping, type PProfile, type PProperty, type PQualifiedProperty, type PRuntime,
   type PService, type PureModelContextData, type TaggedValue,
 } from '../../../engine-client/src/legend/pmcd.ts';
+import { contextMapping, mappedClasses } from '../../../query-store/src/context.ts';
 
 export const DOC_PROFILE = 'meta::pure::profiles::doc';
 const TEMPORAL_PROFILE = 'meta::pure::profiles::temporal';
@@ -168,6 +169,7 @@ export class ModelGraph {
   readonly mappings: ReadonlyMap<string, PMapping>;
   readonly runtimes: ReadonlyMap<string, PRuntime>;
   readonly dataSpaces: ReadonlyMap<string, PDataSpace>;
+  readonly dataProducts: ReadonlyMap<string, PDataProduct>;
   readonly services: ReadonlyMap<string, PService>;
   readonly functions: ReadonlyMap<string, PFunction>;
 
@@ -184,6 +186,7 @@ export class ModelGraph {
     const mappings = new Map<string, PMapping>();
     const runtimes = new Map<string, PRuntime>();
     const dataSpaces = new Map<string, PDataSpace>();
+    const dataProducts = new Map<string, PDataProduct>();
     const services = new Map<string, PService>();
     const functions = new Map<string, PFunction>();
     for (const e of pmcd.elements) {
@@ -198,6 +201,7 @@ export class ModelGraph {
         case 'mapping': mappings.set(path, e as PMapping); break;
         case 'runtime': runtimes.set(path, e as PRuntime); break;
         case 'dataSpace': dataSpaces.set(path, e as PDataSpace); break;
+        case 'dataProduct': dataProducts.set(path, e as PDataProduct); break;
         case 'service': services.set(path, e as PService); break;
         case 'function': functions.set(path, e as PFunction); break;
         default: break;
@@ -211,6 +215,7 @@ export class ModelGraph {
     this.mappings = mappings;
     this.runtimes = runtimes;
     this.dataSpaces = dataSpaces;
+    this.dataProducts = dataProducts;
     this.services = services;
     this.functions = functions;
 
@@ -353,16 +358,19 @@ export class ModelGraph {
    * out here: that is the engine's mapping analysis, which legend-lite does not serve yet.
    */
   mappedClasses(mappingPath: string): string[] {
-    const out = new Set<string>();
-    const visit = (path: string, seen: Set<string>): void => {
-      if (seen.has(path)) return;
-      seen.add(path);
-      const m = this.mappings.get(path);
-      for (const cm of m?.classMappings ?? []) out.add(cm.class);
-      for (const inc of m?.includedMappings ?? []) if (inc.includedMapping) visit(inc.includedMapping, seen);
-    };
-    visit(mappingPath, new Set());
-    return [...out].sort((a, b) => simpleName(a).localeCompare(simpleName(b)));
+    return mappedClasses(mappingPath, {
+      mapping: (path) => this.mappings.get(path),
+      dataSpace: (path) => this.dataSpaces.get(path),
+      dataProduct: (path) => this.dataProducts.get(path),
+    }).sort((a, b) => simpleName(a).localeCompare(simpleName(b)));
+  }
+
+  /** What a data space's execution context runs on (its default's, when none is named), or why it runs nowhere. */
+  executionOf(ds: PDataSpace, context = ds.defaultExecutionContext): { readonly context: string; readonly mapping: string; readonly runtime: string } {
+    const ec = ds.executionContexts.find((c) => c.name === context);
+    const mapping = ec && contextMapping(ec, (path) => this.dataProducts.get(path));
+    if (!mapping || !ec?.defaultRuntime) throw new Error(`the data space has no execution context '${context}' with a mapping and runtime`);
+    return { context, mapping, runtime: ec.defaultRuntime.path };
   }
 
   /**

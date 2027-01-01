@@ -94,6 +94,39 @@ class OwnCorpusConformanceTest {
             // no such mapping-element parser, by design on our side
             return "LITE-DESIGN-inline-association";
         }
+        if (text.contains("###Lakehouse") || text.contains("###DataProduct")) {
+            // the desk's data products, 2026-10-29 (REVIEWED): Legend's
+            // ###Lakehouse Ingest, whose grammar is closed, read by lite's
+            // own (OWN_CORPUS_DECISIONS §16) -- a section the engine's
+            // public grammar has no parser for; since 2026-11-15 (REVIEWED)
+            // also Legend's ###DataProduct, lite's grammar for Studio's
+            // dataProduct (data-product-shape), which the pinned engine has none for
+            return "LITE-DESIGN-lakehouse";
+        }
+        if (msg.contains("Unknown database type 'Kafka'")) {
+            // lite's own Kafka connection, outside a ###Lakehouse text
+            // (2026-12-10 on claude/deephaven-3-browser; on main
+            // 2026-12-18) -- declared with the ingests that read topics
+            // (OWN_CORPUS_DECISIONS §16), a connection type the engine's
+            // DatabaseType enum lacks
+            return "LITE-DESIGN-lakehouse";
+        }
+        if (msg.contains("Unknown database type 'Iceberg'")) {
+            // a catalog of Iceberg tables, which a Deployment's history names
+            // (2026-12-28, step 2 of docs/designs/2026-12-27-iceberg-tables.md,
+            // signed by the user that day) -- declared with the ingests it
+            // keeps (OWN_CORPUS_DECISIONS §16), a connection type the engine's
+            // DatabaseType enum lacks
+            return "LITE-DESIGN-lakehouse";
+        }
+        if (msg.contains("Unknown database type 'Deephaven'")) {
+            // a Deephaven server as a database of lite's (2026-10-22 on
+            // claude/deephaven-3-browser; on main 2026-12-18, phase 2 of
+            // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
+            // OWN_CORPUS_DECISIONS §15) -- a connection type the engine's
+            // DatabaseType enum lacks, as SQLite's
+            return "LITE-DESIGN-deephaven-backend";
+        }
         if (msg.contains("Unknown database type 'SQLite'")) {
             // the SQLite execution backend (BACKEND_PORTABILITY) — a lite
             // connection type the engine's DatabaseType enum lacks
@@ -123,6 +156,16 @@ class OwnCorpusConformanceTest {
         }
         if (text.matches("(?s).*query:\\s*[\\w$]+(::[\\w$]+)+\\s*;.*")) {
             return "LITE-DESIGN-mapping-as-function";
+        }
+        // a user-declared primitive (`Primitive w::ExtInt extends Integer`):
+        // legend-pure's M3 grammar, which lite's model grammar keeps --
+        // legend-engine's core_relational Pure, which legend-pure compiles,
+        // maps a column to one
+        // (Interaction_ExtendedPrimitives.id, relationalSetUp.pure:885) --
+        // and legend-engine's model grammar lacks (2026-12-17, REVIEWED,
+        // PR #333, the normalizer on demand's step 2 fidelity)
+        if (text.matches("(?s)(.*\\n)?\\s*Primitive\\s+[\\w:]+\\s+extends\\s.*")) {
+            return "PURE-DIALECT-primitive";
         }
         // legend-pure m2 diagram spelling (geometry attrs) — pure-dialect,
         // not engine grammar (DiagramAntlrParser.g4 widthFirst/heightFirst)
@@ -299,21 +342,139 @@ class OwnCorpusConformanceTest {
                 // bumps are always okay"): ComparisonProvenanceTest's model of functions generic over relations
                 // (x::twos<T>, x::keep<T>), where a generic body's comparison and a body's lambda typed into one must
                 // name the function they were written in
-                Map.entry("PURE-DIALECT-generics", 18),
+                // 18 -> 19 (2026-12-24, PR #525's review; the user's standing word of 2026-11-24, "parser bumps are
+                // always okay"): TableIsOneValueTest's nd::pick<T>, a generic function in which a table's first() must
+                // still be the table
+                Map.entry("PURE-DIALECT-generics", 19),
                 Map.entry("DIALECT-milestoning-range", 1),
                 Map.entry("ENGINE-TEST-SCOPED-section", 1),
                 Map.entry("LITE-DESIGN-inline-association", 2),
                 // 0 -> 1 (IQ island, 2026-10-14, REVIEWED): the model whose
                 // function is an #IQ{...}# island (IqIslandRoundTripTest)
                 Map.entry("LITE-DESIGN-iq-island", 1),
+                // 0 -> 1 (2026-12-18, the lakehouse's connections: PureV1ApiTest's
+                // Kafka connection, lite's own), 1 -> 2 (2026-12-18, PR #339's
+                // audit: the model of planner/SourceConnectionsInARuntimeTest, a
+                // runtime that binds a Kafka connection beside a database), then
+                // 2 -> 8 (2026-12-18, phase 1
+                // of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, the lakehouse;
+                // each REVIEWED on claude/deephaven-3-browser, 2026-10-29 to
+                // 2026-12-10, where the count was 9 with the Deephaven
+                // targets' two models, which stay there): LakehouseIngestTest's
+                // two models, Legend's ###Lakehouse form and the desk's shapes;
+                // DeploymentPlannerTest's two, the in-tab deployment's and the
+                // data product's; IngestTopicsTest's and DuckDbIngestPlansTest's
+                // stores (OWN_CORPUS_DECISIONS §16)
+                // 8 -> 10 (2026-12-18, phase 4 of
+                // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit,
+                // PR #356: a deployment's plan for a Deephaven server):
+                // DeploymentPlannerTest's Deephaven server models, back with
+                // the planner's server half (REVIEWED on
+                // claude/deephaven-3-browser 2026-11-15), and the deephaven
+                // door's model in BoundaryRequestsAreClosedTest, new
+                // (OWN_CORPUS_DECISIONS §16)
+                // 10 -> 11 (2026-12-22, step 1 of
+                // docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by
+                // the user that day): IngestAccessorTest's model, whose
+                // datasets are read by name (OWN_CORPUS_DECISIONS §16)
+                // 11 -> 14 (2026-12-22, PR #430, step 1 of the same page):
+                // the models of a query on a deployment, two in
+                // DeploymentPlannerTest and one in DuckDbIngestPlansTest
+                // (OWN_CORPUS_DECISIONS §16)
+                // 14 -> 15 (2026-12-22, step 2 of the same page, the load
+                // command): LoadCommandTest's model
+                // (OWN_CORPUS_DECISIONS §16)
+                // 15 -> 16 (2026-12-24, the first pull request of step 2 of
+                // docs/designs/2026-12-24-materialized-views-and-availability.md,
+                // signed by the user that day): MaterializedViewTest's stores, a
+                // database that includes the ingests its views are in and
+                // read (OWN_CORPUS_DECISIONS §16)
+                // 16 -> 17 (2026-12-25, step 4 (e) of the same page, views
+                // on a live target): DuckDbIngestPlansTest's model of views
+                // deployed on a live target (OWN_CORPUS_DECISIONS §16)
+                // 17 -> 18 (2026-12-25, step 4 (f) of the same page, views
+                // on a Deephaven server): DeploymentPlannerTest's model of
+                // views a server's plan makes (OWN_CORPUS_DECISIONS §16)
+                // 18 -> 19 (2026-12-26, step 3 of
+                // docs/designs/2026-12-26-query-from-anywhere.md, DataCube on
+                // Postgres through lite's server): the model of
+                // KerberosDataCubePostgresTest, an ingest kept on Postgres and
+                // a data product over it (OWN_CORPUS_DECISIONS §16)
+                // 19 -> 20 (2026-12-26, step 1 of
+                // docs/designs/2026-12-26-bitemporal-milestoning.md, signed by
+                // the user that day): DatedClassTest's model, classes over
+                // the datasets of two ingests (OWN_CORPUS_DECISIONS §16)
+                // 20 -> 21 (2026-12-26, step 6 of
+                // docs/designs/2026-12-26-query-from-anywhere.md, Snowflake
+                // through lite's server): SnowflakeTokenTest's model, two
+                // ingests kept there (OWN_CORPUS_DECISIONS §16)
+                // 21 -> 22 (2026-12-27, pull request (c) of
+                // docs/designs/2026-12-24-data-quality-rules.md, signed by the
+                // user on 2026-12-26): CheckCommandTest's model, a function
+                // over an ingest's dataset, which a class is mapped to
+                // (OWN_CORPUS_DECISIONS §16)
+                // 22 -> 23 (2026-12-27, step 1 of
+                // docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md,
+                // signed by the user on 2026-12-26): OnlyLoadedTablesTest's
+                // model, a view and a data product that come to a table in
+                // every way there is (OWN_CORPUS_DECISIONS §16)
+                // 23 -> 24 (2026-12-28, step 2 of
+                // docs/designs/2026-12-27-iceberg-tables.md, signed by the
+                // user that day; the user's standing word of 2026-11-24,
+                // "parser bumps are always okay"): HistoryPlannerTest's
+                // connection to a catalog of Iceberg tables
+                // (OWN_CORPUS_DECISIONS §16)
+                // 24 -> 25 (2026-12-28, the same step and word):
+                // LoadIntoACatalogDuckDbTest's model, an ingest kept in a catalog
+                // (OWN_CORPUS_DECISIONS §16)
+                // 25 -> 26 (2026-12-30, point 6 of
+                // docs/designs/2026-12-28-who-makes-and-who-loads.md, signed
+                // by the user on 2026-12-28; the same standing word):
+                // RightsCommandTest's model, an ingest and its deployments
+                // (OWN_CORPUS_DECISIONS §16)
+                // 26 -> 27 (2026-12-30, build order 4 of
+                // docs/designs/2026-12-29-teams-use-each-others-models.md,
+                // signed by the user on 2026-12-29; the same standing word):
+                // AskedThroughADataSpaceTest's model, a product and the data
+                // space that names it (OWN_CORPUS_DECISIONS §16)
+                Map.entry("LITE-DESIGN-lakehouse", 27),
+                // 0 -> 1 (2026-12-18, phase 2 of
+                // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
+                // REVIEWED on claude/deephaven-3-browser 2026-10-29):
+                // PureV1ApiTest's Deephaven connection, lite's own JSON read
+                // where the engine's routes refuse it
+                // (docs/ONE_CONNECTION_DESK_2026_10_28.md D1;
+                // OWN_CORPUS_DECISIONS §15)
+                // 1 -> 2 (2026-12-19, phase 5 of
+                // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit:
+                // KeptBaseTest's model, a grid's base planned on a Deephaven
+                // connection, lite's own; its host declared in
+                // OwnDialectCensusTest; the user's standing word of
+                // 2026-11-24, "parser bumps are always okay")
+                Map.entry("LITE-DESIGN-deephaven-backend", 2),
                 // 20 -> 21 (2026-09-13, REVIEWED, composition step 1): the
                 // routed-navigate witness is a function-form mapping by design
-                Map.entry("LITE-DESIGN-mapping-as-function", 21),
+                // 21 -> 22 (2026-12-21, PR #413's second review; the user's
+                // standing word of 2026-11-24, "parser bumps are always okay"):
+                // IncludeDataSpaceTest's function-form mapping over a library,
+                // its include of the library's mapping read as the one text's
+                // 22 -> 24 (2026-12-21, PR #416, the user's word "2 yes fix"
+                // and the standing word above): a function-form mapping
+                // defined twice, refused as "Duplicated element" -- in
+                // IncludeRulesTest, and over a library's mapping of its name in
+                // IncludeDataSpaceTest
+                Map.entry("LITE-DESIGN-mapping-as-function", 24),
                 Map.entry("LITE-DESIGN-sqlite-backend", 2),
                 // 0 -> 1 (2026-11-13, REVIEWED, the final audit's item 2; S64): the TIMESTAMP_NS column of
                 // TestDataRoutesTest.aNanosecondKeyFindsItsOwnRow, lite's grammar extension
                 Map.entry("LITE-DESIGN-timestamp-ns", 1),
                 Map.entry("PURE-DIALECT-diagram", 1),
+                // 0 -> 1 (2026-12-17, REVIEWED, PR #333, the normalizer on demand's step 2 fidelity; the user's
+                // standing word of 2026-11-24, "parser bumps are always okay"): MappingFidelityIntegrationTest's model
+                // of user-declared primitives, each property beside its base's over one column -- the case
+                // legend-engine's core_relational Pure maps (legend-pure compiles it), which only legend-pure's
+                // grammar and lite's can write
+                Map.entry("PURE-DIALECT-primitive", 1),
                 // 16 -> 17 (2026-10-26, REVIEWED, docs/SEMANTICS_REGISTER.md S112): UserFunctionIntegrationTest
                 // $RelationGeneric's columns-by-name library (test::mean<T,X,Z,V,O>, ColSpec<X⊆T>: DataCube's
                 // timeseries form), a function generic over relations

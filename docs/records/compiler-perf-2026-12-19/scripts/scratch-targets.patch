@@ -1,0 +1,45 @@
+diff --git a/wasm/BUILD.bazel b/wasm/BUILD.bazel
+index 08f5c5ac..3bd6becc 100644
+--- a/wasm/BUILD.bazel
++++ b/wasm/BUILD.bazel
+@@ -4,7 +4,7 @@ load("@bazel_skylib//rules:build_test.bzl", "build_test")
+ load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library")
+ load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+ load("//tools/js:defs.bzl", "node_test")
+-load("//tools/java:defs.bzl", "legend_java_library")
++load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
+ 
+ load("//tools/java_run:defs.bzl", "java_run")
+ load("//tools/teavm:defs.bzl", "teavm_wasm")
+@@ -367,3 +367,31 @@ build_test(
+ )
+ 
+ guards_package()
++
++# SCRATCH (never committed): docs/records/normalizer-on-demand-2026-12-16/README.md, "Method"
++legend_java_library(
++    name = "scratch_normbench",
++    nullaway = False,
++    srcs = glob(["scratch_normbench/*.java"]),
++    deps = [":boundary", ":edge_boundary", "//core:edge", "//core:plan_side", "//json"],
++)
++
++legend_java_binary(
++    name = "scratch_normbench_jvm",
++    main_class = "normbench.NormBench",
++    jvm_flags = ["-Xmx6g"],
++    runtime_deps = [":scratch_normbench"],
++)
++
++legend_java_library(
++    name = "scratch_normbench_wasm_lib",
++    nullaway = False,
++    srcs = glob(["scratch_normbench_wasm/*.java"]),
++    deps = [":boundary", ":edge_boundary", ":tab", "//core:edge", "//core:plan_side", "//json", "//tools/teavm:api"],
++)
++
++teavm_wasm(
++    name = "scratch_normbench_wasm",
++    main_class = "normbenchwasm.WasmBench",
++    deps = [":scratch_normbench_wasm_lib", "@maven_teavm//:org_teavm_teavm_classlib", "@maven_teavm//:org_teavm_teavm_jso"],
++)

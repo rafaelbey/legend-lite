@@ -43,6 +43,8 @@ import com.legend.compiler.spec.typed.TypedSpec;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -192,6 +194,28 @@ class TypeCheckerTest {
         assertThrows(TypeInferenceException.class,
                 () -> typeQuery(T_PERSON + "->filter(x|$x.NONEXISTENT > 25)"),
                 "Should reject reference to non-existent column");
+    }
+
+    @Test
+    void aLinkOrAnAssociationOfWhatIsNoTableIsACompileError() {
+        String firms = "#>{test::PersonDatabase.T_FIRM}#";
+        String extent = "test::Firm.all()";
+        String on = "{p, f | $p.LAST_NAME == $f.LEGAL_NAME}";
+        String link = "->meta::legend::lite::legacyNavigate(~firm: " + extent + ", ";
+        String route = "[meta::legend::lite::route(" + extent + ", ";
+        for (String right : List.of(link + firms + ", " + on + ")", link + route + firms + ", " + on + ")])")) {
+            assertNotNull(typeQuery(T_PERSON + right), right);
+        }
+        for (String wrong : List.of(
+                T_PERSON + link + extent + ", " + on + ")",
+                extent + link + firms + ", " + on + ")",
+                T_PERSON + link + route + extent + ", " + on + ")])",
+                extent + link + route + firms + ", " + on + ")])",
+                "{a: test::Firm[1], b: test::Firm[1] | meta::legend::lite::legacyAssocPredicate($a, $b, "
+                        + extent + ", " + firms + ", " + on + ")}")) {
+            assertEquals("expected a Relation, got test::Firm",
+                    assertThrows(TypeInferenceException.class, () -> typeQuery(wrong), wrong).getMessage(), wrong);
+        }
     }
 
     @Test
@@ -771,9 +795,9 @@ class TypeCheckerTest {
         // never the signature's Relation<Any> placeholder.
         TypedSpec n = typeQuery("""
                 #TDS
-                  id:Integer, name, score:Float
-                  1, joe, 1.5
-                  2, bob, 2.5
+                  id:Integer, name, score:Float, price:Decimal
+                  1, joe, 1.5, 1.25
+                  2, bob, 2.5, 7
                 #""");
         TypedTds tds = assertInstanceOf(TypedTds.class, n);
         assertEquals(2, tds.rows().size());
@@ -781,6 +805,7 @@ class TypeCheckerTest {
         assertEquals(Type.Primitive.INTEGER, columnType(rt, "id"));
         assertEquals(Type.Primitive.STRING, columnType(rt, "name"), "inferred from 'joe'");
         assertEquals(Type.Primitive.FLOAT, columnType(rt, "score"));
+        assertEquals(Type.Primitive.DECIMAL, columnType(rt, "price"), "with no digits, as Pure has it");
     }
 
     @Test

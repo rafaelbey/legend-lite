@@ -1,6 +1,7 @@
 package com.legend.lexer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -16,9 +17,8 @@ import java.util.List;
  * {@link Lexer} typically over-allocates). Only indices {@code 0 ≤ i &lt; count()}
  * are valid. {@code types[i]} holds the ordinal of a {@link TokenType};
  * {@code starts[i]} and {@code ends[i]} are byte offsets into the
- * original source string. Token text is computed on demand by
- * {@code source.substring(starts[i], ends[i])} &mdash; no {@code String}
- * is allocated up front.
+ * original source string. Token text is computed on demand
+ * ({@link #name(int, int)}) &mdash; no {@code String} is allocated up front.
  *
  * <p>The arrays are handed off by reference from {@link Lexer} with no
  * {@code Arrays.copyOf} trim &mdash; matches engine's hot-path-and-tail
@@ -47,6 +47,11 @@ public final class TokenStream {
     private final int[] ends;
     private final java.util.List<SkippedSection> skippedSections;
     private final java.util.List<SectionHeader> sectionHeaders;
+    /** How many lines above its place in the source this stream reports every position: 0 but for a range lexed to
+     *  be read as upstream reads it ({@link #lexRange(int, int, int)}), and what is cut or lexed from one. */
+    private final int linesUp;
+    /** The names of the source, which every slice of it shares. */
+    private final Names names;
 
     /** A section whose CONTENT the lexer raw-skipped (opaque DSL — e.g.
      *  Diagram color literals are unlexable Pure). Recorded, never silent:
@@ -92,6 +97,12 @@ public final class TokenStream {
     TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
             java.util.List<SkippedSection> skippedSections,
             java.util.List<SectionHeader> sectionHeaders) {
+        this(source, count, types, starts, ends, skippedSections, sectionHeaders, 0, new Names(source));
+    }
+
+    TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
+            java.util.List<SkippedSection> skippedSections,
+            java.util.List<SectionHeader> sectionHeaders, int linesUp, Names names) {
         this.source = source;
         this.count = count;
         this.types = types;
@@ -99,6 +110,8 @@ public final class TokenStream {
         this.ends = ends;
         this.skippedSections = java.util.List.copyOf(skippedSections);
         this.sectionHeaders = java.util.List.copyOf(sectionHeaders);
+        this.linesUp = linesUp;
+        this.names = names;
     }
 
     /** The 1-based line on which the enclosing {@code ###name} section's
@@ -151,9 +164,14 @@ public final class TokenStream {
         return ends[i];
     }
 
-    /** Verbatim source slice for token at index {@code i}. Allocates one {@code String}. */
+    /** Verbatim source slice for token at index {@code i}: {@link #name} of its characters. */
     public String text(int i) {
-        return source.substring(starts[i], ends[i]);
+        return name(starts[i], ends[i]);
+    }
+
+    /** The source's characters from {@code start} to {@code end}, one {@code String} a name ({@link Names}). */
+    public String name(int start, int end) {
+        return names.of(source, start, end);
     }
 
     // ---- source positions -------------------------------------------------
@@ -177,26 +195,36 @@ public final class TokenStream {
     private int[] lineStarts() {
         int[] ls = lineStarts;
         if (ls == null) {
-            int lines = 1;
-            for (int i = 0, n = source.length(); i < n; i++) {
-                if (source.charAt(i) == '\n') {
-                    lines++;
+            // one pass, the text searching for each newline itself, where two passes of charAt counted the lines,
+            // then filled the table (2026-12-20)
+            int[] at = new int[Math.max(16, source.length() / 32)];
+            int n = 1;   // at[0] == 0: the first line starts at the text's start
+            for (int nl = source.indexOf('\n'); nl >= 0; nl = source.indexOf('\n', nl + 1)) {
+                if (n == at.length) {
+                    at = Arrays.copyOf(at, n * 2);
                 }
+                at[n++] = nl + 1;
             }
-            ls = new int[lines];
-            int k = 1;
-            for (int i = 0, n = source.length(); i < n; i++) {
-                if (source.charAt(i) == '\n') {
-                    ls[k++] = i + 1;
-                }
-            }
+            ls = n == at.length ? at : Arrays.copyOf(at, n);
             lineStarts = ls;
         }
         return ls;
     }
 
-    /** 1-based line for a source character offset. Binary search over the line index. */
+    /** 1-based line for a source character offset. */
     public int lineOf(int offset) {
+        return lineIndex(offset) + 1 - linesUp;
+    }
+
+    /** The offset the 1-based {@code line} starts at, or -1 for a line the source has not. */
+    public int lineStart(int line) {
+        int[] ls = lineStarts();
+        int index = line - 1 + linesUp;
+        return index >= 0 && index < ls.length ? ls[index] : -1;
+    }
+
+    /** Which line of the source holds {@code offset}, the first being 0. Binary search over the line index. */
+    private int lineIndex(int offset) {
         int[] ls = lineStarts();
         int lo = 0;
         int hi = ls.length - 1;
@@ -208,14 +236,14 @@ public final class TokenStream {
                 hi = mid - 1;
             }
         }
-        return lo + 1;
+        return lo;
     }
 
     /** 1-based column for a source character offset — counted in CODE
      *  POINTS, matching ANTLR: a non-BMP character (emoji, CJK Ext-B) is
      *  ONE column, not two UTF-16 units (deep audit #2 finding 1c). */
     public int columnOf(int offset) {
-        int lineStart = lineStarts()[lineOf(offset) - 1];
+        int lineStart = lineStarts()[lineIndex(offset)];
         return source.codePointCount(lineStart, offset) + 1;
     }
 
@@ -239,20 +267,20 @@ public final class TokenStream {
             // seed by BINARY SEARCH: token starts are file-absolute, so a
             // slice starting at file line L paid L linear iterations here —
             // O(K*L) across K slices (deep-audit H1, the best-ratio fix)
-            int line = n > 0 ? lineOf(starts[0]) - 1 : 0;
+            int line = n > 0 ? lineIndex(starts[0]) : 0;
             for (int i = 0; i < n; i++) {
                 int s = starts[i];
                 while (line + 1 < ls.length && ls[line + 1] <= s) {
                     line++;
                 }
-                sl[i] = line + 1;
+                sl[i] = line + 1 - linesUp;
                 sc[i] = s - ls[line] + 1;
                 int e = Math.max(s, ends[i] - 1);
                 int eline = line;
                 while (eline + 1 < ls.length && ls[eline + 1] <= e) {
                     eline++;
                 }
-                el[i] = eline + 1;
+                el[i] = eline + 1 - linesUp;
                 ec[i] = e - ls[eline] + 1;
             }
             tp = new int[][]{sl, sc, el, ec};
@@ -308,10 +336,17 @@ public final class TokenStream {
      *  this stream's, shared (W0.8: before, every island was copied into a string padded with one newline per
      *  line above it, lexed and indexed again -- 14% of the stress corpus's run). */
     public TokenStream lexRange(int from, int to) {
+        return lexRange(from, to, 0);
+    }
+
+    /** {@link #lexRange(int, int)} with every position reported {@code linesUp} lines above its place: a range
+     *  upstream reads from a line above the one its text starts on (an aggregate's lambda, read from the line of
+     *  its {@code ~modelOperation}). */
+    public TokenStream lexRange(int from, int to, int linesUp) {
         if (from < 0 || to > source.length() || from > to) {
             throw new IndexOutOfBoundsException("lexRange(" + from + ", " + to + ") outside the source");
         }
-        TokenStream s = Lexer.tokenizeRange(source, from, to);
+        TokenStream s = Lexer.tokenizeRange(source, from, to, this.linesUp + linesUp, names);
         s.lineStarts = lineStarts();
         return s;
     }
@@ -350,7 +385,7 @@ public final class TokenStream {
         // slice that forgot its ###section made parseSingle refuse a
         // Mapping that sat inside ###Mapping — ModelOrchestrator, LITE)
         TokenStream s = new TokenStream(source, len, tSlice, sSlice, eSlice,
-                skippedSections, sectionHeaders);
+                skippedSections, sectionHeaders, linesUp, names);
         // SHARE the parent's line index: rebuilding it rescans the WHOLE source per
         // slice, and span-everywhere parsing made that quadratic (corpus-gate profile:
         // the lineStarts/tokenPositions BUILD dominated every sample). lineStarts

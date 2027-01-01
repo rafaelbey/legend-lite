@@ -20,6 +20,10 @@ package org.teavm.classlib.java.lang;
  *  offered upstream yet: equals compares two strings' characters in one loop over their arrays (charactersGet), where
  *  it called charAt on each side, each checking its index, and length() on each pass; and two strings whose hashes
  *  are both computed and differ are unequal at once (equal strings have equal hashes). The answer is the same.
+ *  And 2026-12-20: join over an Iterable takes each element's text once and copies each once into a result of their
+ *  exact length, where it appended them to a growing builder a character at a time; it answers as the JDK's join
+ *  does, a null element written "null", where 0.15.0's threw. And 2026-12-29: concat copies each string's characters
+ *  at once (getChars), where it read them one by one through charAt.
  */
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.UnsupportedCharsetException;
@@ -472,13 +476,8 @@ public final class TString extends TObject implements TSerializable, TComparable
         }
 
         var buffer = new char[length() + str.length()];
-        int index = 0;
-        for (int i = 0; i < length(); ++i) {
-            buffer[index++] = charAt(i);
-        }
-        for (int i = 0; i < str.length(); ++i) {
-            buffer[index++] = str.charAt(i);
-        }
+        getChars(0, length(), buffer, 0);
+        str.getChars(0, str.length(), buffer, length());
         return TString.fromArray(buffer);
     }
 
@@ -949,18 +948,33 @@ public final class TString extends TObject implements TSerializable, TComparable
     }
 
     public static String join(CharSequence delimiter, Iterable<? extends CharSequence> elements) {
-        var iter = elements.iterator();
-        if (!iter.hasNext()) {
+        // each element's text once, then each copied once into a result of their exact length, as the JDK's join
+        // does (lite's own change, 2026-12-20): a builder from 16 characters grew by copying, and took each element
+        // a character at a time
+        String between = delimiter.toString();
+        java.util.ArrayList<String> parts = new java.util.ArrayList<>();
+        int resultLength = 0;
+        for (CharSequence element : elements) {
+            String part = String.valueOf(element);
+            parts.add(part);
+            resultLength += part.length();
+        }
+        if (parts.isEmpty()) {
             return "";
         }
-
-        var sb = new StringBuilder();
-        sb.append(iter.next());
-        while (iter.hasNext()) {
-            sb.append(delimiter);
-            sb.append(iter.next());
+        resultLength += (parts.size() - 1) * between.length();
+        char[] chars = new char[resultLength];
+        int index = 0;
+        for (int i = 0; i < parts.size(); ++i) {
+            if (i > 0) {
+                between.getChars(0, between.length(), chars, index);
+                index += between.length();
+            }
+            String part = parts.get(i);
+            part.getChars(0, part.length(), chars, index);
+            index += part.length();
         }
-        return sb.toString();
+        return (String) (Object) fromArray(chars);
     }
 
     public TString repeat(int count) {

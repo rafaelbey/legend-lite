@@ -6,6 +6,7 @@
 
 load("@rules_java//java:defs.bzl", "java_test")
 load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
+load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/clickhouse:defs.bzl", "EMBEDDED_CLICKHOUSE_COMPATIBLE")
@@ -24,6 +25,17 @@ load(":server_folder.bzl", "server_folder")
 
 # PRIVATE BY DEFAULT (Bazel workplan P1-20): a target is visible outside core only where it says to whom.
 package(default_visibility = ["//visibility:private"])
+
+# lite's fixed, versioned Deephaven loader: what a server runs at start to make a deployment's tables from its plan
+# (docs/DEPLOYMENT_DESIGN_2026_11_14.md §9; com.legend.sql.dialect.DeephavenLoad's VERSION). On main from phase 4 of
+# docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md (its third unit): lite's own Groovy, which the user's server runs and which
+# calls that server's API; nothing of Deephaven's is in it. Its top, and the server's log each time it makes tables,
+# carry the licence's warning (docs/USING_DEEPHAVEN.md)
+copy_to_bin(
+    name = "deephaven_loader",
+    srcs = ["src/main/deephaven/legend-loader.groovy"],
+    visibility = ["//datacube:__pkg__"],
+)
 
 # THE TEST RUNNER AND COMPATIBILITY (step 9's S5, 2026-11-30): the packages that build on the core and that the core never
 # names -- the test runner (test-runner/), a legend-engine project's own tests and the tests' harness under the
@@ -116,6 +128,12 @@ legend_java_library(
     deps = ["//base", "//json"],
     visibility = ["//native:__pkg__", "//query-store:__pkg__"],
 )
+# DEEPHAVEN'S WIRE (docs/DEEPHAVEN_PLAN_2026_10_22.md DH11, DH22): the messages the planner writes for a Deephaven
+# server, from their JSON form to protobuf's bytes, by a field table a test checks against Deephaven's own definitions
+# (the tests read the bytes back with a decoder of their own, ProtoRead). //base, //json and :cache (its SHA-256) only, and no Deephaven code. Plan-side code: the planner is its
+# one reader, writing a statement's request (planner.BinaryRequests; docs/designs/2026-12-18-deephaven-landing-phase-2.md,
+# unit 2).
+legend_java_library(name = "deephaven_wire", srcs = glob(["src/main/java/com/legend/deephaven/*.java"]), deps = ["//base", "//json", ":cache"])
 # visible to //datacube: its catalog corpus and offer facts generators read the protocol directly
 # legend-engine's sentence of a query store's refusal (the P2 checkpoint audit's M2, 2026-11-16): the edge's, its own
 # target so the query-store page (TeaVM) words upstream's path with it and carries no server or planner
@@ -126,7 +144,7 @@ legend_java_library(
     visibility = ["//native:__pkg__", "//query-store:__pkg__"],
 )
 legend_java_library(name = "protocol", srcs = glob(["src/main/java/com/legend/protocol/**/*.java"]), deps = ["//base", "//json", ":values"], visibility = [":test_machinery", "//datacube:__pkg__"])
-legend_java_library(name = "model", visibility = [":test_machinery"], srcs = glob(["src/main/java/com/legend/model/*.java"]), deps = ["//base", ":protocol"])
+legend_java_library(name = "model", visibility = [":test_machinery"], srcs = glob(["src/main/java/com/legend/model/*.java"]), deps = ["//base", ":error", ":protocol"])
 legend_java_library(
     name = "parser",
     srcs = glob(["src/main/java/com/legend/parser/**/*.java"]),
@@ -200,11 +218,19 @@ legend_java_library(
     srcs = glob(["src/main/java/com/legend/lineage/*.java"]),
     deps = ["//base", ":builtin", ":compiler", ":compiler_element_type", ":error", ":model", ":platform", ":protocol", ":sql"],
 )
+# JAVA CLASSES FROM A MODEL (docs/designs/2026-12-24-java-classes-from-a-model.md): the compiled model's classes and
+# enumerations as Java source for a person's own project. It reads the compiler's model and nothing after it.
+legend_java_library(
+    name = "javaclasses",
+    visibility = [":test_machinery"],
+    srcs = glob(["src/main/java/com/legend/javaclasses/*.java"]),
+    deps = ["//base", ":builtin", ":compiler", ":compiler_element_type", ":model", ":protocol", ":values"],
+)
 legend_java_library(
     name = "validation",
     visibility = [":test_machinery"],
     srcs = glob(["src/main/java/com/legend/validation/*.java"]),
-    deps = ["//base", ":builtin", ":compiler", ":compiler_element_type", ":error", ":model", ":protocol"],
+    deps = ["//base", ":builtin", ":compiler", ":compiler_element_type", ":error", ":model", ":platform", ":protocol"],
 )
 legend_java_library(
     name = "lowering",
@@ -247,8 +273,10 @@ legend_java_library(
     # says it at the class level; tools/deps/core-layers.txt pins this list.
     # //duckdb: DuckDB read through its C library, the binding's sessions (the serving path's step 8, D16, 2026-12-14):
     # a runtime library of the product's own, reaching //base alone, never a planning one
-    deps = ["//base", "//duckdb", "//json", ":cache", ":diagnostics", ":error", ":execution_plan", ":result", ":sql",
-            ":values"],
+    deps = ["//base", "//duckdb", "//json", ":cache", ":caller", ":diagnostics", ":error", ":execution_plan", ":result",
+            ":sql", ":values",
+            # the pool exec keeps things in (docs/designs/2026-12-20-commons-pool.md)
+            "@commons_pool2//jar"],
 )
 # (THE PROGRAM RUNNER, :exec_program, its own target since 2026-11-08: folded into :exec, step 9's S8, 2026-11-30 -- it
 # is exec's one walker, the product's plans of several steps run by it too)
@@ -285,9 +313,9 @@ legend_java_library(
     visibility = [":test_machinery", "//datacube:__pkg__"],
     srcs = _PLANNER_SRCS,
     deps = [
-        "//base", ":builtin", ":cache", ":compiler", ":compiler_element_type", ":database", ":door", ":error",
-        ":execution_plan", ":lineage", ":lowering", ":model", ":normalizer", ":parser", ":plan", ":platform",
-        ":protocol", ":resolver", ":setup", ":sql", ":sql_dialect", ":validation", ":values",
+        "//base", "//json", ":builtin", ":cache", ":compiler", ":compiler_element_type", ":database", ":deephaven_wire",
+        ":door", ":error", ":execution_plan", ":lineage", ":lowering", ":model", ":normalizer", ":parser", ":plan",
+        ":platform", ":protocol", ":resolver", ":setup", ":sql", ":sql_dialect", ":validation", ":values",
     ],
 )
 
@@ -297,13 +325,23 @@ legend_java_library(
 # planning and running in one package; that package is deleted.
 # THE PRODUCT'S DOOR: a query planned by its one planning entry (TypedQuery.executionPlan) and run by exec's product
 # run (ProductRun). It carries none of the test's machinery: the server depends on it alone.
+# WHO A RUN IS FOR (docs/designs/2026-12-24-server-auth-delegation.md): a person's Kerberos ticket, the only library beside
+# the server's that names Java's Kerberos. Exec opens a session with it, the server makes it, Execution hands it on; the
+# plan side cannot see it (_PLAN_SIDE_TARGETS), and ArchitectureTest names the classes that may
+legend_java_library(
+    name = "caller",
+    srcs = glob(["src/main/java/com/legend/caller/*.java"]),
+    visibility = ["//visibility:private"],
+    deps = ["//base"],
+)
+
 legend_java_library(
     name = "execution",
     srcs = [
         "src/main/java/com/legend/Execution.java",
         "src/main/java/com/legend/package-info.java",
     ],
-    deps = ["//base", ":compiler", ":database", ":exec", ":execution_plan", ":planner", ":platform", ":result"],
+    deps = ["//base", ":caller", ":compiler", ":database", ":exec", ":execution_plan", ":planner", ":platform", ":result"],
 )
 # (THE TEST BODY'S DOOR, :test_execution, and THE TEST-PLANNING LIBRARY, :testplan: //test-runner's since step 9's S5,
 # 2026-11-30)
@@ -325,6 +363,7 @@ legend_java_library(
         "src/main/java/com/legend/server/LiteV1Api.java",
         # lite's own grammar and typing routes (the HOST stream, 2026-11-17)
         "src/main/java/com/legend/server/LiteV1Planning.java",
+        "src/main/java/com/legend/server/CommandRequest.java",
         "src/main/java/com/legend/server/TsTree.java",
     ],
     # door (C5-J item 1, 2026-11-15): its parses through the parse doors, which ask the run's wall
@@ -346,7 +385,7 @@ legend_java_library(
     ),
     # 2026-11-09 (the full audit): no runtime library -- the server hands pure/v1 the product door and names no exec
     # class; :cache, :lowering and :setup were unused
-    deps = ["//base", "//json", ":compiler", ":compiler_element_type", ":database", ":error", ":execution", ":execution_plan", ":model", ":parser", ":plan", ":planner", ":protocol", ":lite_v1", ":result", ":saved_queries", ":sql_dialect"],
+    deps = ["//base", "//json", ":caller", ":compiler", ":compiler_element_type", ":database", ":error", ":execution", ":execution_plan", ":javaclasses", ":model", ":parser", ":plan", ":planner", ":protocol", ":lite_v1", ":result", ":saved_queries", ":sql_dialect"],
 )
 
 # THE CORE'S LIBRARIES (step 9's S1, 2026-11-30, docs/records/step-9-PLAN-2026-11-28.md): the product, and no test
@@ -354,11 +393,12 @@ legend_java_library(
 # bodies names //test-runner:test_runner.
 _CORE_TARGETS = [
     "//base", "//json", ":spi", ":cache", ":values", ":error", ":diagnostics", ":lexer", ":sql", ":protocol", ":model", ":parser", ":door",
+    ":javaclasses",
     ":builtin", ":platform", ":compiler_element_type", ":sql_dialect", ":database", ":compiler", ":normalizer",
     ":lineage", ":validation", ":lowering", ":plan", ":resolver", ":setup", ":exec", ":testdatagen",
-    ":execution_plan", ":result", ":planner", ":lite_v1", ":saved_queries", ":execution",
+    ":execution_plan", ":result", ":planner", ":lite_v1", ":saved_queries", ":caller", ":execution",
     ":ide",
-    ":server_lib",
+    ":server_lib", ":deephaven_wire",
 ]
 
 # (THE TEST RUNNER'S LIBRARIES, _TEST_RUNNER_TARGETS: //test-runner's since step 9's S5; the core's jar lists stopped
@@ -371,6 +411,7 @@ _PLAN_SIDE_TARGETS = [
     "//base", "//json", ":spi", ":cache", ":values", ":error", ":diagnostics", ":lexer", ":sql", ":protocol", ":model", ":parser", ":door",
     ":builtin", ":platform", ":compiler_element_type", ":sql_dialect", ":database", ":compiler", ":normalizer",
     ":lineage", ":validation", ":lowering", ":plan", ":resolver", ":setup", ":execution_plan", ":result", ":planner", ":lite_v1",
+    ":deephaven_wire",
 ]
 
 legend_java_library(
@@ -420,6 +461,8 @@ legend_java_library(
         ":mongodb_connector",
         # Postgres's JSON cells (jsonb as JSON text) behind the DriverCells seam (step 9, 2026-10-19)
         ":postgres_cells",
+        ":bigquery_cells",
+        ":snowflake_cells",
         "@h2//jar",
         "@postgresql//jar",
         "@sqlite_jdbc//jar",
@@ -439,6 +482,47 @@ legend_java_library(
         "@postgresql//jar",
     ],
     visibility = ["//compatibility/test-runner:__pkg__"],
+)
+
+# The cloud databases' uploads of a file behind the same seam. Their drivers are no part of the product: whoever loads into
+# one brings its own, and each library is compiled against it alone.
+legend_java_library(
+    name = "bigquery_cells",
+    srcs = glob(["src/main/bigquery/**/*.java"]),
+    resources = glob(["src/main/bigquery/META-INF/**"]),
+    resource_strip_prefix = "core/src/main/bigquery",
+    deps = [
+        ":bigquery_driver",
+        ":core",
+        "//base",
+    ],
+    visibility = ["//compatibility/test-runner:__pkg__"],
+)
+
+legend_java_library(
+    name = "bigquery_driver",
+    neverlink = True,
+    nullaway = False,  # no sources: only exports
+    exports = ["@bigquery_jdbc//jar"],
+)
+
+legend_java_library(
+    name = "snowflake_cells",
+    srcs = glob(["src/main/snowflake/**/*.java"]),
+    resources = glob(["src/main/snowflake/META-INF/**"]),
+    resource_strip_prefix = "core/src/main/snowflake",
+    deps = [
+        ":core",
+        ":snowflake_driver",
+    ],
+    visibility = ["//compatibility/test-runner:__pkg__"],
+)
+
+legend_java_library(
+    name = "snowflake_driver",
+    neverlink = True,
+    nullaway = False,  # no sources: only exports
+    exports = ["@snowflake_jdbc//jar"],
 )
 
 # JETTY'S CORE AS THE SERVER'S TRANSPORT (the serving path's step 2, docs/designs/2026-12-11-serving-path.md, signed
@@ -601,8 +685,34 @@ legend_java_binary(
     visibility = [
         "//:__pkg__",
         "//fixtures/saved-queries:__pkg__",
+        # Python through the shipped server (//python:server_test)
+        "//python:__pkg__",
         "//query:__pkg__",
         "//query-store:__pkg__",
+    ],
+)
+
+# THE SAME WITH SNOWFLAKE'S DRIVER BESIDE IT, as whoever opens Snowflake through it starts it (README.md), for the tests that
+# run on an account (//engine-client:snowflake_server_live_test)
+legend_java_binary(
+    name = "server_with_snowflake",
+    testonly = True,
+    # it carries legend-engine's module, as :server does
+    tags = ["edge_test"],
+    main_class = "com.legend.server.jetty.Main",
+    data = ["//duckdb:library"],
+    # the driver's Arrow (SnowflakeConnector.tokenAccess)
+    jvm_flags = ["--add-opens=java.base/java.nio=ALL-UNNAMED"],
+    visibility = [
+        "//datacube:__pkg__",
+        "//engine-client:__pkg__",
+    ],
+    runtime_deps = [
+        ":core",
+        ":drivers",
+        ":edge_server",
+        ":jetty_transport",
+        "@snowflake_jdbc//jar",
     ],
 )
 
@@ -674,6 +784,9 @@ legend_java_library(
             # the product's SQL dump is :sql_dump's alone (tools/equality-measure); the measurement and its pin are
             # //test-runner's since step 9's S6, 2026-11-30
             "src/test/java/com/legend/equalitymeasure/*.java",
+            # the Java class generator's tests are :javaclasses_test's alone: they compile what it writes against
+            # Jackson, which no other core test's class path holds
+            "src/test/java/com/legend/javaclasses/*.java",
             # isNumeric's one rule run on four databases, Postgres among them: :is_numeric_probe_test's alone (J20)
             "src/test/java/com/legend/planner/IsNumericProbeTest.java",
             "src/test/java/com/legend/server/SqlIslandPostgresTest.java",
@@ -682,6 +795,9 @@ legend_java_library(
             # its driver (2026-10-17)
             "src/test/java/com/legend/exec/MongoDbPlanTest.java",
             "src/test/java/com/legend/exec/MongoDbDifferentialTest.java",
+            # the wire table's definitions check is :deephaven_messages_test's alone: Deephaven's protocol jar is its
+            # data
+            "src/test/java/com/legend/deephaven/DeephavenMessagesTest.java",
             # a data: source on every server database is :data_source_servers_test's alone (2026-11-11)
             "src/test/java/com/legend/exec/DataSourceServersTest.java",
             # the product-SQL size baseline is :lean_sql_baseline_test's alone (E3, 2026-11-12): 110 s of planning
@@ -694,9 +810,49 @@ legend_java_library(
             # a product raise's envelope fixture is :raise_envelope_conformance_test's alone (#104's M2(b), 2026-11-15)
             "src/test/java/com/legend/exec/RaiseEnvelopeConformanceTest.java",
             "src/test/java/com/legend/exec/DataLoadsPostgresTest.java",
+            # a batch landed on a history target is the history_loads targets' alone: they read legend-engine's own
+            # cases, and one of them the embedded Postgres
+            "src/test/java/com/legend/exec/HistoryBusinessDates.java",
+            "src/test/java/com/legend/exec/HistoryDates.java",
+            "src/test/java/com/legend/exec/HistoryDesk.java",
+            "src/test/java/com/legend/exec/HistoryIncrementals.java",
+            "src/test/java/com/legend/exec/HistoryLoads*.java",
+            "src/test/java/com/legend/exec/HistoryMadeUp.java",
+            "src/test/java/com/legend/exec/HistoryViews.java",
+            "src/test/java/com/legend/exec/KeptQuestions.java",
+            # the runners' shared cases are the deployment_cases targets' alone: their file in its runfiles, and one of them
+            # the embedded Postgres
+            "src/test/java/com/legend/exec/DeploymentCases*.java",
+            # access points deployed as views are the deployed_access_points targets' alone: one of them reads the
+            # embedded Postgres, one a Snowflake account
+            "src/test/java/com/legend/exec/DeployedAccessPoints*.java",
+            "src/test/java/com/legend/exec/HistorySnapshots.java",
+            # each account with its own rights is :account_rights_postgres_test's alone: the embedded Postgres
+            "src/test/java/com/legend/exec/AccountRightsPostgresTest.java",
             # a server database's pool on Postgres is :server_pool_postgres_test's alone (the serving path's step 6,
             # pooling, 2026-12-13): the embedded Postgres in its runfiles
             "src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
+            "src/test/java/com/legend/server/SilentNetworkPostgresTest.java",
+            # a load into a catalog's tables is :history_loads_iceberg_test's alone: it reads the catalog
+            "src/test/java/com/legend/server/LoadIntoACatalogDuckDbTest.java",
+            # a query run as the person who sent it is :kerberos_postgres_test's alone
+            "src/test/java/com/legend/server/Firefox.java",
+            "src/test/java/com/legend/server/KerberosCallersPostgresTest.java",
+            "src/test/java/com/legend/server/KerberosDataCubePostgresTest.java",
+            "src/test/java/com/legend/server/KerberosDeploymentPostgresTest.java",
+            "src/test/java/com/legend/server/KerberosPostgresTest.java",
+            "src/test/java/com/legend/server/KerberosPythonPostgresTest.java",
+            "src/test/java/com/legend/server/KerberosRestrictedPostgresTest.java",
+            # and a page signed in to Snowflake by such a ticket :snowflake_exchange_test's
+            "src/test/java/com/legend/server/SnowflakeExchangeLiveTest.java",
+            "src/test/java/com/legend/server/SnowflakeExchangeTest.java",
+            "src/test/java/com/legend/server/TicketToSnowflake.java",
+            # exec's pool, Commons Pool's, on its own target
+            "src/test/java/com/legend/exec/CommonsConnectionPoolTest.java",
+            # every driver on a server that never answers: :driver_timeouts_test's alone, the drivers its own
+            "src/test/java/com/legend/exec/DriverTimeoutsTest.java",
+            # a file's upload, on Snowflake's own driver's types: :driver_timeouts_test's alone
+            "src/test/java/com/legend/exec/SnowflakeUploadTest.java",
             # the legend-engine door's test-data route on Postgres is :pure_meaning_postgres_test's alone (A3, 2026-11-20)
             "src/test/java/com/legend/edge/PureMeaningPostgresTest.java",
             "src/test/java/com/legend/integration/SqlParityTest.java",
@@ -750,6 +906,19 @@ legend_java_library(
             # a guarded raise in a lambda on ClickHouse is :clickhouse_lambda_raise_test's (2026-11-20): it needs the
             # embedded ClickHouse in its runfiles
             "src/test/java/com/legend/integration/ClickHouseLambdaRaiseServerTest.java",
+            # an absent argument on Postgres runs in :window_read_through_a_list_postgres_test, which holds the
+            # embedded Postgres already
+            "src/test/java/com/legend/integration/AbsentArgumentPostgresTest.java",
+            # and so do the functions a data quality rule is written with
+            "src/test/java/com/legend/integration/DataQualityFunctionsPostgresTest.java",
+            "src/test/java/com/legend/integration/DataQualityRuleRunPostgresTest.java",
+            "src/test/java/com/legend/integration/DataQualityClassRuleRunPostgresTest.java",
+            "src/test/java/com/legend/integration/DataQualityComparisonRunPostgresTest.java",
+            "src/test/java/com/legend/integration/NamesThatDifferInCasePostgresTest.java",
+            # and columns matched by their place
+            "src/test/java/com/legend/integration/ColumnsByPlacePostgresTest.java",
+            # and a pivot straight over a stored table
+            "src/test/java/com/legend/integration/PivotOfATablePostgresTest.java",
             # a window's column read through a list operation on Postgres is :window_read_through_a_list_postgres_test's
             # (the H11 record's P1, 2026-11-19)
             "src/test/java/com/legend/integration/WindowReadThroughAListPostgresTest.java",
@@ -797,6 +966,8 @@ legend_java_library(
             "src/test/resources/cypher-parity/**",
             # the toy section grammar's binding is :toy_grammar's, so no other core test loads it (P3-04)
             "src/test/resources/META-INF/services/com.legend.spi.SectionGrammar",
+            # Parquet files and what writes them: the history_loads targets' data, read as files
+            "src/test/resources/lakehouse/parquet/**",
         ],
     ),
     # :duckdb_cells: DuckDB's cell types, declared, not borrowed from :drivers (P3-02)
@@ -916,6 +1087,31 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# THE JAVA CLASS GENERATOR'S TESTS: every option compiled, the classes run, Jackson round trips, the corpus's classes.
+legend_java_library(
+    name = "javaclasses_tests_lib",
+    nullaway = False,
+    testonly = True,
+    srcs = glob(["src/test/java/com/legend/javaclasses/*.java"]),
+    deps = [
+        ":core",
+        ":core_tests_lib",
+        ":javaclasses",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+        "@maven_upstream//:com_fasterxml_jackson_core_jackson_annotations",
+        "@maven_upstream//:com_fasterxml_jackson_core_jackson_databind",
+    ],
+)
+
+junit_test(
+    name = "javaclasses_test",
+    memory_mb = 3072,
+    size = "medium",
+    select = ["--select-package=com.legend.javaclasses"],
+    runtime_deps = [":javaclasses_tests_lib"],
+    visibility = ["//gates:__pkg__"],
+)
+
 # Gate 1: every core BEHAVIOUR test — everything but the stress group and the source checks below — one junit_test
 # per test package (Bazel workplan P3-05), so a change re-runs only the packages whose tests it reaches, and the
 # root package's own classes in one more. No data: what a behaviour test reads is on its classpath (the stress corpus
@@ -925,6 +1121,7 @@ _CORE_TEST_PACKAGES = [
     "builtin",
     "cache",
     "compiler",
+    "deephaven",
     "exec",
     "ide",
     "integration",
@@ -958,11 +1155,23 @@ _CORE_TEST_PACKAGES = [
 # `large` (900 s); the other packages stay `medium`.
 _CORE_TEST_MEMORY_MB = 512
 
+# The root package's tests import every class of com.legend for their ArchUnit rules, so their heap grows with the
+# code. Measured 2026-12-26: on main the run's live peak was 510 MB of its 512, and pull request 601 merged with main
+# died of "Java heap space" in ArchUnit's import, on CI and on a desk alike. With room the live peak is 480 to 514 MB
+# (at 1024 MB and at 768 MB; 264 MB when the rule above was set). By the same rule (the live peak plus half again,
+# rounded up to 256 MB): 1024 MB.
+_CORE_ROOT_TEST_MEMORY_MB = 1024
+
 # the packages whose run outgrew `medium`'s 300 s on CI's slowest runner (above). 2026-11-24: testplan too -- item 3's
 # AssertBarTest (118 -> 385 bodies, each on DuckDB, H2 and SQLite under every judge; 82 s of the package's 83 s on a
 # Linux desk) timed out on CI's Windows runner at f9e74256 (core_tests_testplan, 301.3 s), the integration package's
 # ratio; it is `large` (900 s) like integration
 _CORE_TEST_LARGE = ["integration", "testplan"]
+
+# the pricing project and every project it reads, which PricingTablesTest and PricingValuesTest compile
+_PRICING_PROJECT = ["//projects:pricing"]
+
+_PRICING_ENV = {"PRICING_PROJECT_FILES": "$(rlocationpaths //projects:pricing)"}
 
 _CORE_TEST_EXCLUDED_TAGS = [
     "benchmark",   # the seam measurement (docs/PLAN_AND_RESULT_MODEL_2026_10_18.md §8, 2026-10-18): its own manual targets below
@@ -987,12 +1196,23 @@ _CORE_MANUAL_PROBES = {
     name = "core_tests_" + p,
     memory_mb = _CORE_TEST_MEMORY_MB,
     size = "large" if p in _CORE_TEST_LARGE else "medium",
+    data = {
+        # DuckDbClashedWritesTest's, the runners' shared cases of a clash
+        "exec": ["//engine-client:test/fixtures/clashes.json"],
+        "integration": _PRICING_PROJECT,
+    }.get(p, []),
+    env = _PRICING_ENV if p == "integration" else {},
     # A7: the differential runs in //core:corpus_differential_test alone, where its data is declared; a manual probe
     # in its own target
     select = ["--select-package=com.legend." + p] + (
         ["--exclude-classname=.*CorpusDifferentialTest"] if p == "integration" else []
     ) + ["--exclude-classname=" + c for c in _CORE_MANUAL_PROBES.get(p, [])],
     exclude_tags = _CORE_TEST_EXCLUDED_TAGS,
+    jvm_flags = {
+        "exec": ["-Dlite.clashes=$(rlocationpath //engine-client:test/fixtures/clashes.json)"],
+        # what a server that opens Snowflake is started with (SnowflakeTokenTest)
+        "server": ["--add-opens=java.base/java.nio=ALL-UNNAMED"],
+    }.get(p, []),
     runtime_deps = [
         ":core_tests_lib",
         ":drivers",
@@ -1038,7 +1258,7 @@ junit_test(
 # the root package's own classes: com.legend, less every package above
 junit_test(
     name = "core_tests_root",
-    memory_mb = _CORE_TEST_MEMORY_MB,
+    memory_mb = _CORE_ROOT_TEST_MEMORY_MB,
     size = "medium",
     select = ["--select-package=com.legend"] + ["--exclude-package=com.legend." + p for p in _CORE_TEST_PACKAGES],
     exclude_tags = _CORE_TEST_EXCLUDED_TAGS,
@@ -1056,7 +1276,7 @@ test_suite(
     # the product's own tests alone (step 9's audit, finding 2, 2026-11-30): the edge's tests, whose library reaches the
     # test runner and the harness, are :edge_tests' below, so this suite's closure names no target of //test-runner or
     # //compatibility
-    tests = [":core_tests_" + p for p in _CORE_TEST_PACKAGES + ["root"]],
+    tests = [":core_tests_" + p for p in _CORE_TEST_PACKAGES + ["root"]] + [":deephaven_messages_test"],
     visibility = ["//gates:__pkg__"],
 )
 
@@ -1092,7 +1312,8 @@ _CORE_LANES = {
     size = "large",
     select = ["--select-package=com.legend.integration", "--exclude-classname=.*CorpusDifferentialTest"],
     exclude_tags = _CORE_TEST_EXCLUDED_TAGS,
-    data = data,
+    data = data + _PRICING_PROJECT,
+    env = _PRICING_ENV,
     jvm_flags = ["-Dlegend.test.lane=" + lane] + flags,
     tags = tags,
     target_compatible_with = compatible,
@@ -1102,6 +1323,64 @@ _CORE_LANES = {
     ],
     visibility = ["//gates:__pkg__"],
 ) for lane, (data, flags, tags, compatible) in _CORE_LANES.items()]
+
+# LOOKED-UP VALUES, erf, A JSON DATE AND A DATA QUALITY RULE ON THE WAREHOUSES (2026-12-23): the integration tests of each
+# that make no table, on each account, and on Snowflake, where a test has a schema of its own, those that make one. The SQL
+# of either is a database's own, and until then their answers there were measured by hand alone.
+[junit_test(
+    name = "values_%s_test" % cloud,
+    memory_mb = 1024,
+    size = "large",
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    jvm_flags = [
+        "-Dlegend.test.lane=" + cloud,
+        # Databricks' and Snowflake's Arrow result format reads direct buffers, which JDK 17+ opens only on request
+        "--add-opens=java.base/java.nio=ALL-UNNAMED",
+    ],
+    select = ["--select-class=com.legend.integration.LookedUpValuesTest"] + [
+        "--select-method=com.legend.integration.ErfIntegrationTest#" + m
+        for m in [
+            "itTakesARandomDrawOfTheStepBefore",
+            "itTakesAValueThatReadsAQuery",
+            "itTakesEveryKindOfNumberAndGivesAFloat",
+            "itsLimitsAreItsValuesAtTheInfinitiesAndNothingOverflows",
+            "itsValuesAtTheSeamsOfTheFormulaAndBeyond",
+            "itsValuesFromMinusSevenToSeven",
+            "ofANaNItIsANaN",
+        ]
+    ] + ([
+        "--select-class=com.legend.integration.LookedUpRowsTest",
+        # what a data quality rule's query answers, its MD5, a number's text and a checked fetch being each database's own
+        "--select-class=com.legend.integration.DataQualityRuleRunTest",
+        "--select-class=com.legend.integration.DataQualityClassRuleRunTest",
+        "--select-class=com.legend.integration.DataQualityComparisonRunTest",
+    ] if cloud == "snowflake" else [
+        # a date of a JSON document, whose cast and whose raise beside it are the database's own (Snowflake reads no
+        # JSON source yet: its records' column is written quoted and read unquoted)
+        "--select-method=com.legend.integration.JsonM2MIntegrationTest#" + m
+        for m in [
+            "testDigitsOfASecondInADocument",
+            "testOffsetOfADateInADocument",
+            "testOffsetOfADatePureDoesNotRead",
+            # BigQuery's cast takes no time without its second; Databricks numbers each refusal, which the other test
+            # compares word for word
+            "testOffsetOfADateToTheMinute" if cloud == "databricks" else "testTheWordNullIsNoDate",
+        ]
+    ]),
+    tags = [
+        # an account's, as pct/BUILD.bazel's cloud lanes, which say why
+        "manual",
+        "no-remote-exec",
+        "no-sandbox",
+        "requires-network",
+    ],
+    runtime_deps = [
+        ":core_tests_lib",
+        ":drivers",
+        "@%s_jdbc//jar" % cloud,
+    ],
+    visibility = ["//gates:__pkg__"],
+) for cloud in ["bigquery", "databricks", "snowflake"]]
 
 # (the test runner's lanes: //test-runner:runner_tests_integration_<lane> since step 9's S5, 2026-11-30)
 
@@ -1349,6 +1628,9 @@ junit_test(
 
 junit_test(
     name = "seam_benchmark",
+    # the scheduler counts this one heap: while H2's path 5 runs, a second JVM at the same 2 GB runs beside it
+    # (SeamBenchmark.Apart; docs/records/heavy-failures-2026-12-10/D2-root-cause.md section 7), plain H2's path 5
+    # peaking there at 1976 MB (2026-12-20)
     memory_mb = 2048,
     size = "enormous",
     jvm_flags = ["-Duser.timezone=GMT"],
@@ -1367,6 +1649,8 @@ junit_test(
 
 junit_test(
     name = "seam_benchmark_small_heap",
+    # the scheduler counts this one heap: while H2's path 5 runs, a second JVM at the same 256 MB runs beside it
+    # (SeamBenchmark.Apart; docs/records/heavy-failures-2026-12-10/D2-root-cause.md section 7)
     memory_mb = 256,
     size = "enormous",
     jvm_flags = [
@@ -1384,6 +1668,30 @@ junit_test(
     runtime_deps = [
         ":core_edge_tests_lib",
         ":drivers",
+    ],
+)
+
+# THE DEEPHAVEN WIRE TABLE AGAINST DEEPHAVEN'S DEFINITIONS (docs/DEEPHAVEN_PLAN_2026_10_22.md DH11): every
+# message, field and enum value the planner writes, and the tests' table of the messages a session writes and reads
+# itself, the server's answer to a batch and an export's release (ProtoRead.SESSION, compiled here with its test),
+# checked against the .proto files in Deephaven 43.1's protocol jar (@deephaven_proto_jar, read as a zip, never on a
+# classpath). Small and fast: it runs with the core tests.
+junit_test(
+    name = "deephaven_messages_test",
+    memory_mb = 256,
+    size = "small",
+    srcs = [
+        "src/test/java/com/legend/deephaven/DeephavenMessagesTest.java",
+        "src/test/java/com/legend/deephaven/ProtoRead.java",
+    ],
+    data = ["@deephaven_proto_jar//file"],
+    jvm_flags = ["-Ddeephaven.proto.jar=$(rlocationpath @deephaven_proto_jar//file)"],
+    select = ["--select-class=com.legend.deephaven.DeephavenMessagesTest"],
+    deps = [
+        ":core",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
 )
 
@@ -1409,14 +1717,22 @@ junit_test(
     ],
 )
 
+# the capped heap, both doors (the serving path's step 5, 2026-12-14): lite's answers (ArrowScorecardHeapTest, the
+# product's) and legend-engine's JSON answer (EngineJsonHeapTest, the edge's, core/edge_tests.bzl), so the target runs
+# the edge's tests library and is tagged edge_test (//core:product_test_targets_closure: a product test target reaches
+# no edge); one target, so the PR's shard maps keep it where they have it
 junit_test(
     name = "arrow_scorecard_heap_test",
     memory_mb = 256,
     size = "large",
-    select = ["--select-class=com.legend.server.ArrowScorecardHeapTest"],
+    select = [
+        "--select-class=com.legend.server.ArrowScorecardHeapTest",
+        "--select-class=com.legend.server.EngineJsonHeapTest",
+    ],
+    tags = ["edge_test"],
     visibility = ["//gates:__pkg__"],
     runtime_deps = [
-        ":core_tests_lib",
+        ":core_edge_tests_lib",
         ":drivers",
     ],
 )
@@ -1627,21 +1943,83 @@ junit_test(
 # A server database's pool on Postgres (the serving path's step 6, pooling; PR #276): a connection set up once as it
 # opens, lite's own query leaving nothing on it, one a program's own SQL ran on closed, a killed one not lent, a full
 # pool's busy answer, the lifetime and the idle close
+# No driver waits forever: each database reached over a network, on a server that accepts and never answers; and a file's
+# upload to Snowflake ends where its run stops. Its time is mostly spent waiting, on threads of its own.
+junit_test(
+    name = "driver_timeouts_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/ConnectorsTest.java",
+        "src/test/java/com/legend/exec/DriverTimeoutsTest.java",
+        "src/test/java/com/legend/exec/JdbcDecodeCases.java",
+        "src/test/java/com/legend/exec/SnowflakeUploadTest.java",
+    ],
+    select = [
+        "--select-class=com.legend.exec.DriverTimeoutsTest",
+        "--select-class=com.legend.exec.SnowflakeUploadTest",
+    ],
+    runtime_deps = [
+        ":drivers",
+        "@bigquery_jdbc//jar",
+        "@mariadb_jdbc//jar",
+        "@trino_jdbc//jar",
+    ],
+    deps = [
+        ":core",
+        ":plan",
+        ":snowflake_cells",
+        ":test_backends",
+        "//base",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+        "@snowflake_jdbc//jar",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# EXEC'S POOL (docs/designs/2026-12-20-commons-pool.md): Commons Pool's keyed pool, on the in-process database and on
+# stand-ins of no JDBC
+junit_test(
+    name = "commons_connection_pool_test",
+    memory_mb = 512,
+    size = "small",
+    srcs = ["src/test/java/com/legend/exec/CommonsConnectionPoolTest.java"],
+    select = ["--select-class=com.legend.exec.CommonsConnectionPoolTest"],
+    runtime_deps = [":drivers"],
+    deps = [
+        ":core",
+        ":test_backends",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
 junit_test(
     name = "server_pool_postgres_test",
     memory_mb = 768,
     size = "medium",
-    srcs = ["src/test/java/com/legend/exec/ServerPoolPostgresTest.java"],
+    srcs = [
+        "src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+        "src/test/java/com/legend/server/SilentNetworkPostgresTest.java",
+    ],
     data = [
         "@embedded_postgres//:pg/PG_ROOT",
         "@embedded_postgres//:postgres",
     ],
-    jvm_flags = ["-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)"],
-    select = ["--select-class=com.legend.exec.ServerPoolPostgresTest"],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        # the account a connection that names no user signs in as: the server's own
+        "-Duser.name=postgres",
+    ],
+    select = [
+        "--select-class=com.legend.exec.ServerPoolPostgresTest",
+        "--select-class=com.legend.server.SilentNetworkPostgresTest",
+    ],
     runtime_deps = [":drivers"],
     target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
     deps = [
         ":core",
+        ":jetty_transport",
         # lite's own query on Postgres's backend, run as the server runs it (testing/Lean)
         ":test_backends",
         ":test_cases",
@@ -1650,6 +2028,725 @@ junit_test(
     ],
     visibility = ["//gates:__pkg__"],
 )
+
+# A QUERY RUN IN POSTGRES AS THE PERSON WHO SENT IT, by their own Kerberos ticket
+# (docs/designs/2026-12-24-server-auth-delegation.md): the shipped server's routes and transport, a Kerberos server in
+# the test's process (Apache Kerby) and a Postgres built with Kerberos (tools/postgres/kerberos.bzl), Linux x86-64's
+junit_test(
+    name = "kerberos_postgres_test",
+    memory_mb = 768,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/server/KerberosPostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    data = [
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    jvm_flags = ["-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)"],
+    select = ["--select-class=com.legend.server.KerberosPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//testing:kerberos",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# A LOAD, A REFRESH AND A DEPLOY ASKED OF THE SERVER, run as the person who asks
+# (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): the runners' shared cases, on the same Kerberos
+# server and Postgres
+junit_test(
+    name = "kerberos_deployment_test",
+    memory_mb = 768,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DeploymentCasesCheck.java",
+        "src/test/java/com/legend/server/KerberosDeploymentPostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    data = [
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+        "-Dlite.deployment.cases=$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosDeploymentPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//json",
+        "//testing",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# THE SAME FOR PEOPLE WHO HAND NOTHING ON (the page's "The restricted kind"): lite's own account asks for the ticket, of
+# MIT's login server (tools/postgres/mit_kerberos.bzl)
+junit_test(
+    name = "kerberos_restricted_test",
+    memory_mb = 768,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/server/KerberosRestrictedPostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    data = [
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+        "@mit_kerberos//:mit/MIT_ROOT",
+        "@mit_kerberos",
+    ],
+    jvm_flags = [
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+        "-Dmit.kerberos.root=$(rlocationpath @mit_kerberos//:mit/MIT_ROOT)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosRestrictedPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//testing:kerberos",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# A PAGE SIGNED IN TO SNOWFLAKE BY ITS PERSON'S KERBEROS TICKET, through a token service of the tests' own
+# (docs/designs/2026-12-24-server-auth-delegation.md, "Snowflake"), in Firefox: on every pull request with a stand-in for
+# Snowflake, and on the real account by hand and with the label run-cloud (a run needs the account and costs money)
+_SNOWFLAKE_EXCHANGE_DATA = [
+    "//engine-client:snowflake_exchange_page",
+    "@firefox_linux64//:firefox",
+    "@firefox_linux64//:firefox/firefox",
+    "@firefox_linux64//:geckodriver/bin/geckodriver",
+    "@kerberos_postgres//:pg/PG_ROOT",
+    "@kerberos_postgres//:postgres",
+]
+
+_SNOWFLAKE_EXCHANGE_FLAGS = [
+    "-Dfirefox=$(rlocationpath @firefox_linux64//:firefox/firefox)",
+    "-Dgeckodriver=$(rlocationpath @firefox_linux64//:geckodriver/bin/geckodriver)",
+    "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+    "-Dsnowflake.page=$(rlocationpath //engine-client:snowflake_exchange_page)",
+]
+
+junit_test(
+    name = "snowflake_exchange_test",
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/server/Firefox.java",
+        "src/test/java/com/legend/server/Served.java",
+        "src/test/java/com/legend/server/SnowflakeExchangeTest.java",
+        "src/test/java/com/legend/server/TicketToSnowflake.java",
+    ],
+    select = ["--select-class=com.legend.server.SnowflakeExchangeTest"],
+    runtime_deps = [":drivers"],
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//base",
+        "//json",
+        "//testing",
+        "//testing:kerberos",
+        "//testing:snowflake_exchange",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    data = _SNOWFLAKE_EXCHANGE_DATA,
+    jvm_flags = _SNOWFLAKE_EXCHANGE_FLAGS,
+    memory_mb = 768,
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//gates:__pkg__"],
+)
+
+junit_test(
+    name = "snowflake_exchange_live_test",
+    size = "large",
+    srcs = [
+        "src/test/java/com/legend/server/Firefox.java",
+        "src/test/java/com/legend/server/Served.java",
+        "src/test/java/com/legend/server/SnowflakeExchangeLiveTest.java",
+        "src/test/java/com/legend/server/TicketToSnowflake.java",
+    ],
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    select = ["--select-class=com.legend.server.SnowflakeExchangeLiveTest"],
+    runtime_deps = [
+        ":drivers",
+        "@snowflake_jdbc//jar",
+    ],
+    tags = [
+        "manual",
+        "no-remote-exec",
+        "no-sandbox",
+        "requires-network",
+    ],
+    deps = [
+        ":core",
+        ":jetty_transport",
+        ":test_backends",
+        "//base",
+        "//json",
+        "//testing",
+        "//testing:kerberos",
+        "//testing:snowflake_exchange",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    data = _SNOWFLAKE_EXCHANGE_DATA,
+    # Snowflake's Arrow result format reads direct buffers, which JDK 17+ opens only on request
+    jvm_flags = _SNOWFLAKE_EXCHANGE_FLAGS + ["--add-opens=java.base/java.nio=ALL-UNNAMED"],
+    memory_mb = 768,
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//gates:__pkg__"],
+)
+
+# PYTHON THROUGH LITE'S SERVER, signed in by Kerberos (docs/designs/2026-12-26-query-from-anywhere.md, step 4). A library, run
+# by //python:server_kerberos_test, which has the package: it is built on the core's modules, so no test here reads it
+legend_java_library(
+    name = "kerberos_python",
+    testonly = True,
+    nullaway = False,
+    srcs = [
+        "src/test/java/com/legend/server/KerberosPythonPostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    runtime_deps = [":drivers"],
+    visibility = ["//python:__pkg__"],
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//testing",
+        "//testing:kerberos",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# THE PROGRAMS PEOPLE CALL LITE FROM, signed in by Kerberos: a Python script and a real browser (Firefox: tools/browser/firefox.bzl
+# says why not the pinned Chromium), on the same Kerberos server and Postgres
+junit_test(
+    name = "kerberos_callers_test",
+    memory_mb = 768,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/server/Firefox.java",
+        "src/test/java/com/legend/server/KerberosCallersPostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    data = [
+        "//testing:kerberos_caller",
+        "@firefox_linux64//:firefox",
+        "@firefox_linux64//:firefox/firefox",
+        "@firefox_linux64//:geckodriver/bin/geckodriver",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dfirefox=$(rlocationpath @firefox_linux64//:firefox/firefox)",
+        "-Dgeckodriver=$(rlocationpath @firefox_linux64//:geckodriver/bin/geckodriver)",
+        "-Dkerberos.caller=$(rlocationpath //testing:kerberos_caller)",
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosCallersPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//json",
+        "//testing",
+        "//testing:kerberos",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# DATACUBE ON POSTGRES THROUGH LITE'S SERVER (docs/designs/2026-12-26-query-from-anywhere.md, step 3), each query as the
+# person at the browser: the page in Firefox, on the same Kerberos server and Postgres. A library, run by
+# //datacube:kerberos_datacube_test, which has the page: the page is built on the core's modules, so no test here reads it
+legend_java_library(
+    name = "kerberos_datacube",
+    testonly = True,
+    nullaway = False,
+    srcs = [
+        "src/test/java/com/legend/server/Firefox.java",
+        "src/test/java/com/legend/server/KerberosDataCubePostgresTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    runtime_deps = [":drivers"],
+    visibility = ["//datacube:__pkg__"],
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//json",
+        "//testing",
+        "//testing:kerberos",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# A DELIVERY LANDED AS A BATCH on a history target (docs/designs/2026-12-22-lakehouse-end-to-end.md, step 2): the same
+# cases on a DuckDB file and on Postgres, legend-engine's own among them, its loader's files read as its tests read them
+_LOADER = "@legend_engine_src//:legend-engine-xts-persistence/legend-engine-xt-persistence-component/"
+
+_LOADER_CASES = _LOADER + "legend-engine-xt-persistence-component-relational-duckdb/src/test/resources/data/incremental-append-milestoning/"
+
+_APPENDED_CASE = _LOADER_CASES + "input/vanilla_case/data_pass1.csv"
+
+_MILESTONED_CASES = _LOADER + "legend-engine-xt-persistence-component-relational-h2/src/test/resources/data/unitemporal-"
+
+_SNAPSHOT_CASES = _MILESTONED_CASES + "snapshot-milestoning/"
+
+_SNAPSHOT_CASE = _SNAPSHOT_CASES + "input/batch_id_based/without_partition/staging_data_pass1.csv"
+
+_INCREMENTAL_CASES = _MILESTONED_CASES + "incremental-milestoning/"
+
+_INCREMENTAL_CASE = _INCREMENTAL_CASES + "input/batch_id_based/without_delete_ind/staging_data_pass1.csv"
+
+# Parquet files of lite's own writing (their folder's make.py), read as files
+_PARQUET_CASE = "src/test/resources/lakehouse/parquet/every.parquet"
+
+_HISTORY_LOADS_DATA = glob(["src/test/resources/lakehouse/parquet/*.parquet"]) + [
+    _APPENDED_CASE,
+    _LOADER_CASES + "input/vanilla_case/data_pass2.csv",
+    _LOADER_CASES + "expected/vanilla_case/expected_pass1.csv",
+    _LOADER_CASES + "expected/vanilla_case/expected_pass2.csv",
+] + [
+    cases + side + "/batch_id_based/" + case + "/" + kind + "_pass%d.csv" % number
+    for cases, case, passes in [
+        (_SNAPSHOT_CASES, "without_partition", 3),
+        (_SNAPSHOT_CASES, "without_partition_delete_all", 3),
+        (_SNAPSHOT_CASES, "with_partition", 3),
+        (_SNAPSHOT_CASES, "with_multi_values_partition", 2),
+        (_INCREMENTAL_CASES, "without_delete_ind", 3),
+        (_INCREMENTAL_CASES, "with_delete_ind", 3),
+    ]
+    for number in range(1, passes + 1)
+    for side, kind in [("input", "staging_data"), ("expected", "expected")]
+    # a third delivery is empty: no file
+    if number < 3 or side == "expected"
+]
+
+# THE RUNNERS' SHARED CASES, by Java's runner (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 2): the
+# file the page's runner and Python's are held to by readers of their own, on DuckDB and on Postgres.
+junit_test(
+    name = "deployment_cases_postgres_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DeploymentCases.java",
+        "src/test/java/com/legend/exec/DeploymentCasesCheck.java",
+        "src/test/java/com/legend/exec/DeploymentCasesPostgresTest.java",
+    ],
+    data = [
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "-Dlite.deployment.cases=$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)",
+        # the account a connection that names no user signs in as: the server's own
+        "-Duser.name=postgres",
+    ],
+    select = ["--select-class=com.legend.exec.DeploymentCasesPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+junit_test(
+    name = "deployment_cases_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DeploymentCases.java",
+        "src/test/java/com/legend/exec/DeploymentCasesCheck.java",
+        "src/test/java/com/legend/exec/DeploymentCasesDuckDbTest.java",
+    ],
+    data = ["//engine-client:test/fixtures/deployment-cases.json"],
+    jvm_flags = ["-Dlite.deployment.cases=$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)"],
+    select = ["--select-class=com.legend.exec.DeploymentCasesDuckDbTest"],
+    runtime_deps = [":drivers"],
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+[junit_test(
+    name = name,
+    memory_mb = 768,
+    # parts, each a program of its own: with fewer, the slowest reaches a medium test's 300 s on a slow machine
+    shard_count = shards,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/HistoryBusinessDates.java",
+        "src/test/java/com/legend/exec/HistoryDates.java",
+        "src/test/java/com/legend/exec/HistoryDesk.java",
+        "src/test/java/com/legend/exec/HistoryIncrementals.java",
+        "src/test/java/com/legend/exec/HistoryLoads.java",
+        "src/test/java/com/legend/exec/HistoryLoadsDuckDbTest.java",
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
+        "src/test/java/com/legend/exec/HistorySnapshots.java",
+        "src/test/java/com/legend/exec/HistoryViews.java",
+        "src/test/java/com/legend/exec/KeptQuestions.java",
+    ],
+    data = _HISTORY_LOADS_DATA,
+    jvm_flags = [
+        "-Dlegend.engine.appended=$(rlocationpath %s)" % _APPENDED_CASE,
+        "-Dlite.parquet.cases=$(rlocationpath %s)" % _PARQUET_CASE,
+        "-Dlegend.engine.snapshots=$(rlocationpath %s)" % _SNAPSHOT_CASE,
+        "-Dlegend.engine.incrementals=$(rlocationpath %s)" % _INCREMENTAL_CASE,
+    ],
+    select = [
+        "--select-class=com.legend.exec.HistoryLoadsDuckDbTest",
+        its,
+    ],
+    runtime_deps = [":drivers"],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+) for name, its, shards in [
+    ("history_loads_test", "--exclude-tag=made-up", 7),
+    # each load opens and closes a database file: a part for each kind
+    ("history_made_up_test", "--include-tag=made-up", 8),
+]]
+
+# The same loading tests with their tables in a catalog of Iceberg tables, a Polaris each part starts for itself
+# (//testing EmbeddedPolaris). On Linux x86-64 alone: they have been run on no other platform. Manual, since Polaris is a
+# download of 425 MB, in the PR lane //gates:servers with the other embedded servers.
+junit_test(
+    name = "history_loads_iceberg_test",
+    # no network but its own: DuckDB downloads an extension it is not given, and no test would say so
+    tags = ["block-network", "manual"],
+    # the catalog's server has 512 MB of its own
+    memory_mb = 1536,
+    # each part a program of its own; a load is a dozen questions to the catalog, so a hundred of them take a minute or two
+    shard_count = 8,
+    srcs = [
+        "src/test/java/com/legend/exec/DeployedAccessPoints.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsDuckDbIcebergTest.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsDuckDbTest.java",
+        "src/test/java/com/legend/exec/DuckDbExtensions.java",
+        "src/test/java/com/legend/exec/HistoryBusinessDates.java",
+        "src/test/java/com/legend/exec/HistoryDates.java",
+        "src/test/java/com/legend/exec/HistoryDesk.java",
+        "src/test/java/com/legend/exec/HistoryIncrementals.java",
+        "src/test/java/com/legend/exec/HistoryLoads.java",
+        "src/test/java/com/legend/exec/HistoryLoadsDuckDbIcebergTest.java",
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
+        "src/test/java/com/legend/exec/HistorySnapshots.java",
+        "src/test/java/com/legend/exec/HistoryViews.java",
+        "src/test/java/com/legend/exec/KeptQuestions.java",
+        "src/test/java/com/legend/exec/Polaris.java",
+        "src/test/java/com/legend/server/LoadIntoACatalogDuckDbTest.java",
+    ],
+    data = _HISTORY_LOADS_DATA + [
+        # DuckDB's own extensions for such tables, as Python's package carries them
+        "//python:wheel_duckdb",
+        "@embedded_polaris//:polaris",
+        "@embedded_polaris//:polaris/POLARIS_ROOT",
+    ],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    jvm_flags = [
+        # most of a case is a program starting: compiled quickly, not well
+        "-XX:TieredStopAtLevel=1",
+        "-XX:+UseSerialGC",
+        "-Dduckdb.extensions.root=$(rlocationpath //python:wheel_duckdb)",
+        "-Dembedded.polaris.root=$(rlocationpath @embedded_polaris//:polaris/POLARIS_ROOT)",
+        "-Dlegend.engine.appended=$(rlocationpath %s)" % _APPENDED_CASE,
+        "-Dlite.parquet.cases=$(rlocationpath %s)" % _PARQUET_CASE,
+        "-Dlegend.engine.snapshots=$(rlocationpath %s)" % _SNAPSHOT_CASE,
+        "-Dlegend.engine.incrementals=$(rlocationpath %s)" % _INCREMENTAL_CASE,
+    ],
+    select = [
+        "--select-class=com.legend.exec.DeployedAccessPointsDuckDbIcebergTest",
+        "--select-class=com.legend.exec.HistoryLoadsDuckDbIcebergTest",
+        "--select-class=com.legend.server.LoadIntoACatalogDuckDbTest",
+    ],
+    runtime_deps = [":drivers"],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//duckdb",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+[junit_test(
+    name = name,
+    memory_mb = 768,
+    # three parts: in one, its cases run past a medium test's 300 s on a slow machine
+    shard_count = shards,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/HistoryBusinessDates.java",
+        "src/test/java/com/legend/exec/HistoryDates.java",
+        "src/test/java/com/legend/exec/HistoryDesk.java",
+        "src/test/java/com/legend/exec/HistoryIncrementals.java",
+        "src/test/java/com/legend/exec/HistoryLoads.java",
+        "src/test/java/com/legend/exec/HistoryLoadsPostgresTest.java",
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
+        "src/test/java/com/legend/exec/HistorySnapshots.java",
+        "src/test/java/com/legend/exec/HistoryViews.java",
+        "src/test/java/com/legend/exec/KeptQuestions.java",
+    ],
+    data = _HISTORY_LOADS_DATA + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "-Dlegend.engine.appended=$(rlocationpath %s)" % _APPENDED_CASE,
+        "-Dlite.parquet.cases=$(rlocationpath %s)" % _PARQUET_CASE,
+        "-Dlegend.engine.snapshots=$(rlocationpath %s)" % _SNAPSHOT_CASE,
+        "-Dlegend.engine.incrementals=$(rlocationpath %s)" % _INCREMENTAL_CASE,
+        # the account a connection that names no user signs in as: the server's own
+        "-Duser.name=postgres",
+    ],
+    select = [
+        "--select-class=com.legend.exec.HistoryLoadsPostgresTest",
+        its,
+    ],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+) for name, its, shards in [
+    ("history_loads_postgres_test", "--exclude-tag=made-up", 3),
+    ("history_made_up_postgres_test", "--include-tag=made-up", 4),
+]]
+
+# The same cases on a cloud account, each database a test asks for a schema of its own there, dropped after it. Manual, in
+# //gates:heavy: a run needs the account and costs money. A small load takes some seconds, so each case is a shard of its
+# own, a Bazel test has 50 of them at most, and the milestoned cases are a test apart, as a desk's whole pipeline is.
+[junit_test(
+    name = "history_%sloads_%s%s_test" % (which, database.lower(), "_" + tables.lower() if tables else ""),
+    memory_mb = 192,
+    shard_count = shards,
+    size = "enormous",
+    srcs = [
+        "src/test/java/com/legend/exec/HistoryBusinessDates.java",
+        "src/test/java/com/legend/exec/HistoryDates.java",
+        "src/test/java/com/legend/exec/HistoryDesk.java",
+        "src/test/java/com/legend/exec/HistoryIncrementals.java",
+        "src/test/java/com/legend/exec/HistoryLoads.java",
+        "src/test/java/com/legend/exec/HistoryLoads%sTest.java" % database,
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
+        "src/test/java/com/legend/exec/HistorySnapshots.java",
+        "src/test/java/com/legend/exec/HistoryViews.java",
+        "src/test/java/com/legend/exec/KeptQuestions.java",
+    ] + (["src/test/java/com/legend/exec/HistoryLoads%s%sTest.java" % (database, tables)] if tables else []),
+    data = _HISTORY_LOADS_DATA,
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"] + env,
+    # most of a case is a program starting, for a minute of waiting: compiled quickly, not well
+    jvm_flags = [
+        "-XX:TieredStopAtLevel=1",
+        "-XX:+UseSerialGC",
+        "-Dlegend.engine.appended=$(rlocationpath %s)" % _APPENDED_CASE,
+        "-Dlite.parquet.cases=$(rlocationpath %s)" % _PARQUET_CASE,
+        "-Dlegend.engine.snapshots=$(rlocationpath %s)" % _SNAPSHOT_CASE,
+        "-Dlegend.engine.incrementals=$(rlocationpath %s)" % _INCREMENTAL_CASE,
+    ] + (["--add-opens=java.base/java.nio=ALL-UNNAMED"] if database == "Databricks" else []),
+    select = [
+        "--select-class=com.legend.exec.HistoryLoads%s%sTest" % (database, tables),
+        its,
+    ],
+    exclude_tags = ["made-up"] if which == "desk_" else ["desk", "made-up"],
+    runtime_deps = [
+        ":drivers",
+        "@%s_jdbc//jar" % database.lower(),
+    ],
+    tags = [
+        "manual",
+        "no-remote-exec",
+        "no-sandbox",
+        "requires-network",
+    ],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+) for database, tables, env, others, milestoned in [
+    # a load there signs in as every client of Google's does; the test's own session by the account's properties.
+    # Its cases have a shard each: two in a shard made the job's longest (346 s)
+    ("BigQuery", "", ["GOOGLE_APPLICATION_CREDENTIALS"], 39, 43),
+    ("Snowflake", "", [], 30, 50),
+    # each table a load keeps an Iceberg one
+    ("Snowflake", "Iceberg", [], 30, 50),
+    ("Databricks", "", [], 30, 41),
+] for which, its, shards in [
+    ("", "--exclude-tag=milestoned", others),
+    ("milestoned_", "--include-tag=milestoned", milestoned),
+] + ([("desk_", "--include-tag=desk", 4)] if database == "Snowflake" else [])]
+
+# A deployment's access points deployed as views and functions on its history target, and read as any tool reads a
+# database (docs/designs/2026-12-23-access-points-as-views.md): on a DuckDB file, on the embedded Postgres, and on a
+# Snowflake account (manual, in //gates:heavy: a run needs the account and costs money).
+junit_test(
+    name = "deployed_access_points_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DeployedAccessPoints.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsDuckDbTest.java",
+    ],
+    select = ["--select-class=com.legend.exec.DeployedAccessPointsDuckDbTest"],
+    runtime_deps = [":drivers"],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+junit_test(
+    name = "deployed_access_points_postgres_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DeployedAccessPoints.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java",
+    ],
+    data = [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        # the account a connection that names no user signs in as: the server's own
+        "-Duser.name=postgres",
+    ],
+    select = ["--select-class=com.legend.exec.DeployedAccessPointsPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+junit_test(
+    name = "account_rights_postgres_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/AccountRightsPostgresTest.java",
+    ],
+    data = [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.exec.AccountRightsPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+[junit_test(
+    name = "deployed_access_points_snowflake%s_test" % ("_" + tables.lower() if tables else ""),
+    memory_mb = 192,
+    shard_count = 6,
+    size = "enormous",
+    srcs = [
+        "src/test/java/com/legend/exec/DeployedAccessPoints.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsSnowflakeTest.java",
+        "src/test/java/com/legend/sql/dialect/PassedTrees.java",
+    ] + (["src/test/java/com/legend/exec/DeployedAccessPointsSnowflake%sTest.java" % tables] if tables else []),
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    # most of a case is a program starting, for a minute of waiting: compiled quickly, not well
+    jvm_flags = [
+        "-XX:TieredStopAtLevel=1",
+        "-XX:+UseSerialGC",
+    ],
+    select = ["--select-class=com.legend.exec.DeployedAccessPointsSnowflake%sTest" % tables],
+    runtime_deps = [
+        ":drivers",
+        "@snowflake_jdbc//jar",
+    ],
+    tags = [
+        "manual",
+        "no-remote-exec",
+        "no-sandbox",
+        "requires-network",
+    ],
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+) for tables in [
+    "",
+    # the tables they read Iceberg ones
+    "Iceberg",
+]]
 
 # (THE DATA DELIVERY MATRIX ON POSTGRES, :data_delivery_matrix_postgres_test (A1, 2026-11-10): the matrix runs every door,
 # the test door among them, so it is compatibility/test-runner's since step 9, 2026-11-30, with this leg)
@@ -2763,6 +3860,60 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# THE PRICING LIBRARY ON POSTGRES (docs/designs/2026-12-20-pricing-v1-linear-rates.md, "Where it runs"): the whole of
+# PricingValuesTest on the embedded Postgres 16; on DuckDB, H2 and SQLite it runs with the other integration tests
+junit_test(
+    name = "pricing_postgres_test",
+    memory_mb = _CORE_TEST_MEMORY_MB,
+    size = "medium",
+    data = _PRICING_PROJECT + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _PRICING_ENV,
+    jvm_flags = [
+        "-Dlegend.test.lane=postgres",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.integration.PricingValuesTest"],
+    runtime_deps = [
+        ":core_tests_lib",
+        ":drivers",
+    ],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    visibility = ["//gates:__pkg__"],
+)
+
+# THE PRICING LIBRARY ON SNOWFLAKE (docs/designs/2026-12-20-pricing-v1-linear-rates.md, "Where it runs"): two small
+# swaps, what each is worth and what it still pays, in a schema of the test's own. An account's, as the warehouses'
+# other lanes, which say why
+junit_test(
+    name = "pricing_snowflake_test",
+    memory_mb = 1024,
+    size = "large",
+    data = _PRICING_PROJECT,
+    env = _PRICING_ENV,
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    jvm_flags = [
+        "-Dlegend.test.lane=snowflake",
+        # Snowflake's Arrow result format reads direct buffers, which JDK 17+ opens only on request
+        "--add-opens=java.base/java.nio=ALL-UNNAMED",
+    ],
+    select = ["--select-method=com.legend.integration.PricingValuesTest#aSmallSwapIsWorthTheSameOnEveryDatabase"],
+    tags = [
+        "manual",
+        "no-remote-exec",
+        "no-sandbox",
+        "requires-network",
+    ],
+    runtime_deps = [
+        ":core_tests_lib",
+        ":drivers",
+        "@snowflake_jdbc//jar",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
 # A GUARDED RAISE INSIDE A LAMBDA ON CLICKHOUSE (2026-11-20, the warm lane's finding): ClickHouse evaluates every
 # branch of a CASE inside a lambda, so the dialect writes a raise there with its own guard; on the embedded ClickHouse,
 # valid text in a map's substring answers and a text out of range still raises (ClickHouseLambdaRaiseServerTest; the
@@ -2807,6 +3958,14 @@ junit_test(
     memory_mb = 768,
     size = "medium",
     srcs = [
+        "src/test/java/com/legend/integration/AbsentArgumentPostgresTest.java",
+        "src/test/java/com/legend/integration/ColumnsByPlacePostgresTest.java",
+        "src/test/java/com/legend/integration/DataQualityFunctionsPostgresTest.java",
+        "src/test/java/com/legend/integration/DataQualityClassRuleRunPostgresTest.java",
+        "src/test/java/com/legend/integration/DataQualityComparisonRunPostgresTest.java",
+        "src/test/java/com/legend/integration/DataQualityRuleRunPostgresTest.java",
+        "src/test/java/com/legend/integration/NamesThatDifferInCasePostgresTest.java",
+        "src/test/java/com/legend/integration/PivotOfATablePostgresTest.java",
         "src/test/java/com/legend/integration/WindowReadThroughAListPostgresTest.java",
     ],
     data = [
@@ -2814,7 +3973,17 @@ junit_test(
         "@embedded_postgres//:postgres",
     ],
     jvm_flags = ["-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)"],
-    select = ["--select-class=com.legend.integration.WindowReadThroughAListPostgresTest"],
+    select = [
+        "--select-class=com.legend.integration.AbsentArgumentPostgresTest",
+        "--select-class=com.legend.integration.ColumnsByPlacePostgresTest",
+        "--select-class=com.legend.integration.DataQualityFunctionsPostgresTest",
+        "--select-class=com.legend.integration.DataQualityClassRuleRunPostgresTest",
+        "--select-class=com.legend.integration.DataQualityComparisonRunPostgresTest",
+        "--select-class=com.legend.integration.DataQualityRuleRunPostgresTest",
+        "--select-class=com.legend.integration.NamesThatDifferInCasePostgresTest",
+        "--select-class=com.legend.integration.PivotOfATablePostgresTest",
+        "--select-class=com.legend.integration.WindowReadThroughAListPostgresTest",
+    ],
     runtime_deps = [":drivers"],
     target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
     deps = [
@@ -2990,6 +4159,8 @@ junit_test(
         ":jetty_transport",
         ":mongodb_connector",
         ":postgres_cells",
+        ":bigquery_cells",
+        ":snowflake_cells",
     ],
     visibility = ["//gates:__pkg__"],
 )
@@ -3081,6 +4252,8 @@ junit_test(
         # the MongoDB choke rule's planted violator, compiled against the driver (the C final audit's J3, 2026-11-12)
         ":mongodb_planted",
         ":postgres_cells",
+        ":bigquery_cells",
+        ":snowflake_cells",
     ],
     visibility = ["//gates:__pkg__"],
 )
@@ -3113,7 +4286,7 @@ java_jars(
     # the product's -- the test runner's are //test-runner:jars, judged by the test runner's own guard target)
     # :jetty_transport (the serving path's step 2, 2026-12-12): the server's transport is product code, judged by
     # every rule that judges the product's classes (Jetty's own jars are not: transitive = False)
-    deps = _CORE_TARGETS + ["//arrow_ipc", ":duckdb_cells", ":jetty_transport", ":mongodb_connector", ":postgres_cells"],
+    deps = _CORE_TARGETS + ["//arrow_ipc", ":bigquery_cells", ":duckdb_cells", ":jetty_transport", ":mongodb_connector", ":postgres_cells", ":snowflake_cells"],
 )
 
 # THE CORE'S OWN JARS (step 9's S6, 2026-11-30): the product's jars less the test runner's -- what the core is, which
@@ -3126,7 +4299,7 @@ java_jars(
     rlocation_paths = True,
     transitive = False,
     # (:jetty_transport: as :product_jars above, the serving path's step 2, 2026-12-12)
-    deps = _CORE_TARGETS + ["//arrow_ipc", ":duckdb_cells", ":jetty_transport", ":mongodb_connector", ":postgres_cells"],
+    deps = _CORE_TARGETS + ["//arrow_ipc", ":bigquery_cells", ":duckdb_cells", ":jetty_transport", ":mongodb_connector", ":postgres_cells", ":snowflake_cells"],
     # the test runner's and compatibility's guard targets read the core's classes beside their own (step 9's S6, count
     # 8, 2026-11-30): a reachability rule follows a call into the core
     visibility = ["//compatibility/test-runner:__pkg__", "//test-runner:__pkg__"],
@@ -3565,6 +4738,17 @@ legend_java_binary(
     runtime_deps = [":core_tests_lib"],
 )
 
+# THE LINKS LITE'S SERVER GIVES (server.UploadLinks), without the server: what //datacube:file_chosen_on_s3 sends files to S3
+# itself by, by hand.
+legend_java_binary(
+    name = "upload_links_by_hand",
+    testonly = True,
+    main_class = "com.legend.server.UploadLinksByHand",
+    tags = ["manual"],
+    visibility = ["//datacube:__pkg__"],
+    runtime_deps = [":core_tests_lib"],
+)
+
 # PRODUCT SQL, MEASURED (E3 of the total-wall program, 2026-11-12, docs/LEAN_PRODUCT_SQL_DESIGN_2026_11_12.md): the
 # product's statements of a captured set of queries planned on every database (planning only), and a rewrite's
 # before/after timed on the in-process databases. A measuring tool, never a test.
@@ -3777,9 +4961,9 @@ filegroup(
     visibility = ["//spec:__pkg__"],
 )
 
-# THE STRESS CORPUS'S GENERATED FILES (Bazel workplan P2-01, from spike S5): eleven files in the stress directory
+# THE STRESS CORPUS'S GENERATED FILES (Bazel workplan P2-01, from spike S5): twenty-seven files in the stress directory
 # are outputs of //scripts/corpus's Bazel actions, diff-tested in //:generated. They are never generator INPUTS: the generators read
-# :stress_sources, which leaves all eleven out.
+# :stress_sources, which leaves all twenty-seven out.
 stress_layout(
     name = "stress_layout",
     visibility = ["//scripts/corpus:__pkg__"],
@@ -3787,6 +4971,12 @@ stress_layout(
 
 # the committed layout (core/stress.bzl as JSON), read by the corpus generators; and the files legend-lite builds no
 # model from, which //scripts/corpus:trading_model leaves out as StressCorpus does
+# the features a refusal may name, held to the parity catalog by //scripts/corpus:refusals_test
+exports_files(
+    ["src/main/java/com/legend/error/CatalogFeature.java"],
+    visibility = ["//scripts/corpus:__pkg__"],
+)
+
 exports_files(
     [
         "src/test/java/com/legend/integration/StressExclusions.java",
@@ -3810,7 +5000,7 @@ stress_index(
     out = "src/test/resources/com/legend/integration/stress-index.txt",
 )
 
-# every stress file, the generated twenty-two included: what the corpus ratchets measure (//scripts/corpus, P2-04)
+# every stress file, the generated twenty-seven included: what the corpus ratchets measure (//scripts/corpus, P2-04)
 filegroup(
     name = "stress_files",
     srcs = glob(["src/test/resources/stress/*.pure"]),
@@ -3974,12 +5164,13 @@ legend_java_library(
     ],
     # core's sources import the four modules below core (null annotations, the JSON codec, the Arrow IPC
     # framer -- track A, 2026-10-29: the result package's ArrowWriter -- and DuckDB's binding, the serving path's
-    # step 8, 2026-12-14: exec's DuckDB sessions)
+    # step 8, 2026-12-14: exec's DuckDB sessions) and Commons Pool, exec's pool
     deps = [
         "//arrow_ipc",
         "//base",
         "//duckdb",
         "//json",
+        "@commons_pool2//jar",
     ],
     resources = glob(
         ["src/main/resources/**"],
@@ -4002,18 +5193,25 @@ core_layer_queries(not_layers = {
     "core_next": "core as the generators rewrite it, for the claims generator (spec)",
     "core_next_prelude": "core_next's regenerated prelude resource",
     "core_tests_lib": "the tests' library, not product code",
+    "javaclasses_tests_lib": "the Java class generator's tests' library, not product code",
     "core_edge_tests_lib": "the edge's tests' library (core/edge_tests.bzl; F's census lines A5/A6, 2026-11-17), not product code",
     # (:test_runner, :edge_harness, :edge_service_tests, :core_runner_tests_lib, :test_program: gone with step 9's S5,
     # 2026-11-30 -- test-runner/ and compatibility/)
     "mongodb_planted": "a test class planted for ArchitectureTest's MongoDB choke rule, not product code",
     "drivers": "the JDBC drivers a running core is given (//tools/deps:drivers_closure holds them)",
     "duckdb_cells": "the drivers' DuckDB cell types, beside the layers",
+    "kerberos_python": "Python through this server, a test of //python's, not product code",
+    "kerberos_datacube": "DataCube on this server in a real browser, a test of //datacube's, not product code",
     "lean_sql_baseline_lib": "the product-SQL size baseline's and the cast census's measuring library (E3, E-4), a test's, not product code",
     "mongodb_connector": "MongoDB's connector, beside the drivers (docs/MONGODB_PLAN_2026_10_16.md D12)",
     "plan_side": "the plan-only umbrella: it exports the planner's layers, none of execution (C2a)",
     "query_capture": "the lean-SQL sets' capture listener (E-1), a test harness's, not product code",
     "postgres_cells": "Postgres's JSON cells behind the DriverCells seam, beside the drivers (the plan path program's step 9, 2026-10-19)",
     "scale_lib": "the scale benchmark's launcher (//core:scale), not product code",
+    "bigquery_cells": "BigQuery's upload of a file behind the DriverCells seam, beside the drivers",
+    "bigquery_driver": "BigQuery's driver on that library's compile-time path alone",
+    "snowflake_cells": "Snowflake's upload of a file behind the DriverCells seam, beside the drivers",
+    "snowflake_driver": "Snowflake's driver on that library's compile-time path alone",
     "test_backends": "each database as the tests run on it (pct and spec share it), not product code",
     "test_cases": "the test cases core's tests and postgres_arm_test share, not product code",
     "toy_grammar": "a toy section grammar for the registry's own test (section_grammar_registry_test)",
@@ -4127,3 +5325,4 @@ legend_java_binary(
         "//json",
     ],
 )
+

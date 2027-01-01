@@ -404,7 +404,7 @@ final class MatchChecker {
     private static boolean nativeNamed(AppliedFunction af, String bare) {
         String n = af.function();
         String simple = n.substring(n.lastIndexOf(':') + 1);
-        return simple.equals(bare) && !com.legend.compiler.ResolvedNames.declaredNatives(af).isEmpty();
+        return simple.equals(bare) && com.legend.compiler.ResolvedNames.namesADeclaredNative(af);
     }
 
     /** The spelled lambda collection inside the engine's

@@ -11,6 +11,7 @@ import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedMap;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNavigate;
+import com.legend.compiler.spec.typed.TypedMilestonedAccess;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSortBy;
@@ -149,11 +150,19 @@ final class Anchors {
         return v;
     }
 
+    /** Whether what {@code m} maps to is an object: a tuple of values is none. */
+    static boolean givesObjects(TypedMap m) {
+        return Type.classFqn(m.mapper().functionType().result().type()) != null
+                && !(m.mapper().body().get(m.mapper().body().size() - 1) instanceof TypedNativeCall c
+                        && com.legend.builtin.Pure.AT_LEGEND_LITE_TUPLE.contains(c.callee().id()));
+    }
+
     /** Whether {@code c} sits in {@code n}'s SOURCE position — the object-
      * spine shapes (the same node kinds {@link #objectSpine} walks). */
     private static boolean navigatesSource(TypedSpec n, TypedSpec c) {
         return switch (n) {
             case TypedPropertyAccess pa -> pa.source() == c;
+            case TypedMilestonedAccess ma -> ma.source() == c;
             case TypedMap m -> m.source() == c;
             case TypedFilter f -> f.source() == c;
             case TypedFrom fr -> fr.source() == c;
@@ -223,10 +232,12 @@ final class Anchors {
             case TypedPropertyAccess pa
                     when Type.classFqn(pa.info().type()) != null ->
                     spaceOf(pa.source()) == Space.OBJECT;
+            case TypedMilestonedAccess ma
+                    when Type.classFqn(ma.info().type()) != null ->
+                    spaceOf(ma.source()) == Space.OBJECT;
             // ->map with a CLASS-result mapper stays in object space
             case TypedMap m
-                    when Type.classFqn(m.mapper().functionType().result()
-                            .type()) != null ->
+                    when givesObjects(m) ->
                     spaceOf(m.source()) == Space.OBJECT;
             case TypedFrom fr -> spaceOf(fr.source()) == Space.OBJECT;
             // ->cast(@Sub) in chain position re-types the chain (the
@@ -251,6 +262,8 @@ final class Anchors {
                     spaceOf(c.args().get(0)) == Space.OBJECT;
             case TypedNativeCall c when isDeactivate(c) ->
                     spaceOf(c.args().get(0)) == Space.OBJECT;
+            case TypedNativeCall c when ListsTogether.twoLists(c) ->
+                    c.args().stream().allMatch(list -> spaceOf(list) == Space.OBJECT);
             default -> false;
         };
     }

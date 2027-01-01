@@ -321,6 +321,13 @@ lane's memory also needs fixing: it keeps one seeded DuckDB per test runtime ope
   reads the relation twice and needs the same left join for zero rows; it was prototyped beside the built one and not
   kept, which the user was told only on 2026-11-08. The message is Pure's: `Cannot cast a collection of size N to multiplicity [1]`. The Java row
   count, and the typed tree read at run to decide it, are deleted. This is done in P1.
+  **Amended 2026-12-24 (the user: "toOne match I guess even though it's weird but pure thinks of the multiplicity on the
+  type so relation[*] I guess is an array of tables"):** `toOne()` of one table is that table, as Pure and legend-engine
+  answer. A table is one value, `Relation[1]`; many tables would be `Relation[*]`, and only there is there a count to
+  check. The guard in SQL stays for a table's rows: `$tds.rows->toOne()`, like `toOne()` of objects, still holds them to
+  one. Two gaps, both older than this: a table that may be absent (`Relation[0..1]`) still has its rows counted; and
+  the rows are not counted once another step has read them (`$tds.rows->filter(...)->toOne()`, and the same after
+  `sortBy`, `take`, `slice`, `drop` or `distinct`), so several are answered where Pure raises.
 - **D3. The SQL comment stamp: RULED (2026-11-07).**
   - **Product:** traceability without editing SQL at run time. At planning, the dialect writes a fixed comment naming the
     plan and the statement. Exec records the per-execution id beside the plan id in lite's own trace. Where a database

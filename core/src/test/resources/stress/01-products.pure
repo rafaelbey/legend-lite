@@ -26,6 +26,8 @@ Class products::Instrument
     currency: String[1];
     description: String[0..1];
     issueDate: StrictDate[0..1];
+    exchangeMic: String[0..1];
+    sectorId: String[0..1];
 }
 
 Class products::Equity
@@ -83,6 +85,7 @@ Class products::Option
     underlyingPrice: Float[1];
     contractSize: Integer[1];
     openInterest: Integer[0..1];
+    instrumentId: String[0..1];
 }
 
 Class products::Future

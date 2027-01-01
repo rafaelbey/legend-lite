@@ -65,7 +65,7 @@ final class Call implements Exchange {
     static LegendHttpServer server(java.nio.file.@com.legend.base.Nullable Path queryStore, String sources,
             LegendHttpServer.Mount mount) throws IOException {
         return new LegendHttpServer(LegendHttpServer.Origins.LOOPBACK, queryStore, sources, mount, NO_SOCKET,
-                LegendHttpServer.BUSY_WAIT);
+                LegendHttpServer.BUSY_WAIT, null, null, null);
     }
 
     /** Lite's own server with no socket: no module, no store, no file: source read. */
@@ -116,6 +116,9 @@ final class Call implements Exchange {
     private int status = -1;
     private String sent = "";
     private boolean ended;
+    private final com.legend.base.RunControl control = new com.legend.base.RunControl();
+    /** How many bytes of a streamed body the client takes before its connection fails. */
+    private int takes = Integer.MAX_VALUE;
     /** The first rule of the contract the route broke, or null ({@link #broke}). */
     private @com.legend.base.Nullable IllegalStateException broken;
 
@@ -141,7 +144,23 @@ final class Call implements Exchange {
     /** {@link #send(LegendHttpServer, String, String, String, String...)} as {@code protocol}, the body as bytes. */
     static Answered send(LegendHttpServer server, String protocol, String method, String target, byte[] body,
             List<String> headers) {
-        Call call = new Call(method, target, protocol, headers, body);
+        return new Call(method, target, protocol, headers, body).answeredBy(server);
+    }
+
+    /** {@code target} posted {@code body} by a client whose connection fails once it has taken {@code takes} bytes of a
+     *  streamed answer: the write past them throws, as a transport's does. {@code cancel} is one more of the run's open
+     *  statements, told of the run's stop as each is. */
+    static Answered sendTaking(int takes, LegendHttpServer server, String target, String body,
+            com.legend.base.RunControl.Cancel cancel) {
+        Call call = new Call("POST", target, "HTTP/1.1", List.of(), body.getBytes(StandardCharsets.UTF_8));
+        call.takes = takes;
+        try (var watched = call.control.watch(cancel)) {
+            return call.answeredBy(server);
+        }
+    }
+
+    private Answered answeredBy(LegendHttpServer server) {
+        Call call = this;
         Throwable thrown = null;
         try {
             server.handle(call);
@@ -244,7 +263,7 @@ final class Call implements Exchange {
     /** No transport holds this exchange, so no thread of one can stop its run. */
     @Override
     public com.legend.base.RunControl runControl() {
-        return new com.legend.base.RunControl();
+        return control;
     }
 
     @Override
@@ -287,17 +306,20 @@ final class Call implements Exchange {
     private OutputStream streamed(long length) {
         return new OutputStream() {
             @Override
-            public void write(int b) {
+            public void write(int b) throws IOException {
                 write(new byte[] {(byte) b}, 0, 1);
             }
 
             @Override
-            public void write(byte[] b, int off, int len) {
+            public void write(byte[] b, int off, int len) throws IOException {
                 if (ended) {
                     throw broke("a streamed body written after its end");
                 }
                 if (length != NOT_STATED && body.size() + len > length) {
                     throw broke("a streamed body of " + length + " bytes stated, and more written");
+                }
+                if (body.size() + len > takes) {
+                    throw new IOException("the client's connection failed");
                 }
                 body.write(b, off, len);
             }

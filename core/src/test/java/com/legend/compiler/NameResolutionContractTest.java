@@ -27,22 +27,31 @@ class NameResolutionContractTest {
     /** §2 repro: the only myDB lives in pkg::B; the referring file
      * imports pkg::A::* (which defines nothing). Real Pure rejects
      * this model; the deleted global-scan fallback used to bind it
-     * silently and emit SQL against the unimported store. */
+     * silently and emit SQL against the unimported store. Since the
+     * mapping's record checks every column it reads (the normalizer on
+     * demand, 2026-12-16), lite rejects it too, naming the unbound
+     * store in legend-engine's words ("Can't find database"): a global
+     * scan would have bound it, and the column with it. */
     @Test
-    @DisplayName("unimported cross-package store is UNRESOLVABLE (the FqnBug repro)")
+    @DisplayName("unimported cross-package store is UNRESOLVABLE (the FqnBug repro): the model is refused, as in Pure")
     void unimportedStoreDoesNotBind() {
         String f1 = "\n###Relational\nDatabase pkg::B::myDB ( Table T (ID INTEGER, NAME VARCHAR(50)) )";
         String f2 = "import pkg::A::*;\n"
                 + "Class model::Person { name: String[1]; }\n"
                 + "\n###Mapping\nimport pkg::A::*;\nMapping my::M ( *model::Person: Relational "
                 + "{ ~mainTable [myDB] T name: T.NAME } )";
+        com.legend.error.ModelException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                com.legend.error.ModelException.class, () -> Compiler.compileModel(List.of(
+                        new Compiler.ModelSource("f1.pure", f1),
+                        new Compiler.ModelSource("f2.pure", f2))));
+        assertTrue(refused.getMessage().contains("Can't find database 'myDB'"),
+                "bare unimported name must not bind via any global scan: " + refused.getMessage());
+        // the exact FQN still binds
+        String f2Qualified = f2.replace("[myDB]", "[pkg::B::myDB]");
         var ctx = Compiler.compileModel(List.of(
                 new Compiler.ModelSource("f1.pure", f1),
-                new Compiler.ModelSource("f2.pure", f2)));
-        assertTrue(ctx.findDatabase("myDB").isEmpty(),
-                "bare unimported name must not bind via any global scan");
-        assertTrue(ctx.findDatabase("pkg::B::myDB").isPresent(),
-                "exact FQN still binds");
+                new Compiler.ModelSource("f2.pure", f2Qualified)));
+        assertTrue(ctx.findDatabase("pkg::B::myDB").isPresent(), "exact FQN still binds");
     }
 
     @Test
@@ -141,12 +150,12 @@ class NameResolutionContractTest {
      * joinStrings — the contract is the same.) */
     /** The candidate universe a model context memoizes (platform ∪ model), built
      *  here once per test — the per-call overload that built it is gone
-     *  (step 3 homework, 2026-09-26). */
-    private static java.util.Set<String> universe(java.util.Set<String> modelFqns) {
-        java.util.Set<String> known = new java.util.HashSet<>(
-                com.legend.compiler.NameResolver.platformFqns());
-        known.addAll(modelFqns);
-        return java.util.Set.copyOf(known);
+     *  (step 3 homework, 2026-09-26). The model's names here are all functions, and the universe says so, as a model
+     *  context's does (a name lite invented yields to a function in a bare call's scope, NameUniverse.isFunction). */
+    private static com.legend.compiler.NameUniverse universe(java.util.Set<String> modelFunctions) {
+        return com.legend.compiler.NameUniverse.union(com.legend.compiler.NameResolver.platformUniverse(),
+                com.legend.compiler.NameUniverse.indexed(java.util.Set.copyOf(modelFunctions),
+                        java.util.Set.copyOf(modelFunctions)));
     }
 
     @Test

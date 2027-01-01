@@ -38,7 +38,14 @@ class TestBackendsTest {
                 // no dialect: not implemented
             }
         }
-        assertEquals(withDialect, Set.copyOf(Databases.implemented()));
+        // a host-executed database has a dialect too: the platform plans it, the embedding host runs it (2026-10-23,
+        // docs/DEEPHAVEN_PLAN_2026_10_22.md DH21: Deephaven's plans are the browser tab's to send, by its session since
+        // unit 4 of the landing's phase 2, #348, docs/designs/2026-12-18-deephaven-landing-phase-2.md)
+        Set<DatabaseType> planned = new HashSet<>(Databases.implemented());
+        for (DatabaseType type : Databases.hostExecuted()) {
+            assertTrue(planned.add(type), type + " is both executed by the platform and by a host");
+        }
+        assertEquals(withDialect, planned);
     }
 
     @Test

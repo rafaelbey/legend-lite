@@ -55,6 +55,23 @@ public sealed interface Type permits
     /** Human-readable rendering, e.g. {@code "Integer"}, {@code "Decimal(38,2)"}, {@code "Relation<T>"}. */
     String typeName();
 
+    /** Whether this type names a type or a multiplicity variable, or is still to be worked out from its operands: one
+     *  that does not is the same type under any bindings. A relation's columns say it once, when they are made. */
+    default boolean namesVariable() {
+        return switch (this) {
+            case Primitive ignored -> false;
+            case ClassType ignored -> false;
+            case PrecisionDecimal ignored -> false;
+            case EnumType ignored -> false;
+            case TypeVar ignored -> true;
+            case SchemaAlgebra ignored -> true;
+            case RelationType r -> ((Columns) r.columns()).namesVariable();
+            case GenericType g -> g.arguments().stream().anyMatch(Type::namesVariable)
+                    || g.multArguments().stream().anyMatch(m -> m instanceof Multiplicity.Var);
+            case FunctionType f -> f.result().namesVariable() || f.params().stream().anyMatch(Param::namesVariable);
+        };
+    }
+
     // ====================================================================
     // Scalar leaves
     // ====================================================================
@@ -91,10 +108,12 @@ public sealed interface Type permits
 
         private final String qualifiedName;
         private final Family family;
+        private final com.legend.model.ClassDefinition source;
 
         Primitive(com.legend.model.ClassDefinition source, Family family) {
             this.qualifiedName = source.qualifiedName();
             this.family = family;
+            this.source = source;
         }
 
         /** Fully qualified name, e.g. {@code "meta::pure::metamodel::type::Integer"}. */
@@ -142,6 +161,11 @@ public sealed interface Type permits
             m.put(pp + "Varchar", STRING);       // Varchar(x) extends String
             m.put(pp + "Timestamp", DATE_TIME);  // Timestamp extends DateTime
             m.put(pp + "Numeric", DECIMAL);      // Numeric(precision, scale) extends Decimal
+            // legend-engine's own name for Byte: its compiler indexes the bare name Binary as legend-pure's Byte
+            // primitive (PureModel, 4.145.0: typesIndex.put("Binary", getPrimitiveType(BYTE_TYPE_NAME)); its
+            // TestDomainCompilationFromGrammar#testCompilationOfBinaryType compiles `binary: Binary[1]`). legend-pure
+            // knows no Binary: one name its edition's model accepts here (engine parity, 2026-12-20)
+            m.put("Binary", BYTE);
             BY_FQN = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(m));
         }
 
@@ -173,6 +197,17 @@ public sealed interface Type permits
         /** Looks up a built-in primitive by FQN; empty if {@code fqn} is not a known primitive. */
         public static Optional<Primitive> findByFqn(String fqn) {
             return Optional.ofNullable(BY_FQN.get(fqn));
+        }
+
+        /** The primitive that the platform's primitive {@code fqn} is declared to extend; null for one that extends no
+         *  other, and for what is no platform primitive. */
+        public static @com.legend.base.Nullable String above(String fqn) {
+            Primitive p = BY_FQN.get(fqn);
+            if (p == null || !p.qualifiedName.equals(fqn)) {
+                return p == null ? null : p.qualifiedName;
+            }
+            String parent = com.legend.protocol.TypeExpression.rawClassName(p.source.superClasses().get(0));
+            return parent != null && BY_FQN.containsKey(parent) ? parent : null;
         }
 
         /** Every FQN {@link #findByFqn} knows, to its primitive: the base primitives and the
@@ -444,7 +479,7 @@ public sealed interface Type permits
      * with an unsolved {@code T} is still a table type). */
     static boolean isRelation(Type t) {
         return t instanceof GenericType g
-                && com.legend.compiler.element.type.PlatformTypes.RELATION_CARRIERS.contains(g.rawFqn())
+                && com.legend.compiler.element.type.PlatformTypes.isRelationCarrier(g.rawFqn())
                 && g.arguments().size() == 1;
     }
 
@@ -483,9 +518,41 @@ public sealed interface Type permits
      * table, and returns null here. */
     static @com.legend.base.Nullable RelationType relationSchema(Type t) {
         return t instanceof GenericType g
-                && com.legend.compiler.element.type.PlatformTypes.RELATION_CARRIERS.contains(g.rawFqn())
+                && com.legend.compiler.element.type.PlatformTypes.isRelationCarrier(g.rawFqn())
                 && g.arguments().size() == 1
                 && g.arguments().get(0) instanceof RelationType r ? r : null;
+    }
+
+    /** {@code t}, a table's type ({@code Relation<schema>}, or a legacy TDS's), as a legacy TDS's of the class {@code
+     *  tdsFqn} ({@code TabularDataSet}, or a platform subclass a declaration names: {@code TableTDS}): the same schema
+     *  in the TDS carrier ({@link PlatformTypes#TDS_CARRIERS}), whose raw class is the fact a legacy TDS is told by
+     *  (docs/designs/2026-12-21-legacy-tds-a-real-type.md); any other type as it is (the nominal {@code
+     *  TabularDataSet} of columns lite does not know, a row). */
+    static Type legacyTdsOf(Type t, String tdsFqn) {
+        RelationType schema = relationSchema(t);
+        if (schema == null) {
+            return t;
+        }
+        String raw = com.legend.compiler.element.type.PlatformTypes.TDS_CARRIERS.contains(tdsFqn) ? tdsFqn
+                : com.legend.compiler.element.type.PlatformTypes.TABULAR_DATA_SET;
+        GenericType g = (GenericType) t;
+        return g.rawFqn().equals(raw) ? t : new GenericType(raw, List.of(schema), g.multArguments());
+    }
+
+    /** {@code t}, a legacy TDS's type, as a Relation's ({@code Relation<schema>}); any other type as it is. */
+    static Type asRelation(Type t) {
+        if (!isLegacyTds(t)) {
+            return t;
+        }
+        GenericType g = (GenericType) t;
+        return new GenericType(com.legend.compiler.element.type.PlatformTypes.RELATION, g.arguments(),
+                g.multArguments());
+    }
+
+    /** Whether {@code t} is a legacy TDS's type: a TDS carrier ({@code TabularDataSet<schema>}), by its raw class. */
+    static boolean isLegacyTds(Type t) {
+        return t instanceof GenericType g && g.arguments().size() == 1
+                && com.legend.compiler.element.type.PlatformTypes.TDS_CARRIERS.contains(g.rawFqn());
     }
 
     /** The schema VIEW of a relation-ish type: a wrapped table yields its
@@ -511,6 +578,13 @@ public sealed interface Type permits
                         && info.multiplicity().isMany());
     }
 
+    /** ONE table at most, by type: a wrapped {@code Relation<T>} that is not many. A table is one value, so what
+     *  picks one value of it ({@code first()}, {@code at(0)}) picks the table; its rows are the {@code .rows} view. */
+    static boolean oneTable(ExprType info) {
+        return isRelation(info.type()) && info.multiplicity() instanceof Multiplicity.Bounded
+                && !info.multiplicity().isMany();
+    }
+
     /** The schema of a node KNOWN to be a table (the resolver/lowering
      * pipeline-cast idiom) — loud on anything else, a bare struct
      * included: a bare struct is a ROW, and a pipeline typed bare is a
@@ -524,6 +598,8 @@ public sealed interface Type permits
         return schema;
     }
 
+    /** A relation's columns: a table's schema ({@code Relation<schema>}, a legacy TDS's {@code
+     *  TabularDataSet<schema>}) or a row. */
     record RelationType(List<Column> columns, List<Column> dynamicColumns) implements Type {
 
         /** Separator between a pivoted data value and its aggregate-template name. */
@@ -641,51 +717,32 @@ public sealed interface Type permits
         public RelationType {
             Objects.requireNonNull(columns, "columns");
             Objects.requireNonNull(dynamicColumns, "dynamicColumns");
-            columns = List.copyOf(columns);
-            dynamicColumns = List.copyOf(dynamicColumns);
             // Column names are unique BY CONSTRUCTION (real legend-pure errors on
             // duplicates; engine-lite's map-keyed schema silently last-wins — both
             // classes of silent wrongness become unrepresentable here). Checker-level
             // sites (schema UNION, colspec arrays) pre-check for friendlier messages.
-            String repeated = firstRepeatedName(columns);
-            if (repeated != null) {
+            Columns named = Columns.of(columns);
+            if (named.repeated() != null) {
                 throw new IllegalArgumentException(
-                        "duplicate column '" + repeated + "' in relation type");
+                        "duplicate column '" + named.repeated() + "' in relation type");
             }
-            String dynRepeated = firstRepeatedName(dynamicColumns);
-            if (dynRepeated != null) {
+            dynamicColumns = List.copyOf(dynamicColumns);
+            String dynamicRepeated = dynamicColumns.isEmpty() ? null : Columns.of(dynamicColumns).repeated();
+            if (dynamicRepeated != null) {
                 throw new IllegalArgumentException(
-                        "duplicate dynamic (pivot template) column '" + dynRepeated + "'");
+                        "duplicate dynamic (pivot template) column '" + dynamicRepeated + "'");
             }
+            columns = named;
         }
 
-        /** Up to this many columns, {@link #firstRepeatedName} compares each name with the ones before it. */
-        private static final int FEW_COLUMNS = 16;
+        /** The column of exactly this name, or null. */
+        public @com.legend.base.Nullable Column column(String name) {
+            return ((Columns) columns).named(name);
+        }
 
-        /** The name of the first column, in order, that an earlier column of {@code columns} already has; null when
-         *  every name differs. A few columns are compared pairwise, more through a set sized for them: the typer
-         *  builds a relation type for every relation it types, and the two sets each one built were a measured share
-         *  of a large model's compile in the browser's module (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/). */
-        private static @com.legend.base.Nullable String firstRepeatedName(List<Column> columns) {
-            int n = columns.size();
-            if (n <= FEW_COLUMNS) {
-                for (int i = 1; i < n; i++) {
-                    String name = columns.get(i).name();
-                    for (int j = 0; j < i; j++) {
-                        if (columns.get(j).name().equals(name)) {
-                            return name;
-                        }
-                    }
-                }
-                return null;
-            }
-            java.util.Set<String> seen = new java.util.HashSet<>(n * 4 / 3 + 1);
-            for (Column c : columns) {
-                if (!seen.add(c.name())) {
-                    return c.name();
-                }
-            }
-            return null;
+        /** This row with {@code added} after its columns, whose name none of them may have. */
+        public RelationType with(Column added) {
+            return new RelationType(((Columns) columns).and(added), dynamicColumns);
         }
 
         @Override
@@ -743,6 +800,10 @@ public sealed interface Type permits
         /** Rendering, e.g. {@code Integer[1]}. */
         public String text() {
             return type.typeName() + multiplicity.text();
+        }
+
+        boolean namesVariable() {
+            return type.namesVariable() || multiplicity instanceof Multiplicity.Var;
         }
     }
 

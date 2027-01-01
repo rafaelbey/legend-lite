@@ -1706,4 +1706,59 @@ class NativeFunctionTest {
         return key.toString();
     }
 
+    @Test
+    void aMemberIsNamedByItsFullNameItsBareNameOrAnyPathEndingInIt() {
+        NativeFn.Member union = NativeFn.TyperForm.UNION;
+        assertTrue(union.matches("meta::pure::functions::collection::union"));
+        assertTrue(union.matches("union"));
+        assertTrue(union.matches("other::union"));
+        assertTrue(union.matches("::union"));
+        // the bare name must be a whole segment of the path
+        assertFalse(union.matches("reunion"));
+        assertFalse(union.matches("other::reunion"));
+        assertFalse(union.matches("other:union"));
+        assertFalse(union.matches(":union"));
+        assertFalse(union.matches("union::other"));
+        assertFalse(union.matches("unio"));
+        assertFalse(union.matches(""));
+    }
+
+    @Test
+    void aCallNamesALegacyTdsFunctionExactlyWhereOneOfThemMatchesIt() {
+        List<com.legend.protocol.spec.AppliedFunction> calls = new java.util.ArrayList<>();
+        for (TdsLegacy each : TdsLegacy.values()) {
+            // its full name; its bare name with nothing recorded; a bare name the resolver recorded it for
+            calls.add(new com.legend.protocol.spec.AppliedFunction(each.fqn(), List.of()));
+            calls.add(new com.legend.protocol.spec.AppliedFunction(each.bare(), List.of()));
+            calls.add(new com.legend.protocol.spec.AppliedFunction(each.bare(), List.of(),
+                    List.of("other::" + each.bare(), each.fqn())));
+            // a bare name recorded for another function alone; another function's full name
+            calls.add(new com.legend.protocol.spec.AppliedFunction(each.bare(), List.of(),
+                    List.of("other::" + each.bare())));
+            calls.add(new com.legend.protocol.spec.AppliedFunction("other::" + each.bare(), List.of()));
+        }
+        calls.add(new com.legend.protocol.spec.AppliedFunction("meta::pure::functions::boolean::equal", List.of()));
+        calls.add(new com.legend.protocol.spec.AppliedFunction("equal", List.of()));
+        int named = 0;
+        for (com.legend.protocol.spec.AppliedFunction call : calls) {
+            boolean one = java.util.Arrays.stream(TdsLegacy.values()).anyMatch(each -> each.matches(call));
+            assertEquals(one, TdsLegacy.names(call), call.function() + " " + call.referents());
+            named += one ? 1 : 0;
+        }
+        assertEquals(3 * TdsLegacy.values().length, named);
+    }
+
+    @Test
+    void aRowAccessorIsReadFromAFullNameAsFromItsBareName() {
+        for (NativeFn.RowGetter each : NativeFn.RowGetter.values()) {
+            assertTrue(NativeFn.RowGetter.of(each.property()).isPresent());
+            assertEquals(NativeFn.RowGetter.of(each.property()), NativeFn.RowGetter.of("a::b::" + each.property()));
+            // only the whole last part names one
+            assertEquals(NativeFn.RowGetter.of("x" + each.property()), NativeFn.RowGetter.of("a::x" + each.property()));
+        }
+        assertFalse(NativeFn.RowGetter.of("meta::pure::functions::boolean::equal").isPresent());
+        assertFalse(NativeFn.RowGetter.of("a::getStrin").isPresent());
+        assertFalse(NativeFn.RowGetter.of("a::").isPresent());
+        assertFalse(NativeFn.RowGetter.of(null).isPresent());
+    }
 }

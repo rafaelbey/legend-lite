@@ -85,6 +85,13 @@ class MongoDbDialectTest {
     }
 
     @Test
+    void aSubstringFromAComputedStartIsAPipeline() {
+        String s = statement("#>{test::Store.people}#->extend(~t: x | $x.name->toOne()->substring($x.age->toOne()))"
+                + "->select(~t)");
+        assertTrue(s.contains("$substrCP"), s);
+    }
+
+    @Test
     void aParameterIsAPipelineVariableTheCommandsLetBinds() {
         ExecutionPlan plan = Compiler.query(Compiler.compileModel(MODEL),
                 "{n: Integer[1] | #>{test::Store.people}#->filter(x | $x.age > $n)->select(~[name])}")

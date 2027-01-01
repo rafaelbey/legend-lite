@@ -195,6 +195,19 @@ public final class PlatformTypes {
             RELATION, RELATION_ELEMENT_ACCESSOR, RELATION_STORE_ACCESSOR, TDS_RELATION_ACCESSOR,
             TDS_RELATION_CLASS);
 
+    /** The legacy TDS carriers: {@code TabularDataSet} and the platform's subclasses a declaration returns
+     *  ({@code TableTDS}), each with ONE type argument, its schema, that lite alone gives it (upstream's
+     *  {@code TabularDataSet} has no type parameter and is no Relation: lite knows a TDS's columns, the TDS erasure's
+     *  Model B, docs/TDS_ERASURE_DESIGN_2026_09_11.md). Its raw class is the fact a legacy TDS is told by
+     *  (docs/designs/2026-12-21-legacy-tds-a-real-type.md); every reader of a table reads one as a table. */
+    public static final java.util.Set<String> TDS_CARRIERS = java.util.Set.of(
+            TABULAR_DATA_SET, "meta::pure::mapping::TabularDataSetImplementation", "meta::relational::mapping::TableTDS");
+
+    /** Whether {@code rawFqn} carries a table: a relation carrier, or a legacy TDS carrier. */
+    public static boolean isRelationCarrier(String rawFqn) {
+        return RELATION_CARRIERS.contains(rawFqn) || TDS_CARRIERS.contains(rawFqn);
+    }
+
     /** The TDS class's csv property name (tds.pure:19); a read of it over a
      * TDS-shaped value is the csv TEXT the engine prints for the relation. */
     public static final String TDS_CSV_PROPERTY = "csv";
@@ -493,6 +506,13 @@ public final class PlatformTypes {
      * {@code runtimeValue} is the Runtime): what a runtime reference types as
      * — from(T[m], PackageableRuntime[1]) takes it as declared (batch 5). */
     public static final String PACKAGEABLE_RUNTIME = "meta::pure::runtime::PackageableRuntime";
+    /** An {@code ExecutionEnvironment} ELEMENT is upstream's ExecutionEnvironmentInstance. */
+    public static final String EXECUTION_ENVIRONMENT = "meta::legend::service::metamodel::ExecutionEnvironmentInstance";
+    /** A {@code ###DataSpace} ELEMENT: what a data space reference types as (from and get take one). */
+    public static final String DATA_SPACE = "meta::pure::metamodel::dataSpace::DataSpace";
+    /** An {@code ###ExternalFormat} Binding ELEMENT: what a binding reference types as (internalize and externalize
+     *  take one). */
+    public static final String BINDING = "meta::external::format::shared::binding::Binding";
     public static final String CONNECTION_STORE = "meta::core::runtime::ConnectionStore";
     public static final String WITH_CHAINED_MAPPINGS = "meta::pure::mapping::withChainedMappings";
     public static final String MODEL_CHAIN_CONNECTION =
@@ -586,13 +606,9 @@ public final class PlatformTypes {
         return null;
     }
 
-    /** FQN or bare (unchecked helper body) spelling. */
-    public static boolean isModelChainConnection(String nameOrFqn) {
-        return MODEL_CHAIN_CONNECTION.equals(nameOrFqn) || "ModelChainConnection".equals(nameOrFqn);
-    }
-
-    public static boolean isJsonModelConnection(String nameOrFqn) {
-        return JSON_MODEL_CONNECTION.equals(nameOrFqn) || "JsonModelConnection".equals(nameOrFqn);
+    /** The two model connection classes (exact FQN). */
+    public static boolean isModelConnection(String fqn) {
+        return MODEL_CHAIN_CONNECTION.equals(fqn) || JSON_MODEL_CONNECTION.equals(fqn);
     }
 
     /** The string/number {@code +} in a raw body: bare or either FQN

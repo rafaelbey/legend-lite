@@ -412,12 +412,30 @@ pub(crate) fn element(b: &mut Buf, e: &Element) -> Em {
         Element::PDeephavenDatabase(dh) => tail_emitter::deephaven_store(b, dh),
         Element::PElasticsearch7Cluster(es) => tail_emitter::elasticsearch_store(b, es),
         Element::PMongoDatabase(mg) => tail_emitter::mongo_database(b, mg),
-        Element::PDataQualityValidation(dq) => tail_emitter::data_quality_validation(b, dq),
-        Element::PDataQualityRelationValidation(dq) => tail_emitter::data_quality_relation_validation(b, dq),
-        Element::PDataQualityRelationComparison(dq) => tail_emitter::data_quality_relation_comparison(b, dq),
+        Element::PDataQuality(PDataQuality::PDataQualityValidation(dq)) => tail_emitter::data_quality_validation(b, dq),
+        Element::PDataQuality(PDataQuality::PDataQualityRelationValidation(dq)) => {
+            tail_emitter::data_quality_relation_validation(b, dq)
+        }
+        Element::PDataQuality(PDataQuality::PDataQualityRelationComparison(dq)) => {
+            tail_emitter::data_quality_relation_comparison(b, dq)
+        }
         Element::PSchemaSet(ss) => tail_emitter::schema_set(b, ss),
         Element::PBinding(bd) => tail_emitter::binding(b, bd),
         Element::PServiceStoreDefinition(sd) => tail_emitter::service_store(b, sd),
+        // main e1ec68ff6f: the elements of `###Lakehouse` and `###DataProduct`, which this crate's walk refuses
+        // (ruling 71), so none reaches here: loud, never a guessed JSON
+        Element::PIngest(_) => Err(crate::swap_refusal::never_built(
+            "PIngest",
+            crate::swap_refusal::Area::LakehouseSection,
+        )),
+        Element::PDeployment(_) => Err(crate::swap_refusal::never_built(
+            "PDeployment",
+            crate::swap_refusal::Area::LakehouseSection,
+        )),
+        Element::PDataProduct(_) => Err(crate::swap_refusal::never_built(
+            "PDataProduct",
+            crate::swap_refusal::Area::DataProductSection,
+        )),
         Element::PDiagram(dg) => tail_emitter::diagram(b, dg),
         Element::PMapping(m) => mapping_emitter::mapping(b, m),
         Element::PRelationalMapper(rm) => {
@@ -1691,7 +1709,7 @@ pub(crate) fn test_suite(b: &mut Buf, s: &PTestSuite) -> Em {
             b.ch(b',');
         }
         b.a("{\"data\":");
-        test_payload(b, &d.data);
+        mapping_emitter::embedded_data_value(b, &d.data)?;
         b.a(",\"packageableElementPointer\":{\"path\":");
         str(b, &d.store_path);
         b.a(",\"sourceInformation\":");
@@ -1711,7 +1729,7 @@ pub(crate) fn test_suite(b: &mut Buf, s: &PTestSuite) -> Em {
         }
         b.a("{\"_type\":\"functionTest\",\"assertions\":[");
         if let Some(a) = &t.assertion {
-            assertion(b, a)?;
+            tail_emitter::test_assertion(b, a)?;
         }
         b.ch(b']');
         if let Some(doc) = &t.doc {
@@ -1748,136 +1766,10 @@ pub(crate) fn test_suite(b: &mut Buf, s: &PTestSuite) -> Em {
     Ok(())
 }
 
-/// The three assertion spellings; the assertion id is always `default`.
-pub(crate) fn assertion(b: &mut Buf, a: &PAssertion) -> Em {
-    crate::stack::check();
-    match a {
-        PAssertion::PAssertionEqualTo(eq) => {
-            b.a("{\"_type\":\"equalTo\",\"expected\":");
-            value_spec(b, &eq.expected)?;
-            b.a(",\"id\":\"default\",\"sourceInformation\":");
-            src_info(b, eq.span.as_deref());
-            b.ch(b'}');
-        }
-        PAssertion::PAssertionEqualToJson(ej) => {
-            b.a("{\"_type\":\"equalToJson\",\"expected\":");
-            test_payload_external_format(b, &ej.expected);
-            b.a(",\"id\":\"default\",\"sourceInformation\":");
-            src_info(b, ej.span.as_deref());
-            b.ch(b'}');
-        }
-        PAssertion::PAssertionEqualToRelation(er) => {
-            b.a("{\"_type\":\"equalToRelation\",\"expected\":");
-            relation_element(b, &er.expected);
-            b.a(",\"id\":\"default\",\"sourceInformation\":");
-            src_info(b, er.span.as_deref());
-            b.ch(b'}');
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn test_payload_external_format(b: &mut Buf, ef: &PTestPayloadExternalFormat) {
-    b.a("{\"_type\":\"externalFormat\",\"contentType\":");
-    str(b, &ef.content_type);
-    b.a(",\"data\":");
-    str(b, &ef.data);
-    b.a(",\"sourceInformation\":");
-    src_info(b, ef.source_information.as_deref());
-    b.ch(b'}');
-}
-
-pub(crate) fn test_payload(b: &mut Buf, p: &PTestPayload) {
-    match p {
-        PTestPayload::PTestPayloadExternalFormat(ef) => test_payload_external_format(b, ef),
-        PTestPayload::PTestPayloadReference(r) => {
-            b.a("{\"_type\":\"reference\",\"dataElement\":{\"path\":");
-            str(b, &r.path);
-            b.a(",\"sourceInformation\":");
-            src_info(b, r.source_information.as_deref());
-            b.a(",\"type\":");
-            match &r.ref_type {
-                Some(t) => str(b, t),
-                None => strs(b, "DATA"),
-            }
-            b.a("},\"sourceInformation\":");
-            src_info(b, r.source_information.as_deref());
-            b.ch(b'}');
-        }
-        PTestPayload::PTestPayloadRelationElements(re) => {
-            b.a("{\"_type\":\"relationAccessor\",\"relationElements\":[");
-            for (i, e) in re.elements.iter().enumerate() {
-                if i > 0 {
-                    b.ch(b',');
-                }
-                relation_element(b, e);
-            }
-            b.a("],\"sourceInformation\":");
-            src_info(b, re.source_information.as_deref());
-            b.ch(b'}');
-        }
-        PTestPayload::PTestPayloadModelStoreData(ms) => {
-            b.a("{\"_type\":\"modelStore\",\"modelData\":[");
-            for (i, me) in ms.model_data.iter().enumerate() {
-                if i > 0 {
-                    b.ch(b',');
-                }
-                b.a("{\"_type\":\"modelEmbeddedData\",\"data\":");
-                test_payload_external_format(b, &me.data);
-                b.a(",\"model\":");
-                str(b, &me.model);
-                b.a(",\"sourceInformation\":");
-                src_info(b, me.source_information.as_deref());
-                b.ch(b'}');
-            }
-            b.a("],\"sourceInformation\":");
-            src_info(b, ms.source_information.as_deref());
-            b.ch(b'}');
-        }
-        PTestPayload::PTestPayloadRelationalCsv(rc) => {
-            b.a("{\"_type\":\"relationalCSVData\",\"sourceInformation\":");
-            src_info(b, rc.source_information.as_deref());
-            b.a(",\"tables\":[");
-            for (i, t) in rc.tables.iter().enumerate() {
-                if i > 0 {
-                    b.ch(b',');
-                }
-                b.a("{\"schema\":");
-                str(b, &t.schema);
-                b.a(",\"sourceInformation\":");
-                src_info(b, t.source_information.as_deref());
-                b.a(",\"table\":");
-                str(b, &t.table);
-                if let Some(v) = &t.values {
-                    b.a(",\"values\":");
-                    str(b, v);
-                }
-                b.ch(b'}');
-            }
-            b.a("]}");
-        }
-    }
-}
-
-/// The bare columns/paths/rows shape, every cell a string.
-pub(crate) fn relation_element(b: &mut Buf, el: &PTestPayloadRelationElement) {
-    b.a("{\"columns\":[");
-    strs_each(b, &el.columns);
-    b.a("],\"paths\":[");
-    strs_each(b, &el.paths);
-    b.a("],\"rows\":[");
-    for (i, row) in el.rows.iter().enumerate() {
-        if i > 0 {
-            b.ch(b',');
-        }
-        b.a("{\"values\":[");
-        strs_each(b, row);
-        b.a("]}");
-    }
-    b.a("],\"sourceInformation\":");
-    src_info(b, el.source_information.as_deref());
-    b.ch(b'}');
-}
+// A function test's data and assertion are the data section's records since main e1ec68ff6f (stage R, items.tsv E2):
+// written by the mapping emitter's `embedded_data_value` and the tail emitter's `test_assertion`
+// (`MappingEmitter.embeddedDataValue`, `MappingEmitter.assertion`), where this file's own `assertion`,
+// `test_payload` and `relation_element` wrote `PAssertion.*` and `PTestPayload.*`.
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Associations, profiles, enumerations, classes
@@ -2451,6 +2343,8 @@ pub fn simple_name(v: &ValueSpecification) -> &'static str {
         V::TypeAnnotation(TypeAnnotation::TypeAnnotationMultiplicityRef(_)) => "MultiplicityRef",
         V::TypeAnnotation(TypeAnnotation::TypeAnnotationWildcard(_)) => "Wildcard",
         V::Variable(_) => "Variable",
+        V::DataProductAccessor(_) => "DataProductAccessor",
+        V::IngestAccessor(_) => "IngestAccessor",
     }
 }
 
@@ -2669,6 +2563,20 @@ pub fn value_spec(b: &mut Buf, v: &ValueSpecification) -> Em {
         V::CInteger(c) => literal(b, "integer", c.pos.as_deref(), |b| append_value(b, &c.value)),
         V::CString(c) => c_string(b, c, c.pos.as_deref()),
         V::Variable(var) => variable(b, var, var.pos.as_deref())?,
+        // main e1ec68ff6f writes an accessor (`ProtocolEmitter.dataProductAccessor`, `ingestAccessor`); this crate's
+        // parser refuses the island that builds one (ruling 71), so none reaches here: loud, never a guessed JSON
+        V::DataProductAccessor(_) => {
+            return Err(crate::swap_refusal::never_built(
+                "DataProductAccessor",
+                crate::swap_refusal::Area::Accessor,
+            ));
+        }
+        V::IngestAccessor(_) => {
+            return Err(crate::swap_refusal::never_built(
+                "IngestAccessor",
+                crate::swap_refusal::Area::Accessor,
+            ));
+        }
         V::AppliedProperty(p) => applied_property(b, p, p.pos.as_deref())?,
         V::PureCollection(c) => collection(b, &c.values, c.pos.as_deref())?,
         V::AppliedFunction(f) => applied_function(b, f, None)?,

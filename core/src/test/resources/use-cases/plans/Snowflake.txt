@@ -1,0 +1,1 @@
+functions-in-a-line	DialectCapability: a sum over a list of unknown element type reached Snowflake	DefNested/gr

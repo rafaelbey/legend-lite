@@ -10,8 +10,9 @@
 // its answer began, by its deadline (504), the server's stop (503) or its client leaving (499)
 // busy (the serving path's step 6, D13): the kept database the run needs was in another request's use past the
 // server's wait; nothing ran, 503 with Retry-After
+// signIn: the database opens as the person asking, and the request did not show who that is; nothing ran, 401
 export const LITE_ERROR_KINDS = ['parse', 'compile', 'unsupported', 'data', 'parameters', 'request', 'notFound', 'internal',
-  'deadline', 'stopping', 'gone', 'busy'] as const;
+  'deadline', 'stopping', 'gone', 'busy', 'signIn'] as const;
 
 export type LiteErrorKind = (typeof LITE_ERROR_KINDS)[number];
 

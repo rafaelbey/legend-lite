@@ -60,7 +60,11 @@ public class Test_LegendLite_GrammarFunctions_PCT extends PCTReportConfiguration
             one("meta::pure::functions::collection::tests::map::testMapRelationshipFromManyToOne_Function_1__Boolean_1_", "instanceOf meta::pure::functions::collection::tests::map::model::M_Address"),
             // OneToOne: the captured $address reaches the text since 2026-10-20 (the adapter binds captured objects by
             // lets, object identity); its assertIs then needs the interpreter's own object back, as the two above
-            one("meta::pure::functions::collection::tests::map::testMapRelationshipFromOneToOne_Function_1__Boolean_1_", "instanceOf meta::pure::functions::collection::tests::map::model::M_Address")
+            one("meta::pure::functions::collection::tests::map::testMapRelationshipFromOneToOne_Function_1__Boolean_1_", "instanceOf meta::pure::functions::collection::tests::map::model::M_Address"),
+            // 2026-12-20, #405 (DuckDB 2.0.1; the user's ruling that day: the move with DuckDB 2's own rounding, this
+            // test failing until the exact decimal division that follows it; register: duckdb-2-round-of-a-double):
+            // -3.1415d->divide(0.1d, 2) is computed in doubles, and DuckDB 2 rounds the double's exact value
+            one("meta::pure::functions::math::tests::divide::testDecimalDivide_Function_1__Boolean_1_", "\"\nexpected: -31.42D\nactual:   -31.41D\"")
             // NOTE 2026-10-20 (plan-route parity, a type value as its path): testLetChainedWithAnotherFunction passes again: a type
             // value carries its path (PlatformTypes.typeValuePath), so the text carrier's reader resolves TestClass
             // whatever its namesakes; a printer takes the name.

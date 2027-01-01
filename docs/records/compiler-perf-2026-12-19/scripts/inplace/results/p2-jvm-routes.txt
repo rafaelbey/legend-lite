@@ -1,0 +1,56 @@
+compile A compile warm median 136 ms, min 120 ms  [1700 348 377 264 25
+compile B compile warm median 140 ms, min 123 ms  [1751 335 323 269 23
+compile B compile warm median 172 ms, min 130 ms  [1722 302 307 278 30
+compile A compile warm median 166 ms, min 129 ms  [1993 393 364 271 27
+compile A compile warm median 155 ms, min 123 ms  [1886 428 359 356 27
+compile B compile warm median 163 ms, min 136 ms  [1860 336 338 275 26
+compile B compile warm median 145 ms, min 129 ms  [1936 459 372 239 25
+compile A compile warm median 150 ms, min 121 ms  [1945 399 355 362 32
+text A text warm median 206 ms, min 186 ms  [1819 529 564 404 309 3
+text B text warm median 232 ms, min 192 ms  [2079 702 650 549 516 5
+text B text warm median 230 ms, min 208 ms  [2468 744 494 398 357 4
+text A text warm median 227 ms, min 192 ms  [2431 696 662 474 448 4
+text A text warm median 242 ms, min 198 ms  [2062 555 471 375 350 4
+text B text warm median 247 ms, min 195 ms  [2060 468 647 329 321 3
+text B text warm median 236 ms, min 217 ms  [2390 585 526 340 315 2
+text A text warm median 225 ms, min 194 ms  [2211 555 506 431 463 4
+ltype A ltype warm median 122 ms, min 106 ms  [1861 259 248 220 209 
+ltype B ltype warm median 116 ms, min 106 ms  [1574 268 249 198 184 
+ltype B ltype warm median 120 ms, min 105 ms  [1618 283 366 341 182 
+ltype A ltype warm median 121 ms, min 107 ms  [1460 243 215 246 185 
+ltype A ltype warm median 116 ms, min 105 ms  [1520 285 264 271 229 
+ltype B ltype warm median 119 ms, min 111 ms  [1602 267 246 214 174 
+ltype B ltype warm median 140 ms, min 119 ms  [1536 259 251 208 206 
+ltype A ltype warm median 111 ms, min 98 ms  [1952 237 222 217 214 1
+rtype A rtype warm median 132 ms, min 110 ms  [1435 248 235 237 226 
+rtype B rtype warm median 165 ms, min 123 ms  [1905 278 246 262 211 
+rtype B rtype warm median 149 ms, min 118 ms  [1812 407 271 219 202 
+rtype A rtype warm median 111 ms, min 102 ms  [1731 291 262 240 200 
+rtype A rtype warm median 112 ms, min 99 ms  [1579 249 227 210 188 1
+rtype B rtype warm median 123 ms, min 110 ms  [1599 329 296 227 176 
+rtype B rtype warm median 138 ms, min 121 ms  [1483 342 288 229 197 
+rtype A rtype warm median 129 ms, min 110 ms  [1665 270 240 254 224 
+lcall A lcall warm median 136 ms, min 116 ms  [1706 369 284 210 184 
+lcall B lcall warm median 127 ms, min 110 ms  [1857 257 241 256 182 
+lcall B lcall warm median 118 ms, min 105 ms  [1583 278 244 224 178 
+lcall A lcall warm median 150 ms, min 117 ms  [1452 309 341 326 179 
+lcall A lcall warm median 119 ms, min 105 ms  [1839 408 368 275 212 
+lcall B lcall warm median 123 ms, min 114 ms  [1529 255 229 211 203 
+lcall B lcall warm median 131 ms, min 111 ms  [1617 292 260 202 181 
+lcall A lcall warm median 125 ms, min 107 ms  [1558 281 240 208 216 
+check A check warm median 382 ms, min 365 ms  [3168 1157 816 701 754
+check B check warm median 430 ms, min 381 ms  [2648 1192 853 591 558
+check B check warm median 522 ms, min 407 ms  [3204 1147 1044 897 87
+check A check warm median 540 ms, min 378 ms  [3326 1179 1145 576 66
+check A check warm median 413 ms, min 341 ms  [3033 1169 943 573 782
+check B check warm median 384 ms, min 355 ms  [3066 1017 774 595 690
+check B check warm median 385 ms, min 345 ms  [2881 1140 912 600 560
+check A check warm median 387 ms, min 353 ms  [2854 1239 891 685 753
+j2g A j2g warm median 70 ms, min 58 ms  [616 167 146 163 153 111 1
+j2g B j2g warm median 84 ms, min 63 ms  [652 145 137 109 114 127 1
+j2g B j2g warm median 63 ms, min 60 ms  [619 150 153 102 143 172 1
+j2g A j2g warm median 67 ms, min 61 ms  [578 210 176 87 108 97 123
+j2g A j2g warm median 75 ms, min 59 ms  [645 141 142 101 110 106 1
+j2g B j2g warm median 66 ms, min 59 ms  [700 168 132 110 144 109 1
+j2g B j2g warm median 72 ms, min 56 ms  [720 207 184 136 121 97 10
+j2g A j2g warm median 72 ms, min 58 ms  [641 201 136 139 140 140 1

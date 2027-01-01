@@ -73,6 +73,9 @@ public class UpstreamPathManifestTest {
         for (String r : PreludeGenerator.ENGINE_SPEC_ROOTS) {
             out.add(new Entry("PreludeGenerator.ENGINE_SPEC_ROOTS", "engine", engine.resolve(r), true));
         }
+        for (String r : NativesGenerator.EXTENSION_ROOTS) {
+            out.add(new Entry("NativesGenerator.EXTENSION_ROOTS", "engine", engine.resolve(r), true));
+        }
         out.add(new Entry("PreludeGenerator.CORPUS_ROOT", "engine",
                 engine.resolve(PreludeGenerator.CORPUS_ROOT), true));
         out.add(new Entry("PreludeGenerator.M3_PURE", "pure", pure.resolve(PreludeGenerator.M3_PURE), false));

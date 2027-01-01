@@ -26,7 +26,8 @@ public final class ViewFrames {
      * {@code RelationalSource} STAMP (the Phase-E resolved main source,
      * scope-inference included); the view check below is a DATABASE
      * registry lookup, not mapping semantics. */
-    public static @com.legend.base.Nullable String frameNameOf(ModelContext ctx, ClassSource cs) {
+    public static @com.legend.base.Nullable String frameNameOf(ModelContext ctx, ClassSources sources,
+            ClassSource cs) {
         if (ctx == null || cs == null) {
             return null;
         }
@@ -34,11 +35,12 @@ public final class ViewFrames {
         if (md == null) {
             return null;
         }
-        for (var cb : md.classBindingsWithIncludes(cs.classFqn(), ctx::findMapping)) {
+        for (var cb : com.legend.compiler.element.MappingIncludes.ofClass(ctx, md, cs.classFqn())) {
             if (!(cb instanceof com.legend.model.MappingDefinition
                             .ClassBinding.Relational rb)
                     || !(rb.source() instanceof com.legend.model
-                            .MappingDefinition.RelationalSource.Table src)) {
+                            .MappingDefinition.RelationalSource src)
+                    || !sources.written(cb)) {
                 continue;
             }
             String table = src.table();

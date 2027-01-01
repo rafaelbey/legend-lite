@@ -1,0 +1,685 @@
+{
+ "_comment": "The values that a query of lite's answers alike wherever it runs, each type with the ones that are easily lost: a page's and Python's own DuckDB, lite's server, Python on Postgres, and a page, Python and lite's server on Snowflake. No query needs a table, so each runs on any database there is: `runtime` of `model`, whose {CONNECTION} says which. A cell is said by its text: whole numbers and decimals by their digits, a day, a time and a date-time in ISO 8601, a document by its JSON, which each database writes in its own way, and what may be of any type by its JSON too. `snowflake` is what its SQL API answered to the query on 2026-12-26: a page is held to it on every pull request, and the account itself by the live tests; null where the plan holds the answer itself, and no database is asked; and a text where a page refuses it there, in those words. `params`: the values it is handed, each by its parameter's name with its type and its text, or the texts of a list's. `server`: the rows that lite's server answers instead, which reads a column computed from a `Number` as a Float: wrong, and not mended yet (docs/records/lite-api-v1-2026-11-17.md). `arrow`: those that it answers instead in Arrow, as a page asks it, where a decimal computed from one that it is handed has 18 digits after its point (the same record). `driver`: what is answered instead where Snowflake's own driver hands the values over, as in Python by itself and through lite's server: a decimal has lost its last zeros there; or in what words it is refused.",
+ "model": "###Relational\nDatabase values::DB ( )\n###Connection\nRelationalDatabaseConnection values::On { store: values::DB; {CONNECTION} }\n###Mapping\nMapping values::None ( )\n###Runtime\nRuntime values::RT { mappings: [ values::None ]; connections: [ values::DB: [ db: values::On ] ]; }\n",
+ "runtime": "values::RT",
+ "cases": [
+  {
+   "name": "each type, and a row with none of them",
+   "query": "|#TDS\n  id:Integer, whole:Integer, float:Float, text:String, yes:Boolean, day:StrictDate, at:DateTime\n  1, 42, 0.1, 'a, b', true, 2019-03-27, 2021-01-28T22:09:37\n  2, null, null, null, null, null, null\n#->extend(~[decimal: r|if($r.id == 1, |12.50D, |[])])->sort(~id->ascending())",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["whole", "Integer"], ["float", "Float"], ["text", "String"], ["yes", "Boolean"], ["day", "StrictDate"], ["at", "DateTime"], ["decimal", "Decimal"]],
+   "rows": [
+    ["1", "42", "0.1", "a, b", "true", "2019-03-27", "2021-01-28T22:09:37", "12.50"],
+    ["2", null, null, null, null, null, null, null]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "whole", "type": "fixed", "scale": 0}, {"name": "float", "type": "real", "scale": null}, {"name": "text", "type": "text", "scale": null}, {"name": "yes", "type": "boolean", "scale": null}, {"name": "day", "type": "date", "scale": null}, {"name": "at", "type": "timestamp_ntz", "scale": 9}, {"name": "decimal", "type": "fixed", "scale": 2}],
+    "data": [
+     ["1", "42", "0.10000000000000001", "a, b", "true", "17982", "1611871777.000000000", "12.50"],
+     ["2", null, null, null, null, null, null, null]
+    ]
+   }]
+  },
+  {
+   "name": "the values that are easily lost",
+   "query": "|#TDS\n  id:Integer\n  1\n#->extend(~[past: r|9007199254740993, most: r|9223372036854775807, least: r|-9223372036854775807, digits: r|12345678901234567.890100D, below: r|-0.000001D,\n  whole: r|3.0, third: r|1.0 / 3.0, tiny: r|1.5e-10, vast: r|1.0e300, nan: r|'NaN'->parseFloat(), up: r|'Infinity'->parseFloat(), down: r|'-Infinity'->parseFloat(),\n  text: r|'it\\'s \\\\ é 漢 😀 \\n\\t \"q\"', empty: r|'', no: r|false, old: r|%0045-03-15, last: r|%9999-12-31, before: r|%1969-12-31T23:59:59.999999,\n  long: r|%0001-01-01T00:00:00.000001, time: r|%10:09:37.123456, midnight: r|%00:00:00])",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["past", "Integer"], ["most", "Integer"], ["least", "Integer"], ["digits", "Decimal"], ["below", "Decimal"], ["whole", "Float"], ["third", "Float"], ["tiny", "Float"], ["vast", "Float"], ["nan", "Float"], ["up", "Float"], ["down", "Float"], ["text", "String"], ["empty", "String"], ["no", "Boolean"], ["old", "StrictDate"], ["last", "StrictDate"], ["before", "DateTime"], ["long", "DateTime"], ["time", "StrictTime"], ["midnight", "StrictTime"]],
+   "rows": [
+    ["1", "9007199254740993", "9223372036854775807", "-9223372036854775807", "12345678901234567.890100", "-0.000001", "3.0", "0.3333333333333333", "1.5e-10", "1.0e300", "NaN", "Infinity", "-Infinity", "it's \\ é 漢 😀 \n\t \"q\"", "", "false", "0045-03-15", "9999-12-31", "1969-12-31T23:59:59.999999", "0001-01-01T00:00:00.000001", "10:09:37.123456", "00:00:00"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "past", "type": "fixed", "scale": 0}, {"name": "most", "type": "fixed", "scale": 0}, {"name": "least", "type": "fixed", "scale": 0}, {"name": "digits", "type": "fixed", "scale": 6}, {"name": "below", "type": "fixed", "scale": 6}, {"name": "whole", "type": "real", "scale": null}, {"name": "third", "type": "real", "scale": null}, {"name": "tiny", "type": "real", "scale": null}, {"name": "vast", "type": "real", "scale": null}, {"name": "nan", "type": "real", "scale": null}, {"name": "up", "type": "real", "scale": null}, {"name": "down", "type": "real", "scale": null}, {"name": "text", "type": "text", "scale": null}, {"name": "empty", "type": "text", "scale": null}, {"name": "no", "type": "boolean", "scale": null}, {"name": "old", "type": "date", "scale": null}, {"name": "last", "type": "date", "scale": null}, {"name": "before", "type": "timestamp_ntz", "scale": 9}, {"name": "long", "type": "timestamp_ntz", "scale": 9}, {"name": "time", "type": "time", "scale": 9}, {"name": "midnight", "type": "time", "scale": 9}],
+    "data": [
+     ["1", "9007199254740993", "9223372036854775807", "-9223372036854775807", "12345678901234567.890100", "-0.000001", "3", "0.33333333333333331", "1.5e-10", "1.0000000000000001e+300", "NaN", "inf", "-inf", "it's \\ é 漢 😀 \n\t \"q\"", "", "false", "-703018", "2932896", "-0.000001000", "-62135596799.999999000", "36577.123456000", "0.000000000"]
+    ]
+   }]
+  },
+  {
+   "name": "documents, their numbers and nulls as they are",
+   "query": "|#TDS\n  id:Integer, document:meta::pure::metamodel::variant::Variant\n  1, '{\"b\":1,\"a\":[1.5,null,\"x y\"],\"n\":9007199254740993}'\n  2, 'null'\n  3, '[]'\n#->sort(~id->ascending())",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["document", "meta::pure::metamodel::variant::Variant"]],
+   "rows": [
+    ["1", "{\"b\":1,\"a\":[1.5,null,\"x y\"],\"n\":9007199254740993}"],
+    ["2", "null"],
+    ["3", "[]"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "document", "type": "variant", "scale": null}],
+    "data": [
+     ["1", "{\"a\":[1.5,null,\"x y\"],\"b\":1,\"n\":9007199254740993}"],
+     ["2", "null"],
+     ["3", "[]"]
+    ]
+   }]
+  },
+  {
+   "name": "whole numbers summed stay whole",
+   "query": "|#TDS\n  n:Integer\n  9007199254740992\n  1\n  4\n#->groupBy(~[], ~[total: r|$r.n : y|$y->sum(), rows: r|$r.n : y|$y->count()])",
+   "shape": "RELATION",
+   "columns": [["total", "Integer"], ["rows", "Integer"]],
+   "rows": [
+    ["9007199254740997", "3"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "total", "type": "fixed", "scale": 0}, {"name": "rows", "type": "fixed", "scale": 0}],
+    "data": [
+     ["9007199254740997", "3"]
+    ]
+   }]
+  },
+  {
+   "name": "averages of all their digits",
+   "query": "|#TDS\n  id:Integer, whole:Integer, large:Integer\n  1, 1, 1152921504606846976\n  2, 2, 1\n  3, 4, -1152921504606846976\n#->extend(~[cents: r|if($r.id == 1, |1.25D, |if($r.id == 2, |2.50D, |4.25D))])->groupBy(~[], ~[whole: r|$r.whole : y|$y->average(), large: r|$r.large : y|$y->average(), cents: r|$r.cents : y|$y->average()])",
+   "shape": "RELATION",
+   "columns": [["whole", "Float"], ["large", "Float"], ["cents", "Float"]],
+   "rows": [
+    ["2.3333333333333335", "0.3333333333333333", "2.6666666666666665"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "whole", "type": "real", "scale": null}, {"name": "large", "type": "real", "scale": null}, {"name": "cents", "type": "real", "scale": null}],
+    "data": [
+     ["2.3333333333333335", "0.33333333333333331", "2.6666666666666665"]
+    ]
+   }]
+  },
+  {
+   "name": "a written table's Decimals, and what it computes with them",
+   "query": "|#TDS\n  id:Integer, d:Decimal, e:Decimal\n  1, 1.50, 1.5\n  2, 2.25, 2.2525\n  3, null, null\n  4, 0.75, 7\n#->extend(~[more: r|$r.e->toOne() + 0.5D, twice: r|$r.e->toOne() * 2D])->select(~[id, d, more, twice])",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["d", "Decimal"], ["more", "Decimal"], ["twice", "Decimal"]],
+   "rows": [
+    ["1", "1.50", "2.0000", "3.0000"],
+    ["2", "2.25", "2.7525", "4.5050"],
+    ["3", null, null, null],
+    ["4", "0.75", "7.5000", "14.0000"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "d", "type": "fixed", "scale": 2}, {"name": "more", "type": "fixed", "scale": 4}, {"name": "twice", "type": "fixed", "scale": 4}],
+    "data": [
+     ["1", "1.50", "2.0000", "3.0000"],
+     ["2", "2.25", "2.7525", "4.5050"],
+     ["3", null, null, null],
+     ["4", "0.75", "7.5000", "14.0000"]
+    ]
+   }]
+  },
+  {
+   "name": "a total beside a decimal of more places, which keeps them",
+   "query": "{p: Decimal[1]|#TDS\n  k:String, x:Decimal, y:Decimal\n  a, 1.5, 2.2525\n  b, 2.5, 0.0001\n#->groupBy(~[k], ~[x: r|$r.x : v|$v->sum(), y: r|$r.y : v|$v->sum()])->extend(~[one: r|if($r.k == 'a', |$r.y->toOne(), |$r.x->toOne()), written: r|if($r.k == 'a', |1.50045D, |$r.x->toOne()), least: r|[$r.x->toOne(), $r.y->toOne()]->min() > 0D, absent: r|if($r.k == 'a', |[]->cast(@Decimal), |$r.x)->orElse($r.y->toOne()), given: r|if($r.k == 'a', |$p, |$r.x->toOne()) == $p])->select(~[k, one, written, least, absent, given])->sort(~k->ascending())}",
+   "params": {"p": ["Decimal", "1.50045"]},
+   "shape": "RELATION",
+   "columns": [["k", "String"], ["one", "Decimal"], ["written", "Decimal"], ["least", "Boolean"], ["absent", "Decimal"], ["given", "Boolean"]],
+   "rows": [
+    ["a", "2.2525", "1.50045", "true", "2.2525", "true"],
+    ["b", "2.5000", "2.50000", "true", "2.5000", "false"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "k", "type": "text", "scale": null}, {"name": "one", "type": "fixed", "scale": 4}, {"name": "written", "type": "fixed", "scale": 5}, {"name": "least", "type": "boolean", "scale": null}, {"name": "absent", "type": "fixed", "scale": 4}, {"name": "given", "type": "boolean", "scale": null}],
+    "data": [
+     ["a", "2.2525", "1.50045", "1", "2.2525", "1"],
+     ["b", "2.5000", "2.50000", "1", "2.5000", "0"]
+    ]
+   }]
+  },
+  {
+   "name": "a total looked for in a list of decimals of more places, which keep them",
+   "query": "|#TDS\n  k:String, x:Decimal, y:Decimal\n  a, 1.5, 2.2525\n  b, 2.5, 0.0001\n#->groupBy(~[k], ~[x: r|$r.x : v|$v->sum(), y: r|$r.y : v|$v->sum()])->extend(~[among: r|[1.54D, 7D]->contains($r.x->toOne()), at: r|[1.54D, 1.5D]->indexOf($r.x->toOne())])->select(~[k, among, at])->sort(~k->ascending())",
+   "shape": "RELATION",
+   "columns": [["k", "String"], ["among", "Boolean"], ["at", "Integer"]],
+   "rows": [
+    ["a", "false", "1"],
+    ["b", "false", "-1"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "k", "type": "text", "scale": null}, {"name": "among", "type": "boolean", "scale": null}, {"name": "at", "type": "fixed", "scale": 0}],
+    "data": [
+     ["a", "false", "1"],
+     ["b", "false", "-1"]
+    ]
+   }]
+  },
+  {
+   "name": "rows put together with totals of fewer places, which keep their own",
+   "query": "|#TDS\n  k:String, x:Decimal, y:Decimal\n  a, 1.5, 2.2525\n  b, 2.5, 0.0001\n#->select(~[k, y])->concatenate(#TDS\n  k:String, x:Decimal, y:Decimal\n  a, 1.5, 2.2525\n  b, 2.5, 0.0001\n#->groupBy(~[k], ~[y: r|$r.x : v|$v->sum()]))->groupBy(~[], ~[s: r|$r.y : v|$v->sum()])->extend(~[right: r|$r.s == 6.2526D])->select(~[right])",
+   "shape": "RELATION",
+   "columns": [["right", "Boolean"]],
+   "rows": [
+    ["true"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "right", "type": "boolean", "scale": null}],
+    "data": [
+     ["true"]
+    ]
+   }]
+  },
+  {
+   "name": "two tables put together whose Decimals have other digits",
+   "query": "|#TDS\n  id:Integer, d:Decimal\n  1, 1.5\n#->concatenate(#TDS\n  id:Integer, d:Decimal\n  2, 2.2525\n#)->extend(~[more: r|$r.d->toOne() + 1D])->select(~[id, more])->sort(~id->ascending())",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["more", "Decimal"]],
+   "rows": [
+    ["1", "2.5000"],
+    ["2", "3.2525"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "more", "type": "fixed", "scale": 4}],
+    "data": [
+     ["1", "2.5000"],
+     ["2", "3.2525"]
+    ]
+   }]
+  },
+  {
+   "name": "whole numbers and after them decimals and Floats put together",
+   "query": "|#TDS\n  id:Integer, d:Integer, f:Integer\n  1, 1, 3\n#->concatenate(#TDS\n  id:Integer, d:Decimal, f:Float\n  2, 2.2525, 2.25\n#)->extend(~[more: r|$r.d->toOne() + 0.0001D])->select(~[id, more, f])->sort(~id->ascending())",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["more", "Decimal"], ["f", "Float"]],
+   "rows": [
+    ["1", "1.0001", "3.0"],
+    ["2", "2.2526", "2.25"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "more", "type": "fixed", "scale": 4}, {"name": "f", "type": "real", "scale": null}],
+    "data": [
+     ["1", "1.0001", "3"],
+     ["2", "2.2526", "2.25"]
+    ]
+   }]
+  },
+  {
+   "name": "averages of the rows so far",
+   "query": "|#TDS\n  id:Integer, desk:String, whole:Integer\n  1, a, 1\n  2, a, 2\n  3, a, 4\n#->extend(~[cents: r|if($r.id == 1, |1.25D, |if($r.id == 2, |2.50D, |4.25D))])->extend(over(~desk, ~id->ascending(), rows(unbounded(), 0)), ~[ofWhole: {p,w,r|$r.whole} : y|$y->average(), ofCents: {p,w,r|$r.cents} : y|$y->average()])->select(~[id, ofWhole, ofCents])->sort(~id->ascending())",
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["ofWhole", "Float"], ["ofCents", "Float"]],
+   "rows": [
+    ["1", "1.0", "1.25"],
+    ["2", "1.5", "1.875"],
+    ["3", "2.3333333333333335", "2.6666666666666665"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "ofWhole", "type": "real", "scale": null}, {"name": "ofCents", "type": "real", "scale": null}],
+    "data": [
+     ["1", "1", "1.25"],
+     ["2", "1.5", "1.875"],
+     ["3", "2.3333333333333335", "2.6666666666666665"]
+    ]
+   }]
+  },
+  {
+   "name": "no rows",
+   "query": "|#TDS\n  g:String, v:Integer\n  a, 1\n#->filter(r|$r.v > 1)",
+   "shape": "RELATION",
+   "columns": [["g", "String"], ["v", "Integer"]],
+   "rows": [],
+   "snowflake": [{
+    "rowType": [{"name": "g", "type": "text", "scale": null}, {"name": "v", "type": "fixed", "scale": 0}],
+    "data": []
+   }]
+  },
+  {
+   "name": "a value alone",
+   "query": "|9007199254740992 + 1",
+   "shape": "VALUE",
+   "columns": [["value", "Integer"]],
+   "rows": [
+    ["9007199254740993"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "value", "type": "fixed", "scale": 0}],
+    "data": [
+     ["9007199254740993"]
+    ]
+   }]
+  },
+  {
+   "name": "the greatest of a whole number and a floating-point one",
+   "query": "|[1, 2.5, 3]->max()",
+   "shape": "VALUE",
+   "columns": [["value", "Number"]],
+   "rows": [
+    ["3"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "value", "type": "fixed", "scale": 0}, {"name": "value__0", "type": "real", "scale": null}, {"name": "value__1", "type": "fixed", "scale": 0}],
+    "data": [
+     ["1", null, "3"]
+    ]
+   }]
+  },
+  {
+   "name": "the later of a day and a time",
+   "query": "|[%2024-01-02, %2024-01-03T10:00:00]->max()",
+   "shape": "VALUE",
+   "columns": [["value", "Date"]],
+   "rows": [
+    ["2024-01-03T10:00:00"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "value", "type": "fixed", "scale": 0}, {"name": "value__0", "type": "date", "scale": null}, {"name": "value__1", "type": "timestamp_ntz", "scale": 9}],
+    "data": [
+     ["1", null, "1704276000.000000000"]
+    ]
+   }]
+  },
+  {
+   "name": "a list of a whole number, a text and a truth",
+   "query": "|[1, 'a', true]",
+   "shape": "VALUE",
+   "columns": [["value", "meta::pure::metamodel::type::Any"]],
+   "rows": [
+    ["1"],
+    ["\"a\""],
+    ["true"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "value", "type": "fixed", "scale": 0}, {"name": "value__0", "type": "fixed", "scale": 0}, {"name": "value__1", "type": "text", "scale": null}, {"name": "value__2", "type": "boolean", "scale": null}],
+    "data": [
+     ["0", "1", null, null],
+     ["1", null, "a", null],
+     ["2", null, null, "true"]
+    ]
+   }]
+  },
+  {
+   "name": "a whole number, a text, a truth or a floating-point number, as each row's branch gives",
+   "query": "|#TDS\n  v:Integer\n  1\n  2\n  3\n  4\n  5\n  6\n#->extend(~x: r|if($r.v == 1, |9007199254740993, |if($r.v == 2, |'say \"a\"', |if($r.v == 3, |true, |if($r.v == 4, |1.5e-7, |if($r.v == 5, |'NaN'->parseFloat(), |[]))))))->sort(~v->ascending())",
+   "shape": "RELATION",
+   "columns": [["v", "Integer"], ["x", "meta::pure::metamodel::type::Any"]],
+   "rows": [
+    ["1", "9007199254740993"],
+    ["2", "\"say \\\"a\\\"\""],
+    ["3", "true"],
+    ["4", "1.5e-7"],
+    ["5", "\"NaN\""],
+    ["6", null]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "v", "type": "fixed", "scale": 0}, {"name": "x", "type": "variant", "scale": null}],
+    "data": [
+     ["1", "9007199254740993"],
+     ["2", "\"say \\\"a\\\"\""],
+     ["3", "true"],
+     ["4", "1.500000000000000e-07"],
+     ["5", "\"NaN\""],
+     ["6", null]
+    ]
+   }]
+  },
+  {
+   "name": "a text that the plan holds itself",
+   "query": "|'say \"hi\"'",
+   "shape": "VALUE",
+   "columns": [["value", "String"]],
+   "rows": [
+    ["say \"hi\""]
+   ],
+   "snowflake": null
+  },
+  {
+   "name": "a truth that the plan holds itself",
+   "query": "|true",
+   "shape": "VALUE",
+   "columns": [["value", "Boolean"]],
+   "rows": [
+    ["true"]
+   ],
+   "snowflake": null
+  },
+  {
+   "name": "what it is handed, each type, and one with no value",
+   "query": "{n: Integer[1], none: Integer[0..1], s: String[1], d: Decimal[1], f: Float[1], b: Boolean[1], day: StrictDate[1], at: DateTime[1]|#TDS\n  id:Integer\n  1\n#->extend(~[n: r|$n, more: r|$r.id + $n, none: r|$none, s: r|$s, said: r|$s + '?', d: r|$d, f: r|$f, twice: r|$f * 2.0, b: r|$b, day: r|$day, at: r|$at, later: r|$at > %2021-01-28T00:00:00])->filter(r|($r.day == $day) && ($r.s == $s))}",
+   "params": {"n": ["Integer", "4503599627370497"], "none": ["Integer", null], "s": ["String", "it's a ? of $1, :V0 and \\ in é 😀"], "d": ["Decimal", "-0.100000000000000001"], "f": ["Float", "0.30000000000000004"], "b": ["Boolean", "true"], "day": ["StrictDate", "2026-12-10"], "at": ["DateTime", "2021-01-28T22:09:37.123456"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["n", "Integer"], ["more", "Integer"], ["none", "Integer"], ["s", "String"], ["said", "String"], ["d", "Decimal"], ["f", "Float"], ["twice", "Float"], ["b", "Boolean"], ["day", "StrictDate"], ["at", "DateTime"], ["later", "Boolean"]],
+   "rows": [
+    ["1", "4503599627370497", "4503599627370498", null, "it's a ? of $1, :V0 and \\ in é 😀", "it's a ? of $1, :V0 and \\ in é 😀?", "-0.100000000000000001", "0.30000000000000004", "0.6000000000000001", "true", "2026-12-10", "2021-01-28T22:09:37.123456", "true"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "n", "type": "fixed", "scale": 0}, {"name": "more", "type": "fixed", "scale": 0}, {"name": "none", "type": "fixed", "scale": 0}, {"name": "s", "type": "text", "scale": null}, {"name": "said", "type": "text", "scale": null}, {"name": "d", "type": "fixed", "scale": 18}, {"name": "f", "type": "real", "scale": null}, {"name": "twice", "type": "real", "scale": null}, {"name": "b", "type": "boolean", "scale": null}, {"name": "day", "type": "date", "scale": null}, {"name": "at", "type": "timestamp_ntz", "scale": 9}, {"name": "later", "type": "boolean", "scale": null}],
+    "data": [
+     ["1", "4503599627370497", "4503599627370498", null, "it's a ? of $1, :V0 and \\ in é 😀", "it's a ? of $1, :V0 and \\ in é 😀?", "-0.100000000000000001", "0.30000000000000004", "0.60000000000000009", "1", "20797", "1611871777.123456000", "1"]
+    ]
+   }]
+  },
+  {
+   "name": "what it computes with a small whole number that it is handed",
+   "query": "{n: Integer[1]|#TDS\n  id:Integer\n  1\n#->extend(~[square: r|$n * $n])}",
+   "params": {"n": ["Integer", "100000"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["square", "Integer"]],
+   "rows": [
+    ["1", "10000000000"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "square", "type": "fixed", "scale": 0}],
+    "data": [
+     ["1", "10000000000"]
+    ]
+   }]
+  },
+  {
+   "name": "what it computes with a Number that it is handed, a small one and one whose square is past 2^53",
+   "query": "{x: Number[1], y: Number[1]|#TDS\n  id:Integer\n  1\n#->extend(~[square: r|$x * $x, past: r|$y * $y])}",
+   "params": {"x": ["Number", "30000"], "y": ["Number", "94906267"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["square", "Number"], ["past", "Number"]],
+   "rows": [
+    ["1", "900000000", "9007199515875289"]
+   ],
+   "snowflake": "Snowflake takes no Number from a page, whose own type it cannot tell: declare it an Integer, a Decimal or a Float",
+   "server": [["1", "900000000.0", "9007199515875288.0"]]
+  },
+  {
+   "name": "a pivot whose columns only the data names, by days and with values",
+   "query": "{least: Integer[1], more: Integer[1]|#TDS\n  g:String, day:StrictDate, v:Integer\n  a, 2026-12-10, 1\n  a, 2026-12-11, 2\n  b, 2026-12-10, 3\n  b, 2026-12-12, 4\n  c, 2026-12-13, 0\n#->rename(~g, ~'g 😀')->filter(r|$r.v >= $least)->pivot(~[day], ~[total: x|$x.v + $more : y|$y->sum(), rows: x|$x.v : y|$y->count()])->sort(~'g 😀'->ascending())}",
+   "params": {"least": ["Integer", "1"], "more": ["Integer", "100"]},
+   "shape": "RELATION",
+   "columns": [["g 😀", "String"], ["2026-12-10__|__total", "Integer"], ["2026-12-10__|__rows", "Integer"], ["2026-12-11__|__total", "Integer"], ["2026-12-11__|__rows", "Integer"], ["2026-12-12__|__total", "Integer"], ["2026-12-12__|__rows", "Integer"]],
+   "rows": [
+    ["a", "101", "1", "102", "1", null, "0"],
+    ["b", "103", "1", null, "0", "104", "1"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "_pct_t", "type": "text", "scale": null}, {"name": "_pct_n0", "type": "text", "scale": null}, {"name": "_pct_n1", "type": "text", "scale": null}],
+    "data": [
+     ["2026-12-10", "2026-12-10__|__total", "2026-12-10__|__rows"],
+     ["2026-12-11", "2026-12-11__|__total", "2026-12-11__|__rows"],
+     ["2026-12-12", "2026-12-12__|__total", "2026-12-12__|__rows"]
+    ]
+   }, {
+    "rowType": [{"name": "g 😀", "type": "text", "scale": null}, {"name": "_pk0__u0", "type": "fixed", "scale": 0}, {"name": "_pk0__u1", "type": "fixed", "scale": 0}, {"name": "_pk1__u0", "type": "fixed", "scale": 0}, {"name": "_pk1__u1", "type": "fixed", "scale": 0}, {"name": "_pk2__u0", "type": "fixed", "scale": 0}, {"name": "_pk2__u1", "type": "fixed", "scale": 0}],
+    "data": [
+     ["a", "101", "1", "102", "1", null, "0"],
+     ["b", "103", "1", null, "0", "104", "1"]
+    ]
+   }]
+  },
+  {
+   "name": "a pivot whose columns alone read what it is handed",
+   "query": "{s: String[1]|#TDS\n  g:String, k:String, v:Integer\n  a, x, 1\n  b, y, 2\n#->pivot(~[k], ~[n: r|if($r.k == $s, |1, |0) : y|$y->sum()])->sort(~g->ascending())}",
+   "params": {"s": ["String", "x"]},
+   "shape": "RELATION",
+   "columns": [["g", "String"], ["v", "Integer"], ["x__|__n", "Integer"], ["y__|__n", "Integer"]],
+   "rows": [
+    ["a", "1", "1", null],
+    ["b", "2", null, "0"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "_pct_t", "type": "text", "scale": null}, {"name": "_pct_n0", "type": "text", "scale": null}],
+    "data": [
+     ["x", "x__|__n"],
+     ["y", "y__|__n"]
+    ]
+   }, {
+    "rowType": [{"name": "g", "type": "text", "scale": null}, {"name": "v", "type": "fixed", "scale": 0}, {"name": "_pk0__u0", "type": "fixed", "scale": 0}, {"name": "_pk1__u0", "type": "fixed", "scale": 0}],
+    "data": [
+     ["a", "1", "1", null],
+     ["b", "2", null, "0"]
+    ]
+   }]
+  },
+  {
+   "name": "a pivot that finds no key, with a value",
+   "query": "{least: Integer[1]|#TDS\n  g:String, k:String, v:Integer\n  a, x, 1\n#->filter(r|$r.v > $least)->pivot(~[k], ~[total: x|$x.v : y|$y->sum()])}",
+   "params": {"least": ["Integer", "1"]},
+   "shape": "RELATION",
+   "columns": [["g", "String"]],
+   "rows": [],
+   "snowflake": [{
+    "rowType": [{"name": "_pct_t", "type": "text", "scale": null}, {"name": "_pct_n0", "type": "text", "scale": null}],
+    "data": []
+   }, {
+    "rowType": [{"name": "g", "type": "text", "scale": null}],
+    "data": []
+   }]
+  },
+  {
+   "name": "a pivot that finds no key, whose columns alone read what it is handed",
+   "query": "{s: String[1]|#TDS\n  g:String, k:String, v:Integer\n  a, x, 1\n#->filter(r|$r.v > 1)->pivot(~[k], ~[n: r|if($r.k == $s, |1, |0) : y|$y->sum()])}",
+   "params": {"s": ["String", "x"]},
+   "shape": "RELATION",
+   "columns": [["g", "String"], ["v", "Integer"]],
+   "rows": [],
+   "snowflake": [{
+    "rowType": [{"name": "_pct_t", "type": "text", "scale": null}, {"name": "_pct_n0", "type": "text", "scale": null}],
+    "data": []
+   }, {
+    "rowType": [{"name": "g", "type": "text", "scale": null}, {"name": "v", "type": "fixed", "scale": 0}],
+    "data": []
+   }]
+  },
+  {
+   "name": "a whole number past 2^53 that it is handed",
+   "query": "{n: Integer[1]|$n + 1}",
+   "params": {"n": ["Integer", "9007199254740993"]},
+   "shape": "VALUE",
+   "columns": [["value", "Integer"]],
+   "rows": [
+    ["9007199254740994"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "value", "type": "fixed", "scale": 0}],
+    "data": [
+     ["9007199254740994"]
+    ]
+   }]
+  },
+  {
+   "name": "a whole number that it is handed, written as text",
+   "query": "{n: Integer[1]|#TDS\n  id:Integer\n  1\n#->extend(~[text: r|$n->toString(), after: r|'v' + $n->toString()])}",
+   "params": {"n": ["Integer", "100000"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["text", "String"], ["after", "String"]],
+   "rows": [
+    ["1", "100000", "v100000"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "text", "type": "text", "scale": null}, {"name": "after", "type": "text", "scale": null}],
+    "data": [
+     ["1", "100000", "v100000"]
+    ]
+   }]
+  },
+  {
+   "name": "a sum past 2^53 of what it adds a whole number to that it is handed",
+   "query": "{n: Integer[1]|#TDS\n  v:Integer\n  9007199254740992\n  1\n#->groupBy(~[], ~[total: r|$r.v + $n : y|$y->sum()])}",
+   "params": {"n": ["Integer", "1"]},
+   "shape": "RELATION",
+   "columns": [["total", "Integer"]],
+   "rows": [
+    ["9007199254740995"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "total", "type": "fixed", "scale": 0}],
+    "data": [
+     ["9007199254740995"]
+    ]
+   }]
+  },
+  {
+   "name": "a grouping by what it computes with a day that it is handed, and a sum with a value",
+   "query": "{d: StrictDate[1], n: Integer[1]|#TDS\n  v:Integer, day:StrictDate\n  1, 2026-12-10\n  2, 2026-12-10\n  3, 2026-12-11\n#->extend(~[age: r|$r.day->dateDiff($d, DurationUnit.DAYS)])->groupBy(~[age], ~[total: r|$r.v + $n : y|$y->sum()])->sort(~age->ascending())}",
+   "params": {"d": ["StrictDate", "2026-12-26"], "n": ["Integer", "1"]},
+   "shape": "RELATION",
+   "columns": [["age", "Integer"], ["total", "Integer"]],
+   "rows": [
+    ["15", "4"],
+    ["16", "5"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "age", "type": "fixed", "scale": 0}, {"name": "total", "type": "fixed", "scale": 0}],
+    "data": [
+     ["15", "4"],
+     ["16", "5"]
+    ]
+   }]
+  },
+  {
+   "name": "distinct rows in the order of a Float that it computes with one it is handed",
+   "query": "{f: Float[1]|#TDS\n  v:Integer\n  1\n  2\n  2\n#->extend(~[k: r|$r.v * $f])->select(~[k])->distinct()->sort(~k->descending())}",
+   "params": {"f": ["Float", "1.25"]},
+   "shape": "RELATION",
+   "columns": [["k", "Float"]],
+   "rows": [
+    ["2.5"],
+    ["1.25"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "k", "type": "real", "scale": null}],
+    "data": [
+     ["2.5"],
+     ["1.25"]
+    ]
+   }]
+  },
+  {
+   "name": "what it computes with a Decimal that it is handed",
+   "query": "{d: Decimal[1], large: Decimal[1], none: Decimal[0..1]|#TDS\n  id:Integer\n  1\n#->extend(~[more: r|$d + 0.25D, thrice: r|$d * 3D, square: r|($large * $large) == 40200.25D, none: r|$none])}",
+   "params": {"d": ["Decimal", "-0.100000000000000001"], "large": ["Decimal", "200.5"], "none": ["Decimal", null]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["more", "Decimal"], ["thrice", "Decimal"], ["square", "Boolean"], ["none", "Decimal"]],
+   "rows": [
+    ["1", "0.149999999999999999", "-0.300000000000000003", "true", null]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "more", "type": "fixed", "scale": 18}, {"name": "thrice", "type": "fixed", "scale": 18}, {"name": "square", "type": "boolean", "scale": null}, {"name": "none", "type": "fixed", "scale": 0}],
+    "data": [
+     ["1", "0.149999999999999999", "-0.300000000000000003", "1", null]
+    ]
+   }]
+  },
+  {
+   "name": "a Decimal that it is handed, with the digits it has",
+   "query": "{d: Decimal[1]|#TDS\n  id:Integer\n  1\n#->extend(~[d: r|$d, more: r|$d + 1.125D])}",
+   "params": {"d": ["Decimal", "12.50"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["d", "Decimal"], ["more", "Decimal"]],
+   "rows": [
+    ["1", "12.50", "13.625"]
+   ],
+   "arrow": [["1", "12.500000000000000000", "13.625000000000000000"]],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "d", "type": "fixed", "scale": 2}, {"name": "more", "type": "fixed", "scale": 3}],
+    "data": [
+     ["1", "12.50", "13.625"]
+    ]
+   }],
+   "driver": [["1", "12.5", "13.625"]]
+  },
+  {
+   "name": "a Decimal with no digits after its point, beside a whole number",
+   "query": "{d: Decimal[1]|#TDS\n  n:Integer\n  9007199254740992\n  1\n#->groupBy(~[], ~[total: r|$r.n : y|$y->sum()])->extend(~[d: r|$d, seven: r|7D])->select(~[d, seven, total])}",
+   "params": {"d": ["Decimal", "100"]},
+   "shape": "RELATION",
+   "columns": [["d", "Decimal"], ["seven", "Decimal"], ["total", "Integer"]],
+   "rows": [
+    ["100", "7", "9007199254740993"]
+   ],
+   "arrow": [["100.000000000000000000", "7", "9007199254740993"]],
+   "snowflake": [{
+    "rowType": [{"name": "d", "type": "fixed", "scale": 0}, {"name": "seven", "type": "fixed", "scale": 0}, {"name": "total", "type": "fixed", "scale": 0}],
+    "data": [
+     ["100", "7", "9007199254740993"]
+    ]
+   }]
+  },
+  {
+   "name": "a Decimal below one that it is handed, written as text",
+   "query": "{tenth: Decimal[1], cents: Decimal[1], zero: Decimal[1]|#TDS\n  id:Integer\n  1\n#->extend(~[tenth: r|$tenth->toString(), cents: r|$cents->toString(), zero: r|$zero->toString()])}",
+   "params": {"tenth": ["Decimal", "0.10"], "cents": ["Decimal", "-0.05"], "zero": ["Decimal", "0.00"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["tenth", "String"], ["cents", "String"], ["zero", "String"]],
+   "rows": [
+    ["1", "0.10", "-0.05", "0.00"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "tenth", "type": "text", "scale": null}, {"name": "cents", "type": "text", "scale": null}, {"name": "zero", "type": "text", "scale": null}],
+    "data": [
+     ["1", "0.10", "-0.05", "0.00"]
+    ]
+   }],
+   "driver": [["1", "0.1", "-0.05", "0"]]
+  },
+  {
+   "name": "a Number that it is handed, of each kind, written as text",
+   "query": "{whole: Number[1], real: Number[1], digits: Number[1]|#TDS\n  id:Integer\n  1\n#->extend(~[whole: r|$whole->toString(), real: r|$real->toString(), digits: r|$digits->toString()])}",
+   "params": {"whole": ["Number", "7"], "real": ["Number", "7.5"], "digits": ["Decimal", "7.50"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["whole", "String"], ["real", "String"], ["digits", "String"]],
+   "rows": [
+    ["1", "7", "7.5", "7.50"]
+   ],
+   "snowflake": "Snowflake takes no Number from a page, whose own type it cannot tell: declare it an Integer, a Decimal or a Float",
+   "driver": [["1", "7", "7.5", "7.5"]]
+  },
+  {
+   "name": "a Decimal that it is handed, of more digits than the column it is compared with",
+   "query": "{d: Decimal[1]|#TDS\n  id:Integer, p:Decimal\n  1, 1.0001\n  2, 1.0000\n#->filter(r|$r.p > $d)->select(~id)}",
+   "params": {"d": ["Decimal", "1.00005"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"]],
+   "rows": [
+    ["1"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}],
+    "data": [
+     ["1"]
+    ]
+   }]
+  },
+  {
+   "name": "lists that it is handed, and one of none",
+   "query": "{n: Integer[*], s: String[*], day: StrictDate[*], none: Integer[*]|#TDS\n  id:Integer, day:StrictDate\n  9007199254740992, 2026-12-10\n  9007199254740993, 2026-12-11\n#->extend(~[s: r|if($r.id == 9007199254740993, |'it\\'s \"a, [b]\" \\\\ é 😀', |'')])->extend(~[inN: r|$r.id->in($n), inS: r|$r.s->in($s), inDay: r|$r.day->in($day), inNone: r|$r.id->in($none)])->select(~[id, inN, inS, inDay, inNone])->sort(~id->ascending())}",
+   "params": {"n": ["Integer", ["1", "9007199254740993"]], "s": ["String", ["v1.0123456789", "it's \"a, [b]\" \\ é 😀"]], "day": ["StrictDate", ["2026-12-10"]], "none": ["Integer", []]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["inN", "Boolean"], ["inS", "Boolean"], ["inDay", "Boolean"], ["inNone", "Boolean"]],
+   "rows": [
+    ["9007199254740992", "false", "false", "true", "false"],
+    ["9007199254740993", "true", "true", "false", "false"]
+   ],
+   "snowflake": "list parameter 'n' reached Snowflake, which binds no array (= ANY(?))",
+   "driver": "list parameter 'n' reached Snowflake, which binds no array (= ANY(?))"
+  },
+  {
+   "name": "a pivot that computes with what it is handed",
+   "query": "{n: Integer[1], d: Decimal[1]|#TDS\n  g:String, k:String, v:Integer, p:Decimal\n  a, x, 9007199254740992, 1.0001\n  a, x, 1, 1.0001\n  b, y, 2, 1.0001\n  b, z, 3, 1.0000\n#->filter(r|$r.p > $d)->extend(~[named: r|$r.k + $n->toString()])->select(~[g, named, v, p])->pivot(~[named], ~[total: x|$x.v + $n : y|$y->sum(), above: x|$x.p - $d : y|$y->sum()])->sort(~g->ascending())}",
+   "params": {"n": ["Integer", "100000"], "d": ["Decimal", "1.000050000000000001"]},
+   "shape": "RELATION",
+   "columns": [["g", "String"], ["x100000__|__total", "Integer"], ["x100000__|__above", "Decimal"], ["y100000__|__total", "Integer"], ["y100000__|__above", "Decimal"]],
+   "rows": [
+    ["a", "9007199254940993", "0.000099999999999998", null, null],
+    ["b", null, null, "100002", "0.000049999999999999"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "_pct_t", "type": "text", "scale": null}, {"name": "_pct_n0", "type": "text", "scale": null}, {"name": "_pct_n1", "type": "text", "scale": null}],
+    "data": [
+     ["x100000", "x100000__|__total", "x100000__|__above"],
+     ["y100000", "y100000__|__total", "y100000__|__above"]
+    ]
+   }, {
+    "rowType": [{"name": "g", "type": "text", "scale": null}, {"name": "_pk0__u0", "type": "fixed", "scale": 0}, {"name": "_pk0__u1", "type": "fixed", "scale": 18}, {"name": "_pk1__u0", "type": "fixed", "scale": 0}, {"name": "_pk1__u1", "type": "fixed", "scale": 18}],
+    "data": [
+     ["a", "9007199254940993", "0.000099999999999998", null, null],
+     ["b", null, null, "100002", "0.000049999999999999"]
+    ]
+   }]
+  },
+  {
+   "name": "a pivot of the rows that a list it is handed names",
+   "query": "{s: String[*], n: Integer[*]|#TDS\n  g:String, k:String, v:Integer\n  a, x, 1\n  b, y, 2\n  c, z, 3\n#->filter(r|$r.g->in($s))->pivot(~[k], ~[here: r|if($r.v->in($n), |1, |0) : y|$y->sum()])->sort(~g->ascending())}",
+   "params": {"s": ["String", ["a", "b"]], "n": ["Integer", ["2", "3"]]},
+   "shape": "RELATION",
+   "columns": [["g", "String"], ["x__|__here", "Integer"], ["y__|__here", "Integer"]],
+   "rows": [
+    ["a", "0", null],
+    ["b", null, "1"]
+   ],
+   "snowflake": "list parameter 's' reached Snowflake, which binds no array (= ANY(?))",
+   "driver": "list parameter 's' reached Snowflake, which binds no array (= ANY(?))"
+  }
+ ]
+}

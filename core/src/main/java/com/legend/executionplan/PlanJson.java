@@ -182,8 +182,56 @@ public final class PlanJson {
      *  62 since 2026-12-10 (the heavy-failures program's C3, the orchestrator's word on the landing audit): the typed SQL
      *  tree's {@code listElements} source (a list literal's elements with their 1-based places, {@code
      *  SqlSource.ListElements}), which a v61 reader cannot read; a v61 plan is refused by its version, as every older
-     *  one is (the reader reads its own version alone). */
-    public static final int VERSION = 62;
+     *  one is (the reader reads its own version alone).
+     *  63 since 2026-12-18 (docs/designs/2026-12-17-deephaven-statement-request.md, signed by the user 2026-12-17,
+     *  amended 2026-12-18): a statement may carry its {@code request}, the statement as a database that reads a binary
+     *  protocol is sent it (Deephaven's: its {@code bytes} in base64, its {@code exports}, its {@code answers}, its
+     *  {@code identity}); a v62 reader would run such a statement's text, which no session sends, so a v62 plan is
+     *  refused by its version, as every older one is.
+     *  64 since 2026-12-19 (phase 5 of the Deephaven landing, its first unit, signed by the user 2026-12-19, "5 yes for
+     *  reads": docs/designs/2026-12-18-deephaven-landing-phase-5.md): a statement's request may carry {@code reads},
+     *  each place in its bytes where a session writes the number it holds a table under that an earlier step of the
+     *  plan made (a kept relation let), with that table's {@code identity}; and the typed SQL tree's {@code held}
+     *  source reads such a table. A v63 reader would send such a request with no number in its places, so a v63 plan
+     *  is refused by its version, as every older one is.
+     *  65 since 2026-12-22 (docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user that day, step 2): a
+     *  file's delivery may be {@code copies}, its bytes sent after a statement to a database on another machine, which a
+     *  v64 reader does not know.
+     *  66 since 2026-12-24 (the same page's step 2(f), a file read as its ingest's format says): a {@code csv} format
+     *  says whether it has a {@code header}, may carry the lines at its top that it leaves out ({@code skipped}) and its
+     *  {@code escape}, and may have no {@code quote}; a v65 reader would take every such file for one with a header and
+     *  a double quote.
+     *  67 since 2026-12-24 (docs/designs/2026-12-24-graph-fetch-order.md, signed by the user that day): in the typed SQL tree
+     *  a JSON array's keys are a statement's sort keys ({@code ascending}, {@code nullOrder}), no longer a {@code desc} of
+     *  their own, which a v66 reader would read as no direction.
+     *  68 since 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, signed by the user that day, step 5):
+     *  a load's step may be {@code located}, a file its database reads where it is: its {@code address}, its
+     *  {@code format}, and its {@code digest}, null where nobody here has read it. A v67 reader does not know it.
+     *  69 since 2026-12-26 (register S389's one exception): what a statement raises of the kind {@code SNAPSHOT_TOO_SMALL}
+     *  has two whole numbers behind its site's token ({@code LG#<n>,<count>,<count>}), its site's last two operands, which a
+     *  v68 reader would take for a user's own message.
+     *  70 since 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md): a statement that a session set up by nothing
+     *  answers the same says so ({@code alone}: the settings that a request gives beside it).
+     *  71 the same day (the same page): a file's delivery may be {@code text}, the file's text the one value of its
+     *  {@code statement}, with what takes the file {@code away}.
+     *  72 the same day (the same page): a statement that takes values may be there a second time, each value {@code named}
+     *  once, for a host that hands them over so.
+     *  73 the same day (the same page): a named value may be the query's own rows ({@code payload}, by their digest), and a
+     *  parameter's may be handed over with its type ({@code typed}), as a page's own DuckDB takes a Decimal and a Number.
+     *  74 since 2026-12-28 (docs/designs/2026-12-27-iceberg-tables.md, signed by the user that day): a sequence may have
+     *  statements sent {@code first}, each committed before its transaction begins, and others {@code after} it has
+     *  committed, each the table whose small files it {@code joins}; a connection may name the
+     *  {@code catalogs} its tables are in beside its own database, by their addresses and the names of what signs in, never
+     *  a secret, with the statements that sign a session in ({@code signsIn}, each with what its {@code ?}s stand for, and
+     *  {@code attach}); a table in the typed SQL tree the catalog it is {@code in}; and a statement those sent just {@code before}
+     *  it, whose answers its connection keeps.
+     *  75 since 2026-12-29 (docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md): a statement's site may be told
+     *  by the database's own {@code codes}, not by a token the statement raises, its last operand then the database's words;
+     *  and a source in the typed SQL tree may be what is {@code deployed} for an access point.
+     *  76 since 2026-12-29 (docs/designs/2026-12-29-getting-data-in.md, signed by the user that day): a site's operand may be
+     *  {@code oneOf} the names its plan holds, a delivery's files, and the raise then sends, behind the site's token, the
+     *  place of the one it means, before any count: a v75 reader would refuse the raise as one of too many counts. */
+    public static final int VERSION = 76;
 
     private PlanJson() {
     }
@@ -194,11 +242,15 @@ public final class PlanJson {
 
     enum OutputTag { fixed, perKey }
 
-    enum SetupTag { statement, statements, file, bound, stream, attach }
+    enum SetupTag { statement, statements, file, located, bound, stream, attach }
+
+    enum DeliveryTag { reads, copies, text }
 
     enum BindTag { value, held }
 
     enum BindingTag { one, array, key, source, payload }
+
+    enum ValueTag { parameter, keys, payload }
 
     enum DatabaseTag { declared, platform, system }
 
@@ -284,7 +336,7 @@ public final class PlanJson {
      *  2026-11-16: the text scan missed a raise whose text a dialect spells in its own escape). */
     private static void raisesOf(ExecutionPlan.Node node, java.util.Set<com.legend.sql.RaiseKind> kinds) {
         switch (node) {
-            case ExecutionPlan.Sequence s -> s.steps().forEach(step -> raisesOf(step, kinds));
+            case ExecutionPlan.Sequence s -> s.all().forEach(step -> raisesOf(step, kinds));
             case ExecutionPlan.TdsResult t -> raisesOf(t.sql(), kinds);
             case ExecutionPlan.Keyed k -> {
                 raisesOf(k.keys(), kinds);
@@ -295,8 +347,8 @@ public final class PlanJson {
             case ExecutionPlan.Effect e -> raisesOf(e.sql(), kinds);
             case ExecutionPlan.Load l -> {
                 for (LoadStep step : l.steps()) {
-                    if (step instanceof LoadStep.File f && f.delivery() instanceof LoadStep.Delivery.Reads r) {
-                        r.sites().forEach(site -> kinds.add(site.kind()));
+                    if (step instanceof LoadStep.File f) {
+                        f.delivery().sites().forEach(site -> kinds.add(site.kind()));
                     }
                 }
                 raisesOf(l.target(), kinds);
@@ -318,6 +370,18 @@ public final class PlanJson {
 
     /** The field of a load holding its bundle inline (L6c). */
     private static final String CONTENT = "content";
+
+    /** The field of a statement that goes alone, holding what a request gives beside it. */
+    private static final String ALONE = "alone";
+    /** The field of a statement that reads what others asked, holding those sent just before it. */
+    private static final String BEFORE = "before";
+
+    /** The field of a statement that takes values, holding it with each named once. */
+    private static final String NAMED = "named";
+
+    /** The field of a named value that only a per-key region reads. */
+    private static final String PER_KEY = "perKey";
+    private static final String TYPED = "typed";
 
     /**
      * A PLAN AND ITS BUNDLE as they travel (L6c, 2026-11-10, decision 1 and the design's 2.1 {@code bundle}): the plan's
@@ -605,12 +669,25 @@ public final class PlanJson {
         return node(n);
     }
 
+    private static Map<String, Object> joining(Sequence.Joining j) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("joins", j.table());
+        o.put("effect", node(j.effect()));
+        return o;
+    }
+
     private static Map<String, Object> node(Node n) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (n) {
             case Sequence s -> {
                 o.put("_type", NodeTag.sequence.name());
+                if (!s.first().isEmpty()) {
+                    o.put("first", s.first().stream().map(PlanJson::node).toList());
+                }
                 o.put("steps", s.steps().stream().map(PlanJson::node).toList());
+                if (!s.after().isEmpty()) {
+                    o.put("after", s.after().stream().map(PlanJson::joining).toList());
+                }
             }
             case TdsResult t -> {
                 o.put("_type", NodeTag.tdsResult.name());
@@ -751,20 +828,7 @@ public final class PlanJson {
         }
         o.put("slots", slots);
         if (!s.regions().isEmpty()) {
-            List<Object> regions = new ArrayList<>();
-            for (ExecutionPlan.Region r : s.regions()) {
-                Map<String, Object> ro = new LinkedHashMap<>();
-                ro.put("start", r.start());
-                ro.put("end", r.end());
-                ro.put("lead", r.lead());
-                ro.put("separator", r.separator());
-                ro.put("empty", r.empty());
-                ro.put("firstSlot", r.firstSlot());
-                ro.put("slotCount", r.slotCount());
-                ro.put("counters", r.counters());
-                regions.add(ro);
-            }
-            o.put("regions", regions);
+            o.put("regions", regionsJson(s.regions()));
         }
         o.put("target", target(s.target()));
         if (!s.sites().isEmpty()) {
@@ -778,9 +842,181 @@ public final class PlanJson {
             // the payloads its slots bind, inline (a plan written whole); writeBundle moves each to a blob of its own
             o.put(CONTENT, new LinkedHashMap<String, Object>(s.content()));
         }
+        if (s.request() != null) {
+            // the statement as its database reads it (v63): what a session of that database sends in the text's place
+            o.put("request", requestJson(s.request()));
+        }
+        if (s.alone() != null) {
+            // what a request gives beside it, where it goes alone (v70)
+            o.put(ALONE, new LinkedHashMap<String, Object>(s.alone()));
+        }
+        if (s.named() != null) {
+            // the same with each value named once, for a host that hands them over so (v72)
+            o.put(NAMED, namedJson(s.named()));
+        }
+        if (!s.before().isEmpty()) {
+            o.put(BEFORE, new ArrayList<Object>(s.before()));
+        }
         // the typed SQL tree (MirJson; the plan path program's step 1b): a plan read back is as typed as the planner's
         o.put("tree", s.tree() == null ? null : MirJson.query(s.tree()));
         return o;
+    }
+
+    private static List<Object> regionsJson(List<ExecutionPlan.Region> regions) {
+        List<Object> out = new ArrayList<>();
+        for (ExecutionPlan.Region r : regions) {
+            Map<String, Object> ro = new LinkedHashMap<>();
+            ro.put("start", r.start());
+            ro.put("end", r.end());
+            ro.put("lead", r.lead());
+            ro.put("separator", r.separator());
+            ro.put("empty", r.empty());
+            ro.put("firstSlot", r.firstSlot());
+            ro.put("slotCount", r.slotCount());
+            ro.put("counters", r.counters());
+            out.add(ro);
+        }
+        return out;
+    }
+
+    private static Map<String, Object> namedJson(ExecutionPlan.Named named) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("statement", named.statement());
+        List<Object> values = new ArrayList<>();
+        for (ExecutionPlan.Named.Value value : named.values()) {
+            Map<String, Object> v = new LinkedHashMap<>();
+            switch (value) {
+                case ExecutionPlan.Named.Value.Parameter p -> {
+                    v.put("_type", ValueTag.parameter.name());
+                    v.put("name", p.name());
+                    if (p.perKey()) {
+                        v.put(PER_KEY, true);
+                    }
+                    if (p.typed()) {
+                        v.put(TYPED, true);
+                    }
+                }
+                case ExecutionPlan.Named.Value.Keys k -> {
+                    v.put("_type", ValueTag.keys.name());
+                    v.put("cell", k.cell());
+                }
+                case ExecutionPlan.Named.Value.Payload rows -> {
+                    v.put("_type", ValueTag.payload.name());
+                    v.put("digest", rows.digest());
+                }
+            }
+            values.add(v);
+        }
+        o.put("values", values);
+        if (!named.regions().isEmpty()) {
+            o.put("regions", regionsJson(named.regions()));
+        }
+        return o;
+    }
+
+    private static ExecutionPlan.Named readNamed(Json.Obj o) {
+        only(o, "a statement's values by name", "statement", "values", "regions");
+        List<ExecutionPlan.Named.Value> values = new ArrayList<>();
+        for (Json.Node n : o.getArr("values").items()) {
+            Json.Obj v = (Json.Obj) n;
+            values.add(switch (tag(ValueTag.class, v, "a named value")) {
+                case parameter -> new ExecutionPlan.Named.Value.Parameter(v.getString("name"), v.getBoolOr(PER_KEY, false),
+                        v.getBoolOr(TYPED, false));
+                case keys -> new ExecutionPlan.Named.Value.Keys(v.getInt("cell"));
+                case payload -> new ExecutionPlan.Named.Value.Payload(v.getString("digest"));
+            });
+        }
+        return new ExecutionPlan.Named(o.getString("statement"), values, readRegions(o));
+    }
+
+    /** {@code r}, a statement's request, as the plan's JSON writes it (v63): what a host that is handed one statement
+     *  outside a plan reads (the stress corpus's cases for a real Deephaven server, compatibility's
+     *  {@code StressOnDeephaven}; on the Deephaven branch, a held table's read too, the landing's phase 4). */
+    public static Map<String, Object> requestJson(ExecutionPlan.Request r) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("bytes", r.bytes());
+        List<Object> exports = new ArrayList<>();
+        for (ExecutionPlan.Request.Export e : r.exports()) {
+            Map<String, Object> eo = new LinkedHashMap<>();
+            eo.put("at", e.at());
+            eo.put("op", e.op());
+            if (e.declared() != null) {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("table", e.declared().table());
+                List<Object> columns = new ArrayList<>();
+                for (ExecutionPlan.Request.DeclaredColumn c : e.declared().columns()) {
+                    Map<String, Object> co = new LinkedHashMap<>();
+                    co.put("name", c.name());
+                    co.put("column", c.column());
+                    co.put("type", c.type());
+                    co.put("declared", c.declared());
+                    columns.add(co);
+                }
+                d.put("columns", columns);
+                eo.put("declared", d);
+            }
+            exports.add(eo);
+        }
+        o.put("exports", exports);
+        o.put("answers", r.answers());
+        o.put("identity", r.identity());
+        if (!r.reads().isEmpty()) {
+            // each read of a table its session holds, made by an earlier step (v64): written only where it reads one
+            List<Object> reads = new ArrayList<>();
+            for (ExecutionPlan.Request.Read read : r.reads()) {
+                Map<String, Object> ro = new LinkedHashMap<>();
+                ro.put("at", read.at());
+                ro.put("identity", read.identity());
+                reads.add(ro);
+            }
+            o.put("reads", reads);
+        }
+        return o;
+    }
+
+    private static ExecutionPlan.Request readRequest(Json.Obj o) {
+        only(o, "a statement's request", "bytes", "exports", "answers", "identity", "reads");
+        List<ExecutionPlan.Request.Export> exports = new ArrayList<>();
+        for (Json.Node n : o.getArr("exports").items()) {
+            if (!(n instanceof Json.Obj e)) {
+                throw new IllegalArgumentException("a request's export is an object of its place and its operation: " + n);
+            }
+            only(e, "a request's export", "at", "op", "declared");
+            ExecutionPlan.Request.Declared declared = null;
+            if (e.has("declared")) {
+                Json.Obj d = e.getObj("declared");
+                only(d, "a request's declared table", "table", "columns");
+                List<ExecutionPlan.Request.DeclaredColumn> columns = new ArrayList<>();
+                for (Json.Node cn : d.getArr("columns").items()) {
+                    if (!(cn instanceof Json.Obj c)) {
+                        throw new IllegalArgumentException("a declared column is an object of its four facts: " + cn);
+                    }
+                    only(c, "a declared column", "name", "column", "type", "declared");
+                    columns.add(new ExecutionPlan.Request.DeclaredColumn(c.getString("name"), c.getString("column"),
+                            c.getString("type"), c.getString("declared")));
+                }
+                declared = new ExecutionPlan.Request.Declared(d.getString("table"), columns);
+            }
+            exports.add(new ExecutionPlan.Request.Export(e.getInt("at"), e.getInt("op"), declared));
+        }
+        List<ExecutionPlan.Request.Read> reads = new ArrayList<>();
+        if (o.has("reads")) {
+            // written only where the request reads a held table: an empty list is no spelling the writer has
+            List<Json.Node> items = o.getArr("reads").items();
+            if (items.isEmpty()) {
+                throw new IllegalArgumentException("a request that reads no held table carries no reads: []");
+            }
+            for (Json.Node n : items) {
+                if (!(n instanceof Json.Obj r)) {
+                    throw new IllegalArgumentException("a request's read of a held table is an object of its place and"
+                            + " the table's identity: " + n);
+                }
+                only(r, "a request's read of a held table", "at", "identity");
+                reads.add(new ExecutionPlan.Request.Read(r.getInt("at"), r.getString("identity")));
+            }
+        }
+        return new ExecutionPlan.Request(o.getString("bytes"), exports, o.getInt("answers"), o.getString("identity"),
+                reads);
     }
 
     private static Map<String, Object> binding(ExecutionPlan.Binding binding) {
@@ -925,20 +1161,33 @@ public final class PlanJson {
         ref.put("name", r.name());
         ref.put("digest", r.digest());
         ref.put("size", r.size());
+        ref.put("format", formatJson(r.format()));
+        return ref;
+    }
+
+    private static Map<String, Object> formatJson(DataRef.Format of) {
         Map<String, Object> format = new LinkedHashMap<>();
-        switch (r.format()) {
+        switch (of) {
             case DataRef.Csv csv -> {
                 format.put("_type", "csv");
                 format.put("delimiter", String.valueOf(csv.delimiter()));
-                format.put("quote", String.valueOf(csv.quote()));
+                if (csv.quote() != null) {
+                    format.put("quote", String.valueOf(csv.quote()));
+                }
+                if (csv.escape() != null) {
+                    format.put("escape", String.valueOf(csv.escape()));
+                }
+                format.put("header", csv.header());
+                if (csv.skipped() > 0) {
+                    format.put("skipped", csv.skipped());
+                }
             }
             case DataRef.Statements statements -> format.put("_type", "statements");
             case DataRef.DetectedCsv detected -> format.put("_type", "detectedCsv");
             case DataRef.Parquet parquet -> format.put("_type", "parquet");
             case DataRef.Json json -> format.put("_type", "json");
         }
-        ref.put("format", format);
-        return ref;
+        return format;
     }
 
     /** A load step's JSON, as a plan's load writes it: the compatibility edge's record of the SQL-text replay's copy of a load
@@ -988,15 +1237,34 @@ public final class PlanJson {
                 Map<String, Object> delivery = new LinkedHashMap<>();
                 switch (f.delivery()) {
                     case LoadStep.Delivery.Reads r -> {
-                        delivery.put("_type", "reads");
+                        delivery.put("_type", DeliveryTag.reads.name());
                         delivery.put("statements", r.statements());
                         delivery.put("after", r.after());
                         if (!r.sites().isEmpty()) {
                             delivery.put("sites", sitesJson(r.sites()));
                         }
                     }
+                    case LoadStep.Delivery.Copies c -> {
+                        delivery.put("_type", DeliveryTag.copies.name());
+                        delivery.put("statement", c.statement());
+                        delivery.put("then", c.then());
+                        if (!c.sites().isEmpty()) {
+                            delivery.put("sites", sitesJson(c.sites()));
+                        }
+                    }
+                    case LoadStep.Delivery.AsText t -> {
+                        delivery.put("_type", DeliveryTag.text.name());
+                        delivery.put("statement", t.statement());
+                        delivery.put("away", t.away());
+                    }
                 }
                 o.put("delivery", delivery);
+            }
+            case LoadStep.Located l -> {
+                o.put("_type", SetupTag.located.name());
+                o.put("address", l.address());
+                o.put("digest", l.digest());
+                o.put("format", formatJson(l.format()));
             }
             case LoadStep.Bound b -> {
                 o.put("_type", SetupTag.bound.name());
@@ -1154,10 +1422,13 @@ public final class PlanJson {
         return readParameter(o);
     }
 
-    /** A data reference's declared format (decision 6): {@code csv}, its delimiter and quote one character each. */
-    private static DataRef.Format format(Json.Obj o) {
+    /** A data reference's declared format (decision 6), as a plan writes it: {@code csv}, its delimiter, quote and escape
+     *  one character each. */
+    public static DataRef.Format formatOf(Json.Obj o) {
         return switch (o.getString("_type")) {
-            case "csv" -> new DataRef.Csv(oneChar(o.getString("delimiter")), oneChar(o.getString("quote")));
+            case "csv" -> new DataRef.Csv(oneChar(o.getString("delimiter")), o.has("quote") ? (Character) oneChar(
+                    o.getString("quote")) : null, o.has("escape") ? (Character) oneChar(o.getString("escape")) : null,
+                    o.getBool("header"), o.has("skipped") ? o.getInt("skipped") : 0);
             case "statements" -> DataRef.Statements.JSON;
             case "detectedCsv" -> DataRef.DetectedCsv.DETECTED;
             case "parquet" -> DataRef.Parquet.PARQUET;
@@ -1169,7 +1440,8 @@ public final class PlanJson {
 
     private static char oneChar(String s) {
         if (s.length() != 1) {
-            throw new IllegalArgumentException("a CSV format's delimiter and quote are one character each: '" + s + "'");
+            throw new IllegalArgumentException("a CSV format's delimiter, quote and escape are one character each: '" + s
+                    + "'");
         }
         return s.charAt(0);
     }
@@ -1191,11 +1463,25 @@ public final class PlanJson {
     private static Node readNode(Json.Obj o) {
         return switch (tag(NodeTag.class, o, "plan node")) {
             case sequence -> {
+                List<ExecutionPlan.Effect> first = new ArrayList<>();
+                if (o.has("first")) {
+                    for (Json.Node n : o.getArr("first").items()) {
+                        first.add((ExecutionPlan.Effect) readNode((Json.Obj) n));
+                    }
+                }
                 List<Node> steps = new ArrayList<>();
                 for (Json.Node n : o.getArr("steps").items()) {
                     steps.add(readNode((Json.Obj) n));
                 }
-                yield new Sequence(steps);
+                List<Sequence.Joining> after = new ArrayList<>();
+                if (o.has("after")) {
+                    for (Json.Node n : o.getArr("after").items()) {
+                        Json.Obj joining = (Json.Obj) n;
+                        after.add(new Sequence.Joining(joining.getString("joins"), (ExecutionPlan.Effect) readNode(
+                                joining.getObj("effect"))));
+                    }
+                }
+                yield new Sequence(first, steps, after);
             }
             case tdsResult -> new TdsResult(named(TdsResult.Shape.class, o.getString("shape"), "typed result shape"),
                     readRelationColumns(o.getArr("columns")), readSql(o.getObj("sql")));
@@ -1350,6 +1636,20 @@ public final class PlanJson {
             slots.add(new Slot(s.getString("parameter"), readBinding(s.getObj("binding"))));
         }
         Json.Node tree = o.getOr("tree", null);
+        if (o.getOr("raises", null) != null) {
+            throw new IllegalArgumentException("a statement's raises are its sites (v56), and this one carries"
+                    + " kinds");
+        }
+        List<ExecutionPlan.Site> raised = readSites(o);
+        return new Sql(o.getString("statement"), slots, readTarget(o.getObj("target")),
+                tree == null ? null : MirJson.readQuery((Json.Obj) tree), readRegions(o), o.getStringOr("stamp", null),
+                contentOf(o.getObjOr(CONTENT, null), "the statement"), raised,
+                o.has("request") ? readRequest(o.getObj("request")) : null,
+                o.has(ALONE) ? readAlone(o.getObj(ALONE)) : null, o.has(NAMED) ? readNamed(o.getObj(NAMED)) : null,
+                o.has(BEFORE) ? o.getArr(BEFORE).items().stream().map(text -> ((Json.Str) text).value()).toList() : List.of());
+    }
+
+    private static List<ExecutionPlan.Region> readRegions(Json.Obj o) {
         List<ExecutionPlan.Region> regions = new ArrayList<>();
         Json.Node rs = o.getOr("regions", null);
         if (rs != null) {
@@ -1364,14 +1664,13 @@ public final class PlanJson {
                         r.getInt("slotCount"), counters));
             }
         }
-        if (o.getOr("raises", null) != null) {
-            throw new IllegalArgumentException("a statement's raises are its sites (v56), and this one carries"
-                    + " kinds");
-        }
-        List<ExecutionPlan.Site> raised = readSites(o);
-        return new Sql(o.getString("statement"), slots, readTarget(o.getObj("target")),
-                tree == null ? null : MirJson.readQuery((Json.Obj) tree), regions, o.getStringOr("stamp", null),
-                contentOf(o.getObjOr(CONTENT, null), "the statement")).raising(raised);
+        return regions;
+    }
+
+    private static Map<String, String> readAlone(Json.Obj beside) {
+        Map<String, String> settings = new LinkedHashMap<>();
+        beside.fields().forEach((name, value) -> settings.put(name, ((Json.Str) value).value()));
+        return settings;
     }
 
     /** THE SITES OF {@code statement}, one of {@code plan}'s statements, as JSON (v56): what a host that runs that text
@@ -1398,7 +1697,7 @@ public final class PlanJson {
             }
         };
         switch (node) {
-            case ExecutionPlan.Sequence s -> s.steps().forEach(step -> statementsOf(step, statement, into));
+            case ExecutionPlan.Sequence s -> s.all().forEach(step -> statementsOf(step, statement, into));
             case ExecutionPlan.TdsResult t -> each.accept(t.sql());
             case ExecutionPlan.Keyed k -> {
                 each.accept(k.keys());
@@ -1416,7 +1715,7 @@ public final class PlanJson {
         }
     }
 
-    /** A statement's raise sites as JSON (v60): each {@code n}, {@code kind}, and its
+    /** A statement's raise sites as JSON (v60, its {@code codes} v75): each {@code n}, {@code kind}, and its
      *  {@code operands} where it has any, each one key ({@link Operand#key}) and its value (a Float, a Decimal, a date
      *  and a date-time as text, so no digit is lost to a JSON number; a computed operand {@code true}). */
     private static List<Map<String, Object>> sitesJson(List<ExecutionPlan.Site> sites) {
@@ -1427,6 +1726,9 @@ public final class PlanJson {
             so.put("kind", site.kind().name());
             if (!site.operands().isEmpty()) {
                 so.put("operands", site.operands().stream().map(PlanJson::operandJson).toList());
+            }
+            if (!site.codes().isEmpty()) {
+                so.put("codes", new ArrayList<Object>(site.codes()));
             }
             out.add(so);
         }
@@ -1442,6 +1744,7 @@ public final class PlanJson {
             case Operand.Bool b -> b.value();
             case Operand.Day d -> d.iso();
             case Operand.Instant t -> t.iso();
+            case Operand.OneOf one -> new ArrayList<Object>(one.names());
             case Operand.Computed c -> true;
         };
         return Map.of(o.key(), value);
@@ -1461,6 +1764,8 @@ public final class PlanJson {
         m.put(new Operand.Bool(false).key(), v -> new Operand.Bool(((Json.Bool) v).value()));
         m.put(new Operand.Day("").key(), v -> new Operand.Day(((Json.Str) v).value()));
         m.put(new Operand.Instant("").key(), v -> new Operand.Instant(((Json.Str) v).value()));
+        m.put(new Operand.OneOf(List.of()).key(), v -> new Operand.OneOf(((Json.Arr) v).items().stream().map(name ->
+                ((Json.Str) name).value()).toList()));
         m.put(Operand.Computed.IT.key(), v -> {
             if (!(v instanceof Json.Bool b) || !b.value()) {
                 throw new IllegalArgumentException("a computed operand's value is true: " + v);
@@ -1492,7 +1797,7 @@ public final class PlanJson {
         List<ExecutionPlan.Site> out = new ArrayList<>();
         for (Json.Node n : ((Json.Arr) ss).items()) {
             Json.Obj so = (Json.Obj) n;
-            only(so, "a raise site", "n", "kind", "where", "operands");
+            only(so, "a raise site", "n", "kind", "where", "operands", "codes");
             List<Operand> operands = new ArrayList<>();
             Json.Node os = so.getOr("operands", null);
             if (os != null) {
@@ -1501,7 +1806,8 @@ public final class PlanJson {
                 }
             }
             out.add(new ExecutionPlan.Site(so.getInt("n"), named(com.legend.sql.RaiseKind.class,
-                    so.getString("kind"), "raise kind"), operands));
+                    so.getString("kind"), "raise kind"), operands, !so.has("codes") ? List.of()
+                    : so.getArr("codes").items().stream().map(code -> ((Json.Str) code).value()).toList()));
         }
         return out;
     }
@@ -1629,21 +1935,28 @@ public final class PlanJson {
                 Json.Obj ref = o.getObj("ref");
                 yield new LoadStep.Statements(new DataRef(DataRef.Namespace.valueOf(ref.getString("namespace")),
                         ref.getString("name"), ref.getString("digest"), ref.getLong("size"),
-                        format(ref.getObj("format"))), o.getString("table"));
+                        formatOf(ref.getObj("format"))), o.getString("table"));
             }
             case file -> {
                 // the reference refuses a path-shaped name as it is read (DataRef: never a machine's path in a plan)
                 Json.Obj ref = o.getObj("ref");
                 DataRef data = new DataRef(DataRef.Namespace.valueOf(ref.getString("namespace")), ref.getString("name"),
-                        ref.getString("digest"), ref.getLong("size"), format(ref.getObj("format")));
+                        ref.getString("digest"), ref.getLong("size"), formatOf(ref.getObj("format")));
                 Json.Obj d = o.getObj("delivery");
-                LoadStep.Delivery delivery = switch (d.getString("_type")) {
-                    case "reads" -> new LoadStep.Delivery.Reads(d.getStringArray("statements"),
+                LoadStep.Delivery delivery = switch (tag(DeliveryTag.class, d, "file load's delivery")) {
+                    case reads -> new LoadStep.Delivery.Reads(d.getStringArray("statements"),
                             d.getStringArray("after"), readSites(d));
-                    default -> throw new IllegalArgumentException("a file load's delivery is the database's reading of"
-                            + " it: " + d.getString("_type"));
+                    case copies -> new LoadStep.Delivery.Copies(d.getString("statement"), d.getStringArray("then"),
+                            readSites(d));
+                    case text -> new LoadStep.Delivery.AsText(d.getString("statement"), d.getString("away"));
                 };
                 yield new LoadStep.File(data, delivery, o.getInt("sizeLimitMegabytes"));
+            }
+            case located -> {
+                // exactly the writer's keys: a key that might carry a credential is refused as unknown
+                only(o, "a file its database reads where it is", "_type", "address", "digest", "format");
+                yield new LoadStep.Located(o.getString("address"), o.getStringOr("digest", null), formatOf(
+                        o.getObj("format")));
             }
             case bound -> {
                 // exactly the writer's keys: a key that might carry a value (a "secret", a "token") is refused as unknown
@@ -1734,6 +2047,11 @@ public final class PlanJson {
             @Override
             public ConnectionWire.Fields object(String key) {
                 return fields(o.getObj(key));
+            }
+
+            @Override
+            public java.util.List<ConnectionWire.Fields> objects(String key) {
+                return o.getArr(key).items().stream().map(n -> fields((Json.Obj) n)).toList();
             }
         };
     }

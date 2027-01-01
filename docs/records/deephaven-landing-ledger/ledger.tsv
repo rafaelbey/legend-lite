@@ -1,0 +1,550 @@
+path	status	phase	package	also	note
+.github/workflows/gates-run.yml	M	2	p2-lanes		the `deephaven` lane's row in the workflow's lane table
+MODULE.bazel	M	2	p2-lanes	p2-wire	the embedded Deephaven 43.1 server fetch and the pinned protocol jar
+compatibility/test-runner/BUILD.bazel	M	2	p2-lanes		the stress_deephaven binary
+compatibility/test-runner/src/test/java/com/legend/PlanTypesAreDataTest.java	M	1	p1-connections	p2-dialect,p2-plan-node	PreSharedKey's vault reference and the Deephaven spec's host as plan data
+compatibility/test-runner/src/test/java/com/legend/PlannerSurfaceTest.java	M	1	p1-ingest	p2-driver	two planner doors pinned together: ingestPlans and deephaven
+compatibility/test-runner/src/test/java/com/legend/SystemOneEditionFinishLineTest.java	M	2	p2-lanes		one allowlist row: the embedded.deephaven.root property
+compatibility/test-runner/src/test/java/com/legend/integration/StressOnDeephaven.java	A	2	p2-lanes	p2-plan-node	
+compatibility/test-runner/src/test/java/com/legend/server/PureV1ApiTest.java	M	1	p1-connections	p2-dialect	Kafka and Deephaven connections read as lite's own JSON
+compatibility/test-runner/tests.bzl	M	2	p2-lanes		names StressOnDeephaven.java in the runner's source list
+core/BUILD.bazel	M	2	p2-wire	p4-load,p2-plan-node,p1-corpus,p2-lanes	deephaven_wire library and tests; the loader's copy; the planner's dep; stress counts
+core/src/main/deephaven/legend-loader.groovy	A	4	p4-load		
+core/src/main/java/com/legend/Compiler.java	M	1	p1-connections		a runtime's connections that answer queries (Kafka, Files, Simulated do not)
+core/src/main/java/com/legend/builtin/Pure.java	M	1	p1-ema		
+core/src/main/java/com/legend/compiler/ModelBuilder.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/compiler/NameResolver.java	M	1	p1-ingest	p1-deployment,p1-data-product,p1-data-space	resolves the three new elements and a data space's mappingProvider
+core/src/main/java/com/legend/compiler/TableIndex.java	M	1	p1-ingest		find(schema, table) for an ingest's reads
+core/src/main/java/com/legend/compiler/element/ModelContext.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/compiler/element/ModelIntegrity.java	M	1	p1-data-product	p1-ingest,p1-data-space	ingestErrors and a data space's provider checked
+core/src/main/java/com/legend/compiler/element/PureModelContext.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/compiler/element/Reducers.java	M	1	p1-ema		
+core/src/main/java/com/legend/database/Databases.java	M	2	p2-dialect	p1-connections	the Deephaven arm; Kafka, Files and Simulated refused as query targets
+core/src/main/java/com/legend/deephaven/ArrowSchema.java	A	2	p2-reader		read by DeephavenWire.made to check the table a server made
+core/src/main/java/com/legend/deephaven/DeephavenMessages.java	A	2	p2-wire		
+core/src/main/java/com/legend/deephaven/DeephavenRequests.java	A	2	p2-plan-node	q-parameters	until 2026-12-18 DeephavenSteps: it writes a statement's request and the session's requests, no document
+core/src/main/java/com/legend/deephaven/DeephavenWire.java	A	2	p2-wire	q-parameters	refuseParameters lives here
+core/src/main/java/com/legend/deephaven/ProtoWire.java	A	2	p2-wire		
+core/src/main/java/com/legend/exec/Connectors.java	M	2	p2-dialect		the Deephaven database type and spec only
+core/src/main/java/com/legend/executionplan/AuthenticationSpec.java	M	1	p1-connections		PreSharedKey
+core/src/main/java/com/legend/executionplan/ConnectionSpecification.java	M	2	p2-dialect		the Deephaven database type and spec only
+core/src/main/java/com/legend/executionplan/ConnectionWire.java	M	2	p2-dialect	p1-connections	the Deephaven spec and PreSharedKey on the wire
+core/src/main/java/com/legend/executionplan/DatabaseType.java	M	2	p2-dialect		the Deephaven database type and spec only
+core/src/main/java/com/legend/lexer/Lexer.java	M	1	p1-ingest	p1-data-product	two section words: Lakehouse and DataProduct
+core/src/main/java/com/legend/lowering/Aggregates.java	M	1	p1-ema		
+core/src/main/java/com/legend/lowering/Lowerer.java	M	1	p1-ema		
+core/src/main/java/com/legend/lowering/Scalars.java	M	1	p1-ema		
+core/src/main/java/com/legend/lowering/Windows.java	M	1	p1-ema		
+core/src/main/java/com/legend/model/AuthenticationSpec.java	M	1	p1-connections		PreSharedKey
+core/src/main/java/com/legend/model/ConnectionDefinition.java	M	1	p1-connections	p2-dialect	Kafka, Files, Simulated and Deephaven in one enum and one sealed list
+core/src/main/java/com/legend/model/ConnectionSpecification.java	M	1	p1-connections	p2-dialect	Kafka, Files, Simulated and Deephaven in one enum and one sealed list
+core/src/main/java/com/legend/model/DataProductDefinition.java	A	1	p1-data-product		
+core/src/main/java/com/legend/model/DataSpaceDefinition.java	M	1	p1-data-space	p1-data-product	MappingProvider: a context's mapping from a data product
+core/src/main/java/com/legend/model/DeploymentDefinition.java	A	1	p1-deployment		
+core/src/main/java/com/legend/model/FromProtocol.java	M	1	p1-connections	p1-ingest,p1-data-space,p2-dialect	new specs and auth; include Ingest; mappingProvider; the Deephaven port
+core/src/main/java/com/legend/model/IngestDefinition.java	A	1	p1-ingest	q-schedule	
+core/src/main/java/com/legend/model/ModelFromProtocol.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/model/PackageableElement.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/parser/GrammarLevel.java	M	2	p2-dialect		a comment naming the deephaven-backend extension
+core/src/main/java/com/legend/parser/SectionGrammarRegistry.java	M	1	p1-ingest	p1-data-product	registers the Lakehouse and DataProduct sections
+core/src/main/java/com/legend/parser/section/ConnectionSectionGrammar.java	M	1	p1-connections	p2-dialect	Kafka, Files, Simulated, PreSharedKey; the Deephaven spec's words
+core/src/main/java/com/legend/parser/section/DataProductSectionGrammar.java	A	1	p1-data-product		
+core/src/main/java/com/legend/parser/section/LakehouseSectionGrammar.java	A	1	p1-ingest	p1-deployment,q-schedule	Ingest and Deployment share the section's grammar and composer
+core/src/main/java/com/legend/planner/ConnectionPlans.java	M	1	p1-connections	p2-dialect	
+core/src/main/java/com/legend/planner/DataProducts.java	A	1	p1-data-product		
+core/src/main/java/com/legend/planner/DeploymentPlanner.java	A	1	p1-deployment	p4-load,q-schedule	validate and keptRows are the tab's; deephaven() and onConnect() import DeephavenLoad
+core/src/main/java/com/legend/planner/IngestPlanner.java	A	1	p1-ingest		
+core/src/main/java/com/legend/planner/IngestTopics.java	A	4	p4-load	q-schedule	column types come from Deephaven.columnJavaType; only the door and the loader read topics
+core/src/main/java/com/legend/planner/PlanMaker.java	M	2	p2-plan-node	q-parameters	a statement of table operations gains its request (BinaryRequests); a parameterised plan is refused
+core/src/main/java/com/legend/protocol/ConnectionEmitters.java	M	1	p1-connections	p2-dialect	lite's own JSON for SQLite, Kafka, Files, Simulated, Deephaven
+core/src/main/java/com/legend/protocol/ConnectionReader.java	M	1	p1-connections		preSharedKey read back
+core/src/main/java/com/legend/protocol/DataProductComposer.java	A	1	p1-data-product		
+core/src/main/java/com/legend/protocol/DatasourceReader.java	M	1	p1-connections	p2-dialect	lite's own JSON for SQLite, Kafka, Files, Simulated, Deephaven
+core/src/main/java/com/legend/protocol/ElementFamilies.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/protocol/IngestWords.java	A	1	p1-ingest	q-schedule	
+core/src/main/java/com/legend/protocol/LakehouseComposer.java	A	1	p1-ingest	p1-deployment,q-schedule	Ingest and Deployment share the section's grammar and composer
+core/src/main/java/com/legend/protocol/ModelComposer.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/protocol/ModelReader.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/protocol/Protocol.java	M	1	p1-ingest	p1-deployment,p1-data-product,p1-connections,p2-dialect,q-schedule	every new protocol record in one file, PIngestSchedule among them
+core/src/main/java/com/legend/protocol/ProtocolEmitter.java	M	1	p1-ingest	p1-deployment,p1-data-product	ingest, deployment and data product arms side by side
+core/src/main/java/com/legend/protocol/RelationalConnectionComposer.java	M	1	p1-connections	p2-dialect	lite's own JSON for SQLite, Kafka, Files, Simulated, Deephaven
+core/src/main/java/com/legend/protocol/TailEmitter.java	M	1	p1-ingest	p1-deployment,p1-data-product,q-schedule	
+core/src/main/java/com/legend/protocol/TailReader.java	M	1	p1-ingest	p1-deployment,p1-data-product,q-schedule	
+core/src/main/java/com/legend/protocol/spec/AppliedFunction.java	M	1	p1-ingest		isTableReference, for an ingest's function dataset
+core/src/main/java/com/legend/resolver/ClassSorts.java	M	drop	drop-214		sortBy->reverse over a class query (inventory 1.3): a fix of its own, parked with #214
+core/src/main/java/com/legend/resolver/CutBeforeFanOut.java	A	drop	drop-214		
+core/src/main/java/com/legend/resolver/StackBuilder.java	M	1	p1-compiler		a key demanded through a join (inventory 1.5); only the Latest filters need it
+core/src/main/java/com/legend/resolver/StoreResolver.java	M	drop	drop-214		the whole diff is refactoring that serves CutBeforeFanOut
+core/src/main/java/com/legend/sql/SqlAgg.java	M	1	p1-ema		
+core/src/main/java/com/legend/sql/SqlTyping.java	M	1	p1-ema		
+core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java	M	1	p1-ema		the unspelled() helper the EMA refusal arms call
+core/src/main/java/com/legend/sql/dialect/BigQuery.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/CarrierStrategies.java	M	2	p2-dialect		the nativeAsOf capability
+core/src/main/java/com/legend/sql/dialect/ClickHouse.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/Databricks.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/Deephaven.java	A	2	p2-dialect	p4-load,q-parameters	also holds the load's hooks (startup tables, input tables) and the unused parameter half
+core/src/main/java/com/legend/sql/dialect/DeephavenBatch.java	A	2	p2-dialect	p4-load,q-parameters	also holds the load's hooks (startup tables, input tables) and the unused parameter half
+core/src/main/java/com/legend/sql/dialect/DeephavenJson.java	A	2	p2-dialect	q-parameters	
+core/src/main/java/com/legend/sql/dialect/DeephavenLoad.java	A	4	p4-load		
+core/src/main/java/com/legend/sql/dialect/DuckDb.java	M	1	p1-ema	q-shared-subtrees	EMA's window spelling; one hunk wraps a select in SharedSubtrees
+core/src/main/java/com/legend/sql/dialect/DuckDbHostOperations.java	M	1	p1-ingest		Upsert, Milestones, DeleteWhen, Bound
+core/src/main/java/com/legend/sql/dialect/H2.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/HostOperation.java	M	1	p1-ingest		Upsert, Milestones, DeleteWhen, Bound
+core/src/main/java/com/legend/sql/dialect/MariaDb.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/MongoDb.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/MySql.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/Postgres.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/SQLite.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/SharedSubtrees.java	A	question	q-shared-subtrees		
+core/src/main/java/com/legend/sql/dialect/Snowflake.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/java/com/legend/sql/dialect/SqlDialect.java	M	2	p2-dialect	p4-load,p2-plan-node	two hooks: writesTableOperations and tablesMadeAtStartup
+core/src/main/java/com/legend/sql/dialect/Trino.java	M	1	p1-ema		one arm: EMA refused by name
+core/src/main/resources/com/legend/builtin/native-claims.tsv	M	generated	generated		ClaimsGenerator's output: the ema row (p1-ema); a ClassSorts reader of reverse (drop-214)
+core/src/test/java/com/legend/ArchitectureTest.java	M	1	p1-ingest	p4-load,p1-deployment	wasm boundary entries: IngestPlanner, IngestTopics, DeploymentPlanner
+core/src/test/java/com/legend/CodeShapeGuardrailTest.java	M	2	p2-dialect		DeephavenBatch's counts
+core/src/test/java/com/legend/DialectBoundaryTest.java	M	2	p2-dialect	p1-connections	Databases 15 to 21; the connection grammar 12 to 16
+core/src/test/java/com/legend/FixtureWriteCensusTest.java	M	1	p1-ema	p1-ingest,q-shared-subtrees	rows for EmaTest, DuckDbIngestPlansTest, DuckDbSharedSubtreesTest
+core/src/test/java/com/legend/JavaEvalLedgerTest.java	M	1	p1-ingest	p1-deployment,p1-data-product,p4-load,p2-plan-node	rows for IngestPlanner, IngestTopics, DeploymentPlanner, DataProducts; and BinaryRequests (2026-12-18)
+core/src/test/java/com/legend/PlatformNamesGuardrailTest.java	M	2	p2-dialect	p2-wire	185 to 197: DeephavenBatch, Deephaven, DeephavenWire
+core/src/test/java/com/legend/TestBackendsTest.java	M	2	p2-dialect		
+core/src/test/java/com/legend/builtin/NativeCatalogGovernanceTest.java	M	1	p1-ema		
+core/src/test/java/com/legend/deephaven/DeephavenMessagesTest.java	A	2	p2-wire		
+core/src/test/java/com/legend/deephaven/DeephavenRequestsTest.java	A	2	p2-plan-node		until 2026-12-18 DeephavenStepsTest
+core/src/test/java/com/legend/deephaven/DeephavenWireTest.java	A	2	p2-wire	p2-reader,q-parameters	also tests ArrowSchema and the parameter refusal
+core/src/test/java/com/legend/exec/ConnectorsTest.java	M	1	p1-connections	p2-dialect	
+core/src/test/java/com/legend/integration/AsOfJoinCheckerTest.java	M	1	p1-compiler		tests of #215's fix, which main has; the tests did not go with it
+core/src/test/java/com/legend/integration/AssociationIntegrationTest.java	M	drop	drop-214		tests of the cut before a fan-out and of sortBy->reverse
+core/src/test/java/com/legend/integration/CorpusDifferentialTest.java	M	1	p1-corpus	p1-ingest	an ingest's datasets seeded as tables
+core/src/test/java/com/legend/integration/DeskTablesTest.java	A	1	p1-corpus	p1-ingest	holds store::DB's twenty desk tables to their shape before they became ingests
+core/src/test/java/com/legend/model/ConnectionWireTest.java	M	1	p1-connections	p2-dialect	
+core/src/test/java/com/legend/parser/DataProductTest.java	A	1	p1-data-product		
+core/src/test/java/com/legend/parser/DeephavenConnectionTest.java	A	2	p2-dialect	p1-connections	PreSharedKey is tested here too
+core/src/test/java/com/legend/parser/KafkaConnectionTest.java	A	1	p1-connections		
+core/src/test/java/com/legend/parser/LakehouseDeploymentTest.java	A	1	p1-deployment		
+core/src/test/java/com/legend/parser/LakehouseIngestTest.java	A	1	p1-ingest	q-schedule	
+core/src/test/java/com/legend/planner/DataSourcesDeliveryTest.java	M	2	p2-dialect		Deephaven declares no delivery
+core/src/test/java/com/legend/planner/DeploymentPlannerTest.java	A	1	p1-deployment	p4-load,q-schedule	most tests read the Deephaven loader's plan or the check on connect; one is the tab's keep
+core/src/test/java/com/legend/planner/DuckDbIngestPlansTest.java	A	1	p1-ingest		
+core/src/test/java/com/legend/planner/IngestTopicsTest.java	A	4	p4-load	q-schedule	
+core/src/test/java/com/legend/sql/dialect/DataDeliveryDeclaredTest.java	M	2	p2-dialect	q-parameters	says DH5, parameters on Deephaven, is unbuilt
+core/src/test/java/com/legend/sql/dialect/DeephavenDialectTest.java	A	2	p2-dialect	p2-plan-node	
+core/src/test/java/com/legend/sql/dialect/DuckDbSharedSubtreesTest.java	A	question	q-shared-subtrees		
+core/src/test/java/com/legend/sql/dialect/EmaTest.java	A	1	p1-ema		
+core/src/test/java/com/legend/sql/dialect/HostOperationsTest.java	M	1	p1-ingest		
+core/src/test/java/com/legend/testbackend/TestBackends.java	M	2	p2-dialect	p1-connections	
+core/src/test/java/com/legend/testdatagen/ReservedNamesGenerationTest.java	M	1	p1-connections		
+core/src/test/resources/com/legend/integration/stress-layout.json	M	generated	generated		the stress_layout rule's output: p1-corpus adds 99-trader-services
+core/src/test/resources/dataproduct/README.md	A	1	p1-data-product		
+core/src/test/resources/dataproduct/studio-data-products.json	A	1	p1-data-product		
+core/src/test/resources/deephaven/schema-every-kind.b64	A	2	p2-reader		schemas a pinned server sent, read by DeephavenWireTest
+core/src/test/resources/deephaven/schema-no-columns.b64	A	2	p2-reader		schemas a pinned server sent, read by DeephavenWireTest
+core/src/test/resources/deephaven/wire-vectors.txt	A	2	p2-wire		
+core/src/test/resources/desk-tables.tsv	A	1	p1-corpus	p1-ingest	holds store::DB's twenty desk tables to their shape before they became ingests
+core/src/test/resources/lakehouse/README.md	A	1	p1-ingest		
+core/src/test/resources/lakehouse/studio-ingest-minimal.json	A	1	p1-ingest		
+core/src/test/resources/lakehouse/studio-ingests.json	A	1	p1-ingest		
+core/src/test/resources/stress/06-trading.pure	M	1	p1-corpus		hand-written source edited: the trader model's classes, mappings and associations
+core/src/test/resources/stress/14-marketdata.pure	M	1	p1-corpus		hand-written source edited: the trader model's classes, mappings and associations
+core/src/test/resources/stress/29-desk-sources.pure	A	1	p1-corpus	p1-ingest	new file: the desk's nine ingests
+core/src/test/resources/stress/30-store.pure	M	1	p1-corpus	p1-ingest	hand-written store edited: include Ingest, trader joins, Latest filters
+core/src/test/resources/stress/31-products-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/32-refdata-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/33-counterparty-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/34-org-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/35-positions-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/36-trading-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/38-risk-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/44-marketdata-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/56-otherwise-store.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/59-dense-mapping.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/8114-m2m.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/8116-relmap.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/82-confluence.pure	M	1	p1-corpus	p1-ingest	hand-written source edited: a Latest filter on each milestoned table's mapping
+core/src/test/resources/stress/89-all-mapping.pure	M	1	p1-corpus		hand-written source edited: the trader model's classes, mappings and associations
+core/src/test/resources/stress/90-cross-domain-associations.pure	M	1	p1-corpus		hand-written source edited: the trader model's classes, mappings and associations
+core/src/test/resources/stress/92-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/93-testdata.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/94-fanout-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/94-gap-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/99-m2m-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/99-mapping-tests.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/99-relmap-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/99-trader-services.pure	A	1	p1-corpus		new generated file (features.py): the trader services
+core/src/test/resources/stress/99-unreached-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/src/test/resources/stress/99-vocab-services.pure	M	1	p1-corpus		scripts/corpus regenerated it; ruling 3 keeps main's copy, so this diff should not land
+core/stress.bzl	M	1	p1-corpus		99-trader-services.pure joins STRESS_GENERATED
+datacube/BUILD.bazel	M	3	p3-lanes	p2-lanes,p4-load,p1-market,p1-live-tab,p1-depot,p1-datacube,q-risk-demo	about 1000 lines: every Deephaven lane, the market simulator, releases, the live desk test
+datacube/bench/deephaven/README.md	A	3	p3-lanes		
+datacube/bench/deephaven/first-bench.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/bench/deephaven/first-page.ts	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/bench/deephaven/network-bench.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/bench/deephaven/session-bench.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/bench/deephaven/tick-bench.mjs	A	3	p3-lanes		
+datacube/bench/deephaven/tick-page.mjs	A	3	p3-lanes		
+datacube/bench/deephaven/tick.app	A	3	p3-lanes		
+datacube/bench/deephaven/tick.groovy	A	3	p3-lanes		
+datacube/bench/deephaven/tree-bench.mjs	A	3	p3-lanes		
+datacube/bench/deephaven/tree-page.mjs	A	3	p3-lanes		
+datacube/demo/boot.ts	M	1	p1-market	p1-data-space,p2-driver	the desk example's start; #open and #example addresses; the planner module handed on
+datacube/demo/config.json	M	1	p1-depot		
+datacube/demo/deephaven/board.html	A	3	p3-lanes	q-risk-demo,p5-base	the cube and board lanes' pages; they read the risk demo and make ServerBases
+datacube/demo/deephaven/board.ts	A	3	p3-lanes	q-risk-demo,p5-base	the cube and board lanes' pages; they read the risk demo and make ServerBases
+datacube/demo/deephaven/cube.html	A	3	p3-lanes	q-risk-demo,p5-base	the cube and board lanes' pages; they read the risk demo and make ServerBases
+datacube/demo/deephaven/cube.ts	A	3	p3-lanes	q-risk-demo,p5-base	the cube and board lanes' pages; they read the risk demo and make ServerBases
+datacube/demo/deephaven/install.ts	A	4	p4-load		
+datacube/demo/deephaven/market/desk-site.mjs	A	3	p3-lanes		the Deephaven desk lane's site
+datacube/demo/deephaven/market/desk.mjs	A	4	p4-load		hand tool: the world behind the Kafka door, the deployment installed
+datacube/demo/deephaven/market/desk.ts	A	1	p1-market	p1-data-space	
+datacube/demo/deephaven/market/environments.mjs	A	3	p3-lanes		points the desk's Deephaven context at a lane's own server
+datacube/demo/deephaven/market/environments.pure	A	1	p1-market	p1-data-space,p1-deployment,p1-connections,p2-dialect,p4-load	one file: tab and Deephaven connections, both deployments, the data space
+datacube/demo/deephaven/market/market.pure	A	1	p1-market	p1-ingest,p1-data-product,p1-ema	the desk's own model: an ingest, a data product, the screens' functions
+datacube/demo/deephaven/market/model.ts	A	1	p1-market		
+datacube/demo/deephaven/market/on-deephaven.ts	A	4	p4-load		
+datacube/demo/deephaven/market/screens.ts	A	1	p1-market		
+datacube/demo/deephaven/mkcert.mjs	A	4	p4-load		a certificate for the desk hand tool's server
+datacube/demo/deephaven/model.ts	A	question	q-risk-demo		the risk demo's model and source; the cube, board and bench lanes read them
+datacube/demo/deephaven/risk.app	A	question	q-risk-demo		
+datacube/demo/deephaven/risk.groovy	A	question	q-risk-demo		
+datacube/demo/deephaven/risk.ts	A	question	q-risk-demo		the risk demo's model and source; the cube, board and bench lanes read them
+datacube/demo/deephaven/server-log.ts	A	3	p3-lanes	p2-lanes	the server's own log read through Deephaven's JS library; deephaven_test uses it
+datacube/demo/deephaven/site.mjs	A	2	p2-lanes	p3-lanes,q-risk-demo	startDeephaven for every lane; also serves the risk demo's cube page
+datacube/demo/desk-tabs.mjs	A	1	p1-market	p3-lanes	the desk's tab checks, shared by the tab lane and the Deephaven lane
+datacube/demo/market-sim/bank.ts	A	1	p1-market		
+datacube/demo/market-sim/coinbase.ts	A	1	p1-market		
+datacube/demo/market-sim/door/deliveries.ts	A	4	p4-load		
+datacube/demo/market-sim/door/door-feed.ts	A	4	p4-load		
+datacube/demo/market-sim/door/feed-main.ts	A	4	p4-load		
+datacube/demo/market-sim/door/feed.ts	A	4	p4-load		
+datacube/demo/market-sim/door/kafka-door.ts	A	4	p4-load		
+datacube/demo/market-sim/format.ts	A	1	p1-market		
+datacube/demo/market-sim/live-market.ts	A	1	p1-market	p1-live-tab,p1-ingest	the world landed in the tab's DuckDB by ingest plans
+datacube/demo/market-sim/local-host.ts	A	1	p1-market	p1-live-tab,p1-ingest	the world landed in the tab's DuckDB by ingest plans
+datacube/demo/market-sim/market.ts	A	1	p1-market		
+datacube/demo/market-sim/measure/measure.html	A	1	p1-live-tab		the live DuckDB measured against its budgets (market_measure)
+datacube/demo/market-sim/measure/measure.mjs	A	1	p1-live-tab		the live DuckDB measured against its budgets (market_measure)
+datacube/demo/market-sim/measure/measure.ts	A	1	p1-live-tab		the live DuckDB measured against its budgets (market_measure)
+datacube/demo/market-sim/names.ts	A	1	p1-market		
+datacube/demo/market-sim/newsroom.ts	A	1	p1-market		
+datacube/demo/market-sim/random.ts	A	1	p1-market		
+datacube/demo/market-sim/reference.ts	A	1	p1-market		
+datacube/demo/market-sim/simulator.ts	A	1	p1-market		
+datacube/demo/market-sim/tables.ts	A	1	p1-market		
+datacube/demo/page-config.ts	M	1	p1-depot	p3-engine,p1-data-space	projects become releases; adds the vault and contexts
+datacube/demo/planners.ts	M	2	p2-driver		hands the wasm module on for Deephaven planning
+datacube/demo/releases/index.json	A	1	p1-depot		
+datacube/demo/verify-charts.mjs	M	1	p1-datacube	p1-depot	feed cards checked; the example's project from releases
+datacube/demo/verify-live-desk.mjs	A	1	p1-market	p1-live-tab	phase 1's proof: the live desk test
+datacube/src/app.css	M	1	p1-datacube		
+datacube/src/app.ts	M	1	p1-live-tab	p3-grids,p1-datacube	ticks; windowed reads (V1); grid links; lazy sheets; a focus fix
+datacube/src/app/datacube-app.ts	M	1	p1-data-space	p1-live-tab,p1-datacube,p1-market,p1-depot	
+datacube/src/app/open-with-menu.ts	A	1	p1-data-space		
+datacube/src/app/services.ts	M	1	p1-live-tab	p1-depot,p1-data-space	LiveRows and LiveGrid; releases; openTab
+datacube/src/app/sources.ts	M	1	p1-live-tab	p1-data-space,p1-depot	
+datacube/src/calc-presets.ts	M	1	p1-datacube		
+datacube/src/chart-kinds.ts	M	1	p1-datacube		
+datacube/src/chart-option.ts	M	1	p1-datacube		
+datacube/src/chart-render-kinds.ts	M	1	p1-datacube		
+datacube/src/chart-render.ts	M	1	p1-datacube	p1-live-tab	a tick's drawing holds its scale and zoom
+datacube/src/chart-spec.ts	M	1	p1-datacube		
+datacube/src/cube-state.ts	M	1	p1-datacube		
+datacube/src/cube.ts	M	3	p3-grids		windowed reads of a flat view
+datacube/src/deephaven-grids.ts	A	3	p3-grids	p3-engine,p4-load,p5-base	also signs in, checks on connect and makes each grid's base
+datacube/src/examples/catalog.ts	M	1	p1-depot		examples found through released versions
+datacube/src/examples/charts-gallery.ts	M	1	p1-datacube		
+datacube/src/examples/markets-classes.ts	M	1	p1-depot		examples found through released versions
+datacube/src/format-code.ts	M	1	p1-datacube		
+datacube/src/grid-presets.ts	M	1	p1-datacube		
+datacube/src/grid/grid.css	M	1	p1-live-tab		
+datacube/src/grid/grid.ts	M	1	p1-live-tab	p3-grids	tick flash; a window's rows
+datacube/src/lite-planner.ts	M	1	p1-ingest	p2-driver,p2-plan-node	ingestPlans and the deephaven(op) request
+datacube/src/live-in-tab.ts	A	1	p1-live-tab		
+datacube/src/page-document.ts	M	1	p1-datacube	p1-data-space	grid links; a page's contexts
+datacube/src/page/cube-page.ts	M	1	p1-datacube	p1-live-tab	
+datacube/src/page/page-app.ts	M	1	p1-live-tab		
+datacube/src/run-on.ts	A	1	p1-data-space		
+datacube/src/runner.ts	M	3	p3-grids		executeWindow, and the timeline's measured steps
+datacube/src/runtime-connections.ts	A	3	p3-engine		
+datacube/src/runtime-engines.ts	A	3	p3-engine	p1-live-tab	the tab's live runtimes are routed here too, so phase 1 needs it
+datacube/src/saved-queries.ts	M	1	p1-data-space	p1-data-product,p1-live-tab	
+datacube/src/server-base.ts	A	5	p5-base		
+datacube/src/services/browser-pages.ts	A	1	p1-datacube		saved pages moved out of services/browser.ts unchanged; a refactor
+datacube/src/services/browser.ts	M	3	p3-engine	p1-live-tab,p1-depot,p1-data-space,p2-driver	tabEngines routes the tab's live engine too, so phase 1 needs part of it
+datacube/src/services/python-host.ts	M	1	p1-depot	p1-ingest,p2-driver	
+datacube/src/state-owner.ts	M	1	p1-live-tab		
+datacube/src/stress-markets.ts	M	1	p1-ingest	p1-corpus	milestone columns in the markets example's tables
+datacube/src/timeseries-chart.ts	M	1	p1-datacube		
+datacube/src/timeseries-edit.ts	M	1	p1-datacube		
+datacube/src/timeseries-query.ts	M	1	p1-datacube		
+datacube/src/timeseries-spec.ts	M	1	p1-datacube		
+datacube/src/timeseries-ts.ts	M	1	p1-datacube		
+datacube/src/timeseries-views.ts	M	1	p1-datacube		
+datacube/src/treeview.ts	M	1	p1-datacube		
+datacube/src/ui/chart-feed.ts	A	1	p1-datacube		the news feed chart kind
+datacube/src/ui/chart-form.ts	M	1	p1-datacube		candlestick and feed fields; inventory 2.9's doubled Labels controls are gone from it
+datacube/src/ui/chart-panel.ts	M	1	p1-datacube	p1-live-tab	a tick's drawing holds its scale and zoom
+datacube/src/ui/menu.ts	M	1	p1-datacube		
+datacube/test/app-dom.test.ts	M	1	p1-live-tab	p1-datacube	
+datacube/test/browser-guard.mjs	M	3	p3-lanes		launchServer, for the Deephaven desk lane
+datacube/test/bundle-budget.test.ts	M	1	p1-datacube	p1-live-tab,p3-engine,p1-ingest,p1-market	the page's budgets and chunks for every new part
+datacube/test/cancel.test.ts	M	1	p1-datacube		a comment: tree levels fetched a round at a time
+datacube/test/chart-echarts.test.ts	M	1	p1-datacube		
+datacube/test/chart-feed.test.ts	A	1	p1-datacube		the news feed chart kind
+datacube/test/chart-kinds.test.ts	M	1	p1-datacube		
+datacube/test/chart-queries.test.ts	M	1	p1-datacube		
+datacube/test/chart-rules-more.test.ts	M	1	p1-datacube		
+datacube/test/chart-tiles.test.ts	M	1	p1-datacube	p1-live-tab	
+datacube/test/cube-lifecycle.test.ts	M	1	p1-live-tab		
+datacube/test/cube-page-shell.test.ts	M	1	p1-datacube	p1-live-tab	
+datacube/test/cube-state.test.ts	M	1	p1-live-tab	p1-datacube	
+datacube/test/deephaven/board.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/test/deephaven/corpus-page.ts	A	2	p2-lanes		
+datacube/test/deephaven/corpus.mjs	A	2	p2-lanes		its second half runs the desk's screens against DuckDB's answers
+datacube/test/deephaven/corpus/corpus.app	A	2	p2-lanes		
+datacube/test/deephaven/corpus/corpus.groovy	A	2	p2-lanes		
+datacube/test/deephaven/cube.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/test/deephaven/deephaven.mjs	A	2	p2-lanes		
+datacube/test/deephaven/desk-rows.csv	A	2	p2-lanes		the desk's rows added to the corpus tables for the screens' half
+datacube/test/deephaven/desk-server.ts	A	4	p4-load		the desk's server for a test; the desk, feed and market lanes start it
+datacube/test/deephaven/desk.mjs	A	3	p3-lanes	p4-load	starts the Kafka door, the deployment and the loader, which are phase 4
+datacube/test/deephaven/door-world.test.ts	A	4	p4-load		
+datacube/test/deephaven/door/check.groovy	A	4	p4-load		
+datacube/test/deephaven/fake-feed.mjs	A	4	p4-load		
+datacube/test/deephaven/feed-page.ts	A	4	p4-load		
+datacube/test/deephaven/feed.mjs	A	4	p4-load		
+datacube/test/deephaven/flat.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/test/deephaven/held-plan.ts	A	4	p4-load		the market and feed pages' planner helper; not the kept base
+datacube/test/deephaven/market-page.ts	A	4	p4-load		
+datacube/test/deephaven/market.mjs	A	4	p4-load		
+datacube/test/deephaven/page.ts	A	2	p2-lanes	p3-live	reads rows with the live reader, so it needs deephaven-live.ts
+datacube/test/deephaven/record.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/test/deephaven/walkthrough.mjs	A	3	p3-lanes	q-risk-demo	runs on the risk demo's server script
+datacube/test/desk-model.test.ts	A	1	p1-market	p2-dialect	plans every desk source on both contexts; the Deephaven half needs phase 2
+datacube/test/fixtures/pages/charts-gallery.page.json	M	generated	generated		written by fixtures/pages/make.ts: p1-datacube's candlestick and feed tiles
+datacube/test/format-code.test.ts	M	1	p1-datacube		
+datacube/test/grid-dom.test.ts	M	1	p1-live-tab	p3-grids	
+datacube/test/grid-presets.test.ts	M	1	p1-datacube		
+datacube/test/kafka-door.test.ts	A	4	p4-load		
+datacube/test/lite-planner.test.ts	M	1	p1-ingest	p2-driver	
+datacube/test/market-sim/market-sim.test.ts	A	1	p1-market		
+datacube/test/one-api-ledger.test.ts	M	1	p1-datacube	p1-live-tab,p1-data-space,p1-depot	
+datacube/test/page-app.test.ts	M	1	p1-datacube		
+datacube/test/run-on.test.ts	A	1	p1-data-space		
+datacube/test/runner.test.ts	M	3	p3-grids		
+datacube/test/runtime-connections.test.ts	A	3	p3-engine		
+datacube/test/saved-queries.test.ts	M	1	p1-data-space		
+datacube/test/stress-markets.test.ts	M	1	p1-depot	p1-ingest	
+datacube/test/ts-examples.measure.ts	M	1	p1-depot		
+datacube/test/window-columns.test.ts	M	2	p2-dialect	p2-plan-node	plans window columns on a Deephaven runtime; no server
+datacube/test_imports.bzl	M	generated	generated		//datacube:test_imports output: new tests of phases 1 and 3
+depot-client/src/model-home.ts	M	1	p1-depot		released versions (D5)
+depot-server/src/main/java/com/legend/depot/ArtifactSource.java	M	1	p1-depot		released versions (D5)
+docs/AUDITS.md	M	docs	docs		an index row for the single-user audit
+docs/DATACUBE_ENGINE_AND_DEEPHAVEN_PLAN_2026_11_17.md	A	docs	docs		
+docs/DEEPHAVEN_END_TO_END_PLAN_2026_12_10.md	A	docs	docs		
+docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md	A	docs	docs		the landing plan of record
+docs/DEEPHAVEN_PLAN_2026_10_22.md	A	docs	docs		
+docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md	A	docs	docs	p2-plan-node	
+docs/DEEPHAVEN_SINGLE_USER_AUDIT_2026_10_24.md	A	docs	docs		
+docs/DEEPHAVEN_START_HERE.md	A	docs	docs		
+docs/DEEPHAVEN_TABLES_AND_SOURCES_2026_10_29.md	A	docs	docs		
+docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md	A	docs	docs		
+docs/DEPLOYMENT_DESIGN_2026_11_14.md	A	docs	docs		
+docs/DESK_DATA_ROADMAP_2026_10_29.md	A	docs	docs		
+docs/DUCKDB_LIVE_2026_10_25.md	A	docs	docs		
+docs/LITE_INVENTION_CENSUS.md	M	1	p1-ema		ema's census row, which NativeCatalogGovernanceTest's rule asks for
+docs/ONE_CONNECTION_DESK_2026_10_28.md	A	docs	docs		
+docs/OWN_CORPUS_DECISIONS.md	M	1	p1-ingest	p2-dialect,p1-connections,p1-deployment	section 15 is the Deephaven backend, section 16 the Lakehouse; one SQLite line
+docs/PROTON_STUDY_2026_10_26.md	A	docs	docs		
+docs/SEMANTICS_REGISTER.md	M	docs	docs		the note renaming the branch's twelve rows to slugs; lands with the first row
+docs/TENET_CHARTER.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenRequests
+docs/decisions/the-invariants.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenRequests
+docs/designs/2026-12-17-deephaven-answer-loader.md	A	docs	docs		spike 1: the design of lite's own loader, not yet signed off
+docs/designs/2026-12-17-deephaven-base-identity.md	A	docs	docs		spike 3: the base's identity, not yet signed off
+docs/designs/2026-12-17-deephaven-statement-request.md	A	docs	docs		spike 2: a statement's request in the plan, not yet signed off
+docs/dialect-capability/README.md	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
+docs/dialect-capability/aggregates.md	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
+docs/dialect-capability/functions.md	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
+docs/dialect-capability/matrix.tsv	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
+docs/records/deephaven-43-reader-2026-12-17/README.md	A	docs	docs		spike 1's numbers on 42.7 and 43.1
+docs/records/deephaven-43-reader-2026-12-17/make-fixtures.py	A	docs	docs		a hand tool: a recorded answer's values as pyarrow reads them
+docs/records/deephaven-corpus-2026-12-17/README.md	A	docs	docs		phase 1's first measurement: what the branch's corpus moves from main, and three ways to land it
+docs/records/deephaven-corpus-2026-12-17/compare.py	A	docs	docs		a hand tool: the generated services of two revisions compared, a service at a time
+docs/records/deephaven-corpus-2026-12-17/neutral-switches.patch	A	docs	docs		the three switches of the proof that the branch's generator writes main's files over main's sources
+docs/records/deephaven-corpus-2026-12-17/tables.py	A	docs	docs		a hand tool: the seeded rows of two revisions compared, a table at a time
+docs/records/deephaven-handoff-2026-12-17.md	A	docs	docs		
+docs/records/deephaven-landing-inventory-2026-12-10.md	A	docs	docs		
+docs/records/deephaven-landing-ledger/UNSURE.md	A	docs	docs		the ledger's least sure rows
+docs/records/deephaven-landing-ledger/check.py	A	docs	docs		the ledger's check: a file of the difference with no row fails
+docs/records/deephaven-landing-ledger/ledger.tsv	A	docs	docs		this ledger
+docs/register/S48.md	M	2	p2-dialect	p1-connections	the row gains the Deephaven type and PreSharedKey
+docs/register/batch-milestoned-columns.md	A	1	p1-ingest		
+docs/register/batch-milestoned-digest.md	A	1	p1-ingest		
+docs/register/check-on-connect.md	A	4	p4-load		
+docs/register/data-product-shape.md	A	1	p1-data-product		
+docs/register/deephaven-instant-range.md	A	2	p2-dialect		
+docs/register/deephaven-null-is-a-value.md	A	2	p2-dialect		
+docs/register/deployment-element.md	A	1	p1-deployment		
+docs/register/drop-location-connection.md	A	1	p1-connections		
+docs/register/ema-moving-average.md	A	1	p1-ema		
+docs/register/ingest-column-types.md	A	1	p1-ingest		
+docs/register/ingest-function-dataset.md	A	1	p1-ingest		
+docs/register/ingest-read-modes.md	A	1	p1-ingest	q-schedule	
+docs/register/lakehouse-ingest-grammar.md	A	1	p1-ingest		
+docs/register/simulated-source-connection.md	A	1	p1-connections		
+engine-client/BUILD.bazel	M	2	p2-driver	p2-reader,p2-plan-node,p3-engine,p3-live,p1-live-tab,p1-market	
+engine-client/src/arrow-ipc.ts	M	1	p1-live-tab	p1-market	made columns of instants, truths and days, written for the live tables
+engine-client/src/deephaven-engine.ts	A	3	p3-engine	p3-live,p3-grids,p4-load	the QueryEngine over a session: follow, windows, holds
+engine-client/src/deephaven-held.ts	A	2	p2-driver	p4-load,p2-plan-node	the check on connect's run side
+engine-client/src/deephaven-ipc.ts	A	2	p2-reader		lite's own loader of a Deephaven answer: runs and dictionaries
+engine-client/src/deephaven-live.ts	A	3	p3-live		
+engine-client/src/deephaven-rows.ts	A	2	p2-reader	p3-live	followedTable reads the JS library's rows too
+engine-client/src/deephaven-requests.ts	A	2	p2-plan-node		until 2026-12-18 deephaven-steps.ts: the reader of the document went; reads a plan's carried request where a session sends it
+engine-client/src/deephaven.ts	A	2	p2-driver	p2-plan-node	
+engine-client/src/doors/deephaven-api.ts	A	3	p3-live		loads Deephaven's JS library from the user's server (ruling 4)
+engine-client/src/doors/deephaven.ts	A	3	p3-engine	p4-load,p3-live	openDeephaven and checkOnConnect
+engine-client/src/doors/live-duckdb.ts	A	1	p1-live-tab		
+engine-client/src/duckdb-live.ts	A	1	p1-live-tab		
+engine-client/src/duckdb-tab.ts	M	1	p1-live-tab		connect({whole}): a connection that reads each result in one round trip
+engine-client/src/duckdb.ts	M	1	p1-live-tab	p2-reader	exports decoderFor, which deephaven-rows.ts shares
+engine-client/src/engine.ts	M	3	p3-grids		ResultWindow and executeWindow
+engine-client/src/legend/planner-answer.ts	M	1	p1-ingest	p2-driver	ingestPlans and the deephaven request side by side
+engine-client/src/legend/planner-protocol.ts	M	1	p1-ingest	p2-driver	ingestPlans and the deephaven request side by side
+engine-client/src/legend/wasm-grammar.ts	M	1	p1-ingest	p2-plan-node	
+engine-client/src/live.ts	A	1	p1-live-tab	p3-live	the LiveReader shape both engines answer
+engine-client/src/made-columns.ts	A	1	p1-live-tab	p1-market	
+engine-client/src/plan-runner.ts	M	1	p1-ingest	p2-plan-node	
+engine-client/src/planner-sources.ts	M	1	p1-ingest		
+engine-client/src/query-engine.ts	M	3	p3-grids		ResultWindow and executeWindow
+engine-client/src/requests.ts	M	1	p1-ingest		
+engine-client/src/timeline.ts	A	1	p1-live-tab	p2-driver	dh:<step> measures; the tab's live path and runner.ts use it first
+engine-client/src/types.ts	M	2	p2-reader		isFloat and isEitherDate; only deephaven-rows.ts calls them
+engine-client/test/arrow-ipc.test.ts	M	1	p1-live-tab	p1-market	made columns of instants, truths and days, written for the live tables
+engine-client/test/deephaven-held.test.ts	A	2	p2-driver	p4-load	the check on connect's run side
+engine-client/test/deephaven-ipc.test.ts	A	2	p2-reader		
+engine-client/test/deephaven-rows.test.ts	A	2	p2-reader		
+engine-client/test/deephaven-session.test.ts	A	2	p2-driver	p2-plan-node	the byte-for-byte witness the charter's amendment names
+engine-client/test/deephaven/answer-43-dictionaries.hex	A	2	p2-reader		an answer a 43.1 server sent
+engine-client/test/deephaven/answer-43-dictionaries.json	A	2	p2-reader		its values as pyarrow reads them
+engine-client/test/deephaven/answer-43-runs-of-dictionary.hex	A	2	p2-reader		an answer a 43.1 server sent
+engine-client/test/deephaven/answer-43-runs-of-dictionary.json	A	2	p2-reader		its values as pyarrow reads them
+engine-client/test/deephaven/answer-43-runs.hex	A	2	p2-reader		an answer a 43.1 server sent
+engine-client/test/deephaven/answer-43-runs.json	A	2	p2-reader		its values as pyarrow reads them
+engine-client/test/deephaven/doget-answer.hex	A	2	p2-reader		
+engine-client/test/duckdb-live.test.ts	A	1	p1-live-tab		
+experiments/kafka-door-spike/README.md	A	4	p4-load		
+experiments/kafka-door-spike/kafka-door.mjs	A	4	p4-load		
+experiments/kafka-door-spike/probe.app	A	4	p4-load		
+experiments/kafka-door-spike/probe.groovy	A	4	p4-load		
+fixtures/saved-queries/README.md	M	1	p1-depot		released versions (D5)
+gates/BUILD.bazel	M	2	p2-lanes	p3-lanes,p4-load,p1-market,p1-depot,p1-live-tab	
+native/src/main/java/com/legend/nativelib/Compiler.java	M	1	p1-ingest	p2-driver	the ingestPlans and deephaven entries side by side
+parser-equivalence/src/test/java/com/legend/equivalence/FixtureAdjudicationTest.java	M	1	p1-ingest		
+parser-equivalence/src/test/java/com/legend/equivalence/OwnCorpusConformanceTest.java	M	1	p1-ingest	p1-data-product,p1-deployment,p1-connections,p2-dialect	own-dialect rows for every new grammar word
+parser-equivalence/src/test/java/com/legend/equivalence/OwnDialectCensusTest.java	M	1	p1-ingest	p1-data-product,p1-deployment,p1-connections,p2-dialect	own-dialect rows for every new grammar word
+parser-equivalence/src/test/java/com/legend/equivalence/PeRatchets.java	M	1	p1-ingest	p1-data-product,p1-deployment,p1-connections,p2-dialect	own-dialect rows for every new grammar word
+parser-equivalence/src/test/java/com/legend/equivalence/Sectionize.java	M	1	p1-ingest	p1-deployment,p1-data-product	
+parser-equivalence/src/test/resources/com/legend/equivalence/ratchets.tsv	M	generated	generated		regenerated: p1-ingest, p1-data-product, p1-connections, p2-dialect rows
+python/legend_lite/_loader.py	M	1	p1-ingest	p2-driver	the ingestPlans and deephaven entries side by side
+python/legend_lite/_planner.py	M	1	p1-ingest	p2-driver	the ingestPlans and deephaven entries side by side
+python/legend_lite/page.py	M	1	p1-datacube		intraday grains
+python/tests/test_page.py	M	1	p1-datacube		intraday grains
+query-store/src/context.ts	M	1	p1-data-product	p1-data-space	a context's mapping read from a data product (mappingProvider)
+query/BUILD.bazel	M	1	p1-depot		released versions (D5)
+query/demo/config-server.json	M	1	p1-depot		released versions (D5)
+query/demo/config-warehouse.json	M	1	p1-depot		released versions (D5)
+query/demo/config.json	M	1	p1-depot		released versions (D5)
+query/demo/main.ts	M	1	p1-depot		released versions (D5)
+query/demo/releases-server/index.json	A	1	p1-depot		
+query/demo/releases-warehouse/index.json	A	1	p1-depot		
+query/demo/releases/index.json	A	1	p1-depot		
+query/src/app/by-name.ts	M	1	p1-depot		released versions (D5)
+query/src/app/context.ts	M	1	p1-depot		released versions (D5)
+query/src/embed.ts	M	1	p1-depot		released versions (D5)
+query/src/ui/editor.ts	M	1	p1-depot		released versions (D5)
+query/test/saved-queries.test.ts	M	1	p1-depot		released versions (D5)
+scripts/corpus/BUILD.bazel	M	1	p1-corpus		
+scripts/corpus/build.py	M	1	p1-corpus		
+scripts/corpus/deepstack.py	M	1	p1-corpus		
+scripts/corpus/dense_mapping.py	M	1	p1-corpus	p1-ingest	reads the Lakehouse section and milestoned tables
+scripts/corpus/differential.py	M	1	p1-corpus	p1-ingest	reads the Lakehouse section and milestoned tables
+scripts/corpus/emit.py	M	1	p1-corpus	p1-ingest,p1-ema	milestone columns and the oracle's ema fold
+scripts/corpus/executed.py	M	1	p1-corpus		
+scripts/corpus/features.py	A	1	p1-corpus		
+scripts/corpus/flat.py	M	1	p1-corpus		
+scripts/corpus/model.py	M	1	p1-corpus	p1-ingest	reads the Lakehouse section and milestoned tables
+scripts/corpus/oracle.py	M	1	p1-corpus	p1-ingest,p1-ema	milestone columns and the oracle's ema fold
+scripts/corpus/query.py	M	1	p1-corpus		
+scripts/corpus/tape.py	A	1	p1-corpus		
+sdlc-client/src/wasm-server.ts	M	1	p1-depot		released versions (D5)
+sdlc-server/BUILD.bazel	M	1	p1-depot		released versions (D5)
+sdlc-server/grammar/src/main/java/com/legend/sdlc/grammar/CoreGrammar.java	M	1	p1-depot	p1-connections	spans and imports for releases; lite's own words kept as entities
+sdlc-server/src/main/java/com/legend/sdlc/ReleasedVersions.java	A	1	p1-depot		released versions (D5)
+sdlc-server/src/main/java/com/legend/sdlc/Sdlc.java	M	1	p1-depot		released versions (D5)
+sdlc-server/src/main/java/com/legend/sdlc/page/SdlcPage.java	M	1	p1-depot		released versions (D5)
+sdlc-server/src/main/java/com/legend/sdlc/server/SdlcServer.java	M	1	p1-depot		released versions (D5)
+sdlc-server/src/test/java/com/legend/sdlc/ReleasedVersionsTest.java	A	1	p1-depot		released versions (D5)
+spec/src/test/java/com/legend/generators/CatalogUpstreamDiffTest.java	M	1	p1-ema		
+spec/src/test/resources/com/legend/generators/ratchets.tsv	M	generated	generated	p1-ema	spec's measurements: one more intrinsic (ema)
+testing/src/main/java/com/legend/testing/EmbeddedDeephaven.java	A	2	p2-lanes		
+tools/browser/pinned-chromium.mjs	M	3	p3-lanes		launchServer, for the Deephaven desk lane
+tools/ci/BUILD.bazel	M	2	p2-lanes		the `deephaven` lane among the lanes the shard map's test reads
+tools/ci/shards-linux-arm.json	M	generated	generated		regenerated for the branch's new test targets
+tools/ci/shards-macos.json	M	generated	generated		regenerated for the branch's new test targets
+tools/ci/shards-windows.json	M	generated	generated		regenerated for the branch's new test targets
+tools/ci/shards.json	M	generated	generated		regenerated for the branch's new test targets
+tools/ci/shards.py	M	2	p2-lanes		the `deephaven` lane kept whole: one job, the server fetched once a run
+tools/deephaven/BUILD.bazel	A	2	p2-lanes		
+tools/deephaven/deephaven.bzl	A	2	p2-lanes		
+tools/deephaven/extensions.bzl	A	2	p2-lanes		
+tools/deps/BUILD.bazel	M	4	p4-load		runfiles for the feed's main
+tools/deps/app-runs.test.ts	M	1	p1-live-tab	p1-market	
+tools/deps/core-layers.txt	M	2	p2-wire	p2-plan-node	the deephaven_wire layer, and the planner reaching it
+tools/deps/layer-alone.test.ts	M	3	p3-live		a COMPUTED_DOORS row for the JS library's run-time import
+tools/guards/BUILD.bazel	M	1	p1-ingest		-Xss16m for PlannedSqlTest: a guard's stack fix found at a merge, not a feature
+tools/guards/PlannedSqlTest.java	M	1	p1-ingest	p1-market,p1-live-tab,p1-depot,p2-driver,p3-lanes	census rows for every new sender and fetch
+tools/teavm/BUILD.bazel	M	2	p2-dialect	p1-ingest	the TeaVM compiler's heap, 2 GB to 3 GB: the planner with the branch's planning in it needs about 2 GB live (measured 2026-12-17)
+tools/teavm/defs.bzl	M	2	p2-dialect	p1-ingest	the same heap, as Bazel's scheduler counts it
+wasm/src/main/java/planner/Boundary.java	M	1	p1-ingest	p2-driver,p4-load,p1-deployment,p2-plan-node	ingestPlans, and deephaven(op): topics, plan, holds, validate
+wasm/src/main/java/planner/HostOperationsJson.java	M	1	p1-ingest		a comment
+wasm/src/main/java/planner/TabExports.java	M	1	p1-ingest	p2-driver	two exports: ingestPlansOrError and deephavenOrError
+core/src/main/java/com/legend/planner/BinaryRequests.java	A	2	p2-plan-node		the planner's attach of a statement's request and a target's session requests (2026-12-18)
+engine-client/src/plan-request.ts	A	2	p2-plan-node		the tab's record of a plan's request, as a plan carries it unread (2026-12-18)
+compatibility/test-runner/src/test/java/com/legend/EdgeOnlyDataTest.java	M	2	p2-plan-node		the request's 21 pieces listed as read by the tab's session alone, pending the user's word
+core/src/main/java/com/legend/executionplan/ExecutionPlan.java	M	2	p2-plan-node		Sql gains request, Target gains requests: the records Request and SessionRequests
+core/src/main/java/com/legend/executionplan/PlanJson.java	M	2	p2-plan-node		plan JSON version 63: a statement's request and its target's requests, written and read
+core/src/main/java/com/legend/plan/QueryPlan.java	M	2	p2-plan-node		a plan whose statement is sent as its request is not text alone
+core/src/main/java/com/legend/planner/LoadPlanner.java	M	2	p2-plan-node		a target given its loads keeps its session requests (Target.withLoads)
+core/src/main/java/com/legend/planner/Targets.java	M	2	p2-plan-node		a target of a database that writes table operations declares its session requests
+engine-client/src/relation-type.ts	M	2	p2-plan-node		Plan gains its optional request
+python/legend_lite/_plans.py	M	2	p2-plan-node		a statement with a request is refused by name, never sent as text
+python/legend_lite/_runs.py	M	2	p2-plan-node		PLAN_VERSION 63
+python/tests/test_planned.py	M	2	p2-plan-node		the refusal of a statement sent as its request
+query/src/backend/cube-planner.ts	M	2	p2-plan-node		carries a plan's request into its Plan
+test-runner/src/test/java/com/legend/executionplan/PlanJsonTest.java	M	2	p2-plan-node		version 63; a request and its target's requests round trip, and come together
+compatibility/test-runner/src/test/java/com/legend/HookRulingTest.java	M	2	p2-plan-node		says its target's session requests: none
+compatibility/test-runner/src/test/java/com/legend/compat/HostJudgeAloneTest.java	M	2	p2-plan-node		says its target's session requests: none
+compatibility/test-runner/src/test/java/com/legend/exec/ExecutionTraceTest.java	M	2	p2-plan-node		says its target's session requests: none
+compatibility/test-runner/src/test/java/com/legend/testplan/TestPlanJsonRoundTripTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/main/java/com/legend/planner/SystemCatalog.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/CatalogTurnFailureTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/DataLoadsTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/DatabaseSettingsH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/JdbcDecodeCases.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/KeyedExpansionConformanceTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/PlanRunnerDuckDbTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/PlanRunnerH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/PlanRunnerTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/ProgramRunnerTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/RaiseReadBackTest.java	M	2	p2-plan-node		the target's one constructor pinned with its session requests (2026-12-18)
+core/src/test/java/com/legend/exec/ReportedColumnsTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/RowLoadH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/SeamBenchmark.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/SessionStatementsOnceH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/SystemDatabaseTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/planner/PlanMakerTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/result/ArrowWriterDuckDbTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/server/PostgresArmTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/testbackend/Fixture.java	M	2	p2-plan-node		says its target's session requests: none
+test-runner/src/test/java/com/legend/exec/PlantedPlanText.java	M	2	p2-plan-node		says its target's session requests: none
+test-runner/src/test/java/com/legend/testexec/TestRunTest.java	M	2	p2-plan-node		says its target's session requests: none
+test-runner/src/test/java/com/legend/testplan/VerdictBatchSplitRungTest.java	M	2	p2-plan-node		says its target's session requests: none

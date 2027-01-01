@@ -37,6 +37,7 @@ import java.util.Set;
  *       an INT and a VARCHAR branch);</li>
  *   <li>a column the view declares PRIMARY KEY is [1] whatever its source.</li>
  * </ul>
+ * Beside it, what the store keeps in each column ({@link Signature#stored}).
  * The compiler checks the lifted body against this signature when it
  * compiles the function: a disagreement is a bug in one of the two, loud,
  * never a silent widening. Measured 2026-09-22 on 52 views / 153 columns.
@@ -46,35 +47,45 @@ public final class ViewSignatures {
     private ViewSignatures() {
     }
 
-    public static Type.RelationType of(StoreLookups store, String dbFqn,
+    /** {@code type}: the relation the view is. {@code stored}: for each of its columns, the store type of the table's
+     *  column it reads, through views of views, else the engine's inferred relational type of its expression; null
+     *  where the engine's rule has none. A reducer's Pure result says less: {@code max} of a DECIMAL is a Number. */
+    public record Signature(Type.RelationType type, List<@com.legend.base.Nullable RelationalDataType> stored) {
+    }
+
+    /** One column of the two. */
+    private record Column(Type.Column type, @com.legend.base.Nullable RelationalDataType stored) {
+    }
+
+    public static Signature of(StoreLookups store, String dbFqn,
             DatabaseDefinition.ViewDefinition view) {
         return of(store, dbFqn, view, Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
-    private static Type.RelationType of(StoreLookups store, String dbFqn,
+    private static Signature of(StoreLookups store, String dbFqn,
             DatabaseDefinition.ViewDefinition view,
             Set<DatabaseDefinition.ViewDefinition> expanding) {
         if (!expanding.add(view)) {
-            throw new com.legend.error.ModelException(
-                    com.legend.error.LegendCompileException.Phase.MODEL,
-                    "view '" + view.name() + "' of '" + dbFqn + "' reads its own columns"
-                    + " (cyclic view-on-view chain)");
+            throw ViewColumnPath.readsItself(view, dbFqn);
         }
         try {
             DatabaseDefinition db = store.findDatabase(dbFqn).orElse(null);
             List<Type.Column> columns = new ArrayList<>(view.columnMappings().size());
+            List<@com.legend.base.Nullable RelationalDataType> stored = new ArrayList<>(columns.size());
             for (DatabaseDefinition.ViewDefinition.ViewColumnMapping cm : view.columnMappings()) {
-                Type.Column c = column(store, dbFqn, db, cm, expanding);
+                Column column = column(store, dbFqn, db, cm, expanding);
+                Type.Column c = column.type();
                 columns.add(cm.primaryKey() && !c.multiplicity().equals(Multiplicity.Bounded.ONE)
                         ? new Type.Column(c.name(), c.type(), Multiplicity.Bounded.ONE) : c);
+                stored.add(column.stored());
             }
-            return new Type.RelationType(columns);
+            return new Signature(new Type.RelationType(columns), stored);
         } finally {
             expanding.remove(view);
         }
     }
 
-    private static Type.Column column(StoreLookups store, String dbFqn,
+    private static Column column(StoreLookups store, String dbFqn,
             @com.legend.base.Nullable DatabaseDefinition db,
             DatabaseDefinition.ViewDefinition.ViewColumnMapping cm,
             Set<DatabaseDefinition.ViewDefinition> expanding) {
@@ -85,55 +96,59 @@ public final class ViewSignatures {
             if (td.isPresent()) {
                 for (var col : td.get().columns()) {
                     if (col.name().equals(cr.column())) {
-                        return new Type.Column(cm.name(), pureType(col.dataType()),
+                        return new Column(new Type.Column(cm.name(), pureType(col.dataType()),
                                 col.notNull() || col.primaryKey()
-                                        ? Multiplicity.Bounded.ONE : Multiplicity.Bounded.ZERO_ONE);
+                                        ? Multiplicity.Bounded.ONE : Multiplicity.Bounded.ZERO_ONE), col.dataType());
                     }
                 }
             }
             var inner = store.findView(srcDb, cr.table());
             if (inner.isPresent()) {
-                for (Type.Column ic : of(store, srcDb, inner.get(), expanding).columns()) {
+                Signature of = of(store, srcDb, inner.get(), expanding);
+                for (int i = 0; i < of.stored().size(); i++) {
+                    Type.Column ic = of.type().columns().get(i);
                     if (ic.name().equals(cr.column())) {
-                        return new Type.Column(cm.name(), ic.type(), ic.multiplicity());
+                        return new Column(new Type.Column(cm.name(), ic.type(), ic.multiplicity()),
+                                of.stored().get(i));
                     }
                 }
             }
-            return any(cm.name());
+            return new Column(any(cm.name()), null);
         }
+        RelationalDataType stored = RelationalTypeInference.infer(expr, db, store);
         if (expr instanceof RelationalOperation.FunctionCall fc && fc.args().size() == 1) {
             String fn = fc.name().toLowerCase(Locale.ROOT);
             switch (fn) {
                 case "count" -> {
-                    return new Type.Column(cm.name(), Type.Primitive.INTEGER, Multiplicity.Bounded.ONE);
+                    return new Column(new Type.Column(cm.name(), Type.Primitive.INTEGER, Multiplicity.Bounded.ONE),
+                            stored);
                 }
                 case "average" -> {
-                    return new Type.Column(cm.name(), Type.Primitive.FLOAT, Multiplicity.Bounded.ONE);
+                    return new Column(new Type.Column(cm.name(), Type.Primitive.FLOAT, Multiplicity.Bounded.ONE),
+                            stored);
                 }
                 case "sum", "max", "min" -> {
                     // Pure's reducer overloads: Integer and Float keep their type;
                     // every other number (Decimal, Number) is Number; max / min
                     // over a date keep the date type, over anything else the
                     // generic collection reducer keeps the element type
-                    Type arg = inferred(fc.args().get(0), db, store);
+                    Type arg = inferred(RelationalTypeInference.infer(fc.args().get(0), db, store));
                     boolean numeric = arg instanceof Type.PrecisionDecimal
                             || arg instanceof Type.Primitive p && p.family() == Type.Primitive.Family.NUMERIC;
                     Type out = arg == Type.Primitive.INTEGER || arg == Type.Primitive.FLOAT || !numeric
                             ? arg : Type.Primitive.NUMBER;
-                    return new Type.Column(cm.name(), out, fn.equals("sum")
-                            ? Multiplicity.Bounded.ONE : Multiplicity.Bounded.ZERO_ONE);
+                    return new Column(new Type.Column(cm.name(), out, fn.equals("sum")
+                            ? Multiplicity.Bounded.ONE : Multiplicity.Bounded.ZERO_ONE), stored);
                 }
                 default -> { }
             }
         }
-        return new Type.Column(cm.name(), inferred(expr, db, store), Multiplicity.Bounded.ZERO_ONE);
+        return new Column(new Type.Column(cm.name(), inferred(stored), Multiplicity.Bounded.ZERO_ONE), stored);
     }
 
     /** The engine's inferred relational type as a Pure type; Any when the
      *  engine's rule has none or the kind has no scalar Pure type. */
-    private static Type inferred(RelationalOperation expr, @com.legend.base.Nullable DatabaseDefinition db,
-            StoreLookups store) {
-        RelationalDataType dt = RelationalTypeInference.infer(expr, db, store);
+    private static Type inferred(@com.legend.base.Nullable RelationalDataType dt) {
         return dt == null ? new Type.ClassType(PlatformTypes.ANY) : pureType(dt);
     }
 

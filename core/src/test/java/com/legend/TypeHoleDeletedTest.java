@@ -38,7 +38,7 @@ class TypeHoleDeletedTest {
         // every main tree a session's statements are written in: the drivers' own (DuckDB's bulk loader, Postgres's
         // copy) included (the re-audit's B-6, 2026-11-09)
         for (String tree : List.of("core/src/main/java", "core/src/main/mongodb", "core/src/main/duckdb",
-                "core/src/main/postgres", "wasm")) {
+                "core/src/main/postgres", "core/src/main/bigquery", "core/src/main/snowflake", "wasm")) {
             files.addAll(SourceFiles.underWithMoved(tree));
         }
         assertTrue(files.size() > 500, "too few sources read to prove anything: " + files.size());

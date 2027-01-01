@@ -1,0 +1,765 @@
+@@seed X
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|5
+S|0|v|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model X
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Class t::Own { i: Integer[1]; tag: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; opt: String[0..1]; o: t::O[0..1]; os: t::O[*]; own: t::Own[0..1]; owns: t::Own[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KY)
+  Filter BIG(S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM }
+  *t::Own: Pure { ~src t::O i: $src.id, tag: $src.nm + '!' }
+  *t::T[a]: Pure { ~src t::S n: $src.k, label: $src.name, made: $src.name + '?', opt: if($src.k > 1, |$src.name, |[]), o: $src.o, os: $src.os, own: $src.o, owns: $src.os }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@seed U
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|5
+S|0|v|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model U
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Class t::Own { i: Integer[1]; tag: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; opt: String[0..1]; o: t::O[0..1]; os: t::O[*]; own: t::Own[0..1]; owns: t::Own[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KY)
+  Filter BIG(S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM }
+  *t::Own: Pure { ~src t::O i: $src.id, tag: $src.nm + '!' }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 3 n: $src.k, label: $src.name, made: $src.name + '?', opt: if($src.k > 1, |$src.name, |[]), o: $src.o, os: $src.os, own: $src.o, owns: $src.os }
+  t::T[b]: Pure { ~src t::S ~filter $src.k >= 3 n: $src.k, label: $src.name, made: $src.name + '#', opt: $src.name, o: $src.o, os: $src.os, own: $src.o, owns: $src.os }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@seed V
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|5
+S|0|v|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model V
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Class t::Own { i: Integer[1]; tag: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; opt: String[0..1]; o: t::O[0..1]; os: t::O[*]; own: t::Own[0..1]; owns: t::Own[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KY)
+  Filter BIG(S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM }
+  *t::Own: Pure { ~src t::O i: $src.id, tag: $src.nm + '!' }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 4 n: $src.k, label: $src.name, made: $src.name + '?', opt: if($src.k > 1, |$src.name, |[]), o: $src.o, os: $src.os, own: $src.o, owns: $src.os }
+  t::T[b]: Pure { ~src t::S ~filter $src.k > 1 n: $src.k, label: $src.name, made: $src.name + '#', opt: $src.name, o: $src.o, os: $src.os, own: $src.o, owns: $src.os }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@seed W
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|5
+S|0|v|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model W
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Class t::Own { i: Integer[1]; tag: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; opt: String[0..1]; o: t::O[0..1]; os: t::O[*]; own: t::Own[0..1]; owns: t::Own[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KY)
+  Filter BIG(S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM }
+  *t::Own: Pure { ~src t::O i: $src.id, tag: $src.nm + '!' }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 3 n: $src.k, label: $src.name, made: $src.name + '?', opt: if($src.k > 1, |$src.name, |[]), o: $src.o, os: $src.os, own: $src.o, owns: $src.os }
+  t::T[b]: Relational { ~filter [t::DB]BIG ~mainTable [t::DB]S n: [t::DB]S.K, label: [t::DB]S.NAME, made: concat([t::DB]S.NAME, '#'), opt: [t::DB]S.NAME, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@seed M
+DOC|1
+DOC|2
+DOC|3
+BODY|1|1|R1
+BODY|2|2|R2
+LEG|1|1|h1
+LEG|2|1|h2
+STOP|1|1|a
+STOP|2|1|b
+STOP|3|2|c
+@@model M
+###Pure
+Class s::Doc { id: Integer[1]; body: s::Body[0..1]; }
+Class s::Body { ref: String[0..1]; legs: s::Leg[*]; }
+Class s::Leg { hop: String[1]; stops: s::Stop[*]; }
+Class s::Stop { at: String[1]; }
+Class t::D { id: Integer[1]; ref: String[0..1]; hops: t::H[*]; one: t::H[*]; }
+Class t::B { hops: t::H[*]; }
+Class t::H { hop: String[1]; ats: String[1]; has: Boolean[1]; n: Integer[1]; up: String[*]; ex: Boolean[1]; }
+Class t::H2 { hop: String[1]; }
+Class t::D2 { id: Integer[1]; hops: t::H2[*]; }
+Class t::D3 { id: Integer[1]; bodies: t::B2[*]; }
+Class t::B2 { ref: String[0..1]; joined: String[1]; }
+###Relational
+Database t::DB
+(
+  Table DOC (ID INTEGER PRIMARY KEY)
+  Table BODY (ID INTEGER PRIMARY KEY, DOCID INTEGER NOT NULL, REF VARCHAR(20))
+  Table LEG (ID INTEGER PRIMARY KEY, BODYID INTEGER NOT NULL, HOP VARCHAR(20) NOT NULL)
+  Table STOP (ID INTEGER PRIMARY KEY, LEGID INTEGER NOT NULL, AT VARCHAR(20) NOT NULL)
+  Join DB (DOC.ID = BODY.DOCID)
+  Join BL (BODY.ID = LEG.BODYID)
+  Join LS (LEG.ID = STOP.LEGID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Doc: Relational { ~mainTable [t::DB]DOC id: [t::DB]DOC.ID, body: [t::DB]@DB }
+  *s::Body: Relational { ~mainTable [t::DB]BODY ref: [t::DB]BODY.REF, legs: [t::DB]@BL }
+  *s::Leg: Relational { ~mainTable [t::DB]LEG hop: [t::DB]LEG.HOP, stops: [t::DB]@LS }
+  *s::Stop: Relational { ~mainTable [t::DB]STOP at: [t::DB]STOP.AT }
+  *t::D: Pure { ~src s::Doc id: $src.id, ref: $src.body.ref, hops: $src.body.legs }
+  *t::B: Pure { ~src s::Body hops: $src.legs }
+  *t::H: Pure { ~src s::Leg hop: $src.hop, ats: $src.stops.at->joinStrings('+'), has: $src.stops->isNotEmpty(), n: $src.stops->size(), up: $src.stops.at->map(a|$a + '!'), ex: $src.stops->exists(s|$s.at == 'a') }
+  *t::D2: Pure { ~src s::Doc id: $src.id, hops: $src.body.legs }
+  *t::H2: Pure { ~src s::Leg hop: $src.hop }
+  *t::D3: Pure { ~src s::Doc id: $src.id, bodies: $src.body }
+  *t::B2: Pure { ~src s::Body ref: $src.ref, joined: $src.legs.hop->joinStrings('+') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@seed R
+S|1|5
+S|2|null
+S|3|7
+O|1|p
+P|50|5|p2
+P|70|7|r2
+@@model R
+###Pure
+Class t::S { k: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { nm: String[1]; }
+Class t::Own { tag: String[1]; }
+Class t::T { n: Integer[1]; own: t::Own[0..1]; owns: t::Own[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, NM VARCHAR(20) NOT NULL)
+  Table P (OID INTEGER PRIMARY KEY, KY INTEGER, NM VARCHAR(20) NOT NULL)
+  Join SP(P.KY = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, o[o2]: [t::DB]@SP, os[o2]: [t::DB]@SP }
+  *t::O[o1]: Relational { ~mainTable [t::DB]O nm: [t::DB]O.NM }
+  t::O[o2]: Relational { ~mainTable [t::DB]P nm: [t::DB]P.NM }
+  *t::Own: Pure { ~src t::O tag: $src.nm + '!' }
+  *t::T[a]: Pure { ~src t::S n: $src.k, own: $src.o, owns: $src.os }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q X sorted_o t::RT
+t::T.all()->sortBy(t|$t.n).o.nm
+@@a
+[r]
+[r]
+[r]
+[r]
+@@q X sorted_own t::RT
+t::T.all()->sortBy(t|$t.n).own.tag
+@@a
+[r!]
+[r!]
+[r!]
+[r!]
+@@q X reversed_own t::RT
+t::T.all()->sortByReversed(t|$t.n).own.tag
+@@a
+[r!]
+[r!]
+[r!]
+[r!]
+@@q X cut_o t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).o.nm
+@@a
+[r]
+[r]
+@@q X cut_own t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).own.tag
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'own' leads to as its rows, which is not supported yet
+@@q X dropped_own t::RT
+t::T.all()->sortBy(t|$t.n)->drop(3).own.tag
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'own' leads to as its rows, which is not supported yet
+@@q X sliced_o t::RT
+t::T.all()->sortBy(t|$t.n)->slice(1, 4).o.nm
+@@a
+[r]
+[r]
+@@q X first_own t::RT
+t::T.all()->sortBy(t|$t.n)->first().own.tag
+@@a
+[r!]
+@@q X first_owns t::RT
+t::T.all()->sortBy(t|$t.n)->first().owns->sortBy(x|$x.tag).tag
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X cut_owns_sorted t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).owns->sortBy(x|$x.tag).tag
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X os_sorted_cut t::RT
+t::T.all().os->sortBy(x|$x.nm)->limit(3).nm
+@@a
+[p]
+[p]
+[p]
+@@q X os_kept_size t::RT
+t::T.all().os->filter(x|$x.nm == 'p')->size()
+@@a
+[4]
+@@q X owns_kept t::RT
+t::T.all().owns->filter(x|$x.tag == 'p!').tag
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X o_computed t::RT
+t::T.all().o->filter(x|$x.nm == 'r')->map(x|$x.nm + '~')
+@@a
+[r~]
+[r~]
+[r~]
+[r~]
+@@q X filtered_by_own t::RT
+t::T.all()->filter(t|$t.own.tag == 'r!').own.tag
+@@a
+[r!]
+[r!]
+[r!]
+[r!]
+@@q X filtered_by_os t::RT
+t::T.all()->filter(t|$t.os->exists(o|$o.nm == 'r')).owns.tag
+@@a
+[r!]
+@@q X rows_o t::RT
+t::T.all().o->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[5, r]
+[5, r]
+[5, r]
+[5, r]
+[null, null]
+[null, null]
+@@q X rows_os t::RT
+t::T.all().os->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p]
+[1, p]
+[1, p]
+[1, p]
+[5, r]
+[6, s]
+[6, s]
+[6, s]
+[6, s]
+[null, null]
+@@q X rows_own t::RT
+t::T.all().own->project(~[i: x|$x.i, v: x|$x.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'own' leads to as its rows, which is not supported yet
+@@q X rows_owns t::RT
+t::T.all().owns->project(~[i: x|$x.i, v: x|$x.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X cut_rows_os t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).os->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p]
+[1, p]
+[6, s]
+[6, s]
+[null, null]
+@@q X cut_rows_owns t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).owns->project(~[i: x|$x.i, v: x|$x.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X grouped_os t::RT
+t::T.all().os->groupBy([x|$x.nm], [agg(x|$x.id, y|$y->sum())], ['a','b'])->sort('a')
+@@a in order
+[p, 4]
+[r, 5]
+[s, 24]
+[null, null]
+@@q X grouped_owns t::RT
+t::T.all().owns->groupBy([x|$x.tag], [agg(x|$x.i, y|$y->sum())], ['a','b'])->sort('a')
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X cut_grouped_owns t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).owns->groupBy([x|$x.tag], [agg(x|$x.i, y|$y->sum())], ['a','b'])->sort('a')
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'owns' leads to as its rows, which is not supported yet
+@@q X distinct_made t::RT
+t::T.all()->distinct()->sortBy(t|$t.made).made
+@@a
+[v?]
+[w?]
+[x?]
+[x?]
+[y?]
+[z?]
+@@q X none_first t::RT
+t::T.all()->filter(t|$t.n > 90)->first().made
+@@a
+@@q X none_first_own t::RT
+t::T.all()->filter(t|$t.n > 90)->first().own.tag
+@@a
+@@q X one_made t::RT
+t::T.all()->filter(t|$t.n == 1)->toOne().made
+@@a
+[x?]
+@@q X cut_n t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3)->project(~[n: t|$t.n])
+@@a
+[0]
+[1]
+[2]
+@@q X cut_count t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->limit(3).os->size()
+@@a
+[6]
+@@q X first_count t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->first().os->count()
+@@a
+[2]
+@@q X cut_ones t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->limit(3).os->project(~[c: x|1])
+@@a
+[1]
+[1]
+[1]
+[1]
+[1]
+[1]
+@@q X sorted_ones t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n).os->project(~[c: x|'k'])
+@@a
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+@@q X column_own t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.own.tag])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[0, r!]
+[1, r!]
+[2, null]
+[3, r!]
+[4, null]
+[5, r!]
+@@q U sorted_o t::RT
+t::T.all()->sortBy(t|$t.n).o.nm
+@@a
+[r]
+[r]
+[r]
+[r]
+@@q U cut_o t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).o.nm
+@@a
+[r]
+[r]
+@@q U sliced_o t::RT
+t::T.all()->sortBy(t|$t.n)->slice(1, 4).o.nm
+@@a
+[r]
+[r]
+@@q U os_sorted_cut t::RT
+t::T.all().os->sortBy(x|$x.nm)->limit(3).nm
+@@a
+[p]
+[p]
+[p]
+@@q U os_kept_size t::RT
+t::T.all().os->filter(x|$x.nm == 'p')->size()
+@@a
+[4]
+@@q U o_computed t::RT
+t::T.all().o->filter(x|$x.nm == 'r')->map(x|$x.nm + '~')
+@@a
+[r~]
+[r~]
+[r~]
+[r~]
+@@q U rows_o t::RT
+t::T.all().o->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[5, r]
+[5, r]
+[5, r]
+[5, r]
+[null, null]
+[null, null]
+@@q U rows_os t::RT
+t::T.all().os->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p]
+[1, p]
+[1, p]
+[1, p]
+[5, r]
+[6, s]
+[6, s]
+[6, s]
+[6, s]
+[null, null]
+@@q U cut_rows_os t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).os->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p]
+[1, p]
+[6, s]
+[6, s]
+[null, null]
+@@q U grouped_os t::RT
+t::T.all().os->groupBy([x|$x.nm], [agg(x|$x.id, y|$y->sum())], ['a','b'])->sort('a')
+@@a in order
+[p, 4]
+[r, 5]
+[s, 24]
+[null, null]
+@@q U distinct_made t::RT
+t::T.all()->distinct()->sortBy(t|$t.made).made
+@@a
+[v?]
+[w#]
+[x#]
+[x?]
+[y?]
+[z#]
+@@q U none_first t::RT
+t::T.all()->filter(t|$t.n > 90)->first().made
+@@a
+@@q U one_made t::RT
+t::T.all()->filter(t|$t.n == 1)->toOne().made
+@@a
+[x?]
+@@q U cut_n t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3)->project(~[n: t|$t.n])
+@@a
+[0]
+[1]
+[2]
+@@q U cut_count t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->limit(3).os->size()
+@@a
+[6]
+@@q U first_count t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->first().os->count()
+@@a
+[2]
+@@q U cut_ones t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->limit(3).os->project(~[c: x|1])
+@@a
+[1]
+[1]
+[1]
+[1]
+[1]
+[1]
+@@q U sorted_ones t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n).os->project(~[c: x|'k'])
+@@a
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+@@q V sorted_o t::RT
+t::T.all()->sortBy(t|$t.n).o.nm
+@@a
+[r]
+[r]
+[r]
+[r]
+[r]
+@@q V cut_o t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).o.nm
+@@a
+[r]
+[r]
+@@q V sliced_o t::RT
+t::T.all()->sortBy(t|$t.n)->slice(1, 4).o.nm
+@@a
+[r]
+@@q V os_sorted_cut t::RT
+t::T.all().os->sortBy(x|$x.nm)->limit(3).nm
+@@a
+[p]
+[p]
+[p]
+@@q V os_kept_size t::RT
+t::T.all().os->filter(x|$x.nm == 'p')->size()
+@@a
+[5]
+@@q V o_computed t::RT
+t::T.all().o->filter(x|$x.nm == 'r')->map(x|$x.nm + '~')
+@@a
+[r~]
+[r~]
+[r~]
+[r~]
+[r~]
+@@q V rows_o t::RT
+t::T.all().o->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[5, r]
+[5, r]
+[5, r]
+[5, r]
+[5, r]
+[null, null]
+[null, null]
+[null, null]
+@@q V rows_os t::RT
+t::T.all().os->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p]
+[1, p]
+[1, p]
+[1, p]
+[1, p]
+[5, r]
+[6, s]
+[6, s]
+[6, s]
+[6, s]
+[6, s]
+[null, null]
+[null, null]
+@@q V cut_rows_os t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).os->project(~[i: x|$x.id, v: x|$x.nm])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p]
+[1, p]
+[6, s]
+[6, s]
+[null, null]
+@@q V grouped_os t::RT
+t::T.all().os->groupBy([x|$x.nm], [agg(x|$x.id, y|$y->sum())], ['a','b'])->sort('a')
+@@a in order
+[p, 5]
+[r, 5]
+[s, 30]
+[null, null]
+@@q V distinct_made t::RT
+t::T.all()->distinct()->sortBy(t|$t.made).made
+@@a
+[v?]
+[w#]
+[x#]
+[x?]
+[y#]
+[y?]
+[z#]
+[z?]
+@@q V none_first t::RT
+t::T.all()->filter(t|$t.n > 90)->first().made
+@@a
+@@q V one_made t::RT
+t::T.all()->filter(t|$t.n == 1)->toOne().made
+@@a
+[x?]
+@@q V cut_n t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3)->project(~[n: t|$t.n])
+@@a
+[0]
+[1]
+[2]
+@@q V cut_count t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->limit(3).os->size()
+@@a
+[6]
+@@q V first_count t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->first().os->count()
+@@a
+[2]
+@@q V cut_ones t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n)->limit(3).os->project(~[c: x|1])
+@@a
+[1]
+[1]
+[1]
+[1]
+[1]
+[1]
+@@q V sorted_ones t::RT
+t::T.all()->filter(t|$t.n != 2)->sortBy(t|$t.n).os->project(~[c: x|'k'])
+@@a
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+[k]
+@@q W os_sorted_cut t::RT
+t::T.all().os->sortBy(x|$x.nm)->limit(3).nm
+@@a
+[p]
+[p]
+[p]
+@@q W distinct_made t::RT
+t::T.all()->distinct()->sortBy(t|$t.made).made
+@@a
+[v?]
+[w#]
+[x#]
+[x?]
+[y?]
+[z#]
+@@q W none_first t::RT
+t::T.all()->filter(t|$t.n > 90)->first().made
+@@a
+@@q W one_made t::RT
+t::T.all()->filter(t|$t.n == 1)->toOne().made
+@@a
+[x?]
+@@q W cut_n t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3)->project(~[n: t|$t.n])
+@@a
+[0]
+[1]
+[2]
+@@q M each_one_step t::RT
+t::H.all()->project(~[i: x|$x.hop, v: x|$x.up])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[h1, a!]
+[h1, b!]
+[h2, c!]
+@@q M each_two_steps t::RT
+t::D.all()->project(~[i: x|$x.id, v: x|$x.hops.up])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, a!]
+[1, b!]
+[1, c!]
+[2, null]
+[3, null]
+@@q R other_key t::RT
+t::T.all()->sortBy(t|$t.n).own.tag
+@@a
+[p2!]
+[r2!]
+@@q R other_key_each t::RT
+t::T.all()->sortBy(t|$t.n).owns.tag
+@@a
+[p2!]
+[r2!]
+@@q R other_key_column t::RT
+t::T.all()->project(~[i: t|$t.n, v: t|$t.own.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p2!]
+[2, null]
+[3, r2!]
+@@q R other_key_map t::RT
+t::T.all()->sortBy(t|$t.n).own->map(o|$o.tag + '?')
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'own' leads to as its rows, which is not supported yet

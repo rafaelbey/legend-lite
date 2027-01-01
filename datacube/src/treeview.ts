@@ -28,7 +28,8 @@ import {
   type CubeSnapshot,
 } from './snapshot.ts';
 import { prettyJson } from './json-shape.ts';
-import { isVariant } from '../../engine-client/src/types.ts';
+import { familyOf } from '../../engine-client/src/types.ts';
+import { heldIn } from '../../engine-client/src/values.ts';
 import {
   DETAIL_ROW,
   type LevelRequest,
@@ -99,10 +100,11 @@ export interface TreeView {
  * null for the group whose key is null. Read back by the column's compiler type (query.ts), so
  * a key round-trips into the next level's filter exactly. (`String(date)` once sent the locale
  * form, "Fri Jan 01 2021 03:58:00 GMT-0500", and every temporal group failed.)
+ * In a column of any `type` it is the cell's JSON: the text `1` is another group than the number.
  */
-export function groupValue(v: Scalar): GroupKey {
+export function groupValue(v: Scalar, type: string | undefined): GroupKey {
   if (v === null) return null;
-  return String(v);
+  return typeof v === 'string' && familyOf(type) === 'any' ? JSON.stringify(v) : String(v);
 }
 
 /**
@@ -126,7 +128,7 @@ function pathsOf(
   }
   const col = table.columns[request.level - 1];
   if (!col) return [];
-  return col.values.map((v) => [...request.parent, groupValue(v)]);
+  return col.values.map((v) => [...request.parent, groupValue(v, col.type)]);
 }
 
 /**
@@ -156,8 +158,9 @@ export async function fetchTree(
     readonly pivot?: PivotFacts;
     /**
      * Abort for work a newer interaction replaced. Levels are fetched
-     * in SEQUENCE, so a burst that is already obsolete stops at the
-     * next level rather than grinding through the whole tree.
+     * a round at a time (a round's levels at once), so a burst that is
+     * already obsolete stops at the next round rather than grinding
+     * through the whole tree.
      */
     readonly signal?: AbortSignal;
   },
@@ -180,7 +183,12 @@ export async function fetchTree(
     );
     if (wanted.length === 0) break;
 
-    for (const request of wanted) {
+    // A round's levels are asked at ONCE -- the grand total and the
+    // root, or every open branch of one level -- each its own query, so
+    // over a network a round costs one round trip, not one a level
+    // (docs/DEEPHAVEN_PLAN_2026_10_22.md N1). They are kept in the
+    // order they were asked.
+    const fetched = await Promise.all(wanted.map(async (request): Promise<LevelData> => {
       // Ask for one more than the cap: if it comes back there is more
       // data, which is cheaper than a second counting query.
       // Below the deepest group: its detail rows, from their own query.
@@ -199,24 +207,25 @@ export async function fetchTree(
       const table = detail ? capped : await withChildAggregates(
         snapshot, request, capped, pathsOf(request, capped, depth), levelDeps,
       );
-      levels.set(requestKey(request), {
+      return {
         request,
         table,
         paths: pathsOf(request, table, depth),
         truncated,
         query,
         sql,
-      });
-      // A superseded interaction should stop fetching the rest of the
-      // tree rather than finish work nobody will look at.
-      if (!deps.guard.isCurrent(deps.epoch)) {
-        return {
-          rows: [],
-          table: emptyTable(deps.epoch),
-          levels,
-          truncated: [],
-        };
-      }
+      };
+    }));
+    for (const level of fetched) levels.set(requestKey(level.request), level);
+    // A superseded interaction should stop fetching the rest of the
+    // tree rather than finish work nobody will look at.
+    if (!deps.guard.isCurrent(deps.epoch)) {
+      return {
+        rows: [],
+        table: emptyTable(deps.epoch),
+        levels,
+        truncated: [],
+      };
     }
   }
 
@@ -259,7 +268,9 @@ export async function withChildAggregates(
     const keyColumn = found.columns[level - 1];
     const byKey = new Map<string, number>();
     keyColumn?.values.forEach((v, i) => {
-      byKey.set(pathKey([...request.parent, groupValue(v)]), i);
+      const key = pathKey([...request.parent, groupValue(v, keyColumn.type)]);
+      // two groups of one text cannot be told apart here: neither gets a figure, which may be the other's
+      byKey.set(key, byKey.has(key) ? -1 : i);
     });
     for (const p of paths) at.push(byKey.get(pathKey(p)) ?? -1);
   }
@@ -356,18 +367,13 @@ export function assemble(
     });
   }
 
-  // Where each display row's data lives.
-  const source = new Map<number, { data: LevelData; index: number }>();
-  rows.forEach((row, i) => {
-    const key = requestKey({
-      level: row.level,
-      parent: row.path.slice(0, -1),
-    });
-    const data = levels.get(key);
-    if (!data) return;
-    const index = data.paths.findIndex((p) => pathKey(p) === pathKey(row.path));
-    if (index >= 0) source.set(i, { data, index });
-  });
+  // Where each display row's data lives. A row's path is the very one that its level made (flattenTree), and it is found by
+  // that, never by its text: two groups may have one text, and each is its own row. No path is written out for it, which the
+  // trading desk's market map, 500 names under 11 sectors, spent more of each tick on than on anything else.
+  const places = new Map<RowPath, { data: LevelData; index: number }>();
+  for (const data of levels.values()) data.paths.forEach((path, index) => places.set(path, { data, index }));
+  const total = levels.get(requestKey({ level: 0, parent: [] }));
+  const source = rows.map((row) => (row.level > 0 ? places.get(row.path) : total && { data: total, index: 0 }));
 
   // "Show leaf count": the count each group query carried, read by
   // display row, and rendered after the label as upstream's group cell
@@ -381,7 +387,7 @@ export function assemble(
       if (!below) return null;
       return below.truncated ? `${below.paths.length}+` : below.paths.length;
     }
-    const hit = source.get(i);
+    const hit = source[i];
     const col = hit?.data.table.columns.find((c) => c.name === LEAF_COUNT_COLUMN);
     return hit && col ? (col.values[hit.index] ?? null) : null;
   };
@@ -392,11 +398,12 @@ export function assemble(
 
   /**
    * A group key as its label shows it: a JSON key (a Variant dimension's) for the eye, as a JSON
-   * cell is (`prettyJson`); any other key as it is. The key itself stays in the row's path.
+   * cell is (`prettyJson`); one of any type, what its JSON holds; any other key as it is. The key
+   * itself stays in the row's path.
    */
-  const jsonDims = new Set(dims.filter((d) => isVariant(columnType(snapshot, d))));
-  const shown = (d: number, key: Scalar): Scalar =>
-    key !== null && typeof key === 'string' && jsonDims.has(dims[d] ?? '') ? prettyJson(key) : key;
+  const families = dims.map((d) => familyOf(columnType(snapshot, d)));
+  const shown = (d: number, key: GroupKey): GroupKey =>
+    key === null ? key : families[d] === 'variant' ? prettyJson(key) : families[d] === 'any' ? String(heldIn(key)) : key;
 
   const labelOf = (row: TreeRow, i: number): Scalar => {
     if (row.level === 0) return totalsLabel;
@@ -483,7 +490,7 @@ export function assemble(
     name,
     type: typeOf(name),
     values: rows.map((_row, i) => {
-      const hit = source.get(i);
+      const hit = source[i];
       if (!hit) return null;
       const col = hit.data.table.columns.find((c) => c.name === name);
       return col ? (col.values[hit.index] ?? null) : null;

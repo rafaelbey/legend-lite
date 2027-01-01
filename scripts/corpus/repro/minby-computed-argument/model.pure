@@ -1,0 +1,179 @@
+// F95: `minBy` or `maxBy` over a `rowMapper` one of whose arguments is computed reaches the database with that argument
+// alone, and DuckDB refuses the statement.
+//
+//   bazel run //tools/engine-runner:testable -- scripts/corpus/repro/minby-computed-argument/model.pure \
+//       --testable=demo::MinByColumns --testable=demo::MinByEpoch --testable=demo::MaxByEpoch \
+//       --testable=demo::MinByDoubledValue
+//
+// legend-engine's Pure: `minBy` over `rowMapper($v, $k)` is `minBy($v, $k)`, the value `$v` of the row whose key `$k` is
+// least, and `maxBy` the one whose key is greatest. legend-engine 4.145.0 writes MIN_BY(v, k) when both are columns. When
+// one is computed (the key a `toEpochValue` of the time, or the value an arithmetic), the column is dropped and the
+// statement holds MIN_BY(<the computed one>) alone, which DuckDB refuses: "No function matches the given name and
+// argument types 'min_by(BIGINT)'". MinByColumns passes; MinByEpoch, MaxByEpoch and MinByDoubledValue error.
+###Pure
+Class demo::Print
+{
+  id: String[1];
+  sym: String[1];
+  px: Float[1];
+  ts: DateTime[1];
+  seq: Integer[1];
+}
+
+###Relational
+Database demo::DB
+(
+  Table T (ID VARCHAR(4) PRIMARY KEY, SYM VARCHAR(4), PX DOUBLE, TS TIMESTAMP, SEQ INTEGER)
+)
+
+###Mapping
+Mapping demo::M
+(
+  demo::Print: Relational
+  {
+    ~primaryKey ( [demo::DB]T.ID )
+    ~mainTable [demo::DB]T
+    id: [demo::DB]T.ID,
+    sym: [demo::DB]T.SYM,
+    px: [demo::DB]T.PX,
+    ts: [demo::DB]T.TS,
+    seq: [demo::DB]T.SEQ
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{ store: demo::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+
+###Runtime
+Runtime demo::RT { mappings: [ demo::M ]; connections: [ demo::DB: [ env: demo::Conn ] ]; }
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.T:
+      'ID,SYM,PX,TS,SEQ\n' +
+      'P1,a,103.0,2024-06-03 09:30:00,1\n' +
+      'P2,a,101.0,2024-06-03 09:31:00,2\n' +
+      'P3,a,102.0,2024-06-03 09:32:00,3\n' +
+      'P4,b,50.0,2024-06-03 09:30:30,4\n';
+  }#
+}
+
+###Service
+Service demo::MinByColumns
+{
+  pattern: '/demo/minbycolumns';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Print.all()->project(~[sym:x|$x.sym, px:x|$x.px, seq:x|$x.seq])->groupBy(~[sym], ~[first:x|meta::pure::functions::math::mathUtility::rowMapper($x.px, $x.seq):y|$y->minBy()])->sort([~sym->ascending()]);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    MinByColumns_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"sym":"a","first":103.0}, {"sym":"b","first":50.0} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::MinByEpoch
+{
+  pattern: '/demo/minbyepoch';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Print.all()->project(~[sym:x|$x.sym, px:x|$x.px, epoch:x|toEpochValue($x.ts)])->groupBy(~[sym], ~[first:x|meta::pure::functions::math::mathUtility::rowMapper($x.px, $x.epoch):y|$y->minBy()])->sort([~sym->ascending()]);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    MinByEpoch_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"sym":"a","first":103.0}, {"sym":"b","first":50.0} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::MaxByEpoch
+{
+  pattern: '/demo/maxbyepoch';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Print.all()->project(~[sym:x|$x.sym, px:x|$x.px, epoch:x|toEpochValue($x.ts)])->groupBy(~[sym], ~[last:x|meta::pure::functions::math::mathUtility::rowMapper($x.px, $x.epoch):y|$y->maxBy()])->sort([~sym->ascending()]);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    MaxByEpoch_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"sym":"a","last":102.0}, {"sym":"b","last":50.0} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::MinByDoubledValue
+{
+  pattern: '/demo/minbydoubledvalue';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Print.all()->project(~[sym:x|$x.sym, px2:x|$x.px * 2.0, seq:x|$x.seq])->groupBy(~[sym], ~[first:x|meta::pure::functions::math::mathUtility::rowMapper($x.px2, $x.seq):y|$y->minBy()])->sort([~sym->ascending()]);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    MinByDoubledValue_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"sym":"a","first":206.0}, {"sym":"b","first":100.0} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}

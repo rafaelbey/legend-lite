@@ -50,6 +50,30 @@ class CodeShapeGuardrailTest {
      * memo cache. Everything else must be final or become part of an
      * explicit frame object. */
     private static final Set<String> MUTABLE_FIELD_ALLOWLIST = Set.of(
+            // 2026-12-30 (the query plan's proof mark that planning time doubles when the query doubles,
+            // docs/designs/2026-12-30-a-query-is-a-plan-of-steps.md; joins in a row): LAZY, as DeclarationTable.whole
+            // below: a join's delivered columns (SqlSource.Join.Delivered), listed from its own two sides' columns
+            // the first time they are read and read back; one instance a join. Listed as each join was made, the
+            // columns of a row of n joins were copied n times over, a join for each join under it
+            "SqlSource.listed",
+            // 2026-12-24 (the Java class generator, PR #482): the indentation of the line being written, one Src a
+            // generated file, which nothing reads once the file's text is answered
+            "Src.depth",
+            // 2026-12-20 (the function tables answered when asked, docs/records/compiler-perf-2026-12-19): LAZY, as
+            // PureModelContext.declarations below: a model's table answered when asked (each table's Asked kind) builds
+            // its whole table from its own inputs the first time a whole view is asked of it (ids, size, duplicates;
+            // rows, dangling, conflicts, walled members) and reads it back; a table built whole holds no such field.
+            // And the model index's record of the functions it meets after a table first asks it for a moment, null
+            // until then (one instance a model): so a request whose tables nobody asks records nothing
+            "DeclarationTable.whole", "ImplementationTable.whole", "ModelBuilder.metLate",
+            // 2026-12-25 (the single walk of a relational set, PR #628): "MappingReferences.routedProps" is off this
+            // list. It was on it from 2026-12-16 (PR #323, the normalizer on demand: the mapping record's walk of one
+            // set kept the properties a routed join reaches, set once by its run()). The walk is SetWalk now, every
+            // field of it final: its routes are a value its run() makes and hands to its steps
+            // 2026-12-16 (PR #323, the normalizer on demand): E.6's name universe, built at the first synthesized body
+            // it resolves (a view's, or a mapping's when the mapping expands), so a route that resolves none -- a
+            // type route over a model with no view -- never builds it; one instance a normalization
+            "SynthesizedNames.universe",
             // 2026-11-25 (B3 step 5, the one equality), renamed 2026-11-26 with the edition program's step 2b (until
             // then the boolean Typer.marking): whose code the typer is typing, as the door's comparison setting reads
             // it -- the query a door receives (SpecCompiler.typeQueryBodyMarked), a body the query reaches, or code the
@@ -82,7 +106,7 @@ class CodeShapeGuardrailTest {
             "ElementParser.nonPureRanges", "StoreResolver.elementsRef", "AssociationJoins.navMaterializer",
             "AssociationJoins.unionHeads", "MappingClosures.mappings",
             "MappingClosures.sets", "MappingClosures.unions", "MappingClosures.inheritances", "MappingClosures.roots",
-            "MappingClosures.enums", "MappingClosures.relationalSets",
+            "MappingClosures.enums",
             // (same date) A SESSION'S facts, learned once from its database: the decoding its driver needs (known at
             // check), its server's version; the test runner's shared session and the package it holds. (The next
             // query's minted stamp, JdbcStatements.reserved and ExecutionTrace.reserved, went with C1, 2026-11-12: the
@@ -93,12 +117,9 @@ class CodeShapeGuardrailTest {
             // Wait's guard; one turn a kept session or the system catalog (Wait.Turn, reported by the nested class's
             // outer name)
             "Wait.holder", "Wait.holds",
-            // 2026-12-15, the serving path's phase 3 (the keeper on the one wait; first counted 2026-12-13, PR #276's
-            // step 6, D12 and D35): how many loans are out on a kept in-memory database and when the last came back,
-            // and how many places of a server database's pool are taken; each written and read only inside its Wait's
-            // guard (Wait.change, Wait.read, Wait.until's ready), as a turn's holder is; one Kept a kept database, one
-            // Pool a server database (reported by the nested classes' outer name)
-            "Keeper.loans", "Keeper.idleSince", "Keeper.open",
+            // (Keeper.loans, Keeper.idleSince and Keeper.open, the serving path's phase 3: left 2026-12-20 with the
+            // keeper, docs/designs/2026-12-20-commons-pool.md; what it counted under
+            // its Wait's guard, Commons Pool counts in its own)
             // 2026-11-12, C2 (D4): the error read-back the plan's target declared when it last checked the session, a
             // session's fact as its checked driver is -- what the seam sends after a statement, or a bracket's commit,
             // fails on it (the charter's A3(c))
@@ -106,10 +127,37 @@ class CodeShapeGuardrailTest {
             // 2026-11-10, the A checkpoint's tenets audit (2): the session's checked target's connector, learned at
             // check as the driver's decoding is, whose facts (a transaction taken, an error aborting it) a run acts on
             "JdbcStatements.declared",
+            // 2026-12-22, phase 6's step 2 (docs/designs/2026-12-22-lakehouse-end-to-end.md): a delivered file is read
+            // once and never held whole, so its reader keeps how many bytes have passed and whether their end was
+            // checked; one instance a file read, a stream's own position
+            "DataLoads.size", "DataLoads.ended",
+            // 2026-12-23 (the same page's "On Snowflake"): a large file is sent in parts by several threads, and the one that
+            // stops them all closes the parts, set once; one instance a file sent
+            "CsvParts.closed",
+            // 2026-12-24, the same page's step 2(f) (a file read as its ingest's format says): the check of a CSV file's
+            // bytes as they pass, until now a class nested in the Postgres driver's own (which this scan does not read),
+            // now core's, since a file with an escape character is checked for every database: where in a value and on
+            // which line the stream is, how much of a line that could end the file it has seen, how many of the lines
+            // left out at its top are still to come, whether the last byte of one was a carriage return, and how much
+            // of a byte-order mark the file's first bytes are (the pull request's review: such a line, and that mark,
+            // are checked by rules of their own); one instance a file read, a stream's own position
+            "CsvAsWritten.in", "CsvAsWritten.line", "CsvAsWritten.end", "CsvAsWritten.top", "CsvAsWritten.returned",
+            "CsvAsWritten.mark", "CsvAsWritten.marked",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4: a row of another width told by its line on
+            // Postgres too, whose own count is another where a value has a line's end): how many values the header has and
+            // this row has had, the line the row began on, and whether a carriage return has just ended it
+            "CsvAsWritten.width", "CsvAsWritten.values", "CsvAsWritten.began", "CsvAsWritten.ended",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4: half a Parquet file is called that): how many of
+            // the file's bytes have passed; one instance a file read, a stream's own position
+            "WholeParquet.size",
             // 2026-12-14, the serving path's step 8 (PR #276): the same two facts in JdbcStatements' twin over DuckDB's
             // C library, learned at check as they are there
             "DuckDbStatements.driver", "DuckDbStatements.declared",
             "Lowerer.dbTimeZone",
+            // 2026-12-22 (docs/designs/2026-12-21-erf.md): what the target's dialect says of its database (sql.TargetFacts),
+            // builder-style, set once by the planner's lowerer factories before lower(), as the time zone is; in the place
+            // of floatLiteralKind, the same for one of those facts alone, which this scan read past (its type wrapped a line)
+            "Lowerer.target",
             // 2026-11-08, the plan-as-data design's step 3 (docs/PLAN_AS_DATA_2026_11_07.md 2.8): the open program's end, set once when the program ends (its reads refused after it), and the
             // test run's handing of the program's reader to the judges, once at the first callback
             "ProgramRunner.closed",
@@ -164,6 +212,10 @@ class CodeShapeGuardrailTest {
             // carry a second render of its chain, computed on the first
             // read and kept — set once, never reassigned after
             "LazyRows.computed",
+            // 2026-12-25 (the mapping compile's step 2, PR #601): how many times an expansion wrote to its ledger,
+            // one ledger an expansion. Read before and after one set is expanded: a set whose expansion wrote
+            // nothing is kept for the sets that extend it, which are built from it and so write nothing either
+            "MappingLedger.written",
             // a session's write mark (2026-10-29, the result boundary program's track B, B1b): set when a writing
             // statement is about to run on the session, cleared when its seeds are re-established; the same
             // lifecycle as the session's connection (SessionState lives in a weak map keyed by it). The body
@@ -199,6 +251,14 @@ class CodeShapeGuardrailTest {
             // stream announced them, and the cursor of what it has written (the first row's comma, the row count, a
             // graph fetch's first object) -- scoped to one result's stream, as the batcher's
             "CsvWriter.columns", "JsonRowsWriter.columns", "JsonRowsWriter.first", "PureV1Writer.columns",
+            // + 2026-12-14 (the serving path's step 5, the owner's ruling of 2026-12-09 on #165, one streaming mode for
+            // every answer): lite's typed rows streamed, query/run's JSON answer -- its columns as the run announced
+            // them, scoped to one answer's stream as the other writers' columns are (PROPOSED, awaiting the owner's
+            // word)
+            "TypedRowsWriter.columns",
+            // + 2026-12-25 (the serving path's step 7, D15, its JSON half): whether the run has told the rows' end, so a
+            // run that fails closes them only where they are open -- scoped to one answer's stream, as its columns are
+            "TypedRowsWriter.ended",
             // the Arrow writer's encoders, one per column, made when the columns are announced and read per batch
             // (track A, 2026-10-29): the sink protocol's state, as the other writers' columns are
             "ArrowWriter.encoders",
@@ -310,6 +370,12 @@ class CodeShapeGuardrailTest {
             // the shared minimal JSON reader's walk position — a parser
             // cursor, same family as Lexer.pos
             "Json.i",
+            // 2026-12-16, the one-pass reader, amended (docs/designs/2026-12-16-pmcd-one-pass-reader.md; PR #322, the
+            // user's "build our expert one now"): a protocol object read front to back through the text's cursor --
+            // the field being read (its key), the object's _type once asked and whether it was, and a one value's
+            // _type (its multiplicity passed); one Fields per object read, never shared. Wire's four (the fields an
+            // object of the text's index had taken, and where its next lookup started) deleted with the index
+            "Fields.key", "Fields.type", "Fields.typed", "Fields.one",
             // (JsonSimpleGrammar.at, .kind, .value, json-simple 1.1.1's parser cursor, register S144: deleted with the
             // grammar 2026-11-24, B3 step 2 -- the judges read strict JSON on every route; a guard moving down)
             // ';'-ownership context for unbraced lambda code blocks: where the
@@ -378,10 +444,6 @@ class CodeShapeGuardrailTest {
             // (SharedRelations.Frame), set at lower(List)'s entry and cleared at its exit -- the same per-statement
             // lifecycle as aliasCounter
             "Lowerer.shareRelations", "Lowerer.sharing",
-            // JSON source frames (XStore §1): the execution context's
-            // JsonModelConnection map, set per from()-scope — same
-            // per-resolution frame lifecycle as `temporal`
-            "ClassSources.jsonSources",
             // serialize(..., config) type-key config: set at the serialize
             // arm, consumed at the envelope build — same per-resolution
             // frame lifecycle as `temporal`
@@ -399,6 +461,9 @@ class CodeShapeGuardrailTest {
             "StoreResolver.settled",
             "SyntheticHeads.count", "Lowerer.tdsCounter", "Lowerer.aliasCounter",
             "UserCallInliner.fresh", "Bindings.contravariantDepth",
+            // 2026-12-21 (wasm speed, PR #420): a unify's bindings, each map made when first written -- a unify that
+            // binds nothing made three; the same lifecycle as contravariantDepth, one unify's
+            "Bindings.rigid", "Bindings.types", "Bindings.mults",
             // walk-scoped mode flag: inside a postprocessor-CONFIG
             // property user calls stand for structural extraction —
             // same lifecycle as a parser cursor, scoped to one rewrite
@@ -436,6 +501,12 @@ class CodeShapeGuardrailTest {
             // 2026-11-16 (phase D's Phase 2, raises as SITES: the same field, now the statement's numbered raise
             // sites rather than its kinds; no new entry)
             "AnsiSqlRenderer.raiseSites",
+            // 2026-12-24 (docs/designs/2026-12-23-access-points-as-views.md): what a view's or a function's text is
+            // written with -- its arguments and its raises' words -- set by keptText and cleared when it returns,
+            // raiseSites' lifecycle: one render at a time per dialect; renamed 2026-12-26
+            // (docs/designs/2026-12-26-query-from-anywhere.md: the same field, now set too, and holding none of these,
+            // while a statement that goes to Snowflake alone is written, by renderAlone; no new entry)
+            "AnsiSqlRenderer.stranger",
             // 2026-11-16 (W8 of docs/records/d-plan-2026-11-16.md): the edge's engine receiver's writer, made when it is
             // told the answer before any column (ResultSink.answers) and read after; one answer each
             // (EngineAnswers.execution: gone 2026-12-03, census C35 -- the execution is the answer's, result.Answer)
@@ -453,18 +524,60 @@ class CodeShapeGuardrailTest {
             // 2026-12-13 (the serving path's step 7, D15): LiteV1Planning.writer became LiteV1Planning.opened, the
             // body and its writer together, which the answer's status is written onto after the stream
             "LiteV1Planning.opened", "LegendHttpServer.body", "LegendHttpServer.count", "LegendHttpServer.raw",
-            "LiteV1Api.contentType", "LiteV1Api.headers",
+            // 2026-12-14 (the serving path's step 5): a held whole answer's media type, headers and whether its body is
+            // text, once opened, one record (LiteV1Api.Buffered.Opened) -- "LiteV1Api.contentType" and
+            // "LiteV1Api.headers", P0's two entries for the same state, gone with it (two entries out, one in;
+            // PROPOSED, awaiting the owner's word)
+            "LiteV1Api.opened",
             // 2026-12-13 (the serving path's step 7, D15: every answer ends by saying whether it is whole): query/run's
             // Arrow receiver's rows written and how far its stream went, the status written after the stream from
             // them once the run ends or fails; one answer each, as the writer is
             "LiteV1Planning.rows", "LiteV1Planning.stage",
+            // + 2026-12-14 (the serving path's step 5, docs/designs/2026-12-11-serving-path.md, kept by the design of
+            // record since 2026-12-15, docs/designs/2026-12-14-serving-path-end-to-end.md; the owner's-eye review
+            // of #259, 2026-12-12): query/run's JSON receiver's writer, made when the run tells the answer and the
+            // response is opened (LiteV1Planning.TypedRows; until step 7 renamed P0's entry to LiteV1Planning.opened,
+            // 2026-12-13, it rode that entry, which keyed ShapedArrow's writer); its record that the run told its
+            // answer's end, so a run that returns without it is refused as the answer built whole refused it; the
+            // text writer the server's response handed out, flushed before the body ends (LegendHttpServer.Streamed).
+            // One answer each, as the entries above. PROPOSED, awaiting the owner's word
+            "LiteV1Planning.writer", "LiteV1Planning.ended", "LegendHttpServer.text",
+            // + 2026-12-25 (the serving path's step 7, D15, its JSON half): whether query/run's JSON receiver wrote the
+            // answer's last brace, after which a failure writes nothing; one answer each, as ShapedArrow's stage is
+            "LiteV1Planning.said",
             // 2026-10-17 (docs/MONGODB_PLAN_2026_10_16.md §5.1): the MongoDb pipeline writer's stage counter -- Stages
             // IS the frame object, one per pipeline level, scoped to one render() as the renderer's cursor is: it
             // puts the comma before every stage but the first
             "MongoDbPipeline.written",
+            // 2026-12-18 (the Deephaven landing's phase 2, its first unit,
+            // docs/designs/2026-12-18-deephaven-landing-phase-2.md; on claude/deephaven-3-browser since 2026-10-23,
+            // docs/DEEPHAVEN_PLAN_2026_10_22.md L2): the Deephaven batch writer's operation counter -- DeephavenBatch
+            // IS the frame object, one per batch, scoped to one render() as the renderer's cursor is: each operation's
+            // place in the batch, which the operations after it read it by
+            "DeephavenBatch.ops",
+            // 2026-12-18 (the same unit; on the branch since 2026-10-24, docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md
+            // K6): its window helper columns' counter -- the same frame, the same lifecycle: the helper columns a
+            // batch's windows read and make are numbered across the one batch, so no two share a name
+            "DeephavenBatch.windowColumns",
             // normalizer emission frame: Pipeline IS the frame object; expr
             // is the accumulating pipeline AST
             "Pipeline.expr",
+            // 2026-12-25, a mapping's names resolved once at load (docs/designs/
+            // 2026-12-25-a-mapping-is-resolved-once-at-load.md, item 1.12 of the mapping compile's plan): the routes
+            // of one relational set as its lines are resolved. ResolvedSet.Gathered IS the frame object, one for a
+            // set's resolution and gone when the set is resolved (the resolved set holds what was gathered, in
+            // final fields). gap and refusal: how the gathering ended, a property routed under two classes or a
+            // splice that returns to itself, after which nothing more is gathered; apart: the routes of the set as
+            // written, gathered apart from those of the lines it reads from the first line no query reads
+            "ResolvedSet.gap", "ResolvedSet.refusal", "ResolvedSet.apart",
+            // 2026-12-25, the same design, item 1.13 (the column check is part of the set's one resolving walk): the
+            // same frame object's fourth field, the first column a line of the set reads that its store lacks,
+            // after which no column is looked up; the resolved set holds it in a final field
+            "ResolvedSet.missing",
+            // 2026-12-26, the same plan, each pull request timed by itself: the order a model's elements are
+            // registered in, two arrays of ints in place of a linked set of boxed ids. ElementOrder is a growing
+            // list: its arrays are replaced as it grows, its size counts what they hold, and nothing else is in it
+            "ElementOrder.ids", "ElementOrder.places", "ElementOrder.size",
             // regex artifact, NOT mutable: implicitly public-static-final
             // interface constant (interfaces cannot spell 'final' on fields)
             "TokenStreamCursor.IDENTIFIER_TOKENS",

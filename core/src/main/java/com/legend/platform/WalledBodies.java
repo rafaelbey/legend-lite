@@ -106,6 +106,11 @@ public final class WalledBodies {
                 + " S463): a primitive has no identity -- == compares its value, eq its type and its value");
         REASONS.put("meta::pure::functions::boolean::tests::is::testIsPrimitive", isOfAPrimitive);
         REASONS.put("meta::pure::functions::boolean::tests::is::testIsEnum", isOfAPrimitive);
+        // an execution environment's runtime components (2026-12-24, #532): a runtime made of a model connection and
+        // another runtime when the query runs, by two functions lite does not have; from() refuses them by name
+        REASONS.put("meta::legend::service::metamodel::SingleExecutionParameters$prop$rebuildRuntime",
+                new Wall(Kind.CANNOT_IMPLEMENT, "an execution environment's runtimeComponents: a runtime merged while the"
+                        + " query runs (mergeRuntimes, getRuntimeWithModelQueryConnection) -- not modeled"));
         return java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(REASONS));   // immutable (ArchitectureTest invariant 3)
     }
 

@@ -64,20 +64,22 @@ class SourcelessPureMappingTest {
     }
 
     @Test
-    void theModelBuildRefusesItLoudlyNamingSrc() {
-        // the engine compiles such a mapping and fails at execution; lite refuses at model build with a NORMALIZE
-        // error that names ~src (register row S21, owner W4.1a). What this pins: no NullPointerException anywhere.
+    void theModelCompilesAndTheClassIsRefusedWhenUsedNamingSrc() {
+        // the engine compiles such a mapping and fails at execution. Lite compiles it too and refuses the class when a
+        // query needs it, naming ~src: a shape lite cannot run is a gap of lite's, not an error in the model (register
+        // row S21, ruled by the user's sign-off of docs/designs/2026-12-16-normalizer-on-demand.md; until then lite
+        // refused it at model build). What this pins: no NullPointerException anywhere.
         String model = "Class my::Person { name: String[1]; }\n"
                 + "###Mapping\n"
                 + "import my::*;\n"
                 + "Mapping my::M ( Person: Pure { name: 'x' } )\n";
+        com.legend.compiler.element.ModelContext ctx;
         try {
-            Compiler.compileModel(model);
-            throw new AssertionError("lite refuses a sourceless Pure mapping at model build today (S21)");
+            ctx = Compiler.compileModel(model);
         } catch (NullPointerException npe) {
             throw new AssertionError("the sourceless mapping must not NPE", npe);
-        } catch (com.legend.error.ModelException expected) {
-            assertTrue(String.valueOf(expected.getMessage()).contains("~src"), expected.getMessage());
         }
+        String reason = com.legend.testing.TypedCode.unwritten(ctx).get("my::M$class$my::Person");
+        assertTrue(reason != null && reason.contains("~src"), reason);
     }
 }

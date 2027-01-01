@@ -230,9 +230,12 @@ public final class TypedQuery {
                     + " query's execution plan " + (!plan.answers() ? "answers nothing"
                     : !plan.sendsTheAnswer() ? "answers a value the program wrote, sending no statement"
                     // (a reading plan is steps too where its statement's shared relations are made as tables first:
-                    // ClickHouse's, PR #81's staging -- main's #95 merged in, 2026-11-13)
-                    : "is a program of steps (a write, or a statement's shared relations made as tables ahead of"
-                    + " it)") + ": run the execution plan");
+                    // ClickHouse's, PR #81's staging -- main's #95 merged in, 2026-11-13; and where a relation let is
+                    // kept as a table of its own: Deephaven's, SqlDialect.keepsRelationLets, phase 5's first unit,
+                    // PR #377's audit, 2026-12-19)
+                    : "is a program of steps (a write, a statement's shared relations made as tables ahead of it,"
+                    + " or a relation let kept as a table of its own on a database whose made tables keep themselves"
+                    + " current)") + ": run the execution plan");
         }
         com.legend.compiler.element.type.ExprType root = resultType();
         com.legend.plan.ResultShape shape = switch (plan.answerShape()) {

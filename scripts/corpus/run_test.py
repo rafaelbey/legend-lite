@@ -87,6 +87,60 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(["runner", "--classpath_limit=0", "--jvm_flag=-Xmx6g"], jvm.commands[0][:-1])
 
 
+class FeedTest(unittest.TestCase):
+    """The engine's feed (run.engine_text, run.ingest_databases): what legend-engine cannot read, written as it reads it
+    or left out by name; the corpus's own files are never edited (PR #343's audit, must-fix 1)."""
+
+    TAPE = {"feeds::Tape": "Database feeds::Tape\n(\n    Table PRINT (PRINT_ID VARCHAR(200) PRIMARY KEY)\n)\n"}
+
+    def test_a_lakehouse_section_is_its_ingests_databases_and_a_store_includes_each(self):
+        text = ("###Relational\nDatabase store::DB\n(\n    include Ingest feeds::Tape\n    Table T (ID INTEGER)\n)\n\n"
+                "###Lakehouse\n// the tape\nIngest feeds::Tape Delta<JSON>\n[\n"
+                "  PRINT( |#>{src::Topics.PRINTS}# ) pk=[ PRINT_ID ];\n]\n"
+                "###Pure\nClass a::B {}\n")
+        got, gone = run.engine_text(text, self.TAPE, {})
+        self.assertEqual([], gone)
+        self.assertEqual("###Relational\nDatabase store::DB\n(\n    include feeds::Tape\n    Table T (ID INTEGER)\n)\n\n"
+                         f"###Relational\n{run._FEED_NOTE}\n" + self.TAPE["feeds::Tape"] + "###Pure\nClass a::B {}\n", got)
+        self.assertNotIn("Lakehouse", got)
+        self.assertNotIn("include Ingest", got)
+
+    def test_a_text_with_nothing_of_lites_own_is_given_as_it_is(self):
+        text = "###Relational\nDatabase store::DB\n(\n    include other::Store\n)\n"
+        self.assertEqual((text, []), run.engine_text(text, self.TAPE, {"stress::B": ("row", "why")}))
+
+    def test_an_ingest_the_corpus_reading_has_no_tables_for_is_refused(self):
+        with self.assertRaises(SystemExit):
+            run.engine_text("Database store::DB\n(\n    include Ingest feeds::Other\n)\n", self.TAPE, {})
+        with self.assertRaises(SystemExit):
+            run.engine_text("###Lakehouse\nIngest feeds::Other Delta<JSON>\n[\n]\n", self.TAPE, {})
+
+    def test_a_service_only_lite_runs_is_left_out_by_name(self):
+        text = ("###Service\nService stress::A\n{\n  pattern: '/a';\n}\nService stress::B\n{\n  pattern: '/b';\n}\n"
+                "Service stress::BC\n{\n}\n")
+        got, gone = run.engine_text(text, {}, {"stress::B": ("ema-moving-average", "why")})
+        self.assertEqual(["stress::B"], gone)
+        self.assertEqual("###Service\nService stress::A\n{\n  pattern: '/a';\n}\nService stress::BC\n{\n}\n", got)
+
+    def test_an_ingests_database_is_its_datasets_with_a_milestoned_ones_three_columns(self):
+        c = run.model.Corpus()
+        for name, milestoned in (("QUOTE", True), ("PRINT", False)):
+            t = run.model.Table(name, database="store::DB")
+            t.columns = {f"{name}_ID": run.model.Column(f"{name}_ID", "VARCHAR(200)", True),
+                         "BID": run.model.Column("BID", "DOUBLE"),
+                         "VENUE": run.model.Column("VENUE", "VARCHAR(200)", False, True)}
+            c.tables[name] = t
+            if milestoned:
+                c.milestoned.add(name)
+        c.ingests["feeds::Market"] = [("QUOTE", ("src::Topics", "quotes"), None, ["QUOTE_ID"], True),
+                                      ("PRINT", ("src::Topics", "prints"), None, ["PRINT_ID"], False)]
+        self.assertEqual({"feeds::Market": "Database feeds::Market\n(\n"
+                          "    Table QUOTE (QUOTE_ID VARCHAR(200) PRIMARY KEY, BID DOUBLE, VENUE VARCHAR(200) NOT NULL, "
+                          "LAKE_DIGEST VARCHAR(64) NOT NULL, LAKE_IN_ID BIGINT NOT NULL, LAKE_OUT_ID BIGINT NOT NULL)\n"
+                          "    Table PRINT (PRINT_ID VARCHAR(200) PRIMARY KEY, BID DOUBLE, VENUE VARCHAR(200) NOT NULL)\n"
+                          ")\n"}, run.ingest_databases(c))
+
+
 class ShardTest(unittest.TestCase):
     """A run split across machines (.github/workflows/engine-verdict.yml): each takes engine_stress's slice, and the
     merge is one verdict only when every shard came back."""
@@ -156,7 +210,7 @@ class ShardTest(unittest.TestCase):
         self.assertEqual("stress::A stress::B", verdicts._names(["stress::A", "stress::B"]))
 
     def test_the_summary_counts_as_run_does(self):
-        self.assertEqual("1 passed, 1 known-fail (quarantined), 1 not run (hangs), 2 unexpected, 5 total",
+        self.assertEqual("1 passed, 1 known-fail (quarantined), 1 not run (hangs, lite's own), 2 unexpected, 5 total",
                          verdicts.summary(["PASS", "KNOWN-FAIL F1", "NOT RUN F15", "FIXED F2 -- remove", "DIED"]))
 
 

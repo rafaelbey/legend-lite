@@ -31,6 +31,33 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/DoorInputsRegistryTest.java",
     # P3 (the one-edition program's proof, 2026-12-02): legend-pure's and legend-engine's editions as the edge's rows
     "src/test/java/com/legend/edge/EditionRowsTest.java",
+    # the compile check by edition (the normalizer on demand, amended 2026-12-18): a mapping checked as legend-pure's
+    # and legend-engine's compilers check it, in their editions, which the edge installs
+    "src/test/java/com/legend/normalizer/MappingCheckedByEditionTest.java",
+    # the rules of an array operation on each edition's compile check (2026-12-19)
+    "src/test/java/com/legend/normalizer/EngineArrayRulesByEditionTest.java",
+    # a legacy TDS by edition (2026-12-20): its string-named columns and concatenate on each edition's compile check
+    "src/test/java/com/legend/normalizer/LegacyTdsByEditionTest.java",
+    # a constraint's message by edition (2026-12-20): legend-pure's compile error alone
+    "src/test/java/com/legend/normalizer/ConstraintMessageByEditionTest.java",
+    # the compile check's one gate (2026-12-20, PR #407's first audit): every failure passes the edition's test
+    "src/test/java/com/legend/normalizer/CompileCheckGateByEditionTest.java",
+    # an M2M value by one rule on every edition (2026-12-21, docs/records/m2m-one-pass-2026-12-21.md)
+    "src/test/java/com/legend/normalizer/M2mValueRuleByEditionTest.java",
+    # views follow the edition (2026-12-20): a store view checked as each edition checks one
+    "src/test/java/com/legend/normalizer/ViewsByEditionTest.java",
+    # a relation function's line held to its property's multiplicity, on each edition's compile check
+    "src/test/java/com/legend/normalizer/RelationLinesByEditionTest.java",
+    # a data quality rule by edition (docs/designs/2026-12-24-data-quality-rules.md, 2026-12-26): legend-engine's own
+    # compiler tests in its edition, and what lite's edition says besides
+    "src/test/java/com/legend/compiler/spec/DataQualityRulesByEditionTest.java",
+    # 2026-12-26 (the same change, its review): the code a person writes in an element, a data quality rule's for one, held in
+    # each edition to all that a function's body is
+    "src/test/java/com/legend/compiler/spec/CodeInAnElementByEditionTest.java",
+    # 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 3): what no database can keep of a data product, an
+    # error at compile in lite's edition once a deployment deploys it, and its deploy's refusal in every other
+    "src/test/java/com/legend/compiler/spec/DeployedProductByEditionTest.java",
+    "src/test/java/com/legend/compiler/spec/DeployedViewByEditionTest.java",
     # L4 (2026-12-02, census C08): the texts only legend-pure writes, admitted by the code's edition
     "src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java",
     # build 3 of the one-edition program's commit Y (2026-12-04, RULED by the user 2026-12-04, "F fine" (piece 1's batch 1, A6: commit Y stays)): legend-engine's plan handle,
@@ -96,6 +123,8 @@ EDGE_TEST_SRCS = [
     # a String property read through a join from an INT column, planned in each edition at the edge's connection (the
     # honest-verdicts build's confirming audit, S4, 2026-12-05; RULINGS item 17)
     "src/test/java/com/legend/edge/DeclaredTextEditionsTest.java",
+    # a platform function called under a platform package that is not its own, by edition
+    "src/test/java/com/legend/edge/PlatformPathEditionTest.java",
     # a DateTime's text inside a store query at legend-engine's door, a literal's too (step 8, 2026-11-26)
     "src/test/java/com/legend/edge/EngineDateTimeTextRowTest.java",
     # a Float's text inside a store query at legend-engine's door, a row of its table (step 8, 2026-11-26)
@@ -104,6 +133,7 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/integration/PrintTailParityTest.java",
     # a DateTime's text inside a store query at legend-engine's door, run on every lane (step 8, 2026-11-26)
     "src/test/java/com/legend/integration/EngineDateTimeTextTest.java",
+    "src/test/java/com/legend/integration/EngineShiftTest.java",
     # the net under the harness's H2 sessions (the audit's J22, 2026-11-17)
     "src/test/java/com/legend/edge/EdgeH2SessionTest.java",
     # a value as written at legend-pure's door (piece 2A's audit, the orchestrator, 2026-12-06)
@@ -112,6 +142,7 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/edge/PlanEnvelopeOrderH2Test.java",
     # a dynamic pivot's text refused where the edge would compose it (J40, 2026-11-18)
     "src/test/java/com/legend/edge/DynamicPivotTextRefusalTest.java",
+    "src/test/java/com/legend/edge/ExecuteInputsTest.java",
     "src/test/java/com/legend/edge/PresenterTest.java",
     "src/test/java/com/legend/edge/PureComparisonsTest.java",
     "src/test/java/com/legend/edge/EngineTablePlacementTest.java",
@@ -197,6 +228,7 @@ EDGE_TEST_SRCS = [
     # legend-engine's door waits its turn for a kept database, never answered busy (the serving path's D13, the
     # user's ruling of 2026-12-15)
     "src/test/java/com/legend/server/EdgeBusyTest.java",
+    "src/test/java/com/legend/server/EdgeKerberosPostgresTest.java",
     "src/test/java/com/legend/server/ServerBootTest.java",
     "src/test/java/com/legend/server/EngineAnswerRefusedBeforeTheRunTest.java",
     "src/test/java/com/legend/server/LegendHttpServerIntegrationTest.java",
@@ -208,6 +240,11 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/server/PureV1SqlTextTest.java",
     "src/test/java/com/legend/server/PureV1HttpTest.java",
     "src/test/java/com/legend/server/SavedQueriesTest.java",
+    # both doors' JSON answers streamed over HTTP (the serving path's step 5): legend-engine's execute is the edge's
+    "src/test/java/com/legend/server/StreamedJsonTest.java",
+    # the serving path's step 5 (2026-12-14): legend-engine's JSON answer in the capped heap, the edge's module mounted;
+    # it runs in //core:arrow_scorecard_heap_test beside lite's (its JUnit tag is perf, so it is in no package's suite)
+    "src/test/java/com/legend/server/EngineJsonHeapTest.java",
     "src/test/java/com/legend/server/TestDataRoutesTest.java",
     "src/test/java/com/legend/sql/dialect/BinaryCollateTest.java",
     "src/test/java/com/legend/sql/dialect/BoundaryRequestFieldsFuzzTest.java",

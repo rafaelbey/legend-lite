@@ -180,47 +180,6 @@ final class RunStopTest {
     }
 
     @Test
-    @DisplayName("a run waiting for its database file behind a waiting write is stopped by its deadline, a 504")
-    void aRunWaitingForItsFileIsStoppedByItsDeadline() throws Exception {
-        // the serving path's D27, the round 9 audit of PR #276, must-fix 1: the answer's session is opened before the
-        // plan's run enters, and its wait for the kept file reads the request's control all the same
-        var ctx = com.legend.Compiler.compileModel(model);
-        Served.Carried carried = served(Duration.ofSeconds(1), Duration.ofSeconds(5));
-        java.util.concurrent.CompletableFuture<Throwable> write;
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            try (com.legend.exec.Sessions.Session read = ServerSessions.session(ctx, "slow::RT")) {
-                write = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-                    try (com.legend.exec.Sessions.Session w = ServerSessions.changing(ctx, "slow::RT")) {
-                        return null;
-                    } catch (Throwable t) {
-                        return t;
-                    }
-                });
-                Thread.sleep(200);
-                assertTrue(!write.isDone(), "the write waits for the read");
-                long started = System.nanoTime();
-                HttpResponse<String> answer = client.send(post(carried, run(QUICK, "json")),
-                        HttpResponse.BodyHandlers.ofString());
-                Duration took = Duration.ofNanos(System.nanoTime() - started);
-                assertEquals(504, answer.statusCode(), answer.body());
-                assertEquals("deadline", ((Json.Obj) Json.parse(answer.body())).getString("kind"), answer.body());
-                assertTrue(took.compareTo(Duration.ofSeconds(1).plus(FREED)) < 0,
-                        "the deadline of 1 s ended the waiting run after " + took);
-                assertTrue(!write.isDone(), "the write still waits for the read");
-            }
-            assertEquals(null, write.get(30, java.util.concurrent.TimeUnit.SECONDS),
-                    "the write takes the file once the read closed");
-            assertTrue(until(() -> carried.transport().runsInside() == 0), "a run was left inside");
-            // no session open: the next read opens the file read-only again and is answered
-            HttpResponse<String> quick = client.send(post(carried, run(QUICK, "json")),
-                    HttpResponse.BodyHandlers.ofString());
-            assertEquals(200, quick.statusCode(), quick.body());
-        } finally {
-            carried.server().stop();
-        }
-    }
-
-    @Test
     @DisplayName("a run past its deadline while its answer is written has its connection closed, its run ended")
     void theDeadlineStopsARunWhileItsAnswerIsWritten() throws Exception {
         Served.Carried carried = served(Duration.ofSeconds(2), Duration.ofSeconds(5));

@@ -47,10 +47,11 @@ class ShadowWalkerCensusTest {
             Map.entry("collectInheritanceMembers", 2),
             Map.entry("nearestMappedAncestor", 1),
             Map.entry("hasMappedSubclass", 1),
-            // KIND: the coercion seam still asks the declared platform kind and the
-            // physical kind of a column through these two walkers (audit 2026-09-15 P5-1)
-            Map.entry("pureKindOf", 1),
-            Map.entry("declaredPlatformKind", 3)));
+            // KIND: the coercion seam still asks the physical kind of a column through this
+            // walker (audit 2026-09-15 P5-1). declaredPlatformKind's row left on 2026-12-27
+            // (the mapping compile's item 1.17): what a property holds is found once, with
+            // its declared type (normalizer Held)
+            Map.entry("pureKindOf", 1)));
 
     @Test
     void shadowWalkerCallSitesArePinned() throws IOException {

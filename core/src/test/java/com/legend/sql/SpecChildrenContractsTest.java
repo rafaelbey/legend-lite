@@ -307,8 +307,7 @@ class SpecChildrenContractsTest {
 
     private static Object genericArg(java.lang.reflect.Type generic, int i)
             throws Exception {
-        Class<?> arg = (Class<?>)
-                ((ParameterizedType) generic).getActualTypeArguments()[i];
-        return dummy(arg, arg);
+        java.lang.reflect.Type arg = ((ParameterizedType) generic).getActualTypeArguments()[i];
+        return dummy((Class<?>) (arg instanceof ParameterizedType of ? of.getRawType() : arg), arg);
     }
 }

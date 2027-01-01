@@ -26,9 +26,11 @@ if (opts.model.length === 0) throw new Error('make.mjs: at least one --model');
 const root = process.env.JS_BINARY__EXECROOT ?? process.cwd();
 const at = (p) => resolve(root, p);
 
-// the server on a port the system picks; it says which
-const server = spawn(at(opts.java), ['-jar', at(opts.serverJar), '0', '--query-store', at(opts.store), '--engine', 'legend-engine'],
-  { stdio: ['ignore', 'pipe', 'inherit'] });
+// the server on a port the system picks; it says which. On Windows with the flags it starts only with there
+// (README.md, "Run the Server"; core's com.legend.server.jetty.WindowsStacks)
+const windowsStacks = process.platform === 'win32' ? ['-XX:+UnlockDiagnosticVMOptions', '-XX:+AlwaysPreTouchStacks'] : [];
+const server = spawn(at(opts.java), [...windowsStacks, '-jar', at(opts.serverJar), '0', '--query-store', at(opts.store),
+  '--engine', 'legend-engine'], { stdio: ['ignore', 'pipe', 'inherit'] });
 const port = await new Promise((done, fail) => {
   let seen = '';
   server.stdout.on('data', (chunk) => {

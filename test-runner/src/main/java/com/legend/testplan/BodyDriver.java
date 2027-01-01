@@ -782,10 +782,10 @@ public final class BodyDriver {
             case com.legend.planner.SidePlanner.Unplanned u -> new BarePlan(answer(u.prepared(), routed, rider,
                     identityLane), com.legend.sql.SqlSelect.starOf(new com.legend.sql.SqlSource.Dual()), value, null,
                     env, true);
-            // the canon's JSON key order where the rider asks (the product's staged plan, then the verdict's spelling:
+            // the canon's JSON order where the rider asks (the product's staged plan, then the verdict's spelling:
             // SidePlanner's until step 9's S10, 2026-11-30)
             case com.legend.planner.SidePlanner.Bare b -> new BarePlan(null,
-                    rider != null && rider.canonicalJsonKeys() ? JsonKeyOrder.sort(b.plan()) : b.plan(), b.root(),
+                    rider != null && rider.canonicalJsonKeys() ? JsonArrayOrder.canonical(b.plan(), b.root()) : b.plan(), b.root(),
                     b.declaredInfo(), routed.withPlan(b.env()), b.storeFree());
         };
     }

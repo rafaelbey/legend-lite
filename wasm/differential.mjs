@@ -24,12 +24,20 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const RUNTIME = 'trades::RT';
 
 const model = readFileSync(here('./corpus/model.pure'), 'utf8');
-const queries = new Map(
-  readFileSync(here('./corpus/queries.tsv'), 'utf8')
+const lines = (p) => new Map(
+  readFileSync(here(p), 'utf8')
     .split('\n')
     .filter((l) => l !== '')
     .map((l) => [l.slice(0, l.indexOf('\t')), l.slice(l.indexOf('\t') + 1)]),
 );
+const queries = lines('./corpus/queries.tsv');
+// the commands on a deployment, each a deployment/plan request but its model
+const deploymentModel = readFileSync(here('./corpus/commands.pure'), 'utf8');
+const commands = lines('./corpus/commands.tsv');
+// files whose lines a runner is about to send: each its name and format, and its text, as JSON
+const files = lines('./corpus/files.tsv');
+/** `bytes` as the module reads a file (planner.PageFile), in pieces small enough that a line is cut between two. */
+const pieces = (bytes, at = 0) => ({ next: () => (at >= bytes.length ? null : String.fromCharCode(...bytes.subarray(at, at += 7))) });
 
 function parseBlocks(text) {
   const map = new Map();
@@ -38,7 +46,9 @@ function parseBlocks(text) {
   while ((m = re.exec(text)) !== null) map.set(m[1], m[2]);
   return map;
 }
-const jvm = parseBlocks(readFileSync(here('./jvm_answers.txt'), 'utf8'));
+const jvm = new Map([...parseBlocks(readFileSync(here('./jvm_answers.txt'), 'utf8')),
+  ...parseBlocks(readFileSync(here('./jvm_command_answers.txt'), 'utf8')),
+  ...parseBlocks(readFileSync(here('./jvm_file_answers.txt'), 'utf8'))]);
 
 // ---- WASM side ------------------------------------------------------
 // TeaVM's loader wants a FILESYSTEM PATH under Node (a file: URL fails with an
@@ -65,10 +75,13 @@ function parsedThenPlanned(text) {
 }
 
 const wasm = new Map();
-for (const [n, q] of queries) {
+const asked = [...[...queries].map(([n, q]) => [n, () => parsedThenPlanned(q)]),
+  ...[...commands].map(([n, c]) => [n, () => teavm.exports.deploymentPlanOrError(`{"model":${JSON.stringify(deploymentModel)},${c.slice(1)}`)]),
+  ...[...files].map(([n, f]) => [n, () => teavm.exports.fileLinesOrError(f.slice(0, f.indexOf('\t')), pieces(new TextEncoder().encode(JSON.parse(f.slice(f.indexOf('\t') + 1)))))])];
+for (const [n, ask] of asked) {
   let v;
   try {
-    v = parsedThenPlanned(q);
+    v = ask();
   } catch (e) {
     // the exports fold Java failures into their return value, so reaching
     // here means the module itself broke — worth seeing, not swallowing.
@@ -81,7 +94,7 @@ for (const [n, q] of queries) {
 let planned = 0;
 let refused = 0;
 const diffs = [];
-for (const n of queries.keys()) {
+for (const [n] of asked) {
   const a = jvm.get(n);
   const b = wasm.get(n);
   if (a !== undefined && a === b) {
@@ -92,13 +105,13 @@ for (const n of queries.keys()) {
 }
 
 const bodies = new Set([...wasm.values()].filter((v) => v.startsWith('OK')));
-console.log(`matched ${planned + refused}/${queries.size}  `
+console.log(`matched ${planned + refused}/${asked.length}  `
   + `(${planned} planned, ${refused} refused identically)`);
 console.log(`distinct SQL bodies: ${bodies.size}`);
 // A corpus that plans nothing compares refusals only, and two builds that both
 // refuse everything would agree perfectly while the planner is broken.
-if (planned < queries.size / 2) {
-  console.log(`only ${planned} of ${queries.size} planned: the corpus no longer exercises the planner`);
+if (planned < asked.length / 2) {
+  console.log(`only ${planned} of ${asked.length} planned: the corpus no longer exercises the planner`);
   process.exitCode = 1;
 }
 if (diffs.length) {

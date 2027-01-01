@@ -100,6 +100,33 @@ class LiteV1PlanningTest {
     }
 
     @Test
+    @DisplayName("model/elements of some kinds: those elements as the whole list has them, in its order, and no other")
+    void modelElementsOfSomeKinds() {
+        String model = "Enum demo::Side { BUY, SELL }\nEnum demo::Venue { NYSE }\n" + MODEL;
+        List<Json.Node> all = Json.parseObject(call("model/elements", request("model", model)).json()).getArr("elements").items();
+        for (List<String> kinds : List.of(List.of("Enumeration"), List.of("class", "runtime"), List.of("dataSpace"), List.<String>of())) {
+            LiteV1Api.Answer a = call("model/elements", request("model", model, "kinds", kinds));
+            assertEquals(200, a.status(), a.json());
+            assertEquals(Json.toCompact(all.stream().filter(e -> kinds.contains(((Json.Obj) e).getString("_type"))).toList()),
+                    Json.toCompact(Json.parseObject(a.json()).get("elements")), kinds.toString());
+        }
+        refused(call("model/elements", request("model", model, "kinds", List.of("dataspace"))), "request", 400,
+                "a model has no elements of the kind 'dataspace'");
+        refused(call("model/elements", request("model", model, "kinds", "class")), "request", 400,
+                "the request's kinds is not a list of strings");
+    }
+
+    @Test
+    @DisplayName("model/elements: a function that nests deeper than a request's JSON may")
+    void modelElementsAsDeepAsAFunctionNests() {
+        String deep = "function demo::deep(x: Integer[1]): Integer[1]\n{\n  abs($x)\n}\n"
+                .replace("abs($x)", "abs(".repeat(100) + "$x" + ")".repeat(100));
+        LiteV1Api.Answer a = call("model/elements", request("model", deep));
+        assertEquals(200, a.status(), a.json());
+        assertEquals(100, a.json().split("\"function\":\"abs\"", -1).length - 1);
+    }
+
+    @Test
     @DisplayName("model/check: every error in lite's shape, none when it compiles")
     void modelCheck() {
         assertEquals("{\"errors\":[]}", call("model/check", request("model", MODEL)).json());
@@ -171,6 +198,10 @@ class LiteV1PlanningTest {
                 lambdaOf("|demo::Person.all()->project(~[x: p|$p.nope])"))), "compile", 400, "nope");
         refused(call("query/print", request("query", lambdaOf(QUERY), "style", "COMPACT")), "request", 400,
                 "a query prints in the style pretty or standard, not 'COMPACT'");
+        // a style refused before the query is read, as when the query was read from a tree (PR #324's audit, S1)
+        refused(call("query/print", request("query", request("_type", "lambda", "body", List.of(request("_type",
+                "nosuch"))), "style", "COMPACT")), "request", 400,
+                "a query prints in the style pretty or standard, not 'COMPACT'");
     }
 
     @Test
@@ -185,6 +216,26 @@ class LiteV1PlanningTest {
         refused(Held.route(LiteV1Planning.API + "query/parse", "[1]", (q, r, v, o) -> {
             throw new AssertionError();
         }, LiteV1Api.Models.COMPILED), "request", 400, "a query/parse request is not a JSON object");
+        // a number Json.parse refuses as it reads it is refused with the request, in its words, as when the body was
+        // read as a tree (PR #324's second audit, S1: the request's check passed it, and the query's reader refused it
+        // as a defect, a 500)
+        String body = Json.toCompact(request("model", MODEL, "query", request("_type", "lambda", "body",
+                List.of(request("_type", "float", "value", 0.125)), "parameters", List.of())))
+                .replace("0.125", "1e99999999999");
+        String why = assertThrows(IllegalArgumentException.class, () -> Json.parse(body)).getMessage();
+        refused(Held.route(LiteV1Planning.API + "query/type", body, (q, r, v, o) -> {
+            throw new AssertionError();
+        }, LiteV1Api.Models.COMPILED), "request", 400, "a query/type request is not a JSON object: " + why);
+        // a key written twice holds its last value: a string then no string is no string, a string then a string the
+        // second
+        refused(Held.route(LiteV1Planning.API + "query/parse", "{\"text\":\"|1\",\"text\":1}", (q, r, v, o) -> {
+            throw new AssertionError();
+        }, LiteV1Api.Models.COMPILED), "request", 400, "the request's text is not a string");
+        assertEquals(call("query/parse", request("text", "|2")).json(),
+                (Held.route(LiteV1Planning.API + "query/parse", "{\"text\":1,\"text\":\"|1\",\"text\":\"|2\"}",
+                        (q, r, v, o) -> {
+                            throw new AssertionError();
+                        }, LiteV1Api.Models.COMPILED)).json());
         // a model action's request lacking a key it needs (until 2026-11-17 the JSON reader's "Missing required field",
         // a defect's 500)
         refused(call("model/createClass", request()), "request", 400, "a createClass request names no project");
@@ -254,18 +305,22 @@ class LiteV1PlanningTest {
     }
 
     @Test
-    @DisplayName("query/plan: lite's plan, data, planned and not run -- the plan query/run runs; the runtime required")
+    @DisplayName("query/plan: lite's plan, data, planned and not run -- the plan query/run runs, as a host takes it; no runtime given, the query's own")
     void queryPlan() {
         LiteV1Api.Answer a = run("query/plan", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME));
         assertEquals(200, a.status(), a.json());
-        assertEquals(com.legend.executionplan.PlanJson.write(com.legend.Compiler.query(com.legend.Compiler.compileModel(
-                PARTY), com.legend.protocol.ProtocolReader.lambda(com.legend.door.Parse.lambdaJson(SINCE, false)))
-                .projectPlan(RUNTIME)), Json.toCompact(Json.parseObject(a.json()).get("plan")));
+        com.legend.TypedQuery typed = com.legend.Compiler.query(com.legend.Compiler.compileModel(PARTY),
+                com.legend.protocol.ProtocolReader.lambda(com.legend.door.Parse.lambdaJson(SINCE, false)));
+        assertEquals(com.legend.executionplan.PlanJson.write(com.legend.planner.HostPlans.of(typed.projectPlan(RUNTIME), typed, RUNTIME)),
+                Json.toCompact(Json.parseObject(a.json()).get("plan")));
         // the parameter is the plan's, bound when it runs: declared, never written into the statement
         assertTrue(a.json().contains("\"since\""), a.json());
         assertFalse(a.json().contains("2022-01-01"), a.json());
-        refused(run("query/plan", request("model", PARTY, "query", lambdaOf(SINCE))), "request", 400,
-                "a query/plan request names no runtime");
+        LiteV1Api.Answer itsOwn = run("query/plan", request("model", PARTY, "query", lambdaOf(SINCE)));
+        assertEquals(a.json(), itsOwn.json());
+        String placeless = SINCE.replace("->from(proj::PartyMapping, proj::RT)", "->withMapping(proj::PartyMapping)");
+        assertTrue(run("query/plan", request("model", PARTY, "query", lambdaOf(placeless))).json()
+                .contains(com.legend.Compiler.NO_RUNTIME));
     }
 
     @Test
@@ -425,6 +480,26 @@ class LiteV1PlanningTest {
     }
 
     @Test
+    @DisplayName("query/run in JSON that fails once its answer began ends with its status, failed, as its last field, and"
+            + " no last brace; one whose host still holds the body writes no ending into it")
+    void aJsonAnswerThatFailsEndsSayingSo() throws Exception {
+        String rows = run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
+                "params", request("since", "2020-01-01"), "format", "json")).json();
+        String soFar = rows.substring(0, rows.length() - "]}".length());
+        java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
+        LiteV1Api.Answer failed = LiteV1Api.route(LiteV1Planning.API + "query/run", since("json"), failsLate(),
+                LiteV1Api.Models.COMPILED, writingTo(sent, true));
+        assertEquals(422, failed.status(), failed.json());
+        assertEquals(soFar + "],\"status\":{\"end\":\"failed\",\"rows\":2,\"error\":" + failed.json() + "}",
+                sent.toString(StandardCharsets.UTF_8));
+        java.io.ByteArrayOutputStream held = new java.io.ByteArrayOutputStream();
+        LiteV1Api.Answer refused = LiteV1Api.route(LiteV1Planning.API + "query/run", since("json"), failsLate(),
+                LiteV1Api.Models.COMPILED, writingTo(held, false));
+        assertEquals(422, refused.status(), refused.json());
+        assertEquals(soFar, held.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
     @DisplayName("query/run in Arrow that fails while its host still holds the body writes no ending into it")
     void anArrowAnswerThatFailsWhileHeldWritesNoEnding() throws Exception {
         // the audit of PR #300, S1 (2026-12-15): the host answers the refusal whole while none of the body has gone,
@@ -461,8 +536,12 @@ class LiteV1PlanningTest {
     }
 
     private static String arrowSince() {
+        return since("arrow");
+    }
+
+    private static String since(String format) {
         return Json.toCompact(request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
-                "params", request("since", "2020-01-01"), "format", "arrow"));
+                "params", request("since", "2020-01-01"), "format", format));
     }
 
     /** The product's run, its answer failing after its first batch was written (as a database's error that arrives
@@ -511,7 +590,7 @@ class LiteV1PlanningTest {
                 "parameter 'since': given \"2022-13-01\", which is no StrictDate's text");
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "format", "json", "params", request(), "parameterValues", List.of())), "request", 400,
-                "a query/run request has no key parameterValues (it holds model, query, runtime, format; optional params)");
+                "a query/run request has no key parameterValues (it holds model, query, format; optional params, runtime)");
     }
 
     @Test
@@ -520,7 +599,7 @@ class LiteV1PlanningTest {
         // spec §4 (the orchestrator's ruling of 2026-11-17, G7): until then a missing format answered json
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "params", request("since", "2022-01-01"))), "request", 400,
-                "a query/run request names no format (it holds model, query, runtime, format; optional params)");
+                "a query/run request names no format (it holds model, query, format; optional params, runtime)");
     }
 
     @Test

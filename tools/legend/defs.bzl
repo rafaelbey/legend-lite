@@ -12,6 +12,14 @@ with that message, and turns red when it compiles, so the row comes out the day 
 
 load("//tools/junit:defs.bzl", "junit_test")
 
+def reads(deps, project):
+    """`project` and every project it refers to, by the graph `deps` (each project's own list): lower ones first."""
+    out = [project]
+    for _ in range(len(deps)):
+        for p in list(out):
+            out = [d for d in deps[p] if d not in out] + out
+    return out
+
 LegendLibraryInfo = provider(
     doc = "A Legend model project's sources.",
     fields = {"srcs": "depset of .pure files: the project's own and its dependencies', dependencies first"},

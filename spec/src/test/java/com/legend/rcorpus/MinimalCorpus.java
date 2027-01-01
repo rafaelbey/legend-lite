@@ -123,7 +123,7 @@ public final class MinimalCorpus {
             "meta::pure::functions::asserts::assertNotEmpty");
 
     static final String RUNTIME = "rcorpus::Rt";
-    private static final String CONNECTION = "rcorpus::Conn";
+    static final String CONNECTION = "rcorpus::Conn";
     /** Corpus files that are the ENGINE'S IMPLEMENTATION of a platform-owned
      * function family, not test input: loaded, they would redefine the
      * family as user Pure and every test would resolve to the engine's
@@ -197,6 +197,8 @@ public final class MinimalCorpus {
     private final List<String> libraryWalls = new ArrayList<>();
     /** Elements defined by library sources (model only, never tests). */
     private final Set<String> libraryElements = new LinkedHashSet<>();
+    /** Elements the constructor's families define: model and tests. */
+    private final Set<String> familyElements = new LinkedHashSet<>();
     /** The classes and enums admitted from {@link Corpus#SHAPE_FILES}. */
     private final Set<String> shapeElements = new LinkedHashSet<>();
 
@@ -215,6 +217,12 @@ public final class MinimalCorpus {
     // ---- FIND + ASSEMBLE --------------------------------------------------
 
     public MinimalCorpus() throws IOException {
+        this(List.of());
+    }
+
+    /** The corpus with the tests of {@code families} its tests instead of the relational tree's: each a folder of
+     *  legend-engine's sources, its files model and tests both, where the corpus takes them as a library or not at all. */
+    MinimalCorpus(List<Path> families) throws IOException {
         List<Compiler.ModelSource> shared = sharedSources();
         List<Compiler.ModelSource> all = new ArrayList<>(shared);
         Set<String> seen = new LinkedHashSet<>();
@@ -257,8 +265,9 @@ public final class MinimalCorpus {
         // LIBRARY sources are optional inputs (the platform's own M2M test
         // models, the graphFetch domain, two named engine files): one that
         // does not parse is skipped BY NAME — reported, never silent
-        for (Path f : libraryFiles()) {
-            String text = Files.readString(f);
+        for (Path f : libraryFiles(families)) {
+            String text = families.stream().anyMatch(f::startsWith)
+                    ? familyText(Files.readString(f)) : Files.readString(f);
             if (!seen.add(text)) {
                 continue;
             }
@@ -274,8 +283,9 @@ public final class MinimalCorpus {
                         (name, err) -> { }, com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
                 refusePlatformNamespace(one.model().elements());
                 all.add(src);
+                Set<String> into = families.stream().anyMatch(f::startsWith) ? familyElements : libraryElements;
                 for (PackageableElement el : one.model().elements()) {
-                    libraryElements.add(el.qualifiedName());
+                    into.add(el.qualifiedName());
                 }
             } else {
                 libraryWalls.add(f.getFileName() + " => " + walls.get(0));
@@ -310,14 +320,17 @@ public final class MinimalCorpus {
                 dbBindings.put(db.qualifiedName(), CONNECTION);
             }
         }
-        ctx = ((com.legend.compiler.element.PureModelContext) built.context())
-                .withExecutionOverlay(
-                        new com.legend.model.RuntimeDefinition(RUNTIME, List.of(),
-                                dbBindings, List.of()),
-                        new com.legend.model.ConnectionDefinition(CONNECTION, null, BACKEND.type(),
-                                new com.legend.model.ConnectionSpecification.InMemory(),
-                                new com.legend.model.AuthenticationSpec.NoAuth()));
-        discovery = PureTests.discover(parsed.model(), libraryElements);
+        ctx = withCorpusRuntime((com.legend.compiler.element.PureModelContext) built.context(), dbBindings);
+        Set<String> notTests = libraryElements;
+        if (!families.isEmpty()) {
+            notTests = new LinkedHashSet<>();
+            for (PackageableElement el : parsed.model().elements()) {
+                if (!familyElements.contains(el.qualifiedName())) {
+                    notTests.add(el.qualifiedName());
+                }
+            }
+        }
+        discovery = PureTests.discover(parsed.model(), notTests);
         elementSources = Map.copyOf(parsed.model().elementSources());
         sources = List.copyOf(all);
         // the shared fixture's own zero-arg functions (parsed apart so
@@ -365,8 +378,48 @@ public final class MinimalCorpus {
                 // (the judge: the host's, the corpus being a compatibility audience (rule 4 of the rules of record); the
                 // -Dlegend.judge.mode property that named it, whose one accepted value was host, deleted 2026-12-02, the
                 // one-edition program's L8, the census's H05)
-                com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(DOOR.judge(null)).withCatalogPreloaded());
+                com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(DOOR.judge(null)).withCatalogPreloaded(),
+                built.walls());
         sharedSetupPrograms.forEach(runner::registerSetup);
+    }
+
+    /** An assert that two texts are the same JSON, as the model-to-model tests write it. */
+    private static final java.util.regex.Pattern JSON_ASSERT = java.util.regex.Pattern.compile(
+            "\\bassert\\(\\s*(?:meta::json::)?jsonEquivalent\\((.*?)->\\s*(?:meta::json::)?parseJSON\\(\\)\\s*,"
+                    + "(.*?)->\\s*(?:meta::json::)?parseJSON\\(\\)\\s*\\)\\s*\\)",
+            java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern CORE_EXTENSIONS = java.util.regex.Pattern.compile(
+            "(?:meta::pure::extension::configuration::coreExtensions"
+                    + "|(?:meta::pure::extension::)?\\bdefaultExtensions)\\(\\)");
+
+    /** A family's file with two of its tests' words written as the relational tests write them, neither changing what a
+     *  test asks: the list of legend-engine's own extensions, which lite reads nowhere, and an assert that two texts are
+     *  the same JSON. */
+    private static String familyText(String text) {
+        return CORE_EXTENSIONS.matcher(JSON_ASSERT.matcher(text).replaceAll("assertJsonStringsEqual($1,$2)"))
+                .replaceAll("meta::relational::extension::relationalExtensions()");
+    }
+
+    /** {@code model} with the corpus's runtime, each of {@code databases} bound to its one in-memory connection. */
+    static com.legend.compiler.element.PureModelContext withCorpusRuntime(
+            com.legend.compiler.element.PureModelContext model, Map<String, String> databases) {
+        return model.withExecutionOverlay(
+                new com.legend.model.RuntimeDefinition(RUNTIME, List.of(), databases, List.of()),
+                new com.legend.model.ConnectionDefinition(CONNECTION, null, BACKEND.type(),
+                        new com.legend.model.ConnectionSpecification.InMemory(),
+                        new com.legend.model.AuthenticationSpec.NoAuth()));
+    }
+
+    /** A runner of tests in a model of their own, at the corpus's door and on its database, with none of its setups. */
+    static PureTestRunner familyRunner(ModelContext model) {
+        return new PureTestRunner(model, RUNTIME, MinimalCorpus::openWorkspace, List.of(), Map.of(),
+                t -> {
+                    com.legend.compat.RawLedger.Recorder raw = new com.legend.compat.RawLedger.Recorder();
+                    return DOOR.audience(com.legend.compat.Harness.CORPUS, shared -> raw,
+                            () -> new com.legend.harness.ReplayReferee(raw),
+                            com.legend.executionplan.DataStores.resources(Corpus.RELATIONAL.getParent().getParent()));
+                },
+                com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(DOOR.judge(null)));
     }
 
     /** {@code parsed} plus the classes and enums of every SHAPE file. */
@@ -438,7 +491,12 @@ public final class MinimalCorpus {
     }
 
     private static List<Path> corpusFiles() throws IOException {
-        try (Stream<Path> walk = Files.walk(Corpus.RELATIONAL)) {
+        return pureFiles(Corpus.RELATIONAL);
+    }
+
+    /** Every {@code .pure} file under {@code folder}, in one order on every platform. */
+    static List<Path> pureFiles(Path folder) throws IOException {
+        try (Stream<Path> walk = Files.walk(folder)) {
             return walk.filter(f -> f.toString().endsWith(".pure") && Files.isRegularFile(f))
                     // ORDER BY THE ID, not the Path: Windows's Path.compareTo
                     // is CASE-INSENSITIVE, so a Path sort gives a DIFFERENT
@@ -449,10 +507,12 @@ public final class MinimalCorpus {
         }
     }
 
-    private List<Path> libraryFiles() throws IOException {
+    private List<Path> libraryFiles(List<Path> families) throws IOException {
         List<Path> out = new ArrayList<>();
         Path gfDomain = Corpus.ENGINE_ROOT.resolve(GRAPH_FETCH_DOMAIN);
-        for (Path dir : List.of(Corpus.M2M_TESTS, gfDomain)) {
+        Set<Path> dirs = new LinkedHashSet<>(List.of(Corpus.M2M_TESTS, gfDomain));
+        dirs.addAll(families);
+        for (Path dir : dirs) {
             if (Files.isDirectory(dir)) {
                 try (Stream<Path> s = Files.walk(dir)) {
                     out.addAll(s.filter(f -> f.toString().endsWith(".pure"))

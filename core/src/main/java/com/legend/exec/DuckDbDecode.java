@@ -861,8 +861,8 @@ final class DuckDbDecode {
         return new BigInteger(negative ? -1 : 1, magnitude);
     }
 
-    /** The JDBC type a column of DuckDB's {@code type} reports as (DuckDB's JDBC driver's, 1.5): what the wire table
-     *  reads ({@link WireTypes#sqlTypeOf}). */
+    /** The JDBC type a column of DuckDB's {@code type} reports as (DuckDB's JDBC driver's, 2.0.1): what the wire
+     *  table reads ({@link WireTypes#sqlTypeOf}). */
     static int jdbcType(DuckType type) {
         return switch (type.id()) {
             case Duck.BOOLEAN -> java.sql.Types.BOOLEAN;
@@ -886,7 +886,12 @@ final class DuckDbDecode {
             // the kinds that driver reported as OTHER, each by name: a kind this read does not know is refused, never
             // called OTHER (the audit of PR #316, 2026-12-15)
             case Duck.UBIGINT, Duck.HUGEINT_T, Duck.UHUGEINT, Duck.INTERVAL_T, Duck.ENUM, Duck.MAP, Duck.UUID,
-                    Duck.UNION, Duck.BIGNUM, Duck.TIME_NS, Duck.GEOMETRY, Duck.VARIANT -> java.sql.Types.OTHER;
+                    Duck.UNION, Duck.BIGNUM, Duck.TIME_NS, Duck.GEOMETRY, Duck.VARIANT, Duck.TIMESTAMP_TZ_NS ->
+                    java.sql.Types.OTHER;
+            // DuckDB 2's all-NULL column, as its 2.0.1 driver reports it: a type no Pure type is named for, so a raw
+            // grid's column of it is refused by name, as H2's NULL is (WireTypes.column); a plan's column of it is
+            // read as the plan declares it, every cell null
+            case Duck.SQLNULL -> java.sql.Types.OTHER;
             default -> throw new IllegalStateException("DuckDB's " + type.sqlName() + " (type id " + type.id()
                     + ") has no JDBC type named here: name it in DuckDbDecode.jdbcType");
         };

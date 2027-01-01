@@ -99,6 +99,8 @@ class HostOperationsTest {
                     }
                     case com.legend.executionplan.ExecutionPlan.LoadStep.File file ->
                             throw new AssertionError("a project's Data is statements: " + file);
+                    case com.legend.executionplan.ExecutionPlan.LoadStep.Located located ->
+                            throw new AssertionError("a project's Data is statements: " + located);
                     case com.legend.executionplan.ExecutionPlan.LoadStep.Bound bound ->
                             throw new AssertionError("a project's Data binds nothing from a host: " + bound);
                     case com.legend.executionplan.ExecutionPlan.LoadStep.Stream stream ->
@@ -228,6 +230,18 @@ class HostOperationsTest {
         assertEquals(List.of("SET custom_extension_repository = 'https://site/vendor/duckdb-extensions'",
                 "SET autoinstall_extension_repository = 'https://site/vendor/duckdb-extensions'"),
                 DUCK.statements(new HostOperation.ExtensionRepository("https://site/vendor/duckdb-extensions")));
+        assertEquals(List.of("ATTACH ':memory:' AS \"h\"", "USE \"h\"", "DETACH DATABASE IF EXISTS \"h\""),
+                java.util.Arrays.stream(HostOperation.OwnDatabase.Step.values())
+                        .map(step -> one(new HostOperation.OwnDatabase(step, "h"))).toList());
+        // the database's own settings, run once as a host makes it (the tab's): DuckDB 2.0.1's projection_pullup off
+        assertEquals(List.of("SET disabled_optimizers = 'projection_pullup'"),
+                DUCK.statements(new HostOperation.DatabaseSetup()));
+        // and read back, on a database a person hands a host (Python's Frames refuses one where it does not hold)
+        assertEquals(List.of("SELECT count(*) AS n FROM duckdb_settings() WHERE name = 'disabled_optimizers'"
+                        + " AND list_contains(string_split(value, ','), 'projection_pullup')"),
+                DUCK.statements(new HostOperation.DatabaseSetupHeld()));
+        assertEquals(List.of("SELECT database_name AS name, type, path, options['endpoint'] AS endpoint FROM duckdb_databases()"),
+                DUCK.statements(new HostOperation.AttachedDatabases()));
         // credentials by name (B3, 2026-11-11): every value bound, the statement holding none
         assertEquals("CREATE OR REPLACE TEMPORARY SECRET \"datacube_s3_t\" (TYPE S3, KEY_ID ?, USE_SSL ?, SCOPE ?)",
                 one(new HostOperation.Secret("datacube_s3_t", "s3://b/", List.of("KEY_ID", "USE_SSL"))));
@@ -269,6 +283,18 @@ class HostOperationsTest {
             assertEquals(List.of("1"), rows(st, one(new HostOperation.SchemaExists(null, "Firm"))));
             assertEquals(List.of("0"), rows(st, one(new HostOperation.TablesIn(null, "firm"))));
             assertEquals(List.of("memory"), rows(st, one(new HostOperation.CurrentDatabase())));
+            assertTrue(rows(st, one(new HostOperation.AttachedDatabases())).contains("memory"));
+            // a database's setup read back: held where the Java binding opened it (DuckDatabase.FIXED_SETTINGS), not
+            // once DuckDB's default is back, held again once DatabaseSetup's statement ran
+            assertEquals(List.of("1"), rows(st, one(new HostOperation.DatabaseSetupHeld())));
+            st.execute("RESET disabled_optimizers");
+            assertEquals(List.of("0"), rows(st, one(new HostOperation.DatabaseSetupHeld())));
+            st.execute("SET disabled_optimizers = 'filter_pushdown'");
+            assertEquals(List.of("0"), rows(st, one(new HostOperation.DatabaseSetupHeld())));
+            st.execute(one(new HostOperation.DatabaseSetup()));
+            assertEquals(List.of("1"), rows(st, one(new HostOperation.DatabaseSetupHeld())));
+            st.execute("SET disabled_optimizers = 'Projection_Pullup , filter_pushdown'");
+            assertEquals(List.of("1"), rows(st, one(new HostOperation.DatabaseSetupHeld())));
             for (String sql : DUCK.statements(new HostOperation.Drop(HostOperation.Kind.VIEW, new HostOperation.Name(null, "firm", "v", false)))) {
                 st.execute(sql);
             }
@@ -277,6 +303,66 @@ class HostOperationsTest {
             }
             assertEquals(List.of("0"), rows(st, one(new HostOperation.SchemaExists(null, "firm"))));
         }
+    }
+
+    /** An ingest's landing on DuckDB (docs/DESK_DATA_ROADMAP_2026_10_29.md C0; docs/DEPLOYMENT_DESIGN_2026_11_14.md
+     *  §5), as spelled: an upsert keeps a batch milestoned table's current version a key -- a batch's last of a key --
+     *  its milestoning columns computed by DuckDB, a marked last row removing its key; a snapshot's removes every key
+     *  it does not hold, and empties an appended table first, each within the partitions it has rows in; a retention
+     *  keeps a table's latest rows by arrival, its row order. */
+    @Test
+    void anIngestsUpsertAndRetention() throws Exception {
+        var quote = HostOperation.Name.declared(null, "QUOTE");
+        var staged = new HostOperation.Source.Relation(HostOperation.Name.of("__staged"));
+        var lake = new HostOperation.Milestones("LAKE_DIGEST", "LAKE_IN_ID", "LAKE_OUT_ID", 999_999_999L);
+        var upsert = new HostOperation.Upsert(quote, List.of(new HostOperation.Column("SYMBOL", "SYMBOL"),
+                new HostOperation.Column("BID", "bid")), List.of("SYMBOL"), staged, lake, null, null);
+        String latest = "(SELECT *, row_number() OVER (PARTITION BY \"SYMBOL\" ORDER BY rowid DESC) AS \"__latest\""
+                + " FROM \"__staged\")";
+        assertEquals("INSERT OR REPLACE INTO QUOTE (SYMBOL, BID, LAKE_DIGEST, LAKE_IN_ID, LAKE_OUT_ID) SELECT \"SYMBOL\","
+                + " \"bid\", sha256(CAST(ROW(\"SYMBOL\", \"bid\") AS VARCHAR)), (SELECT coalesce(max(LAKE_IN_ID), 0) + 1"
+                + " FROM QUOTE), 999999999 FROM " + latest + " WHERE \"__latest\" = 1", one(upsert));
+        var deleting = new HostOperation.Upsert(quote, List.of(new HostOperation.Column("SYMBOL", "SYMBOL"),
+                new HostOperation.Column("BID", "bid")), List.of("SYMBOL"), staged, lake,
+                new HostOperation.DeleteWhen("gone", List.of("true", "Y")), null);
+        assertEquals(List.of("INSERT OR REPLACE INTO QUOTE (SYMBOL, BID, LAKE_DIGEST, LAKE_IN_ID, LAKE_OUT_ID) SELECT"
+                        + " \"SYMBOL\", \"bid\", sha256(CAST(ROW(\"SYMBOL\", \"bid\") AS VARCHAR)), (SELECT"
+                        + " coalesce(max(LAKE_IN_ID), 0) + 1 FROM QUOTE), 999999999 FROM " + latest + " WHERE \"__latest\""
+                        + " = 1 AND NOT coalesce(CAST(\"gone\" AS VARCHAR) IN ('true', 'Y'), false)",
+                "DELETE FROM QUOTE WHERE EXISTS (SELECT 1 FROM " + latest + " AS \"l\" WHERE \"l\".\"__latest\" = 1 AND"
+                        + " CAST(\"l\".\"gone\" AS VARCHAR) IN ('true', 'Y') AND QUOTE.SYMBOL = \"l\".\"SYMBOL\")"),
+                DUCK.statements(deleting));
+        // a snapshot, the whole set: the same insert, then every key the source does not hold as a version removed --
+        // with a delete indicator, a key its last row marks among them
+        var all = new HostOperation.Whole(List.of());
+        var whole = new HostOperation.Upsert(quote, upsert.columns(), List.of("SYMBOL"), staged, lake, null, all);
+        assertEquals(List.of(one(upsert), "DELETE FROM QUOTE WHERE NOT EXISTS (SELECT 1 FROM " + latest + " AS \"l\""
+                + " WHERE \"l\".\"__latest\" = 1 AND QUOTE.SYMBOL = \"l\".\"SYMBOL\")"), DUCK.statements(whole));
+        var wholeDeleting = new HostOperation.Upsert(quote, upsert.columns(), List.of("SYMBOL"), staged, lake,
+                deleting.delete(), all);
+        assertEquals(List.of(DUCK.statements(deleting).get(0), "DELETE FROM QUOTE WHERE NOT EXISTS (SELECT 1 FROM "
+                + latest + " AS \"l\" WHERE \"l\".\"__latest\" = 1 AND NOT coalesce(CAST(\"l\".\"gone\" AS VARCHAR)"
+                + " IN ('true', 'Y'), false) AND QUOTE.SYMBOL = \"l\".\"SYMBOL\")"), DUCK.statements(wholeDeleting));
+        // and into an appended table: emptied, then its insert
+        assertEquals("DELETE FROM QUOTE", one(new HostOperation.Clear(quote, all, staged)));
+        // the whole set of its partitions alone: a row of another is not looked at
+        var days = new HostOperation.Whole(List.of("DAY", "DESK"));
+        String delivered = "EXISTS (SELECT 1 FROM \"__staged\" AS \"p\" WHERE QUOTE.DAY IS NOT DISTINCT FROM"
+                + " \"p\".\"DAY\" AND QUOTE.DESK IS NOT DISTINCT FROM \"p\".\"DESK\")";
+        assertEquals("DELETE FROM QUOTE WHERE " + delivered, one(new HostOperation.Clear(quote, days, staged)));
+        assertEquals(List.of(one(upsert), "DELETE FROM QUOTE WHERE " + delivered + " AND NOT EXISTS (SELECT 1 FROM "
+                + latest + " AS \"l\" WHERE \"l\".\"__latest\" = 1 AND QUOTE.SYMBOL = \"l\".\"SYMBOL\")"),
+                DUCK.statements(new HostOperation.Upsert(quote, upsert.columns(), List.of("SYMBOL"), staged, lake, null,
+                        days)));
+        assertThrows(IllegalArgumentException.class, () -> new HostOperation.DeleteWhen("gone", List.of()));
+        var tape = HostOperation.Name.declared(null, "TAPE");
+        var keep3 = new HostOperation.Bound(tape, 3);
+        assertEquals("DELETE FROM TAPE WHERE rowid < (SELECT rowid FROM TAPE ORDER BY rowid DESC LIMIT 1 OFFSET 2)", one(keep3));
+        assertThrows(IllegalArgumentException.class, () -> new HostOperation.Upsert(quote,
+                List.of(new HostOperation.Column("BID", "bid")), List.of("SYMBOL"), staged, lake, null, null));
+        assertThrows(IllegalArgumentException.class, () -> new HostOperation.Bound(tape, 0));
+
+        // run on DuckDB through an ingest's plans: planner/DuckDbIngestPlansTest
     }
 
     /**

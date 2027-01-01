@@ -3,12 +3,12 @@
 
 package com.legend.resolver;
 
+import com.legend.base.Nullable;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedMilestonedAccess;
 import com.legend.compiler.spec.typed.TypedProject;
-import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSortBy;
 import com.legend.compiler.spec.typed.TypedSpec;
 
@@ -39,30 +39,45 @@ final class DateSplit {
      * returns the (possibly rewritten) terminal. */
     static TypedSpec splitDatedHeads(List<TypedSpec> ops, TypedSpec top,
             TemporalFrame temporal, SyntheticHeads synthetics) {
+        return split(ops, top, null, temporal, synthetics);
+    }
+
+    /** {@link #splitDatedHeads} of what {@code ops} read of the objects that {@code step} is taken from: the name of its
+     *  hop is the step's own, at the date it is taken at. */
+    static void splitBelow(List<TypedSpec> ops, TypedSpec step, TemporalFrame temporal, SyntheticHeads synthetics) {
+        split(ops, step, step, temporal, synthetics);
+    }
+
+    private static TypedSpec split(List<TypedSpec> ops, TypedSpec top, @Nullable TypedSpec step,
+            TemporalFrame temporal, SyntheticHeads synthetics) {
         Map<String, List<com.legend.compiler.spec.typed
                 .TypedMilestonedAccess>> datedByChain =
                 new LinkedHashMap<>();
-        Set<String> plainHeads = new LinkedHashSet<>();
+        Set<String> plainChains = new LinkedHashSet<>();
+        TemporalFrame.HopVisitor byChain = (chain, hop) -> {
+            if (chain != null && hop instanceof TypedMilestonedAccess dated) {
+                datedByChain.computeIfAbsent(chain, k -> new ArrayList<>()).add(dated);
+            } else if (chain != null) {
+                // PLAIN reads ($p.classification.type — no date args): the
+                // splitter reserves the BASE join identity for these, so a
+                // foreign-dated access on the same chain must mint its own
+                plainChains.add(chain);
+            }
+        };
+        if (step != null) {
+            byChain.hop(Questions.propertyOf(step), step);
+        }
         for (TypedSpec op : ops) {
             if (op instanceof TypedFilter f) {
-                for (TypedSpec b : f.predicate().body()) {
-                    collectDatedNodes(b, f.predicate().parameters().get(0),
-                            datedByChain, plainHeads);
-                }
+                TemporalFrame.hops(f.predicate(), byChain);
             }
             if (op instanceof TypedSortBy sb) {
-                for (TypedSpec b : sb.key().body()) {
-                    collectDatedNodes(b, sb.key().parameters().get(0),
-                            datedByChain, plainHeads);
-                }
+                TemporalFrame.hops(sb.key(), byChain);
             }
         }
         if (top instanceof TypedProject || top instanceof TypedGroupBy) {
             for (TypedLambda fn : terminalLambdas(top)) {
-                for (TypedSpec b : fn.body()) {
-                    collectDatedNodes(b, fn.parameters().get(0), datedByChain,
-                            plainHeads);
-                }
+                TemporalFrame.hops(fn, byChain);
             }
         }
         IdentityHashMap<TypedSpec, String> dateRenames =
@@ -76,48 +91,41 @@ final class DateSplit {
             // propagation, engine merge-by-identity) — so a foreign date
             // never shares the propagated join
             // (testMilestoneDatePropogationThru*IsIndenpendent...)
-            Map<TemporalFrame.TemporalSpec, String> byArgs =
-                    new LinkedHashMap<>();
-            boolean headLevel = !chainDates.getKey().contains(".");
-            boolean plainCoexists = headLevel
-                    && plainHeads.contains(chainDates.getKey());
-            TemporalFrame.TemporalSpec ctx = null;
             List<com.legend.compiler.spec.typed.TypedMilestonedAccess>
                     foreign = new ArrayList<>();
             List<com.legend.compiler.spec.typed.TypedMilestonedAccess>
                     ctxEqual = new ArrayList<>();
+            // a hop that states a date hands it on, and the context goes no further
+            boolean underADate = datedByChain.keySet().stream().anyMatch(c -> chainDates.getKey().startsWith(c + "."));
             for (var ma : chainDates.getValue()) {
-                ctx = temporal.contextSpec(ma.info().type() instanceof
+                TemporalFrame.TemporalSpec ctx = underADate ? null : temporal.contextSpec(ma.info().type() instanceof
                         com.legend.compiler.element.type.Type.ClassType ct
                         ? ct.fqn() : null);
-                TemporalFrame.TemporalSpec spec = new TemporalFrame.TemporalSpec(
-                        temporal.normalizeContextDates(ma.dates()), ma.sweep());
-                if (spec.equals(ctx)) {
-                    ctxEqual.add(ma);
-                } else {
-                    foreign.add(ma);
-                }
+                (temporal.statedBy(ma).equals(ctx) ? ctxEqual : foreign).add(ma);
             }
             // ctx-equal dates STRIP only when a FOREIGN date coexists on
             // the chain (the collision case) — an all-context chain keeps
             // its dated channel (embedded multi-hop heads have no plain
             // route yet: testConstraintUsageOfThisMilestoningContext1)
-            if (!foreign.isEmpty()) {
-                for (var ma : ctxEqual) {
-                    ctxStrips.put(ma, Boolean.TRUE);
-                }
-                plainCoexists = plainCoexists
-                        || (headLevel && !ctxEqual.isEmpty());
+            if (foreign.isEmpty()) {
+                continue;
             }
-            if (plainCoexists && ctx != null) {
-                byArgs.put(ctx, chainDates.getValue().get(0).property());
+            boolean named = step instanceof TypedMilestonedAccess dated && foreign.contains(dated);
+            if (named) {
+                foreign.addAll(ctxEqual);
+                ctxEqual.clear();
             }
+            for (var ma : ctxEqual) {
+                ctxStrips.put(ma, Boolean.TRUE);
+            }
+            boolean baseTaken = !named && (!ctxEqual.isEmpty() || plainChains.contains(chainDates.getKey()));
+            Map<TemporalFrame.TemporalSpec, String> byArgs =
+                    new LinkedHashMap<>();
             for (var ma : foreign) {
-                TemporalFrame.TemporalSpec spec = new TemporalFrame.TemporalSpec(
-                        temporal.normalizeContextDates(ma.dates()), ma.sweep());
+                TemporalFrame.TemporalSpec spec = temporal.statedBy(ma);
                 String name = byArgs.get(spec);
                 if (name == null) {
-                    name = byArgs.isEmpty() ? ma.property()
+                    name = byArgs.isEmpty() && !baseTaken ? ma.property()
                             : synthetics.mintDateName(ma.property());
                     byArgs.put(spec, name);
                 }
@@ -131,39 +139,9 @@ final class DateSplit {
                 ops.set(i, synthetics.replaceDatedNodes(ops.get(i),
                         dateRenames, ctxStrips));
             }
-            top = synthetics.replaceDatedNodes(top, dateRenames, ctxStrips);
+            top = step != null ? step : synthetics.replaceDatedNodes(top, dateRenames, ctxStrips);
         }
         return top;
-    }
-
-    /** Milestoned accesses grouped by their dotted chain (mirrors
-     * {@link #collectTemporalNodes}'s walk — anything the conflict
-     * detector would see, the date splitter sees first). */
-    private static void collectDatedNodes(TypedSpec n, String userVar,
-            Map<String, List<com.legend.compiler.spec.typed
-                    .TypedMilestonedAccess>> out, Set<String> plainHeads) {
-        if (n instanceof TypedMilestonedAccess ma) {
-            List<String> p = Substitution.pathOf(ma, userVar);
-            if (p != null) {
-                out.computeIfAbsent(String.join(".", p),
-                        k -> new ArrayList<>()).add(ma);
-            }
-        }
-        // PLAIN head reads ($p.classification.type — no date args): the
-        // splitter reserves the BASE join identity for these, so a
-        // foreign-dated access on the same head must mint its own
-        if (n instanceof TypedPropertyAccess pa
-                && pa.source() instanceof
-                        com.legend.compiler.spec.typed.TypedVariable v
-                && v.name().equals(userVar)) {
-            plainHeads.add(pa.property());
-        }
-        if (n instanceof TypedLambda l && l.parameters().contains(userVar)) {
-            return;
-        }
-        for (TypedSpec c : n.children()) {
-            collectDatedNodes(c, userVar, out, plainHeads);
-        }
     }
 
     private static List<TypedLambda> terminalLambdas(TypedSpec top) {

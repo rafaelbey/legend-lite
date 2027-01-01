@@ -18,6 +18,19 @@ def loads(text: str) -> Any:
     return json.loads(text, parse_float=Decimal)
 
 
+def exactly(number: str | Decimal) -> float | Decimal:
+    """A number with a fraction as a cell has one: a ``float``, or a ``Decimal`` where a double would drop its digits."""
+    exact = Decimal(number)
+    near = float(exact)
+    return near if Decimal(repr(near)) == exact else exact
+
+
+def held(text: str) -> Any:
+    """What a cell holds that is said by its JSON, each number as a cell has one. A number that JSON has not (``NaN``), which
+    DuckDB writes bare, is its name, as lite writes it."""
+    return json.loads(text, parse_float=exactly, parse_constant=str)
+
+
 def dumps(value: Any, indent: int | None = None) -> str:
     """Python values as JSON text, ``Decimal`` written as its own digits: compact, or ``indent`` spaces a level (as
     ``json.dumps(value, indent=n)`` lays it out)."""

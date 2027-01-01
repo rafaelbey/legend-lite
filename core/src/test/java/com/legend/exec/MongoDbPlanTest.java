@@ -204,6 +204,14 @@ class MongoDbPlanTest {
                 run(query, PlanCases.Written.JSON, Map.of("lo", 30L, "hi", 50L)));
     }
 
+    @Test
+    void aPivotOverAPivotGroupsByWhatTheFirstOneMade() throws Exception {
+        assertEquals("[{\"Rome__|__s\":41,\"Ann__|__t\":null,\"Cy__|__t\":null},{\"Rome__|__s\":null,\"Ann__|__t\":34,\"Cy__|__t\":null}]",
+                run("|#>{test::Store.people}#->select(~[name, city, age])->pivot(~city, ['Oslo', 'Rome'], ~s: x | $x.age : y"
+                        + " | $y->plus())->pivot(~name, ['Ann', 'Cy'], ~t: x | $x.'Oslo__|__s' : y | $y->plus())"
+                        + "->sort(~'Rome__|__s'->ascending())", PlanCases.Written.JSON, Map.of()));
+    }
+
     /** A field named with a quote and a backslash is written as JSON's lexer reads a string (the user's ruling of
      *  2026-11-13, every dialect's identifier escaped for its own lexer): a dynamic pivot's per-key aggregate so named
      *  answers that name exactly, its pipeline whole. (Measured that day: a person's name reaches the pipeline through

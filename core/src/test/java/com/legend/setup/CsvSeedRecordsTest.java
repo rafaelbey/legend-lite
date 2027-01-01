@@ -62,6 +62,19 @@ class CsvSeedRecordsTest {
     }
 
     @Test
+    void aBackslashInAQuotedCellEscapesAQuoteAndItself() {
+        String text = "default\nT\nID,DOC\n1,\"{\\\"a\\\": \\\"b, c\\\"}\"\n2,\"x\\\\\"\n3,\"a\\nb\\,\"\n4,a\\\"b\n";
+        assertEquals(List.of("default", "T", "ID,DOC", "1,\"{\\\"a\\\": \\\"b, c\\\"}\"", "2,\"x\\\\\"", "3,\"a\\nb\\,\"",
+                "4,a\\\"b"), CsvSeed.records(text, false));
+        // a backslash before any other character, and one in a cell that is not quoted, is a character
+        assertEquals(List.of(List.of("1", "{\"a\": \"b, c\"}"), List.of("2", "x\\"), List.of("3", "a\\nb\\,"),
+                List.of("4", "a\\\"b")), CsvSeed.blocks(text).get(0).rows());
+        CsvSeed.Malformed e = assertThrows(CsvSeed.Malformed.class,
+                () -> CsvSeed.records("default\nT\nID,DOC\n1,\"open\\\"\n", true));
+        assertEquals("the test data ends inside the quoted cell that starts on line 4", e.getMessage());
+    }
+
+    @Test
     void textAfterAClosingQuoteIsRefusedByName() {
         CsvSeed.Malformed e = assertThrows(CsvSeed.Malformed.class, () -> CsvSeed.records("ID\n\"a\"x,b\n", true));
         assertEquals("the test data's line 2 has 'x' between a quoted cell's closing quote and the next comma",

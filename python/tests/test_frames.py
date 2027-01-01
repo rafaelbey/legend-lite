@@ -314,10 +314,28 @@ class Session(unittest.TestCase):
     def test_a_given_connection_is_set_the_same_way(self):
         import duckdb
 
-        con = duckdb.connect()
+        con = duckdb.connect(config={"disabled_optimizers": "projection_pullup"})
         con.execute("SET TimeZone='Pacific/Kiritimati'")
         ll.Frames(con)
         self.assertEqual(con.execute("SELECT current_setting('TimeZone')").fetchone(), ("UTC",))
+
+    def test_a_given_connection_without_the_databases_setting_is_refused_and_left_as_it_was(self):
+        # DuckDB 2.0.1's projection_pullup loses rows of queries lite writes; every database lite opens has it off, and
+        # a person's own is refused without it, never changed (the user, 2026-12-20: "If yes then refuse without
+        # setting")
+        import duckdb
+
+        for setting in ("", "filter_pushdown"):
+            con = duckdb.connect(config={"disabled_optimizers": setting} if setting else {})
+            con.execute("SET TimeZone='Pacific/Kiritimati'")
+            with self.assertRaises(ValueError) as refused:
+                ll.Frames(con)
+            self.assertIn("Run `SET disabled_optimizers = 'projection_pullup'` on it first", str(refused.exception))
+            self.assertEqual(con.execute("SELECT current_setting('TimeZone')").fetchone(), ("Pacific/Kiritimati",))
+            self.assertEqual(con.execute("SELECT current_setting('disabled_optimizers')").fetchone(), (setting,))
+            con.execute("SET disabled_optimizers = 'filter_pushdown, projection_pullup'")
+            ll.Frames(con)
+            self.assertEqual(con.execute("SELECT current_setting('TimeZone')").fetchone(), ("UTC",))
 
 
 class Conversions(unittest.TestCase):

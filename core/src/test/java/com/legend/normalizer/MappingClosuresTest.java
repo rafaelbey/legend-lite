@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * T4.1 step 4a witness: the include-order facts of a mapping are ONE
- * memoized computation over the mappings' surfaces, and each accessor
+ * memoized computation over the mappings, and each accessor
  * keeps the rule of the walker it replaced.
  */
 class MappingClosuresTest {
@@ -75,15 +75,11 @@ class MappingClosuresTest {
     }
 
     @Test
-    @DisplayName("the closure is one memoized fact per mapping, over surfaces that carry the JSON identity sets")
-    void memoizedOverSurfaces() {
+    @DisplayName("the closure is one memoized fact per mapping, over the mappings as written: a runtime adds no set")
+    void memoizedOverTheMappingsAsWritten() {
         MappingClosures c = closures();
         assertSame(c.closure("w::Top"), c.closure("w::Top"));
-        // Deep's surface carries the identity set Doc the runtime binds through it,
-        // and an INCLUDER sees it (the engine's cross-bake; visible before step 2)
-        assertTrue(c.closure("w::First").sets().values().stream()
-                .anyMatch(cm -> cm.className().equals("w::Doc") && cm instanceof ClassMapping.Relational r
-                        && r.sourceUrl() != null));
+        assertTrue(c.closure("w::First").sets().values().stream().noneMatch(cm -> cm.className().equals("w::Doc")));
         assertEquals(List.of("w::First", "w::Deep", "w::Second"),
                 c.closure("w::Top").mappings().stream().map(LegacyMappingDefinition::qualifiedName).toList());
     }

@@ -8,7 +8,6 @@ import com.legend.parser.PmcdParser;
 import com.legend.parser.SpecParser;
 import com.legend.plan.QueryPlan;
 import com.legend.protocol.ModelComposer;
-import com.legend.protocol.ProtocolReader;
 import com.legend.protocol.PureComposer;
 import com.legend.protocol.spec.LambdaFunction;
 import com.legend.server.LiteV1Api;
@@ -80,8 +79,9 @@ public final class PureV1Routes {
         return whole.answer(route(path, rawQuery, body, runner, models, whole));
     }
 
-    /** {@link #route(String, String, String, Runner, Models)}, a streamed answer's body (execute in Arrow) written to
-     *  {@code response} as the run makes it (the server's: the Arrow data path's P0, 2026-12-07). */
+    /** {@link #route(String, String, String, Runner, Models)}, a streamed answer's body (execute, in Arrow since the
+     *  Arrow data path's P0, 2026-12-07, and in JSON since the serving path's step 5, 2026-12-14) written to {@code
+     *  response} as the run makes it. */
     public static Answer route(String path, @com.legend.base.Nullable String rawQuery, String body, Runner runner,
             Models models, LiteV1Api.Response response) {
         boolean sourceInformation = rawQuery == null || !rawQuery.contains("returnSourceInformation=false");
@@ -98,7 +98,7 @@ public final class PureV1Routes {
             case "/api/pure/v1/compilation/lambdaReturnType" -> lambdaReturnType(body, models);
             case "/api/pure/v1/execution/generatePlan" -> generatePlan(body, models);
             case "/api/pure/v1/execution/execute" -> "ARROW_IPC".equals(queryParam(rawQuery, "serializationFormat"))
-                    ? executeArrow(body, runner, models, response) : execute(body, runner, models);
+                    ? executeArrow(body, runner, models, response) : execute(body, runner, models, response);
             case "/api/pure/v1/execution/testDataGeneration/generateSeedData" ->
                     TestDataRoutes.seedData(body, runner, models);
             case "/api/pure/v1/execution/testDataGeneration/generateTestData_WithSeed" ->
@@ -165,10 +165,9 @@ public final class PureV1Routes {
      * is refused by name, never printed approximately.
      */
     public static Answer jsonToGrammarModel(String body, @com.legend.base.Nullable String renderStyle) {
-        // the model's JSON read at the protocol's depth limit, then printed (legend-engine's jsonToGrammar/model; the
-        // text-input overload left the product, the edge audit's J40 delete, 2026-11-18)
-        Answer a = answer(500, null, () -> ModelComposer.model(com.legend.protocol.ModelReader.read(
-                com.legend.json.Json.parse(body, new com.legend.json.Json.Config(4096))), style(renderStyle)));
+        // the model's JSON read at the protocol's depth limit, in one pass over its text, then printed (legend-engine's
+        // jsonToGrammar/model; the text-input overload left the product, the edge audit's J40 delete, 2026-11-18)
+        Answer a = answer(500, null, () -> ModelComposer.model(EngineRequest.modelData(body), style(renderStyle)));
         return a.status() == 200 ? new Answer(200, a.json(), "text/plain") : a;
     }
 
@@ -199,7 +198,7 @@ public final class PureV1Routes {
     public static Answer compile(String body) {
         List<String> errors = new ArrayList<>();
         Answer a = answer(400, "COMPILATION", () -> {
-            ModelInput.of(request(body)).compileFailures().forEach(e -> errors.add(PureMessages.compile(e)));
+            EngineRequest.modelContext(body).compileFailures().forEach(e -> errors.add(PureMessages.compile(e)));
             return "{\"message\":\"OK\",\"defects\":[]}";
         });
         // a body's message names its element ("in function '...'")
@@ -219,9 +218,9 @@ public final class PureV1Routes {
     /** {@link #lambdaReturnType(String)}, a model given as text compiled by {@code models}. */
     public static Answer lambdaReturnType(String body, Models models) {
         return answer(400, "COMPILATION", () -> {
-            Json.Obj request = request(body);
-            ModelInput model = ModelInput.of(request.getObj("model"));
-            LambdaFunction lambda = ProtocolReader.lambda(request.getObj("lambda"));
+            EngineRequest request = EngineRequest.of(body);
+            ModelInput model = request.getModel("model");
+            LambdaFunction lambda = request.getLambda("lambda");
             com.legend.compiler.element.type.Type t = model.with(models,
                     ctx -> EngineComparisons.query(ctx, lambda).resultType().type());
             String path = com.legend.compiler.element.type.Type.schemaView(t) != null
@@ -256,9 +255,9 @@ public final class PureV1Routes {
     /** {@link #lambdaRelationType(String)}, a model given as text compiled by {@code models}. */
     public static Answer lambdaRelationType(String body, Models models) {
         return answer(400, "COMPILATION", () -> {
-            Json.Obj request = request(body);
-            ModelInput model = ModelInput.of(request.getObj("model"));
-            LambdaFunction lambda = ProtocolReader.lambda(request.getObj("lambda"));
+            EngineRequest request = EngineRequest.of(body);
+            ModelInput model = request.getModel("model");
+            LambdaFunction lambda = request.getLambda("lambda");
             return model.with(models, ctx -> Json.toCompact(UpstreamRelationType.of(
                     EngineComparisons.query(ctx, lambda).resultType())));
         });
@@ -273,9 +272,10 @@ public final class PureV1Routes {
     public static Answer generatePlan(String body, Models models) {
         // the engine answers generatePlan's and execute's compile errors 500 (measured)
         return answer(500, "COMPILATION", () -> {
-            Json.Obj request = request(body);
-            ModelInput model = ModelInput.of(request.getObj("model"));
-            LambdaFunction lambda = ProtocolReader.lambda(request.getObj("function"));
+            EngineRequest req = EngineRequest.of(body);
+            Json.Obj request = req.json("function");
+            ModelInput model = req.getModel("model");
+            LambdaFunction lambda = req.getLambda("function");
             // compiled and typed once: the target it names and its plan come off the one typed query
             return model.with(models, ctx -> {
                 com.legend.TypedQuery typed = EngineComparisons.query(ctx, lambda);
@@ -318,18 +318,28 @@ public final class PureV1Routes {
         return execute(body, runner, Models.COMPILED);
     }
 
-    /** {@link #execute(String, Runner)}, a model given as text compiled by {@code models}. */
+    /** {@link #execute(String, Runner)}, a model given as text compiled by {@code models}: the answer held whole, the
+     *  streamed route writing into a buffer ({@link LiteV1Api.Buffered}, the serving path's step 5). */
     public static Answer execute(String body, Runner runner, Models models) {
-        return answer(500, "COMPILATION", () -> {
-            Json.Obj request = request(body);
-            LambdaFunction lambda = ProtocolReader.lambda(
-                    boundParameters(request.getObj("function"), request.getArrOr("parameterValues", null)));
+        LiteV1Api.Buffered whole = new LiteV1Api.Buffered();
+        return whole.answer(execute(body, runner, models, whole));
+    }
+
+    /** {@link #execute(String, Runner, Models)}, its answer written to {@code response} as the run makes it (the
+     *  serving path's step 5, the owner's ruling of 2026-12-09 on #165, one streaming mode for every answer: until then
+     *  written into a string and answered once the run ended). The response is opened once the query is typed and a
+     *  print at its end is lifted or refused: a refusal before then is answered whole, as any refusal. */
+    public static Answer execute(String body, Runner runner, Models models, LiteV1Api.Response response) {
+        Answer run = answer(500, "COMPILATION", () -> {
+            EngineRequest req = EngineRequest.of(body);
+            Json.Obj request = req.json("function", "parameterValues");
+            LambdaFunction lambda = boundParameters(req.getLambda("function"),
+                    req.getParameterValues("parameterValues"));
             // the model compiled ONCE (leg 8 step 3; a host that holds models answers over the one it holds for the
             // text), and the query typed once, here: the runner plans and runs it
-            return ModelInput.of(request.getObj("model")).with(models, model -> {
+            return req.getModel("model").with(models, model -> {
                 com.legend.TypedQuery query = EngineComparisons.query(model, lambda);
                 String runtime = runtimeOf(request, query);
-                java.io.StringWriter out = new java.io.StringWriter();
                 // A PRINT AT THE END OF THE QUERY (step 8's part B, item 8, 2026-11-30; the user: "it's not just hard
                 // coded for tests right?"): taken off by the door, as at PCT's legend-engine lane (the print rule's
                 // items 1 to 3, and legend-engine's door's own rule, PrintedRelations.lift: a relation's toString with
@@ -338,6 +348,7 @@ public final class PureV1Routes {
                 PrintedRelations.Lifted lifted = PrintedRelations.lift(query);
                 refuseAnUnliftedPrint(query);
                 try {
+                    java.io.Writer out = response.openText("application/json", Map.of());
                     if (lifted != null) {
                         if (lifted.written() != null) {
                             // this door lifts a relation's print alone (lift with no values), never a literal's,
@@ -361,12 +372,14 @@ public final class PureV1Routes {
                         runner.run(query, runtime, new com.legend.result.Output.Rows(
                                 EngineAnswers.engine(out, facts(query))));
                     }
+                    out.flush();
                 } catch (java.io.IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+                    throw response.unwritten(e);
                 }
-                return out.toString();
+                return "";
             });
         });
+        return run.status() != 200 ? run : Answer.written();
     }
 
     /** {@code query} refused by name where it ends in a relation's print this door does not lift
@@ -414,10 +427,11 @@ public final class PureV1Routes {
      */
     public static Answer executeArrow(String body, Runner runner, Models models, LiteV1Api.Response response) {
         Answer run = answer(500, "COMPILATION", () -> {
-            Json.Obj request = request(body);
-            LambdaFunction lambda = ProtocolReader.lambda(
-                    boundParameters(request.getObj("function"), request.getArrOr("parameterValues", null)));
-            return ModelInput.of(request.getObj("model")).with(models, model -> {
+            EngineRequest req = EngineRequest.of(body);
+            Json.Obj request = req.json("function", "parameterValues");
+            LambdaFunction lambda = boundParameters(req.getLambda("function"),
+                    req.getParameterValues("parameterValues"));
+            return req.getModel("model").with(models, model -> {
                 com.legend.TypedQuery query = EngineComparisons.query(model, lambda);
                 String runtime = runtimeOf(request, query);
                 try {
@@ -427,7 +441,7 @@ public final class PureV1Routes {
                             facts(query))));
                     frame.finish();
                 } catch (java.io.IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+                    throw response.unwritten(e);
                 }
                 return "";
             });

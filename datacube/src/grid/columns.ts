@@ -640,14 +640,14 @@ export function buildColumnModel(
 
       // The one leaf this cell sits over shows its LABEL (a display
       // name) where it has one; every other cell shows its path -- a
-      // measure on top shows the measure's own display name.
+      // measure, on top or beneath, shows its own display name.
       const path = hp(leaf);
       const own = leaf.path.length === level + 1;
       const segment = path[level]!;
+      const measure = leaf.path.length > 1 && level === (measuresFirst ? 0 : leaf.path.length - 1)
+        ? displayNames[segment] : undefined;
       const label = own && leaf.label !== undefined ? leaf.label
-        : measuresFirst && level === 0 && leaf.path.length > 1
-          ? (displayNames[segment] ?? segment)
-          : layout.headerLabel ? layout.headerLabel(segment) : segment;
+        : measure ?? (layout.headerLabel ? layout.headerLabel(segment) : segment);
       // Merge while the whole prefix matches, not just this segment:
       // two different years can both have a 'total' beneath them, and
       // merging on the segment alone would fuse unrelated columns.

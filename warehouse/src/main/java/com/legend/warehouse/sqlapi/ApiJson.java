@@ -142,10 +142,22 @@ public final class ApiJson {
                 o.has("parameters") ? parameters(o.get("parameters")) : List.of());
     }
 
-    public static String openSession(String catalog) {
+    public static String openSession(String catalog, @Nullable Integer idleSeconds) {
         LinkedHashMap<String, Json.Node> f = new LinkedHashMap<>();
         f.put("catalog", Json.str(catalog));
+        if (idleSeconds != null) f.put("idleSeconds", Json.num(idleSeconds));
         return Json.toCompact(new Json.Obj(f));
+    }
+
+    /** What a file sent is answered with: the path a statement of its session reads it by. */
+    public static String file(String path) {
+        LinkedHashMap<String, Json.Node> f = new LinkedHashMap<>();
+        f.put("path", Json.str(path));
+        return Json.toCompact(new Json.Obj(f));
+    }
+
+    public static String parseFile(String body) {
+        return str(Json.parseObject(body), "path");
     }
 
     public static Json.Obj session(SqlApi.Session s) {

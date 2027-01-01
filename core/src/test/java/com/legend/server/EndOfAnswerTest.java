@@ -9,25 +9,30 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Flow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * EVERY ANSWER ENDS BY SAYING WHETHER IT IS WHOLE (the serving path's step 7, D15), over a real server: lite's Arrow
  * answer whose database fails after its first rows went (H2 reads a part at a time; a division by zero at a late row)
  * ends with Arrow's end marker and its status, failed, with its rows so far and its error, and is then cut (its
- * client's read fails: no end of the body); the same query with no failing row ends whole, with its count.
+ * client's read fails: no end of the body); the same query with no failing row ends whole, with its count. Its JSON
+ * answer ends with the same status, and is cut.
  */
 final class EndOfAnswerTest {
 
@@ -55,6 +60,28 @@ final class EndOfAnswerTest {
             Runtime late2::RT { mappings: []; connections: [ late2::DB: [ db: late2::Conn ] ]; }
             """;
 
+    /** The rows of {@link #LATE} as objects of a class, each its quotient. */
+    private static final String OBJECTS = """
+            ###Pure
+            Class late3::Row { id: Integer[1]; r: Float[1]; }
+            ###Relational
+            Database late3::DB ( Table LATE ( ID BIGINT PRIMARY KEY, D BIGINT NOT NULL ) )
+            ###Mapping
+            Mapping late3::M ( *late3::Row: Relational {
+                ~primaryKey ([late3::DB]LATE.ID) ~mainTable [late3::DB]LATE
+                id: [late3::DB]LATE.ID, r: divide([late3::DB]LATE.ID, [late3::DB]LATE.D) } )
+            ###Connection
+            RelationalDatabaseConnection late3::Conn { store: late3::DB; type: H2; specification: LocalH2 {
+                testDataSetupSqls: ['DROP TABLE IF EXISTS LATE', 'CREATE TABLE LATE (ID BIGINT NOT NULL PRIMARY KEY, D BIGINT NOT NULL) AS SELECT X, CASE WHEN X = 150000 THEN 0 ELSE 1 END FROM SYSTEM_RANGE(1, 200000)'];
+            }; auth: DefaultH2; }
+            ###Runtime
+            Runtime late3::RT { mappings: [late3::M]; connections: [ late3::DB: [ db: late3::Conn ] ]; }
+            """;
+
+    /** A graph fetch of {@link #OBJECTS}. */
+    private static final String FETCH = "|late3::Row.all()->graphFetch(#{late3::Row{id,r}}#)"
+            + "->serialize(#{late3::Row{id,r}}#)->from(late3::M, late3::RT)";
+
     /** Far above a run of 200,000 rows, far below a test's patience. */
     private static final Duration BOUND = Duration.ofSeconds(60);
 
@@ -68,18 +95,14 @@ final class EndOfAnswerTest {
                 Transport.Limits.named(null, null, null, null, null));
         carried.server().start();
         try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpResponse<InputStream> late = client.send(post(carried, LATE, "late1"),
-                    HttpResponse.BodyHandlers.ofInputStream());
-            assertEquals(200, late.statusCode());
-            ByteArrayOutputStream read = new ByteArrayOutputStream();
-            IOException cut = null;
-            try (InputStream in = late.body()) {
-                in.transferTo(read);
-            } catch (IOException e) {
-                cut = e;
-            }
-            assertNotNull(cut, "the failed answer's body ended as a whole one does: it was not cut");
-            byte[] body = read.toByteArray();
+            Arrived arrived = new Arrived();
+            int[] answered = new int[1];
+            assertThrows(IOException.class, () -> client.send(post(carried, LATE, "late1"), response -> {
+                answered[0] = response.statusCode();
+                return arrived;
+            }), "the failed answer's body ended as a whole one does: it was not cut");
+            assertEquals(200, answered[0]);
+            byte[] body = arrived.bytes.toByteArray();
             assertTrue(body.length > 64 * 1024, "the failure came before the answer's first bytes went: "
                     + body.length);
             Json.Obj status = Json.parseObject(afterTheEnd(body));
@@ -99,6 +122,71 @@ final class EndOfAnswerTest {
         }
     }
 
+    @Test
+    @DisplayName("a JSON answer that fails after its first rows went is cut, a relation's rows and a graph fetch's"
+            + " objects alike, and says so first: its status, failed, its last field, no brace after it")
+    void aJsonAnswerThatFailsLateEndsSayingSo_andIsCut() throws Exception {
+        LegendHttpServer server = Served.on(0, java.net.InetAddress.getLoopbackAddress(),
+                LegendHttpServer.Origins.LOOPBACK, null, LegendHttpServer.NO_SOURCES);
+        server.start();
+        try {
+            for (String request : List.of(request(LATE, quotients("late1"), "late1::RT", "json"),
+                    request(OBJECTS, FETCH, "late3::RT", "json"))) {
+                Wire.Answer cut = Wire.send(server.getPort(), "POST", LiteV1Planning.API + "query/run", request);
+                String text = new String(cut.body(), StandardCharsets.UTF_8);
+                assertEquals("HTTP/1.1 200 OK", cut.statusLine(), text);
+                assertEquals("chunked, cut", cut.framing());
+                assertThrows(RuntimeException.class, () -> Json.parse(text), "a failed answer read as a whole one");
+                Json.Obj answer = Json.parseObject(text + "}");
+                Json.Obj status = answer.getObj("status");
+                assertEquals("failed", status.getString("end"), status.toString());
+                long rows = ((Json.Num) status.get("rows")).longValue();
+                assertTrue(rows > 0 && rows < 150_000, "the rows written before the failure: " + rows);
+                assertEquals(rows, answer.getArr("rows").items().size());
+                Json.Obj error = status.getObj("error");
+                assertEquals("data", error.getString("kind"), error.toString());
+                assertEquals("divideByZero", error.getString("raise"), error.toString());
+            }
+        } finally {
+            server.stop();
+        }
+    }
+
+    /** Every byte that arrived before the cut. The client's own stream drops what it holds unread when the body fails. */
+    private static final class Arrived implements HttpResponse.BodySubscriber<Void> {
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final CompletableFuture<Void> whole = new CompletableFuture<>();
+
+        @Override
+        public void onSubscribe(Flow.Subscription subscription) {
+            subscription.request(Long.MAX_VALUE);
+        }
+
+        @Override
+        public void onNext(List<ByteBuffer> parts) {
+            for (ByteBuffer part : parts) {
+                byte[] read = new byte[part.remaining()];
+                part.get(read);
+                bytes.writeBytes(read);
+            }
+        }
+
+        @Override
+        public void onError(Throwable cut) {
+            whole.completeExceptionally(cut);
+        }
+
+        @Override
+        public void onComplete() {
+            whole.complete(null);
+        }
+
+        @Override
+        public CompletionStage<Void> getBody() {
+            return whole;
+        }
+    }
+
     /** What {@code body} holds after its last end marker, as text; refused where it has none. */
     private static String afterTheEnd(byte[] body) {
         for (int at = body.length - END_MARKER.length; at >= 0; at--) {
@@ -112,15 +200,24 @@ final class EndOfAnswerTest {
 
     /** {@code query/run}'s request for each row's quotient, as Arrow. */
     private static HttpRequest post(Served.Carried carried, String model, String name) {
-        Map<String, Object> request = new LinkedHashMap<>();
-        request.put("model", model);
-        request.put("query", Json.parse(com.legend.door.Parse.lambdaJson(
-                "|#>{" + name + "::DB.LATE}#->extend(~r: x|$x.ID / $x.D)->select(~r)", false)));
-        request.put("runtime", name + "::RT");
-        request.put("format", "arrow");
         return HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + carried.transport().port() + LiteV1Planning.API + "query/run"))
                 .timeout(BOUND)
-                .POST(HttpRequest.BodyPublishers.ofString(Json.toCompact(request))).build();
+                .POST(HttpRequest.BodyPublishers.ofString(request(model, quotients(name), name + "::RT", "arrow")))
+                .build();
+    }
+
+    /** Each row's quotient. */
+    private static String quotients(String name) {
+        return "|#>{" + name + "::DB.LATE}#->extend(~r: x|$x.ID / $x.D)->select(~r)";
+    }
+
+    private static String request(String model, String query, String runtime, String format) {
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("model", model);
+        request.put("query", Json.parse(com.legend.door.Parse.lambdaJson(query, false)));
+        request.put("runtime", runtime);
+        request.put("format", format);
+        return Json.toCompact(request);
     }
 }

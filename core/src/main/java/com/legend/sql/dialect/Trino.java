@@ -78,6 +78,12 @@ public class Trino extends AnsiSqlRenderer {
     // Session and structure
     // ==================================================================
 
+    /** {@inheritDoc} Nine: its cast is to a {@code TIMESTAMP(9)}. */
+    @Override
+    protected int castFractionDigits() {
+        return 9;
+    }
+
     /** {@inheritDoc} 9: its {@code TIMESTAMP '...'} literal is typed by the digits it is written with (measured) (S181,
      *  A7, 2026-11-10). Kept at nine by the user's rule, "refuse if the db cannot handle" (round 34, 2026-11-11): Trino's
      *  {@code TIMESTAMP(9)} keeps them, and so does every arm that reads a date-time (the orchestrator's correction,
@@ -89,6 +95,11 @@ public class Trino extends AnsiSqlRenderer {
     @Override
     protected int literalFractionDigits() {
         return 9;
+    }
+
+    @Override
+    public boolean hasErf() {
+        return true;
     }
 
     /** {@inheritDoc} The payload bound as one parameter, split by the database (the JSON pass, 2026-11-11; until then
@@ -192,6 +203,11 @@ public class Trino extends AnsiSqlRenderer {
         return true;
     }
 
+    @Override
+    protected boolean takesNamesInAnyCase() {
+        return true;
+    }
+
     /** Native lists (the carrier strategies stand aside); a static pivot as a grouped CASE aggregation and an as-of
      *  join as a window pick (Trino has neither, and refuses the portable form's correlated MAX in a join condition:
      *  "Reference to column from outer scope not allowed in this context", measured); the star exclusion expanded;
@@ -206,7 +222,7 @@ public class Trino extends AnsiSqlRenderer {
                 new ExplosionMarkers.SelectListUnnestAsLateral(), new ExplosionMarkers.StarOverExplosionUnwrapped(),
                 new CheckedDefectsToLists(), new SubstringClamp(),
                 new AggregatesDeliverDouble(java.util.Set.of(SqlAgg.Fn.AVG)), new QualifyToSubselect(true),
-                new ConstantKeysAsExpressions(), new RootNumericTypes());
+                new ConstantKeysAsExpressions(), new RootNumericTypes(), new KeysWrittenOnce());
     }
 
     /** {@code OFFSET n} before {@code LIMIT m}: Trino's order (the other is a syntax error, measured). A bare
@@ -980,8 +996,8 @@ public class Trino extends AnsiSqlRenderer {
             case FLOAT_TO_TEXT -> floatToText(writer, c.args().get(0));
             // a Float's full-precision text: Trino's own cast, never re-spelled (always its exponent form, 1.5E0)
             case FLOAT_FULL_TEXT -> castAs(writer, c.args().get(0), "VARCHAR");
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
-                    throw expandedFirst(c);
+            case ERF -> erfByNormalCdf(writer, c);
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT -> throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case ROUND -> roundHalfEven(writer, c.args());
             case HASH -> hashSigned(writer, c.args());
@@ -996,6 +1012,7 @@ public class Trino extends AnsiSqlRenderer {
             case LIST_EXISTS -> listExists(writer, c.args());
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_ELEMENTS -> variantElements(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1034,7 +1051,8 @@ public class Trino extends AnsiSqlRenderer {
             case LOWER -> writer.function("lower", c.args());
             case MAP_KEYS -> writer.function("map_keys", c.args());
             case MAP_VALUES -> writer.function("map_values", c.args());
-            case POW -> writer.function("power", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || CAST(").expr(a.get(1), 0).append(" AS VARCHAR) AS DOUBLE)")
+                    : writer.function("power", a);
             case RADIANS -> writer.function("radians", c.args());
             case REPLACE -> writer.function("replace", c.args());
             case TRANSLATE -> writer.function("translate", c.args());
@@ -1104,7 +1122,7 @@ public class Trino extends AnsiSqlRenderer {
             case SPLIT -> writer.append("split(").expr(a.get(0), 0).append(", ").expr(a.get(1), 0).append(")");
             case TRIM, LTRIM, RTRIM -> trim(writer, c);
             case ENCODE_BASE64 -> writer.append("to_base64(to_utf8(").expr(a.get(0), 0).append("))");
-            case DECODE_BASE64 -> writer.append("from_utf8(from_base64(").expr(a.get(0), 0).append("))");
+            case DECODE_BASE64 -> writer.append("from_utf8(from_base64(").piece(paddedBase64(a.get(0))).append("))");
             case MD5 -> writer.append("lower(to_hex(md5(to_utf8(").expr(a.get(0), 0).append("))))");
             case SHA1 -> writer.append("lower(to_hex(sha1(to_utf8(").expr(a.get(0), 0).append("))))");
             case SHA256 -> writer.append("lower(to_hex(sha256(to_utf8(").expr(a.get(0), 0).append("))))");
@@ -1112,10 +1130,11 @@ public class Trino extends AnsiSqlRenderer {
             case RANDOM -> writer.append("random()");
             case FORMAT -> writer.append("format(").list(a).append(")");
             case JARO_WINKLER -> writer.piece(jaroWinkler(a.get(0), a.get(1)));
+            case ASKED_BEFORE -> throw askedNothingBefore();
             case CURRENT_USER_FN -> writer.append("current_user");
 
             // ---- temporal
-            case NOW -> writer.append("CAST(current_timestamp AS TIMESTAMP(6))");
+            case NOW, CLOCK -> writer.append("CAST(current_timestamp AS TIMESTAMP(6))");
             case DATE_TRUNC_DAY -> writer.append("CAST(").expr(a.get(0), 0).append(" AS DATE)");
             case DATE_TRUNC -> dateTrunc(writer, c);
             // the text's own digits, nine at most (a TIMESTAMP(6) rounds a nanosecond text: measured)
@@ -1186,6 +1205,13 @@ public class Trino extends AnsiSqlRenderer {
             writer.expr(a.get(1), 0).append(" || chr(30) || ");
         }
         return writer.append("(").expr(a.get(0), 0).append(") || chr(31))");
+    }
+
+    /** The {@code ERF} arm of {@link #call}: {@code 2 * normal_cdf(0, 1/sqrt(2), x) - 1}. */
+    private SqlWriter erfByNormalCdf(SqlWriter writer, SqlExpr.Call c) {
+        return writer.append("(2 * normal_cdf(0, 0.7071067811865475, ")
+                .expr(new SqlExpr.Cast(c.args().get(0), SqlType.Scalar.DOUBLE, SqlExpr.Reason.DIALECT), 0)
+                .append(") - 1)");
     }
 
     /** The {@code ROUND_HALF_UP} arm of {@link #call}. */
@@ -1753,6 +1779,8 @@ public class Trino extends AnsiSqlRenderer {
             case VARIANCE -> aggregate(unordered(writer, r), "VARIANCE", r);
             case STDDEV -> aggregate(unordered(writer, r), "STDDEV", r);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            // lite's ema, an ordered window's: no spelling here yet
+            case EMA -> throw unspelled(r);
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
@@ -2015,8 +2043,7 @@ public class Trino extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("coalesce(CAST(array_agg(").piece(toVariant(j.value()));
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.expr(k.expr(), 0)
-                    .append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST"));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey);
         }
         return writer.append(") AS JSON), json_parse('[]'))");
     }

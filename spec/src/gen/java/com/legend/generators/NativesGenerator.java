@@ -270,6 +270,11 @@ public final class NativesGenerator {
             "(?m)^\\s*(?:native\\s+)?function\\s+(?:<<[^>]*>>\\s*)*(?:\\{[^}]*\\}\\s*)?"
             + "([A-Za-z0-9_$]+(?:::[A-Za-z0-9_$]+)+)\\s*[<(]");
 
+    /** legend-engine's extensions that declare a membership FQN, beside {@link PreludeGenerator#ENGINE_SPEC_ROOTS}: what the
+     *  prelude is made from does not grow by them. */
+    public static final List<String> EXTENSION_ROOTS = List.of(
+            "legend-engine-xts-dataquality/legend-engine-xt-dataquality-pure/src/main/resources/core_dataquality");
+
     /** Every upstream declaration of a membership FQN, keyed by signature
      *  key, canonically rendered. Only the files declaring a membership FQN
      *  are parsed; the type universe for resolution is the whole spec index
@@ -277,6 +282,9 @@ public final class NativesGenerator {
     public static Map<String, Decl> upstreamDeclarations(List<Row> rows, Path engine, Path pure) throws IOException {
         List<Path> roots = new ArrayList<>();
         for (String r : PreludeGenerator.ENGINE_SPEC_ROOTS) {
+            roots.add(engine.resolve(r));
+        }
+        for (String r : EXTENSION_ROOTS) {
             roots.add(engine.resolve(r));
         }
         roots.add(pure);

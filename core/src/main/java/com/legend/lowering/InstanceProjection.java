@@ -136,8 +136,7 @@ final class InstanceProjection {
                     if (un == null) {
                         SqlExpr array = many.elements().isEmpty()
                                 ? new SqlExpr.NullLit()
-                                : new SqlExpr.ArrayLit(many.elements().stream()
-                                        .map(e -> scalar.apply(e, noScope)).toList());
+                                : Lowerer.listLiteral(many, e -> scalar.apply(e, noScope));
                         // the element type is the ARRAY's own (§4bZ-U:
                         // instance elements are structs — the old
                         // hardcoded VARCHAR left every elem read blind);

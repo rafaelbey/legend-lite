@@ -2,7 +2,9 @@
 // obviously!"): beside the trading model (//scripts/corpus:trading_model, generated) and its Data (markets-data.pure,
 // generated), the macro series the timeseries gallery reads -- a class of its own, its table, its mapping -- and one
 // mapping and runtime for every class the gallery's and the markets page's copies over classes read
-// (src/examples/on-classes.ts): the trading model's, through its stress::AllMapping, and this one.
+// (src/examples/on-classes.ts): the trading model's, through its stress::AllMapping, and this one. The project
+// publishes that mapping as its data product, and every page's saved query names the data space over it
+// (markets::Markets, below), never a mapping or a runtime (src/examples/markets-classes.ts, on-classes.ts).
 
 ###Pure
 Class markets::MacroObservation
@@ -68,4 +70,32 @@ Runtime markets::RT
     store::DB: [ environment: store::Conn ],
     markets::DB: [ environment: store::Conn ]
   ];
+}
+
+###DataProduct
+// THE PROJECT'S PUBLISHED API: every class its pages read, through its one mapping
+DataProduct markets::product::Markets
+{
+  title: 'Markets'
+  description: 'The trading model\'s classes and the macro series, over the markets sample\'s days'
+  accessPoints: [
+    model ('The markets project\'s classes') Model { mapping: markets::Mapping; } [
+    ]
+  ]
+}
+
+###DataSpace
+// WHAT THE PAGES' SAVED QUERIES NAME: the project's data product's model on its one runtime
+DataSpace markets::Markets
+{
+  executionContexts:
+  [
+    {
+      name: 'markets';
+      mappingProvider: markets::product::Markets.model;
+      defaultRuntime: markets::RT;
+    }
+  ];
+  defaultExecutionContext: 'markets';
+  title: 'Markets';
 }

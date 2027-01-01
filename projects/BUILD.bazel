@@ -1,9 +1,11 @@
 # The Legend model projects (CONTRACT.md). Each is a legend_library (tools/legend/defs.bzl): `bazel test //projects:tests`
 # compiles every project ALONE with exactly its declared dependencies, and the whole graph together (Bazel workplan
 # P3-23). Core's stress corpus (StressCorpus.LINKED_PROJECTS) links eleven of them into its model.
+load("@bazel_lib//lib:run_binary.bzl", "run_binary")
+load("//core:stress.bzl", "LINKED_PROJECTS")
 load("//tools/guards:defs.bzl", "guards_package")
 load("@rules_python//python:py_test.bzl", "py_test")
-load("//tools/legend:defs.bzl", "legend_graph_test", "legend_library")
+load("//tools/legend:defs.bzl", "legend_graph_test", "legend_library", "reads")
 
 # THE DEPENDENCY GRAPH: each project and the projects it may refer to (CONTRACT.md, "Dependencies"). This is the one
 # source of truth (each MANIFEST.md's opening paragraph says the same in prose, unchecked: G17 keeps Markdown out of
@@ -63,11 +65,12 @@ PROJECT_DEPS = {
     "index-core": ["core-geo", "core-instrument"],
     "legal-core": ["core-party"],
     "limit-core": ["core-book", "core-party"],
+    # rate indices, fixings, curves and their bindings (docs/designs/2026-12-21-pricing-and-risk-architecture.md)
+    "market-data": ["core-calendar"],
     "order-core": ["core-book", "core-instrument"],
     "position-keeping": ["core-account", "core-instrument"],
     "product-core": ["core-instrument", "core-types"],
     "reference-data": ["core-geo", "core-instrument"],
-    "risk-core": ["core-instrument", "core-price"],
     "settlement-core": ["core-calendar", "core-party"],
     "static-core": ["core-types", "core-units"],
     "trade-capture": ["core-book", "core-instrument", "core-party"],
@@ -81,11 +84,11 @@ PROJECT_DEPS = {
     "fee-billing": ["client-core", "fee-core"],
     "legal-netting": ["exposure-agg", "legal-core"],
     "liquidity-view": ["cash-core", "funding-core"],
-    "margin-calc": ["position-keeping", "risk-core"],
     "order-execution": ["order-core", "trade-capture"],
     "pnl-attribution": ["position-keeping", "valuation-core"],
     "product-pricing": ["product-core", "valuation-core"],
     "regulatory-extract": ["client-core", "reference-data", "trade-capture"],
+    "risk-core": ["core-instrument", "core-price", "market-data"],
     "settlement-flow": ["cash-core", "settlement-core"],
     "static-distribution": ["reference-data", "static-core"],
     "trade-lifecycle": ["event-core", "trade-capture"],
@@ -93,11 +96,15 @@ PROJECT_DEPS = {
     "client-portal": ["client-reporting", "fee-billing"],
     "collateral-mgmt": ["collateral-opt", "legal-netting"],
     "firm-balance-sheet": ["exposure-agg", "liquidity-view", "pnl-attribution"],
+    "margin-calc": ["position-keeping", "risk-core"],
     "ops-control": ["custody-recon", "settlement-flow"],
+    # payouts, booked cashflows, the business-day table, and what trades are worth: the same design
+    "pricing": ["core-book", "core-calendar", "core-instrument", "market-data", "risk-core", "trade-capture"],
     "product-catalogue": ["product-pricing", "static-distribution"],
+    "trade-surveillance": ["order-execution", "trade-lifecycle"],
+    # layer 4
     "regulatory-capital": ["exposure-agg", "margin-calc", "regulatory-extract"],
     "risk-dashboard": ["credit-limits", "margin-calc", "pnl-attribution"],
-    "trade-surveillance": ["order-execution", "trade-lifecycle"],
 }
 
 # KNOWN legend-lite failures, each with its finding (FINDINGS.md): the project's test holds it to failing with this
@@ -113,6 +120,8 @@ QUARANTINE = {
     srcs = glob([project + "/*.pure"]),
     deps = [":" + d for d in deps],
     quarantine = QUARANTINE.get(project),
+    # core's integration tests load a book into it and read it back (PricingTablesTest)
+    visibility = ["//core:__pkg__"] if project == "pricing" else None,
 ) for project, deps in PROJECT_DEPS.items()]
 
 # every project at once: the collisions between projects (a table, set id or filter declared twice) show only here.
@@ -121,6 +130,19 @@ QUARANTINE = {
 legend_graph_test(
     name = "every_project_test",
     libraries = [":" + project for project in PROJECT_DEPS if project not in QUARANTINE],
+)
+
+# THE PRICING LIBRARY BESIDE THE ONE TRADING MODEL (//scripts/corpus:trading_model): pricing and every project it reads,
+# as one text, without those the trading model links already. The swaps desk's project is the two and its own files
+_PRICING_FILES = glob([p + "/*.pure" for p in reads(PROJECT_DEPS, "pricing") if p not in LINKED_PROJECTS])
+
+run_binary(
+    name = "pricing_library",
+    srcs = _PRICING_FILES,
+    outs = ["pricing-library.pure"],
+    args = ["$(execpath pricing-library.pure)"] + ["$(execpath %s)" % f for f in _PRICING_FILES],
+    tool = "//tools/legend:join",
+    visibility = ["//datacube:__pkg__"],
 )
 
 # what CONTRACT.md asks that is read off the files: no class property is mapped over a join without a set id

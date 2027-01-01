@@ -1,28 +1,15 @@
 package com.legend.normalizer;
 
-import com.legend.compiler.spec.Calls;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.BodyBuilder;
 import com.legend.builtin.DynaFn;
 import com.legend.builtin.Pure;
-import com.legend.error.LegendCompileException;
-import com.legend.error.ModelException;
-import com.legend.error.NotImplementedException;
-import com.legend.protocol.TypeExpression;
+import com.legend.error.CatalogFeature;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.model.ComparisonOp;
 import com.legend.model.JoinChainElement;
 import com.legend.model.LogicalOp;
 import com.legend.model.RelationalOperation;
-import com.legend.protocol.spec.AppliedFunction;
-import com.legend.protocol.spec.AppliedProperty;
-import com.legend.protocol.spec.CBoolean;
-import com.legend.protocol.spec.CFloat;
-import com.legend.protocol.spec.CInteger;
-import com.legend.protocol.spec.CString;
-import com.legend.protocol.spec.EnumValue;
-import com.legend.protocol.spec.LambdaFunction;
-import com.legend.protocol.spec.PureCollection;
-import com.legend.protocol.spec.TypeAnnotation;
-import com.legend.protocol.spec.ValueSpecification;
-import com.legend.protocol.spec.Variable;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,15 +19,57 @@ import java.util.Set;
  * Legacy {@link RelationalOperation} trees &rarr; Pure value expressions —
  * extracted from the MappingNormalizer god class (AUDIT_2026_07 §16 seam b).
  *
- * <p>Context: {@code tableScope} binds table names to row expressions;
- * {@code targetVarOrNull} binds {@code {target}.col} reads (join
- * conditions); {@code rowBindOrNull} is the pipeline row variable; the
- * {@link PipelineView} exposes what the surrounding join pipeline knows
- * (ambiguous tables; hoisted join slots for nested JoinNavigation).
+ * <p>One is made for the rows in reach: a row's lines, or a join's condition, are all written with the same one.
  */
 final class RelOpTranslator {
 
-    private RelOpTranslator() {
+    private final BodyBuilder b;
+    /** The row each table in reach is read from. */
+    private final Map<String, TypedSpec> tables;
+    /** The slot of {@link #row} each table joined to it is read from. */
+    private final Map<String, String> slots;
+    /** What a join's condition reads as {@code {target}}; null outside one. */
+    private final @com.legend.base.Nullable TypedSpec target;
+    /** The pipeline's row, whose slots the end of a chain is read from; null in a join's own condition. */
+    private final @com.legend.base.Nullable TypedSpec row;
+    /** What the surrounding join pipeline knows: its ambiguous tables, its slots. */
+    private final PipelineView pipeline;
+
+    RelOpTranslator(BodyBuilder b, Map<String, TypedSpec> tables, @com.legend.base.Nullable TypedSpec target,
+            @com.legend.base.Nullable TypedSpec row, PipelineView pipeline) {
+        this(b, tables, Map.of(), target, row, pipeline);
+    }
+
+    RelOpTranslator(BodyBuilder b, Map<String, TypedSpec> tables, Map<String, String> slots,
+            @com.legend.base.Nullable TypedSpec target, @com.legend.base.Nullable TypedSpec row,
+            PipelineView pipeline) {
+        this.b = b;
+        this.tables = tables;
+        this.slots = slots;
+        this.target = target;
+        this.row = row;
+        this.pipeline = pipeline;
+    }
+
+    /** The same, {@code table} read from {@code from}. */
+    RelOpTranslator with(String table, TypedSpec from) {
+        Map<String, TypedSpec> inside = new LinkedHashMap<>(tables);
+        inside.put(table, from);
+        return new RelOpTranslator(b, inside, slots, target, row, pipeline);
+    }
+
+    /** The row {@code table} is read from; null where it is not in reach. */
+    private @com.legend.base.Nullable TypedSpec rowOf(String table) {
+        TypedSpec given = tables.get(table);
+        String slot = given == null ? slots.get(table) : null;
+        return slot == null ? given : b.read(java.util.Objects.requireNonNull(row, "a slot is its row's"), slot);
+    }
+
+    /** The tables in reach. */
+    private Set<String> inReach() {
+        Set<String> names = new java.util.LinkedHashSet<>(tables.keySet());
+        names.addAll(slots.keySet());
+        return names;
     }
 
     /** The engine's hashing dynafunctions → upstream's {@code hash(String, HashType)}. */
@@ -49,8 +78,13 @@ final class RelOpTranslator {
 
     /** The registry entry of a mapping-expression call, or null when the engine
      *  registers no dynafunction of that name (a plain pure function call). */
-    private static @com.legend.base.Nullable DynaFn dyna(RelationalOperation.FunctionCall call) {
+    static @com.legend.base.Nullable DynaFn dyna(RelationalOperation.FunctionCall call) {
         return DynaFn.of(call.name()).orElseGet(MissProbe::miss);
+    }
+
+    /** The end of a hoisted chain: its last join step's {@code slot}, the {@code table} that reads, and what that is,
+     *  known where an expression reads another table's column there. */
+    record Hoisted(String slot, String table, @com.legend.base.Nullable StoreRelation end) {
     }
 
     /** What the surrounding pipeline exposes to expression translation. */
@@ -59,59 +93,119 @@ final class RelOpTranslator {
 
         boolean hasSlots();
 
-        /** Alias of the hoisted join step for {@code chain}; loud if absent. */
-        @com.legend.base.Nullable String slotFor(List<JoinChainElement> chain);
+        /** Where the hoisted join steps of {@code chain}, written from {@code db}, end; loud if there are none. */
+        Hoisted hoisted(@com.legend.base.Nullable String db, List<JoinChainElement> chain);
 
-        @com.legend.base.Nullable String targetTable(@com.legend.base.Nullable String alias);
+        /** Whether this translation expands a MAPPING or lifts a store VIEW (E.5, LiftedViews). Each has a record
+         *  that checked the model first (MappingReferences; compiler.element.ViewRecord), and a shape lite cannot
+         *  write yet is a gap in both ({@link #gap}). They differ in one place, a {@code {target}} outside a join's
+         *  condition: a mapping's record refuses it, so meeting it here is a bug; a view's is legend-engine's to
+         *  compile, so it is a gap. */
+        boolean expandsMapping();
 
-        /** Whether the hoisted slot's target relation declares {@code column}
-         * (unquoted-identifier case rules). */
-        boolean targetHasColumn(@com.legend.base.Nullable String alias, String column);
+        /** The section the translated text is written in: the mapping's, or in the view lift the view's database's. */
+        SynthesizedNames.Section names();
 
-        /** Outside any pipeline: nothing is ambiguous, no slots exist. */
-        PipelineView NONE = new PipelineView() {
-            @Override public boolean targetHasColumn(
-                    @com.legend.base.Nullable String alias, String column) {
-                return false;
-            }
-            @Override public Set<String> ambiguousTables() {
-                return Set.of();
-            }
-            @Override public boolean hasSlots() {
-                return false;
-            }
-            @Override public String slotFor(List<JoinChainElement> chain) {
-                throw new IllegalStateException("no pipeline slots in this context");
-            }
-            @Override public @com.legend.base.Nullable String targetTable(
-                    @com.legend.base.Nullable String alias) {
-                return null;
-            }
-        };
+        /** Outside any pipeline, in a mapping's expansion ({@code mapping}) or in the view lift (a view's join
+         *  conditions): nothing is ambiguous, no slots exist. */
+        static PipelineView outside(boolean mapping, SynthesizedNames.Section names) {
+            return new PipelineView() {
+                @Override public Set<String> ambiguousTables() {
+                    return Set.of();
+                }
+                @Override public boolean hasSlots() {
+                    return false;
+                }
+                @Override public Hoisted hoisted(@com.legend.base.Nullable String db,
+                        List<JoinChainElement> chain) {
+                    throw new IllegalStateException("no pipeline slots in this context");
+                }
+                @Override public boolean expandsMapping() {
+                    return mapping;
+                }
+                @Override public SynthesizedNames.Section names() {
+                    return names;
+                }
+            };
+        }
+    }
+
+    /** A shape lite cannot translate yet: a gap of lite's, never the model's error. A mapping's expansion is refused
+     *  with it when a query needs the mapping (the normalizer on demand, 2026-12-16; register S1); a view's lift
+     *  keeps it as the view's wall, met where a mapping or a query reads the view (views follow the edition,
+     *  2026-12-19: until then a view's gap was a model error, failing every build of the model). */
+    static UnsupportedMappingException gap(String reason) {
+        return new UnsupportedMappingException(reason);
     }
 
     static void collectTablesIn(RelationalOperation op, Set<String> sink) {
         if (op.navigatesJoin()) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "JoinNavigation inside expression");
+            throw gap("JoinNavigation inside expression");
         }
         sink.addAll(op.tables());
     }
 
-    static ValueSpecification columnRead(String table, String column,
-                                                Map<String, ValueSpecification> tableScope,
-                                                String defaultTable, PipelineView pipeline) {
-        ValueSpecification base = tableScope.get(table);
+    /** {@code table}'s {@code column}, read from {@code defaultTable} where the table is not in reach. */
+    TypedSpec columnRead(String table, String column, String defaultTable) {
+        TypedSpec base = rowOf(table);
         if (base == null && pipeline.ambiguousTables().contains(table)) {
             throw ambiguousTableRef(table, column);
         }
-        if (base == null) base = tableScope.get(defaultTable);
+        if (base == null) base = rowOf(defaultTable);
         if (base == null) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE, 
-                    "No row variable in scope for table '" + table
-                  + "'; available=" + tableScope.keySet());
+            // a read of a table the mapping never joins: legend-engine compiles it, so in a mapping it is a gap of
+            // lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
+            String reason = "No row variable in scope for table '" + table
+                  + "'; available=" + inReach();
+            throw gap(reason);
         }
-        return new AppliedProperty(base, column);
+        return b.read(base, column);
+    }
+
+    /** A value a property or a view's column maps to, or one a {@code case} or an {@code if} chooses. The store's {@code sqlNull()} is no
+     *  value there, Pure's {@code []}: read as the instance of a class it is declared to answer, it gives the choice no
+     *  type but {@code Any}, whose value is a document and whose null is one too. */
+    TypedSpec value(RelationalOperation op) {
+        return isNull(op) ? b.none() : translate(op);
+    }
+
+    /** {@code op}, the value of a Boolean property, with the strings 'true' and 'false' it comes to as the truths they
+     *  spell: legend-engine keeps the strings in its SQL and reads its answer as the property's type. Any other string
+     *  stays, and the type-checker refuses it. */
+    static RelationalOperation truths(RelationalOperation op) {
+        return switch (op) {
+            case RelationalOperation.Literal lit -> "true".equals(lit.value()) ? new RelationalOperation.Literal(true)
+                    : "false".equals(lit.value()) ? new RelationalOperation.Literal(false) : lit;
+            case RelationalOperation.Group g -> new RelationalOperation.Group(truths(g.inner()));
+            case RelationalOperation.JoinNavigation nav when nav.terminal() != null ->
+                    new RelationalOperation.JoinNavigation(nav.databaseName(), nav.chain(), truths(nav.terminal()));
+            case RelationalOperation.FunctionCall call -> {
+                DynaFn fn = dyna(call);
+                int size = call.args().size();
+                if (!(fn == DynaFn.GROUP && size == 1 || fn == DynaFn.IF && size == 3
+                        || fn == DynaFn.CASE && size >= 3 && size % 2 == 1)) {
+                    yield call;
+                }
+                List<RelationalOperation> args = new java.util.ArrayList<>(call.args());
+                for (int i = 0; i < size; i++) {
+                    // what a choice answers: after each condition, and in the end
+                    if (fn == DynaFn.IF ? i > 0 : i % 2 == 1 || i == size - 1) {
+                        args.set(i, truths(args.get(i)));
+                    }
+                }
+                yield new RelationalOperation.FunctionCall(call.name(), args);
+            }
+            default -> op;
+        };
+    }
+
+    /** Whether {@code op} is the store's {@code sqlNull()}. */
+    static boolean isNull(RelationalOperation op) {
+        RelationalOperation inner = op;
+        while (inner instanceof RelationalOperation.Group g) {
+            inner = g.inner();
+        }
+        return inner instanceof RelationalOperation.FunctionCall call && dyna(call) == DynaFn.SQL_NULL;
     }
 
     /**
@@ -124,53 +218,67 @@ final class RelOpTranslator {
      * Comparisons/logical ops do NOT route here — their optionality
      * semantics are their own.
      */
-    private static List<ValueSpecification> translateArgs(
-            RelationalOperation.FunctionCall call,
-            Map<String, ValueSpecification> tableScope,
-            @com.legend.base.Nullable ValueSpecification targetVarOrNull, @com.legend.base.Nullable Variable rowBindOrNull,
-            PipelineView pipeline) {
-        return call.args().stream()
-                .map(a -> {
-                    ValueSpecification t = translate(a, tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline);
-                    // JOIN CONDITIONS (a target var is bound) stay VERBATIM
-                    // — the engine preserves them and join-key extraction
-                    // reads bare column shapes; only PROPERTY expressions
-                    // get the scalar conform.
-                    return targetVarOrNull == null
-                            && a instanceof RelationalOperation.ColumnRef
-                            ? Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(t)) : t;
-                })
-                .toList();
+    private List<TypedSpec> translateArgs(RelationalOperation.FunctionCall call) {
+        List<TypedSpec> args = new ArrayList<>(call.args().size());
+        for (RelationalOperation arg : call.args()) {
+            TypedSpec value = translate(arg);
+            args.add(isScalar(arg) ? b.one(value) : value);
+        }
+        return args;
     }
 
-    /** The dyna lane's to-one trust wrap (SQL null-propagates; the
-     * lowering's erasure makes toOne free) — ONE spelling for every
-     * dyna emission whose pure counterpart is strict [1]. */
-    private static ValueSpecification toOne(ValueSpecification v) {
-        return Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(v));
+    /** Whether {@code op} is a column read as an SQL scalar, whose null is SQL's to answer for. A join's own condition,
+     *  the one with a target and no row, stays as written: join-key extraction reads its bare columns. */
+    private boolean isScalar(RelationalOperation op) {
+        return (target == null || row != null)
+                && (op instanceof RelationalOperation.ColumnRef || op instanceof RelationalOperation.TargetColumnRef);
     }
 
-    private static List<ValueSpecification> toOneAll(List<ValueSpecification> vs) {
-        // COLLECTION operands stay bare (an in-list is genuinely many —
-        // toOne over it would be the very stamp lie the invariant
-        // catches; the corpus 'in'-prefix family proved it)
-        return vs.stream().map(v -> v instanceof
-                        com.legend.protocol.spec.PureCollection ? v : toOne(v))
-                .toList();
+    /** The operands of {@code call}, each taken as exactly one: SQL's null propagates through the call. A list stays
+     *  as it is: it holds many. */
+    private List<TypedSpec> eachOne(RelationalOperation.FunctionCall call) {
+        List<TypedSpec> args = new ArrayList<>(call.args().size());
+        for (RelationalOperation arg : call.args()) {
+            TypedSpec value = translate(arg);
+            args.add(isList(arg) ? value : b.one(value));
+        }
+        return args;
+    }
+
+    /** Whether {@code op} is a list as written, alone or at the end of a chain. */
+    private static boolean isList(RelationalOperation op) {
+        return switch (op) {
+            case RelationalOperation.ArrayLiteral ignored -> true;
+            case RelationalOperation.Group g -> isList(g.inner());
+            case RelationalOperation.FunctionCall call -> dyna(call) == DynaFn.GROUP && call.args().size() == 1
+                    && isList(call.args().get(0));
+            case RelationalOperation.JoinNavigation at -> at.terminal() != null && isList(at.terminal());
+            default -> false;
+        };
+    }
+
+    /** A Boolean a mapping's {@code and}, {@code or}, {@code case} or {@code if} asks: one that may be NULL stands there
+     *  as it is, as SQL reads it. */
+    private TypedSpec condition(RelationalOperation operand) {
+        if (operand instanceof RelationalOperation.Group g) {
+            return condition(g.inner());
+        }
+        TypedSpec read = translate(operand);
+        // (a comparison is a Boolean already, and a join's readers split its condition by them)
+        return operand instanceof RelationalOperation.Comparison || operand instanceof RelationalOperation.BooleanOp
+                || operand instanceof RelationalOperation.IsNull || operand instanceof RelationalOperation.IsNotNull
+                ? read : b.one(read);
     }
 
     /** {@code cast(v, @String)} — the SQL VARCHAR coercion emission. */
-    private static ValueSpecification strCast(ValueSpecification v) {
-        return Calls.platform("cast", List.of(v,
-                new TypeAnnotation.Named(
-                        new TypeExpression.NameRef("String"))));
+    private TypedSpec strCast(TypedSpec v) {
+        return b.cast(v, "String");
     }
 
     /** The SQL type name in {@code extractFromSemiStructured}'s third
      *  argument, as the pure primitive it extracts to (the engine's own
      *  tests spell 'VARCHAR'/'INTEGER'/...). */
-    private static String pureTypeFor(String sqlType) {
+    static String pureTypeFor(String sqlType) {
         return switch (sqlType.toUpperCase(java.util.Locale.ROOT)) {
             // the engine's own list (dbExtension.pure,
             // processExtractFromSemiStructured: BOOLEAN, CHAR, VARCHAR,
@@ -186,16 +294,15 @@ final class RelOpTranslator {
             case "BOOLEAN", "BIT" -> "Boolean";
             case "DATE" -> "StrictDate";
             case "TIMESTAMP", "DATETIME" -> "DateTime";
-            // SEMISTRUCTURED (a sub-document, not a scalar) and the engine's
-            // trailing [] array suffix have no scalar pure type here: LOUD,
-            // never guessed.
-            default -> throw new ModelException(
-                    LegendCompileException.Phase.NORMALIZE,
+            // SEMISTRUCTURED (a sub-document, not a scalar) has no scalar
+            // pure type here: LOUD, never guessed (a gap of lite's, refused when a query needs the mapping or the view: the normalizer on
+            // demand, 2026-12-16; a view's lift since 2026-12-19)
+            default -> throw gap(
                     "Unsupported SQL type '" + sqlType
                             + "' in extractFromSemiStructured (the engine's scalar list is"
                             + " BOOLEAN, CHAR, VARCHAR, STRING, INTEGER, DECIMAL, FLOAT,"
-                            + " DATE, DATETIME, TIMESTAMP; SEMISTRUCTURED and []-suffixed"
-                            + " array element types are not realized here yet)");
+                            + " DATE, DATETIME, TIMESTAMP; SEMISTRUCTURED is read as an array's"
+                            + " element, 'SEMISTRUCTURED[]', only)");
         };
     }
 
@@ -205,8 +312,10 @@ final class RelOpTranslator {
      * table name, which cannot pick between two sub-rows of the same table.
      * Fail loudly with guidance rather than resolve to an arbitrary sub-row.
      */
-    private static ModelException ambiguousTableRef(String table, String column) {
-        return new ModelException(LegendCompileException.Phase.NORMALIZE, 
+    private static RuntimeException ambiguousTableRef(String table, String column) {
+        // a gap of lite's, refused when a query needs the mapping or the view (the normalizer on demand, 2026-12-16;
+        // a view's lift since 2026-12-19)
+        return gap(
                 "Ambiguous column reference '" + table + "." + column + "': the join "
               + "chain reaches table '" + table + "' through more than one path, so a "
               + "bare column reference cannot identify which sub-row is meant. Pin the "
@@ -214,52 +323,58 @@ final class RelOpTranslator {
               + table + "." + column + ").");
     }
 
-    static ValueSpecification translate(RelationalOperation op,
-                                                    Map<String, ValueSpecification> tableScope,
-                                                    @com.legend.base.Nullable ValueSpecification targetVarOrNull,
-                                                    @com.legend.base.Nullable Variable rowBindOrNull,
-                                                    PipelineView pipeline) {
+    TypedSpec translate(RelationalOperation op) {
         return switch (op) {
             case RelationalOperation.ColumnRef ref -> {
                 // scope registers canonical names (MappingNormalizer owns
                 // the default-schema spelling rule)
                 String refTable = MappingNormalizer.canonicalTable(ref.table());
-                ValueSpecification path = tableScope.get(refTable);
+                TypedSpec path = rowOf(refTable);
                 if (path == null && pipeline.ambiguousTables().contains(refTable)) {
                     throw ambiguousTableRef(refTable, ref.column());
                 }
                 if (path == null) {
-                    throw new ModelException(LegendCompileException.Phase.NORMALIZE, 
-                            "ColumnRef references table '" + refTable
-                          + "' not in scope; available=" + tableScope.keySet());
+                    // an expression reading a table it never joins: legend-engine compiles such a mapping, and such
+                    // a view's column, so it is a gap of lite's, refused when a query needs it (the normalizer on
+                    // demand, 2026-12-16; a view's lift since 2026-12-19)
+                    String reason = "ColumnRef references table '" + refTable
+                          + "' not in scope; available=" + inReach();
+                    throw gap(reason);
                 }
-                yield new AppliedProperty(path, ref.column());
+                yield b.read(path, ref.column());
             }
             case RelationalOperation.TargetColumnRef tref -> {
-                if (targetVarOrNull == null) {
-                    throw new ModelException(LegendCompileException.Phase.NORMALIZE, 
-                            "TargetColumnRef {target}." + tref.column()
-                          + " outside a join condition context");
+                if (target == null) {
+                    // a mapping's is refused. In a view's column legend-engine compiles it, so the lift has a
+                    // gap: lite writes no {target} outside a join's condition (legend-pure refuses such a view,
+                    // its edition's rule and lite's: ViewRecord.tableOfAnotherDatabase)
+                    String reason = MappingReferences.targetOutsideJoin(tref.column());
+                    throw pipeline.expandsMapping() ? MappingReferences.refused(reason) : gap(reason);
                 }
-                yield new AppliedProperty(targetVarOrNull, tref.column());
+                yield b.read(target, tref.column());
             }
-            case RelationalOperation.Literal lit -> literalToValueSpec(lit.value());
+            case RelationalOperation.Literal lit -> literalToValueSpec(b, lit.value());
             case RelationalOperation.FunctionCall call
                     when dyna(call) instanceof DynaFn hashed && DYNA_HASH_TYPES.containsKey(hashed) ->
                     // SQL-lane operand: optional column reads null-
                     // propagate; hash(String[1], ...) is strict — the
                     // 'position' toOne idiom
-                    Calls.platform("hash", List.of(
-                            toOne(translate(call.args().get(0), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline)),
-                            new EnumValue("meta::pure::functions::hash::HashType",
-                                    java.util.Objects.requireNonNull(DYNA_HASH_TYPES.get(hashed)))));
+                    b.call("hash", b.one(translate(call.args().get(0))),
+                            b.enumValue("meta::pure::functions::hash::HashType",
+                                    java.util.Objects.requireNonNull(DYNA_HASH_TYPES.get(hashed))));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.DAY_OF_WEEK && call.args().size() == 1 ->
                     // the DYNA returns the day NAME (a string); pure's
                     // dayOfWeek returns the enum — toString is the name
-                    Calls.platform("toString", List.of(Calls.platform("dayOfWeek", translateArgs(call, tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline))));
+                    b.call("toString", b.call("dayOfWeek", translateArgs(call)));
+            // the DYNAs month and quarter are the NUMBERS, where Pure's of those names are enumerations; monthName is the
+            // name, as dayOfWeek's is
+            case RelationalOperation.FunctionCall call
+                    when (dyna(call) == DynaFn.MONTH || dyna(call) == DynaFn.QUARTER) && call.args().size() == 1 ->
+                    b.call(dyna(call) == DynaFn.MONTH ? "monthNumber" : "quarterNumber", eachOne(call));
+            case RelationalOperation.FunctionCall call
+                    when dyna(call) == DynaFn.MONTH_NAME && call.args().size() == 1 ->
+                    b.call("toString", b.call("month", eachOne(call)));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.DAY_OF_WEEK_NUMBER
                     && (call.args().size() == 1 || call.args().size() == 2) -> {
@@ -275,7 +390,7 @@ final class RelOpTranslator {
                                 || !(lit.value() instanceof String ws)
                                 || !(ws.equalsIgnoreCase("Monday")
                                         || ws.equalsIgnoreCase("Sunday"))) {
-                            throw new NotImplementedException(
+                            throw new UnsupportedMappingException(
                                     "dayOfWeekNumber requires 'Sunday' or"
                                   + " 'Monday' as the week start (engine assert)");
                         }
@@ -283,15 +398,10 @@ final class RelOpTranslator {
                     }
                     // SQL-lane operand (the 'position' toOne idiom):
                     // dayOfWeekNumber's real signature is strict Date[1]
-                    ValueSpecification iso = Calls.platform("dayOfWeekNumber",
-                            List.of(toOne(translate(call.args().get(0), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline))));
+                    TypedSpec iso = b.call("dayOfWeekNumber", b.one(translate(call.args().get(0))));
                     yield weekStart.equalsIgnoreCase("Monday")
                             ? iso
-                            : Calls.infixRun("plus", List.of(
-                                    Calls.platform("mod", List.of(iso,
-                                            new CInteger(7L))),
-                                    new CInteger(1L)));
+                            : b.run("plus", b.call("mod", iso, b.whole(7L)), b.whole(1L));
             }
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.ADJUST && call.args().size() == 3
@@ -299,18 +409,13 @@ final class RelOpTranslator {
                     && ul.value() instanceof String unit -> {
                     // the dyna spells the DurationUnit as a string literal;
                     // operands are SQL-lane (the 'position' toOne idiom)
-                    yield Calls.platform("adjust", List.of(
-                            toOne(translate(call.args().get(0), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline)),
-                            toOne(translate(call.args().get(1), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline)),
-                            new EnumValue("meta::pure::functions::date::DurationUnit",
-                                    unit.toUpperCase(java.util.Locale.ROOT))));
+                    yield b.call("adjust", b.one(translate(call.args().get(0))), b.one(translate(call.args().get(1))),
+                            b.enumValue("meta::pure::functions::date::DurationUnit",
+                                    unit.toUpperCase(java.util.Locale.ROOT)));
             }
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.CONVERT_TIME_ZONE && call.args().size() == 3 ->
-                    Calls.exact(Pure.Lite.CONVERT_TIME_ZONE_FORMAT, translateArgs(call,
-                            tableScope, targetVarOrNull, rowBindOrNull, pipeline));
+                    b.exact(Pure.Lite.CONVERT_TIME_ZONE_FORMAT, translateArgs(call));
             // FORMAT dynafunctions: parseDate/convertDate/convertDateTime/
             // toTimestamp with a format string route to the lite natives
             // (strptime with translated tokens at lowering); convertDate
@@ -318,38 +423,30 @@ final class RelOpTranslator {
             // the VARCHAR coercion.
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.PARSE_DATE && call.args().size() == 2 ->
-                    Calls.exact(Pure.Lite.PARSE_DATE_FORMAT, translateArgs(call, tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline));
+                    b.exact(Pure.Lite.PARSE_DATE_FORMAT, translateArgs(call));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.CONVERT_DATE && call.args().size() <= 2 -> {
-                    List<ValueSpecification> as = translateArgs(call, tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline);
-                    yield Calls.exact(Pure.Lite.CONVERT_DATE_FORMAT,
-                            as.size() == 2 ? as
-                                    : List.of(as.get(0), new CString("yyyy-MM-dd")));
+                    List<TypedSpec> as = translateArgs(call);
+                    yield b.exact(Pure.Lite.CONVERT_DATE_FORMAT, as.size() == 2 ? as
+                                    : List.of(as.get(0), b.text("yyyy-MM-dd")));
             }
             case RelationalOperation.FunctionCall call
                     when (dyna(call) == DynaFn.CONVERT_DATE_TIME
                             || dyna(call) == DynaFn.TO_TIMESTAMP)
                     && call.args().size() == 2 ->
-                    Calls.exact(Pure.Lite.CONVERT_DATE_TIME_FORMAT, translateArgs(call,
-                            tableScope, targetVarOrNull, rowBindOrNull, pipeline));
+                    b.exact(Pure.Lite.CONVERT_DATE_TIME_FORMAT, translateArgs(call));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.CONVERT_VARCHAR128 && call.args().size() == 1 ->
-                    strCast(translate(call.args().get(0), tableScope, targetVarOrNull,
-                            rowBindOrNull, pipeline));
+                    strCast(translate(call.args().get(0)));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.SPLIT_PART && call.args().size() == 3 -> {
                     // the DYNAFUNCTION accepts a string-typed part index (the
                     // corpus maps VARCHAR columns); pure splitPart requires
                     // Integer — conform by EMISSION: cast(@Integer) is a
                     // no-op on integer columns, CAST AS BIGINT on text
-                    ValueSpecification a0 = translate(call.args().get(0), tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline);
-                    ValueSpecification a1 = translate(call.args().get(1), tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline);
-                    ValueSpecification a2 = translate(call.args().get(2), tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline);
+                    TypedSpec a0 = translate(call.args().get(0));
+                    TypedSpec a1 = translate(call.args().get(1));
+                    TypedSpec a2 = translate(call.args().get(2));
                     // token/part are strict [1] in pure's signature; a
                     // column operand is SQL-lane null-propagating — the
                     // 'position' toOne idiom (a0 stays bare: pure's own
@@ -360,13 +457,7 @@ final class RelOpTranslator {
                     // (splitPart.pure: 'Hello World'->splitPart(' ', 0) is
                     // 'Hello') — conform by emission, part - 1. (Empty
                     // tokens still differ: SQL keeps them, pure drops them.)
-                    yield Calls.platform("splitPart", List.of(a0,
-                            toOne(a1),
-                            Calls.infixRun("minus", List.of(
-                                    Calls.platform("cast", List.of(toOne(a2),
-                                            new TypeAnnotation.Named(
-                                                    new TypeExpression.NameRef("Integer")))),
-                                    new CInteger(1L)))));
+                    yield b.call("splitPart", a0, b.one(a1), b.run("minus", b.cast(b.one(a2), "Integer"), b.whole(1L)));
             }
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.CASE && call.args().size() >= 3
@@ -374,33 +465,31 @@ final class RelOpTranslator {
                     // the relational 'case' dynafunction:
                     // case(c1, v1 [, c2, v2 ...], default) — pure spells it
                     // as nested if(cond, {|then}, {|else})
-                    ValueSpecification tail = translate(
-                            call.args().get(call.args().size() - 1),
-                            tableScope, targetVarOrNull, rowBindOrNull, pipeline);
+                    TypedSpec tail = value(
+                            call.args().get(call.args().size() - 1));
                     for (int i = call.args().size() - 3; i >= 0; i -= 2) {
-                        ValueSpecification cond = translate(call.args().get(i),
-                                tableScope, targetVarOrNull, rowBindOrNull, pipeline);
-                        ValueSpecification then = translate(call.args().get(i + 1),
-                                tableScope, targetVarOrNull, rowBindOrNull, pipeline);
-                        tail = Calls.platform("if", List.of(cond,
-                                new LambdaFunction(List.of(), List.of(then)),
-                                new LambdaFunction(List.of(), List.of(tail))));
+                        TypedSpec cond = condition(call.args().get(i));
+                        TypedSpec then = value(call.args().get(i + 1));
+                        tail = b.choice(cond, then, tail);
                     }
                     yield tail;
             }
-            default -> translateTail(op, tableScope, targetVarOrNull,
-                    rowBindOrNull, pipeline);
+            default -> translateTail(op);
         };
     }
 
+    private static final String LAMBDA_PENDING =
+            "a lambda over an array (array_reduce) is not supported by this platform yet";
+
     /** Arm group 2 of the relational-op dispatch (sequential order
      * preserved — the split is at an arm boundary). */
-    private static ValueSpecification translateTail(RelationalOperation op,
-            Map<String, ValueSpecification> tableScope,
-            @com.legend.base.Nullable ValueSpecification targetVarOrNull,
-            @com.legend.base.Nullable Variable rowBindOrNull,
-            PipelineView pipeline) {
+    private TypedSpec translateTail(RelationalOperation op) {
         return switch (op) {
+            // coalesce([a, b]) is coalesce(a, b): a list holds no absent value, so it cannot be written as one
+            case RelationalOperation.FunctionCall call
+                    when dyna(call) == DynaFn.COALESCE && call.args().size() == 1
+                    && call.args().get(0) instanceof RelationalOperation.ArrayLiteral list ->
+                    translate(new RelationalOperation.FunctionCall(call.name(), list.elements()));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.CONCAT && call.args().size() >= 2 -> {
                     // The variadic 'concat' dynafunction has NO pure-function
@@ -413,32 +502,31 @@ final class RelOpTranslator {
                     // strings.
                     // ONE run: string::plus(String[*]) — the engine's n-ary
                     // carrier, exactly what the parser spells for a + b + c
-                    List<ValueSpecification> parts = new ArrayList<>(call.args().size());
+                    List<TypedSpec> parts = new ArrayList<>(call.args().size());
                     for (RelationalOperation part : call.args()) {
-                        parts.add(toOne(strCast(translate(part, tableScope,
-                                targetVarOrNull, rowBindOrNull, pipeline))));
+                        parts.add(b.one(strCast(translate(part))));
                     }
                     yield parts.size() == 1 ? parts.get(0)
-                            : Calls.infixRun("plus", parts);
+                            : b.run("plus", parts);
             }
-            // extractFromSemiStructured(col, 'path', 'SQLTYPE'): the ENGINE's
-            // semistructured scalar extraction (core_relational grammar —
-            // probe json-get-spelling) — real pure's to(get(col, 'path'),
-            // @Type) (the same emission the JSON-source synthesizer uses:
-            // text-extraction then cast).
+            case RelationalOperation.FunctionCall call
+                    when new SemiStructuredArrays(b, this).value(call) instanceof TypedSpec read -> read;
+            // extractFromSemiStructured(col, 'a.b[0]', 'SQLTYPE'): real pure's to(get(get(get(col, 'a'), 'b'), 0), @Type)
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.EXTRACT_FROM_SEMI_STRUCTURED
                     && call.args().size() == 3
+                    && call.args().get(1) instanceof RelationalOperation.Literal written
+                    && written.value() instanceof String path
                     && call.args().get(2) instanceof RelationalOperation.Literal lit
-                    && lit.value() instanceof String sqlType ->
-                    Calls.platform("to", List.of(
-                            Calls.platform("get", List.of(
-                                    translate(call.args().get(0), tableScope, targetVarOrNull,
-                                            rowBindOrNull, pipeline),
-                                    translate(call.args().get(1), tableScope, targetVarOrNull,
-                                            rowBindOrNull, pipeline))),
-                            new TypeAnnotation.Named(
-                                    new TypeExpression.NameRef(pureTypeFor(sqlType)))));
+                    && lit.value() instanceof String sqlType -> {
+                TypedSpec value = translate(call.args().get(0));
+                yield b.to(SemiStructuredPath.read(b, value, path), pureTypeFor(sqlType));
+            }
+            // written any other way (two arguments, a path or a type that is no string): legend-engine compiles it, and
+            // lite writes no Pure for it yet
+            case RelationalOperation.FunctionCall call when dyna(call) == DynaFn.EXTRACT_FROM_SEMI_STRUCTURED ->
+                    throw gap("extractFromSemiStructured is written here with other arguments than a value, a path"
+                            + " and a type's name; that shape is not supported by this platform yet");
             // Dynafunction spellings with no same-named pure native:
             // isNull/isNotNull ARE isEmpty/isNotEmpty on [0..1] values;
             // group(x) is parenthesization; if's branches must be THUNKS
@@ -453,11 +541,7 @@ final class RelOpTranslator {
             // database's STRPOS verbatim), so Pure's indexOf can take Pure's 0-based meaning
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.INDEX_OF && call.args().size() == 2 ->
-                    Calls.exact(com.legend.builtin.Pure.Lite.SQL_POSITION, List.of(
-                            translate(call.args().get(0), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline),
-                            translate(call.args().get(1), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline)));
+                    b.exact(com.legend.builtin.Pure.Lite.SQL_POSITION, eachOne(call));
             // dyna 'substring' is SQL SUBSTRING (1-based start, LENGTH
             // third arg) and the RELATIONAL substring rule is now a
             // VERBATIM passthrough with the H2 sub-1-start clamp — args
@@ -473,8 +557,7 @@ final class RelOpTranslator {
                     && (call.args().size() == 2 || call.args().size() == 3) ->
                 // A3 (PR1): SQL's SUBSTRING by name, lite's sqlSubstring (verbatim), so Pure's substring can take
                 // Pure's meaning
-                Calls.exact(com.legend.builtin.Pure.Lite.SQL_SUBSTRING, toOneAll(translateArgs(call,
-                        tableScope, targetVarOrNull, rowBindOrNull, pipeline)));
+                b.exact(com.legend.builtin.Pure.Lite.SQL_SUBSTRING, eachOne(call));
             // dyna 'add'/'sub' are SQL ARITHMETIC — pure spells them
             // plus/minus; the bare names would hit pure's COLLECTION
             // add(T[*],T[1]) and type [*]
@@ -485,14 +568,10 @@ final class RelOpTranslator {
             // idiom below, now uniform across the dyna emissions.
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.ADD && call.args().size() == 2 ->
-                    Calls.infixRun("plus", toOneAll(translateArgs(call,
-                            tableScope, targetVarOrNull, rowBindOrNull,
-                            pipeline)));
+                    b.run("plus", eachOne(call));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.SUB && call.args().size() == 2 ->
-                    Calls.infixRun("minus", toOneAll(translateArgs(call,
-                            tableScope, targetVarOrNull, rowBindOrNull,
-                            pipeline)));
+                    b.run("minus", eachOne(call));
             // SQL POSITION(needle, haystack) — 1-based, arguments REVERSED
             // vs pure's indexOf(haystack, needle); forwards verbatim like
             // the indexOf dynafunction above (C1.5c made the rule 1-based)
@@ -502,48 +581,33 @@ final class RelOpTranslator {
                     // otherwise infect the whole arithmetic chain with [*]
                     // (SQL null-propagates; erasure makes toOne free); A3 (PR1): SQL's position by name, lite's
                     // sqlPosition
-                    Calls.exact(com.legend.builtin.Pure.Lite.SQL_POSITION, List.of(
-                            Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(
-                                    translate(call.args().get(1), tableScope,
-                                            targetVarOrNull, rowBindOrNull,
-                                            pipeline))),
-                            translate(call.args().get(0), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline)));
+                    b.exact(com.legend.builtin.Pure.Lite.SQL_POSITION, b.one(translate(call.args().get(1))),
+                            translate(call.args().get(0)));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.IS_NULL && call.args().size() == 1 ->
-                    Calls.platform("isEmpty", List.of(translate(call.args().get(0),
-                            tableScope, targetVarOrNull, rowBindOrNull, pipeline)));
+                    b.call("isEmpty", translate(call.args().get(0)));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.IS_NOT_NULL && call.args().size() == 1 ->
-                    Calls.platform("isNotEmpty", List.of(translate(call.args().get(0),
-                            tableScope, targetVarOrNull, rowBindOrNull, pipeline)));
+                    b.call("isNotEmpty", translate(call.args().get(0)));
+            case RelationalOperation.FunctionCall call when dyna(call) == DynaFn.NULL_SAFE_EQUAL ->
+                    b.call("not", b.exact(com.legend.builtin.Pure.Lite.IS_DISTINCT_FROM, eachOne(call)));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.GROUP && call.args().size() == 1 ->
-                    translate(call.args().get(0), tableScope, targetVarOrNull,
-                            rowBindOrNull, pipeline);
+                    translate(call.args().get(0));
             case RelationalOperation.FunctionCall call
                     when dyna(call) == DynaFn.IF && call.args().size() == 3 ->
-                    Calls.platform("if", List.of(
-                            translate(call.args().get(0), tableScope, targetVarOrNull,
-                                    rowBindOrNull, pipeline),
-                            new LambdaFunction(List.of(), List.of(
-                                    translate(call.args().get(1), tableScope, targetVarOrNull,
-                                            rowBindOrNull, pipeline))),
-                            new LambdaFunction(List.of(), List.of(
-                                    translate(call.args().get(2), tableScope, targetVarOrNull,
-                                            rowBindOrNull, pipeline)))));
+                    b.choice(condition(call.args().get(0)), 
+                                    value(call.args().get(1)), 
+                                    value(call.args().get(2)));
             case RelationalOperation.FunctionCall call
                     when (dyna(call) == DynaFn.OR || dyna(call) == DynaFn.AND)
                     && call.args().size() > 2 -> {
                 // The or/and DYNAs are VARIADIC (corpus testMerge.pure:121
                 // or(4 disjuncts)); real pure boolean::or/and are binary —
                 // conform by emission: fold left into nested binary calls.
-                ValueSpecification acc = translate(call.args().get(0),
-                        tableScope, targetVarOrNull, rowBindOrNull, pipeline);
+                TypedSpec acc = condition(call.args().get(0));
                 for (int i = 1; i < call.args().size(); i++) {
-                    acc = Calls.platform(call.name(), List.of(acc,
-                            translate(call.args().get(i), tableScope,
-                                    targetVarOrNull, rowBindOrNull, pipeline)));
+                    acc = b.call(call.name(), acc, condition(call.args().get(i)));
                 }
                 yield acc;
             }
@@ -558,58 +622,49 @@ final class RelOpTranslator {
             // in the 'position' toOne idiom (typing-level trust; the
             // lowering's erasure keeps SQL identical, and [1] args are
             // unaffected).
-            case RelationalOperation.FunctionCall call -> operatorCall(
-                    dynaFnName(call), dynaFnCandidates(call),
-                    toOneAll(translateArgs(call, tableScope, targetVarOrNull,
-                            rowBindOrNull, pipeline)));
+            case RelationalOperation.FunctionCall call -> {
+                // named before its arguments are read: an unsupported dynafunction is refused first
+                String name = dynaFnName(call);
+                yield functionCall(call, name,
+                        eachOne(call));
+            }
             case RelationalOperation.Comparison cmp -> {
                 // a RELATIONAL comparison over a column has SQL null
                 // semantics BY DEFINITION — conform by EMISSION (toOne;
                 // erasure at lowering) so the [1] overload applies and no
                 // [0..1] guard conjunct spells (engine mapping-~filter /
                 // view-filter SQL is bare; the guards belong to USER pure
-                // filters only). Join conditions stay verbatim.
-                java.util.function.Function<RelationalOperation,
-                        ValueSpecification> side = o -> {
-                    ValueSpecification t = translate(o, tableScope,
-                            targetVarOrNull, rowBindOrNull, pipeline);
-                    return targetVarOrNull == null
-                            && o instanceof RelationalOperation.ColumnRef
-                            ? Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(t)) : t;
-                };
-                AppliedFunction c = Calls.platform(
-                        comparisonFn(cmp.op()),
-                        List.of(side.apply(cmp.left()),
-                                side.apply(cmp.right())));
-                // NEQ emits not(equal(...)) — real pure has no notEqual.
-                yield cmp.op() == ComparisonOp.NEQ
-                        ? Calls.platform("not", List.of(c)) : c;
+                // filters only).
+                TypedSpec left = translate(cmp.left());
+                TypedSpec right = translate(cmp.right());
+                yield b.call(comparisonFn(cmp.op()), isScalar(cmp.left()) ? b.one(left) : left,
+                        isScalar(cmp.right()) ? b.one(right) : right);
             }
-            case RelationalOperation.BooleanOp bo -> Calls.platform(
-                    bo.op() == LogicalOp.AND ? "and" : "or",
-                    List.of(translate(bo.left(),  tableScope, targetVarOrNull,
-                                    rowBindOrNull, pipeline),
-                            translate(bo.right(), tableScope, targetVarOrNull,
-                                    rowBindOrNull, pipeline)));
+            case RelationalOperation.BooleanOp bo -> b.call(bo.op() == LogicalOp.AND ? "and" : "or",
+                    condition(bo.left()), condition(bo.right()));
             // Relational 'is (not) null' translates to REAL pure's
             // isEmpty/isNotEmpty — identical semantics on [0..1] values
             // (the lite isNull/isNotNull natives are gone).
-            case RelationalOperation.IsNull n -> Calls.platform("isEmpty",
-                    List.of(translate(n.operand(), tableScope, targetVarOrNull,
-                            rowBindOrNull, pipeline)));
-            case RelationalOperation.IsNotNull n -> Calls.platform("isNotEmpty",
-                    List.of(translate(n.operand(), tableScope, targetVarOrNull,
-                            rowBindOrNull, pipeline)));
+            case RelationalOperation.IsNull n -> b.call("isEmpty", translate(n.operand()));
+            case RelationalOperation.IsNotNull n -> b.call("isNotEmpty", translate(n.operand()));
             case RelationalOperation.Group g ->
-                    translate(g.inner(), tableScope, targetVarOrNull,
-                            rowBindOrNull, pipeline);
-            case RelationalOperation.ArrayLiteral arr -> new PureCollection(
-                    arr.elements().stream()
-                            .map(e -> translate(e, tableScope, targetVarOrNull,
-                                    rowBindOrNull, pipeline))
-                            .toList());
-            case RelationalOperation.JoinNavigation jn -> joinNavigation(jn,
-                    tableScope, targetVarOrNull, rowBindOrNull, pipeline);
+                    translate(g.inner());
+            // each element a store's value, so one value, as every other operand of a store's function is
+            case RelationalOperation.ArrayLiteral arr -> {
+                List<TypedSpec> values = new ArrayList<>(arr.elements().size());
+                for (RelationalOperation element : arr.elements()) {
+                    TypedSpec value = translate(element);
+                    values.add(element instanceof RelationalOperation.Literal ? value : b.one(value));
+                }
+                yield b.many(values);
+            }
+            case RelationalOperation.JoinNavigation jn -> joinNavigation(jn);
+            case RelationalOperation.LambdaParam parameter
+                    when tables.get(SemiStructuredArrays.PARAMETER + parameter.name())
+                            instanceof TypedSpec element -> element;
+            // a lambda of a function lite does not write (array_reduce)
+            case RelationalOperation.Lambda ignored -> throw gap(LAMBDA_PENDING);
+            case RelationalOperation.LambdaParam ignored -> throw gap(LAMBDA_PENDING);
             // group-1 types never reach here (their arms matched above);
             // javac still needs coverage over the sealed hierarchy
             default -> throw new IllegalStateException(
@@ -618,31 +673,28 @@ final class RelOpTranslator {
     }
 
     /** A hoisted join chain: the pipeline carries it as a join(~alias, ...)
-     * step whose sub-row is $row.&lt;alias&gt;; the terminal (if any) reads
-     * from that sub-row's table scope. */
-    private static ValueSpecification joinNavigation(
-            RelationalOperation.JoinNavigation jn,
-            Map<String, ValueSpecification> tableScope,
-            @com.legend.base.Nullable ValueSpecification targetVarOrNull,
-            @com.legend.base.Nullable Variable rowBindOrNull,
-            PipelineView pipeline) {
-        if (rowBindOrNull == null || !pipeline.hasSlots()) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
+     * step whose sub-row is $row.&lt;alias&gt;; the terminal reads from that
+     * sub-row's table scope (a navigation with no terminal is a gap). */
+    private TypedSpec joinNavigation(RelationalOperation.JoinNavigation jn) {
+        if (row == null || !pipeline.hasSlots()) {
+            // a gap of lite's, refused when a query needs the mapping or the view (the normalizer on demand,
+            // 2026-12-16; a view's lift since 2026-12-19)
+            throw gap(
                     "Nested JoinNavigation in scope without pipeline; "
                   + "JoinNav inside association predicates or join "
                   + "conditions is not supported.");
         }
-        String alias = java.util.Objects.requireNonNull(pipeline.slotFor(jn.chain()),
-                "no pipeline slot for join chain");
-        ValueSpecification subRow = new AppliedProperty(rowBindOrNull, alias);
         if (jn.terminal() == null) {
-            return subRow;
+            // a navigation that reads no column at its end, written as a value (a view's column `x: @J`, a function's
+            // argument, a filter's or a group-by key's, in a view or a mapping): its value would be the joined row
+            // itself, which nothing reads, for a query reads a joined row's columns (Pipelines.rewriteRowReads; until
+            // 2026-12-21 the row was returned here and the first query failed inside lite: the third audit of PR
+            // #386, S2). A shape lite cannot write yet, so a gap, as every such shape is (legend-engine compiles such
+            // a view's column: view-rules.tsv, g29), refused when a query needs the view or the mapping
+            throw gap("a join navigation that reads no column at its end (" + chainText(jn.chain())
+                    + ") is not supported by this platform yet as a value");
         }
-        String terminalTable = pipeline.targetTable(alias);
-        Map<String, ValueSpecification> innerScope = new LinkedHashMap<>(tableScope);
-        if (terminalTable != null) {
-            innerScope.put(terminalTable, subRow);
-        }
+        Hoisted at = pipeline.hoisted(jn.databaseName(), jn.chain());
         // ENGINE (pureToSQLQuery.pure resolveJoinElement): the terminal's
         // columns are re-resolved in the JOINED cursor — reprocessAliases
         // (OldAliasToNewAlias(tac.alias -> op.alias)) for a plain column,
@@ -656,13 +708,19 @@ final class RelOpTranslator {
         // spelled (TestMappingWithViewJoins: `| firmTable.LEGALNAME` after
         // a hop onto a view without LEGALNAME reads the root — the
         // engine's extracted-column projection finds it there). Batch 62.
-        RelationalOperation terminal = terminalTable == null
-                ? jn.terminal()
-                : rebaseToTable(jn.terminal(), terminalTable,
-                        c -> !c.table().equals(terminalTable)
-                                && pipeline.targetHasColumn(alias, c.column()));
-        return translate(terminal, innerScope, targetVarOrNull, rowBindOrNull,
-                pipeline);
+        RelationalOperation terminal = rebaseToTable(jn.terminal(), at.table(),
+                c -> !c.table().equals(at.table()) && java.util.Objects.requireNonNull(at.end(),
+                        "the end of a chain another table's column is read at").has(c.column()));
+        return with(at.table(), b.read(row, at.slot())).translate(terminal);
+    }
+
+    /** A join chain as written: {@code @J1 > @J2}. */
+    private static String chainText(List<JoinChainElement> chain) {
+        StringBuilder out = new StringBuilder();
+        for (JoinChainElement hop : chain) {
+            out.append(out.isEmpty() ? "@" : " > @").append(hop.joinName());
+        }
+        return out.toString();
     }
 
     /** Every column reference inside a join chain's terminal re-aliased to
@@ -681,13 +739,15 @@ final class RelOpTranslator {
         };
     }
 
-    static ValueSpecification literalToValueSpec(Object value) {
-        if (value instanceof String s)  return new CString(s);
-        if (value instanceof Long l)    return new CInteger(l);
-        if (value instanceof Integer i) return new CInteger((long) i);
-        if (value instanceof Double d)  return new CFloat(d);
-        if (value instanceof Boolean b) return new CBoolean(b);
-        throw new ModelException(LegendCompileException.Phase.NORMALIZE, "Unsupported literal type: "
+    static TypedSpec literalToValueSpec(BodyBuilder b, Object value) {
+        if (value instanceof String s)  return b.text(s);
+        if (value instanceof Long l)    return b.whole(l);
+        if (value instanceof Integer i) return b.whole((long) i);
+        if (value instanceof Double d)  return b.real(d);
+        if (value instanceof Boolean t) return b.truth(t);
+        // a gap of lite's, refused when a query needs the mapping or the view (the normalizer on demand, 2026-12-16;
+        // a view's lift since 2026-12-19)
+        throw gap("Unsupported literal type: "
                 + (value == null ? "null" : value.getClass().getName()));
     }
 
@@ -695,11 +755,12 @@ final class RelOpTranslator {
         // ORDERING ops route the Any-typed Lite shims: the engine never
         // type-checks DynaFunc condition operands (untyped Literal), so
         // a Date column vs a quoted string literal must not die in
-        // pure's same-family overload table (ledger cluster 18;
-        // EQ/NEQ already route the Any-typed equal).
+        // pure's same-family overload table (ledger cluster 18);
+        // EQ and NEQ take Any already.
         return switch (op) {
             case EQ  -> "equal";
-            case NEQ -> "equal";   // wrapped in not(...) at the call site
+            // the store's own: an absent side matches nothing, where Pure's not(equal(...)) is true
+            case NEQ -> com.legend.builtin.Pure.Lite.NOT_EQUAL_ANSI;
             case LT  -> com.legend.builtin.Pure.Lite.LESS_THAN_ANY;
             case LTE -> com.legend.builtin.Pure.Lite.LESS_THAN_EQUAL_ANY;
             case GT  -> com.legend.builtin.Pure.Lite.GREATER_THAN_ANY;
@@ -724,35 +785,39 @@ final class RelOpTranslator {
             case SHIM -> d.liteFqn();
             case TRANSLATED -> throw new IllegalStateException("dynafunction '" + call.name()
                     + "' is declared TRANSLATED but no translator arm rewrote it");
-            case UNSUPPORTED -> throw new com.legend.error.NotImplementedException(
-                    "engine dynafunction '" + call.name() + "' is not supported by this platform yet (DynaFn."
+            case UNSUPPORTED -> throw new com.legend.error.UnsupportedMappingException(
+                    CatalogFeature.DYNAFUNCTION, "engine dynafunction '" + call.name() + "' is not supported by this platform yet (DynaFn."
                     + d.name() + "; the engine's dialects that register it: docs/engine-dynafunctions.tsv)");
         };
-    }
-
-    /** The engine's dynaFn call {@code plus(a, b)} names a VARIADIC pure
-     *  native ({@code Pure.isVariadicRun}): the arguments ARE its one
-     *  collection — the parser's n-ary carrier. */
-    static List<ValueSpecification> variadicRun(String fn, List<String> fqns, List<ValueSpecification> args) {
-        return args.size() >= 2 && Pure.isVariadicRun(fqns)
-                ? List.of(new PureCollection(args)) : args;
     }
 
     /** The declarations a dynafunction's PURE spelling names — the registry
      *  member's FQNs (DynaFnDecisions: the engine surface's); a name the engine registers as
      *  no dynafunction, or one respelled to a Lite FQN, carries none: the
      *  call resolves like any other. */
-    static List<String> dynaFnCandidates(RelationalOperation.FunctionCall call) {
+    private static List<String> dynaFnCandidates(RelationalOperation.FunctionCall call) {
         DynaFn d = dyna(call);
         return d != null && d.resolution() == DynaFn.Resolution.PURE ? d.fqns() : List.of();
     }
 
+    /** A database function's call. One the registry gives no declarations (no dynafunction of the engine's, or one
+     *  that passes through bare) is a Pure function the text names: its section's names decide it. */
+    private TypedSpec functionCall(RelationalOperation.FunctionCall call, String name, List<TypedSpec> args) {
+        DynaFn d = dyna(call);
+        List<String> candidates = dynaFnCandidates(call);
+        if (candidates.isEmpty() && (d == null || d.resolution() == DynaFn.Resolution.PURE)) {
+            com.legend.compiler.NameResolver.CallNames named = pipeline.names().call(name, args.size());
+            return b.among(named.function(), named.referents(), args);
+        }
+        return operatorCall(name, candidates, args);
+    }
+
     /** The engine's arithmetic dynaFn IS the infix operator: its call is
-     *  spelled exactly as the parser spells {@code a + b}. A PURE dynafunction
+     *  spelled exactly as the parser spells {@code a + b}, the arguments ITS one collection. A PURE dynafunction
      *  rides with the declarations its registry row names, the shape the
      *  resolver leaves on an import-resolved call. */
-    private static AppliedFunction operatorCall(String fn, List<String> candidates, List<ValueSpecification> args) {
-        List<ValueSpecification> shaped = variadicRun(fn, candidates, args);
-        return shaped == args ? Calls.among(fn, candidates, args) : Calls.infixRunAmong(fn, candidates, args);
+    private TypedSpec operatorCall(String fn, List<String> candidates, List<TypedSpec> args) {
+        return args.size() >= 2 && Pure.isVariadicRun(candidates) ? b.runAmong(fn, candidates, args)
+                : b.among(fn, candidates, args);
     }
 }

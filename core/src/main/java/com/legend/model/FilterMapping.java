@@ -71,5 +71,10 @@ public sealed interface FilterMapping permits FilterMapping.Direct, FilterMappin
             }
             joins = List.copyOf(joins);
         }
+
+        /** Whether the first join drops a row it finds no match for; written {@code (OUTER)} or untyped, it keeps it. */
+        public boolean inner() {
+            return JoinType.INNER.name().equals(joinType);
+        }
     }
 }

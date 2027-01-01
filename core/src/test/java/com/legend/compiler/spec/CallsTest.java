@@ -49,6 +49,26 @@ class CallsTest {
     }
 
     @Test
+    @DisplayName("a full name is read as its one referent, a bare name by what was recorded for it")
+    void aFullNameIsItsOwnReferent() {
+        AppliedFunction several = Calls.platform("map", List.of(X, F));
+        assertTrue(!ResolvedNames.full(several) && ResolvedNames.namesADeclaredNative(several));
+        String mapFqn = several.referents().get(0);
+        AppliedFunction full = new AppliedFunction(mapFqn, List.of(X, F));
+        assertTrue(ResolvedNames.full(full) && ResolvedNames.namesADeclaredNative(full));
+        assertEquals(ResolvedNames.form(several), ResolvedNames.form(full));
+        assertTrue(ResolvedNames.form(full).isPresent());
+        // a name nothing declares: no native, and no form but by its own spelling
+        AppliedFunction unknown = new AppliedFunction("my::own::function", List.of(X));
+        assertTrue(!ResolvedNames.namesADeclaredNative(unknown) && ResolvedNames.form(unknown).isEmpty());
+        AppliedFunction recordedElsewhere = new AppliedFunction("map", List.of(X, F), List.of("my::own::map"));
+        assertTrue(!ResolvedNames.namesADeclaredNative(recordedElsewhere)
+                && ResolvedNames.form(recordedElsewhere).isEmpty(), "a bare name whose referents no form owns is no form");
+        assertEquals(ResolvedNames.form(several), ResolvedNames.form(new AppliedFunction("map", List.of(X, F))),
+                "a bare name with nothing recorded is read by its spelling");
+    }
+
+    @Test
     @DisplayName("a form, an exact name and a carrier read as the design says")
     void formExactCarrier() {
         AppliedFunction asc = Calls.form(CoreFn.ASC, List.of(new ColSpec("c")));

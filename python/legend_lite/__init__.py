@@ -12,6 +12,10 @@ tables under it (``Frames``, in ``legend_lite.frames``) and the engine that serv
 notebook, the cube under the cell (``DataCube``, in ``legend_lite.notebook``) also needs anywidget:
 ``pip install 'legend-lite[notebook]'``, which brings DataCube's packages too. A whole DataCube page built in
 Python -- its grids, charts, sheets and stacks -- is ``Page``, in ``legend_lite.page``, shown with ``show(page)``.
+``load``, ``refresh`` and ``deploy`` (``legend_lite.deployment``) run a deployment's commands on its database, ``rights``
+lists the rights that each of its accounts needs there, ``run_query`` (``legend_lite.queries``) runs a query on its
+runtime's, and ``check_rule`` (``legend_lite.rules``) says what breaks a data quality rule; given a ``LiteServer``
+(``legend_lite.server``), through lite's server.
 ``home()`` says where legend-lite keeps this user's things (the pages DataCube saves), and ``home(path)`` points it
 elsewhere.
 """
@@ -27,6 +31,7 @@ from .compiler import (
     create_class,
     create_data_space,
     database_from_catalog,
+    deployment_plan,
     model_elements,
     parse,
     plan,
@@ -54,6 +59,7 @@ __all__ = [
     "create_class",
     "create_data_space",
     "database_from_catalog",
+    "deployment_plan",
     "model_elements",
     "parse",
     "plan",
@@ -95,6 +101,22 @@ def __getattr__(name: str):
         from .page import Page
 
         return Page
+    if name in ("load", "refresh", "deploy", "rights", "NotRefreshed"):
+        from . import deployment
+
+        return getattr(deployment, name)
+    if name == "run_query":
+        from .queries import run_query
+
+        return run_query
+    if name == "check_rule":
+        from .rules import check_rule
+
+        return check_rule
+    if name == "LiteServer":
+        from .server import LiteServer
+
+        return LiteServer
     if name == "home":
         from ._home import home
 

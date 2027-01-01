@@ -56,6 +56,7 @@ import java.util.Objects;
  *                          if absent
  * @param test              the typed legacy {@code test: Single {...}} block, or
  *                          {@code null} if absent
+ * @param checked           what only the model's checks read ({@link Checked})
  */
 public record ServiceDefinition(
         String qualifiedName,
@@ -68,7 +69,8 @@ public record ServiceDefinition(
         List<String> owners,
         @com.legend.base.Nullable Boolean autoActivateUpdates,
         @com.legend.base.Nullable MultiExecution multiExecution,
-        @com.legend.base.Nullable com.legend.protocol.Protocol.PLegacyServiceTest test)
+        @com.legend.base.Nullable com.legend.protocol.Protocol.PLegacyServiceTest test,
+        Checked checked)
         implements PackageableElement {
 
     public ServiceDefinition {
@@ -77,6 +79,36 @@ public record ServiceDefinition(
         Objects.requireNonNull(functionBody, "Function body cannot be null");
         owners = owners == null ? List.of() : List.copyOf(owners);
         testSuites = testSuites == null ? null : List.copyOf(testSuites);
+        Objects.requireNonNull(checked, "checked");
+    }
+
+    /** A service with nothing only the checks read ({@link Checked#NONE}). */
+    public ServiceDefinition(String qualifiedName, String pattern, ValueSpecification functionBody,
+            @com.legend.base.Nullable String documentation, @com.legend.base.Nullable String mappingRef,
+            @com.legend.base.Nullable String runtimeRef,
+            @com.legend.base.Nullable List<com.legend.protocol.Protocol.PServiceTestSuite> testSuites, List<String> owners,
+            @com.legend.base.Nullable Boolean autoActivateUpdates, @com.legend.base.Nullable MultiExecution multiExecution,
+            @com.legend.base.Nullable com.legend.protocol.Protocol.PLegacyServiceTest test) {
+        this(qualifiedName, pattern, functionBody, documentation, mappingRef, runtimeRef, testSuites, owners,
+                autoActivateUpdates, multiExecution, test, Checked.NONE);
+    }
+
+    /**
+     * What only the model's checks read of a service, legend-engine's rules of one (ServiceCompilerExtensionImpl and
+     * HelperServiceBuilder at the pin; legend-pure has no service, so they hold on every edition): its annotations,
+     * whether it declares an ownership model, the runtime its single execution writes in place, and its post
+     * validations (each lambda's names resolved, phase D).
+     */
+    public record Checked(List<StereotypeApplication> stereotypes, List<TaggedValue> taggedValues, boolean ownership,
+            @com.legend.base.Nullable RuntimeDefinition embeddedRuntime,
+            List<com.legend.protocol.Protocol.PPostValidation> postValidations) {
+        public static final Checked NONE = new Checked(List.of(), List.of(), false, null, List.of());
+
+        public Checked {
+            stereotypes = List.copyOf(stereotypes);
+            taggedValues = List.copyOf(taggedValues);
+            postValidations = List.copyOf(postValidations);
+        }
     }
 
     /** The single-execution shape most callers build. */
@@ -95,19 +127,39 @@ public record ServiceDefinition(
      *  {@link #mappingRef()}/{@link #runtimeRef()} are null; execution
      *  machinery selects the environment by key at request time (not yet
      *  wired — services with a multi execution parse and carry). */
-    public record MultiExecution(String key, List<KeyedExecution> executions) {
+    public record MultiExecution(String key, @com.legend.base.Nullable List<KeyedExecution> executions) {
         public MultiExecution {
             Objects.requireNonNull(key, "Execution key cannot be null");
-            executions = List.copyOf(executions);
+            // null where the service writes no executions block (legend-engine then asks its query for the key)
+            executions = executions == null ? null : List.copyOf(executions);
         }
     }
 
-    /** One keyed environment: {@code executions['QA']: { mapping; runtime; }}. */
-    public record KeyedExecution(String keyValue,
+    /** One keyed environment: {@code executions['QA']: { mapping; runtime; }}, its runtime named, or written in place
+     *  ({@code embeddedRuntime}, checked only), or given by components (an execution environment's, checked only).
+     *  {@code masterKey}: the key it is grouped under in an execution environment, or null. */
+    public record KeyedExecution(@com.legend.base.Nullable String masterKey, String keyValue,
             @com.legend.base.Nullable String mapping,
-            @com.legend.base.Nullable String runtime) {
+            @com.legend.base.Nullable String runtime,
+            @com.legend.base.Nullable RuntimeDefinition embeddedRuntime,
+            @com.legend.base.Nullable RuntimeComponents components) {
         public KeyedExecution {
             Objects.requireNonNull(keyValue, "Key value cannot be null");
+        }
+
+        /** A keyed environment whose runtime is named. */
+        public KeyedExecution(String keyValue, @com.legend.base.Nullable String mapping,
+                @com.legend.base.Nullable String runtime) {
+            this(null, keyValue, mapping, runtime, null, null);
+        }
+    }
+
+    /** An execution environment's {@code runtimeComponents}: a binding, a class and a runtime, by path. */
+    public record RuntimeComponents(String binding, String clazz, String runtime) {
+        public RuntimeComponents {
+            Objects.requireNonNull(binding, "binding");
+            Objects.requireNonNull(clazz, "clazz");
+            Objects.requireNonNull(runtime, "runtime");
         }
     }
 }

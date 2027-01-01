@@ -18,9 +18,8 @@ import java.util.Set;
  * The SURFACE facts Phase F used to re-read off the authored mapping
  * (T4.1 step 4b), computed once at Phase E and stamped on the compiled
  * mapping as {@link com.legend.model.MappingDefinition.NormalizationFacts}.
- * Each rule is the F-side reader's, verbatim, over the mapping's surface
- * (the authored mapping plus its identity sets — the object those readers
- * read).
+ * Each rule is the F-side reader's, verbatim, over the authored mapping
+ * (the object those readers read).
  */
 final class MappingFacts {
 

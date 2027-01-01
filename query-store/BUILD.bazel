@@ -86,6 +86,17 @@ node_test(
     env = {"SAVED_QUERIES": "$(rlocationpaths //fixtures/saved-queries:records)"},
 )
 
+# What a saved query runs on, as its record names it.
+node_test(
+    name = "context_test",
+    size = "small",
+    data = [
+        ":query_store",
+        "test/context.test.ts",
+    ],
+    entry_point = "test/context.test.ts",
+)
+
 # The same suite against legend-lite's server, started here with a fresh store.
 node_test(
     name = "lite_test",
@@ -150,7 +161,7 @@ executable_of(
     name = "legend_server",
     testonly = True,
     binary = "//core:server",
-    visibility = ["//datacube:__pkg__", "//engine-client:__pkg__"],
+    visibility = ["//datacube:__pkg__", "//engine-client:__pkg__", "//python:__pkg__"],
 )
 
 # the page's query store's conformance run, which //datacube:one_api_ledger_test (L12) names as half of the proof that the two

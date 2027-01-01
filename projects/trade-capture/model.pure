@@ -6,8 +6,8 @@
 // in core-instrument, core-party and core-book, and this project reaches them by
 // ASSOCIATION rather than by copying their keys into its own classes. The associations
 // whose ends cross a project boundary (TradeInstrument, TradeBook, CounterpartyEntity,
-// AllocationEntity, ClearingBrokerEntity, LegInstrument) are the reason this project
-// exists: a trade with a String instrumentId is a trade nobody can join.
+// AllocationEntity, ClearingBrokerEntity) are the reason this project exists: a trade with
+// a String instrumentId is a trade nobody can join.
 //
 // The columns behind those ends stay on the tables -- TC_TRADE.INSTRUMENT_ID and friends --
 // because a foreign key has to be somewhere, but they are deliberately NOT exposed as
@@ -152,32 +152,9 @@ Class trade_capture::Trade
    averagePrice() { $this.notional / $this.quantity } : Float[1];
    signedQuantity()
    {
-      if ($this.side == trade_capture::TradeSide.SELL, | $this.quantity * -1.0, | $this.quantity)
+      if (($this.side == trade_capture::TradeSide.SELL) || ($this.side == trade_capture::TradeSide.SELL_SHORT),
+          | $this.quantity * -1.0, | $this.quantity)
    } : Float[1];
-}
-
-// One economic leg of a trade that has more than one -- a swap, a switch, an FX forward.
-// A single-leg trade has no TradeLeg rows at all rather than one, so that the presence of
-// legs is itself the signal that the trade is multi-legged.
-Class trade_capture::TradeLeg
-[
-   legQuantityIsPositive: ($this.legQuantity > 0.0),
-   legNumberIsPositive: ($this.legNumber > 0)
-]
-{
-   legId: String[1];
-   legNumber: Integer[1];
-   legType: String[1];
-   legSide: trade_capture::TradeSide[1];
-   legQuantity: Float[1];
-   legPrice: Float[1];
-   legCurrency: String[1];
-   legStartDate: StrictDate[0..1];
-   legEndDate: StrictDate[0..1];
-   payReceive: String[0..1];
-   fixedRate: Float[0..1];
-   floatingIndex: String[0..1];
-   spread: Float[0..1];
 }
 
 // The parent order-level fill that several trades were struck against. It exists so that
@@ -285,22 +262,34 @@ Class trade_capture::Cancellation
    isRebookExpected: Boolean[1];
 }
 
-// An immutable snapshot of the trade's economics as at one version number. The Amendment
+// What the trade was on a day, as known at a time: all(time, day) reads it. The Amendment
 // says WHAT changed; this says what the whole trade looked like afterwards, which is what
 // a downstream extract has to reproduce.
-Class trade_capture::TradeVersion
+Class <<temporal.bitemporal>> trade_capture::TradeVersion
 [
-   versionNumberIsPositive: ($this.versionNumber > 0)
+   versionNumberIsPositive: ($this.versionNumber > 0),
+   versionQuantityIsNotNegative: ($this.versionQuantity >= 0.0),
+   paymentCountIsNotNegative: ($this.paymentCount >= 0)
 ]
 {
-   versionId: String[1];
    versionNumber: Integer[1];
+   versionStatus: trade_capture::TradeStatus[1];
+   side: trade_capture::TradeSide[1];
    versionQuantity: Float[1];
    versionPrice: Float[1];
-   versionStatus: trade_capture::TradeStatus[1];
-   validFrom: DateTime[1];
-   validTo: DateTime[0..1];
+   paymentCount: Integer[1];
+   sideLetterCsa: String[0..1];
    changedBy: String[1];
+}
+
+// Money the trade itself pays or receives, apart from its instrument's terms.
+Class <<temporal.bitemporal>> trade_capture::TradePayment
+{
+   paymentId: String[1];
+   paymentCurrency: String[1];
+   // positive where we receive it
+   paymentAmount: Float[1];
+   payDate: StrictDate[1];
 }
 
 // One of the several references the same trade is known by outside this system -- the
@@ -543,7 +532,7 @@ Class trade_capture::TradeTag
 }
 
 // ---------------------------------------------------------------- cross-project links
-// THE POINT OF THIS PROJECT. Six associations whose ends live in different projects. Each
+// THE POINT OF THIS PROJECT. Associations whose ends live in different projects. Each
 // end adds a property to a class this project does not own, so the far-side property names
 // are chosen not to collide with anything already on core_instrument::Instrument,
 // core_party::LegalEntity or core_book::Book.
@@ -557,12 +546,10 @@ Association trade_capture::TradeInstrument
    trades: trade_capture::Trade[*];
 }
 
-// A leg of a multi-leg trade can be against a DIFFERENT instrument from the trade header
-// -- that is what makes a switch a switch.
-Association trade_capture::LegInstrument
+Association trade_capture::VersionInstrument
 {
-   legInstrument: core_instrument::Instrument[0..1];
-   instrumentLegs: trade_capture::TradeLeg[*];
+   versionInstrument: core_instrument::Instrument[0..1];
+   instrumentVersions: trade_capture::TradeVersion[*];
 }
 
 // Which book carries the risk. Reaching core_book::Book rather than storing a book code
@@ -574,12 +561,37 @@ Association trade_capture::TradeBook
    bookedTrades: trade_capture::Trade[*];
 }
 
+Association trade_capture::VersionBook
+{
+   versionBook: core_book::Book[0..1];
+   bookVersions: trade_capture::TradeVersion[*];
+}
+
 // The counterparty role resolves to the registered legal person in the party master. The
 // role is ours; the identity is theirs.
 Association trade_capture::CounterpartyEntity
 {
    legalEntity: core_party::LegalEntity[0..1];
    counterpartyRoles: trade_capture::Counterparty[*];
+}
+
+// The collateral terms two legal entities trade under. A trade's CSA is its own sideLetterCsa where it has one, else
+// its pair's here; a trade with neither has none.
+Class <<temporal.bitemporal>> trade_capture::EntityCsa
+{
+   csa: String[1];
+}
+
+Association trade_capture::EntityCsaBookingEntity
+{
+   bookingEntity: core_party::LegalEntity[0..1];
+   bookingCsas: trade_capture::EntityCsa[*];
+}
+
+Association trade_capture::EntityCsaCounterpartyEntity
+{
+   counterpartyEntity: core_party::LegalEntity[0..1];
+   counterpartyCsas: trade_capture::EntityCsa[*];
 }
 
 // Allocations point at the end client directly, not through the counterparty, because the
@@ -616,12 +628,6 @@ Association trade_capture::TradeCounterpartyLink
 {
    counterparty: trade_capture::Counterparty[0..1];
    counterpartyTrades: trade_capture::Trade[*];
-}
-
-Association trade_capture::TradeLegs
-{
-   legs: trade_capture::TradeLeg[*];
-   legTrade: trade_capture::Trade[0..1];
 }
 
 Association trade_capture::TradeBlockLink
@@ -664,6 +670,18 @@ Association trade_capture::TradeVersions
 {
    versions: trade_capture::TradeVersion[*];
    versionTrade: trade_capture::Trade[0..1];
+}
+
+Association trade_capture::TradePayments
+{
+   payments: trade_capture::TradePayment[*];
+   paymentTrade: trade_capture::Trade[0..1];
+}
+
+Association trade_capture::VersionCounterparty
+{
+   versionCounterparty: trade_capture::Counterparty[0..1];
+   counterpartyVersions: trade_capture::TradeVersion[*];
 }
 
 Association trade_capture::TradeIdentifiers

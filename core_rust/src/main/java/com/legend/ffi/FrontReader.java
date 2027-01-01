@@ -127,10 +127,13 @@ public final class FrontReader {
         });
     }
 
-    /** {@code PmcdParser.parse}'s answer. */
-    public static PmcdParser.Parsed pmcd(String answer, int start) {
+    /** {@code PmcdParser.parse}'s answer to the text {@code source}: its records, and what main's {@code Parsed}
+     *  holds that is a function of that text alone and so does not cross ({@code lineStart}, computed here:
+     *  {@link FrontRead#lineStart}). */
+    public static PmcdParser.Parsed pmcd(String answer, int start, String source) {
+        java.util.Objects.requireNonNull(source, "source");
         return onStackEnough(answer, start, () -> {
-            FrontRead.Cursor r = new FrontRead.Cursor(answer, start);
+            FrontRead.Cursor r = new FrontRead.Cursor(answer, start, source);
             PmcdParser.Parsed v = FrontRecords.readPmcdParserParsed(r, false);
             r.end();
             return v;

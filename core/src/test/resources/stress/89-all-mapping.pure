@@ -14,19 +14,27 @@ Mapping stress::AllMapping
     include trading::ExecutedMapping
     include reporting::RollupMapping
     include products::ProductsMapping
+    include products::mapping::Products
     include refdata::RefdataMapping
+    include refdata::mapping::RefData
     include counterparty::CounterpartyMapping
+    include counterparty::mapping::Counterparty
     include org::OrgMapping
+    include org::mapping::Org
     include positions::PositionsMapping
+    include positions::mapping::Positions
     include trading::TradingMapping
+    include trading::mapping::Trading
     include pnl::PnlMapping
     include risk::RiskMapping
+    include risk::mapping::Risk
     include settlement::SettlementMapping
     include ops::OpsMapping
     include collateral::CollateralMapping
     include sales::SalesMapping
     include regulatory::RegulatoryMapping
     include marketdata::MarketdataMapping
+    include marketdata::mapping::MarketData
     include funding::FundingMapping
     include accounting::AccountingMapping
     include fixedincome::FixedIncomeMapping
@@ -407,6 +415,214 @@ Mapping stress::AllMapping
         AssociationMapping (
             instrument: [store::DB] @SyntheticPosition_Instrument,
             syntheticPositions: [store::DB] @SyntheticPosition_Instrument
+        )
+    }
+    cross::MarketTrade_Instrument: Relational {
+        AssociationMapping (
+            instrument: [store::DB] @MarketTrade_Instrument,
+            prints: [store::DB] @MarketTrade_Instrument
+        )
+    }
+    cross::NewsStory_Instrument: Relational {
+        AssociationMapping (
+            instrument: [store::DB] @NewsStory_Instrument,
+            news: [store::DB] @NewsStory_Instrument
+        )
+    }
+    cross::NewsStory_Sector: Relational {
+        AssociationMapping (
+            sector: [store::DB] @NewsStory_Sector,
+            news: [store::DB] @NewsStory_Sector
+        )
+    }
+    cross::Order_Trader: Relational {
+        AssociationMapping (
+            trader: [store::DB] @Order_Trader,
+            orders: [store::DB] @Order_Trader
+        )
+    }
+    cross::Order_Book: Relational {
+        AssociationMapping (
+            book: [store::DB] @Order_Book,
+            orders: [store::DB] @Order_Book
+        )
+    }
+    cross::Option_Instrument: Relational {
+        AssociationMapping (
+            instrument: [store::DB] @Option_Instrument,
+            listedOption: [store::DB] @Option_Instrument
+        )
+    }
+    cross::VolatilitySurface_Underlying: Relational {
+        AssociationMapping (
+            underlyingInstrument: [store::DB] @VolatilitySurface_Underlying,
+            volatilitySurfaces: [store::DB] @VolatilitySurface_Underlying
+        )
+    }
+    cross::Rfq_Counterparty: Relational {
+        AssociationMapping (
+            client: [store::DB] @Rfq_Counterparty,
+            rfqs: [store::DB] @Rfq_Counterparty
+        )
+    }
+    cross::Rfq_Trader: Relational {
+        AssociationMapping (
+            dealer: [store::DB] @Rfq_Trader,
+            rfqs: [store::DB] @Rfq_Trader
+        )
+    }
+    // Each area's links between its desk classes (its data product's, in <area>::mapping::<Name>) and its other
+    // classes: here, beside the cross-area links, because an area's mapping does not include its desk mapping --
+    // a graphFetch edge from a set into a mapping that set's mapping includes dies in legend-engine at
+    // initialisation (F55, docs/UPSTREAM_FINDINGS.md)
+    refdata::Country_Exchange: Relational {
+        AssociationMapping (
+            country: [store::DB] @Country_Exchange,
+            exchanges: [store::DB] @Country_Exchange
+        )
+    }
+    refdata::Sector_Industry: Relational {
+        AssociationMapping (
+            sector: [store::DB] @Sector_Industry,
+            industries: [store::DB] @Sector_Industry
+        )
+    }
+    counterparty::Counterparty_Account: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_Account,
+            accounts: [store::DB] @Counterparty_Account
+        )
+    }
+    counterparty::Counterparty_Agreement: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_Agreement,
+            agreements: [store::DB] @Counterparty_Agreement
+        )
+    }
+    counterparty::Counterparty_BeneficialOwner: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_BeneficialOwner,
+            beneficialOwners: [store::DB] @Counterparty_BeneficialOwner
+        )
+    }
+    counterparty::Counterparty_Contact: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_Contact,
+            contacts: [store::DB] @Counterparty_Contact
+        )
+    }
+    counterparty::Counterparty_CounterpartyLimit: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_CounterpartyLimit,
+            limits: [store::DB] @Counterparty_CounterpartyLimit
+        )
+    }
+    counterparty::Counterparty_CreditRating: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_CreditRating,
+            creditRatings: [store::DB] @Counterparty_CreditRating
+        )
+    }
+    counterparty::Counterparty_KYC: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_KYC,
+            kycRecords: [store::DB] @Counterparty_KYC
+        )
+    }
+    counterparty::Counterparty_SanctionsCheck: Relational {
+        AssociationMapping (
+            counterparty: [store::DB] @Counterparty_SanctionsCheck,
+            sanctionsChecks: [store::DB] @Counterparty_SanctionsCheck
+        )
+    }
+    org::BusinessUnit_Department: Relational {
+        AssociationMapping (
+            businessUnit: [store::DB] @BusinessUnit_Department,
+            departments: [store::DB] @BusinessUnit_Department
+        )
+    }
+    org::BusinessUnit_LegalEntity: Relational {
+        AssociationMapping (
+            legalEntity: [store::DB] @BusinessUnit_LegalEntity,
+            businessUnits: [store::DB] @BusinessUnit_LegalEntity
+        )
+    }
+    positions::BookTransfer_Book: Relational {
+        AssociationMapping (
+            sourceBook: [store::DB] @BookTransfer_Book,
+            outgoingTransfers: [store::DB] @BookTransfer_Book
+        )
+    }
+    positions::CashBalance_Book: Relational {
+        AssociationMapping (
+            book: [store::DB] @CashBalance_Book,
+            cashBalances: [store::DB] @CashBalance_Book
+        )
+    }
+    positions::Inventory_Book: Relational {
+        AssociationMapping (
+            book: [store::DB] @Inventory_Book,
+            inventory: [store::DB] @Inventory_Book
+        )
+    }
+    positions::LotPosition_Position: Relational {
+        AssociationMapping (
+            position: [store::DB] @LotPosition_Position,
+            lots: [store::DB] @LotPosition_Position
+        )
+    }
+    positions::Portfolio_Position: Relational {
+        AssociationMapping (
+            portfolio: [store::DB] @Portfolio_Position,
+            positions: [store::DB] @Portfolio_Position
+        )
+    }
+    positions::PositionBreak_Position: Relational {
+        AssociationMapping (
+            position: [store::DB] @PositionBreak_Position,
+            breaks: [store::DB] @PositionBreak_Position
+        )
+    }
+    positions::PositionSnapshot_Position: Relational {
+        AssociationMapping (
+            position: [store::DB] @PositionSnapshot_Position,
+            snapshots: [store::DB] @PositionSnapshot_Position
+        )
+    }
+    positions::ReconciliationItem_Position: Relational {
+        AssociationMapping (
+            position: [store::DB] @ReconciliationItem_Position,
+            reconItems: [store::DB] @ReconciliationItem_Position
+        )
+    }
+    trading::Execution_FillDetail: Relational {
+        AssociationMapping (
+            execution: [store::DB] @Execution_FillDetail,
+            fillDetails: [store::DB] @Execution_FillDetail
+        )
+    }
+    trading::Order_Trade: Relational {
+        AssociationMapping (
+            order: [store::DB] @Order_Trade,
+            trades: [store::DB] @Order_Trade
+        )
+    }
+    risk::RiskLimit_LimitBreach: Relational {
+        AssociationMapping (
+            riskLimit: [store::DB] @RiskLimit_LimitBreach,
+            breaches: [store::DB] @RiskLimit_LimitBreach
+        )
+    }
+    marketdata::MarketDataSnapshot_FxRate: Relational {
+        AssociationMapping (
+            snapshot: [store::DB] @MarketDataSnapshot_FxRate,
+            fxRates: [store::DB] @MarketDataSnapshot_FxRate
+        )
+    }
+    marketdata::MarketDataSnapshot_MarketQuote: Relational {
+        AssociationMapping (
+            snapshot: [store::DB] @MarketDataSnapshot_MarketQuote,
+            quotes: [store::DB] @MarketDataSnapshot_MarketQuote
         )
     }
 )

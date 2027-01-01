@@ -3,77 +3,176 @@
 
 package com.legend.protocol;
 
-import com.legend.json.Json;
+import com.legend.json.JsonCursor;
 
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import static com.legend.protocol.DomainReader.orEmpty;
+
 /**
  * Connections and runtimes read back -- the mirror of {@link ProtocolEmitter}'s {@code connection},
  * {@code connectionValue}, {@code runtime} and {@code runtimeArrays} rules, of
  * {@link ConnectionEmitters} (auth strategies, datasource specifications, mapper post-processors) and of
- * {@link AuthSpecEmitter} (the authentication-module islands and their vault secrets).
+ * {@link AuthSpecEmitter} (the authentication-module islands and their vault secrets). Each object is one switch
+ * over its fields ({@link Fields}).
  */
 final class ConnectionReader {
 
     private ConnectionReader() {
     }
 
-    static Protocol.Element connection(Wire w) {
-        return new Protocol.PConnection(w.str("package"), w.str("name"), connectionValue(w.take("connectionValue")),
-                w.span());
+    static Protocol.Element connection(Fields w) {
+        String pkg = null;
+        String name = null;
+        Protocol.PConnectionValue value = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "package" -> pkg = w.str();
+                case "name" -> name = w.str();
+                case "connectionValue" -> value = connectionValue(w.value());
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PConnection(w.need(pkg, "package"), w.need(name, "name"),
+                w.need(value, "connectionValue"), pos);
     }
 
     /** {@code _type:"runtime"}: the element and its runtime value share one span. */
-    static Protocol.Element runtime(Wire w) {
-        Wire v = w.obj("runtimeValue");
-        String kind = v.type();
-        boolean single = "localEngineRuntime".equals(kind);
-        if (!single && !"engineRuntime".equals(kind)) {
-            throw Wire.refuse("no reader rule for runtime value _type '" + kind + "'");
+    static Protocol.Element runtime(Fields w) {
+        String pkg = null;
+        String name = null;
+        RuntimeValue value = null;
+        SourceInfo outer = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "package" -> pkg = w.str();
+                case "name" -> name = w.str();
+                case "runtimeValue" -> {
+                    Fields v = w.obj();
+                    String kind = v.type();
+                    boolean single = "localEngineRuntime".equals(kind);
+                    if (!single && !"engineRuntime".equals(kind)) {
+                        throw v.refuseHere("no reader rule for runtime value _type '" + kind + "'");
+                    }
+                    value = v.read(x -> runtimeValue(x, single));
+                }
+                case "sourceInformation" -> outer = w.span();
+                default -> throw w.unknown();
+            }
         }
-        Arrays arrays = arrays(v);
-        SourceInfo inner = v.done(v.span());
-        SourceInfo outer = w.span();
-        StoreReader.sameSpan(inner, outer, "runtime");
-        return new Protocol.PRuntime(w.str("package"), w.str("name"), single, arrays.mappings(),
+        RuntimeValue v = w.need(value, "runtimeValue");
+        StoreReader.sameSpan(v.pos(), outer, "runtime");
+        Arrays arrays = v.arrays();
+        return new Protocol.PRuntime(w.need(pkg, "package"), w.need(name, "name"), v.single(), arrays.mappings(),
                 arrays.connections(), arrays.connectionStores(), outer);
     }
 
-    /** The engineRuntime arrays every runtime shape writes: connectionStores, connections, mappings. */
+    private record RuntimeValue(boolean single, Arrays arrays, @com.legend.base.Nullable SourceInfo pos) {
+    }
+
+    private static RuntimeValue runtimeValue(Fields v, boolean single) {
+        List<Protocol.PConnectionStores> connectionStores = null;
+        List<Protocol.PStoreConnections> connections = null;
+        List<Protocol.PPointer> mappings = null;
+        SourceInfo pos = null;
+        for (String k; (k = v.next()) != null; ) {
+            switch (k) {
+                case "connectionStores" -> connectionStores = connectionStores(v);
+                case "connections" -> connections = connections(v);
+                case "mappings" -> mappings = mappings(v);
+                case "sourceInformation" -> pos = v.span();
+                default -> throw v.unknown();
+            }
+        }
+        return new RuntimeValue(single, new Arrays(orEmpty(connectionStores), orEmpty(connections), orEmpty(mappings)),
+                pos);
+    }
+
+    /** The engineRuntime arrays every runtime shape writes: connectionStores, connections, mappings; each empty when
+     *  older JSON leaves it out, as the engine's {@code EngineRuntime} starts it. */
     record Arrays(List<Protocol.PConnectionStores> connectionStores, List<Protocol.PStoreConnections> connections,
             List<Protocol.PPointer> mappings) {
     }
 
-    /** Each empty when older JSON leaves it out, as the engine's {@code EngineRuntime} starts it. */
-    static Arrays arrays(Wire v) {
-        return new Arrays(v.listOrEmpty("connectionStores", ConnectionReader::connectionStores),
-                v.listOrEmpty("connections", ConnectionReader::storeConnections),
-                v.listOrEmpty("mappings", DomainReader::pointer));
+    /** The field's value, a runtime's {@code connectionStores}. */
+    static List<Protocol.PConnectionStores> connectionStores(Fields v) {
+        return v.objects("connection stores", ConnectionReader::connectionStoresOf);
     }
 
-    private static Protocol.PConnectionStores connectionStores(Json.Node node) {
-        Wire c = Wire.of(node, "connection stores");
-        return c.done(new Protocol.PConnectionStores(connectionValue(c.take("connectionPointer")),
-                c.list("storePointers", ConnectionReader::storePointer), c.span()));
+    /** The field's value, a runtime's {@code connections}. */
+    static List<Protocol.PStoreConnections> connections(Fields v) {
+        return v.objects("store connections", ConnectionReader::storeConnections);
     }
 
-    private static Protocol.PStorePointer storePointer(Json.Node node) {
-        Wire p = Wire.of(node, "store pointer");
-        return p.done(new Protocol.PStorePointer(p.str("path"), p.span(), p.optStr("type")));
+    /** The field's value, a runtime's {@code mappings}. */
+    static List<Protocol.PPointer> mappings(Fields v) {
+        return v.list(DomainReader::pointer);
     }
 
-    private static Protocol.PStoreConnections storeConnections(Json.Node node) {
-        Wire s = Wire.of(node, "store connections");
-        return s.done(new Protocol.PStoreConnections(DomainReader.pointer(s.take("store")),
-                s.list("storeConnections", ConnectionReader::identifiedConnection), s.span()));
+    private static Protocol.PConnectionStores connectionStoresOf(Fields c) {
+        Protocol.PConnectionValue pointer = null;
+        List<Protocol.PStorePointer> stores = null;
+        SourceInfo pos = null;
+        for (String k; (k = c.next()) != null; ) {
+            switch (k) {
+                case "connectionPointer" -> pointer = connectionValue(c.value());
+                case "storePointers" -> stores = c.objects("store pointer", ConnectionReader::storePointer);
+                case "sourceInformation" -> pos = c.span();
+                default -> throw c.unknown();
+            }
+        }
+        return new Protocol.PConnectionStores(c.need(pointer, "connectionPointer"), c.need(stores, "storePointers"),
+                pos);
     }
 
-    private static Protocol.PIdentifiedConnection identifiedConnection(Json.Node node) {
-        Wire i = Wire.of(node, "identified connection");
-        return i.done(new Protocol.PIdentifiedConnection(i.str("id"), connectionValue(i.take("connection")),
-                i.span()));
+    private static Protocol.PStorePointer storePointer(Fields p) {
+        String path = null;
+        SourceInfo pos = null;
+        String type = null;
+        for (String k; (k = p.next()) != null; ) {
+            switch (k) {
+                case "path" -> path = p.str();
+                case "sourceInformation" -> pos = p.span();
+                case "type" -> type = p.str();
+                default -> throw p.unknown();
+            }
+        }
+        return new Protocol.PStorePointer(p.need(path, "path"), pos, type);
+    }
+
+    private static Protocol.PStoreConnections storeConnections(Fields s) {
+        Protocol.PPointer store = null;
+        List<Protocol.PIdentifiedConnection> connections = null;
+        SourceInfo pos = null;
+        for (String k; (k = s.next()) != null; ) {
+            switch (k) {
+                case "store" -> store = DomainReader.pointer(s.value());
+                case "storeConnections" -> connections = s.objects("identified connection",
+                        ConnectionReader::identifiedConnection);
+                case "sourceInformation" -> pos = s.span();
+                default -> throw s.unknown();
+            }
+        }
+        return new Protocol.PStoreConnections(s.need(store, "store"), s.need(connections, "storeConnections"), pos);
+    }
+
+    private static Protocol.PIdentifiedConnection identifiedConnection(Fields i) {
+        String id = null;
+        Protocol.PConnectionValue connection = null;
+        SourceInfo pos = null;
+        for (String k; (k = i.next()) != null; ) {
+            switch (k) {
+                case "id" -> id = i.str();
+                case "connection" -> connection = connectionValue(i.value());
+                case "sourceInformation" -> pos = i.span();
+                default -> throw i.unknown();
+            }
+        }
+        return new Protocol.PIdentifiedConnection(i.need(id, "id"), i.need(connection, "connection"), pos);
     }
 
     // ---------------------------------------------------------------------
@@ -81,106 +180,359 @@ final class ConnectionReader {
     // ---------------------------------------------------------------------
 
     /** The reader rule for each connection-value {@code _type}. */
-    private static final Map<String, Function<Wire, Protocol.PConnectionValue>> VALUES = Map.of(
-            "connectionPointer", w -> new Protocol.PConnectionPointer(w.str("connection"), w.span()),
-            "JsonModelConnection", w -> new Protocol.PJsonModelConnection(w.str("class"),
-                    w.span("classSourceInformation"), w.optStr("element"), w.str("url"), w.span()),
-            "XmlModelConnection", w -> new Protocol.PXmlModelConnection(w.str("class"),
-                    w.span("classSourceInformation"), w.optStr("element"), w.str("url"), w.span()),
-            "ModelChainConnection", w -> new Protocol.PModelChainConnection(w.optStr("element"),
-                    w.strings("mappings"), w.span("mappingsSourceInformation"), w.span()),
-            "serviceStore", w -> new Protocol.PServiceStoreConnection(w.str("baseUrl"), w.optStr("element"),
-                    w.span("elementSourceInformation"), w.span()),
+    private static final Map<String, Function<Fields, Protocol.PConnectionValue>> VALUES = Map.of(
+            "connectionPointer", ConnectionReader::connectionPointer,
+            "JsonModelConnection", w -> modelConnection(w, true),
+            "XmlModelConnection", w -> modelConnection(w, false),
+            "ModelChainConnection", ConnectionReader::modelChain,
+            "serviceStore", ConnectionReader::serviceStore,
             "deephavenConnection", ConnectionReader::deephaven,
-            "elasticsearch7StoreConnection", w -> {
-                String url = sourceSpecUrl(w);
-                return new Protocol.PElasticsearchConnection(w.str("element"), w.span("elementSourceInformation"),
-                        url, authSpec(w.take("authSpec")), w.span());
-            },
+            "elasticsearch7StoreConnection", ConnectionReader::elasticsearch,
             "MongoDBConnection", ConnectionReader::mongo,
             "RelationalDatabaseConnection", ConnectionReader::relational);
 
-    static Protocol.PConnectionValue connectionValue(Json.Node node) {
-        Wire w = Wire.of(node, "connection value");
-        return w.done(Wire.rule(VALUES, w.type(), "connection value").apply(w));
+    /** A connection value, the cursor at it. */
+    static Protocol.PConnectionValue connectionValue(JsonCursor c) {
+        Fields w = Fields.open(c, "connection value");
+        return w.read(VALUES, w.type(), "connection value");
     }
 
-    private static String sourceSpecUrl(Wire w) {
-        Wire spec = w.obj("sourceSpec");
-        return spec.done(spec.str("url"));
+    private static Protocol.PConnectionValue connectionPointer(Fields w) {
+        String connection = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "connection" -> connection = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PConnectionPointer(w.need(connection, "connection"), pos);
     }
 
-    private static Protocol.PConnectionValue deephaven(Wire w) {
-        Wire auth = w.obj("authSpec");
-        auth.constant("_type", "PSK");
-        String psk = auth.done(auth.str("psk"));
-        return new Protocol.PDeephavenConnection(sourceSpecUrl(w), psk, w.optStr("element"),
-                w.span("elementSourceInformation"), w.span());
+    private static Protocol.PConnectionValue modelConnection(Fields w, boolean json) {
+        String cls = null;
+        SourceInfo classPos = null;
+        String element = null;
+        String url = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "class" -> cls = w.str();
+                case "classSourceInformation" -> classPos = w.span();
+                case "element" -> element = w.str();
+                case "url" -> url = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        String c = w.need(cls, "class");
+        String u = w.need(url, "url");
+        return json ? new Protocol.PJsonModelConnection(c, classPos, element, u, pos)
+                : new Protocol.PXmlModelConnection(c, classPos, element, u, pos);
     }
 
-    private static Protocol.PConnectionValue mongo(Wire w) {
-        w.constant("type", "MongoDb");
-        Wire ds = w.obj("dataSourceSpecification");
-        String database = ds.str("databaseName");
-        List<Protocol.PMongoServerUrl> urls = ds.list("serverURLs", n -> {
-            Wire u = Wire.of(n, "MongoDB server URL");
-            return u.done(new Protocol.PMongoServerUrl(u.str("baseUrl"), u.lng("port")));
-        });
-        ds.done(urls);
-        return new Protocol.PMongoDbConnection(database, urls, authSpec(w.take("authenticationSpecification")),
-                w.optStr("element"), w.span("elementSourceInformation"), w.span());
+    private static Protocol.PConnectionValue modelChain(Fields w) {
+        String element = null;
+        List<String> mappings = null;
+        SourceInfo mappingsPos = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "element" -> element = w.str();
+                case "mappings" -> mappings = w.strings();
+                case "mappingsSourceInformation" -> mappingsPos = w.span();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PModelChainConnection(element, w.need(mappings, "mappings"), mappingsPos, pos);
+    }
+
+    private static Protocol.PConnectionValue serviceStore(Fields w) {
+        String baseUrl = null;
+        String element = null;
+        SourceInfo elementPos = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "baseUrl" -> baseUrl = w.str();
+                case "element" -> element = w.str();
+                case "elementSourceInformation" -> elementPos = w.span();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PServiceStoreConnection(w.need(baseUrl, "baseUrl"), element, elementPos, pos);
+    }
+
+    /** A {@code sourceSpec}: its {@code url}. */
+    private static String sourceSpecUrl(Fields spec) {
+        String url = null;
+        for (String k; (k = spec.next()) != null; ) {
+            if (k.equals("url")) {
+                url = spec.str();
+            } else {
+                throw spec.unknown();
+            }
+        }
+        return spec.need(url, "url");
+    }
+
+    private static Protocol.PConnectionValue deephaven(Fields w) {
+        String psk = null;
+        String url = null;
+        String element = null;
+        SourceInfo elementPos = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "authSpec" -> psk = w.obj(ConnectionReader::presharedKey);
+                case "sourceSpec" -> url = w.obj(ConnectionReader::sourceSpecUrl);
+                case "element" -> element = w.str();
+                case "elementSourceInformation" -> elementPos = w.span();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PDeephavenConnection(w.need(url, "sourceSpec"), w.need(psk, "authSpec"), element,
+                elementPos, pos);
+    }
+
+    private static String presharedKey(Fields auth) {
+        auth.type("PSK");
+        String psk = null;
+        for (String k; (k = auth.next()) != null; ) {
+            if (k.equals("psk")) {
+                psk = auth.str();
+            } else {
+                throw auth.unknown();
+            }
+        }
+        return auth.need(psk, "psk");
+    }
+
+    private static Protocol.PConnectionValue elasticsearch(Fields w) {
+        String url = null;
+        String element = null;
+        SourceInfo elementPos = null;
+        Protocol.PAuthSpecValue auth = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "sourceSpec" -> url = w.obj(ConnectionReader::sourceSpecUrl);
+                case "element" -> element = w.str();
+                case "elementSourceInformation" -> elementPos = w.span();
+                case "authSpec" -> auth = authSpec(w.value());
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PElasticsearchConnection(w.need(element, "element"), elementPos, w.need(url, "sourceSpec"),
+                w.need(auth, "authSpec"), pos);
+    }
+
+    private record MongoSource(String database, List<Protocol.PMongoServerUrl> urls) {
+    }
+
+    private static Protocol.PConnectionValue mongo(Fields w) {
+        boolean type = false;
+        MongoSource source = null;
+        Protocol.PAuthSpecValue auth = null;
+        String element = null;
+        SourceInfo elementPos = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "type" -> {
+                    w.constant("MongoDb");
+                    type = true;
+                }
+                case "dataSourceSpecification" -> source = w.obj(ConnectionReader::mongoSource);
+                case "authenticationSpecification" -> auth = authSpec(w.value());
+                case "element" -> element = w.str();
+                case "elementSourceInformation" -> elementPos = w.span();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        w.need(type, "type");
+        MongoSource s = w.need(source, "dataSourceSpecification");
+        return new Protocol.PMongoDbConnection(s.database(), s.urls(), w.need(auth, "authenticationSpecification"),
+                element, elementPos, pos);
+    }
+
+    private static MongoSource mongoSource(Fields ds) {
+        String database = null;
+        List<Protocol.PMongoServerUrl> urls = null;
+        for (String k; (k = ds.next()) != null; ) {
+            switch (k) {
+                case "databaseName" -> database = ds.str();
+                case "serverURLs" -> urls = ds.objects("MongoDB server URL", ConnectionReader::mongoUrl);
+                default -> throw ds.unknown();
+            }
+        }
+        return new MongoSource(ds.need(database, "databaseName"), ds.need(urls, "serverURLs"));
+    }
+
+    private static Protocol.PMongoServerUrl mongoUrl(Fields u) {
+        String baseUrl = null;
+        Long port = null;
+        for (String k; (k = u.next()) != null; ) {
+            switch (k) {
+                case "baseUrl" -> baseUrl = u.str();
+                case "port" -> port = u.lng();
+                default -> throw u.unknown();
+            }
+        }
+        return new Protocol.PMongoServerUrl(u.need(baseUrl, "baseUrl"), u.need(port, "port"));
     }
 
     /** A relational database connection: {@code databaseType} written twice ({@code type} too). */
-    private static Protocol.PConnectionValue relational(Wire w) {
-        String databaseType = w.str("databaseType");
-        w.constant("type", databaseType);
-        w.emptyArray("postProcessorWithParameter");
-        List<Protocol.PPostProcessor> post = StoreReader.nonEmpty(w, "postProcessors", ConnectionReader::postProcessor);
-        return new Protocol.PRelationalDatabaseConnection(authStrategy(w.take("authenticationStrategy")),
-                databaseType, DatasourceReader.datasourceSpec(w.take("datasourceSpecification")), w.optStr("element"),
-                w.span("elementSourceInformation"), w.optBool("localMode"), post,
-                w.optList("queryGenerationConfigs", ConnectionReader::generationConfig), w.optLong("queryTimeOutInSeconds"),
-                w.optBool("quoteIdentifiers"), w.optStr("timeZone"), w.span());
-    }
-
-    private static Protocol.PGenerationFeaturesConfig generationConfig(Json.Node node) {
-        Wire g = Wire.of(node, "generation features config");
-        g.constant("_type", "generationFeaturesConfig");
-        return g.done(new Protocol.PGenerationFeaturesConfig(g.strings("enabled"), g.strings("disabled"), g.span()));
-    }
-
-    private static Protocol.PPostProcessor postProcessor(Json.Node node) {
-        Wire p = Wire.of(node, "post-processor");
-        String type = p.type();
-        Protocol.PPostProcessor out;
-        if ("mapper".equals(type)) {
-            out = new Protocol.PMapperPostProcessor(p.list("mappers", ConnectionReader::mapper));
-        } else if ("relationalMapper".equals(type)) {
-            out = new Protocol.PRelationalMapperPostProcessor(p.list("relationalMappers", DomainReader::pointer));
-        } else if ("ExtractSubQueriesAsCTEsPostProcessor".equals(type)) {
-            out = new Protocol.PExtractSubQueriesAsCtesPostProcessor();
-        } else {
-            throw Wire.refuse("no reader rule for post-processor _type '" + type + "'");
+    private static Protocol.PConnectionValue relational(Fields w) {
+        String databaseType = null;
+        String type = null;
+        boolean postWithParameter = false;
+        List<Protocol.PPostProcessor> post = null;
+        Protocol.PAuthStrategy auth = null;
+        Protocol.PDatasourceSpec datasource = null;
+        String element = null;
+        SourceInfo elementPos = null;
+        Boolean localMode = null;
+        List<Protocol.PGenerationFeaturesConfig> configs = null;
+        Long timeout = null;
+        Boolean quoteIdentifiers = null;
+        String timeZone = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "databaseType" -> databaseType = w.str();
+                case "type" -> type = w.str();
+                case "postProcessorWithParameter" -> {
+                    w.emptyArray();
+                    postWithParameter = true;
+                }
+                case "postProcessors" -> post = w.nonEmpty(w.list(ConnectionReader::postProcessor));
+                case "authenticationStrategy" -> auth = authStrategy(w.value());
+                case "datasourceSpecification" -> datasource = DatasourceReader.datasourceSpec(w.value());
+                case "element" -> element = w.str();
+                case "elementSourceInformation" -> elementPos = w.span();
+                case "localMode" -> localMode = w.bool();
+                case "queryGenerationConfigs" -> configs = w.objects("generation features config",
+                        ConnectionReader::generationConfig);
+                case "queryTimeOutInSeconds" -> timeout = w.lng();
+                case "quoteIdentifiers" -> quoteIdentifiers = w.bool();
+                case "timeZone" -> timeZone = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
         }
-        return p.done(out);
+        String dbType = w.need(databaseType, "databaseType");
+        String t = w.need(type, "type");
+        if (!t.equals(dbType)) {
+            throw Fields.refuse(w.where() + ".type is '" + t + "', the only readable value is '" + dbType + "'");
+        }
+        w.need(postWithParameter, "postProcessorWithParameter");
+        return new Protocol.PRelationalDatabaseConnection(w.need(auth, "authenticationStrategy"), dbType,
+                w.need(datasource, "datasourceSpecification"), element, elementPos, localMode, orEmpty(post), configs,
+                timeout, quoteIdentifiers, timeZone, pos);
+    }
+
+    private static Protocol.PGenerationFeaturesConfig generationConfig(Fields g) {
+        g.type("generationFeaturesConfig");
+        List<String> enabled = null;
+        List<String> disabled = null;
+        SourceInfo pos = null;
+        for (String k; (k = g.next()) != null; ) {
+            switch (k) {
+                case "enabled" -> enabled = g.strings();
+                case "disabled" -> disabled = g.strings();
+                case "sourceInformation" -> pos = g.span();
+                default -> throw g.unknown();
+            }
+        }
+        return new Protocol.PGenerationFeaturesConfig(g.need(enabled, "enabled"), g.need(disabled, "disabled"), pos);
+    }
+
+    private static Protocol.PPostProcessor postProcessor(JsonCursor c) {
+        Fields p = Fields.open(c, "post-processor");
+        String type = p.type();
+        boolean mapper = "mapper".equals(type);
+        boolean relationalMapper = "relationalMapper".equals(type);
+        boolean cte = "ExtractSubQueriesAsCTEsPostProcessor".equals(type);
+        if (!mapper && !relationalMapper && !cte) {
+            throw p.refuseHere("no reader rule for post-processor _type '" + type + "'");
+        }
+        return p.read(x -> {
+            List<Protocol.PMapper> mappers = null;
+            List<Protocol.PPointer> relationalMappers = null;
+            for (String k; (k = x.next()) != null; ) {
+                if (mapper && k.equals("mappers")) {
+                    mappers = x.list(ConnectionReader::mapper);
+                } else if (relationalMapper && k.equals("relationalMappers")) {
+                    relationalMappers = x.list(DomainReader::pointer);
+                } else {
+                    throw x.unknown();
+                }
+            }
+            if (mapper) {
+                return new Protocol.PMapperPostProcessor(x.need(mappers, "mappers"));
+            }
+            if (relationalMapper) {
+                return new Protocol.PRelationalMapperPostProcessor(x.need(relationalMappers, "relationalMappers"));
+            }
+            return new Protocol.PExtractSubQueriesAsCtesPostProcessor();
+        });
     }
 
     /** A table mapper's schema pair rides a NESTED {@code schema} object on the wire. */
-    private static Protocol.PMapper mapper(Json.Node node) {
-        Wire m = Wire.of(node, "mapper");
+    private static Protocol.PMapper mapper(JsonCursor c) {
+        Fields m = Fields.open(c, "mapper");
         String type = m.type();
-        if ("schema".equals(type)) {
-            return m.done(new Protocol.PSchemaMapper(m.str("from"), m.str("to")));
+        boolean table = "table".equals(type);
+        if (!table && !"schema".equals(type)) {
+            throw m.refuseHere("no reader rule for mapper _type '" + type + "'");
         }
-        if (!"table".equals(type)) {
-            throw Wire.refuse("no reader rule for mapper _type '" + type + "'");
+        return m.read(x -> {
+            String from = null;
+            String to = null;
+            String[] schema = null;
+            for (String k; (k = x.next()) != null; ) {
+                switch (k) {
+                    case "from" -> from = x.str();
+                    case "to" -> to = x.str();
+                    case "schema" -> {
+                        if (!table) {
+                            throw x.unknown();
+                        }
+                        schema = x.obj(ConnectionReader::schemaPair);
+                    }
+                    default -> throw x.unknown();
+                }
+            }
+            String f = x.need(from, "from");
+            String t = x.need(to, "to");
+            if (!table) {
+                return new Protocol.PSchemaMapper(f, t);
+            }
+            String[] s = x.need(schema, "schema");
+            return new Protocol.PTableMapper(f, t, s[0], s[1]);
+        });
+    }
+
+    /** A table mapper's {@code schema}: its {@code from} and {@code to}. */
+    private static String[] schemaPair(Fields s) {
+        s.type("schema");
+        String from = null;
+        String to = null;
+        for (String k; (k = s.next()) != null; ) {
+            switch (k) {
+                case "from" -> from = s.str();
+                case "to" -> to = s.str();
+                default -> throw s.unknown();
+            }
         }
-        Wire s = m.obj("schema");
-        s.constant("_type", "schema");
-        String schemaFrom = s.str("from");
-        String schemaTo = s.done(s.str("to"));
-        return m.done(new Protocol.PTableMapper(m.str("from"), m.str("to"), schemaFrom, schemaTo));
+        return new String[] {s.need(from, "from"), s.need(to, "to")};
     }
 
     // ---------------------------------------------------------------------
@@ -188,30 +540,174 @@ final class ConnectionReader {
     // ---------------------------------------------------------------------
 
     /** The reader rule for each relational authentication strategy {@code _type}. */
-    private static final Map<String, Function<Wire, Protocol.PAuthStrategy>> STRATEGIES = Map.ofEntries(
-            Map.entry("h2Default", w -> new Protocol.PH2Default(w.span())),
-            Map.entry("test", w -> new Protocol.PTestAuth(w.span())),
-            Map.entry("userNamePassword", w -> new Protocol.PUserNamePassword(w.optStr("baseVaultReference"),
-                    w.str("userNameVaultReference"), w.str("passwordVaultReference"), w.span())),
-            Map.entry("oauth", w -> new Protocol.POAuth(w.str("oauthKey"), w.str("scopeName"), w.span())),
-            Map.entry("delegatedKerberos", w -> new Protocol.PDelegatedKerberos(w.optStr("serverPrincipal"),
-                    w.span())),
-            Map.entry("snowflakePublic", w -> new Protocol.PSnowflakePublic(w.str("passPhraseVaultReference"),
-                    w.str("privateKeyVaultReference"), w.str("publicUserName"), w.span())),
+    private static final Map<String, Function<Fields, Protocol.PAuthStrategy>> STRATEGIES = Map.ofEntries(
+            Map.entry("h2Default", w -> new Protocol.PH2Default(spanOnly(w))),
+            Map.entry("test", w -> new Protocol.PTestAuth(spanOnly(w))),
+            Map.entry("userNamePassword", ConnectionReader::userNamePassword),
+            Map.entry("oauth", ConnectionReader::oauth),
+            Map.entry("delegatedKerberos", ConnectionReader::delegatedKerberos),
+            Map.entry("snowflakePublic", ConnectionReader::snowflakePublic),
             Map.entry("gcpApplicationDefaultCredentials", w -> new Protocol.PGCPApplicationDefaultCredentials(
-                    w.span())),
-            Map.entry("apiToken", w -> new Protocol.PApiToken(w.str("apiToken"), w.span())),
-            Map.entry("middleTierUserNamePassword", w -> new Protocol.PMiddleTierUserNamePassword(
-                    w.str("vaultReference"), w.span())),
-            Map.entry("TrinoDelegatedKerberosAuth", w -> new Protocol.PTrinoKerberosAuth(
-                    w.optStr("kerberosRemoteServiceName"), w.optBool("kerberosUseCanonicalHostname"),
-                    w.optStr("serverPrincipal"), w.span())),
-            Map.entry("gcpWorkloadIdentityFederation", w -> new Protocol.PGcpWifAuth(
-                    w.optStrings("additionalGcpScopes"), w.str("serviceAccountEmail"), w.span())));
+                    spanOnly(w))),
+            Map.entry("apiToken", ConnectionReader::apiToken),
+            Map.entry("middleTierUserNamePassword", ConnectionReader::middleTier),
+            Map.entry("TrinoDelegatedKerberosAuth", ConnectionReader::trinoKerberos),
+            Map.entry("gcpWorkloadIdentityFederation", ConnectionReader::gcpWorkloadIdentity),
+            // lite's own (docs/ONE_CONNECTION_DESK_2026_10_28.md D1): a key's vault reference, never the key
+            Map.entry("preSharedKey", ConnectionReader::preSharedKey));
 
-    static Protocol.PAuthStrategy authStrategy(Json.Node node) {
-        Wire w = Wire.of(node, "authentication strategy");
-        return w.done(Wire.rule(STRATEGIES, w.type(), "authentication strategy").apply(w));
+    /** An authentication strategy, the cursor at it. */
+    static Protocol.PAuthStrategy authStrategy(JsonCursor c) {
+        Fields w = Fields.open(c, "authentication strategy");
+        return w.read(STRATEGIES, w.type(), "authentication strategy");
+    }
+
+    /** An object of no field but its span. */
+    private static @com.legend.base.Nullable SourceInfo spanOnly(Fields w) {
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            if (k.equals("sourceInformation")) {
+                pos = w.span();
+            } else {
+                throw w.unknown();
+            }
+        }
+        return pos;
+    }
+
+    private static Protocol.PAuthStrategy userNamePassword(Fields w) {
+        String base = null;
+        String user = null;
+        String password = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "baseVaultReference" -> base = w.str();
+                case "userNameVaultReference" -> user = w.str();
+                case "passwordVaultReference" -> password = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PUserNamePassword(base, w.need(user, "userNameVaultReference"),
+                w.need(password, "passwordVaultReference"), pos);
+    }
+
+    private static Protocol.PAuthStrategy oauth(Fields w) {
+        String key = null;
+        String scope = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "oauthKey" -> key = w.str();
+                case "scopeName" -> scope = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.POAuth(w.need(key, "oauthKey"), w.need(scope, "scopeName"), pos);
+    }
+
+    private static Protocol.PAuthStrategy delegatedKerberos(Fields w) {
+        String principal = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "serverPrincipal" -> principal = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PDelegatedKerberos(principal, pos);
+    }
+
+    private static Protocol.PAuthStrategy snowflakePublic(Fields w) {
+        String passPhrase = null;
+        String privateKey = null;
+        String user = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "passPhraseVaultReference" -> passPhrase = w.str();
+                case "privateKeyVaultReference" -> privateKey = w.str();
+                case "publicUserName" -> user = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PSnowflakePublic(w.need(passPhrase, "passPhraseVaultReference"),
+                w.need(privateKey, "privateKeyVaultReference"), w.need(user, "publicUserName"), pos);
+    }
+
+    private static Protocol.PAuthStrategy apiToken(Fields w) {
+        String token = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "apiToken" -> token = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PApiToken(w.need(token, "apiToken"), pos);
+    }
+
+    private static Protocol.PAuthStrategy preSharedKey(Fields w) {
+        String reference = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "keyVaultReference" -> reference = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PPreSharedKey(w.need(reference, "keyVaultReference"), pos);
+    }
+
+    private static Protocol.PAuthStrategy middleTier(Fields w) {
+        String reference = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "vaultReference" -> reference = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PMiddleTierUserNamePassword(w.need(reference, "vaultReference"), pos);
+    }
+
+    private static Protocol.PAuthStrategy trinoKerberos(Fields w) {
+        String service = null;
+        Boolean canonical = null;
+        String principal = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "kerberosRemoteServiceName" -> service = w.str();
+                case "kerberosUseCanonicalHostname" -> canonical = w.bool();
+                case "serverPrincipal" -> principal = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PTrinoKerberosAuth(service, canonical, principal, pos);
+    }
+
+    private static Protocol.PAuthStrategy gcpWorkloadIdentity(Fields w) {
+        List<String> scopes = null;
+        String email = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "additionalGcpScopes" -> scopes = w.strings();
+                case "serviceAccountEmail" -> email = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PGcpWifAuth(scopes, w.need(email, "serviceAccountEmail"), pos);
     }
 
     // ---------------------------------------------------------------------
@@ -219,98 +715,277 @@ final class ConnectionReader {
     // ---------------------------------------------------------------------
 
     /** The reader rule for each authentication-module island {@code _type}. */
-    private static final Map<String, Function<Wire, Protocol.PAuthSpecValue>> AUTH_SPECS = Map.of(
-            "userPassword", w -> new Protocol.PMongoAuth(w.str("username"), vaultSecret(w.take("password")), w.span()),
-            "apiKey", w -> new Protocol.PApiKeyAuth(w.str("keyName"), w.str("location"), vaultSecret(w.take("value")),
-                    w.span()),
-            "kerberos", w -> new Protocol.PKerberosAuth(w.span()),
-            "PSK", w -> new Protocol.PPskAuth(w.str("psk")),
+    private static final Map<String, Function<Fields, Protocol.PAuthSpecValue>> AUTH_SPECS = Map.of(
+            "userPassword", ConnectionReader::userPassword,
+            "apiKey", ConnectionReader::apiKey,
+            "kerberos", w -> new Protocol.PKerberosAuth(spanOnly(w)),
+            "PSK", w -> new Protocol.PPskAuth(presharedKeyValue(w)),
             "gcpWithAWSIdP", ConnectionReader::gcpWif,
-            "encryptedPrivateKey", w -> new Protocol.PEpkAuth(w.str("userName"), vaultSecret(w.take("privateKey")),
-                    vaultSecret(w.take("passphrase")), w.span()));
+            "encryptedPrivateKey", ConnectionReader::encryptedPrivateKey);
 
-    static Protocol.PAuthSpecValue authSpec(Json.Node node) {
-        Wire w = Wire.of(node, "authentication specification");
-        return w.done(Wire.rule(AUTH_SPECS, w.type(), "authentication specification").apply(w));
+    /** An authentication specification, the cursor at it. */
+    static Protocol.PAuthSpecValue authSpec(JsonCursor c) {
+        Fields w = Fields.open(c, "authentication specification");
+        return w.read(AUTH_SPECS, w.type(), "authentication specification");
     }
 
-    private static Protocol.PAuthSpecValue gcpWif(Wire w) {
-        w.emptyArray("additionalGcpScopes");
-        Wire idp = w.obj("idPConfiguration");
-        String accountId = idp.str("accountId");
-        Protocol.PAwsCredentials creds = awsCredentials(idp.take("awsCredentials"));
-        String region = idp.str("region");
-        String role = idp.done(idp.str("role"));
-        Wire wl = w.obj("workloadConfiguration");
-        String poolId = wl.str("poolId");
-        String projectNumber = wl.str("projectNumber");
-        String providerId = wl.done(wl.str("providerId"));
-        return new Protocol.PGcpWifIslandAuth(w.str("serviceAccountEmail"), accountId, region, role, creds,
-                projectNumber, providerId, poolId, w.span());
-    }
-
-    private static Protocol.PAwsCredentials awsCredentials(Json.Node node) {
-        Wire c = Wire.of(node, "AWS credentials");
-        String type = c.type();
-        Protocol.PAwsCredentials out;
-        if ("awsDefault".equals(type)) {
-            out = new Protocol.PAwsDefault();
-        } else if ("awsStatic".equals(type)) {
-            out = new Protocol.PAwsStatic(mongoSecret(c.take("accessKeyId")), mongoSecret(c.take("secretAccessKey")),
-                    c.span());
-        } else if ("awsSTSAssumeRole".equals(type)) {
-            out = new Protocol.PAwsStsRole(c.str("roleArn"), c.str("roleSessionName"),
-                    awsCredentials(c.take("awsCredentials")), c.span());
-        } else {
-            throw Wire.refuse("no reader rule for AWS credentials _type '" + type + "'");
+    /** A {@code PSK} island's key: its one field. */
+    private static String presharedKeyValue(Fields w) {
+        String psk = null;
+        for (String k; (k = w.next()) != null; ) {
+            if (k.equals("psk")) {
+                psk = w.str();
+            } else {
+                throw w.unknown();
+            }
         }
-        return c.done(out);
+        return w.need(psk, "psk");
+    }
+
+    private static Protocol.PAuthSpecValue userPassword(Fields w) {
+        String user = null;
+        Protocol.PVaultSecret password = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "username" -> user = w.str();
+                case "password" -> password = vaultSecret(w.value());
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PMongoAuth(w.need(user, "username"), w.need(password, "password"), pos);
+    }
+
+    private static Protocol.PAuthSpecValue apiKey(Fields w) {
+        String keyName = null;
+        String location = null;
+        Protocol.PVaultSecret value = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "keyName" -> keyName = w.str();
+                case "location" -> location = w.str();
+                case "value" -> value = vaultSecret(w.value());
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PApiKeyAuth(w.need(keyName, "keyName"), w.need(location, "location"),
+                w.need(value, "value"), pos);
+    }
+
+    private static Protocol.PAuthSpecValue encryptedPrivateKey(Fields w) {
+        String user = null;
+        Protocol.PVaultSecret key = null;
+        Protocol.PVaultSecret passphrase = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "userName" -> user = w.str();
+                case "privateKey" -> key = vaultSecret(w.value());
+                case "passphrase" -> passphrase = vaultSecret(w.value());
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        return new Protocol.PEpkAuth(w.need(user, "userName"), w.need(key, "privateKey"),
+                w.need(passphrase, "passphrase"), pos);
+    }
+
+    private record IdP(String accountId, Protocol.PAwsCredentials credentials, String region, String role) {
+    }
+
+    private record Workload(String poolId, String projectNumber, String providerId) {
+    }
+
+    private static Protocol.PAuthSpecValue gcpWif(Fields w) {
+        boolean scopes = false;
+        IdP idp = null;
+        Workload workload = null;
+        String email = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "additionalGcpScopes" -> {
+                    w.emptyArray();
+                    scopes = true;
+                }
+                case "idPConfiguration" -> idp = w.obj(ConnectionReader::idp);
+                case "workloadConfiguration" -> workload = w.obj(ConnectionReader::workload);
+                case "serviceAccountEmail" -> email = w.str();
+                case "sourceInformation" -> pos = w.span();
+                default -> throw w.unknown();
+            }
+        }
+        w.need(scopes, "additionalGcpScopes");
+        IdP i = w.need(idp, "idPConfiguration");
+        Workload l = w.need(workload, "workloadConfiguration");
+        return new Protocol.PGcpWifIslandAuth(w.need(email, "serviceAccountEmail"), i.accountId(), i.region(),
+                i.role(), i.credentials(), l.projectNumber(), l.providerId(), l.poolId(), pos);
+    }
+
+    private static IdP idp(Fields idp) {
+        String accountId = null;
+        Protocol.PAwsCredentials creds = null;
+        String region = null;
+        String role = null;
+        for (String k; (k = idp.next()) != null; ) {
+            switch (k) {
+                case "accountId" -> accountId = idp.str();
+                case "awsCredentials" -> creds = awsCredentials(idp.value());
+                case "region" -> region = idp.str();
+                case "role" -> role = idp.str();
+                default -> throw idp.unknown();
+            }
+        }
+        return new IdP(idp.need(accountId, "accountId"), idp.need(creds, "awsCredentials"),
+                idp.need(region, "region"), idp.need(role, "role"));
+    }
+
+    private static Workload workload(Fields wl) {
+        String poolId = null;
+        String projectNumber = null;
+        String providerId = null;
+        for (String k; (k = wl.next()) != null; ) {
+            switch (k) {
+                case "poolId" -> poolId = wl.str();
+                case "projectNumber" -> projectNumber = wl.str();
+                case "providerId" -> providerId = wl.str();
+                default -> throw wl.unknown();
+            }
+        }
+        return new Workload(wl.need(poolId, "poolId"), wl.need(projectNumber, "projectNumber"),
+                wl.need(providerId, "providerId"));
+    }
+
+    private static Protocol.PAwsCredentials awsCredentials(JsonCursor cursor) {
+        Fields c = Fields.open(cursor, "AWS credentials");
+        String type = c.type();
+        boolean isDefault = "awsDefault".equals(type);
+        boolean isStatic = "awsStatic".equals(type);
+        boolean role = "awsSTSAssumeRole".equals(type);
+        if (!isDefault && !isStatic && !role) {
+            throw c.refuseHere("no reader rule for AWS credentials _type '" + type + "'");
+        }
+        return c.read(x -> {
+            Protocol.PMongoSecret accessKey = null;
+            Protocol.PMongoSecret secretKey = null;
+            String roleArn = null;
+            String sessionName = null;
+            Protocol.PAwsCredentials inner = null;
+            SourceInfo pos = null;
+            for (String k; (k = x.next()) != null; ) {
+                if (isStatic && k.equals("accessKeyId")) {
+                    accessKey = mongoSecret(x.value());
+                } else if (isStatic && k.equals("secretAccessKey")) {
+                    secretKey = mongoSecret(x.value());
+                } else if (role && k.equals("roleArn")) {
+                    roleArn = x.str();
+                } else if (role && k.equals("roleSessionName")) {
+                    sessionName = x.str();
+                } else if (role && k.equals("awsCredentials")) {
+                    inner = awsCredentials(x.value());
+                } else if (!isDefault && k.equals("sourceInformation")) {
+                    pos = x.span();
+                } else {
+                    throw x.unknown();
+                }
+            }
+            if (isDefault) {
+                return new Protocol.PAwsDefault();
+            }
+            if (isStatic) {
+                return new Protocol.PAwsStatic(x.need(accessKey, "accessKeyId"), x.need(secretKey, "secretAccessKey"),
+                        pos);
+            }
+            return new Protocol.PAwsStsRole(x.need(roleArn, "roleArn"), x.need(sessionName, "roleSessionName"),
+                    x.need(inner, "awsCredentials"), pos);
+        });
     }
 
     /**
-     * A vault secret: the AWS secrets-manager shape (no span of its own; its credentials carry the kind and
-     * an optional span), or a single-field secret whose one field (its kind's key) sits alphabetically
+     * A vault secret, the cursor at it: the AWS secrets-manager shape (no span of its own; its credentials carry the
+     * kind and an optional span), or a single-field secret whose one field (its kind's key) sits alphabetically
      * around {@code sourceInformation}.
      */
-    static Protocol.PVaultSecret vaultSecret(Json.Node node) {
-        Wire s = Wire.of(node, "vault secret");
+    static Protocol.PVaultSecret vaultSecret(JsonCursor c) {
+        Fields s = Fields.open(c, "vault secret");
         String kind = s.type();
         if (kind == null) {
-            throw Wire.refuse("a vault secret without its _type");
+            throw s.refuseHere("a vault secret without its _type");
         }
         if ("awssecretsmanager".equals(kind)) {
-            Wire c = s.obj("awsCredentials");
-            String credsKind = c.type();
-            if (credsKind == null) {
-                throw Wire.refuse("AWS secret credentials without their _type");
-            }
-            Json.Node ak = c.opt("accessKeyId");
-            Json.Node sk = c.opt("secretAccessKey");
-            Protocol.PAwsSecret aws = c.done(new Protocol.PAwsSecret(s.str("secretId"), s.optStr("versionId"),
-                    s.optStr("versionStage"), credsKind, ak == null ? null : mongoSecret(ak),
-                    sk == null ? null : mongoSecret(sk), c.span()));
-            return s.done(aws);
+            return s.read(ConnectionReader::awsSecret);
         }
-        SourceInfo span = s.span();
-        String fieldKey = null;
-        for (String k : s.json().fields().keySet()) {
-            if (!k.equals("_type") && !k.equals("sourceInformation")) {
-                if (fieldKey != null) {
-                    throw Wire.refuse("a '" + kind + "' secret with two value fields: " + fieldKey + ", " + k);
+        return s.read(x -> {
+            SourceInfo span = null;
+            String fieldKey = null;
+            String value = null;
+            for (String k; (k = x.next()) != null; ) {
+                if (k.equals("sourceInformation")) {
+                    span = x.span();
+                } else {
+                    if (fieldKey != null && !fieldKey.equals(k)) {
+                        throw x.refuseHere("a '" + kind + "' secret with two value fields: " + fieldKey + ", " + k);
+                    }
+                    fieldKey = k;
+                    value = x.str();
                 }
-                fieldKey = k;
             }
-        }
-        if (fieldKey == null) {
-            throw Wire.refuse("a '" + kind + "' secret without its value field");
-        }
-        return s.done(new Protocol.PMongoSecret(kind, fieldKey, s.str(fieldKey), span));
+            if (fieldKey == null) {
+                throw x.refuseHere("a '" + kind + "' secret without its value field");
+            }
+            return new Protocol.PMongoSecret(kind, fieldKey, java.util.Objects.requireNonNull(value), span);
+        });
     }
 
-    private static Protocol.PMongoSecret mongoSecret(Json.Node node) {
-        if (vaultSecret(node) instanceof Protocol.PMongoSecret m) {
+    private record AwsCredentialKeys(String kind, Protocol.@com.legend.base.Nullable PMongoSecret accessKey,
+            Protocol.@com.legend.base.Nullable PMongoSecret secretKey, @com.legend.base.Nullable SourceInfo pos) {
+    }
+
+    private static Protocol.PVaultSecret awsSecret(Fields s) {
+        AwsCredentialKeys creds = null;
+        String secretId = null;
+        String versionId = null;
+        String versionStage = null;
+        for (String k; (k = s.next()) != null; ) {
+            switch (k) {
+                case "awsCredentials" -> creds = s.obj(ConnectionReader::awsCredentialKeys);
+                case "secretId" -> secretId = s.str();
+                case "versionId" -> versionId = s.str();
+                case "versionStage" -> versionStage = s.str();
+                default -> throw s.unknown();
+            }
+        }
+        AwsCredentialKeys c = s.need(creds, "awsCredentials");
+        return new Protocol.PAwsSecret(s.need(secretId, "secretId"), versionId, versionStage, c.kind(), c.accessKey(),
+                c.secretKey(), c.pos());
+    }
+
+    private static AwsCredentialKeys awsCredentialKeys(Fields c) {
+        String kind = c.type();
+        if (kind == null) {
+            throw c.refuseHere("AWS secret credentials without their _type");
+        }
+        Protocol.PMongoSecret accessKey = null;
+        Protocol.PMongoSecret secretKey = null;
+        SourceInfo pos = null;
+        for (String k; (k = c.next()) != null; ) {
+            switch (k) {
+                case "accessKeyId" -> accessKey = mongoSecret(c.value());
+                case "secretAccessKey" -> secretKey = mongoSecret(c.value());
+                case "sourceInformation" -> pos = c.span();
+                default -> throw c.unknown();
+            }
+        }
+        return new AwsCredentialKeys(kind, accessKey, secretKey, pos);
+    }
+
+    private static Protocol.PMongoSecret mongoSecret(JsonCursor c) {
+        if (vaultSecret(c) instanceof Protocol.PMongoSecret m) {
             return m;
         }
-        throw Wire.refuse("an AWS credential key that is itself an AWS secret");
+        throw Fields.refuse("an AWS credential key that is itself an AWS secret");
     }
 }

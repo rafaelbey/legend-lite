@@ -3,11 +3,9 @@
 
 package com.legend.resolver;
 
-import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
-import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGraphFetch;
@@ -22,6 +20,7 @@ import com.legend.compiler.spec.typed.TypedVariable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * IN-QUERY CLASS SUBQUERY (the XStore result-sourcing idiom): a
@@ -42,10 +41,9 @@ final class SubQueryLift {
     /** Rewrite value-position class subqueries UNDER LAMBDAS in {@code n};
      * returns {@code n} unchanged when none match. */
     static TypedSpec lift(TypedSpec n, StoreResolver.Context context,
-            ModelContext ctx, SpecCompiler specs,
             Map<String, TypedSpec> letBindings,
-            java.util.function.Predicate<TypedSpec> storeRooted, StampedCode outside) {
-        return walk(n, context, ctx, specs, letBindings, storeRooted, false, outside);
+            java.util.function.Predicate<TypedSpec> storeRooted, Supplier<StoreResolver> nested) {
+        return walk(n, context, letBindings, storeRooted, false, nested);
     }
 
     private static final java.util.Set<String> EXISTENCE = java.util.Set.of(
@@ -53,10 +51,9 @@ final class SubQueryLift {
             "meta::pure::functions::collection::isNotEmpty");
 
     private static TypedSpec walk(TypedSpec n, StoreResolver.Context context,
-            ModelContext ctx, SpecCompiler specs,
             Map<String, TypedSpec> letBindings,
             java.util.function.Predicate<TypedSpec> storeRooted, boolean underLambda,
-            StampedCode outside) {
+            Supplier<StoreResolver> nested) {
         if (n instanceof com.legend.compiler.spec.typed.TypedFrom) {
             // a from() carries its OWN mapping/runtime context: its
             // subqueries lift when the resolver reaches it (the TypedFrom
@@ -80,8 +77,7 @@ final class SubQueryLift {
                     && uncorrelated(chain,
                             new java.util.LinkedHashSet<>(
                                     letBindings.keySet()))) {
-                return resolveScalarRead(chain, pa, context, ctx, specs,
-                        letBindings, outside);
+                return resolveScalarRead(chain, pa, context, letBindings, nested);
             }
         }
         if (underLambda && n instanceof TypedNativeCall ec && ec.args().size() == 1
@@ -95,11 +91,11 @@ final class SubQueryLift {
             // lowerer's relation-predicate family) — the engine's
             // isEmpty/isNotEmpty over the fetched instances
             return new TypedNativeCall(ec.callee(), List.of(resolveExistsRelation(
-                    ec.args().get(0), context, ctx, specs, letBindings, outside)), ec.info(), null);
+                    ec.args().get(0), context, letBindings, nested)), ec.info(), null);
         }
         boolean nowUnder = underLambda || n instanceof TypedLambda;
         return SyntheticHeads.rebuildChildren(n,
-                c -> walk(c, context, ctx, specs, letBindings, storeRooted, nowUnder, outside));
+                c -> walk(c, context, letBindings, storeRooted, nowUnder, nested));
     }
 
     /** {@code toOne/first/graphFetch} wrappers peel down to the
@@ -203,8 +199,8 @@ final class SubQueryLift {
      *  fresh resolver exactly like the scalar-subquery path, but KEEPS
      *  its many-row relation identity: it is the for-each FROM root). */
     static TypedSpec resolveDatesRelation(TypedSpec datesArg,
-            StoreResolver.Context context, ModelContext ctx,
-            SpecCompiler specs, Map<String, TypedSpec> letBindings, StampedCode outside) {
+            StoreResolver.Context context, Map<String, TypedSpec> letBindings,
+            Supplier<StoreResolver> nested) {
         if (!(datesArg instanceof TypedPropertyAccess pa)
                 || !(Type.asClassType(pa.source().info().type()) instanceof Type.ClassType ct)) {
             throw new com.legend.error.NotImplementedException(
@@ -238,7 +234,7 @@ final class SubQueryLift {
                         context.runtimeFqn(), proj.info()));
         TypedSpec wrapped = new TypedFrom(proj, com.legend.compiler.spec.typed.ExecutionContext.of(
                 m, r, context.chainMappings(), context.jsonSources()), proj.info());
-        TypedSpec resolved = new StoreResolver(ctx, specs, outside)
+        TypedSpec resolved = nested.get()
                 .withLetBindings(letBindings)
                 .resolve(List.of(wrapped), null).get(0);
         while (resolved instanceof TypedFrom fr) {
@@ -251,8 +247,8 @@ final class SubQueryLift {
      * column per fetched instance, resolved through a fresh resolver under
      * the same context (the scalar-read path's recursion). */
     private static TypedSpec resolveExistsRelation(TypedSpec chain,
-            StoreResolver.Context context, ModelContext ctx, SpecCompiler specs,
-            Map<String, TypedSpec> letBindings, StampedCode outside) {
+            StoreResolver.Context context, Map<String, TypedSpec> letBindings,
+            Supplier<StoreResolver> nested) {
         Type ct = chain.info().type();
         var one = Multiplicity.Bounded.ONE;
         String v = "_ex";
@@ -275,7 +271,7 @@ final class SubQueryLift {
                 : Optional.of(new TypedPackageableRef(context.runtimeFqn(), proj.info()));
         TypedSpec wrapped = new TypedFrom(proj, com.legend.compiler.spec.typed.ExecutionContext.of(
                 m, r, context.chainMappings(), context.jsonSources()), proj.info());
-        TypedSpec resolved = new StoreResolver(ctx, specs, outside)
+        TypedSpec resolved = nested.get()
                 .withLetBindings(letBindings)
                 .resolve(List.of(wrapped), null).get(0);
         while (resolved instanceof TypedFrom fr) {
@@ -286,8 +282,7 @@ final class SubQueryLift {
 
     private static TypedSpec resolveScalarRead(TypedSpec chain,
             TypedPropertyAccess pa, StoreResolver.Context context,
-            ModelContext ctx, SpecCompiler specs,
-            Map<String, TypedSpec> letBindings, StampedCode outside) {
+            Map<String, TypedSpec> letBindings, Supplier<StoreResolver> nested) {
         Type.ClassType ct = (Type.ClassType) chain.info().type();
         var one = Multiplicity.Bounded.ONE;
         var optional = Multiplicity.Bounded.ZERO_ONE;
@@ -319,7 +314,7 @@ final class SubQueryLift {
                         context.runtimeFqn(), proj.info()));
         TypedSpec wrapped = new TypedFrom(proj, com.legend.compiler.spec.typed.ExecutionContext.of(
                 m, r, context.chainMappings(), context.jsonSources()), proj.info());
-        TypedSpec resolved = new StoreResolver(ctx, specs, outside)
+        TypedSpec resolved = nested.get()
                 .withLetBindings(letBindings)
                 .resolve(List.of(wrapped), null).get(0);
         while (resolved instanceof TypedFrom fr) {

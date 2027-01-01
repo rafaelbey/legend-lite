@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -27,8 +28,11 @@ import java.util.function.UnaryOperator;
  * @param mapping        the mapping the program compiles against (a reference)
  * @param runtime        a NAMED runtime (a reference), when the runtime is one
  * @param chainMappings  ModelChainConnection mappings — an M2M mapping's ~src
- *                       classes resolve THROUGH these, outermost first
- * @param jsonSources    class FQN → JsonModelConnection data url
+ *                       classes resolve THROUGH these, outermost first; null
+ *                       where the query names none and its runtime is no value:
+ *                       a declared runtime's own are read
+ * @param jsonSources    class FQN → JsonModelConnection data url; null where the
+ *                       runtime is no value, or one not read yet
  * @param sqlSetups      LocalH2 {@code testDataSetupSqls} blobs, in order —
  *                       the engine runs them when it establishes the
  *                       connection, before the query
@@ -49,8 +53,8 @@ import java.util.function.UnaryOperator;
  */
 public record ExecutionContext(Optional<TypedPackageableRef> mapping,
                                Optional<TypedPackageableRef> runtime,
-                               List<String> chainMappings,
-                               Map<String, String> jsonSources,
+                               @com.legend.base.Nullable List<String> chainMappings,
+                               @com.legend.base.Nullable Map<String, String> jsonSources,
                                List<String> sqlSetups,
                                List<CsvSetup> csvSetups,
                                @com.legend.base.Nullable String timeZone,
@@ -79,8 +83,9 @@ public record ExecutionContext(Optional<TypedPackageableRef> mapping,
     }
 
     public ExecutionContext {
-        chainMappings = List.copyOf(chainMappings);
-        jsonSources = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(jsonSources));
+        chainMappings = chainMappings == null ? null : List.copyOf(chainMappings);
+        jsonSources = jsonSources == null ? null
+                : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(jsonSources));
         sqlSetups = List.copyOf(sqlSetups);
         csvSetups = List.copyOf(csvSetups);
         importDataFlowColumns = List.copyOf(importDataFlowColumns);
@@ -114,14 +119,13 @@ public record ExecutionContext(Optional<TypedPackageableRef> mapping,
     /** References only — nothing to read off a value. */
     public static ExecutionContext of(Optional<TypedPackageableRef> mapping,
             Optional<TypedPackageableRef> runtime) {
-        return new ExecutionContext(mapping, runtime, List.of(), Map.of(), List.of(),
-                List.of(), null, null, false, List.of(), PostProcessors.NONE, java.util.Set.of());
+        return of(mapping, runtime, null, null);
     }
 
-    /** References plus a chain (a wrapper envelope inheriting a resolver context). */
+    /** References and the model connections in scope (a wrapper envelope under a resolver context). */
     public static ExecutionContext of(Optional<TypedPackageableRef> mapping,
-            Optional<TypedPackageableRef> runtime, List<String> chainMappings,
-            Map<String, String> jsonSources) {
+            Optional<TypedPackageableRef> runtime, @com.legend.base.Nullable List<String> chainMappings,
+            @com.legend.base.Nullable Map<String, String> jsonSources) {
         return new ExecutionContext(mapping, runtime, chainMappings, jsonSources,
                 List.of(), List.of(), null, null, false, List.of(), PostProcessors.NONE, java.util.Set.of());
     }
@@ -140,13 +144,28 @@ public record ExecutionContext(Optional<TypedPackageableRef> mapping,
                 driverTablePk, importDataFlowColumns, postProcessors, features);
     }
 
+    /** The refusal of {@code runtime}, a value that reads a variable where it is asked what it says. */
+    public static com.legend.error.NotImplementedException notKnown(TypedSpec runtime) {
+        return new com.legend.error.NotImplementedException("a runtime that is not known when the query is planned, as"
+                + " it depends on " + FreeVars.of(runtime).stream().map(v -> "$" + v)
+                        .collect(java.util.stream.Collectors.joining(", ")) + ", is not supported yet");
+    }
+
+    /** This context with the model connections of its runtime's value, whose chain comes before one the query names. */
+    ExecutionContext withModelConnections(ContextReading.ModelConnections model) {
+        return new ExecutionContext(mapping, runtime, model.chain(), model.json(), sqlSetups,
+                csvSetups, timeZone, databaseType,
+                driverTablePk, importDataFlowColumns, postProcessors, features)
+                .plusChain(chainMappings == null ? List.of() : chainMappings);
+    }
+
     /** This context with more chain mappings appended (the query-side
      * {@code withChainedMappings} channel joins the runtime's). */
     public ExecutionContext plusChain(List<String> more) {
         if (more.isEmpty()) {
             return this;
         }
-        List<String> merged = new ArrayList<>(chainMappings);
+        List<String> merged = new ArrayList<>(chainMappings == null ? List.of() : chainMappings);
         more.stream().filter(m -> !merged.contains(m)).forEach(merged::add);
         return new ExecutionContext(mapping, runtime, merged, jsonSources, sqlSetups,
                 csvSetups, timeZone, databaseType,
@@ -189,25 +208,19 @@ public record ExecutionContext(Optional<TypedPackageableRef> mapping,
     // (withPostProcessors and PostProcessors.withNonExecutable: gone 2026-11-18, the edge audit's J40 -- legend-engine's
     // nonExecutable post-processor is set by the edge's SQL-text arm alone, through the canonical constructor)
 
-    /** This context with an INHERITED chain when it declares none of its own
-     * (a nested from() under a plan execution re-evaluated as a value). */
-    public ExecutionContext inheritingChain(List<String> outerChain) {
-        return chainMappings.isEmpty() && !outerChain.isEmpty()
-                ? new ExecutionContext(mapping, runtime, outerChain, jsonSources,
-                        sqlSetups, csvSetups,
-                        timeZone, databaseType, driverTablePk, importDataFlowColumns, postProcessors, features)
-                : this;
-    }
-
     /** The from() envelopes under a statement, in tree order — the ONE walk
      * that finds execution contexts (the statement channel establishes each
      * context's setups before the statement runs). */
     public static List<TypedFrom> froms(TypedSpec statement) {
         List<TypedFrom> out = new ArrayList<>();
         ArrayDeque<TypedSpec> work = new ArrayDeque<>();
+        java.util.Set<TypedSpec> seen = TypedSpec.nodeSet();
         work.add(statement);
         while (!work.isEmpty()) {
             TypedSpec t = work.poll();
+            if (!seen.add(t)) {
+                continue;
+            }
             if (t instanceof TypedFrom fr) {
                 out.add(fr);
             }
@@ -268,48 +281,71 @@ public record ExecutionContext(Optional<TypedPackageableRef> mapping,
      * a constructed instance, a let-bound variable (chased through
      * {@link #bind}) or a helper call (its body read raw through
      * {@link #overloads} — at typing nothing is inlined yet; an inlined value
-     * needs neither). Field names of the engine's runtime classes are
+     * needs neither). Its model connections are read off its value alone
+     * ({@link #readValue}). Field names of the engine's runtime classes are
      * spelled here and nowhere else. */
     public record Reader(
             /** The functions a name declares, for helper calls met in the value: their RAW bodies (typing time). */
             Function<String, List<com.legend.compiler.element.TypedFunction>> overloads,
             /** Chases a variable met in the value to its binding (a let). */
             UnaryOperator<TypedSpec> bind,
-            /** Canonicalizes a class name read from an unchecked helper body. */
-            UnaryOperator<String> canon,
             /** The database a COPIED connection seeds (structural resolution). */
-            Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy) {
+            Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy,
+            /** Whether the declared runtime of a name has a model connection, for one a value is built from. */
+            Predicate<String> declaresModelConnection) {
 
         public Reader() {
-            this(f -> List.of(), UnaryOperator.identity(), UnaryOperator.identity(),
-                    cp -> null);
+            this(f -> List.of(), UnaryOperator.identity(), cp -> null, r -> false);
         }
 
         public Reader overloads(Function<String, List<com.legend.compiler.element.TypedFunction>> f) {
-            return new Reader(f, bind, canon, dbOfCopy);
+            return new Reader(f, bind, dbOfCopy, declaresModelConnection);
         }
 
         public Reader bind(UnaryOperator<TypedSpec> b) {
-            return new Reader(overloads, b, canon, dbOfCopy);
-        }
-
-        public Reader canon(UnaryOperator<String> c) {
-            return new Reader(overloads, bind, c, dbOfCopy);
+            return new Reader(overloads, b, dbOfCopy, declaresModelConnection);
         }
 
         public Reader dbOfCopy(Function<TypedCopyInstance, @com.legend.base.Nullable String> d) {
-            return new Reader(overloads, bind, canon, d);
+            return new Reader(overloads, bind, d, declaresModelConnection);
         }
 
+        public Reader declaresModelConnection(Predicate<String> declares) {
+            return new Reader(overloads, bind, dbOfCopy, declares);
+        }
+
+        private ContextReading reading() {
+            return new ContextReading(overloads, bind, dbOfCopy, declaresModelConnection);
+        }
+
+        /** The context {@code runtimeArg} binds, as far as it is read where it is written: its model connections are
+         *  null where it may hold one, as which it holds is known once the functions it calls are inlined. */
         public ExecutionContext read(Optional<TypedPackageableRef> mapping,
                 @com.legend.base.Nullable TypedSpec runtimeArg) {
-            return new ContextReading(overloads, bind, canon, dbOfCopy).read(mapping, runtimeArg);
+            return reading().read(mapping, runtimeArg);
+        }
+
+        /** The whole context {@code runtime} binds, a value the lets it reads and the functions it calls stand in. */
+        public ExecutionContext readValue(TypedSpec runtime) {
+            ExecutionContext out = read(Optional.empty(), runtime);
+            return out.runtime().isPresent() || out.jsonSources() != null ? out
+                    : out.withModelConnections(reading().modelConnections(runtime).orElseThrow(() -> notKnown(runtime)));
+        }
+
+        /** {@code from} with what the runtime value it holds is read into its context, the value dropped: the declared
+         *  runtime it is the value of, or its model connections; itself while a variable stands for what one says. */
+        public TypedFrom read(TypedFrom from) {
+            TypedSpec runtime = java.util.Objects.requireNonNull(from.runtimeValue());
+            Optional<TypedPackageableRef> declared = reading().declared(runtime);
+            return (declared.isPresent() ? Optional.of(from.context().withRuntime(declared))
+                    : reading().modelConnections(runtime).map(from.context()::withModelConnections))
+                    .map(c -> from.withContext(c).withRuntimeValue(null)).orElse(from);
         }
 
         /** The inline CSV test data {@code runtimeArg} carries: what {@link #read} answers as its context's
          *  {@code csvSetups}, read alone. */
         public List<CsvSetup> csvSetups(TypedSpec runtimeArg) {
-            return new ContextReading(overloads, bind, canon, dbOfCopy).csvSetups(runtimeArg);
+            return reading().csvSetups(runtimeArg);
         }
 
     }

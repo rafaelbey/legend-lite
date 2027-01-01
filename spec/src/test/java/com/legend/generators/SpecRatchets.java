@@ -46,6 +46,8 @@ public final class SpecRatchets {
         // the engine handler ids the platform declares nowhere (DynaFnRegistryTest holds the ceiling): joined when
         // EngineHandlers loads, so a declaration removed from Pure.java or the prelude moves this as a reviewed diff
         out.put("engine.handlers.undeclared", com.legend.builtin.EngineHandlers.undeclaredIds().size());
+        // the compiler extensions' handler ids the platform declares nowhere: their own census (the same ceiling's test)
+        out.put("engine.extensions.undeclared", com.legend.builtin.EngineHandlers.undeclaredExtensionIds().size());
         // the implementation table's rows per kind, and the versions of functions the platform implements that have
         // no row of their own (ImplementationTableTest holds the shrink-only ceiling)
         ImplementationTableTest.Built built = ImplementationTableTest.build();

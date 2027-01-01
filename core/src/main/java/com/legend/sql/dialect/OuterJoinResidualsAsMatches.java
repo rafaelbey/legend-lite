@@ -149,7 +149,7 @@ final class OuterJoinResidualsAsMatches extends SqlRewriter {
         }
     }
 
-    private static boolean hasSubquery(SqlExpr e) {
+    static boolean hasSubquery(SqlExpr e) {
         return e instanceof SqlExpr.ScalarSubquery || e instanceof SqlExpr.Exists || e instanceof SqlExpr.InSubquery
                 || e instanceof SqlExpr.Quantified || e.children().stream().anyMatch(
                         OuterJoinResidualsAsMatches::hasSubquery);

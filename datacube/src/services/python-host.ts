@@ -43,7 +43,7 @@ import { toJson, type Lambda } from '../../../pure-protocol/src/index.ts';
 import { LitePlanner } from '../lite-planner.ts';
 import { type ModelOptions } from '../planner.ts';
 import type { LiteOperation, PlannerWorker, Request, RequestKind, Response } from '../../../engine-client/src/legend/planner-protocol.ts';
-import { OPERATION_PATHS, folded, withModel } from './lite-routes.ts';
+import { folded, operationPath, withModel } from './lite-routes.ts';
 import { ExactNumber, fromJson, readValueSpecification, type ValueSpecification } from '../../../pure-protocol/src/index.ts';
 import { base64 } from '../headless/web.ts';
 import { CubeStoreClient } from '../cube-store.ts';
@@ -192,16 +192,19 @@ const NOT_ASKED: Readonly<Record<Exclude<RequestKind, 'hold' | 'release' | 'quer
   tableModel: "a table's model is the tab's own database's",
   catalogColumnsSql: "a catalog's reading is the tab's own database's",
   fileLoad: "a host's own file is read into the tab's own database",
+  fileLines: "a file's lines are checked as the tab's own runner sends it (Python's checks its own files)",
   remoteMount: "a remote file is mounted on the tab's own database (Python mounts its own: remote.json)",
   snapStream: "a snap of a remote plane streams into the tab's own database (Python snaps its own: snap.json)",
   snapCopy: "a snap's copy is the tab's own database's (Python snaps its own: snap.json)",
   outputPlan: "a table Output is written into the tab's own database (Python's flow.run writes its own)",
   synthesize: "rows made for a declared table are the tab's own database's (SYNTHESIZE, DuckDB alone)",
+  ingestPlans: "a dataset's rows land in the tab's own database (an ingest's plans: the live desk in the tab)",
   authored: "a person's own statement is Studio's SQL playground's, on the tab's own database",
   sessionSetup: "a session's setup is the tab's own database's",
   projectData: "a project's Data rows are held by Python itself (C5)",
   hostOperations: "a host's operations are the tab's own database's",
   warm: "warming the planner is the tab's",
+  deephaven: "a Deephaven server's planning is the tab's: its session sends what the plans say",
 };
 
 /**
@@ -256,9 +259,9 @@ function pythonWorker(link: PythonLink, project = false): PlannerWorker {
           return;
         // lite API v1's operations (docs/records/lite-api-v1-2026-11-17.md §2): each on the host's own route, its request
         // the route's body, its answer the route's -- the same JSON the module answers -- folded as the module folds it
-        case 'modelCheck': case 'modelElements': case 'queryParse': case 'queryPrint': case 'queryType': case 'queryPlan':
-        case 'modelCreateClass': case 'modelCreateAssociation': case 'modelCreateDataSpace': case 'tsItem': case 'tsStatement':
-          call(`/api/lite/v1/${OPERATION_PATHS[body.kind]}`, body.request, (answer, text) => folded(id, answer, text));
+        case 'modelCheck': case 'modelElements': case 'queryParse': case 'queryPrint': case 'queryType': case 'queryPlan': case 'deploymentPlan':
+        case 'deploymentRights': case 'ruleQuery': case 'modelCreateClass': case 'modelCreateAssociation': case 'modelCreateDataSpace': case 'tsItem': case 'tsStatement':
+          call(`/api/lite/v1/${operationPath(body.kind)}`, body.request, (answer, text) => folded(id, answer, text));
           return;
         case 'queryPlanHeld': case 'queryTypeHeld': {
           const kept = held.get(body.handle);
@@ -472,6 +475,8 @@ function pythonModelHome(link: PythonLink, where: string, apps: readonly string[
       client: new SdlcClient(`${link.baseUrl}/sdlc/api`, withToken),
       depot: new DepotClient(`${link.baseUrl}/depot/api`, withToken),
       where: `this user's folder (${where})`,
+      // Python releases no versions of a site's: its projects are the user's own
+      released: [],
     }))),
   };
 }
@@ -655,7 +660,7 @@ function pythonPages(link: PythonLink, offers: PythonOffers): PageService {
 /**
  * Saved queries on Python's page (C5): the store Python keeps (`ll.home()/queries`, its `/api/pure/v1/query`, B5),
  * read as the tab reads its own -- its code fetched the first time it is asked for. A query's project opens by name
- * from Python's Depot; Python has no deployment projects of its own.
+ * from Python's Depot, as every page's does (docs/ONE_CONNECTION_DESK_2026_10_28.md D5).
  */
 function pythonQueries(link: PythonLink, offers: PythonOffers): QueryService {
   let store: Promise<QueryReader> | undefined;
@@ -663,8 +668,6 @@ function pythonQueries(link: PythonLink, offers: PythonOffers): QueryService {
     store: () => (store ??= lazily(() => import('../../../query-store/src/index.ts'))
       .then((m) => new m.QueryStoreClient(`${link.baseUrl}/api`, tokened(link)))),
     where: `in ${offers.pages.where}`,
-    projects: [],
-    fetchText: (url) => Promise.reject(new Error(`${url}: a page on Python reads no deployment's files`)),
   };
 }
 
@@ -779,7 +782,7 @@ export function pythonServices(o: PythonServicesOptions): Services {
         rows: (model, runtime) => pythonRunner(link, model, runtime),
       },
       // Python's native library reads a saved query and its project's model (C5)
-      reading: { parse: (text) => compiler.parse(text), elements: (text) => compiler.modelElements(text), tsItem: (text) => compiler.tsItem(text) },
+      reading: { parse: (text) => compiler.parse(text), elements: (text, kinds) => compiler.modelElements(text, kinds), tsItem: (text) => compiler.tsItem(text) },
     },
     pages: Promise.resolve(pythonPages(link, o.offers)),
     queries: pythonQueries(link, o.offers),

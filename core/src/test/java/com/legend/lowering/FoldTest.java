@@ -261,7 +261,7 @@ class FoldTest {
         SqlSource.Join right = new SqlSource.Join(
                 table("A", "a3", "ID"), table("B", "b3", "BID"),
                 SqlSource.Join.Kind.RIGHT, new SqlExpr.BoolLit(true));
-        assertTrue(nul(Fold.sourceColumnDriving(right, "ID")));
+        assertTrue(nul(Fold.sourceColumn(right, "ID")));
     }
 
     @Test

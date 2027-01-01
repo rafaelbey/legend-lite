@@ -14,7 +14,8 @@ import java.util.List;
  *       validity + values, little-endian;</li>
  *   <li>VARCHAR, JSON, UUID, ENUM, BLOB (and UHUGEINT in an Arrow chunk): validity + offsets + bytes;</li>
  *   <li>LIST and MAP: validity + offsets + children (a MAP's two: keys and values); a fixed array
- *       {@code T[n]}: validity + the child; STRUCT: validity + a child per field.</li>
+ *       {@code T[n]}: validity + the child; STRUCT: validity + a child per field;</li>
+ *   <li>{@link DuckType#NULL}: no buffer (Arrow's Null); here a validity of none present.</li>
  * </ul>
  */
 public final class Columnar {
@@ -57,6 +58,12 @@ public final class Columnar {
         this.textual = textual;
         this.arraySize = fixedSize(type);
         this.scale = type instanceof DuckType.Scalar s && s.base().equals("DECIMAL") ? decimal(s.name())[1] : 0;
+    }
+
+    /** A column of {@link DuckType#NULL}'s type: Arrow's Null layout has no buffer, so every row is absent here. */
+    public static Columnar allNull(DuckType type, int length) {
+        return new Columnar(type, length, length, new byte[(length + 7) / 8],
+                ByteBuffer.allocate(0).order(java.nio.ByteOrder.LITTLE_ENDIAN), null, new byte[0], List.of(), false);
     }
 
     public boolean present(int row) {

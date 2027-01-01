@@ -1,0 +1,63 @@
+one:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "unknown"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"street": "ln st", "zip": "3"}  ->  {"zip": "3", "addr": "ln st"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "unknown"}
+two:
+  {"coord": "c1", "zip": "1"}  ->  {"zip": "1", "addr": "c1"}
+  {"coord": "c2", "street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"coord": "c3", "street": "ln st", "zip": "3"}  ->  {"zip": "3", "addr": "ln st"}
+  {"coord": "c4", "road": "rd", "zip": "4"}  ->  {"zip": "4", "addr": "rd"}
+low:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "none"}
+  {"zip": "2"}  ->  {"zip": "2", "addr": "none"}
+  {"street": "ln st", "zip": "3"}  ->  {"zip": "3", "addr": "ln st"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "none"}
+base:
+  {"coord": "c1", "zip": "1"}  ->  {"zip": "1", "addr": "none"}
+  {"coord": "c2", "zip": "2"}  ->  {"zip": "2", "addr": "c2"}
+  {"coord": "c3", "zip": "3"}  ->  {"zip": "3", "addr": "c3"}
+  {"coord": "c4", "zip": "4"}  ->  {"zip": "4", "addr": "none"}
+only:
+  {"zip": "1"}  ->  {"addr": "none"}
+  {"zip": "2"}  ->  {"addr": "2"}
+  {"zip": "3"}  ->  {"addr": "3"}
+  {"zip": "4"}  ->  {"addr": "none"}
+match:
+  {"coord": "c1", "zip": "1"}  ->  {"zip": "1", "addr": "c1"}
+  {"coord": "c2", "street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"coord": "c3", "street": "ln st", "zip": "3"}  ->  {"zip": "3", "addr": "ln st"}
+  {"coord": "c4", "road": "rd", "zip": "4"}  ->  {"zip": "4", "addr": "rd"}
+flags:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "none"}
+  {"zip": "2"}  ->  {"zip": "2", "addr": "none"}
+  {"zip": "3"}  ->  {"zip": "3", "addr": "none"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "a road"}
+nested:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"lane": "ln", "zip": "3"}  ->  {"zip": "3", "addr": "ln"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+nestedifs:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"lane": "ln", "zip": "3"}  ->  {"zip": "3", "addr": "ln"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+upperfirst:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"lane": "ln", "zip": "3"}  ->  {"zip": "3", "addr": "ln stln"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+lowerasked:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"zip": "3"}  ->  {"zip": "3", "addr": "ln stl"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+bynames:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"mid": "md", "zip": "2"}  ->  {"zip": "2", "addr": "md"}
+  {"mid": "zd md", "zip": "3"}  ->  {"zip": "3", "addr": "zd"}
+list:
+  {"name": "GS", "staff": [{"aName": "A1", "fullName": "Rob T"}, {"fullName": "Den T"}, {"fullName": "Di T"}]}  ->  {"legalName": "GS", "as": [{"name": "Rob T A1"}]}
+listbase:
+  {"name": "GS", "staff": [{"fullName": "Rob T"}, {"fullName": "Den T"}, {"fullName": "Di T"}]}  ->  {"legalName": "GS", "as": [{"name": "Rob T"}]}

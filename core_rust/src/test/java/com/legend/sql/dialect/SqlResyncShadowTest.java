@@ -1,0 +1,309 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.sql.dialect;
+
+import com.legend.database.Databases;
+import com.legend.error.NotImplementedException;
+import com.legend.executionplan.SeamMirJson;
+import com.legend.json.Json;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.sql.NameQuoting;
+import com.legend.sql.OutputCol;
+import com.legend.sql.RaiseKind;
+import com.legend.sql.SqlDdl;
+import com.legend.sql.SqlDml;
+import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlSelect;
+import com.legend.sql.SqlSource;
+import com.legend.sql.SqlType;
+import com.legend.sql.TargetFacts;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * THE SQL LAYER'S SHADOWS AT MAIN e1ec68ff6f (stage R, step R2), on a target of its own so that it builds whatever
+ * the state of the other tests' library, the layer first on its class path: main's two new facts ({@code hasErf},
+ * {@code landingSessionSetup}) answered by the Rust library for each of the twelve; THE PLACED REFUSALS of the SQL
+ * selection (the owner's rulings 71 and 72: {@code deephaven}, {@code landing}, {@code deployed-views},
+ * {@code account-rights}, {@code deployed-read}, {@code named-rendering}) arriving as main's own
+ * {@link NotImplementedException} with the census token, on exactly the (dialect, member) pairs main overrides --
+ * every other pair still main's default; and the LOUD TEMPORARIES that step R3's replay ends, each an error that names
+ * what is missing.
+ */
+class SqlResyncShadowTest {
+
+    private static final List<OutputCol> COLUMNS = List.of(new OutputCol("n", SqlType.Scalar.BIGINT, true));
+
+    private static SqlQuery from(SqlSource source) {
+        return new SqlSelect(List.of(new SqlSelect.Projection(SqlExpr.Column.of("t0", COLUMNS, "n"), "v", null)),
+                false, source, null, List.of(), null, null, List.of(), null, null, List.of());
+    }
+
+    private static SqlQuery overATable() {
+        return from(new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(), NameQuoting.BARE));
+    }
+
+    private static Map<String, SqlDialect> twelve() {
+        Map<String, SqlDialect> d = new LinkedHashMap<>();
+        d.put("BigQuery", new BigQuery());
+        d.put("ClickHouse", new ClickHouse());
+        d.put("Databricks", new Databricks());
+        d.put("DuckDb", new DuckDb());
+        d.put("H2", new H2());
+        d.put("MariaDb", new MariaDb());
+        d.put("MongoDb", new MongoDb());
+        d.put("MySql", new MySql());
+        d.put("Postgres", new Postgres());
+        d.put("SQLite", new SQLite());
+        d.put("Snowflake", new Snowflake());
+        d.put("Trino", new Trino());
+        return d;
+    }
+
+    /** The one wording (stageR/helpers2/COMMON.md), its census token byte-exact, thrown as main's class. */
+    private static void refused(String area, int ruling, Executable asked, String about) {
+        NotImplementedException e = assertThrows(NotImplementedException.class, asked, about);
+        String m = e.getMessage();
+        assertTrue(m.contains(" is not in the Rust SQL layer yet: refused under the swap [" + area
+                + "] (--//core_rust:swap; ruling " + ruling + "); main's Java answers it with the flag unset"),
+                about + ": " + m);
+    }
+
+    // ---- the two facts main added
+
+    @Test
+    void hasErfIsMainsForEachOfTheTwelveAndFactsComposesIt() {
+        Set<String> write = Set.of("ClickHouse", "Postgres", "Trino");
+        twelve().forEach((name, dialect) -> {
+            assertEquals(write.contains(name), dialect.hasErf(), name);
+            // main's default, left as it is on every shadow: what the planner tells the lowering
+            assertEquals(new TargetFacts(dialect.floatLiteralKind(), write.contains(name)), dialect.facts(), name);
+        });
+    }
+
+    @Test
+    void landingSessionSetupIsPostgressTwoStatementsAndNoneElsewhere() {
+        twelve().forEach((name, dialect) -> assertEquals(name.equals("Postgres")
+                ? List.of("SET DateStyle='ISO'", "SET extra_float_digits=3") : List.of(),
+                dialect.landingSessionSetup(), name));
+    }
+
+    // ---- deephaven
+
+    @Test
+    void mainsDeephavenIsRefusedWhereItIsMade() {
+        refused("deephaven", 71, Deephaven::new, "new Deephaven()");
+        refused("deephaven", 71, () -> Databases.dialect(DatabaseType.Deephaven), "Databases.dialect(Deephaven)");
+        NotImplementedException e = assertThrows(NotImplementedException.class, Deephaven::new);
+        assertTrue(e.getMessage().startsWith("the dialect com.legend.sql.dialect.Deephaven, which main's Java renderer"
+                + " base renders"), e.getMessage());
+        // every other database type is answered or refused as main answers or refuses it: none by this refusal
+        for (DatabaseType type : DatabaseType.values()) {
+            if (type == DatabaseType.Deephaven) {
+                continue;
+            }
+            try {
+                Databases.dialect(type);
+            } catch (NotImplementedException mains) {
+                assertFalse(String.valueOf(mains.getMessage()).contains("refused under the swap"), type.toString());
+            }
+        }
+    }
+
+    @Test
+    void aTableTheSessionHoldsIsRefusedByTheLibrarysReader() {
+        SqlQuery held = from(new SqlSource.Held("i", "t0", COLUMNS));
+        refused("deephaven", 71, () -> new DuckDb().render(held), "render(held)");
+        refused("deephaven", 71, () -> new Postgres().renderStatement(held), "renderStatement(held)");
+    }
+
+    // ---- the members main overrides: refused on exactly those pairs, main's default elsewhere
+
+    private record Member(String name, String area, int ruling, Set<String> overriddenBy,
+            Function<SqlDialect, Object> ask, Function<SqlDialect, Object> mainsDefault) {
+    }
+
+    private static List<Member> members() {
+        SqlQuery query = overATable();
+        SqlDml write = new SqlDml.DeleteAll(null, "t", NameQuoting.BARE);
+        Function<SqlDialect, Object> none = d -> null;
+        return List.of(
+                new Member("batchLanding()", "landing", 71,
+                        Set.of("BigQuery", "Databricks", "DuckDb", "Postgres", "Snowflake"),
+                        SqlDialect::batchLanding, none),
+                new Member("icebergLanding()", "landing", 71, Set.of("Snowflake"), SqlDialect::icebergLanding, none),
+                new Member("landingInACatalog()", "landing", 71, Set.of("DuckDb"), SqlDialect::landingInACatalog,
+                        none),
+                new Member("signsIn(..)", "landing", 71, Set.of("DuckDb"), d -> d.signsIn("lake", "uri", "w"), none),
+                new Member("deployedViews()", "deployed-views", 71, Set.of("DuckDb", "Postgres", "Snowflake"),
+                        SqlDialect::deployedViews, none),
+                new Member("ofAFunction()", "deployed-views", 71, Set.of("DuckDb", "Postgres", "Snowflake"),
+                        SqlDialect::ofAFunction, d -> d),
+                new Member("hasAccounts()", "account-rights", 72, Set.of("DuckDb"), SqlDialect::hasAccounts,
+                        d -> true),
+                new Member("accountRights()", "account-rights", 72, Set.of("Postgres", "Snowflake"),
+                        SqlDialect::accountRights, none),
+                new Member("renderNamed(SqlQuery)", "named-rendering", 72, Set.of("DuckDb", "Postgres", "Snowflake"),
+                        d -> d.renderNamed(query), none),
+                new Member("renderNamed(SqlDml)", "named-rendering", 72, Set.of("DuckDb"),
+                        d -> d.renderNamed(write), none));
+    }
+
+    @Test
+    void eachPairMainOverridesIsRefusedAndEveryOtherPairIsMainsDefault() {
+        int refusedPairs = 0;
+        int defaults = 0;
+        for (Member member : members()) {
+            for (Map.Entry<String, SqlDialect> d : twelve().entrySet()) {
+                String about = d.getKey() + "." + member.name();
+                SqlDialect dialect = d.getValue();
+                if (member.overriddenBy().contains(d.getKey())) {
+                    refused(member.area(), member.ruling(), () -> member.ask().apply(dialect), about);
+                    NotImplementedException e = assertThrows(NotImplementedException.class,
+                            () -> member.ask().apply(dialect));
+                    assertTrue(e.getMessage().startsWith(d.getKey() + "."), about + ": " + e.getMessage());
+                    refusedPairs++;
+                } else {
+                    Object mains = member.mainsDefault().apply(dialect);
+                    Object answered = member.ask().apply(dialect);
+                    if (mains == dialect) {
+                        assertSame(mains, answered, about);
+                    } else {
+                        assertEquals(mains, answered, about);
+                    }
+                    defaults++;
+                }
+            }
+        }
+        // 5 + 1 + 1 + 1 + 3 + 3 + 1 + 2 + 3 + 1 pairs of main's, of 10 members over 12 dialects
+        assertEquals(21, refusedPairs);
+        assertEquals(10 * 12 - 21, defaults);
+        // the brief's own example, spelled out
+        assertNull(new H2(List.of()).batchLanding());
+        assertNull(new H2().deployedViews());
+    }
+
+    // ---- deployed views: what is outside a constructor
+
+    @Test
+    void theDeployedViewsQuestionAndTheirKeptTextsAreRefused() {
+        SqlQuery body = overATable();
+        refused("deployed-views", 71, () -> AnsiSqlRenderer.asksItsReader(body), "AnsiSqlRenderer.asksItsReader");
+        SqlDdl.CreateView view = new SqlDdl.CreateView("s", "v", List.of("v"), "c", body, List.of());
+        refused("deployed-views", 71,
+                () -> DeployedViews.askingTheirReader(List.of(new DeployedViews.Made("p", view, false))),
+                "DeployedViews.askingTheirReader");
+        // none made, none asked: main's own code, which meets no refused member
+        assertEquals(List.of(), DeployedViews.askingTheirReader(List.of()));
+        // a kept text through render(SqlDdl): the seam's writer refuses it before the library is asked
+        SqlDdl.CreateFunction function = new SqlDdl.CreateFunction("s", "f", List.of(), List.of(), "c", body,
+                List.of());
+        for (SqlDialect dialect : twelve().values()) {
+            refused("deployed-views", 71, () -> dialect.render(view), "render(CreateView)");
+            refused("deployed-views", 71, () -> dialect.render(function), "render(CreateFunction)");
+        }
+        refused("deployed-views", 71, () -> SeamMirJson.ddl(view), "SeamMirJson.ddl(CreateView)");
+    }
+
+    // ---- deployed read
+
+    @Test
+    void aReadOfADeployedSourceIsRefusedByTheLibrarysReader() {
+        SqlQuery deployed = from(new SqlSource.Deployed("a::P.ap", "a::D", "s", "v", false, List.of(), "t0", COLUMNS));
+        for (Map.Entry<String, SqlDialect> d : twelve().entrySet()) {
+            SqlDialect dialect = d.getValue();
+            refused("deployed-read", 72, () -> dialect.render(deployed), d.getKey() + ".render");
+            refused("deployed-read", 72, () -> dialect.renderInline(deployed), d.getKey() + ".renderInline");
+            refused("deployed-read", 72, () -> dialect.renderStatement(deployed), d.getKey() + ".renderStatement");
+        }
+    }
+
+    // ---- the loud temporaries (step R3's replay ends each)
+
+    private static void notReplayed(Class<? extends RuntimeException> type, String what, Executable asked) {
+        RuntimeException e = assertThrows(type, asked, what);
+        assertEquals(what + " is not replayed yet (stage R, R3)", e.getMessage());
+    }
+
+    @Test
+    void theSevenNewHostOperationsAreErrorsThatNameThem() {
+        HostOperations host = new DuckDb().hostOperations();
+        HostOperation.Name t = HostOperation.Name.of("t");
+        HostOperation.Source.Relation from = new HostOperation.Source.Relation(HostOperation.Name.of("l"));
+        HostOperation.Whole whole = new HostOperation.Whole(List.of());
+        List<HostOperation.Column> columns = List.of(new HostOperation.Column("k", "k"));
+        Map<String, HostOperation> operations = new LinkedHashMap<>();
+        operations.put("Clear", new HostOperation.Clear(t, whole, from));
+        operations.put("Upsert", new HostOperation.Upsert(t, columns, List.of("k"), from,
+                new HostOperation.Milestones("d", "i", "o", 999999999L), null, null));
+        operations.put("Bound", new HostOperation.Bound(t, 10));
+        operations.put("OwnDatabase", new HostOperation.OwnDatabase(HostOperation.OwnDatabase.Step.OPEN, "db"));
+        operations.put("DatabaseSetup", new HostOperation.DatabaseSetup());
+        operations.put("DatabaseSetupHeld", new HostOperation.DatabaseSetupHeld());
+        operations.put("AttachedDatabases", new HostOperation.AttachedDatabases());
+        operations.forEach((name, operation) -> notReplayed(IllegalStateException.class, "HostOperation." + name,
+                () -> host.statements(operation)));
+        // an operation the library has is answered as before
+        assertEquals(1, host.statements(new HostOperation.Count(from)).size());
+    }
+
+    @Test
+    void theKeysTheLibraryDoesNotReadYetAreErrorsThatNameThem() {
+        SqlDialect duck = new DuckDb();
+        NameQuoting inACatalog = new NameQuoting(false, false, new NameQuoting.Catalog("lake", "main"));
+        List<SqlDdl.Column> columns = List.of(new SqlDdl.Column("a", false,
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.BIGINT), false, false));
+
+        // the two components the seam's DDL codec dropped until now: written when set, named by the library
+        SqlDdl.CreateTable ifNotExists = new SqlDdl.CreateTable(null, "t", NameQuoting.BARE, columns, false, true);
+        notReplayed(IllegalArgumentException.class, "createTable.ifNotExists", () -> duck.render(ifNotExists));
+        SqlDdl.CreateSchema in = new SqlDdl.CreateSchema("s", false, true, new NameQuoting.Catalog("lake", "main"));
+        notReplayed(IllegalArgumentException.class, "createSchema.in", () -> duck.render(in));
+        // ... and unset they are written as they always were: the same statements as before
+        SqlDdl.CreateTable plain = new SqlDdl.CreateTable(null, "t", NameQuoting.BARE, columns);
+        assertEquals("{\"_type\":\"createTable\",\"schema\":null,\"table\":\"t\",\"quoting\":{\"schema\":false,"
+                + "\"table\":false},\"columns\":[{\"name\":\"a\",\"declaredQuoted\":false,\"type\":{\"_type\":\"plain\","
+                + "\"kind\":\"BIGINT\"},\"notNull\":false,\"primaryKey\":false}],\"temporary\":false}",
+                Json.toCompact(SeamMirJson.ddl(plain)));
+        assertEquals("{\"_type\":\"createSchema\",\"schema\":\"s\",\"quoted\":false}",
+                Json.toCompact(SeamMirJson.ddl(new SqlDdl.CreateSchema("s", false))));
+        assertTrue(duck.render(plain).toUpperCase(java.util.Locale.ROOT).contains("CREATE TABLE"));
+        assertTrue(duck.render(new SqlDdl.CreateSchema("s", false)).toUpperCase(java.util.Locale.ROOT)
+                .contains("CREATE SCHEMA"));
+        // the codec reads back what it writes, the new components and a quoting's catalog among them
+        for (SqlDdl d : List.of(ifNotExists, in, plain, new SqlDdl.DropTable(null, "t", inACatalog))) {
+            assertEquals(d, SeamMirJson.readDdl((Json.Obj) Json.parse(Json.toCompact(SeamMirJson.ddl(d)))));
+        }
+
+        // a quoting's catalog (main's MirJson writes it): a table read, a statement's target
+        notReplayed(IllegalArgumentException.class, "quoting.in",
+                () -> duck.render(from(new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(), inACatalog))));
+        notReplayed(IllegalArgumentException.class, "quoting.in",
+                () -> duck.render(new SqlDdl.DropTable(null, "t", inACatalog)));
+        notReplayed(IllegalArgumentException.class, "quoting.in",
+                () -> duck.render(new SqlDml.DeleteAll(null, "t", inACatalog)));
+
+        // a raise's texts an operand is among (main's MirJson writes them when there are any)
+        SqlExpr among = new SqlExpr.RaiseText(RaiseKind.USER_FAIL, List.of(new SqlExpr.StringLit("x")),
+                Map.of(0, List.of("a", "b")));
+        SqlQuery raising = new SqlSelect(List.of(new SqlSelect.Projection(among, "v", null)), false,
+                new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(), NameQuoting.BARE), null, List.of(), null,
+                null, List.of(), null, null, List.of());
+        notReplayed(IllegalArgumentException.class, "raiseText.among", () -> duck.renderStatement(raising));
+    }
+}

@@ -1,0 +1,129 @@
+package com.legend.integration;
+
+import com.legend.Compiler;
+import com.legend.compat.ServiceTestRunner;
+import com.legend.testbackend.TestBackend;
+import com.legend.testbackend.TestBackends;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/** A step 0 probe, never committed: each EMIT model through lite as it is, one line a stage. */
+public final class EmitProbe {
+
+    private EmitProbe() {}
+
+    public static void main(String[] args) throws Exception {
+        Path manifest = Path.of(args[0]);
+        Path out = Path.of(args[1]);
+        TestBackend backend = TestBackends.named(args.length > 2 ? args[2] : TestBackends.platform().name());
+        List<String> lines = new ArrayList<>();
+        for (String row : Files.readAllLines(manifest)) {
+            if (row.isBlank()) {
+                continue;
+            }
+            String[] cols = row.split("\t");
+            String name = cols[0];
+            List<Compiler.ModelSource> sources = new ArrayList<>();
+            StringBuilder whole = new StringBuilder();
+            for (String f : cols[1].split(",")) {
+                String text = Files.readString(Path.of(f)).replace("\r\n", "\n");
+                if (!text.stripLeading().startsWith("###")) {
+                    text = "###Pure\n" + text;
+                }
+                sources.add(new Compiler.ModelSource(f, text));
+                whole.append(text).append("\n\n");
+            }
+            Compiler.ParsedModule module;
+            try {
+                module = Compiler.parseSources(sources);
+            } catch (Throwable e) {
+                lines.add(name + "\tPARSE\tFAIL\t" + one(e));
+                continue;
+            }
+            lines.add(name + "\tPARSE\tOK\t" + module.model().elements().size() + " elements");
+            int mappingSuites = 0, mappingTests = 0, legacyMappingTests = 0, functionSuites = 0, functionTests = 0;
+            int serviceSuites = 0, serviceTests = 0;
+            List<com.legend.model.ServiceDefinition> services = new ArrayList<>();
+            for (var el : module.model().elements()) {
+                if (el instanceof com.legend.model.LegacyMappingDefinition m) {
+                    mappingSuites += m.tests().suites().size();
+                    for (var s : m.tests().suites()) {
+                        mappingTests += s.tests().size();
+                        for (var t : s.tests()) {
+                            StringBuilder kinds = new StringBuilder();
+                            for (var a : t.assertions()) {
+                                kinds.append(a.getClass().getSimpleName()).append(' ');
+                            }
+                            String file = s.sourceInformation() == null ? "?" : s.sourceInformation().sourceId();
+                            lines.add(name + "\tMAPPING_TEST\tNOT_RUN\t" + file + " | " + m.qualifiedName() + " / "
+                                    + s.id() + " / " + t.id() + " | " + kinds.toString().trim());
+                        }
+                    }
+                    legacyMappingTests += m.tests().legacy().size();
+                } else if (el instanceof com.legend.model.FunctionDefinition f) {
+                    functionSuites += f.testSuites().size();
+                    for (var s : f.testSuites()) {
+                        functionTests += s.tests().size();
+                    }
+                } else if (el instanceof com.legend.model.ServiceDefinition s && s.testSuites() != null) {
+                    services.add(s);
+                    serviceSuites += s.testSuites().size();
+                    for (var st : s.testSuites()) {
+                        serviceTests += st.tests().size();
+                    }
+                }
+            }
+            lines.add(name + "\tTESTS\t-\tservice " + serviceTests + " mapping " + mappingTests + " legacyMapping "
+                    + legacyMappingTests + " function " + functionTests);
+            com.legend.compiler.element.ModelContext ctx;
+            try {
+                ctx = Compiler.buildModel(module.model());
+            } catch (Throwable e) {
+                lines.add(name + "\tMODEL\tFAIL\t" + one(e));
+                continue;
+            }
+            lines.add(name + "\tMODEL\tOK\t");
+            try {
+                List<RuntimeException> failures = Compiler.compileFailures(whole.toString(),
+                        com.legend.compiler.spec.edition.Edition.ENGINE);
+                if (failures.isEmpty()) {
+                    lines.add(name + "\tCOMPILE\tOK\t");
+                } else {
+                    lines.add(name + "\tCOMPILE\tFAIL\t" + failures.size() + " failures; first: "
+                            + one(failures.get(0)));
+                }
+            } catch (Throwable e) {
+                lines.add(name + "\tCOMPILE\tFAIL\t" + one(e));
+            }
+            if (services.isEmpty()) {
+                continue;
+            }
+            try (var runner = new ServiceTestRunner(ctx, () -> ServiceSessions.of(backend),
+                    ServiceTestRunner.Sessions.SHARED, backend.type(), null)) {
+                for (var svc : services) {
+                    try {
+                        for (var r : runner.run(svc)) {
+                            lines.add(name + "\tSERVICE_TEST\t" + r.status() + "\t" + r.serviceFqn() + " / "
+                                    + r.suiteId() + " / " + r.testId() + " :: " + r.reason().replace('\n', ' '));
+                        }
+                    } catch (Throwable e) {
+                        lines.add(name + "\tSERVICE_TEST\tERROR\t" + svc.qualifiedName() + " :: " + one(e));
+                    }
+                }
+            } catch (Throwable e) {
+                lines.add(name + "\tSERVICE_TEST\tERROR\t" + one(e));
+            }
+        }
+        Files.write(out, lines);
+        System.out.println("[emit_probe] " + lines.size() + " lines to " + out);
+    }
+
+    private static String one(Throwable e) {
+        String m = e.getClass().getSimpleName() + ": " + e.getMessage();
+        m = m.replace('\n', ' ').replace('\t', ' ');
+        return m.length() > 400 ? m.substring(0, 400) : m;
+    }
+}

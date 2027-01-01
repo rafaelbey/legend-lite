@@ -483,6 +483,17 @@ class AssociationIntegrationTest {
         }
 
         @Test
+        @DisplayName("A class sort reversed is the descending sort, its take the last people's")
+        void testSortByReversedThenTake() {
+            // sortBy(name)->reverse(): Diana, Charlie, Bob, Alice; the first
+            // three, and Bob's one address (2026-10-27: an internal error)
+            var r = exec(fullModel(),
+                "test::Person.all()->sortBy(p|$p.name)->reverse()->take(3)->project(~[name:x|$x.name, city:x|$x.addresses.city])");
+            assertEquals(List.of("Diana", "Charlie", "Bob"), colStr(r, 0));
+            assertEquals("Chicago", colStr(r, 1).get(2));
+        }
+
+        @Test
         @DisplayName("Filter to-many: multiple matches still returns person once")
         void testFilterToManyMultipleMatchesOnePerson() {
             // ROW SEMANTICS (engine testInNegated golden — a bare LEFT JOIN
@@ -750,6 +761,113 @@ class AssociationIntegrationTest {
             assertEquals(3, r.rows().size());
             var names = colStr(r, 0);
             assertFalse(names.contains("Diana"));
+        }
+
+        @Test
+        @DisplayName("Two sibling hops off a navigation pinned to a set: the second hop's key is carried through the first hop's join")
+        void testSiblingHopsOffAPinnedSet() {
+            // A navigation pinned to a set that is not its class's root (book[latest]) reads a routed union, whose
+            // one arm projects the class's properties and drops the table's key columns; the resolver's key widening
+            // (StackBuilder.demandForKeys) adds back the keys a later condition reads. The second sibling hop's left
+            // side is the first hop's JOIN, so its key (DESK_ID) is widened on that join's left and the join's row
+            // rebuilt; before, the hop was refused ("join condition references unknown column 'DESK_ID' on its left
+            // side": met on the Deephaven branch's stress corpus, once its latest-version filters were on,
+            // 2026-11-15). With the hops in the other order the second hop's key is ID, which the first hop's table
+            // (T_DESK) has too: before, the condition bound to that one and cap 11's total answered null, with no
+            // error (PR #338's audit, 2026-12-18)
+            sql("CREATE TABLE T_CAP (ID INT PRIMARY KEY, BOOK_ID INT)",
+                "CREATE TABLE T_BOOK (ID INT PRIMARY KEY, NAME VARCHAR(100), DESK_ID INT, OUT_ID INT)",
+                "CREATE TABLE T_DESK (ID INT PRIMARY KEY, NAME VARCHAR(100))",
+                "CREATE TABLE T_ROLLUP (BOOK_ID INT PRIMARY KEY, TOTAL INT)",
+                "INSERT INTO T_DESK VALUES (1, 'Rates'), (2, 'Credit')",
+                // book 2's first version is closed (OUT_ID 7): the pinned set's filter keeps its latest alone
+                "INSERT INTO T_BOOK VALUES (1, 'B1', 1, 999), (2, 'B2-old', 1, 7), (3, 'B2', 2, 999), (4, 'B4', NULL, 999)",
+                "INSERT INTO T_ROLLUP VALUES (1, 100), (3, 300)",
+                "INSERT INTO T_CAP VALUES (10, 1), (11, 3), (12, 4), (13, 2)");
+            String model = withRuntime("""
+                    ###Pure
+                    import store::*;
+                    import test::*;
+
+                    Class test::Cap { id: Integer[1]; book: test::Book[0..1]; }
+                    Class test::Book { id: Integer[1]; name: String[1]; }
+                    Class test::Desk { id: Integer[1]; name: String[1]; }
+                    Class test::Rollup { bookId: Integer[1]; total: Integer[1]; }
+                    Association test::BookDesk { desk: Desk[0..1]; books: Book[*]; }
+                    Association test::BookRollup { rollup: Rollup[0..1]; rolled: Book[0..1]; }
+                    ###Relational
+                    Database store::DB
+                    (
+                        Table T_CAP (ID INTEGER PRIMARY KEY, BOOK_ID INTEGER)
+                        Table T_BOOK (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), DESK_ID INTEGER, OUT_ID INTEGER)
+                        Table T_DESK (ID INTEGER PRIMARY KEY, NAME VARCHAR(100))
+                        Table T_ROLLUP (BOOK_ID INTEGER PRIMARY KEY, TOTAL INTEGER)
+                        Join Cap_Book(T_CAP.BOOK_ID = T_BOOK.ID)
+                        Join Book_Desk(T_BOOK.DESK_ID = T_DESK.ID)
+                        Join Book_Rollup(T_BOOK.ID = T_ROLLUP.BOOK_ID)
+                        Filter Book_Latest(T_BOOK.OUT_ID = 999)
+                    )
+                    ###Mapping
+                    import store::*;
+                    import test::*;
+                    Mapping test::M
+                    (
+                        Cap: Relational
+                        {
+                            ~mainTable [store::DB] T_CAP
+                            id: [store::DB] T_CAP.ID,
+                            book[latest]: [store::DB] @Cap_Book
+                        }
+                        *Book[every]: Relational
+                        {
+                            ~mainTable [store::DB] T_BOOK
+                            id: [store::DB] T_BOOK.ID,
+                            name: [store::DB] T_BOOK.NAME
+                        }
+                        Book[latest]: Relational
+                        {
+                            ~filter [store::DB] Book_Latest
+                            ~mainTable [store::DB] T_BOOK
+                            id: [store::DB] T_BOOK.ID,
+                            name: [store::DB] T_BOOK.NAME
+                        }
+                        Desk: Relational
+                        {
+                            ~mainTable [store::DB] T_DESK
+                            id: [store::DB] T_DESK.ID,
+                            name: [store::DB] T_DESK.NAME
+                        }
+                        Rollup: Relational
+                        {
+                            ~mainTable [store::DB] T_ROLLUP
+                            bookId: [store::DB] T_ROLLUP.BOOK_ID,
+                            total: [store::DB] T_ROLLUP.TOTAL
+                        }
+                        test::BookDesk: Relational { AssociationMapping (
+                            desk: [store::DB]@Book_Desk,
+                            books: [store::DB]@Book_Desk
+                        ) }
+                        test::BookRollup: Relational { AssociationMapping (
+                            rollup: [store::DB]@Book_Rollup,
+                            rolled: [store::DB]@Book_Rollup
+                        ) }
+                    )
+                    """, "store::DB", "test::M");
+
+            var r = exec(model, "test::Cap.all()->project(~[id:x|$x.id, book:x|$x.book.name, total:x|$x.book.rollup.total,"
+                    + " desk:x|$x.book.desk.name])->sort(~id->ascending())");
+            assertEquals(List.of(10, 11, 12, 13), colInt(r, 0));
+            // cap 13's book is the closed version, which the pinned set leaves out
+            assertEquals(Arrays.asList("B1", "B2", "B4", null), colStr(r, 1));
+            assertEquals(Arrays.asList(100, 300, null, null), colInt(r, 2));
+            assertEquals(Arrays.asList("Rates", "Credit", null, null), colStr(r, 3));
+
+            var swapped = exec(model, "test::Cap.all()->project(~[id:x|$x.id, book:x|$x.book.name, desk:x|$x.book.desk.name,"
+                    + " total:x|$x.book.rollup.total])->sort(~id->ascending())");
+            assertEquals(List.of(10, 11, 12, 13), colInt(swapped, 0));
+            assertEquals(Arrays.asList("B1", "B2", "B4", null), colStr(swapped, 1));
+            assertEquals(Arrays.asList("Rates", "Credit", null, null), colStr(swapped, 2));
+            assertEquals(Arrays.asList(100, 300, null, null), colInt(swapped, 3));
         }
 
         @Test

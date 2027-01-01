@@ -16,13 +16,18 @@ import com.legend.sql.SqlType;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -60,6 +65,9 @@ final class SeamBenchmark {
 
     static final boolean SMALL_HEAP = "small".equals(System.getProperty("seam.heap", ""));
 
+    /** Path 5's name, in its line. */
+    static final String WHOLE_TEXT = "5 csv whole text in one value";
+
     private static String n(String name, boolean upper) {
         return upper ? name.toUpperCase(java.util.Locale.ROOT) : name;
     }
@@ -92,12 +100,10 @@ final class SeamBenchmark {
         // the whole text is the path the design retires: whether it drains is the measurement, never the test. Where
         // it runs out of memory H2 shuts its database down (org.h2.command.Command: OUT_OF_MEMORY ->
         // shutdownImmediately), so on H2 it runs on a database of its own and every later path keeps its own (heavy
-        // failures D2, 2026-12-10, docs/records/heavy-failures-2026-12-10/D2-root-cause.md)
-        // (its connection opened and set up before the path's clock starts: only the query is measured)
-        try (TextDatabase.Opened whole = wholeTextOn.open()) {
-            measure(db, "5 csv whole text in one value", rows, false,
-                    () -> wholeText(whole.connection(), csvWhole, rows));
-        }
+        // failures D2, 2026-12-10, docs/records/heavy-failures-2026-12-10/D2-root-cause.md), in a JVM of its own since
+        // its error was seen to come through bare and end the test's run (2026-12-20, section 7 there: Apart)
+        // (its database opened and set up before the path's clock starts: only the query is measured)
+        wholeTextOn.measure(db, csvWhole, rows);
     }
 
     /**
@@ -439,48 +445,164 @@ final class SeamBenchmark {
     }
 
     /** Where the whole text (path 5) runs: the measured connection itself, or a database of its own opened for that
-     *  path alone, before its clock starts, and closed after it (heavy failures D2, 2026-12-10: H2 shuts its database
-     *  down when the path runs out of memory, as it is designed to under the small heap). A setting up or a closing
-     *  that fails fails the test: it is the harness's, never path 5's outcome. */
+     *  path alone, before its clock starts, in a JVM of its own (heavy failures D2, 2026-12-10: H2 shuts its database
+     *  down when the path runs out of memory, as it is designed to under the small heap; and 2026-12-20, {@link
+     *  Apart}: where that error comes through bare, the JVM the path ran in cannot go on). */
     interface TextDatabase {
-        /** The connection path 5 runs on, opened and set up before the path's clock starts. */
-        Opened open() throws Exception;
+        /** Path 5, {@code sql} over {@code rows} rows, measured and its line printed. */
+        void measure(String db, String sql, long rows) throws Exception;
 
-        /** A connection path 5 runs on, and whether closing it closes the connection (one of its own). */
-        record Opened(Connection connection, boolean owned) implements AutoCloseable {
-            @Override
-            public void close() throws SQLException {
-                if (owned) {
-                    connection.close();
+        /** The measured connection {@code c} itself, in the test's JVM. */
+        static TextDatabase same(Connection c) {
+            return (db, sql, rows) -> SeamBenchmark.measure(db, WHOLE_TEXT, rows, false, () -> wholeText(c, sql, rows));
+        }
+
+        /** A database of its own, opened from {@code url} and set up by the statements {@code setUp}, in a JVM of its
+         *  own ({@link Apart}). */
+        static TextDatabase apart(String url, List<String> setUp) {
+            return (db, sql, rows) -> Apart.measure(db, sql, rows, url, setUp);
+        }
+    }
+
+    /**
+     * PATH 5 IN A JVM OF ITS OWN (2026-12-20, docs/records/heavy-failures-2026-12-10/D2-root-cause.md, section 7). On
+     * H2 the path's OutOfMemoryError was seen to come through bare and leave the JVM it ran in unable to go on: a
+     * second OutOfMemoryError outside every catch, on which JUnit ends the whole run (the launcher's exit 4), or a
+     * closing that meets a database H2 has shut down. Letting the database go at once in that JVM was tried and failed
+     * in CI, its closing itself running out. So the path runs in a JVM of its own, which no error of it outlives:
+     * started from the test JVM's own Java, class path, maximum heap and settings ({@link #PROPERTIES}), it opens and
+     * sets up its database, measures the path as the test's JVM would ({@link SeamBenchmark#measure}), prints its
+     * line, and ends at once, closing nothing. The test's JVM prints that line as path 5's.
+     *
+     * <p>An OutOfMemoryError that ends the child's measuring before its line is out (one anywhere in
+     * {@link SeamBenchmark#measure} but the path's own, which it catches and prints) ends the child with
+     * {@link #RAN_OUT}, and the test's JVM records it as path 5's outcome, {@code OutOfMemoryError}, as the harness
+     * records the path's own; the numbers it could not print are {@code -}.
+     * Anything else fails the test: a child that does not start, outlasts {@link #BOUND}, ends any other way (an
+     * uncaught error is 1, its stack on the test's log), or prints anything but its one line.
+     */
+    static final class Apart {
+
+        private Apart() {
+        }
+
+        /** How a child ends whose measuring an OutOfMemoryError ended before its line was out: a code no JVM gives of
+         *  itself (an uncaught error is 1, the JVM's own exit on running out 3, a signal 128 and up). */
+        static final int RAN_OUT = 99;
+
+        /** Far above the path's time (25 s under the small heap, 2026-12-18), far below the target's. */
+        static final java.time.Duration BOUND = java.time.Duration.ofMinutes(10);
+
+        /** The test JVM's settings the child is started with, each where the test's JVM has it: the clock, the locale
+         *  and the encoding (tools/junit/defs.bzl), the test's own temporary folder (tools/junit/JUnitMain), and two of
+         *  the benchmark's switches: {@code seam.jfr}, which the measuring reads, and {@code seam.heap}, which only the
+         *  test's JVM uses (passed, it changes nothing). */
+        static final List<String> PROPERTIES = List.of("user.timezone", "user.language", "user.country",
+                "file.encoding", "java.io.tmpdir", "seam.heap", "seam.jfr");
+
+        /** The test's half: the child started, waited for, and its line printed as path 5's. */
+        static void measure(String db, String sql, long rows, String url, List<String> setUp) throws Exception {
+            List<String> command = new ArrayList<>();
+            command.add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString());
+            command.add(maxHeap());
+            for (String property : PROPERTIES) {
+                String value = System.getProperty(property);
+                if (value != null) {
+                    command.add("-D" + property + "=" + value);
                 }
+            }
+            // its output its line alone, in the encoding read here: the JVM's own warnings go to its error stream
+            command.addAll(List.of("-Dstdout.encoding=UTF-8", "-Xlog:disable", "-Xlog:all=warning:stderr"));
+            command.addAll(List.of("-cp", System.getProperty("java.class.path"), Apart.class.getName(), db,
+                    Long.toString(rows), sql, url));
+            command.addAll(setUp);
+            java.nio.file.Path out = Files.createTempFile("seam-path5-", ".out");
+            try {
+                Process child;
+                try {
+                    // what it says on its error stream reaches the test's log as it says it
+                    child = new ProcessBuilder(command).redirectOutput(out.toFile())
+                            .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                } catch (java.io.IOException e) {
+                    throw new AssertionError("path 5's JVM (" + db + ") did not start", e);
+                }
+                if (!child.waitFor(BOUND)) {
+                    child.destroyForcibly().waitFor(BOUND);
+                    throw new AssertionError("path 5's JVM (" + db + ") did not end within " + BOUND.toMinutes()
+                            + " minutes and was stopped; it printed: " + said(out));
+                }
+                print(db, child.exitValue(), said(out));
+            } finally {
+                Files.deleteIfExists(out);
             }
         }
 
-        /** A connection's setting up before path 5 runs on it. */
-        interface SetUp {
-            void on(Connection c) throws Exception;
+        /** Path 5's line, from what its JVM printed ({@code said}) and how it ended ({@code exit}). */
+        private static void print(String db, int exit, String said) {
+            Pattern line = Pattern.compile(Pattern.quote("[seam] " + db + " | " + WHOLE_TEXT + " | ")
+                    + ".+ \\| wall=\\d+ms \\| peakHeap=\\d+MB \\| chars=(?:\\d+|-)\\R");
+            if (exit == 0 && line.matcher(said).matches()) {
+                System.out.print(said);
+            } else if (exit == RAN_OUT && !Pattern.compile("\\R").matcher(said).find()) {
+                // no line finished (one cut short at most): its measuring ran out before its line was out
+                System.out.println("[seam] " + db + " | " + WHOLE_TEXT + " | OutOfMemoryError | wall=- | peakHeap=-"
+                        + " | chars=- (its JVM ran out of memory before it printed this line)");
+            } else {
+                throw new AssertionError("path 5's JVM (" + db + ") ended with exit " + exit + " and "
+                        + (said.isEmpty() ? "printed nothing" : "printed: " + said) + " -- neither its one line and"
+                        + " exit 0, nor exit " + RAN_OUT + " (out of memory) before any line; its error stream is in"
+                        + " the test's log");
+            }
         }
 
-        static TextDatabase same(Connection c) {
-            return () -> new Opened(c, false);
+        /** What a child printed, as it printed it (UTF-8; a byte that is no character shown as one that says so). */
+        private static String said(java.nio.file.Path out) throws java.io.IOException {
+            return new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
         }
 
-        /** A connection of its own from {@code connect}, set up by {@code setUp}; closed if the setting up throws. */
-        static TextDatabase apart(java.util.concurrent.Callable<Connection> connect, SetUp setUp) {
-            return () -> {
-                Connection own = connect.call();
-                try {
-                    setUp.on(own);
-                    return new Opened(own, true);
-                } catch (Exception | Error e) {
-                    try {
-                        own.close();
-                    } catch (SQLException closing) {
-                        e.addSuppressed(closing);
-                    }
-                    throw e;
+        /** The test JVM's own maximum heap, as it was started: the child takes the same (the small heap's, or the
+         *  other run's). None is a failure: no heap is assumed. */
+        private static String maxHeap() {
+            String heap = null;
+            for (String argument : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+                if (argument.startsWith("-Xmx") || argument.startsWith("-XX:MaxHeapSize=")) {
+                    heap = argument;   // the last one, as the JVM reads them
                 }
-            };
+            }
+            if (heap == null) {
+                throw new AssertionError("path 5's JVM takes the test JVM's maximum heap, and the test's JVM was"
+                        + " started with none (-Xmx)");
+            }
+            return heap;
+        }
+
+        /**
+         * The child's half. Its arguments: the run's name, the rows, path 5's statement, its database's URL, and the
+         * statements that set the database up. The database is opened and set up before the path's clock starts, as
+         * in the test's JVM, and never closed: once the line is out the JVM ends at once (a database the path ran out
+         * of memory on was seen to fail its closing, 2026-12-18). An error of the setting up, or any but an
+         * OutOfMemoryError of the measuring, ends the JVM as an uncaught error does.
+         */
+        public static void main(String[] args) throws Exception {
+            if (args.length < 4) {
+                throw new IllegalArgumentException("path 5's JVM takes the run's name, the rows, the statement, the URL"
+                        + " and the setting up: " + List.of(args));
+            }
+            String db = args[0];
+            long rows = Long.parseLong(args[1]);
+            String sql = args[2];
+            Connection own = DriverManager.getConnection(args[3]);
+            for (String statement : List.of(args).subList(4, args.length)) {
+                exec(own, statement);
+            }
+            try {
+                SeamBenchmark.measure(db, WHOLE_TEXT, rows, false, () -> wholeText(own, sql, rows));
+                System.out.flush();
+            } catch (OutOfMemoryError ranOut) {
+                // nothing that allocates: the heap may still be full
+                Runtime.getRuntime().halt(RAN_OUT);
+            }
+            Runtime.getRuntime().halt(0);
         }
     }
 

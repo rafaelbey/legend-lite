@@ -74,6 +74,23 @@ const DATABASE_TYPES: &[&str] = &[
 /// `LITE_DATABASE_TYPES`: the database types lite adds, declared extensions the engine's dialect refuses.
 const LITE_DATABASE_TYPES: &[&str] = &["SQLite", "MariaDB", "MySQL"];
 
+/// The `###Connection` kinds main e1ec68ff6f adds (`ConnectionSectionGrammar.java`: five more `LITE_DATABASE_TYPES`,
+/// five datasource specifications of the same names, the `PreSharedKey` authentication), declared lite extensions
+/// the engine's dialect refuses in main's own words. The Rust parser reads none: under the parser swap each is a
+/// placed refusal at the kind's token (the owner's ruling 72, area `connection-kind`; [`crate::swap_refusal`]) at
+/// the dialects main reads it at.
+const SWAP_REFUSED_CONNECTION_KINDS: &[&str] = &["Deephaven", "Kafka", "Files", "Simulated", "Iceberg"];
+
+/// The refusal of a connection kind of main's the Rust parser does not read, at the kind's token.
+fn refused_connection_kind<'s>(c: &impl Cursor<'s>, what: &str, kind: &[u16], kind_tok: usize) -> JavaError {
+    crate::swap_refusal::refusal(
+        &format!("the {what} {}", key_name(kind)),
+        crate::swap_refusal::Area::ConnectionKind,
+        c.tokens().start_line(kind_tok) as i32,
+        c.tokens().start_column(kind_tok) as i32,
+    )
+}
+
 fn listed(list: &[&str], v: &[u16]) -> bool {
     list.iter().any(|s| eq(v, s))
 }
@@ -648,6 +665,10 @@ fn relational_key<'s>(c: &mut impl Cursor<'s>, key: &[u16], k_s: usize, b: &mut 
         "type" => {
             let t_tok = c.pos();
             let db_type = c.parse_identifier()?;
+            // main's new lite database types: read by main wherever lite's extensions are; refused under the swap
+            if !c.dialect().refuses_lite_extensions() && listed(SWAP_REFUSED_CONNECTION_KINDS, &db_type) {
+                return Err(refused_connection_kind(c, "database type", &db_type, t_tok));
+            }
             if !listed(DATABASE_TYPES, &db_type)
                 && !(!c.dialect().refuses_lite_extensions() && listed(LITE_DATABASE_TYPES, &db_type))
             {
@@ -911,7 +932,16 @@ fn parse_one_mapper<'s>(c: &mut impl Cursor<'s>) -> R<PMapper> {
 /// body's `;`.
 fn parse_datasource_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
     crate::stack::check();
+    let kind_tok = c.pos();
     let kind = c.parse_identifier()?;
+    if listed(SWAP_REFUSED_CONNECTION_KINDS, &kind) {
+        // main's `parseDeephavenSpec` ... `parseIcebergSpec`: the engine's dialect refuses each like any unknown
+        // specification, in these words; the others read it -- refused under the swap
+        if c.dialect().refuses_lite_extensions() {
+            return Err(c.error(jcat!("unsupported datasource specification: ", kind)));
+        }
+        return Err(refused_connection_kind(c, "datasource specification", &kind, kind_tok));
+    }
     Ok(match key_name(&kind).as_str() {
         "LocalH2" => {
             let mut sqls = None;
@@ -1494,7 +1524,16 @@ fn empty_body<'s>(c: &mut impl Cursor<'s>) -> R<()> {
 /// `parseAuthStrategy(c, keywordTok)`: the kind and its body; the span the `auth` keyword through the body's `;`.
 fn parse_auth_strategy<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PAuthStrategy> {
     crate::stack::check();
+    let kind_tok = c.pos();
     let kind = c.parse_identifier()?;
+    if eq(&kind, "PreSharedKey") {
+        // main's `parsePreSharedKeyAuth`: refused by the engine's dialect in these words, read by the others --
+        // refused under the swap
+        if c.dialect().refuses_lite_extensions() {
+            return Err(c.error_str("unsupported auth strategy: PreSharedKey"));
+        }
+        return Err(refused_connection_kind(c, "authentication strategy", &kind, kind_tok));
+    }
     Ok(match key_name(&kind).as_str() {
         "DefaultH2" => {
             empty_body(c)?;

@@ -69,10 +69,20 @@
 # 2026-10-20 (the writes design's leg 7, docs/WRITES_DESIGN_2026_10_18.md §8; the plan program's step 4, the callers
 # switching to plans, docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §9): driver reaches `execution_plan` -- Execution runs
 # a program that writes from its plan (ConnectionResolver.RUNNER: the plan made, run by PlanRunner, its answer's SQL reported).
+# 2026-12-18 (phase 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit; on claude/deephaven-3-browser since
+# 2026-10-23, docs/DEEPHAVEN_PLAN_2026_10_22.md DH11, DH22): `deephaven_wire`, the messages lite writes to a Deephaven
+# server; it reads none back (since the phase's unit 2, the tests' decoder reads the bytes it writes: the phase 2
+# design's answer 3). It reaches `base`, `json` and `cache` -- its SHA-256 (cache/Sha256.java), a request's
+# identity. The planner reaches it since the phase's unit 2 (the plan's statement request, below).
 # 2026-11-08 (docs/PLAN_AS_DATA_2026_11_07.md 2.6, the design's step 7): the plan holds its own FAITHFUL copy of the
 # connection description (executionplan.Connection, ConnectionSpecification, AuthenticationSpec, DatabaseType; the planner
 # copies the model's, planner/ConnectionPlans) -- `execution_plan` and `exec` no longer reach `model` (exec opens a session
 # from the plan's copy alone; the model depends on no plan, invariant 6j).
+# 2026-12-19 (PR #384, the crash fixes after compile parity; no plan item: a fix): `model` reaches `error` -- the door
+# that reads an association refuses one of another number of properties than two as a compile error in the one
+# catalog's words (FromProtocol: a ModelException of CompileKind.ASSOCIATION_PROPERTIES), where it threw an
+# IllegalStateException that legend-engine's routes answered as a 500. ArchitectureTest.modelIsPureData has allowed
+# the edge all along ("model depends only on protocol/values/error and the JDK"); `error` reaches `base` alone.
 spi	
 cache	base
 values	base
@@ -81,7 +91,7 @@ diagnostics	base
 lexer	base
 sql	base
 protocol	base json values
-model	base protocol
+model	base error protocol
 parser	base error lexer protocol spi values
 door	base model parser protocol
 builtin	base door error model parser protocol
@@ -96,8 +106,12 @@ database	base error model sql sql_dialect
 # sit in `protocol`, which cannot ask (invariant 7b). `compiler` reached `door` through `builtin` already.
 compiler	base builtin compiler_element_type door error model platform protocol sql values
 normalizer	base builtin compiler compiler_element_type error model platform protocol
+javaclasses	base builtin compiler compiler_element_type model protocol values
 lineage	base builtin compiler compiler_element_type error model platform protocol sql
-validation	base builtin compiler compiler_element_type error model protocol
+# 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, step b: a data quality rule's query, DataQualityQuery):
+# `validation` reaches `platform` -- which of the two asserts a rule's assertion ends in is the platform's form of it
+# (CoreFn), as every reader of a call after the resolver asks (lineage, lowering)
+validation	base builtin compiler compiler_element_type error model platform protocol
 lowering	base builtin compiler compiler_element_type error model platform protocol sql values
 plan	base builtin compiler compiler_element_type error execution_plan lineage model sql
 # 2026-11-15 (C5-J item 3, the Java lock-down): `resolver` no longer reaches `lowering` -- its reads of the lowering's
@@ -114,7 +128,10 @@ setup	base cache compiler error execution_plan model protocol sql sql_dialect
 # 2026-12-14 (the serving path's step 8, PR #276, docs/records/serving-path-2026-12-11/PLAN.md D16): exec reaches `duckdb`
 # (//duckdb, below core beside base and json: DuckDB's C library through FFM, the binding) -- a DuckDB session is the
 # binding's connection, its rows read from DuckDB's vectors, never DuckDB's JDBC driver; no other layer reaches it.
-exec	base cache diagnostics duckdb error execution_plan json result sql values
+# 2026-12-20 (docs/designs/2026-12-20-commons-pool.md, departure (a), the owner's ruling of 2026-12-23):
+# exec reaches Apache Commons Pool's jar, the pool it keeps a server database's connections, its in-memory databases and
+# its database files' holders in, in every process that runs exec.
+exec	@@+product_jars+commons_pool2//jar:jar base cache caller diagnostics duckdb error execution_plan json result sql values
 # 2026-11-08 (docs/PLAN_AS_DATA_2026_11_07.md, step 3, the user's ruling): `exec_program`, the program runner -- the exec
 # package's program half, its own target; the driver reaches it.
 # 2026-11-30 (step 9's S8, the user's ruling D6): `exec_program` folded into `exec` -- the program runner is exec's one
@@ -180,7 +197,15 @@ execution_plan	base cache error json sql
 # (testexec: tools/deps/test-runner-layers.txt since step 9's S5, 2026-11-30 -- //test-runner:testexec)
 # (test_plan: tools/deps/test-runner-layers.txt since step 9's S5, 2026-11-30 -- //test-runner:test_plan)
 result	arrow_ipc base error execution_plan json values
-planner	base builtin cache compiler compiler_element_type database door error execution_plan lineage lowering model normalizer parser plan platform protocol resolver setup sql sql_dialect validation values
+# 2026-12-18 (phase 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its unit 2: the plan's statement request,
+# docs/designs/2026-12-17-deephaven-statement-request.md; on claude/deephaven-3-browser since 2026-11-16,
+# docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §4 there, the user's ruling "Agree with decision 2"): `planner` reaches
+# `deephaven_wire` -- a Deephaven query's statement written as the request the server reads (DeephavenRequests: its
+# batch's bytes and their places, copied into the plan's records by planner.BinaryRequests), so no runtime encodes one
+# 2026-12-23 (docs/designs/2026-12-22-lakehouse-end-to-end.md, step 2: a file sent again after the model reads it another
+# way): `planner` reaches `json` -- a history load records how the model had its file read as one JSON text
+# (HistoryPlanner), json being of the target map's base stage (EXECUTION_PLAN_2026_09_26.md §1b)
+planner	base builtin cache compiler compiler_element_type database deephaven_wire door error execution_plan json lineage lowering model normalizer parser plan platform protocol resolver setup sql sql_dialect validation values
 # 2026-11-12 (the total wall's B2d.3e, the generator's product doors; docs/data-delivery-homework/
 # TEST_DATA_GENERATOR_B2D3_DESIGN_2026_11_11.md §3.3): `pure_v1` reaches `testdatagen` -- the server's test-data routes
 # (TestDataRoutes) plan the generator's statement and the census, as legend-engine's TestDataGenerationAPI does; the run
@@ -208,7 +233,7 @@ lite_v1	arrow_ipc base compiler compiler_element_type database door error execut
 # planned by its one entry and run by exec's product run -- and reaches no test library; `test_execution` is the test
 # body's door and its options, the one library that sees both halves of a test. `test` (the harness) reaches the test
 # door; the server the product's.
-execution	base compiler database exec execution_plan planner platform result
+execution	base caller compiler database exec execution_plan planner platform result
 # 2026-11-09 (the user's question "why do we have any callbacks?"): the test door takes the answer's Output, the
 # result library's data, where it took a factory of testexec's.
 # 2026-11-12 (phase D's D1.0): the two doors reach `database` -- the spelling hook (SqlSpelling) a caller hands them.
@@ -228,11 +253,16 @@ ide	base door lexer model parser
 # between the body's plan and its run, where the run used to ask its listener for them.
 # (test: tools/deps/test-runner-layers.txt since step 9's S5, 2026-11-30 -- //test-runner:test)
 saved_queries	base json
+deephaven_wire	base cache json
 # 2026-11-09 (the full audit): `server_lib` reaches no runtime library -- the server hands pure/v1 the product door;
 # `cache`, `lowering` and `setup` were declared and unused.
-server_lib	base compiler compiler_element_type database error execution execution_plan json lite_v1 model parser plan planner protocol result saved_queries sql_dialect
+server_lib	base caller compiler compiler_element_type database error execution execution_plan javaclasses json lite_v1 model parser plan planner protocol result saved_queries sql_dialect
 # 2026-12-12 (the serving path's step 2, docs/designs/2026-12-11-serving-path.md): `jetty_transport`, Jetty's core as the
 # server's one transport and the shipped server's main. It reaches `server_lib` (the transport contract it adapts, and
 # the server it starts) and base, and it is the ONE library that reaches the server's five jars (tools/deps' SERVER_JARS:
 # CoreClosureTest holds them out of //core:core and the planners' closures); no layer reaches it.
 jetty_transport	@@+product_jars+jetty_http//jar:jar @@+product_jars+jetty_io//jar:jar @@+product_jars+jetty_server//jar:jar @@+product_jars+jetty_util//jar:jar @@+product_jars+slf4j_api//jar:jar base server_lib
+# 2026-12-25 (docs/designs/2026-12-24-server-auth-delegation.md; the user: "Need to make sure can't leak into compiler in any
+# way"): `caller`, a person's Kerberos ticket, on base alone. Exec, `execution` and server_lib reach it; nothing on the plan
+# side does (KerberosClosureTest).
+caller	base

@@ -5,11 +5,16 @@ import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * GATE 10 on H2 (//compatibility/test-runner:stress_suites_h2): the stress corpus's service suites ({@link StressSuites}) on H2 2.4.240, a
  * its sessions shared as DuckDB's (the user, 2026-12-08; a fresh, freshly seeded session per test, the engine's own
  * shape, until then) — held to its floor
- * ({@link #MIN_PASS}; StressServiceSuitesTest's until the dialect program's Phase 6, 2026-10-16). Enforced by a lane
+ * ({@link #MIN_PASS}; the DuckDB gate's until the dialect program's Phase 6, 2026-10-16). Enforced by a lane
  * since 2026-10-05 (Bazel workplan P3-12).
  */
 @org.junit.jupiter.api.Tag("stress")
@@ -97,6 +102,10 @@ class StressServiceSuitesH2Test {
 
     @Test
     void suites() throws Exception {
-        StressServiceSuitesTest.assertAtLeast(TestBackends.of(DatabaseType.H2), MIN_PASS);
+        StressSuites.Result r = StressSuites.run(new StressSuites.Config(TestBackends.of(DatabaseType.H2), null, "",
+                List.of(), null, com.legend.testing.TestOutputs.dir()));
+        assertFalse(r.pass().isEmpty(), "nothing passed — the harness itself is broken");
+        assertTrue(r.pass().size() >= MIN_PASS, r.pass().size() + " tests passed, below the ratchet " + MIN_PASS
+                + " — see stress-suites-fail*.txt in the test's outputs");
     }
 }

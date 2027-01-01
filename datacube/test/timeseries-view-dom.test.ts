@@ -563,6 +563,32 @@ describe('the timeseries viewer over a grid of the markets sample', () => {
     }
   });
 
+  it('ticks closer together than its queries take are drawn all the same, a round at a time, the chart never busy', async () => {
+    // each query takes longer than the time between two ticks
+    const { root, view } = viewer(SPEC, undefined, { ...grid, run: async (...asked) => {
+      await new Promise((r) => setTimeout(r, 5));
+      return grid.run(...asked);
+    } });
+    const write = (sql: string): Promise<unknown> => (database.connection as unknown as { query(sql: string): Promise<unknown> }).query(sql);
+    let ticking: ReturnType<typeof setInterval> | undefined;
+    try {
+      await until(() => statRows(root).length === 2 && !root.querySelector('[aria-busy="true"]'), 'its statistics');
+      const last = of('SPX').closes.at(-1)!;
+      await write(`UPDATE "${table}" SET close = close * 2`);
+      let busy = 0;
+      ticking = setInterval(() => {
+        view.tick();
+        if (root.querySelector('[aria-busy="true"]')) busy += 1;
+      }, 1);
+      await until(() => chips(root)[0]!.includes((last * 2).toFixed(2)), 'the rows as the database now has them');
+      assert.equal(busy, 0, 'a tick is not a load');
+    } finally {
+      clearInterval(ticking);
+      await write(`UPDATE "${table}" SET close = close / 2`);
+      view.dispose();
+    }
+  });
+
   it('the series editor reads an expression as it is typed, says where it cannot, and plots it', async () => {
     const { root, windows, told, view } = viewer(SPEC);
     try {

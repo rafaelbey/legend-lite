@@ -1,0 +1,178 @@
+@@seed T
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|7
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model T
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::T
+{
+  n: Integer[1];
+  c1: String[0..1];
+  c3: String[0..1];
+  c4: String[0..1];
+  c7: String[0..1];
+  c8: String[0..1];
+  c9: String[0..1];
+  d1: String[*];
+  d3: String[*];
+  d4: String[*];
+  d5: String[*];
+  d7: String[*];
+  d8: String[*];
+  e1: String[1];
+  e3: String[1];
+  g1: Integer[1];
+}
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM }
+  *t::T: Pure
+  {
+    ~src t::S
+    n: $src.k,
+    c1: $src.o->map(o|$o.nm + '~'),
+    c3: $src.o->map(o|if($o.nm == 'p', |'yes', |'no')),
+    c4: $src.o->map(o|'k'),
+    c7: $src.o->map(o|$o.nm + '~')->map(v|$v + '-'),
+    c8: if($src.o->isEmpty(), |[], |$src.o->toOne().nm + '~'),
+    c9: $src.o->map(o|$o.id->toString() + $o.nm),
+    d1: $src.os->map(o|$o.nm + '~'),
+    d3: $src.os->map(o|if($o.nm == 'p', |'yes', |'no')),
+    d4: $src.os->map(o|'k'),
+    d5: $src.os.nm->map(v|'k'),
+    d7: $src.os->filter(o|$o.nm != 's')->map(o|$o.nm + '~'),
+    d8: $src.o->map(o|$o.nm + '~')->concatenate('z'),
+    e1: $src.os->map(o|$o.nm + '~')->joinStrings(','),
+    e3: $src.o->map(o|$o.nm + '~')->joinStrings(','),
+    g1: $src.os->map(o|$o.id * 2)->sum()
+  }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q T p_c1 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c1])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, r~]
+[2, null]
+[3, r~]
+[4, null]
+[5, null]
+@@q T k_c1 t::RT
+t::T.all()->filter(t|$t.c1->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[4]
+[5]
+@@q T p_c4 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c4])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, k]
+[2, null]
+[3, k]
+[4, null]
+[5, null]
+@@q T k_c4 t::RT
+t::T.all()->filter(t|$t.c4->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[4]
+[5]
+@@q T p_c7 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c7])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, r~-]
+[2, null]
+[3, r~-]
+[4, null]
+[5, null]
+@@q T p_d1 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d1])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, p~]
+[1, s~]
+[2, null]
+[3, p~]
+[3, s~]
+[4, r~]
+[5, null]
+@@q T k_d1 t::RT
+t::T.all()->filter(t|$t.d1->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[5]
+@@q T p_d3 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d3])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, no]
+[1, yes]
+[2, null]
+[3, no]
+[3, yes]
+[4, no]
+[5, null]
+@@q T p_d5 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d5])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+[5, null]
+@@q T p_d7 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d7])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, p~]
+[2, null]
+[3, p~]
+[4, r~]
+[5, null]
+@@q T p_d8 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d8])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, r~]
+[1, z]
+[2, z]
+[3, r~]
+[3, z]
+[4, z]
+[5, z]
+@@q T p_e3 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.e3])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, r~]
+[2, null]
+[3, r~]
+[4, null]
+[5, null]
+@@q T p_d4 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d4])->sort([~n->ascending(), ~v->ascending()])
+@@a in order
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+[5, null]

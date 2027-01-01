@@ -146,12 +146,26 @@ public final class ElementAnswers {
             boolean isNative, FunctionId id, String definition) {
     }
 
-    private static final Set<String> BOOT_FQNS = bootFqns();
+    private static final com.legend.compiler.NameUniverse BOOT_FQNS = bootFqns();
 
-    private static Set<String> bootFqns() {
+    /** As {@code Compiler.BootFqns.union()} makes it at main e1ec68ff6f (stage R, 2027-01-01): the boot layer's names
+     *  indexed, with which of them are functions ({@code NameUniverse.isFunction}; a universe made of the names alone
+     *  refuses that question). Until then {@code resolveAlongside} took the set and made a probed universe of it. */
+    private static com.legend.compiler.NameUniverse bootFqns() {
         Set<String> out = new java.util.HashSet<>(SystemMetamodel.elementFqns());
         out.addAll(Prelude.elementFqns());
-        return out;
+        Set<String> functions = new java.util.HashSet<>();
+        for (java.util.List<com.legend.model.PackageableElement> layer : java.util.List.of(
+                SystemMetamodel.elements(), Prelude.elements())) {
+            for (com.legend.model.PackageableElement el : layer) {
+                if (el instanceof com.legend.model.Function) {
+                    functions.add(el.qualifiedName());
+                }
+            }
+        }
+        return com.legend.compiler.NameUniverse.indexed(
+                java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out)),
+                java.util.Collections.unmodifiableSet(functions));
     }
 
     /** The platform's registrations as the lowering assembles them but for its own (no lowering keys, no feature
@@ -737,7 +751,10 @@ public final class ElementAnswers {
             for (var td : db.tables()) {
                 out.append("\nB\t").append(db.qualifiedName()).append('\t').append(td.name()).append('\t')
                         .append(cell(() -> {
-                            Type.RelationType rt = ctx.findTable(db.qualifiedName(), td.name()).orElse(null);
+                            // (main e1ec68ff6f: findTable answers a TypedTable; its row type is what it answered
+                            // before, and the table's other facts are not asked here yet: stage R, R3)
+                            Type.RelationType rt = ctx.findTable(db.qualifiedName(), td.name())
+                                    .map(com.legend.compiler.element.TypedTable::rows).orElse(null);
                             return rt == null ? "none" : codec.write(rt, Type.RelationType.class);
                         }, tags, "table"))
                         .append('\t').append(cell(() -> codec.write(

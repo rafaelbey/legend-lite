@@ -140,9 +140,9 @@ def cases() -> list[tuple[str, str, list]]:
         # limitation already recorded in SURFACE_BLOCKED.tsv.
 
         ("first", BASE + "->sort([~v->ascending(), ~w->ascending()])->first()",
-         [_o("first", _key(base))]),
+         _o("first", _key(base))),
         ("last", BASE + "->sort([~v->ascending(), ~w->ascending()])->last()",
-         [_o("last", _key(base))]),
+         _o("last", _key(base))),
         # No `restrict` here: it belongs to the TDS family and takes a TabularDataSet, so
         # over a Relation the compiler reports no matching signature. The relation spelling
         # of the same idea is `select`, which is probed above.
@@ -302,7 +302,6 @@ def build(cs) -> str:
 # than deleted: a probe that drops what it cannot pass stops being a measurement. They are
 # reported, and excluded from the evidence file so the scoreboard does not count them.
 KNOWN_BAD = {
-    "first": "F41 -- returns the whole relation instead of the first row",
     "last": "F42 -- generates SQL that builds a list of mixed types, which the database rejects",
 }
 

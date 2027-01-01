@@ -41,11 +41,12 @@
 //   ENGINE=http://127.0.0.1:6300 bazel run //datacube:verify_engine_differential
 //   ONLY=pivot bazel run //datacube:verify_engine_differential
 
-import { engineClientRequire } from '../../engine-client/src/node-require.ts';
-import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
 import { DuckDbEngine } from '../../engine-client/src/duckdb.ts';
+import { inRun } from '../../engine-client/src/run-frame.ts';
+import { startNodeDuckDb } from '../../engine-client/test/node-database.ts';
+import { runfilesFromEnv } from '../../tools/js/runfiles.mts';
 import { LegendEngineExecutor } from '../../engine-client/src/engine-remote.ts';
 import { levelWithValues } from '../src/plan.ts';
 import { accessor } from '../../pure-protocol/src/index.ts';
@@ -95,34 +96,6 @@ async function seededRows() {
 // ---- the local plane, in this process ------------------------------
 
 async function localPlane(rows) {
-  const duckdb = engineClientRequire('@duckdb/duckdb-wasm/blocking');
-  const dist = path.dirname(engineClientRequire.resolve('@duckdb/duckdb-wasm/blocking'));
-  const db = await duckdb.createDuckDB(
-    {
-      mvp: {
-        mainModule: path.join(dist, 'duckdb-mvp.wasm'),
-        mainWorker: path.join(dist, 'duckdb-node-mvp.worker.cjs'),
-      },
-      eh: {
-        mainModule: path.join(dist, 'duckdb-eh.wasm'),
-        mainWorker: path.join(dist, 'duckdb-node-eh.worker.cjs'),
-      },
-    },
-    new duckdb.VoidLogger(),
-    duckdb.NODE_RUNTIME,
-  );
-  await db.instantiate();
-  const conn = db.connect();
-  const engine = new DuckDbEngine(conn);
-
-  await engine.run('CREATE TABLE TRADES (region VARCHAR, desk VARCHAR,'
-    + ' book VARCHAR, year INTEGER, qtr VARCHAR, notional DOUBLE,'
-    + ' pnl DOUBLE, qty INTEGER)', 0);
-  // One statement: 128 round trips through a wasm boundary is slower
-  // than the rest of this harness put together.
-  await engine.run(`INSERT INTO TRADES VALUES ${
-    rows.map((r) => `(${r.join(', ')})`).join(', ')}`, 0);
-
   const model = await readFile(new URL('./trades.pure', HERE), 'utf8');
   const planner = new LitePlanner({
     model,
@@ -131,6 +104,23 @@ async function localPlane(rows) {
     cache: false,
   });
   await planner.warmUp();
+  // set up as the tab's database, by the planner (engine-client's startNodeDuckDb: DuckDB 2.0.1's projection_pullup
+  // off, which loses rows of lite's SQL on DuckDB's defaults; #405's audit 4, 2026-12-20)
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner);
+  const engine = new DuckDbEngine(db.connect());
+
+  // the harness's own table, in a run of its own as a test sends its own
+  // statements: DuckDB's send primitives refuse a statement outside a
+  // run, on Node (run-frame.ts, the C5-T audit's item 7, 2026-11-15)
+  await inRun("the differential's own table", async () => {
+    await engine.run('CREATE TABLE TRADES (region VARCHAR, desk VARCHAR,'
+      + ' book VARCHAR, year INTEGER, qtr VARCHAR, notional DOUBLE,'
+      + ' pnl DOUBLE, qty INTEGER)', 0);
+    // One statement: 128 round trips through a wasm boundary is slower
+    // than the rest of this harness put together.
+    await engine.run(`INSERT INTO TRADES VALUES ${
+      rows.map((r) => `(${r.join(', ')})`).join(', ')}`, 0);
+  });
   return { engine, planner };
 }
 
@@ -292,9 +282,13 @@ for (let i = 0; i < localCases.length; i += 1) {
 
   let localRows;
   try {
-    const run = async (query) => local.engine.execute(await local.planner.plan(query), ls.epoch);
+    // each planned query run in a run of its own (run-frame.ts), planned before it
+    const run = async (query) => {
+      const values = await local.planner.plan(query);
+      return inRun("the differential's values query", () => local.engine.execute(values, ls.epoch));
+    };
     const plan = await local.planner.plan(await levelWithValues(ls, scope, run));
-    localRows = normalise(await local.engine.execute(plan, ls.epoch));
+    localRows = normalise(await inRun("the differential's query", () => local.engine.execute(plan, ls.epoch)));
   } catch (e) {
     skipped.push({ name, where: 'the local plane',
       detail: String(e.message ?? e).slice(0, 200) });

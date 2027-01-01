@@ -60,9 +60,11 @@ class Phase1AuditProgramTest {
     @Test
     @DisplayName("Pin 1: bare .rows = real Row objects, real cells, NULL-first-column included")
     void bareRowsAreRealRows() throws Exception {
+        // the NULL column typed (2026-12-20, DuckDB 2.0.1): a bare NULL column is of DuckDB 2's type NULL, which no
+        // Pure type names, so a raw grid refuses it (WireTypes) as it refuses H2's; DuckDB 1 typed it INTEGER
         Lean.Result r = Program.last(StorelessRuntime.with("", Databases.PLATFORM), CONN_LET
                 + "meta::relational::metamodel::execute::executeInDb("
-                + "'select null as A, 7 as B union all"
+                + "'select cast(null as integer) as A, 7 as B union all"
                 + " select null, 8 order by 2', $c, 0, 1000).rows;}", StorelessRuntime.RUNTIME, conn);
         // bare .rows = REAL Row carriers with real cells, whichever
         // route serves it during the slice-3/4 migration (the ResultNav

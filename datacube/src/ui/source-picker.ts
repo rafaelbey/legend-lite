@@ -11,7 +11,7 @@ import { focusedElement } from '../focus.ts';
 import { closeMark } from './tile-icons.ts';
 
 /** The sections, in the order the window lists them. */
-export type SectionId = 'files' | 'examples' | 'saved' | 'database' | 'remote' | 'classes';
+export type SectionId = 'files' | 'examples' | 'models' | 'tables' | 'saved' | 'database' | 'remote' | 'classes';
 
 /** A sample a person can open. */
 export interface ExampleCard {
@@ -59,6 +59,20 @@ export interface RemoteCredentials {
   readonly secret?: string;
   readonly endpoint?: string;
 }
+
+/** The window's own parts, handed to a section whose code comes later. */
+export interface PickerParts<T> {
+  readonly doc: Document;
+  readonly host: HTMLElement;
+  /** Open the choice: the window says `what` it is doing, closes once it is open, and keeps a refusal in view. */
+  attempt(what: string, open: () => Promise<T>): Promise<void>;
+  heading(host: HTMLElement, text: string, lead: string): void;
+  button(host: HTMLElement, text: string, cls?: string): HTMLButtonElement;
+  field(host: HTMLElement, label: string, type?: string, value?: string): HTMLInputElement;
+}
+
+/** A section fetched when it is first shown (ui/project-sections.ts): what paints it. */
+export type LaterSection<T> = () => Promise<(parts: PickerParts<T>) => void>;
 
 /** What the host can open, section by section; a section it leaves out is not shown. */
 export interface PickerSections<T> {
@@ -121,11 +135,13 @@ export interface PickerSections<T> {
      *  its host's (a Python host's DuckDB). */
     readonly reader: 'page' | 'host';
   };
-  readonly classes?: {
-    /** A class by its path (or, of the page's own model, its name), of a project (blank, the page's) at a revision
-     *  (blank, the page's pin): read through its mapping and runtime (K17). */
-    open(given: { readonly class: string; readonly project?: string; readonly revision?: string }): Promise<T>;
-  };
+  /** A project's classes, each through a data space. */
+  readonly models?: LaterSection<T>;
+  /** A project's datasets and access points, each on a deployment. */
+  readonly tables?: LaterSection<T>;
+  /** A class by its path (or, of the page's own model, its name), of a project (blank, the page's) at a revision
+   *  (blank, the page's pin): read through its mapping and runtime (K17). */
+  readonly classes?: LaterSection<T>;
 }
 
 export interface PickSourceOptions<T> {
@@ -146,6 +162,8 @@ const SECTIONS: readonly {
 }[] = [
   { id: 'files', label: 'Files', hint: 'CSV, Parquet or JSON from your computer', icon: 'M6 3h7l5 5v13H6zM13 3v5h5' },
   { id: 'examples', label: 'Examples', hint: 'Sample data to explore', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { id: 'models', label: 'Models', hint: 'A project\'s classes, through a data space', icon: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9' },
+  { id: 'tables', label: 'Tables', hint: 'A project\'s datasets, on a deployment', icon: 'M4 4h16v16H4zM4 9h16M4 14.5h16M10 9v11' },
   { id: 'saved', label: 'Saved queries', hint: 'Queries saved in Legend Query', icon: 'M6 3h12v18l-6-4-6 4z' },
   { id: 'database', label: 'Database', hint: 'Tables in a warehouse you sign in to', icon: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3' },
   { id: 'remote', label: 'Remote files', hint: 'Parquet, CSV or Iceberg by URL', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z' },
@@ -316,7 +334,21 @@ export function pickSource<T>(doc: Document, options: PickSourceOptions<T>): Pro
       el(doc, 'p', 'dc-picker-empty', host, text);
     };
 
+    const later = (id: 'models' | 'tables' | 'classes') => (host: HTMLElement): void => {
+      let shown = true;
+      leave.push(() => { shown = false; });
+      options.sections[id]!().then((painted) => {
+        if (shown) painted({ doc, host, attempt, heading, button, field });
+      }, (e: unknown) => {
+        if (shown) el(doc, 'div', 'dc-picker-note dc-bad', host, e instanceof Error ? e.message : String(e));
+      });
+    };
+
     const paint: Record<SectionId, (host: HTMLElement) => void> = {
+      models: later('models'),
+      tables: later('tables'),
+      classes: later('classes'),
+
       files: (host) => {
         const files = options.sections.files!;
         heading(host, 'Open a file', 'It is read in this browser and stays here: nothing is uploaded.');
@@ -640,33 +672,6 @@ export function pickSource<T>(doc: Document, options: PickSourceOptions<T>): Pro
         });
         if (remote.keys) region.focus();
         else url.focus();
-      },
-
-      classes: (host) => {
-        const classes = options.sections.classes!;
-        heading(host, 'Read a class', 'Its properties become the grid\'s columns, read through its project\'s mapping and runtime.');
-        const form = el(doc, 'form', 'dc-picker-form', host);
-        const cls = field(form, 'Class');
-        cls.placeholder = 'model::domain::Trade, or Trade of this page\'s model';
-        const project = field(form, 'Project');
-        project.placeholder = 'group:artifact (blank: this page\'s)';
-        const revision = field(form, 'Revision');
-        revision.placeholder = 'blank: the revision this page is pinned to';
-        el(doc, 'p', 'dc-picker-fine', form, 'A class of another project is named by its path, at a revision of it.');
-        const go = el(doc, 'div', 'dc-picker-actions', form);
-        const submit = el(doc, 'button', 'dc-picker-button dc-primary', go, 'Open') as HTMLButtonElement;
-        submit.type = 'submit';
-        form.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const named = cls.value.trim();
-          if (!named) { cls.focus(); return; }
-          void attempt(`Reading ${named}…`, () => classes.open({
-            class: named,
-            ...(project.value.trim() ? { project: project.value.trim() } : {}),
-            ...(revision.value.trim() ? { revision: revision.value.trim() } : {}),
-          }));
-        });
-        cls.focus();
       },
     };
 

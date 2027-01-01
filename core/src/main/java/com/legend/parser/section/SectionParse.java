@@ -16,10 +16,19 @@ final class SectionParse {
     /** {@code Kind [decorations] qn} — the shared declaration head. */
     record Head(int declStart, TokenStreamCursor.Decorations dec,
                 String pkg, String name) {
+        String qualifiedName() {
+            return pkg.isEmpty() ? name : pkg + "::" + name;
+        }
     }
 
     static Head head(TokenStreamCursor c, String expectedKind) {
         return head(c, expectedKind, false);
+    }
+
+    /** The keyword of the element at the cursor, past the documentation before it: what a section of several kinds
+     *  chooses its reader by. */
+    static String kind(TokenStreamCursor c) {
+        return c.peek() == TokenType.DOC_STRING ? c.peekText(1) : c.safeText();
     }
 
     /** The section-element head. {@code admitsDocumentation}: the engine's
@@ -83,11 +92,11 @@ final class SectionParse {
      *  build DSL queries: a BARE expression becomes a paramless
      *  {@code lambda} node (C12 byte-diff family, 16 rows — the
      *  DataQuality/DataSpace walkers call visitLambda unconditionally). */
-    static com.legend.protocol.spec.ValueSpecification lambdaToSemicolon(
+    static com.legend.protocol.spec.LambdaFunction lambdaToSemicolon(
             TokenStreamCursor c) {
         var spec = specToSemicolon(c);
-        if (spec instanceof com.legend.protocol.spec.LambdaFunction) {
-            return spec;
+        if (spec instanceof com.legend.protocol.spec.LambdaFunction lambda) {
+            return lambda;
         }
         return new com.legend.protocol.spec.LambdaFunction(
                 java.util.List.of(), java.util.List.of(spec), null);

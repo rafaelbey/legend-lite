@@ -1,0 +1,1549 @@
+The checked source of an object whose line reads it as a class under its own (a cast, instanceOf, match), over tables.
+A source shows what was read of the row as the object's own class, and nothing that a class under it adds, whether the
+rows say their class (a union, an inheritance of several sets) or not (a class and one under it over one table, an
+inheritance of one mapped set): what legend-engine shows of a row there has not been asked, and a JSON record alone
+shows more. The values, the defects, the sources and the unchecked answers are main's. Refused by name: a query's own
+->subType off rows that do not say their class, a match arm on a class with no set, an embedded object through a cast,
+a JSON record read as two classes that one class is under both of. The list of two orders is asked of one set only: a
+fetched list comes in the database's order.
+@@seed OneTableCast
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model OneTableCast
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).street }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneTableCast AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+@@q OneTableCast A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"st"}]
+@@seed OneTableMatch
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model OneTableMatch
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneTableMatch AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+@@q OneTableMatch A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"st"}]
+@@seed OneLeafCast
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model OneLeafCast
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Lane).street }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneLeafCast AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ls"}}]
+@@q OneLeafCast A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"3","addr":"ls"}]
+@@seed OneLeafMatch
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model OneLeafMatch
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneLeafMatch AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
+@@q OneLeafMatch A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"3","addr":"ln"}]
+@@seed OneLeafIf
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model OneLeafIf
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).lane, |'x') }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneLeafIf AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
+@@q OneLeafIf A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"3","addr":"ln"}]
+@@seed NestedOneLeaf
+STREET|2|c2|st
+LANE|3|c2|ls|ln
+@@model NestedOneLeaf
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class s::O { id: String[1]; loc: s::Loc[1]; }
+Class t::W { id: String[1]; a: t::A[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Join j(STREET.COORD = LANE.COORD)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, loc: [s::DB]@j }
+  *t::W: Pure { ~src s::O id: $src.id, a: $src.loc }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q NestedOneLeaf WC t::RT
+t::W.all()->graphFetchChecked(#{t::W{id,a{zip,addr}}}#)->serialize(#{t::W{id,a{zip,addr}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":"c2","loc":{"zip":"3"}}},"value":{"id":"c2","a":{"zip":"3","addr":"ln"}}}]
+@@q NestedOneLeaf W t::RT
+t::W.all()->graphFetch(#{t::W{id,a{zip,addr}}}#)->serialize(#{t::W{id,a{zip,addr}}}#)
+@@a
+[{"id":"c2","a":{"zip":"3","addr":"ln"}}]
+@@seed UnionNested
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+ROAD|4|c4|rd
+@@model UnionNested
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnionNested AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
+@@q UnionNested A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"3","addr":"ln"}]
+[{"zip":"4","addr":"x"}]
+@@q UnionNested ATyped t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, true, true))
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"3"}},"value":{"@type":"t::A","zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"4"}},"value":{"@type":"t::A","zip":"4","addr":"x"}}]
+@@seed UnionUnmappedBetween
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+ROAD|4|c4|rd
+@@model UnionUnmappedBetween
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Cul: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnionUnmappedBetween AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
+@@q UnionUnmappedBetween A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"3","addr":"ln"}]
+[{"zip":"4","addr":"x"}]
+@@seed ArmOnUnmappedClass
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model ArmOnUnmappedClass
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q ArmOnUnmappedClass AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [ZIP, COORD, STREET]; subtype tables [subType$s::Street]]
+@@q ArmOnUnmappedClass A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [ZIP, COORD, STREET]; subtype tables [subType$s::Street]]
+@@seed ArmOnUnmappedClassUnion
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+ROAD|4|c4|rd
+@@model ArmOnUnmappedClassUnion
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([c: s::Cul[1]|$c.cul, s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q ArmOnUnmappedClassUnion AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [zip, coord, stc_s__Road___zip, stc_s__Road___coord, stc_s__Road___road, stc_s__Lane___zip, stc_s__Lane___coord, stc_s__Lane___street, stc_s__Lane___lane, stc_s__Street___zip, stc_s__Street___coord, stc_s__Street___street, stc_s__Road___$member, stc_s__Lane___$member, stc_s__Street___$member, ZIP_0, ZIP_1]; subtype tables [subType$s::Street]]
+@@q ArmOnUnmappedClassUnion A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [zip, coord, stc_s__Road___zip, stc_s__Road___coord, stc_s__Road___road, stc_s__Lane___zip, stc_s__Lane___coord, stc_s__Lane___street, stc_s__Lane___lane, stc_s__Street___zip, stc_s__Street___coord, stc_s__Street___street, stc_s__Road___$member, stc_s__Lane___$member, stc_s__Street___$member, ZIP_0, ZIP_1]; subtype tables [subType$s::Street]]
+@@seed OneTableMore
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model OneTableMore
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Sib extends s::Loc { sib: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+Class t::D { zip: String[1]; isStreet: Boolean[1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Sib: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, sib: [s::DB]STREET.COORD }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).street }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([s: s::Street[1]|$s.street, l: s::Lane[1]|$l.lane, o: s::Loc[1]|'x']) }
+  *t::C: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).street + $src->cast(@s::Sib).sib }
+  *t::D: Pure { ~src s::Loc zip: $src.zip, isStreet: $src->instanceOf(s::Street) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneTableMore AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+@@q OneTableMore A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"st"}]
+@@q OneTableMore BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+@@q OneTableMore B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"st"}]
+@@q OneTableMore CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"stc2"}}]
+@@q OneTableMore C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"stc2"}]
+@@q OneTableMore DChecked t::RT
+t::D.all()->graphFetchChecked(#{t::D{zip,isStreet}}#)->serialize(#{t::D{zip,isStreet}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","isStreet":true}}]
+@@q OneTableMore QOwn t::RT
+s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Street){street}}}#)->serialize(#{s::Loc{zip,->subType(@s::Street){street}}}#)
+@@a
+!! NotImplementedException: graph ->subType(@s::Street): carrier column 'stc_s__Street___street' is not on the row (non-union subtype mapping) — not built yet
+@@q OneTableMore QOwnChecked t::RT
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,->subType(@s::Street){street}}}#)->serialize(#{s::Loc{zip,->subType(@s::Street){street}}}#)
+@@a
+!! NotImplementedException: graph ->subType(@s::Street): carrier column 'stc_s__Street___street' is not on the row (non-union subtype mapping) — not built yet
+@@q OneTableMore QCol t::RT
+s::Loc.all()->project([x|$x.zip, x|$x->subType(@s::Street).street], ['zip','street'])
+@@a
+[2, st]
+@@seed UnionDeadArmUnmapped
+STREET|2|c2|st
+ROAD|4|c4|rd
+@@model UnionDeadArmUnmapped
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; nick: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; n: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([s: s::Street[1]|$s.street, o: s::Loc[1]|'x']), n: $src->match([o: s::Loc[1]|'x', s: s::Street[1]|$s.nick]) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnionDeadArmUnmapped AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st","n":"x"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"x","n":"x"}}]
+@@q UnionDeadArmUnmapped A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
+@@a
+[{"zip":"2","addr":"st","n":"x"}]
+[{"zip":"4","addr":"x","n":"x"}]
+@@seed UnionDeadArmMapped
+STREET|2|c2|st
+ROAD|4|c4|rd
+@@model UnionDeadArmMapped
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; nick: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; n: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src.coord, n: $src->match([o: s::Loc[1]|'x', r: s::Road[1]|$r.road]) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnionDeadArmMapped AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"c2","n":"x"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c4","zip":"4"}},"value":{"zip":"4","addr":"c4","n":"x"}}]
+@@q UnionDeadArmMapped A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
+@@a
+[{"zip":"2","addr":"c2","n":"x"}]
+[{"zip":"4","addr":"c4","n":"x"}]
+@@seed Dates
+STREET|2|c2|st|2020-01-02|2020-01-02 03:04:05
+ROAD|4|c4|rd
+@@model Dates
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; opened: StrictDate[0..1]; seen: DateTime[0..1]; any: Date[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; o: StrictDate[0..1]; s: DateTime[0..1]; a: Date[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, OPENED DATE, SEEN TIMESTAMP)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::U
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET, opened: [s::DB]STREET.OPENED, seen: [s::DB]STREET.SEEN, any: [s::DB]STREET.SEEN }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, o: $src->match([s: s::Street[1]|$s.opened, o: s::Loc[1]|[]]), s: $src->match([s: s::Street[1]|$s.seen, o: s::Loc[1]|[]]), a: $src->match([s: s::Street[1]|$s.any, o: s::Loc[1]|[]]) }
+)
+Mapping t::O
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET, opened: [s::DB]STREET.OPENED, seen: [s::DB]STREET.SEEN, any: [s::DB]STREET.SEEN }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, o: $src->cast(@s::Street).opened, s: $src->cast(@s::Street).seen, a: $src->cast(@s::Street).any }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RU { mappings: [ t::U ]; connections: [ s::DB: [ c: s::C ] ]; }
+Runtime t::RO { mappings: [ t::O ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q Dates UChecked t::RU
+t::A.all()->graphFetchChecked(#{t::A{zip,o,s,a}}#)->serialize(#{t::A{zip,o,s,a}}#)
+@@a
+!! NotImplementedException: match arm 's::Loc' over a mapped row returns rows — only VALUE arms lower today (a union of per-kind extents is a later step)
+@@q Dates OChecked t::RO
+t::A.all()->graphFetchChecked(#{t::A{zip,o,s,a}}#)->serialize(#{t::A{zip,o,s,a}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","o":"2020-01-02","s":"2020-01-02T03:04:05.000000000","a":"2020-01-02T03:04:05.000000000"}}]
+@@q Dates OwnStreet t::RO
+s::Street.all()->graphFetch(#{s::Street{zip,opened,seen,any}}#)->serialize(#{s::Street{zip,opened,seen,any}}#)
+@@a
+[{"zip":"2","opened":"2020-01-02","seen":"2020-01-02T03:04:05.000000000","any":"2020-01-02T03:04:05.000000000"}]
+@@q Dates OwnView t::RU
+s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Street){street,opened,seen,any},->subType(@s::Road){road}}}#)->serialize(#{s::Loc{zip,->subType(@s::Street){street,opened,seen,any},->subType(@s::Road){road}}}#)
+@@a
+[{"zip":"2","street":"st","opened":"2020-01-02","seen":"2020-01-02T03:04:05.000000000","any":"2020-01-02T03:04:05.000000000"}]
+[{"zip":"4","road":"rd"}]
+@@q Dates OwnViewChecked t::RU
+s::Loc.all()->graphFetchChecked(#{s::Loc{zip,->subType(@s::Street){street},->subType(@s::Road){road}}}#)->serialize(#{s::Loc{zip,->subType(@s::Street){street},->subType(@s::Road){road}}}#)
+@@a
+[{"defects":[],"value":{"road":"rd"}}]
+[{"defects":[],"value":{"street":"st"}}]
+@@seed Layered
+STREET|2|c2|st
+@@model Layered
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class m::Loc { zip: String[1]; street: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip, street: $src->cast(@s::Street).street }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src.street }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q Layered AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"street":"st","zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+@@q Layered A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"st"}]
+@@q Layered MChecked t::RT
+m::Loc.all()->graphFetchChecked(#{m::Loc{zip,street}}#)->serialize(#{m::Loc{zip,street}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","street":"st"}}]
+@@seed NestedList
+STREET|2|c2|st
+LANE|3|c2|ls|ln
+ROAD|4|c2|rd
+@@model NestedList
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class s::O { id: String[1]; locs: s::Loc[*]; }
+Class t::W { id: String[1]; as: t::A[*]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Join jl(STREET.COORD = LANE.COORD)
+  Join jr(STREET.COORD = ROAD.COORD)
+)
+###Mapping
+Mapping t::U
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, locs[s_Lane]: [s::DB]@jl, locs[s_Road]: [s::DB]@jr }
+  *t::W: Pure { ~src s::O id: $src.id, as: $src.locs }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, r: s::Road[1]|$r.road, o: s::Loc[1]|'x']) }
+)
+Mapping t::L
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, locs: [s::DB]@jl }
+  *t::W: Pure { ~src s::O id: $src.id, as: $src.locs }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RU { mappings: [ t::U ]; connections: [ s::DB: [ c: s::C ] ]; }
+Runtime t::RL { mappings: [ t::L ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q NestedList LWC t::RL
+t::W.all()->graphFetchChecked(#{t::W{id,as{zip,addr}}}#)->serialize(#{t::W{id,as{zip,addr}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":"c2","locs":[{"zip":"3"}]}},"value":{"id":"c2","as":[{"zip":"3","addr":"ln"}]}}]
+@@q NestedList LW t::RL
+t::W.all()->graphFetch(#{t::W{id,as{zip,addr}}}#)->serialize(#{t::W{id,as{zip,addr}}}#)
+@@a
+[{"id":"c2","as":[{"zip":"3","addr":"ln"}]}]
+@@seed TypeKey
+STREET|2|c2|st
+LANE|3|c3|ls|ln
+@@model TypeKey
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Cul extends s::Lane { cul: String[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).street }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q TypeKey AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+@@q TypeKey A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"st"}]
+@@q TypeKey ATyped t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, false, false))
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"2"}},"value":{"@type":"t::A","zip":"2","addr":"st"}}]
+@@seed EmbeddedObject
+STREET|2|c2|st
+@@model EmbeddedObject
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Geo { lat: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; geo: s::Geo[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET, geo ( lat: [s::DB]STREET.COORD ) }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).geo.lat }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([o: s::Loc[1]|'x', s: s::Street[1]|$s.geo.lat]) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q EmbeddedObject AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: class-typed property 'geo' of association target 's::Street' (embedded) is not supported yet
+@@q EmbeddedObject A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: class-typed property 'geo' of association target 's::Street' (embedded) is not supported yet
+@@q EmbeddedObject BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"x"}}]
+@@q EmbeddedObject B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"x"}]
+@@seed KeyOrder
+STREET|2|c2|st
+ROAD|4|c4|rd
+OWN|2|ann
+OWN|4|bob
+@@model KeyOrder
+###Pure
+Class s::Own { name: String[1]; }
+Class s::Loc { zip: String[1]; coord: String[1]; own: s::Own[0..1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; who: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Table OWN (ZIP VARCHAR(20) PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Join js(STREET.ZIP = OWN.ZIP)
+  Join jr(ROAD.ZIP = OWN.ZIP)
+)
+###Mapping
+Mapping t::U
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET, own: [s::DB]@js }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD, own: [s::DB]@jr }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([s: s::Street[1]|$s.street, o: s::Loc[1]|'x']), who: $src.own.name }
+)
+Mapping t::O
+(
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME }
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, own: [s::DB]@js }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([s: s::Street[1]|$s.street, o: s::Loc[1]|'x']), who: $src.own.name }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RU { mappings: [ t::U ]; connections: [ s::DB: [ c: s::C ] ]; }
+Runtime t::RO { mappings: [ t::O ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q KeyOrder UChecked t::RU
+t::A.all()->graphFetchChecked(#{t::A{zip,addr,who}}#)->serialize(#{t::A{zip,addr,who}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"}}},"value":{"zip":"2","addr":"st","who":"ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4","own":{"name":"bob"}}},"value":{"zip":"4","addr":"x","who":"bob"}}]
+@@q KeyOrder OChecked t::RO
+t::A.all()->graphFetchChecked(#{t::A{zip,addr,who}}#)->serialize(#{t::A{zip,addr,who}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"}}},"value":{"zip":"2","addr":"st","who":"ann"}}]
+@@seed OneLeafJoinedObject
+LANE|3|c3|ls|ln
+OWN|3|ann
+@@model OneLeafJoinedObject
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Own { name: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; own: s::Own[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+  Table OWN (ZIP VARCHAR(20) PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Join jo(LANE.ZIP = OWN.ZIP)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, street: [s::DB]LANE.STREET, lane: [s::DB]LANE.LANE, own: [s::DB]@jo }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Lane).own.name }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Lane).lane }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneLeafJoinedObject AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+@@q OneLeafJoinedObject A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+@@q OneLeafJoinedObject BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
+@@q OneLeafJoinedObject B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"3","addr":"ln"}]
+@@seed OneTableJoinedObject
+STREET|2|c2|st
+OWN|2|ann
+@@model OneTableJoinedObject
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Own { name: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; own: s::Own[0..1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table OWN (ZIP VARCHAR(20) PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Join jo(STREET.ZIP = OWN.ZIP)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET, own: [s::DB]@jo }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).own.name }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q OneTableJoinedObject AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [ZIP, COORD, STREET]; subtype tables []]
+@@q OneTableJoinedObject A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [ZIP, COORD, STREET]; subtype tables []]
+@@seed UnionJoinedObject
+LANE|3|c3|ls|ln
+ROAD|4|c4|rd
+OWN|3|ann
+@@model UnionJoinedObject
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Own { name: String[1]; }
+Class s::Lane extends s::Loc { lane: String[0..1]; own: s::Own[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Table OWN (ZIP VARCHAR(20) PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Join jo(LANE.ZIP = OWN.ZIP)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, lane: [s::DB]LANE.LANE, own: [s::DB]@jo }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.own.name, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnionJoinedObject AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelope source
+@@q UnionJoinedObject A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelope source
+@@seed LayeredMatch
+STREET|2|c2|st
+@@model LayeredMatch
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class m::Loc { zip: String[1]; }
+Class m::Street extends m::Loc { street: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip }
+  *m::Street: Pure { ~src s::Street zip: $src.zip, street: $src.street }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src->match([s: m::Street[1]|$s.street, o: m::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q LayeredMatch AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in TypedVariable, which is not supported yet
+@@q LayeredMatch A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in TypedVariable, which is not supported yet
+@@seed LayeredCast
+STREET|2|c2|st
+@@model LayeredCast
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class m::Loc { zip: String[1]; }
+Class m::Street extends m::Loc { street: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *m::Loc: Pure { ~src s::Loc zip: $src.zip }
+  *m::Street: Pure { ~src s::Street zip: $src.zip, street: $src.street }
+  *t::A: Pure { ~src m::Loc zip: $src.zip, addr: $src->cast(@m::Street).street }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q LayeredCast AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in TypedVariable, which is not supported yet
+@@q LayeredCast A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in TypedVariable, which is not supported yet
+@@seed CastOfAHeldObject
+STREET|2|c2|st
+LANE|3|c2|ls|ln
+ROAD|4|c2|rd
+@@model CastOfAHeldObject
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Loc { lane: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class s::O { id: String[1]; loc: s::Loc[0..1]; }
+Class t::W { id: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20))
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, ROAD VARCHAR(20) NOT NULL)
+  Join jl(STREET.COORD = LANE.COORD)
+  Join jr(STREET.COORD = ROAD.COORD)
+  Join js(STREET.COORD = {target}.COORD)
+)
+###Mapping
+Mapping t::D
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, lane: [s::DB]LANE.LANE }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, loc: [s::DB]@js }
+  *t::W: Pure { ~src s::O id: $src.id, addr: $src.loc->cast(@s::Lane).lane }
+)
+Mapping t::S
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, loc: [s::DB]@js }
+  *t::W: Pure { ~src s::O id: $src.id, addr: $src.loc->cast(@s::Street).street }
+)
+Mapping t::L
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, lane: [s::DB]LANE.LANE }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, loc: [s::DB]@jl }
+  *t::W: Pure { ~src s::O id: $src.id, addr: $src.loc->cast(@s::Lane).lane }
+)
+Mapping t::U
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, coord: [s::DB]LANE.COORD, lane: [s::DB]LANE.LANE }
+  *s::Road: Relational { ~mainTable [s::DB]ROAD zip: [s::DB]ROAD.ZIP, coord: [s::DB]ROAD.COORD, road: [s::DB]ROAD.ROAD }
+  *s::O: Relational { ~mainTable [s::DB]STREET id: [s::DB]STREET.COORD, loc[s_Lane]: [s::DB]@jl }
+  *t::W: Pure { ~src s::O id: $src.id, addr: $src.loc->cast(@s::Lane).lane }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RD { mappings: [ t::D ]; connections: [ s::DB: [ c: s::C ] ]; }
+Runtime t::RS { mappings: [ t::S ]; connections: [ s::DB: [ c: s::C ] ]; }
+Runtime t::RL { mappings: [ t::L ]; connections: [ s::DB: [ c: s::C ] ]; }
+Runtime t::RU { mappings: [ t::U ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q CastOfAHeldObject DChecked t::RD
+t::W.all()->graphFetchChecked(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject D t::RD
+t::W.all()->graphFetch(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject SChecked t::RS
+t::W.all()->graphFetchChecked(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject S t::RS
+t::W.all()->graphFetch(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject LChecked t::RL
+t::W.all()->graphFetchChecked(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject L t::RL
+t::W.all()->graphFetch(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject UChecked t::RU
+t::W.all()->graphFetchChecked(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@q CastOfAHeldObject U t::RU
+t::W.all()->graphFetch(#{t::W{id,addr}}#)->serialize(#{t::W{id,addr}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.loc' used as a whole value is graph output (Phase H4)
+@@seed UnderBothOneTable
+STREET|2|c2|st
+@@model UnderBothOneTable
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Named: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, nm: [s::DB]STREET.COORD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src->cast(@s::Street).street + $src->cast(@s::Named).nm }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnderBothOneTable AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"stc2"}}]
+@@q UnderBothOneTable A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"stc2"}]
+@@seed UnderBothOneLeaf
+STREET|2|c2|st
+NAMED|3|c3|nn
+BOTH|4|c4|bs|bn
+@@model UnderBothOneLeaf
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table NAMED (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+  Table BOTH (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Street: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  *s::Named: Relational { ~mainTable [s::DB]NAMED zip: [s::DB]NAMED.ZIP, coord: [s::DB]NAMED.COORD, nm: [s::DB]NAMED.NM }
+  *s::Both: Relational { ~mainTable [s::DB]BOTH zip: [s::DB]BOTH.ZIP, coord: [s::DB]BOTH.COORD, street: [s::DB]BOTH.STREET, nm: [s::DB]BOTH.NM }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnderBothOneLeaf AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbn"}}]
+@@q UnderBothOneLeaf A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"4","addr":"bsbn"}]
+@@seed UnderBothUnion
+STREET|2|c2|st
+NAMED|3|c3|nn
+BOTH|4|c4|bs|bn
+@@model UnderBothUnion
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table NAMED (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+  Table BOTH (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(st, na, bo) }
+  s::Street[st]: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  s::Named[na]: Relational { ~mainTable [s::DB]NAMED zip: [s::DB]NAMED.ZIP, coord: [s::DB]NAMED.COORD, nm: [s::DB]NAMED.NM }
+  s::Both[bo]: Relational { ~mainTable [s::DB]BOTH zip: [s::DB]BOTH.ZIP, coord: [s::DB]BOTH.COORD, street: [s::DB]BOTH.STREET, nm: [s::DB]BOTH.NM }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnderBothUnion AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbn"}}]
+@@q UnderBothUnion A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"sty"}]
+[{"zip":"3","addr":"xnn"}]
+[{"zip":"4","addr":"bsbn"}]
+@@seed UnderBothNotInUnion
+STREET|2|c2|st
+NAMED|3|c3|nn
+@@model UnderBothNotInUnion
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table NAMED (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(st, na) }
+  s::Street[st]: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  s::Named[na]: Relational { ~mainTable [s::DB]NAMED zip: [s::DB]NAMED.ZIP, coord: [s::DB]NAMED.COORD, nm: [s::DB]NAMED.NM }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnderBothNotInUnion AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
+@@q UnderBothNotInUnion A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"sty"}]
+[{"zip":"3","addr":"xnn"}]
+@@seed UnderBothDeepAndWide
+STREET|2|c2|st
+NAMED|3|c3|nn
+BOTH|4|c4|bs|bn
+DEEP|5|c5|ds|dn|dd
+WIDE|6|c6|ws|wn|wk
+@@model UnderBothDeepAndWide
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Kept extends s::Loc { kept: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class s::Deep extends s::Both { deep: String[1]; }
+Class s::Wide extends s::Both, s::Kept { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table NAMED (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+  Table BOTH (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+  Table DEEP (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL, DEEP VARCHAR(20) NOT NULL)
+  Table WIDE (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL, KEPT VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(st, na, bo, de, wi) }
+  s::Street[st]: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  s::Named[na]: Relational { ~mainTable [s::DB]NAMED zip: [s::DB]NAMED.ZIP, coord: [s::DB]NAMED.COORD, nm: [s::DB]NAMED.NM }
+  s::Both[bo]: Relational { ~mainTable [s::DB]BOTH zip: [s::DB]BOTH.ZIP, coord: [s::DB]BOTH.COORD, street: [s::DB]BOTH.STREET, nm: [s::DB]BOTH.NM }
+  s::Deep[de]: Relational { ~mainTable [s::DB]DEEP zip: [s::DB]DEEP.ZIP, coord: [s::DB]DEEP.COORD, street: [s::DB]DEEP.STREET, nm: [s::DB]DEEP.NM, deep: [s::DB]DEEP.DEEP }
+  s::Wide[wi]: Relational { ~mainTable [s::DB]WIDE zip: [s::DB]WIDE.ZIP, coord: [s::DB]WIDE.COORD, street: [s::DB]WIDE.STREET, nm: [s::DB]WIDE.NM, kept: [s::DB]WIDE.KEPT }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') + if($src->instanceOf(s::Kept), |$src->cast(@s::Kept).kept, |'z') + if($src->instanceOf(s::Deep), |$src->cast(@s::Deep).deep, |'w') }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnderBothDeepAndWide AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"5"}},"value":{"zip":"5","addr":"dsdn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"6"}},"value":{"zip":"6","addr":"wswn"}}]
+@@q UnderBothDeepAndWide A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"sty"}]
+[{"zip":"3","addr":"xnn"}]
+[{"zip":"4","addr":"bsbn"}]
+[{"zip":"5","addr":"dsdn"}]
+[{"zip":"6","addr":"wswn"}]
+@@q UnderBothDeepAndWide BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"styzw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnnzw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbnzw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"5"}},"value":{"zip":"5","addr":"dsdnzdd"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"6"}},"value":{"zip":"6","addr":"wswnwkw"}}]
+@@q UnderBothDeepAndWide B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"styzw"}]
+[{"zip":"3","addr":"xnnzw"}]
+[{"zip":"4","addr":"bsbnzw"}]
+[{"zip":"5","addr":"dsdnzdd"}]
+[{"zip":"6","addr":"wswnwkw"}]
+@@seed UnderBothBindsNone
+STREET|2|c2|st
+NAMED|3|c3|nn
+BOTH|4|c4|bs|bn
+@@model UnderBothBindsNone
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table STREET (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Table NAMED (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+  Table BOTH (ZIP VARCHAR(20) PRIMARY KEY, COORD VARCHAR(20) NOT NULL, STREET VARCHAR(20) NOT NULL, NM VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(st, na, bo) }
+  s::Street[st]: Relational { ~mainTable [s::DB]STREET zip: [s::DB]STREET.ZIP, coord: [s::DB]STREET.COORD, street: [s::DB]STREET.STREET }
+  s::Named[na]: Relational { ~mainTable [s::DB]NAMED zip: [s::DB]NAMED.ZIP, coord: [s::DB]NAMED.COORD, nm: [s::DB]NAMED.NM }
+  s::Both[bo]: Relational { ~mainTable [s::DB]BOTH zip: [s::DB]BOTH.ZIP, coord: [s::DB]BOTH.COORD }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q UnderBothBindsNone AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":""}}]
+@@q UnderBothBindsNone A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"sty"}]
+[{"zip":"3","addr":"xnn"}]
+[{"zip":"4","addr":""}]
+@@q UnderBothBindsNone ATyped t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, true, true))
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"2"}},"value":{"@type":"t::A","zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"3"}},"value":{"@type":"t::A","zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"4"}},"value":{"@type":"t::A","zip":"4","addr":""}}]
+@@model UnderBothJson
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Named extends s::Loc { nm: String[1]; }
+Class s::Both extends s::Street, s::Named { }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x') + if($src->instanceOf(s::Named), |$src->cast(@s::Named).nm, |'y') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1"},{"zip":"2","coord":"c2","street":"st","@type":"s::Street"},{"zip":"3","coord":"c3","street":"bs","nm":"bn","@type":"s::Both"}]'; } }# ] ]; }
+@@q UnderBothJson AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+!! NotImplementedException: the source of an object read as two classes that one class is under both of ('s::Named' and 's::Street'), in a checked fetch, is not supported yet
+@@q UnderBothJson A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"1","addr":"xy"}]
+[{"zip":"2","addr":"sty"}]
+[{"zip":"3","addr":"bsbn"}]
+@@seed NothingAroundOneTable
+LANE|2|st|ln|alt
+ROAD|4|rd|r2
+CITY|1|rome
+CITY|2|oslo
+OWN|1|2|ann|sb
+OWN|2|4|bob|sc
+@@model NothingAroundOneTable
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; up: s::Loc[0..1]; }
+Class s::Un { u: String[1]; }
+Class s::Own2 extends s::Own { o2: String[0..1]; city: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; far: String[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; plain: String[0..1]; gone: String[0..1]; gobj: s::Own[0..1]; gun: s::Un[0..1]; der() {$this.zip + 'd'}: String[1]; own: s::Own[0..1]; owns: s::Own[*]; }
+Class s::Lane extends s::Loc { lane: String[1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20), ALT VARCHAR(20))
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, ROAD VARCHAR(20) NOT NULL, ALT VARCHAR(20))
+  Table OWN (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20))
+  Table CITY (ID INTEGER PRIMARY KEY, TOWN VARCHAR(20))
+  Join c(OWN.ID = CITY.ID)
+  Join j(LANE.ZIP = OWN.ZIP)
+  Join k(ROAD.ZIP = OWN.ZIP)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, nick: [s::DB]@j | OWN.NAME, plain: [s::DB]LANE.ALT, own: [s::DB]@j, owns: [s::DB]@j }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, lane: [s::DB]LANE.LANE, nick: [s::DB]@j | OWN.NAME, plain: [s::DB]LANE.ALT, own: [s::DB]@j, owns: [s::DB]@j }
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME, town: [s::DB]@c | CITY.TOWN, up: [s::DB]@j }
+  *s::Sub: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME, town: [s::DB]@c | CITY.TOWN, up: [s::DB]@j, sub: [s::DB]OWN.SUB, far: [s::DB]@c | CITY.TOWN }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|$o.gobj.name]) }
+  *t::C: Pure { ~src s::Loc zip: $src.zip, addr: $src.own.name }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q NothingAroundOneTable AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sb"}}]
+@@q NothingAroundOneTable A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"sb"}]
+@@q NothingAroundOneTable BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"ln"}}]
+@@q NothingAroundOneTable B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"ln"}]
+@@q NothingAroundOneTable CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"}}},"value":{"zip":"2","addr":"ann"}}]
+@@q NothingAroundOneTable C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"ann"}]
+@@seed NothingAroundOneLeaf
+LANE|2|st|ln|alt
+ROAD|4|rd|r2
+CITY|1|rome
+CITY|2|oslo
+OWN|1|2|ann|sb
+OWN|2|4|bob|sc
+@@model NothingAroundOneLeaf
+###Pure
+Class s::Own { name: String[1]; town: String[0..1]; up: s::Loc[0..1]; }
+Class s::Un { u: String[1]; }
+Class s::Own2 extends s::Own { o2: String[0..1]; city: String[0..1]; }
+Class s::Sub extends s::Own { sub: String[0..1]; far: String[0..1]; }
+Class s::Loc { zip: String[1]; nick: String[0..1]; plain: String[0..1]; gone: String[0..1]; gobj: s::Own[0..1]; gun: s::Un[0..1]; der() {$this.zip + 'd'}: String[1]; own: s::Own[0..1]; owns: s::Own[*]; }
+Class s::Lane extends s::Loc { lane: String[1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::A { zip: String[1]; addr: String[0..1]; }
+Class t::B { zip: String[1]; addr: String[0..1]; }
+Class t::C { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database s::DB
+(
+  Table LANE (ZIP VARCHAR(20) PRIMARY KEY, STREET VARCHAR(20) NOT NULL, LANE VARCHAR(20), ALT VARCHAR(20))
+  Table ROAD (ZIP VARCHAR(20) PRIMARY KEY, ROAD VARCHAR(20) NOT NULL, ALT VARCHAR(20))
+  Table OWN (ID INTEGER PRIMARY KEY, ZIP VARCHAR(20), NAME VARCHAR(20), SUB VARCHAR(20))
+  Table CITY (ID INTEGER PRIMARY KEY, TOWN VARCHAR(20))
+  Join c(OWN.ID = CITY.ID)
+  Join j(LANE.ZIP = OWN.ZIP)
+  Join k(ROAD.ZIP = OWN.ZIP)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Loc: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *s::Lane: Relational { ~mainTable [s::DB]LANE zip: [s::DB]LANE.ZIP, lane: [s::DB]LANE.LANE, nick: [s::DB]@j | OWN.NAME, plain: [s::DB]LANE.ALT, own: [s::DB]@j, owns: [s::DB]@j }
+  *s::Own: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME, town: [s::DB]@c | CITY.TOWN, up: [s::DB]@j }
+  *s::Sub: Relational { ~mainTable [s::DB]OWN name: [s::DB]OWN.NAME, town: [s::DB]@c | CITY.TOWN, up: [s::DB]@j, sub: [s::DB]OWN.SUB, far: [s::DB]@c | CITY.TOWN }
+  *t::A: Pure { ~src s::Loc zip: $src.zip, addr: $src.owns->map(o|$o->cast(@s::Sub).sub)->joinStrings(',') }
+  *t::B: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, o: s::Loc[1]|$o.gobj.name]) }
+  *t::C: Pure { ~src s::Loc zip: $src.zip, addr: $src.own.name }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q NothingAroundOneLeaf AChecked t::RT
+t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sb"}}]
+@@q NothingAroundOneLeaf A t::RT
+t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"sb"}]
+@@q NothingAroundOneLeaf BChecked t::RT
+t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"ln"}}]
+@@q NothingAroundOneLeaf B t::RT
+t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"ln"}]
+@@q NothingAroundOneLeaf CChecked t::RT
+t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"}}},"value":{"zip":"2","addr":"ann"}}]
+@@q NothingAroundOneLeaf C t::RT
+t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
+@@a
+[{"zip":"2","addr":"ann"}]

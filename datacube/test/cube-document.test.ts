@@ -179,6 +179,16 @@ describe('a cube over a saved query', () => {
     assert.doesNotMatch(JSON.stringify(looseJson(cubeToJson(over())).source), /"id"|"owner"|"lastUpdatedAt"|"version"/, 'the store identity is not the query');
   });
 
+  it('keeps the deployment a table is read on, and refuses one that is no path', () => {
+    const table: QuerySource = { ...QUERY_SOURCE, deployment: 't::InTheTab', query: { ...QUERY_SOURCE.query,
+      executionContext: { _type: 'ingestExecutionContext', ingestDefinitionPath: 't::Feed', dataSet: 'ORDERS' }, content: '|#I{t::Feed.ORDERS}#' } };
+    const written = cubeToJson(writeCube({ name: 'Orders', source: table, snapshot: EVERY, configuration: CONFIG, tree: TreeState.fromPaths([]) }));
+    assert.deepEqual(readCube(written).source, table);
+    const noPath = looseJson(written);
+    noPath.source.deployment = '';
+    assert.throws(() => readCube(noPath), /names a deployment by its path/);
+  });
+
   it('refuses an incomplete saved query source, naming what is missing', () => {
     const noContent = looseJson(cubeToJson(over()));
     delete noContent.source.query.content;

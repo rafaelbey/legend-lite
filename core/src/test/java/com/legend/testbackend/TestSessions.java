@@ -151,15 +151,27 @@ public final class TestSessions {
         Connection open() throws java.sql.SQLException;
     }
 
-    /** The rows {@code sql} answers beneath {@code session}, a session read through its database's own library
-     *  ({@link #onJdbc} is false of it): each cell the database's own text, read as a referee reads, outside the
-     *  body's run ({@code TestBackend.OwnSessions.refereeTexts}). */
+    /** The rows {@code sql} answers beneath {@code session}: each cell the database's own text, read as a referee
+     *  reads, outside the body's run ({@code TestBackend.OwnSessions.refereeTexts}). */
     public static java.util.List<java.util.List<String>> refereeTexts(Sessions.Session session, String sql) {
         TestBackend.OwnSessions own = own(session);
-        if (own == null) {
-            throw new IllegalStateException("a referee reads a JDBC session by its connection (connectionOf)");
+        if (own != null) {
+            return own.refereeTexts(session, sql);
         }
-        return own.refereeTexts(session, sql);
+        java.util.List<java.util.List<String>> rows = new java.util.ArrayList<>();
+        try (java.sql.Statement asked = connectionOf(session).createStatement();
+                java.sql.ResultSet answered = asked.executeQuery(sql)) {
+            while (answered.next()) {
+                java.util.List<String> row = new java.util.ArrayList<>();
+                for (int i = 1; i <= answered.getMetaData().getColumnCount(); i++) {
+                    row.add(answered.getString(i));
+                }
+                rows.add(row);
+            }
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(sql, e);
+        }
+        return rows;
     }
 
     /** Whether a JDBC connection is beneath {@code session}: false for one on its database's own library (DuckDB's),

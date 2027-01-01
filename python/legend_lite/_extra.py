@@ -20,3 +20,9 @@ def require_datacube() -> None:
             f"DataCube needs legend-lite's datacube extra ({', '.join(missing)} not installed): "
             "pip install 'legend-lite[datacube]'"
         )
+
+
+def require_duckdb() -> None:
+    """Nothing when duckdb is installed; refused, naming the extra that brings it, when it is not."""
+    if importlib.util.find_spec("duckdb") is None:
+        raise ImportError("a DuckDB file is opened with duckdb, not installed: pip install 'legend-lite[datacube]'")

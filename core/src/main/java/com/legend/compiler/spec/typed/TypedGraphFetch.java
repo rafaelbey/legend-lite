@@ -15,7 +15,13 @@ import java.util.List;
  * @param info   the source type unchanged
  */
 public record TypedGraphFetch(TypedSpec source, List<TypedGraphTree> tree, ExprType info,
-                              boolean checked) implements TypedSpec {
+                              boolean checked, @com.legend.base.Nullable String as,
+                              @com.legend.base.Nullable List<TypedGraphTree.Rule> rules) implements TypedSpec {
+
+    /** A fetch whose objects are written as their own class, checked by its constraints. */
+    public TypedGraphFetch(TypedSpec source, List<TypedGraphTree> tree, ExprType info, boolean checked) {
+        this(source, tree, info, checked, null, null);
+    }
 
     /** The plain (unchecked) projection. */
     public TypedGraphFetch(TypedSpec source, List<TypedGraphTree> tree, ExprType info) {
@@ -39,10 +45,10 @@ public record TypedGraphFetch(TypedSpec source, List<TypedGraphTree> tree, ExprT
     @Override
     public TypedSpec withChildren(java.util.List<TypedSpec> kids) {
         TypedSpec.expectChildren(kids, 1, "TypedGraphFetch");
-        return new TypedGraphFetch(kids.get(0), tree, info, checked);
+        return new TypedGraphFetch(kids.get(0), tree, info, checked, as, rules);
     }
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedGraphFetch(source, tree, info, checked);
+        return new TypedGraphFetch(source, tree, info, checked, as, rules);
     }
 }

@@ -138,14 +138,7 @@ final class EvalChecker {
             // {x:Integer[1]|...}->eval('s') through (the eval-wrong-arg
             // engine spec; audit).
             if (p.type() != null) {
-                try {
-                    t.kernel().unify(bound.type(), arg.info().type(), new Bindings());
-                    t.kernel().unifyMult(bound.multiplicity(), arg.info().multiplicity(),
-                            arg.info().type(), new Bindings());
-                } catch (TypeInferenceException e) {
-                    throw new TypeInferenceException("eval argument " + (i + 1)
-                            + ": " + e.getMessage(), e);
-                }
+                t.fits("eval argument " + (i + 1), bound, arg.info());
             }
             names.add(p.name());
             paramTypes.add(new Type.Param(bound.type(), bound.multiplicity()));

@@ -11,10 +11,6 @@ Mapping risk::RiskMapping
         ~mainTable [store::DB] GREEKS
         greeksId: [store::DB] GREEKS.GREEKS_ID, calcDate: [store::DB] GREEKS.CALC_DATE, delta: [store::DB] GREEKS.DELTA, gamma: [store::DB] GREEKS.GAMMA, vega: [store::DB] GREEKS.VEGA, theta: [store::DB] GREEKS.THETA, rho: [store::DB] GREEKS.RHO, charm: [store::DB] GREEKS.CHARM, vanna: [store::DB] GREEKS.VANNA, volga: [store::DB] GREEKS.VOLGA, currency: [store::DB] GREEKS.CURRENCY, model: [store::DB] GREEKS.MODEL, isEOD: [store::DB] GREEKS.IS_EOD, underlyingPrice: [store::DB] GREEKS.UNDERLYING_PRICE
     }
-    risk::RiskLimit: Relational {
-        ~mainTable [store::DB] RISK_LIMIT
-        limitId: [store::DB] RISK_LIMIT.LIMIT_ID, limitType: [store::DB] RISK_LIMIT.LIMIT_TYPE, limitAmount: [store::DB] RISK_LIMIT.LIMIT_AMOUNT, currentUtilization: [store::DB] RISK_LIMIT.CURRENT_UTILIZATION, utilizationPct: [store::DB] RISK_LIMIT.UTILIZATION_PCT, currency: [store::DB] RISK_LIMIT.CURRENCY, effectiveDate: [store::DB] RISK_LIMIT.EFFECTIVE_DATE, expiryDate: [store::DB] RISK_LIMIT.EXPIRY_DATE, status: [store::DB] RISK_LIMIT.STATUS, approvedBy: [store::DB] RISK_LIMIT.APPROVED_BY, approvalDate: [store::DB] RISK_LIMIT.APPROVAL_DATE, warningThreshold: [store::DB] RISK_LIMIT.WARNING_THRESHOLD, hardLimit: [store::DB] RISK_LIMIT.HARD_LIMIT, isActive: [store::DB] RISK_LIMIT.IS_ACTIVE
-    }
     risk::LimitBreach: Relational {
         ~mainTable [store::DB] LIMIT_BREACH
         breachId: [store::DB] LIMIT_BREACH.BREACH_ID, breachDate: [store::DB] LIMIT_BREACH.BREACH_DATE, breachAmount: [store::DB] LIMIT_BREACH.BREACH_AMOUNT, severity: [store::DB] LIMIT_BREACH.SEVERITY, status: [store::DB] LIMIT_BREACH.STATUS, escalationLevel: [store::DB] LIMIT_BREACH.ESCALATION_LEVEL, resolvedDate: [store::DB] LIMIT_BREACH.RESOLVED_DATE, resolvedBy: [store::DB] LIMIT_BREACH.RESOLVED_BY, resolution: [store::DB] LIMIT_BREACH.RESOLUTION, peakExposure: [store::DB] LIMIT_BREACH.PEAK_EXPOSURE, durationMinutes: [store::DB] LIMIT_BREACH.DURATION_MINUTES, isActive: [store::DB] LIMIT_BREACH.IS_ACTIVE
@@ -49,12 +45,6 @@ Mapping risk::RiskMapping
             sensitivities: [store::DB] @RiskFactor_SensitivityResult
         )
     }
-    risk::RiskLimit_LimitBreach: Relational {
-        AssociationMapping (
-            riskLimit: [store::DB] @RiskLimit_LimitBreach,
-            breaches: [store::DB] @RiskLimit_LimitBreach
-        )
-    }
     risk::StressScenario_StressResult: Relational {
         AssociationMapping (
             scenario: [store::DB] @StressScenario_StressResult,
@@ -72,5 +62,19 @@ Mapping risk::RiskMapping
             varResult: [store::DB] @VaRResult_ExposureSnapshot,
             exposureSnapshots: [store::DB] @VaRResult_ExposureSnapshot
         )
+    }
+)
+
+
+###Mapping
+// The risk area's desk classes and the links among them, mapped once: stress::AllMapping includes this beside
+// risk::RiskMapping, and the trading desk publishes it as the area's data product risk::product::Risk
+// (datacube/demo/deephaven/market/market.pure).
+Mapping risk::mapping::Risk
+(
+    risk::RiskLimit: Relational {
+        ~filter [store::DB] RiskLimit_Latest
+        ~mainTable [store::DB] RISK_LIMIT
+        limitId: [store::DB] RISK_LIMIT.LIMIT_ID, limitType: [store::DB] RISK_LIMIT.LIMIT_TYPE, limitAmount: [store::DB] RISK_LIMIT.LIMIT_AMOUNT, currentUtilization: [store::DB] RISK_LIMIT.CURRENT_UTILIZATION, utilizationPct: [store::DB] RISK_LIMIT.UTILIZATION_PCT, currency: [store::DB] RISK_LIMIT.CURRENCY, effectiveDate: [store::DB] RISK_LIMIT.EFFECTIVE_DATE, expiryDate: [store::DB] RISK_LIMIT.EXPIRY_DATE, status: [store::DB] RISK_LIMIT.STATUS, approvedBy: [store::DB] RISK_LIMIT.APPROVED_BY, approvalDate: [store::DB] RISK_LIMIT.APPROVAL_DATE, warningThreshold: [store::DB] RISK_LIMIT.WARNING_THRESHOLD, hardLimit: [store::DB] RISK_LIMIT.HARD_LIMIT, isActive: [store::DB] RISK_LIMIT.IS_ACTIVE, deskId: [store::DB] RISK_LIMIT.DESK_ID
     }
 )

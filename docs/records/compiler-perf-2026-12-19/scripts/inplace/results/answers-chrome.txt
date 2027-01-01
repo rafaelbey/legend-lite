@@ -1,0 +1,10 @@
+same  /api/pure/v1/compilation/compile 53 "OK\n200\napplication/json\n{\"message\":\"OK\",\"defects\":[]}"
+same  /api/pure/v1/compilation/compile 53 "OK\n200\napplication/json\n{\"message\":\"OK\",\"defects\":[]}"
+same  /api/pure/v1/grammar/jsonToGrammar/model 1976466 "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::"
+same  /api/pure/v1/compilation/lambdaReturnType 48 "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+same  /api/pure/v1/compilation/lambdaRelationType 483 "OK\n200\napplication/json\n{\"_type\":\"relationType\",\"columns\":[{\"genericType\":{\"multiplicityAr"
+same  /api/lite/v1/model/check 37 "OK\n200\napplication/json\n{\"errors\":[]}"
+same  /api/pure/v1/compilation/compile 126 "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: Expected '\\\"' at l"
+same  /api/pure/v1/compilation/compile 212 "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: no "
+same  /api/pure/v1/compilation/lambdaReturnType 218 "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"unknown function '"
+all answers the same

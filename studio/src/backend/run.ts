@@ -56,8 +56,9 @@ export interface RunSession {
   /** The person's one statement as the planner carries it on the playground's database, a plan (Boundary.authored: the
    *  playground's, 2026-11-12). */
   authored?(text: string): Promise<PlanText>;
-  /** Puts the model's own test data where the engine reads it (the tab's DuckDB); a server needs none. */
-  loadData?(model: PureModelContextData, text: string): Promise<void>;
+  /** Puts the model's own test data where the engine reads it (the tab's DuckDB); a server needs none. `model` is
+   *  the text's JSON, asked only where a person's file fills a table. */
+  loadData?(text: string, model: () => Promise<PureModelContextData>): Promise<void>;
   /** The tab's tables and where their rows are from (plan A2); a server has its own data. */
   tabTables?(): Promise<TabTables>;
 }
@@ -111,7 +112,7 @@ export function playground(session: RunSession): Playground {
       if (!session.sqlEngine) throw new Error('the SQL playground runs on DuckDB in this tab; this session runs on a server');
       if (!session.authored) throw new Error('the SQL playground plans the person\'s statement in this tab: this session has no planner of its own');
       const database = await session.sqlEngine();
-      if (session.loadData) await session.loadData(await session.modelJson(modelText), modelText);
+      if (session.loadData) await session.loadData(modelText, () => session.modelJson(modelText));
       // the person's own SQL, carried by the planner as written: the plan's one statement, run as the plan says -- the
       // playground's door (engine-client's doors/authored.ts)
       const authored = session.authored.bind(session);
@@ -202,7 +203,7 @@ export function runner(session: RunSession): Runner {
         if (parsed.body.length !== 1) throw new Error(`a value for ${p.name} is one expression; "${text}" is ${parsed.body.length}`);
         parameters[p.name] = literalValue(p, text, parsed.body[0]!);
       }
-      if (session.loadData) await session.loadData(await session.modelJson(modelText), modelText);
+      if (session.loadData) await session.loadData(modelText, () => session.modelJson(modelText));
       // lite's query/run, and the statement it runs from query/plan (spec §2: query/run answers rows alone)
       const runtime = runtimeOf(lambda);
       const [answer, plan] = await Promise.all([engine.queryRun(modelText, lambda, runtime, parameters),
@@ -227,7 +228,7 @@ export function runner(session: RunSession): Runner {
   async function tablesOf(modelText: string): Promise<{ tabs: TabTables; model: PureModelContextData }> {
     if (!session.tabTables || !session.loadData) throw new Error("a table's rows are put in this tab's DuckDB; this session runs on a server, which has its own data");
     const model = await session.modelJson(modelText);
-    await session.loadData(model, modelText);
+    await session.loadData(modelText, () => Promise.resolve(model));
     return { tabs: await session.tabTables(), model };
   }
 }

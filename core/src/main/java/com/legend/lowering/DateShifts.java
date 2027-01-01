@@ -14,10 +14,8 @@ import com.legend.values.PureDateLiteral;
 import java.util.List;
 
 /**
- * Day-of-week anchored date shifts (engine H2 dialect formula — the dyna
- * emission duckdbExtension comments out): {@code shifted = anchor +
- * (t - isodow(anchor) [-7 when positive (mostRecent) / non-negative
- * (previous)]) days}; 1-arg forms anchor {@code today()}.
+ * Day-of-week anchored date shifts: Pure's {@code anchor + (t - isodow(anchor) [-7 when positive (mostRecent) /
+ * non-negative (previous)]) days}; 1-arg forms anchor {@code today()}.
  */
 final class DateShifts {
 
@@ -46,23 +44,33 @@ final class DateShifts {
             com.legend.compiler.spec.typed.TypedNativeCall n,
             List<SqlExpr> args, String dowName, @com.legend.base.Nullable SqlExpr anchor,
             boolean strict) {
+        // (today() is a day, as a value held as one is)
+        boolean day = anchor == null || heldAsADay(n.args().get(0), args.get(0));
         if (anchor == null) {
             anchor = new SqlExpr.Call(SqlFn.TODAY, List.of());
         }
-        int t = isoDayNumber(dowName);
-        SqlExpr diff = new SqlExpr.Call(SqlFn.MINUS, List.of(
-                new SqlExpr.IntLit(t),
-                new SqlExpr.Call(SqlFn.EXTRACT, List.of(
-                        new SqlExpr.DatePartLit(DatePart.ISO_DAY_OF_WEEK), anchor))));
-        SqlExpr cond = new SqlExpr.Call(
-                strict ? SqlFn.GREATER_EQUAL : SqlFn.GREATER,
-                List.of(diff, new SqlExpr.IntLit(0)));
-        SqlExpr shifted = new SqlExpr.Case(List.of(new SqlExpr.Case.When(cond,
-                new SqlExpr.Call(SqlFn.MINUS,
-                        List.of(diff, new SqlExpr.IntLit(7))))), diff, SqlExpr.Reason.OPERATOR);
-        return new SqlExpr.Call(SqlFn.ADD_INTERVAL_TEMPORAL, List.of(
+        // the days back, [-6, 0] for the most recent and [-7, -1] for the previous: a remainder that keeps its
+        // dividend's sign, of a dividend never above zero
+        SqlExpr back = SqlExpr.Call.of(SqlFn.REM, SqlExpr.Call.of(SqlFn.MINUS,
+                new SqlExpr.IntLit(isoDayNumber(dowName) - (strict ? 6 : 7)),
+                SqlExpr.Call.of(SqlFn.EXTRACT, new SqlExpr.DatePartLit(DatePart.ISO_DAY_OF_WEEK), anchor)),
+                new SqlExpr.IntLit(7));
+        SqlExpr shifted = strict ? SqlExpr.Call.of(SqlFn.MINUS, back, new SqlExpr.IntLit(1)) : back;
+        SqlExpr moved = new SqlExpr.Call(SqlFn.ADD_INTERVAL_TEMPORAL, List.of(
                 new SqlExpr.DatePartLit(DatePart.DAY), shifted, anchor));
+        return day ? new SqlExpr.Cast(moved, SqlType.Scalar.DATE, SqlExpr.Reason.OPERATOR) : moved;
     }
+
+    /** Whether {@code date} is a day with no time: a StrictDate, or a value typed only the abstract Date that the
+     *  database holds as a day, whose column fixes its kind (as {@code MixedEncoding.kindOfValue} reads it). SQL's date
+     *  moved by an interval widens to a timestamp; a day moved by whole days is a day. */
+    private static boolean heldAsADay(com.legend.compiler.spec.typed.TypedSpec date, SqlExpr lowered) {
+        return date.info().type() == Type.Primitive.STRICT_DATE
+                || date.info().type() == Type.Primitive.DATE
+                        && lowered.type() instanceof com.legend.sql.TypeFact.Typed held
+                        && held.type() == SqlType.Scalar.DATE;
+    }
+
 /** The part a DurationUnit enum literal names, for interval arithmetic and buckets. */
     static DatePart durationPart(String unitName) {
         return switch (unitName) {
@@ -179,16 +187,7 @@ final class DateShifts {
                             new SqlExpr.StringLit(sub.subsecond().substring(6))),
                             SqlType.Scalar.TEMPORAL_TEXT, SqlExpr.Reason.OPERATOR);
                 }
-                // SQL date+interval widens to TIMESTAMP; a StrictDate input
-                // adjusted by a DAY-or-coarser unit stays a StrictDate.
-                // (a value typed only the abstract Date that the database holds as a day is a day too: its column
-                // fixes its kind, as lowering.MixedEncoding.kindOfValue reads it -- the time-series library's
-                // "latest - 2y" over a line of days was a date-time until 2026-11-27)
-                boolean strictIn = n.args().get(0).info().type()
-                        == Type.Primitive.STRICT_DATE
-                        || n.args().get(0).info().type() == Type.Primitive.DATE
-                                && args.get(0).type() instanceof com.legend.sql.TypeFact.Typed held
-                                && held.type() == SqlType.Scalar.DATE;
+                boolean strictIn = heldAsADay(n.args().get(0), args.get(0));
                 boolean coarse = switch (Scalars.enumName(n.args().get(2))) {
                     case "YEARS", "MONTHS", "WEEKS", "DAYS" -> true;
                     default -> false;

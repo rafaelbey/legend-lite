@@ -94,4 +94,29 @@ class RowLoadCellsTest {
                     db + ": " + plain);
         }
     }
+
+    /** The word {@code null}, as legend-engine writes each cell and DuckDB reads it: SQL's null where the cell is its raw
+     *  token (a number, a bit, a time), the text where it is text, and no date where it is a date's. */
+    @Test
+    void theWordNullIsNullWhereUpstreamWritesTheCellRaw() {
+        for (SqlDdl.ColumnType raw : List.of(new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.INTEGER),
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.DOUBLE), new SqlDdl.ColumnType.Scaled("DECIMAL", 18, 4),
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.BIT),
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.TIME))) {
+            for (String cell : List.of("null", "NULL", " null ")) {
+                assertTrue(one(cell, raw).contains("(NULL)"), raw + ": " + one(cell, raw));
+            }
+        }
+        for (SqlDdl.ColumnType quoted : List.of(new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR),
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.DATE),
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.TIMESTAMP),
+                new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.JSON))) {
+            assertTrue(one("null", quoted).contains("'null'"), quoted + ": " + one("null", quoted));
+        }
+    }
+
+    private static String one(String cell, SqlDdl.ColumnType type) {
+        return String.join("\n", new RowLoad(null, "CELLS", NameQuoting.BARE, List.of("C"), Set.of(), 1,
+                List.of(List.of(cell)), List.of(type)).statements(Databases.dialect(DatabaseType.DuckDB)));
+    }
 }

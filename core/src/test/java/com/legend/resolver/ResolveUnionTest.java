@@ -232,15 +232,14 @@ class ResolveUnionTest {
     }
 
     @Test
-    @DisplayName("partial route: single-member navigation, the routed member's link key")
-    void partialRouteSuffixedKey() {
+    @DisplayName("partial route: a line that names one member joins that member's own table")
+    void partialRouteReadsItsMember() {
         String sql = sqlOf("|u::PersonB.all()"
                 + "->filter(p|$p.firmB.legalName == 'RIGHT-FIRM')"
                 + "->project([p|$p.lastName], ['name'])"
                 + "->from(u::MB, u::RT)");
-        // the routed member's arm projects its ID under the route key;
-        // the un-routed member is not an arm at all
-        assertTrue(sql.contains("__route0_0"), "the route key:\n" + sql);
+        // the named member alone, with no union around it
+        assertTrue(sql.contains("JOIN FB2 AS t1 ON t0.FirmID = t1.ID") && !sql.contains("UNION"), sql);
         assertEquals(List.of("B-Scott"), exec(sql));
     }
 

@@ -32,6 +32,7 @@ import com.legend.compiler.spec.typed.TypedSelect;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTypeRef;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.error.CatalogFeature;
 import com.legend.error.NotImplementedException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -121,6 +122,15 @@ public final class Pipelines {
                 && c.args().size() == 1
                 && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())
                 ? c.args().get(0) : n;
+    }
+
+    /** Whether {@code n} is a {@code toOne()} that raises where there is not one value: legend-engine's own, inside a
+     *  store query, does so of a list alone. */
+    static boolean isHeldToOne(TypedSpec n) {
+        return n instanceof com.legend.compiler.spec.typed.TypedNativeCall c && c.args().size() == 1
+                && (com.legend.builtin.Pure.AT_MULTIPLICITY_TO_ONE.contains(c.callee().id())
+                || com.legend.builtin.Pure.AT_LEGEND_LITE_TO_ONE_AS_THE_DATABASE.contains(c.callee().id())
+                && c.args().get(0).info().multiplicity().isMany());
     }
 
     private Pipelines() {
@@ -285,7 +295,7 @@ public final class Pipelines {
         return narrowed == cs.pipeline() ? cs
                 : new ClassSource(cs.mappingFqn(), cs.classFqn(), cs.setId(),
                         narrowed, cs.rowVar(), cs.bindings(), cs.rowType(),
-                        cs.sourceClass());
+                        cs.over(), cs.merged(), cs.context());
     }
 
     /**
@@ -348,6 +358,59 @@ public final class Pipelines {
             }
             default -> pipeline;
         };
+    }
+
+    /** The name a class's rows give the join {@code step}, a class's own or a table's; null where it is none. */
+    static @com.legend.base.Nullable String stepAlias(TypedSpec step) {
+        return step instanceof TypedNavigate nv ? nv.alias().orElse(null)
+                : step instanceof TypedJoinSlot js ? js.alias() : null;
+    }
+
+    /** Whether {@code n} joins something to a class's rows: a step of its mapping, or one made for what is read. */
+    static boolean isStep(TypedSpec n) {
+        return stepAlias(n) != null || n instanceof TypedJoin;
+    }
+
+    /** Whether {@code rows} are joined to others, or some of those that are. */
+    static boolean joined(TypedSpec rows) {
+        return rows instanceof TypedJoin
+                || rows instanceof TypedFilter f && joined(f.source());
+    }
+
+    /** The rows the join {@code step} is made to. */
+    static TypedSpec stepSource(TypedSpec step) {
+        return step instanceof TypedNavigate nv ? nv.source() : step instanceof TypedJoin j ? j.left()
+                : ((TypedJoinSlot) step).source();
+    }
+
+    /** What the join {@code step} is made by. */
+    static TypedLambda stepCondition(TypedSpec step) {
+        return step instanceof TypedNavigate nv ? nv.predicate() : step instanceof TypedJoin j ? j.condition()
+                : ((TypedJoinSlot) step).condition();
+    }
+
+    /** {@code steps}, joins and filters of a class's rows, topmost first, over {@code rows}: each join's row is the row
+     *  beneath it and the columns the join itself adds. */
+    static TypedSpec stepsOver(TypedSpec rows, List<TypedSpec> steps) {
+        TypedSpec out = rows;
+        for (TypedSpec step : steps.reversed()) {
+            if (step instanceof TypedFilter f) {
+                out = f.rebuilt(out, f.predicate(), out.info());
+                continue;
+            }
+            Set<String> before = Type.requireRelationSchema(stepSource(step).info().type()).columns().stream()
+                    .map(Type.Column::name).collect(java.util.stream.Collectors.toSet());
+            List<Type.Column> row = new ArrayList<>(Type.requireRelationSchema(out.info().type()).columns());
+            Type.requireRelationSchema(step.info().type()).columns().stream().filter(c -> !before.contains(c.name()))
+                    .forEach(row::add);
+            ExprType info = new ExprType(Type.relation(new Type.RelationType(row)), step.info().multiplicity());
+            out = step instanceof TypedNavigate nv ? nv.withSource(out, info)
+                    : step instanceof TypedJoin j ? new TypedJoin(out, j.right(), j.kind(), j.condition(), j.prefix(),
+                            j.frameName(), info, j.userCondition())
+                    : new TypedJoinSlot(out, ((TypedJoinSlot) step).alias(), ((TypedJoinSlot) step).target(),
+                            ((TypedJoinSlot) step).condition(), ((TypedJoinSlot) step).frameName(), info);
+        }
+        return out;
     }
 
     static Materialized materialize(TypedSpec pipeline, Set<String> demanded,
@@ -435,15 +498,22 @@ public final class Pipelines {
         Set<String> filterSlots = new LinkedHashSet<>();
         Set<String> filterNavs = new LinkedHashSet<>();
         collectFilterDemand(pipeline, all, navs.keySet(), filterSlots, filterNavs);
-        if (!filterSlots.isEmpty()) {
-            Set<String> withFilters = new LinkedHashSet<>(demanded);
-            withFilters.addAll(filterSlots);
-            demanded = closeOverConditions(pipeline, withFilters);
-        }
         if (!filterNavs.isEmpty() && targets != null) {
             Set<String> withFilters = new LinkedHashSet<>(demandedNavs);
             withFilters.addAll(filterNavs);
             demandedNavs = withFilters;
+        }
+        // a step's own condition reads the tables joined before it, and those come with the step
+        for (String alias : demandedNavs) {
+            TypedNavigate step = navs.get(alias);
+            if (step != null) {
+                OccurrenceBundling.demandSiblingSlots(step, all, filterSlots);
+            }
+        }
+        if (!filterSlots.isEmpty()) {
+            Set<String> withFilters = new LinkedHashSet<>(demanded);
+            withFilters.addAll(filterSlots);
+            demanded = closeOverConditions(pipeline, withFilters);
         }
         Map<String, String> prefixes = new LinkedHashMap<>();
         Set<String> stripped = new LinkedHashSet<>();
@@ -560,9 +630,11 @@ public final class Pipelines {
      * pipeline (mapping ~filters and spliced below-hop filters alike). */
     private static void collectFilterDemand(TypedSpec n, Set<String> slotUniverse,
             Set<String> navUniverse, Set<String> outSlots, Set<String> outNavs) {
-        if (n instanceof TypedFilter f) {
-            String rv = f.predicate().parameters().get(0);
-            for (TypedSpec b : f.predicate().body()) {
+        TypedLambda read = n instanceof TypedFilter f ? f.predicate()
+                : n instanceof com.legend.compiler.spec.typed.TypedSortBy sb ? sb.key() : null;
+        if (read != null) {
+            String rv = read.parameters().get(0);
+            for (TypedSpec b : read.body()) {
                 collectSlotReads(b, rv, slotUniverse, outSlots);
                 collectSlotReads(b, rv, navUniverse, outNavs);
             }
@@ -589,6 +661,31 @@ public final class Pipelines {
             prefix = alias + "_" + ordinal++ + "_";
         }
         return prefix;
+    }
+
+    /** The prefix the table joined onto {@code pipeline}'s rows as {@code alias} has there whatever else is joined to
+     *  them; empty where another column of theirs could be named as one of its own is, and {@link #slotPrefix} might
+     *  mint it another. */
+    static Optional<String> tablePrefix(TypedSpec pipeline, String alias) {
+        Map<String, TypedJoinSlot> joins = joinSlots(pipeline);
+        String prefix = alias + "_";
+        Set<String> named = new java.util.HashSet<>();
+        columnsOf(java.util.Objects.requireNonNull(joins.get(alias), alias).target()).forEach(c -> named.add(prefix + c));
+        boolean clear = columnsOf(pipeline).stream().noneMatch(named::contains)
+                && named.stream().noneMatch(n -> navSteps(pipeline).keySet().stream().anyMatch(s -> n.startsWith(s + "_"))
+                        || joins.entrySet().stream().anyMatch(other -> !other.getKey().equals(alias)
+                                && n.startsWith(other.getKey() + "_")
+                                && couldBeNamed(n.substring(other.getKey().length() + 1), other.getValue().target())));
+        return clear ? Optional.of(prefix) : Optional.empty();
+    }
+
+    /** Whether {@code rest} can follow a table's alias on a row: a column of {@code table}, past a minted number or not. */
+    private static boolean couldBeNamed(String rest, TypedSpec table) {
+        return Character.isDigit(rest.isEmpty() ? ' ' : rest.charAt(0)) || columnsOf(table).contains(rest);
+    }
+
+    private static List<String> columnsOf(TypedSpec rows) {
+        return Type.requireRelationSchema(rows.info().type()).columns().stream().map(Type.Column::name).toList();
     }
 
     private static boolean composesDuplicate(String prefix, Type.RelationType rightRow,
@@ -706,7 +803,7 @@ public final class Pipelines {
                                     UnaryOperator.identity())).toList(),
                             pred.info());
                 }
-                yield new TypedFilter(src, pred, src.info(), TypedFilter.Stamp.NONE /* union arm predicate */);
+                yield f.rebuilt(src, pred, src.info());
             }
             // UNION pipelines: each concatenate branch materializes
             // INDEPENDENTLY (its projection's own slot reads are its demand)
@@ -716,7 +813,7 @@ public final class Pipelines {
                                     prefixes, stripped, classFqn),
                             walk(cc.right(), demanded, demandedNavs, targets,
                                     prefixes, stripped, classFqn),
-                            cc.info());
+                            cc.of(), cc.info());
             // a PROJECT over a slotted member pipeline: the colspec lambdas
             // demand their own slot reads; materialize the source with that
             // demand and rewrite the reads to the prefixed columns
@@ -730,18 +827,7 @@ public final class Pipelines {
                         collectSlotReads(b, rv, slotAliases, ownDemand);
                     }
                 }
-                // FILTERs between the project and the slots demand their
-                // own reads too — the (INNER) mapping-filter subselect and
-                // join-navigating view ~filters filter THROUGH their chain
-                // (project(filter(slotted)) shape; the predicate is the
-                // only consumer of those slots)
-                for (TypedSpec cur = pr.source();
-                        cur instanceof TypedFilter tf; cur = tf.source()) {
-                    String rv = tf.predicate().parameters().get(0);
-                    for (TypedSpec b : tf.predicate().body()) {
-                        collectSlotReads(b, rv, slotAliases, ownDemand);
-                    }
-                }
+                filterDemand(pr.source(), slotAliases, ownDemand);
                 ownDemand = closeOverConditions(pr.source(), ownDemand);
                 Map<String, String> branchPrefixes = new LinkedHashMap<>();
                 Set<String> branchStripped = new LinkedHashSet<>();
@@ -766,6 +852,9 @@ public final class Pipelines {
             // View ~groupBy above slots — see groupByOverSlots
             case TypedGroupBy g when containsSlot(g.source()) ->
                     groupByOverSlots(g, targets, classFqn);
+            case com.legend.compiler.spec.typed.TypedExtend e
+                    when containsSlot(e.source()) || !navSteps(e.source()).isEmpty() ->
+                    walkExtend(e, demanded, demandedNavs, targets, prefixes, stripped, classFqn);
             // Mapping ~distinct above slots: the engine FORCES all-property
             // materialization under a distinct (§A.6) — every slot joins and
             // the distinct tuple is the FULL materialized row. Column list
@@ -793,8 +882,11 @@ public final class Pipelines {
                             outCols.add(c);
                         }
                     }
-                    for (String pfx : prefixes.values()) {
-                        if (prefixesBefore.contains(pfx)) {
+                    for (Map.Entry<String, String> slot : prefixes.entrySet()) {
+                        String pfx = slot.getValue();
+                        // a slot the list does not name is one only an expression or the filter reads: its rows
+                        // are joined for those, and the set is not distinct by them
+                        if (prefixesBefore.contains(pfx) || !d.columns().contains(slot.getKey())) {
                             continue;
                         }
                         for (Type.Column c : row.columns()) {
@@ -828,9 +920,10 @@ public final class Pipelines {
             // ROW-SET wrappers a below-op splice leaves above the slots
             // (first()/take → limit, drop, slice): the source materializes
             // beneath them unchanged — they read no column
-            case TypedLimit l -> new TypedLimit(
-                    walk(l.source(), demanded, demandedNavs, targets,
-                            prefixes, stripped, classFqn), l.count(), l.info());
+            case TypedLimit l -> {
+                TypedSpec src = walk(l.source(), demanded, demandedNavs, targets, prefixes, stripped, classFqn);
+                yield new TypedLimit(src, l.count(), src.info());
+            }
             case com.legend.compiler.spec.typed.TypedDrop d -> walkRowSetWrapper(
                     d, demanded, demandedNavs, targets, prefixes, stripped, classFqn);
             case com.legend.compiler.spec.typed.TypedSlice sl -> walkRowSetWrapper(
@@ -843,6 +936,25 @@ public final class Pipelines {
                             stripped, classFqn);
             default -> walkOpaque(n, classFqn);
         };
+    }
+
+    /** The values a mapping's {@code ~distinct} is over, computed above its slots. */
+    private static TypedSpec walkExtend(com.legend.compiler.spec.typed.TypedExtend e, Set<String> demanded,
+            Set<String> demandedNavs, @com.legend.base.Nullable TargetResolver targets,
+            Map<String, String> prefixes, Set<String> stripped, String classFqn) {
+        TypedSpec src = walk(e.source(), demanded, demandedNavs, targets, prefixes, stripped, classFqn);
+        List<TypedFuncCol> values = new ArrayList<>(e.columns().size());
+        List<Type.Column> row = new ArrayList<>(Type.requireRelationSchema(src.info().type()).columns());
+        List<Type.Column> old = Type.requireRelationSchema(e.info().type()).columns();
+        row.addAll(old.subList(old.size() - e.columns().size(), old.size()));
+        for (TypedFuncCol c : e.columns()) {
+            String rv = c.fn().parameters().get(0);
+            values.add(new TypedFuncCol(c.name(), new TypedLambda(c.fn().parameters(), c.fn().body().stream()
+                    .map(b -> rewriteRowReads(b, rv, prefixes, stripped, UnaryOperator.identity())).toList(),
+                    c.fn().info()), c.documentation()));
+        }
+        return new com.legend.compiler.spec.typed.TypedExtend(src, values,
+                new ExprType(Type.relation(new Type.RelationType(row)), Multiplicity.Bounded.ONE));
     }
 
     /** An unknown node above the slots is loud; a slot-free node passes. */
@@ -859,16 +971,12 @@ public final class Pipelines {
     private static TypedSpec walkRowSetWrapper(TypedSpec n, Set<String> demanded,
             Set<String> demandedNavs, @com.legend.base.Nullable TargetResolver targets,
             Map<String, String> prefixes, Set<String> stripped, String classFqn) {
+        TypedSpec src = walk(n.children().get(0), demanded, demandedNavs, targets, prefixes, stripped, classFqn);
         return switch (n) {
-            case com.legend.compiler.spec.typed.TypedDrop d -> new com.legend
-                    .compiler.spec.typed.TypedDrop(
-                    walk(d.source(), demanded, demandedNavs, targets,
-                            prefixes, stripped, classFqn), d.count(), d.info());
-            case com.legend.compiler.spec.typed.TypedSlice sl -> new com.legend
-                    .compiler.spec.typed.TypedSlice(
-                    walk(sl.source(), demanded, demandedNavs, targets,
-                            prefixes, stripped, classFqn), sl.start(), sl.stop(),
-                    sl.info(), sl.function());
+            case com.legend.compiler.spec.typed.TypedDrop d ->
+                    new com.legend.compiler.spec.typed.TypedDrop(src, d.count(), src.info());
+            case com.legend.compiler.spec.typed.TypedSlice sl -> new com.legend.compiler.spec.typed.TypedSlice(src,
+                    sl.start(), sl.stop(), src.info(), sl.function());
             default -> throw new IllegalStateException("not a row-set wrapper: "
                     + n.getClass().getSimpleName());
         };
@@ -938,9 +1046,20 @@ public final class Pipelines {
                 src.info());
     }
 
+    /** FILTERs between a project or a groupBy and the slots demand their own reads too — the (INNER) mapping-filter
+     *  subselect and a view's ~filter filter THROUGH their chain (project(filter(slotted)) shape; the predicate is the
+     *  only consumer of those slots). */
+    private static void filterDemand(TypedSpec source, Set<String> slots, Set<String> demand) {
+        for (TypedSpec cur = source; cur instanceof TypedFilter tf; cur = tf.source()) {
+            for (TypedSpec b : tf.predicate().body()) {
+                collectSlotReads(b, tf.predicate().parameters().get(0), slots, demand);
+            }
+        }
+    }
+
     /**
      * View ~groupBy above slots (AccountPnl): the groupBy's key/agg
-     * lambdas are the only consumers of those slots — demand their own
+     * lambdas and the filters below are the only consumers of those slots — demand their own
      * reads, materialize the source in a branch scope, rewrite the reads
      * to the prefixed columns (mirror of the project-over-slots arm).
      */
@@ -962,6 +1081,7 @@ public final class Pipelines {
                         gSlots, gDemand);
             }
         }
+        filterDemand(g.source(), gSlots, gDemand);
         Set<String> gClosed = closeOverConditions(g.source(), gDemand);
         Map<String, String> gPrefixes = new LinkedHashMap<>();
         Set<String> gStripped = new LinkedHashSet<>();
@@ -1144,6 +1264,11 @@ public final class Pipelines {
     static TypedSpec rewriteRowReads(TypedSpec n, String rowVar,
                                      Map<String, String> prefixes, Set<String> stripped,
                                      UnaryOperator<TypedSpec> varRewrite) {
+        TypedSpec refused = instanceRead(n, rowVar,
+                slot -> prefixes.containsKey(slot) || stripped.contains(slot));
+        if (refused != null) {
+            return refused;
+        }
         if (n instanceof TypedPropertyAccess outer
                 && outer.source() instanceof TypedPropertyAccess inner
                 && inner.source() instanceof TypedVariable v
@@ -1166,6 +1291,9 @@ public final class Pipelines {
                         + pa.property() + "' (the demand scan and the rewrite disagreed)");
             }
         }
+        if (overAList(n)) {
+            return n.mapChildren(c -> rewriteRowReads(c, rowVar, prefixes, stripped, varRewrite));
+        }
         return switch (n) {
             case TypedVariable v when v.name().equals(rowVar) -> varRewrite.apply(v);
             case TypedVariable v -> v;
@@ -1185,6 +1313,11 @@ public final class Pipelines {
                             i.elseBranch().map(e ->
                                     rewriteRowReads(e, rowVar, prefixes, stripped, varRewrite)),
                             i.info());
+            // a model-to-model transform's map over a value of the row
+            case TypedMap m -> new TypedMap(
+                    rewriteRowReads(m.source(), rowVar, prefixes, stripped, varRewrite),
+                    (TypedLambda) rewriteRowReads(m.mapper(), rowVar, prefixes, stripped, varRewrite),
+                    m.info());
             case TypedLambda l -> l.parameters().contains(rowVar)
                     ? l   // shadowing stops the rewrite (plain capture rule)
                     : new TypedLambda(l.parameters(),
@@ -1222,6 +1355,8 @@ public final class Pipelines {
                             rewriteRowReads(td.source(), rowVar, prefixes,
                                     stripped, varRewrite),
                             td.columns(), td.info());
+            case com.legend.compiler.spec.typed.TypedSort ts -> new com.legend.compiler.spec.typed.TypedSort(
+                    rewriteRowReads(ts.source(), rowVar, prefixes, stripped, varRewrite), ts.keys(), ts.info());
             case TypedProject tp -> new TypedProject(
                     rewriteRowReads(tp.source(), rowVar, prefixes, stripped,
                             varRewrite),
@@ -1262,11 +1397,57 @@ public final class Pipelines {
                 yield new com.legend.compiler.spec.typed.TypedNewInstance(
                         ni.classFqn(), props, ni.info());
             }
+            // a mapping's refused property reads no row: it stays itself, refused where a query reads it
+            // (StoreEscapees) -- never here, where a source's bindings are rewritten whether read or not
+            case com.legend.compiler.spec.typed.TypedRefusal ignored -> n;
+            case com.legend.compiler.spec.typed.TypedMissingCell ignored -> n;
+            case com.legend.compiler.spec.typed.TypedNewInstanceCast cast -> cast.withChildren(List.of(
+                    rewriteRowReads(cast.source(), rowVar, prefixes, stripped, varRewrite)));
+            case com.legend.compiler.spec.typed.TypedRunTimeComparison kept -> kept.mapChildren(k ->
+                    rewriteRowReads(k, rowVar, prefixes, stripped, varRewrite));
+            // a question the condition asks: the row computes what the question reads of it, and no more
+            case com.legend.compiler.spec.typed.TypedSubQuery asked -> asked.mapChildren(r ->
+                    rewriteRowReads(r, rowVar, prefixes, stripped, varRewrite));
             default -> throw new IllegalStateException(
                     "resolver bug: row-read rewrite hit "
                             + n.getClass().getSimpleName()
                             + ", outside the normalizer's emission vocabulary");
         };
+    }
+
+    /** The refusal {@code n} is where it reads a property of the instance a navigation of {@code rowVar}'s row goes to,
+     *  as a model-to-model transform composes {@code $src.home.name}; null where it is no such read. The slot holds the
+     *  columns of the instance's own row: one with the property's name is not the property. */
+    private static @com.legend.base.Nullable TypedSpec instanceRead(TypedSpec n, String rowVar,
+            java.util.function.Predicate<String> slot) {
+        if (n instanceof TypedPropertyAccess read && read.source() instanceof TypedPropertyAccess to
+                && to.source() instanceof TypedVariable v && v.name().equals(rowVar) && slot.test(to.property())
+                && Type.asClassType(to.info().type()) instanceof Type.ClassType of
+                && !com.legend.compiler.element.type.PlatformTypes.isVariant(of)) {
+            return new com.legend.compiler.spec.typed.TypedRefusal(read.property(), of.fqn(),
+                    new com.legend.error.NotImplementedException("a model-to-model transform reads it through a"
+                            + " navigation, inside an expression (H5b)"), read.info());
+        }
+        return null;
+    }
+
+    /** Whether {@code n} is a collection function over a list the row holds (an array read out of a document): each
+     *  child is the row's to rewrite, where the source of the same function over a relation is not. */
+    private static boolean overAList(TypedSpec n) {
+        return switch (n) {
+            case com.legend.compiler.spec.typed.TypedMap map -> valueList(map.source());
+            case TypedFilter filter -> valueList(filter.source());
+            case com.legend.compiler.spec.typed.TypedSort sort -> valueList(sort.source());
+            case com.legend.compiler.spec.typed.TypedDistinct distinct -> valueList(distinct.source());
+            case com.legend.compiler.spec.typed.TypedConcatenate both -> valueList(both.left()) && valueList(both.right());
+            default -> false;
+        };
+    }
+
+    private static boolean valueList(TypedSpec source) {
+        return source.info().type() instanceof Type.Primitive
+                || Type.asClassType(source.info().type()) instanceof Type.ClassType of
+                        && com.legend.compiler.element.type.PlatformTypes.isVariant(of);
     }
 
     /**
@@ -1278,11 +1459,25 @@ public final class Pipelines {
      */
     static TypedSpec prefixColumns(TypedSpec n, String rowVar, String colPrefix,
                                    UnaryOperator<TypedSpec> varRewrite) {
+        TypedSpec refused = instanceRead(n, rowVar, slot -> true);
+        if (refused != null) {
+            return refused;
+        }
         if (n instanceof TypedPropertyAccess pa
                 && pa.source() instanceof TypedVariable v
                 && v.name().equals(rowVar)) {
             return new TypedPropertyAccess(varRewrite.apply(v),
                     colPrefix + pa.property(), pa.info());
+        }
+        if (overAList(n)) {
+            return n.mapChildren(c -> prefixColumns(c, rowVar, colPrefix, varRewrite));
+        }
+        String list = JsonSourceFrame.listRead(n);
+        if (list != null) {
+            // as a column it is one cell of several values: whatever reads it there is refused by its name
+            return new com.legend.compiler.spec.typed.TypedRefusal(list, "an object of a JSON document", new NotImplementedException(
+                    CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "its list of plain values is read as"
+                            + " one value of a joined row"), n.info());
         }
         return switch (n) {
             case TypedVariable v when v.name().equals(rowVar) ->
@@ -1322,6 +1517,11 @@ public final class Pipelines {
             case TypedCBoolean ignored -> n;
             case TypedCDate ignored -> n;
             case TypedEnumValue ignored -> n;
+            case TypedTypeRef ignored -> n;
+            // a mapping's refused property reads no row: it stays itself, refused where a query reads it
+            case com.legend.compiler.spec.typed.TypedRefusal ignored -> n;
+            case com.legend.compiler.spec.typed.TypedRunTimeComparison kept -> kept.mapChildren(k ->
+                    prefixColumns(k, rowVar, colPrefix, varRewrite));
             default -> throw new IllegalStateException(
                     "resolver bug: association-leaf rewrite hit "
                             + n.getClass().getSimpleName()
@@ -1444,6 +1644,16 @@ public final class Pipelines {
         }
         return (TypedNativeCall) nc.withChildren(
                 List.of(constantProjectOver(nc.args().get(0), ct)));
+    }
+
+    /** {@code size()} or {@code count()} of a class's objects: how many rows they are. */
+    static TypedNativeCall classExtentCount(TypedNativeCall count, com.legend.compiler.element.ModelContext ctx) {
+        TypedSpec objects = count.args().get(0);
+        var ofRows = ctx.findFunction("meta::pure::functions::relation::size").stream().findFirst().orElseThrow(() ->
+                new IllegalStateException("relation size overload missing from the catalog"));
+        return new TypedNativeCall(ofRows, List.of(constantProjectOver(objects,
+                (Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(objects.info().type())))),
+                count.info());
     }
 
     /** {@code chain->project([_e|1],['c'])} — the RELATION form of a class

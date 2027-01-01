@@ -4,6 +4,7 @@
 package com.legend.sql;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -46,9 +47,10 @@ public final class FrameCtes {
         return SqlWith.prepend(ctes, q);
     }
 
-    /** The names of the CTE sources {@code q} references, first-seen order. */
+    /** The names of the CTE sources {@code q} references and does not define itself, first-seen order. */
     public static Set<String> referenced(SqlQuery q) {
         Set<String> out = new LinkedHashSet<>();
+        Set<String> own = new HashSet<>();
         new SqlRewriter() {
             @Override
             protected SqlSource source(SqlSource s) {
@@ -57,7 +59,14 @@ public final class FrameCtes {
                 }
                 return s;
             }
+
+            @Override
+            protected SqlWith.Cte cte(SqlWith.Cte c) {
+                own.add(c.name());
+                return c;
+            }
         }.rewriteRoot(q);
+        out.removeAll(own);
         return out;
     }
 }

@@ -35,8 +35,7 @@ final class TdsSurfaceReads {
             // tell `$r.values.rows->at(k)` (a REAL row index) from
             // `$r.values->at(k)` (the Result envelope, k=0 only) —
             // erasing here made the two spellings collide (audit
-            // 19d B2). The K-side splice hook erases the marker after
-            // disambiguation.
+            // 19d B2).
             return new com.legend.compiler.spec.typed.TypedPropertyAccess(
                     source, "rows", new ExprType(rt2,
                             Multiplicity.Bounded.ZERO_MANY));

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { PureV1Client } from '../../engine-client/src/pure-v1.ts';
 import { pureType } from '../../engine-client/src/relation-type.ts';
-import { fromJson, readLambda, toJson } from '../../pure-protocol/src/index.ts';
+import { fn, fromJson, lit, readLambda, toJson, variable } from '../../pure-protocol/src/index.ts';
 import { PlanError } from '../src/planner.ts';
 import { serverPlan } from '../src/edge/upstream-planner.ts';
 import { runfileFromEnv } from '../../tools/js/runfiles.mts';
@@ -45,6 +45,14 @@ describe('a server planning for a page: the requests', () => {
       assert.equal(bodies[0], c.text);
     });
   }
+  it("a grid's query, its base a `let` (DataCube writes one for every engine): generatePlan's body, the `let` spliced", async () => {
+    const c = CORPUS.requests[0]!;
+    const query = readLambda(c.query);
+    const { client, bodies } = caught(c.model, c.runtime);
+    await client.generatePlan({ ...query, body: [fn('letFunction', lit.string('base'), query.body[0]!), variable('base')] });
+    // the bytes of the query written inline
+    assert.equal(bodies[0], c.text);
+  });
   for (const c of CORPUS.refused) {
     it(`${c.name}: refused before anything is sent`, () => {
       const { client, bodies } = caught('', 'x::R');

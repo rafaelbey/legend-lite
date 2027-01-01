@@ -1,0 +1,13 @@
+grid.q
+lists.q
+grid.dirty.q
+grid.mixed.q
+lists.dirty.q
+cells.json
+lists.cells.json
+pure/
+lists/
+eng/
+lite.*.x
+verdict.*.json
+__pycache__/

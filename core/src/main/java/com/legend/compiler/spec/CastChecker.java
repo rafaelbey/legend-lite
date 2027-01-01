@@ -5,7 +5,6 @@ import com.legend.error.TypeInferenceException;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTypeRef;
-import com.legend.protocol.spec.AppliedFunction;
 
 /**
  * Type conversions (engine {@code CastChecker} + {@code TypeConversionChecker}):
@@ -22,22 +21,27 @@ final class CastChecker {
     private CastChecker() {
     }
 
-    static TypedSpec check(Typer t, AppliedFunction af, Env env) {
-        Application a = t.checkGeneric(af, env);
+    /** {@code function}, a cast or a conversion, applied as {@code a}. */
+    static TypedSpec check(Typer t, Application a, String function,
+            com.legend.protocol.@com.legend.base.Nullable SourceInfo pos) {
         if (a.args().size() != 2 || !(a.args().get(1) instanceof TypedTypeRef ref)) {
-            throw new TypeInferenceException(af.function() + " expects (source, @Type)");
+            throw new TypeInferenceException(function + " expects (source, @Type)");
         }
         // cast(@TabularDataSet) over a relation value: the engine's TDS IS
         // the relation carrier — a type ASSERTION, identity by emission;
         // the SOURCE (with its row schema) is the result, so downstream
         // rows.getString('col') keeps the columns. A non-relation source
         // falls through to the plain TypedCast and stays loud downstream.
+        // (a legacy TDS of its columns: TabularDataSet<schema>, the class the cast names,
+        // docs/designs/2026-12-21-legacy-tds-a-real-type.md)
         if (ref.target() instanceof com.legend.compiler.element.type.Type.GenericType g
                 && com.legend.compiler.element.type.PlatformTypes.TABULAR_DATA_SET
                         .equals(g.rawFqn())
                 && com.legend.compiler.element.type.Type
                         .isRelation(a.args().get(0).info().type())) {
-            return a.args().get(0);
+            TypedSpec source = a.args().get(0);
+            com.legend.compiler.element.type.ExprType tds = LegacyTdsColumns.legacyTds(source.info(), g.rawFqn());
+            return tds == source.info() ? source : source.withInfo(tds);
         }
         // cast(@T) over a value whose STATIC class already conforms to T is
         // the identity (real pure: a cast never narrows a value that is
@@ -75,7 +79,7 @@ final class CastChecker {
             var own = t.model().findFunctionById(com.legend.model.FunctionId.of(
                     com.legend.builtin.Pure.CAST_AS_THE_DATABASE__ANY_MANY).qualified());
             return new com.legend.compiler.spec.typed.TypedNativeCall(own.get(0), java.util.List.of(a.args().get(0)), a.out(),
-                    af.pos());
+                    pos);
         }
         return new TypedCast(a.args().get(0), ref.target(), a.out(), a.chosen().id());
     }
@@ -99,7 +103,8 @@ final class CastChecker {
      *       2026-12-05.)</li>
      * </ul>
      */
-    static TypedSpec declaredText(Typer t, TypedSpec value, TypedSpec own, AppliedFunction af) {
+    static TypedSpec declaredText(Typer t, TypedSpec value, TypedSpec own,
+            com.legend.protocol.@com.legend.base.Nullable SourceInfo pos) {
         if (!(own instanceof com.legend.compiler.spec.typed.TypedNativeCall call)) {
             throw new IllegalStateException("type-checker bug: a declared String's own function is no call: " + own);
         }
@@ -116,7 +121,7 @@ final class CastChecker {
             var toString = t.model().findFunctionById(com.legend.model.FunctionId.of(
                     com.legend.builtin.Pure.TO_STRING__ANY_1).qualified());
             return new com.legend.compiler.spec.typed.TypedNativeCall(toString.get(0), java.util.List.of(value),
-                    call.info(), af.pos());
+                    call.info(), pos);
         }
         throw new TypeInferenceException("a String property mapped to a column of type "
                 + source.typeName() + " has no text by a cast: map it to a column that holds text, or declare the"

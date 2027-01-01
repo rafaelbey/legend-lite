@@ -1,0 +1,5 @@
+H6 trades of one year	1	|trading::Trade.all()->filter(t|$t.tradeDate->year() == 2021)->project(~[id: t|$t.tradeId])
+H10 top ten by quantity with a joined column	1	|trading::Trade.all()->project(~[id: t|$t.tradeId, q: t|$t.quantity, side: t|$t.order.side])->sort(~q->descending())->limit(10)
+H13 first 100 rows with two joined columns	1	|trading::Trade.all()->project(~[id: t|$t.tradeId, side: t|$t.order.side, st: t|$t.order.status, q: t|$t.quantity])->limit(100)
+H14 first ten orders by id with their trades' total	1	|trading::Order.all()->project(~[id: o|$o.orderId, total: o|$o.trades.quantity->sum()])->sort(~id->ascending())->limit(10)
+H15 one order's trades with allocation totals	1	|trading::Trade.all()->filter(t|$t.order.orderId == 'O4242')->project(~[id: t|$t.tradeId, a: t|$t.allocations.quantity->sum()])

@@ -14,6 +14,11 @@ final class SqliteBackend extends InProcessBackend {
     }
 
     @Override
+    public java.util.Optional<Boolean> holdsNaN() {
+        return java.util.Optional.of(false);
+    }
+
+    @Override
     public DatabaseType type() {
         return DatabaseType.SQLite;
     }

@@ -47,9 +47,13 @@ public final class ConnectionSectionGrammar implements LexableSectionGrammar {
                     "Spanner", "Athena", "DuckDB", "Oracle", "ClickHouse",
                     "Aurora");
 
-    /** The database types legend-lite adds to the referee's (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §12-13): declared
-     *  lite extensions, refused on the drop-in surface. */
-    private static final java.util.Set<String> LITE_DATABASE_TYPES = java.util.Set.of("SQLite", "MariaDB", "MySQL");
+    /** The database types legend-lite adds to the referee's: four databases (SQLite, MariaDB and MySQL,
+     *  docs/CLOUD_BACKENDS_PCT_2026_10_11.md §12-13; a Deephaven server, docs/DEEPHAVEN_PLAN_2026_10_22.md §4; the
+     *  register's S48) and three connections no query runs on, where an ingest's rows come from (Kafka, Files,
+     *  Simulated; the register's kafka-connection, drop-location-connection, simulated-source-connection), and a catalog
+     *  of Iceberg tables (iceberg-connection). Declared lite extensions, refused on the drop-in surface. */
+    private static final java.util.Set<String> LITE_DATABASE_TYPES = java.util.Set.of("SQLite", "MariaDB", "MySQL",
+            "Deephaven", "Kafka", "Files", "Simulated", "Iceberg");
 
     private ConnectionSectionGrammar() {
     }
@@ -523,10 +527,10 @@ public final class ConnectionSectionGrammar implements LexableSectionGrammar {
                     int tTok = c.pos();
                     dbType = c.parseIdentifier();
                     // DatabaseType.valueOf in the walker — enum javap'd
-                    // from the 4.138.2 referee jar (21 values); SQLite,
-                    // MariaDB and MySQL are DECLARED lite extensions (same
-                    // gate as BOOLEAN/BOOL columns), so they refuse only on
-                    // the drop-in surface
+                    // from the 4.138.2 referee jar (21 values); lite's own
+                    // (LITE_DATABASE_TYPES) are DECLARED lite extensions
+                    // (same gate as BOOLEAN/BOOL columns), so they refuse
+                    // only on the drop-in surface
                     if (!DATABASE_TYPES.contains(dbType)
                             && !(!c.dialect().refusesLiteExtensions()
                                     && LITE_DATABASE_TYPES.contains(dbType))) {
@@ -901,6 +905,11 @@ public final class ConnectionSectionGrammar implements LexableSectionGrammar {
             case "SQLite" -> {
                 yield parseSqliteSpec(c, keywordTok);
             }
+            case "Deephaven" -> parseDeephavenSpec(c, keywordTok);
+            case "Kafka" -> parseKafkaSpec(c, keywordTok);
+            case "Files" -> parseFilesSpec(c, keywordTok);
+            case "Simulated" -> parseSimulatedSpec(c, keywordTok);
+            case "Iceberg" -> parseIcebergSpec(c, keywordTok);
             case "Snowflake" -> parseSnowflakeSpec(c, keywordTok);
             case "Redshift" -> parseRedshiftSpec(c, keywordTok);
             case "Trino" -> parseTrinoSpec(c, keywordTok);
@@ -1125,6 +1134,195 @@ public final class ConnectionSectionGrammar implements LexableSectionGrammar {
                 c.spanOf(keywordTok, c.pos() - 1));
     }
 
+    /** The Deephaven datasource spec -- a DECLARED lite extension (OWN_CORPUS_DECISIONS
+     *  LITE-DESIGN-deephaven-backend; docs/DEEPHAVEN_PLAN_2026_10_22.md §4):
+     *  {@code Deephaven { host: '...'; port: n; useTls: b; }}, every key
+     *  required (AGENTS invariant 4: no default port, no default TLS). */
+    private static Protocol.PDatasourceSpec parseDeephavenSpec(
+            TokenStreamCursor c, int keywordTok) {
+        if (c.dialect().refusesLiteExtensions()) {
+            // the exact-engine surface refuses it like any unknown spec
+            throw c.error("unsupported datasource specification:"
+                    + " Deephaven");
+        }
+        c.expect(TokenType.BRACE_OPEN);
+        String host = null;
+        Long port = null;
+        Boolean useTls = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
+            String key = c.parseIdentifier();
+            TokenStreamCursor.once(seen, key, c);
+            c.expect(TokenType.COLON);
+            switch (key) {
+                case "host" -> host = SectionParse.stringValue(c);
+                case "port" -> port = c.consumeLong();
+                case "useTls" -> useTls = parseBoolean(c);
+                default -> throw c.error("unknown Deephaven key: " + key);
+            }
+            c.expect(TokenType.SEMI_COLON);
+        }
+        c.expect(TokenType.BRACE_CLOSE);
+        c.expect(TokenType.SEMI_COLON);
+        if (host == null || port == null || useTls == null) {
+            throw TokenStreamCursor.throwAt(c.tokens(), keywordTok,
+                    "Deephaven needs " + (host == null ? "host" : port == null ? "port" : "useTls"));
+        }
+        return new Protocol.PDeephavenSpec(host, port, useTls,
+                c.spanOf(keywordTok, c.pos() - 1));
+    }
+
+    /** The Kafka datasource spec -- a DECLARED lite extension (docs/DEEPHAVEN_TABLES_AND_SOURCES_2026_10_29.md §4.6):
+     *  {@code Kafka { bootstrapServers: '...'; schemaRegistry: '...'; }}, the brokers required (no default broker: AGENTS
+     *  invariant 4), the schema registry an Avro topic's. A topic's format is its ingest's read mode's ({@code
+     *  Delta<JSON>}: one connection a cluster carries topics of many formats; docs/DEPLOYMENT_DESIGN_2026_11_14.md §5),
+     *  so {@code format:} is refused by name. */
+    private static Protocol.PDatasourceSpec parseKafkaSpec(TokenStreamCursor c, int keywordTok) {
+        if (c.dialect().refusesLiteExtensions()) {
+            throw c.error("unsupported datasource specification: Kafka");
+        }
+        c.expect(TokenType.BRACE_OPEN);
+        String servers = null;
+        String registry = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
+            String key = c.parseIdentifier();
+            TokenStreamCursor.once(seen, key, c);
+            c.expect(TokenType.COLON);
+            switch (key) {
+                case "bootstrapServers" -> servers = SectionParse.stringValue(c);
+                case "schemaRegistry" -> registry = SectionParse.stringValue(c);
+                case "format" -> throw c.error("a topic's format is its ingest's read mode's (Delta<JSON>, Delta<Avro>):"
+                        + " a Kafka connection carries topics of many formats (docs/DEPLOYMENT_DESIGN_2026_11_14.md §5)");
+                default -> throw c.error("unknown Kafka key: " + key);
+            }
+            c.expect(TokenType.SEMI_COLON);
+        }
+        c.expect(TokenType.BRACE_CLOSE);
+        c.expect(TokenType.SEMI_COLON);
+        if (servers == null) {
+            throw TokenStreamCursor.throwAt(c.tokens(), keywordTok, "Kafka needs bootstrapServers");
+        }
+        return new Protocol.PKafkaSpec(servers, registry, c.spanOf(keywordTok, c.pos() - 1));
+    }
+
+    /** The Files datasource spec -- a DECLARED lite extension (docs/DEPLOYMENT_DESIGN_2026_11_14.md §11, step 4: no
+     *  upstream connection fits, legend-engine {@code 05a3d33} read): {@code Files { location: 'file:///...'; }}, the drop
+     *  location a delivered ingest's files arrive at, required (AGENTS invariant 4). No query runs on it. */
+    private static Protocol.PDatasourceSpec parseFilesSpec(TokenStreamCursor c, int keywordTok) {
+        if (c.dialect().refusesLiteExtensions()) {
+            throw c.error("unsupported datasource specification: Files");
+        }
+        c.expect(TokenType.BRACE_OPEN);
+        String location = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
+            String key = c.parseIdentifier();
+            TokenStreamCursor.once(seen, key, c);
+            c.expect(TokenType.COLON);
+            if (!key.equals("location")) {
+                throw c.error("unknown Files key: " + key);
+            }
+            location = SectionParse.stringValue(c);
+            c.expect(TokenType.SEMI_COLON);
+        }
+        c.expect(TokenType.BRACE_CLOSE);
+        c.expect(TokenType.SEMI_COLON);
+        if (location == null) {
+            throw TokenStreamCursor.throwAt(c.tokens(), keywordTok, "Files needs a location");
+        }
+        return new Protocol.PFilesSpec(location, c.spanOf(keywordTok, c.pos() - 1));
+    }
+
+    /** The Simulated datasource spec -- a DECLARED lite extension (docs/DEPLOYMENT_DESIGN_2026_11_14.md §9, step 5): a
+     *  world simulated where its rows land, publishing its topics and dropping its files there (a browser tab opens no
+     *  Kafka connection): {@code Simulated { world: 'market'; }}, the world named, required. No query runs on it. */
+    private static Protocol.PDatasourceSpec parseSimulatedSpec(TokenStreamCursor c, int keywordTok) {
+        if (c.dialect().refusesLiteExtensions()) {
+            throw c.error("unsupported datasource specification: Simulated");
+        }
+        c.expect(TokenType.BRACE_OPEN);
+        String world = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
+            String key = c.parseIdentifier();
+            TokenStreamCursor.once(seen, key, c);
+            c.expect(TokenType.COLON);
+            if (!key.equals("world")) {
+                throw c.error("unknown Simulated key: " + key);
+            }
+            world = SectionParse.stringValue(c);
+            c.expect(TokenType.SEMI_COLON);
+        }
+        c.expect(TokenType.BRACE_CLOSE);
+        c.expect(TokenType.SEMI_COLON);
+        if (world == null) {
+            throw TokenStreamCursor.throwAt(c.tokens(), keywordTok, "Simulated needs a world");
+        }
+        return new Protocol.PSimulatedSpec(world, c.spanOf(keywordTok, c.pos() - 1));
+    }
+
+    /** The Iceberg datasource spec, lite's own: {@code Iceberg { uri: 'https://...'; warehouse: 'desk'; }}, both
+     *  required. */
+    private static Protocol.PDatasourceSpec parseIcebergSpec(TokenStreamCursor c, int keywordTok) {
+        if (c.dialect().refusesLiteExtensions()) {
+            throw c.error("unsupported datasource specification: Iceberg");
+        }
+        c.expect(TokenType.BRACE_OPEN);
+        String uri = null;
+        String warehouse = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
+            String key = c.parseIdentifier();
+            TokenStreamCursor.once(seen, key, c);
+            c.expect(TokenType.COLON);
+            switch (key) {
+                case "uri" -> uri = SectionParse.stringValue(c);
+                case "warehouse" -> warehouse = SectionParse.stringValue(c);
+                default -> throw c.error("unknown Iceberg key: " + key);
+            }
+            c.expect(TokenType.SEMI_COLON);
+        }
+        c.expect(TokenType.BRACE_CLOSE);
+        c.expect(TokenType.SEMI_COLON);
+        if (uri == null || warehouse == null) {
+            throw TokenStreamCursor.throwAt(c.tokens(), keywordTok, "Iceberg needs a uri and a warehouse");
+        }
+        return new Protocol.PIcebergSpec(uri, warehouse, c.spanOf(keywordTok, c.pos() - 1));
+    }
+
+    /** {@code PreSharedKey { keyVaultReference: '...'; }} -- a DECLARED lite
+     *  extension (OWN_CORPUS_DECISIONS LITE-DESIGN-deephaven-backend): the
+     *  key's vault reference, never the key (not the engine's
+     *  {@code #PSK{ psk }#} island, which carries it). */
+    private static Protocol.PAuthStrategy parsePreSharedKeyAuth(
+            TokenStreamCursor c, int keywordTok) {
+        if (c.dialect().refusesLiteExtensions()) {
+            throw c.error("unsupported auth strategy: PreSharedKey");
+        }
+        c.expect(TokenType.BRACE_OPEN);
+        String keyVaultReference = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
+            String key = c.parseIdentifier();
+            TokenStreamCursor.once(seen, key, c);
+            c.expect(TokenType.COLON);
+            if (!"keyVaultReference".equals(key)) {
+                throw c.error("unknown PreSharedKey key: " + key);
+            }
+            keyVaultReference = SectionParse.stringValue(c);
+            c.expect(TokenType.SEMI_COLON);
+        }
+        c.expect(TokenType.BRACE_CLOSE);
+        c.expect(TokenType.SEMI_COLON);
+        if (keyVaultReference == null) {
+            throw TokenStreamCursor.throwAt(c.tokens(), keywordTok,
+                    "PreSharedKey needs keyVaultReference");
+        }
+        return new Protocol.PPreSharedKey(keyVaultReference,
+                c.spanOf(keywordTok, c.pos() - 1));
+    }
+
     private static Protocol.PAuthStrategy parseAuthStrategy(
             TokenStreamCursor c, int keywordTok) {
         String kind = c.parseIdentifier();
@@ -1314,6 +1512,7 @@ public final class ConnectionSectionGrammar implements LexableSectionGrammar {
                 yield new Protocol.PMiddleTierUserNamePassword(vaultReference,
                         c.spanOf(keywordTok, c.pos() - 1));
             }
+            case "PreSharedKey" -> parsePreSharedKeyAuth(c, keywordTok);
             case "TrinoDelegatedKerberos" ->
                     parseTrinoKerberosAuth(c, keywordTok);
             case "GCPWorkloadIdentityFederation" ->

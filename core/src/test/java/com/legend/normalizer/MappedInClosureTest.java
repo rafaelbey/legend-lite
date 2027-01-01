@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.normalizer;
 
+import com.legend.Compiler;
+import com.legend.compiler.element.ModelContext;
+import com.legend.testing.TypedCode;
 import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.NameResolver;
 import com.legend.model.MappingDefinition;
@@ -28,7 +31,8 @@ class MappedInClosureTest {
     private static Map<String, ResolvedMapping> resolve(String src) {
         ParsedModel resolved = NameResolver.resolve(com.legend.testing.Own.model(src));
         ModelBuilder index = ModelBuilder.from(resolved);
-        return MappingPrePass.run(resolved, index, null, new LiftedViews(resolved, index));
+        SynthesizedNames names = new SynthesizedNames(resolved);
+        return MappingPrePass.run(resolved, index, null, new LiftedViews(resolved, index, names), names);
     }
 
     private static Set<String> mappedFor(Map<String, ResolvedMapping> pre, String mapping) {
@@ -92,13 +96,14 @@ class MappedInClosureTest {
     }
 
 
-    /** Every synthesized function, FQN -> body: the thing an order-dependent
-     * synthesis would actually change (audit 2026-09-15 P5-3). */
-    private static java.util.Map<String, Object> liftedBodies(NormalizedModel m) {
-        java.util.Map<String, Object> out = new java.util.TreeMap<>();
-        for (var el : m.elements()) {
-            if (el instanceof com.legend.model.FunctionDefinition fd && fd.isSynthesized()) {
-                out.put(fd.qualifiedName(), fd.body());
+    /** The code of every function the mappings of {@code src} are realized as: the thing an order-dependent
+     *  synthesis would actually change. */
+    private static Map<String, String> functions(String src) {
+        ModelContext model = Compiler.buildModel(com.legend.testing.Own.model(src));
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (String fqn : model.functionFqns()) {
+            if (fqn.startsWith("w::") && fqn.contains("$")) {
+                out.put(fqn, TypedCode.of(model, fqn));
             }
         }
         return out;
@@ -114,9 +119,9 @@ class MappedInClosureTest {
     @DisplayName("the compiled mappings are the same in either element order (no order-dependent synthesis)")
     void compiledMappingsIgnoreElementOrder() {
         NormalizedModel a = com.legend.testing.Phases.normalize(
-                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + IMPLYING + UNRELATED)));
+                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + IMPLYING + UNRELATED))).expanded();
         NormalizedModel b = com.legend.testing.Phases.normalize(
-                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + UNRELATED + IMPLYING)));
+                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + UNRELATED + IMPLYING))).expanded();
         // audit 2026-09-15 P5-3: this compared SORTED class FQNs, discarding
         // binding ORDER, set ids, root flags and function FQNs, and never
         // compared the synthesized bodies — the very things an order-
@@ -130,21 +135,21 @@ class MappedInClosureTest {
             assertEquals(ma.associationBindings(), mb.associationBindings(), fqn);
             assertEquals(ma.facts(), mb.facts(), fqn);
         }
-        assertEquals(liftedBodies(a), liftedBodies(b),
+        assertEquals(functions(CLASSES + IMPLYING + UNRELATED), functions(CLASSES + UNRELATED + IMPLYING),
                 "every synthesized function body is identical in either element order");
 
         // and the same for a closure with an INCLUDE — the only mapping that
         // has one was excluded from this test entirely (audit P5-3)
         NormalizedModel c = com.legend.testing.Phases.normalize(
-                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + UNRELATED + INCLUDER)));
+                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + UNRELATED + INCLUDER))).expanded();
         NormalizedModel d = com.legend.testing.Phases.normalize(
-                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + INCLUDER + UNRELATED)));
+                NameResolver.resolve(com.legend.testing.Own.model(CLASSES + INCLUDER + UNRELATED))).expanded();
         for (String fqn : new String[] {"w::Includer", "w::Unrelated"}) {
             assertEquals(mapping(c, fqn).classBindings(), mapping(d, fqn).classBindings(),
                     fqn + ": an included mapping declared AFTER its includer binds the same");
             assertEquals(mapping(c, fqn).facts(), mapping(d, fqn).facts(), fqn);
         }
-        assertEquals(liftedBodies(c), liftedBodies(d),
+        assertEquals(functions(CLASSES + UNRELATED + INCLUDER), functions(CLASSES + INCLUDER + UNRELATED),
                 "the include closure's synthesized bodies do not depend on element order");
         // the implied set IS a binding of the implying mapping
         assertTrue(mapping(a, "w::Implying").classBindings().stream()

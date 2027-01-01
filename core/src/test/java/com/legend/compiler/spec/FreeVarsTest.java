@@ -102,6 +102,22 @@ class FreeVarsTest {
     }
 
     @Test
+    void aSharedTermIsReadOnce() {
+        // a let's value stands at each of its reads as the one node: sixty values, each reading the one before it
+        // twice, are 2^60 readings of x
+        TypedSpec chain = v("x");
+        for (int i = 0; i < 60; i++) {
+            chain = both(chain, chain);
+        }
+        assertEquals(Set.of("x"), FreeVars.of(chain));
+        assertEquals(Set.of("x"), FreeVars.of(List.of(chain, v("x"))));
+        assertEquals(Set.of("x"), FreeVars.ofBodyReadingTrees(List.of(chain)));
+        assertEquals(Set.of(), FreeVars.of(lam("x", chain)));
+        assertEquals(Set.of(), FreeVars.binders(chain));
+        assertEquals(Set.of(), FreeVars.lets(chain));
+    }
+
+    @Test
     void anExecuteCallsRuntimeArgumentStaysAsSpelled() {
         // the ORCHESTRATION position (NativeFn.Handle.orchestrationArgument): the
         // statement executor reads execute()'s runtime argument in its source

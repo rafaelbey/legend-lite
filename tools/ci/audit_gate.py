@@ -17,6 +17,10 @@ and the user's approving review):
   2026-12-11: "an audit carries forward"; carry): the nearest one on the head's first-parent line, when every commit
   after it is either Markdown outside the rules (each file Markdown at tier 0, carries_over) or a clean merge of the
   base branch (clean_merge); its record is judged as the head's would be, so a failing one carries its failure;
+- with no record for the head and a counting comment whose first line is `independent-audit-carry sha=<head>
+  from=<audited> why=<...>` (the merge flow, amended 2026-12-21: commits after a passing review that each fix what the
+  review asked for or touch no product code), the same carry, from that audited commit, over commits that touch
+  anything but the rules' text (tiers.is_rule);
 - the PR is a revert PR: its commits name one commit on its base branch ("This reverts commit <sha>.", as `git revert`
   writes), and it undoes exactly that commit, by content (exact_revert, over history fetched without file contents).
 Otherwise it is pending (no record for the head yet, nor one that carries) or failure (a record that does not hold,
@@ -44,6 +48,7 @@ RECORD = re.compile(r"^independent-audit sha=([0-9a-f]{40}) tier=([0-9]) effort=
 SIGNED = re.compile(r"^\*\*Signed off:\*\* the user, \d{4}-\d{2}-\d{2}\b(?:(?!\n\s*\n).)*?\"[^\"]+\"", re.M | re.S)
 DESIGN = re.compile(r"^docs/(?:designs|decisions)/[^/\s]+\.md$")
 REVERTS = re.compile(r"This reverts commit ([0-9a-f]{40})")
+CARRY_LINE = re.compile(r"^independent-audit-carry sha=([0-9a-f]{40}) from=([0-9a-f]{40}) why=\S.*$")
 
 
 def counts(c, author):
@@ -53,18 +58,31 @@ def counts(c, author):
     return c.get("author_association") in MEMBERS or (bool(author) and (c.get("user") or {}).get("login") == author)
 
 
-def by_commit(comments, author=None):
-    """The record lines of the comments whose record counts (with no `author`, only an owner's or member's), by the
-    commit each names: {sha: [record, ...]}, each list oldest first."""
-    out = {}
+def _first_lines(comments, author):
+    """The first line of each comment that counts (with no `author`, only an owner's or member's), oldest first."""
     for c in sorted(comments, key=lambda c: c.get("created_at") or ""):
-        if not counts(c, author):
-            continue
-        first = (c.get("body") or "").lstrip().split("\n", 1)[0].strip()
+        if counts(c, author):
+            yield (c.get("body") or "").lstrip().split("\n", 1)[0].strip()
+
+
+def by_commit(comments, author=None):
+    """The record lines of the comments that count, by the commit each names: {sha: [record, ...]}, oldest first."""
+    out = {}
+    for first in _first_lines(comments, author):
         m = RECORD.match(first)
         if m:
             out.setdefault(m.group(1), []).append(
                 {"tier": int(m.group(2)), "effort": m.group(3), "verdict": m.group(4), "design": m.group(5)})
+    return out
+
+
+def carry_lines(comments, author=None):
+    """The carry lines of the comments that count, by the head each names: {sha: [audited, ...]}, oldest first."""
+    out = {}
+    for first in _first_lines(comments, author):
+        m = CARRY_LINE.match(first)
+        if m:
+            out.setdefault(m.group(1), []).append(m.group(2))
     return out
 
 
@@ -223,25 +241,29 @@ def carry(repo, n, pr, git, recs, carries):
     return audited, (markdown, merges), None
 
 
-def _over(markdown, merges, base):
-    said = [("%d Markdown commit%s" % (markdown, "" if markdown == 1 else "s")) if markdown else "",
+def _over(markdown, merges, base, kind="Markdown commit"):
+    said = [("%d %s%s" % (markdown, kind, "" if markdown == 1 else "s")) if markdown else "",
             ("%d clean merge%s of %s" % (merges, "" if merges == 1 else "s", base)) if merges else ""]
     return " and ".join(s for s in said if s)
 
 
-def judge_carried(head, base, recs, carried, paths_tier, read_file):
+def judge_carried(head, base, recs, carried, paths_tier, read_file, declared=None):
     """(state, description) for a head with no record of its own, from carry()'s answer: the record for the audited
-    commit decides as the head's would (judge), when it carries; pending when it does not."""
+    commit decides as the head's would (judge), when it carries; pending when it does not. `declared`: the audited
+    commit the head's carry line names, which must be carry()'s."""
     audited, over, why = carried
+    if declared is not None and declared != audited:
+        why = "the carry line names %s" % declared[:10]
     if why:
         return "pending", "no audit record for %s yet (tier %d); %s's does not carry: %s" % (
             head[:10], paths_tier, audited[:10], why)
     rec = recs[audited][-1]
+    said = _over(*over, base, kind="commit") + " by its carry line" if declared else _over(*over, base)
     fails = judge_record(rec, paths_tier, read_file)
     if fails:
-        return "failure", "%s (audited at %s, carried over %s)" % (fails, audited[:10], _over(*over, base))
+        return "failure", "%s (audited at %s, carried over %s)" % (fails, audited[:10], said)
     return "success", "audited at tier %d, %s, at %s; carried over %s" % (rec["tier"], rec["effort"], audited[:10],
-                                                                          _over(*over, base))
+                                                                          said)
 
 
 class Repo:
@@ -376,9 +398,12 @@ def gate_pr(repo, n, git):
     comments = repo.comments(n)
     recs = by_commit(comments, author)
     if head not in recs:
-        carried = carry(repo, n, pr, git, recs, lambda path: carries_over(path, named, watch))
+        declared = (carry_lines(comments, author).get(head) or [None])[-1]
+        carries = (lambda path: not tiers.is_rule(path, named)) if declared else \
+            (lambda path: carries_over(path, named, watch))
+        carried = carry(repo, n, pr, git, recs, carries)
         if carried:
-            return (head,) + judge_carried(head, pr["base"]["ref"], recs, carried, paths_tier, read)
+            return (head,) + judge_carried(head, pr["base"]["ref"], recs, carried, paths_tier, read, declared)
     state, why = judge(head, comments, paths_tier, read, author)
     return head, state, why
 

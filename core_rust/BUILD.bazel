@@ -231,6 +231,8 @@ legend_java_library(
     srcs = _SQL_DOORS,
     deps = [
         ":core_api",
+        # the placed refusals' one wording (com.legend.ffi.LiteSwapRefusal; stage R, rulings 71 and 72)
+        ":ffi",
         ":rust_dialect",
     ],
 )
@@ -601,9 +603,11 @@ _OWN_TARGET = [_TEST + f for f in [
     "ffi/LiteMissingTest.java",
     "ffi/LiteRecordTest.java",
     "ffi/LiteTest.java",
+    "ffi/ParserResyncShadowTest.java",
     "frontoracle/FrontCodegen.java",
     "frontoracle/FrontReaderRoundTripTest.java",
     "frontoracle/RecordCodec.java",
+    "sql/dialect/SqlResyncShadowTest.java",
     "testplan/TypedFactsLine.java",
 ]]
 
@@ -779,6 +783,53 @@ junit_test(
         ":rust_parser",
         "//core",
         "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# THE PARSER'S SHADOWS AT MAIN e1ec68ff6f (stage R, step R2), on a target of its own so that it builds whatever the
+# state of :tests_lib: Parsed.lineStart (derived on the Java side, held to main's TokenStream.lineStart),
+# parseElements, the registry's lexable names held to main's lexer, and the four placed refusals of the parser
+# selection (rulings 71, 72) arriving as ParseExceptions at their places. The layer first: the shadows ahead of core.
+junit_test(
+    name = "parser_resync_shadow_test",
+    size = "small",
+    srcs = [_TEST + "ffi/ParserResyncShadowTest.java"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    memory_mb = 512,
+    select = ["--select-class=com.legend.ffi.ParserResyncShadowTest"],
+    runtime_deps = [
+        ":parser",
+        "//core:drivers",
+    ],
+    deps = [
+        ":parser_doors",
+        ":rust_parser",
+        "//core",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# THE SQL LAYER'S SHADOWS AT MAIN e1ec68ff6f (stage R, step R2), on a target of its own so that it builds whatever the
+# state of :tests_lib: main's two new facts (hasErf, landingSessionSetup) answered by the library for each of the
+# twelve; the placed refusals of the SQL selection (rulings 71, 72) arriving as main's NotImplementedException with
+# the census token on exactly the (dialect, member) pairs main overrides, main's default on every other pair; and the
+# loud temporaries step R3's replay ends. The layer first: the shadows ahead of core.
+junit_test(
+    name = "sql_resync_shadow_test",
+    size = "small",
+    srcs = [_TEST + "sql/dialect/SqlResyncShadowTest.java"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    memory_mb = 512,
+    select = ["--select-class=com.legend.sql.dialect.SqlResyncShadowTest"],
+    runtime_deps = [
+        ":sql",
+        "//core:drivers",
+    ],
+    deps = [
+        ":rust_dialect",
+        ":sql_doors",
+        "//core",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
 )

@@ -9,6 +9,8 @@ import com.legend.sql.SqlQuery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -27,15 +29,19 @@ final class LeanRules {
     private LeanRules() {
     }
 
-    /** {@code q}, a lowered statement, with each rule applied in the list's order; {@code tableKeys} the keys its
-     *  stores declare, by table alias. */
-    static SqlQuery of(SqlQuery q, Map<String, List<String>> tableKeys) {
+    /** {@code q}, a lowered statement, with each rule applied in the list's order; {@code tied} the aliases of the rows
+     *  a mapping ties to the row around them, {@code tableKeys} the keys its stores declare, by table alias, and
+     *  {@code alias} the statement's next alias. */
+    static SqlQuery of(SqlQuery q, Set<String> tied, Map<String, List<String>> tableKeys, Supplier<String> alias) {
         List<UnaryOperator<SqlQuery>> rules = List.of(
                 // First: a count of rows a declared key makes one is 1 (the time model's D2). The checks that count
                 // decided are dropped with it and a QUALIFY left with no window is the WHERE it then is, which the
                 // rules below read: a definition is non-negative only once its dead check's arm is gone, and the
                 // answer's filter is read where this leaves it.
                 s -> KeyedCounts.fold(s, tableKeys),
+                // The check that a joined row is there left out where the value is NULL without it. Before the rules that
+                // read a value's conditions, which these checks are among.
+                PresenceChecks::lean,
                 // A square root's check left out where its operand is non-negative by its definition below, and a
                 // guard that such a check had kept judged again.
                 NonNegative::roots,
@@ -45,8 +51,17 @@ final class LeanRules {
                 KnownConditions::lean,
                 // A computed value's not-null test read from the value's own conditions.
                 NotNullColumns::lean,
-                // Last: a column the rules above left unread is dropped only here.
-                s -> SubselectPrune.prune(s, true));
+                // A column the rules above left unread is dropped only here.
+                s -> SubselectPrune.prune(s, tied),
+                // A join's side that only renames a shared relation's columns is that relation: once each star above
+                // it is the columns it is read for.
+                SharedReads::direct,
+                // An AND or an OR that the rules above left as a value is written in order: before the last rule,
+                // which counts the copies of a guard this writes.
+                SidesInOrder::of,
+                // Last: a value's copies are counted once each rule above has dropped those it can. It drops the
+                // columns it leaves unread itself.
+                s -> OncePerRow.of(s, alias));
         SqlQuery out = q;
         for (UnaryOperator<SqlQuery> rule : rules) {
             out = rule.apply(out);

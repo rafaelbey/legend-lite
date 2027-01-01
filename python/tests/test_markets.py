@@ -1,11 +1,13 @@
 """THE MARKETS EXAMPLE OVER THE TRADING MODEL'S CLASSES ON PYTHON (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §11,
 Phase 6's D6): the screen's example page (datacube/src/examples/markets-classes.ts, as BUILD.bazel :markets_page writes
 it) loaded over the markets project -- the one trading model and the markets sample's days as its Data -- as this
-host's depot gives it, each grid a saved query read through stress::AllMapping, its rows the project's own; each tile's
-series and marks read by the screen's one rule (headless timeseriesQuery), every figure the database's."""
+host's depot gives it, each grid a saved query read through the project's data space (markets::Markets, whose mapping
+includes stress::AllMapping), its rows the project's own; each tile's series and marks read by the screen's one rule
+(headless timeseriesQuery), every figure the database's."""
 
 import json
 import os
+import re
 import tempfile
 import unittest
 import warnings
@@ -16,6 +18,7 @@ import pandas as pd
 
 import legend_lite as ll
 from legend_lite import _headless, datacube
+from legend_lite._planned import DUCKDB_COPY_ADVICE
 
 
 class MarketsOverClasses(unittest.TestCase):
@@ -109,6 +112,9 @@ class MarketsOverClasses(unittest.TestCase):
         tile = self.tile("Apple")
         with warnings.catch_warnings(record=True) as said:
             warnings.simplefilter("always")
+            # all but DuckDB 2's advice on its own Arrow output, which legend-lite keeps from the person using it
+            # (_planned.DUCKDB_COPY_ADVICE: a filter of its own module, which "always" here puts behind it)
+            warnings.filterwarnings("ignore", message=re.escape(DUCKDB_COPY_ADVICE))
             marks = tile.marks()
         self.assertEqual([str(w.message) for w in said], [], "no cut: fewer than the most a set draws")
         trades = self.page.grids[1].to_pandas()

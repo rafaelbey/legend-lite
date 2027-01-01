@@ -17,3 +17,7 @@ export class EngineError extends Error {
     this.errorType = errorType;
   }
 }
+
+/** What a client says of an answer whose body stopped before its end. legend-engine's API answers 200 once a query's
+ *  first rows go, so a query that fails after them can only cut its answer, and gives no reason. */
+export const CUT_SHORT = 'the answer was cut short: the query failed after its first rows were sent, or the connection was lost';

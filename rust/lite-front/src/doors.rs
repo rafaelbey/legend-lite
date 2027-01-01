@@ -936,9 +936,24 @@ mod refusal_tests {
                 "###DataQualityValidation\nDataQualityValidation a::V\n{{\n  context: {c};\n  validationTree: $[\n    a::P<mustBeNamed>{{\n      name\n    }}\n  ]$;\n}}\n"
             )
         };
-        only_document_refused_at(&v("fromMappingAndRuntime(a::M)"), (4, 38));
-        only_document_refused_at(&v("fromDataSpace(a::DS)"), (4, 31));
-        only_document_refused_at(&v("fromSomewhere(a::B)"), (4, 12));
+        // row 76 at main e1ec68ff6f (stage R): main's PARSER now refuses all three at every dialect -- the second
+        // context argument is required (`expect(COMMA)`) and the kind is one of two by name -- at the places the
+        // document door alone refused them until then (its emitter's refusal is gone with the nullable component)
+        model_refused_at(&v("fromMappingAndRuntime(a::M)"), (4, 38));
+        model_refused_at(&v("fromDataSpace(a::DS)"), (4, 31));
+        model_refused_at(&v("fromSomewhere(a::B)"), (4, 12));
+        for d in DIALECTS {
+            let e = pmcd(&u(&v("fromSomewhere(a::B)")), d, &[])
+                .parsed
+                .expect_err("an unnamed kind");
+            assert_eq!(
+                e.message,
+                Some(JStr::from(
+                    "[4:12] Unexpected token 'fromSomewhere'. Valid alternatives: ['fromDataSpace', \
+                     'fromMappingAndRuntime']"
+                ))
+            );
+        }
         // the record has no place for a strategy: main's parser reads it at every dialect, its emitter refuses it
         let r = "###DataQualityValidation\nDataQualityRelationComparison a::R\n{\n  source: src|#>{a::D.T}#;\n  target: tgt|#>{a::D.T}#;\n  keys: [A];\n  strategy: SHA256;\n}\n";
         only_document_refused_at(r, (7, 13));

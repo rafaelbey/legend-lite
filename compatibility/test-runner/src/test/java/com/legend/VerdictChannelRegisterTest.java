@@ -46,8 +46,9 @@ class VerdictChannelRegisterTest {
             // the judges and their tests under com.legend.judge since 2026-10-30 (D71), the test's run's since slice 5
             "test-runner/src/test/java/com/legend/testexec/EqualityJsonStrictTest.java",
             // 2026-11-03, the user's ruling "no sort can be multiset compare" restored: an unsorted chain's root
-            // array a multiset again, its test back beside the strict object-vs-array one
-            "test-runner/src/test/java/com/legend/testexec/EqualityJsonUnorderedRootTest.java",
+            // array a multiset again, its test back beside the strict object-vs-array one (EqualityJsonUnorderedRootTest
+            // until 2026-12-24, every array with no order of its own since: docs/designs/2026-12-24-graph-fetch-order.md)
+            "test-runner/src/test/java/com/legend/testexec/EqualityJsonOrderTest.java",
             "test-runner/src/test/java/com/legend/testexec/EqualityWorldsConformanceTest.java",
             "test-runner/src/test/java/com/legend/testexec/PureAssertsTest.java",
             // (EqualityCompatEdgeTest, 2026-11-17 K14's temporary entry: gone with step 2c -- it judges through the edge's

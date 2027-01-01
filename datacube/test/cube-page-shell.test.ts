@@ -300,6 +300,14 @@ async function drawn(): Promise<void> {
   await settle();
 }
 
+/** How many queries a tick of grid `id` runs, its own among them. */
+async function tickCost(id: string): Promise<number> {
+  const before = engine.queries;
+  await (pg().grid(id) as CubeApp).tick();
+  await drawn();
+  return engine.queries - before;
+}
+
 const SUM: ChartMeasure = { column: 'notional', fn: 'sum' };
 const MAX: ChartMeasure = { column: 'notional', fn: 'max' };
 
@@ -1089,6 +1097,44 @@ describe('sheets: tiles dragged onto tabs, sheets deleted and reopened, one page
     assert.ok(!/not on the page/.test(again), `it draws from it: ${again}`);
   });
 
+  it('a grid kept off the board ticks: its detached chart draws again, on the page and on the page reopened', async () => {
+    const { b } = await twoGrids();
+    const [chart] = await detached(b);
+    await drawn();
+    assert.equal(await tickCost(b), 2, 'its own query, and its chart\'s');
+    reopen(pg().document('Q3')!);
+    await drawn();
+    assert.equal(pill(chart!), 'Detached');
+    assert.equal(await tickCost(b), 2, 'a saved page\'s, whose grid was never on the board, as well');
+  });
+
+  it('a grid ticks: a timeseries that reads it asks again -- one on a sheet not shown, once it is', async () => {
+    newPage();
+    const a = pg().addGrid(over('trades.csv'));
+    await settle();
+    const doc = pg().document('Q3')!;
+    const spec: TimeseriesSpec = {
+      sources: [{ alias: 't', cube: a, date: 'region' }], series: [{ id: 'A', text: writtenText({ kind: 'column', column: 'notional' }, []) }],
+    };
+    reopen({
+      ...doc,
+      views: [...doc.views, { id: 'ts', kind: 'timeseries', title: 'Notional', spec }],
+      sheets: [...doc.sheets, { id: 'sheet-ts', name: 'Series', layout: { kind: 'bands', fit: true, bands: [{ height: 1, node: { tile: 'ts' } }] } }],
+    });
+    clickTab('Series');
+    await shown(host, '[data-tile="ts"] .dc-ts-bar');
+    await drawn();
+    assert.ok(pg().showsGrid(a), 'its rows are on screen, in the timeseries alone');
+    assert.ok(await tickCost(a) > 1, 'the timeseries asked, beside the grid\'s own query');
+    clickTab('trades.csv');
+    await drawn();
+    assert.equal(await tickCost(a), 1, 'its sheet not shown, the grid\'s own query alone');
+    const hidden = engine.queries;
+    clickTab('Series');
+    await drawn();
+    assert.ok(engine.queries > hidden, 'its sheet shown again, it asks');
+  });
+
   // the second audit's A-B1: a page reopened whose kept cube's source is not opened again (a file not given) wrote the
   // cube off the page -- its writer read each view's `cube`, which a timeseries has none of -- and its own reader then
   // refused the page it wrote
@@ -1138,6 +1184,34 @@ describe('sheets: tiles dragged onto tabs, sheets deleted and reopened, one page
     assert.equal(pg().shownSheet, second);
     assert.deepEqual(pg().grids, [b]);
     assert.equal(sheetOf(b), second);
+  });
+
+  it('a chart on a sheet not shown runs its query once its sheet is shown, not before (lazy about work: the trading desk)', async () => {
+    newPage();
+    const a = pg().addGrid(over('trades.csv'));
+    await settle();
+    const chart = await chartOf(a);
+    chartMenu(chart).find((i) => label(i) === 'New Sheet')!.click();
+    await settle();
+    reopen(pg().document('Q3')!);
+    await drawn();
+    const first = pg().shownSheet;
+    const other = sheetOf(chart);
+    assert.ok(other !== undefined && other !== first, 'the page opens on its grid\'s sheet, the chart on another');
+    const queried = engine.queries;
+    assert.equal(getInstanceByDom(tile(chart).querySelector('.dc-chartpanel-chart') as HTMLElement), undefined, 'not drawn');
+    // its grid ticks, its page is edited: still nothing of the chart's run while its sheet is not shown
+    pg().showSheet(first);
+    await drawn();
+    assert.equal(engine.queries, queried, 'no query of the chart\'s');
+    pg().showSheet(other);
+    await drawn();
+    assert.equal(engine.queries, queried + 1, 'its one query, run as its sheet is shown');
+    assert.ok(getInstanceByDom(tile(chart).querySelector('.dc-chartpanel-chart') as HTMLElement), 'drawn');
+    // shown once, it follows its grid as any chart does, its sheet shown or not
+    pg().showSheet(first);
+    await drawn();
+    assert.equal(engine.queries, queried + 1);
   });
 
   it('one page undo for every sheet, step by step: a sheet added is undone first, then the arrangement before it', async () => {

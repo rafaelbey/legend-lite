@@ -16,7 +16,7 @@ import { runfileNamed } from '../../tools/js/runfiles.mts';
 
 const { context, graph } = await demoModel();
 const project = {
-  config: { groupId: 'demo', artifactId: 'trading', versionId: '0.0.0', models: [] },
+  config: { groupId: 'demo', artifactId: 'trading', versionId: '0.0.0' },
   gav: 'demo:trading:0.0.0', context, graph,
 } as LoadedProject;
 
@@ -51,5 +51,13 @@ describe('the shared saved-query fixture, read as Query reads it', () => {
     const q = record('data-space-context');
     assert.equal(q.executionContext?._type, 'dataSpaceExecutionContext');
     assert.deepEqual(contextOf(project, q).dataSpace, { path: 'demo::trading::TradingDataSpace', context: 'Production' });
+  });
+
+  it('a query over a table is refused by name: Query reads models', () => {
+    const on = (executionContext: NonNullable<Query['executionContext']>) => () => contextOf(project, { ...record('explicit-context'), executionContext });
+    assert.throws(on({ _type: 'ingestExecutionContext', ingestDefinitionPath: 'x::Feed', dataSet: 'TRADES' }),
+      /reads the dataset TRADES of x::Feed, a table with no model: open it in DataCube/);
+    assert.throws(on({ _type: 'dataProductLakehouseAccessExecutionContext', dataProductPath: 'x::Desk', accessGroupId: 'g', accessPointId: 'trades' }),
+      /reads the access point trades of x::Desk, a table with no model: open it in DataCube/);
   });
 });

@@ -55,7 +55,9 @@ class LiteralJoinCensusTest {
             // setup SQL and CSV -- seed and setup texts, Q-D's carve-outs (13: the two folds' definitions, their
             // recursion and their calls); the edge's five calls of the fold doors beside them are compatibility's
             // (SystemLiteralJoinCensusTest, step 9's S6, count 8, 2026-11-30)
-            Map.entry("core/src/main/java/com/legend/compiler/spec/typed/ContextReading.java", 13));
+            // 13 -> 12 (2026-12-23, PR #469, a runtime's model connections are read off its inlined value; a shrink): the
+            // typed fold's two recursions, over a join's arguments and over a list's elements, are one
+            Map.entry("core/src/main/java/com/legend/compiler/spec/typed/ContextReading.java", 12));
 
     /** {@code src} with its comments and its string literals' contents (text blocks included) removed: a scan, never
      *  a backtracking pattern (a pattern's repetition overflows the stack on a long literal). */

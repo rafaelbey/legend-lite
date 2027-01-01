@@ -68,6 +68,22 @@ class StoredReadsTest {
         assertEquals("SELECT t0.V AS V\nFROM T AS t0", new DuckDb().render(array));
     }
 
+    /** A catalog's table keeps a document as its text, which DuckDB reads as JSON before anything else reads it. */
+    @Test
+    void duckDbReadsADocumentOfACatalogsTableAsJson() {
+        SqlDdl.ColumnType json = new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.JSON);
+        OutputCol v = new OutputCol("V", SqlType.Scalar.JSON, true, OutputCol.Origin.PHYSICAL);
+        SqlExpr texts = new SqlExpr.Cast(SqlExpr.Column.of("t0", v), new SqlType.Array(SqlType.Scalar.VARCHAR),
+                SqlExpr.Reason.USER);
+        for (var in : new com.legend.sql.NameQuoting.Catalog[] {null, new com.legend.sql.NameQuoting.Catalog("lake", "main")}) {
+            SqlSource.Table t = new SqlSource.Table("T", "t0", List.of(ID, v), false, Map.of("V", json),
+                    com.legend.sql.NameQuoting.BARE.within(in));
+            String read = new DuckDb().render(SqlSelect.starOf(t).withProjections(List.of(new SqlSelect.Projection(texts, "A",
+                    null))));
+            assertTrue(read.startsWith("SELECT CAST(" + (in == null ? "t0.V" : "CAST(t0.V AS JSON)") + " AS VARCHAR[]) AS A"), read);
+        }
+    }
+
     @Test
     void anUnqualifiedReferenceToAReadColumnIsRefusedByName() {
         SqlQuery q = new SqlSelect(List.of(new SqlSelect.Projection(

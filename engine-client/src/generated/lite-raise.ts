@@ -28,6 +28,9 @@ export interface RaiseForm {
   readonly template: string;
   readonly slots: readonly string[];
   readonly shape: 'TEMPLATE' | 'FILE_SIZE';
+  /** What goes on in spite of it, which the template says past its values, of the value `of`, from 0. */
+  readonly way?: 'MAY_BE_EMPTY' | 'MAY_BE_MISSING' | 'REQUEST' | 'IGNORE_BARRIER';
+  readonly of?: number;
 }
 
 export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
@@ -126,8 +129,18 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   PARAMETER_FRACTION_NOT_KEPT: [
     { arity: 4, emptySlot: -1, template: 'the %1$s parameter \'%2$s\' has more fraction digits than %3$s keeps (%4$s): refused, never cut (S181)', slots: [], shape: 'TEMPLATE' },
   ],
+  PARAMETER_NOT_OF_ENUMERATION: [
+    { arity: 3, emptySlot: -1, template: 'what is given for %1$s is not a value of %2$s [%3$s]', slots: [], shape: 'TEMPLATE' },
+  ],
+  PARAMETER_OF_TOO_FEW: [
+    { arity: 1, emptySlot: -1, template: 'no value is given for %1$s, which takes one', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'too few values are given for %1$s, which takes at least %2$s', slots: [], shape: 'TEMPLATE' },
+  ],
   SECOND_FRACTION_NOT_KEPT: [
     { arity: 2, emptySlot: -1, template: 'the second %1$s has more than %2$s fraction digits, which a date()\'s fractional second keeps: refused, never cut (S181)', slots: [], shape: 'TEMPLATE' },
+  ],
+  TEXT_FRACTION_NOT_KEPT: [
+    { arity: 3, emptySlot: -1, template: 'the date \'%1$s\' has more fraction digits than %2$s keeps (%3$s): refused, never cut (S181)', slots: [], shape: 'TEMPLATE' },
   ],
   JUDGED_INSTANT_NOT_HELD: [
     { arity: 2, emptySlot: -1, template: 'a date-time an assert compares has more fraction digits than %1$s reads in it (%2$s): refused, never cut (S181)', slots: [], shape: 'TEMPLATE' },
@@ -138,6 +151,209 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   ],
   CSV_TOO_WIDE: [
     { arity: 1, emptySlot: -1, template: 'a record of the CSV file has more cells than its table\'s %1$s column(s)', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_NOT_AS_DECLARED: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s has a column the model does not declare: a table keeps every column, so declare it again, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_COLUMN_OF_ANOTHER_TYPE: [
+    { arity: 3, emptySlot: -1, template: 'the table %1$s has a column %2$s of another type than %3$s, which the model declares: a column keeps its type, so declare that one, or a new column', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_WITHOUT_A_COLUMN: [
+    { arity: 2, emptySlot: -1, template: 'the table %1$s has no column %2$s, which the model declares required: declare it optional ([0..1]), since the rows already there have nothing in it', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the table %1$s has no column %2$s, which the model declares: deploy %3$s first', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_KEYED_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s has a key, and the model declares none: a table keeps its key, so declare that one, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the table %1$s has another key than %2$s, which the model declares: a table keeps its key, so declare that one, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_KEPT_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s is kept by another write mode than the one the model declares: a table keeps its write mode, so declare that one, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_NOT_DEPLOYED: [
+    { arity: 3, emptySlot: -1, template: '%1$s has no table %2$s yet: deploy %3$s first', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_NOT_ICEBERG: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s is there already and is no Iceberg table, and its deployment says \'as Iceberg\': a table is never turned into one, so give the ingest a dataset group of its own (datasetGroup=...)', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_HEADER_DIFFERS: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': its header is not the columns the model declares, in order: %2$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_NOT_AS_DECLARED: [
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s that holds %3$s, which the model declares', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_NOT_WHOLE: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' is not a whole Parquet file', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_HEADER_BREAKS_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' has a line break in the name of a column, and its lines end in another kind of line break, which its database cannot read: write the names of its columns on one line', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_COLUMN_TWICE: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has two columns named %2$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_ROW_WIDTH_DIFFERS: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its rows has more values than its header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\', line %2$s: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: 1, template: 'the file \'%1$s\', row %3$s: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s, its header counted: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_LINE_NOT_AN_OBJECT: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its lines is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\', line %2$s: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: 1, template: 'the file \'%1$s\', row %3$s: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s, its header counted: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_VALUE_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': one of its lines has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', line %3$s: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: 2, template: 'the file \'%1$s\', row %4$s: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s, its header counted: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_NUMBER_NOT_WHOLE: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', line %3$s: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: 2, template: 'the file \'%1$s\', row %4$s: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s, its header counted: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_DATE_WRITTEN_OTHERWISE: [
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', line %4$s: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: 3, template: 'the file \'%1$s\', row %5$s: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: -1, template: 'the file \'%1$s\', row %5$s, its header counted: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_TEXT_TOO_LONG: [
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\': a text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', line %4$s: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: 3, template: 'the file \'%1$s\', row %5$s: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: -1, template: 'the file \'%1$s\', row %5$s, its header counted: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_DOCUMENT_NOT_KEPT: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', line %3$s: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: 2, template: 'the file \'%1$s\', row %4$s: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s, its header counted: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_KEY_TWICE: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': two of its rows have the same %2$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_PERIOD_BACKWARDS: [
+    { arity: 2, emptySlot: -1, template: '%1$s: a row of some %2$s ends on the day it starts or before it', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_PERIODS_OVERLAP: [
+    { arity: 2, emptySlot: -1, template: '%1$s: two rows of one %2$s would hold on the same day, among its own or beside those kept: send the one that ends sooner with its new end', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_NOT_THERE: [
+    { arity: 1, emptySlot: -1, template: 'there is no file at \'%1$s\'', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_REPLACED: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' was replaced while it was read: load it again', slots: [], shape: 'TEMPLATE' },
+  ],
+  TIME_ZONE_NOT_KNOWN: [
+    { arity: 1, emptySlot: -1, template: 'the database has no time zone named %1$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_OF_ANOTHER_INGEST: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s holds another ingest\'s rows: give this one a dataset group of its own (datasetGroup=...)', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the table %1$s holds rows that no batch in %2$s brought', slots: [], shape: 'TEMPLATE' },
+  ],
+  PERIODS_LANDED_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the periods %1$s keeps were landed while its model said their dates another way (its read mode, partitions, coalesceTimelineMode, or one date or both), and do not say enough for this one: land it as a dataset of another name', slots: [], shape: 'TEMPLATE' },
+  ],
+  REQUEST_LANDED_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other files: another delivery needs an id of its own', slots: [], shape: 'TEMPLATE' },
+  ],
+  REQUEST_LANDED_WITH_OTHER_ATTRIBUTES: [
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
+  ],
+  BARRIER_DOES_NOT_HOLD: [
+    { arity: 2, emptySlot: -1, template: 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (%3$s refreshes them all the same)', slots: [], shape: 'TEMPLATE', way: 'IGNORE_BARRIER', of: 0 },
+  ],
+  FILE_EMPTY: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' is empty: say that it may be (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 1 },
+  ],
+  FILE_GIVEN_TWICE: [
+    { arity: 3, emptySlot: -1, template: 'the files \'%1$s\' and \'%2$s\' of %3$s are the same file: give it once', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILES_KEY_TWICE: [
+    { arity: 3, emptySlot: -1, template: 'the files \'%1$s\' and \'%2$s\' have rows with the same %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILES_ROWS_DIFFER: [
+    { arity: 3, emptySlot: -1, template: 'the files of %1$s have %3$s rows, and %2$s were sent', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_COLUMN_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
+  ],
+  FILES_COLUMN_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the files %1$s have no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
+  ],
+  FILE_COLUMN_NEEDED: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s, which the model says every row has', slots: [], shape: 'TEMPLATE' },
+  ],
+  REQUEST_READ_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed, and the model reads more of its files\' columns now: to land them again, give them an id of their own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
+  ],
+  FILE_LANDED_ALREADY: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' landed before, and %2$s only grows, so its rows would be there twice: to land it again, give it an id of its own (%3$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 1 },
+  ],
+  SNAPSHOT_EMPTY: [
+    { arity: 1, emptySlot: -1, template: 'the snapshot of %1$s is empty: say that it may be (%2$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 0 },
+    { arity: 2, emptySlot: -1, template: 'the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands where the delivery says the day (batchAttributesType)', slots: [], shape: 'TEMPLATE' },
+  ],
+  SNAPSHOT_TOO_SMALL: [
+    { arity: 4, emptySlot: -1, template: 'the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at least %2$s: say that it may (%5$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 0 },
+    { arity: 5, emptySlot: -1, template: 'the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s) have now, and its ingest keeps at least %2$s: say that it may (%6$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 0 },
+  ],
+  FILE_LANDED_BEFORE: [
+    { arity: 1, emptySlot: -1, template: 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
+  ],
+  DEPLOYED_NAME_TAKEN: [
+    { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, and something of that name is there that legend-lite did not deploy for it: it is left as it was', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_KIND_CHANGED: [
+    { arity: 5, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_PARAMETERS_CHANGED: [
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_COLUMN_CHANGED: [
+    { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, where %4$s has another type: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_COLUMN_LOST: [
+    { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with a column that the model does not give any more (it gives %4$s): a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_FORM_OLD: [
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: have %3$s run, which is every function of this deployment, and deploy again: whoever reads one loses it, until they are given the right again', slots: [], shape: 'TEMPLATE' },
+  ],
+  FUNCTIONS_ARE_EVERYBODYS: [
+    { arity: 1, emptySlot: -1, template: 'everybody may call each new function of the account that deploys here, so none is made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_NOT_DEPLOYED: [
+    { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it: deploy %2$s first. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_NOT_ALLOWED: [
+    { arity: 3, emptySlot: -1, template: 'this account may not read %1$s: ask for access to it. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_NOT_FOUND: [
+    { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it, or this account may not read it: deploy %2$s first, or ask for access to it. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_AMONG_OTHERS: [
+    { arity: 3, emptySlot: -1, template: 'the database refused a statement that reads %1$s and something else: one of them is not there as this model has it (deploy %2$s first, and read what its answer says of it), or this account may not use it (ask for access to it). The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_MOVED: [
+    { arity: 2, emptySlot: -1, template: '%1$s changed while %2$s was refreshed: refresh it again', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_STANDS_ON: [
+    { arity: 3, emptySlot: -1, template: '%1$s stands on %2$s as it is deployed, and this model does not say so: refresh %3$s by a model that has %1$s as it is deployed', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_CIRCLE: [
+    { arity: 2, emptySlot: -1, template: '%1$s reads %2$s, which stands on %1$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  READER_UNKNOWN: [
+    { arity: 1, emptySlot: -1, template: 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', slots: [], shape: 'TEMPLATE' },
+  ],
+  VIEW_KEY_TWICE: [
+    { arity: 2, emptySlot: -1, template: 'the view %1$s: two of its function\'s rows have the same %2$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  VIEW_VALUE_CHANGED: [
+    { arity: 3, emptySlot: -1, template: 'the view %1$s: its function gives a value in the column %2$s that its table, which keeps the column as %3$s, would change', slots: [], shape: 'TEMPLATE' },
   ],
   WINDOW_FRAME_INVERTED: [
     { arity: -1, emptySlot: -1, template: 'Invalid window frame boundary - lower bound of window frame cannot be greater than the upper bound!', slots: [], shape: 'TEMPLATE' },
@@ -158,3 +374,7 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 0, emptySlot: -1, template: 'Expected non-empty collection', slots: [], shape: 'TEMPLATE' },
   ],
 };
+
+/** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's
+ *  last operands, by how many it has (sql.RaiseKind.counts). A kind that is not here sends none. */
+export const RAISE_COUNTS: Readonly<Record<string, Readonly<Record<number, number>>>> = { FILE_ROW_WIDTH_DIFFERS: {2: 1, 3: 1}, FILE_LINE_NOT_AN_OBJECT: {2: 1, 3: 1}, FILE_VALUE_MISSING: {3: 1, 4: 1}, FILE_NUMBER_NOT_WHOLE: {3: 1, 4: 1}, FILE_DATE_WRITTEN_OTHERWISE: {4: 1, 5: 1}, FILE_TEXT_TOO_LONG: {4: 1, 5: 1}, FILE_DOCUMENT_NOT_KEPT: {3: 1, 4: 1}, FILES_ROWS_DIFFER: {3: 1}, SNAPSHOT_TOO_SMALL: {4: 2, 5: 2} };

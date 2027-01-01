@@ -17,6 +17,7 @@ import { applyGridCommands } from '../src/grid-commands.ts';
 import { modelMeasureCommands } from '../src/model-measure-commands.ts';
 import { modelMeasures } from '../src/model-measures.ts';
 import { levelLambda, sourceWithDerived } from '../src/query.ts';
+import { letBased } from '../src/runner.ts';
 import type { CubeSnapshot, QuerySnapshot } from '../src/snapshot.ts';
 import { plannerFor } from './catalog-builder.ts';
 import { unplanned, asTest } from '../../engine-client/test/unplanned.ts';
@@ -203,6 +204,20 @@ describe("a class's grid with related columns (the class tree: query.ts relatedS
     const by = new Map((await level(s, 1)).map((r) => [r['customer_region'], Number(r['notional'])]));
     // EMEA: Acme's 100 and 250; AMER: Beta's 50; no customer: trade 13's 75
     assert.deepEqual([by.get('EMEA'), by.get('AMER'), by.get(null), by.size], [350, 50, 75, 3]);
+  });
+
+  it("its level with its base a `let`, as every grid sends it (cube.ts, runner.ts letBased): DuckDB's SQL as inline", async () => {
+    const s: QuerySnapshot = {
+      source: { query: classRelation('files::trades::Trade', ['tradeId', 'notional']) },
+      columns: [{ name: 'tradeId', type: 'Integer', kind: 'dimension' }, { name: 'notional', type: 'Float', kind: 'measure' }],
+      derived: [{ name: 'customer_region', related: { path: ['customer', 'region'] }, kind: 'dimension' }],
+      rows: ['customer_region'], pivotOn: [], sorts: [], epoch: 1,
+    };
+    const inline = levelLambda(s, { level: 1, parent: [] });
+    const based = letBased(inline, sourceWithDerived(s).node);
+    assert.equal(based.body.length, 2, 'the level reads its base as a let');
+    // over the mapping, the base its `let`'s value (LitePlanner #overMapping): the planner splices it back
+    assert.equal((await planner.plan(based)).sql, (await planner.plan(inline)).sql);
   });
 
   it("each customer's trades counted and summed for it -- never a row per trade -- so a region's total of them is exact", async () => {

@@ -89,7 +89,8 @@ export function buildAlert(
 
 // -- the two alerts that carry a query --------------------------------
 
-/** The expired sign-in's own way back: the password, and nothing else to find or retype. */
+/** The way back in: the password of who was signed in, and nothing else to find or retype; or, where signing in asks for
+ *  what it needs by itself, a button alone. */
 export function signInAgain(
   doc: Document,
   signIn: NonNullable<ExecutionErrorOptions['signIn']>,
@@ -97,23 +98,27 @@ export function signInAgain(
 ): HTMLElement {
   const form = doc.createElement('form');
   form.className = 'dc-alert-signin';
-  const label = doc.createElement('label');
-  label.className = 'dc-alert-signin-label';
-  label.textContent = `Sign in to ${signIn.where} as ${signIn.who}`;
   const password = doc.createElement('input');
-  password.type = 'password';
-  password.className = 'dc-alert-signin-password';
-  password.autocomplete = 'current-password';
-  password.placeholder = 'password';
-  password.setAttribute('aria-label', `password for ${signIn.who}`);
-  label.append(password);
   const go = doc.createElement('button');
   go.type = 'submit';
   go.className = 'dc-button dc-alert-action';
-  go.textContent = 'Sign in again';
+  go.textContent = `Sign in to ${signIn.where}`;
   const said = doc.createElement('div');
   said.className = 'dc-alert-signin-said';
-  form.append(label, go, said);
+  form.append(go, said);
+  if (signIn.who !== undefined) {
+    const label = doc.createElement('label');
+    label.className = 'dc-alert-signin-label';
+    label.textContent = `Sign in to ${signIn.where} as ${signIn.who}`;
+    password.type = 'password';
+    password.className = 'dc-alert-signin-password';
+    password.autocomplete = 'current-password';
+    password.placeholder = 'password';
+    password.setAttribute('aria-label', `password for ${signIn.who}`);
+    label.append(password);
+    go.textContent = 'Sign in again';
+    go.before(label);
+  }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     go.disabled = true;
@@ -127,7 +132,7 @@ export function signInAgain(
       password.select();
     });
   });
-  queueMicrotask(() => password.focus());
+  queueMicrotask(() => (signIn.who === undefined ? go : password).focus());
   return form;
 }
 
@@ -164,7 +169,8 @@ export interface ExecutionErrorOptions {
    * resolves once signed in (the window then closes) and rejects with the reason to show.
    */
   readonly signIn?: {
-    readonly who: string;
+    /** Whose password is asked for; none where `submit` asks for what it needs by itself. */
+    readonly who?: string;
     readonly where: string;
     readonly submit: (password: string) => Promise<void>;
   };

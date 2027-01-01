@@ -80,6 +80,7 @@ public final class ArrowIpcReader {
     private static Columnar column(Cursor cur, DuckType t) {
         long[] node = cur.node();
         int length = Math.toIntExact(node[0]);
+        if (DuckType.isNull(t)) return Columnar.allNull(t, length);   // Arrow's Null: its node alone, no buffer
         int nulls = Math.toIntExact(node[1]);
         byte[] validity = cur.buffer();
         byte[] v = nulls == 0 ? null : validity;

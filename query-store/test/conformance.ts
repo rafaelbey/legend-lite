@@ -27,6 +27,8 @@ export interface Dialect {
   invalidArtifactId: string;
   invalidGroupId: string;
   unservedContext(type: string, served: string): string;
+  /** The contexts of a data product and of an ingest, each field with the refusal of a query without it. */
+  readonly contexts: Readonly<Record<string, Readonly<Record<string, string>>>>;
   limitNotPositive: string;
   noSearchTerm: string;
   idChanged: string;
@@ -57,6 +59,21 @@ export const LITE: Dialect = {
   invalidArtifactId: 'the project artifact ID is invalid',
   invalidGroupId: 'the project group ID is invalid',
   unservedContext: (type, served) => `the execution context of _type '${type}' is not served (${served})`,
+  contexts: {
+    dataProductModelAccessExecutionContext: {
+      dataProductPath: "the execution context's data product path is missing or empty",
+      accessPointGroupId: "the execution context's access point group is missing or empty",
+    },
+    dataProductLakehouseAccessExecutionContext: {
+      dataProductPath: "the execution context's data product path is missing or empty",
+      accessGroupId: "the execution context's access point group is missing or empty",
+      accessPointId: "the execution context's access point is missing or empty",
+    },
+    ingestExecutionContext: {
+      ingestDefinitionPath: "the execution context's ingest path is missing or empty",
+      dataSet: "the execution context's dataset is missing or empty",
+    },
+  },
   limitNotPositive: 'the limit must be greater than 0',
   noSearchTerm: 'the search specification has no search term',
   idChanged: 'the ID cannot be changed',
@@ -79,6 +96,21 @@ export const ENGINE: Dialect = {
   invalidArtifactId: 'Query project artifact ID is invalid',
   invalidGroupId: 'Query project group ID is invalid',
   unservedContext: (type, served) => `Query execution context of _type '${type}' is not served by legend-lite (${served})`,
+  contexts: {
+    dataProductModelAccessExecutionContext: {
+      dataProductPath: 'Query data product execution context dataProduct path is missing or empty',
+      accessPointGroupId: 'Query data product model access execution context accessPointGroupId is missing or empty',
+    },
+    dataProductLakehouseAccessExecutionContext: {
+      dataProductPath: 'Query data product execution context dataProduct path is missing or empty',
+      accessGroupId: 'Query data product lakehouse access point context accessGroupId is missing or empty',
+      accessPointId: 'Query data product lakehouse access point context accessPointId is missing or empty',
+    },
+    ingestExecutionContext: {
+      ingestDefinitionPath: 'Query ingest execution context ingestDefinitionPath is missing or empty',
+      dataSet: 'Query ingest execution context dataSet is missing or empty',
+    },
+  },
   limitNotPositive: 'Limit should be greater than 0',
   noSearchTerm: 'Query search spec expecting a search term',
   idChanged: 'Updating query ID is not supported',
@@ -100,6 +132,10 @@ export interface Target {
 const FIELDS = ['id', 'name', 'description', 'groupId', 'artifactId', 'versionId', 'originalVersionId',
   'executionContext', 'content', 'lastUpdatedAt', 'createdAt', 'lastOpenAt', 'deletedAt', 'validUntil', 'version',
   'taggedValues', 'stereotypes', 'defaultParameterValues', 'owner', 'gridConfig'];
+
+/** The contexts the store keeps, as its refusal of another lists them. */
+const SERVED = 'explicitExecutionContext, dataSpaceExecutionContext, dataProductModelAccessExecutionContext, '
+  + 'dataProductLakehouseAccessExecutionContext, ingestExecutionContext';
 
 const query = (id: string, over: Partial<Query> = {}): Query => ({
   id,
@@ -180,7 +216,23 @@ export function conformance(name: string, target: () => Target, d: Dialect = LIT
       await refused('POST', '', query(id('b'), { executionContext: { _type: 'explicitExecutionContext', mapping: 'm::M', runtime: '' } }),
         400, d.missing('runtime'));
       await refused('POST', '', { ...query(id('b')), executionContext: { _type: 'somethingElse' } }, 400,
-        d.unservedContext('somethingElse', 'explicitExecutionContext, dataSpaceExecutionContext'));
+        d.unservedContext('somethingElse', SERVED));
+    });
+
+    it('keeps a query over a data product or an ingest, its context as it was written, and no native one', async () => {
+      for (const [type, fields] of Object.entries(d.contexts)) {
+        const context = { _type: type, ...Object.fromEntries(Object.keys(fields).map((f) => [f, `the::${f}`])) };
+        const kept = await raw('POST', '', { ...query(id(type)), executionContext: context });
+        assert.equal(kept.status, 200, kept.text);
+        const read = (await raw('GET', `/${id(type)}`)).json as Record<string, unknown>;
+        assert.deepEqual(read['executionContext'], context);
+        for (const [f, words] of Object.entries(fields)) {
+          await refused('POST', '', { ...query(id(`${type}-${f}`)), executionContext: { ...context, [f]: '' } }, 400, words);
+        }
+      }
+      await refused('POST', '', { ...query(id('native')),
+        executionContext: { _type: 'dataProductNativeExecutionContext', dataProductPath: 'the::Product', executionKey: 'key' } }, 400,
+        d.unservedContext('dataProductNativeExecutionContext', SERVED));
     });
 
     it('gets it, marked opened', async () => {

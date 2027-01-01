@@ -122,8 +122,8 @@ copy_to_directory(
         "warehouse/sqlapi_page/classes.wasm",
         "warehouse/sqlapi_page/wasm-gc-module-runtime.js",
         "engine-client/duckdb-extensions/**",
-        "**/dist/duckdb-eh.wasm",
-        "**/dist/duckdb-browser-eh.worker.js",
+        "**/dist/duckdb-base.wasm",
+        "**/dist/duckdb-browser-base.worker.js",
         "legend-art/fonts/roboto-latin-300-normal.woff2",
         "legend-art/fonts/roboto-latin-400-normal.woff2",
         "legend-art/fonts/roboto-latin-500-normal.woff2",
@@ -178,6 +178,9 @@ filegroup(
         "demo/*.json",
         "demo/*.css",
         "demo/models/*.pure",
+        # the versions each config's model home releases (docs/ONE_CONNECTION_DESK_2026_10_28.md D5): an index each,
+        # naming the models beside them
+        "demo/releases*/index.json",
         "src/**/*.css",
     ]) + [":bundle", ":planner_worker", ":vendor", ":cube_styles"],
 )

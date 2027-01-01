@@ -81,6 +81,12 @@ class WarehouseArrowTest {
     }
 
     @Test
+    void duckDbTwosNullTypeIsArrowsNull() throws Exception {
+        // DuckDB 2's type of a bare NULL: Arrow's Null (no buffer), alone and nested, as pyarrow reads it
+        check("SELECT NULL AS n, [NULL, NULL] AS l, {'a': NULL, 'b': 1} AS s, i FROM range(3) t(i)", 10_000);
+    }
+
+    @Test
     void manyRowsAcrossChunksEachAWholeStream() throws Exception {
         Path dir = check("SELECT i, 'r' || i AS s, CASE WHEN i % 7 = 0 THEN NULL ELSE i * 1.5 END AS d"
                 + " FROM range(25000) t(i) ORDER BY i", 10_000);

@@ -101,10 +101,10 @@ export function writerPackageOf(path: string): string | undefined {
 /**
  * The properties a grid over `cls` shows, in the class's order (its own, then each supertype's): every one of a to-one
  * multiplicity whose type is no class or enumeration of the model. `left`: the others, each with why -- a to-many
- * property, a class-typed one (an association's end: the column chooser's tree, step 5), an enumeration's. A class the
- * elements do not hold is refused by name.
+ * property, a class-typed one (an association's end: the column chooser's tree, step 5), an enumeration's -- shown with
+ * `enumerations`, for a reader that writes each value's name. A class the elements do not hold is refused by name.
  */
-export function classProperties(elements: readonly ClassElement[], cls: string): {
+export function classProperties(elements: readonly ClassElement[], cls: string, enumerationsShown = false): {
   readonly shown: readonly string[];
   readonly left: readonly string[];
 } {
@@ -125,7 +125,7 @@ export function classProperties(elements: readonly ClassElement[], cls: string):
       const many = p.multiplicity.upperBound === undefined || p.multiplicity.upperBound > 1;
       const why = many ? 'it holds many values'
         : classes.has(type) ? `it is a ${className(type)}`
-          : enumerations.has(type) ? `it is an enumeration (${className(type)})`
+          : enumerations.has(type) && !enumerationsShown ? `it is an enumeration (${className(type)})`
             : type === '' ? 'its type is no type a column has'
               : !isIdentifier(p.name) ? 'its name is no column\'s'
                 : undefined;
@@ -143,10 +143,11 @@ export function classProperties(elements: readonly ClassElement[], cls: string):
 /**
  * THE CLASS'S ROWS AS A GRID READS THEM: `<cls>.all()->filter(x|<where>)->project(~[p: x|$x.p, ...])` -- `where`, the
  * page's filters on the class as one condition over `$x` (page-filters.ts), put in before the columns are taken; none,
- * no filter.
+ * no filter; `dates`, the ones a versioned class's `all` takes.
  */
-export function classRelation(cls: string, properties: readonly string[], where?: ValueSpecification): ValueSpecification {
-  const all = fn('getAll', element(cls));
+export function classRelation(cls: string, properties: readonly string[], where?: ValueSpecification,
+  dates: readonly ValueSpecification[] = []): ValueSpecification {
+  const all = fn('getAll', element(cls), ...dates);
   const rows = where === undefined ? all : fn('filter', all, lambda(['x'], where));
   return projectObjects(rows, properties.map((p) => derive(p, lambda(['x'], property(variable('x'), p))))).node;
 }

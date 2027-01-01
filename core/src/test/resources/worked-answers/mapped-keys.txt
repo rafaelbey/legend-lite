@@ -1,0 +1,222 @@
+@@seed XK
+S|1|a|10
+S|2|b|20
+S|3|c|30
+E|1|1|x|1
+E|2|1|y|2
+E|3|2|z|1
+G|1|a
+G|2|b
+@@model XK
+###Pure
+Class t::Src { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::SE { id: Integer[1]; key: Integer[1]; txt: String[1]; g: t::SG[0..1]; }
+Class t::SG { label: String[1]; }
+Class t::T { k: Integer[1]; name: String[1]; own: t::Own[0..1]; parts: t::Part[*]; words: String[*];
+  up() { $this.name->toUpper() }: String[1]; extraTxt() { $this.one.txt }: String[0..1]; firstKeys() { $this.extras->map(e|$e.txt)->sort()->joinStrings(',') }: String[1];
+  long() { $this.extras->filter(e|$e.txt != 'x') }: t::Extra[*]; count() { $this.extras->size() }: Integer[1]; }
+Class t::Own { k: Integer[1]; loud: String[1]; deep: t::Own2[0..1]; }
+Class t::Own2 { k: Integer[1]; }
+Class t::Part { txt: String[1]; g: t::PG[0..1]; }
+Class t::PG { label: String[1]; }
+Class t::Extra { key: Integer[1]; txt: String[1]; glabel: String[0..1]; g: t::EG[0..1]; }
+Class t::EG { label: String[1]; }
+Class t::P2 { key: Integer[1]; txt: String[1]; inner: t::PG[0..1]; me: t::Part[0..1]; }
+Association t::A1 { ts: t::T[*]; extras: t::Extra[*]; }
+Association t::A2 { t1: t::T[*]; one: t::Extra[0..1]; }
+Association t::A3 { t3: t::T[*]; labelled: t::Extra[*]; }
+Association t::A4 { t4: t::T[*]; pures: t::P2[*]; }
+Association t::A5 { owner: t::Own[0..1]; ownExtras: t::Extra[*]; }
+Association t::A6 { t6: t::T[*]; viaDerived: t::Extra[*]; }
+Association t::A7 { t7: t::T[*]; twoConds: t::Extra[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, GID INTEGER)
+  Table G (ID INTEGER PRIMARY KEY, LABEL VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+  Join EG (E.GID = G.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Src: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE }
+  *t::SE: Relational { ~mainTable [t::DB]E id: [t::DB]E.ID, key: [t::DB]E.KEY, txt: [t::DB]E.TXT, g: [t::DB]@EG }
+  *t::SG: Relational { ~mainTable [t::DB]G label: [t::DB]G.LABEL }
+  *t::T[t]: Pure { ~src t::Src k: $src.k, name: $src.name, own[own]: $src, parts[part]: $src.es, words: $src.es.txt }
+  *t::Own[own]: Pure { ~src t::Src k: $src.k, loud: $src.name->toUpper(), deep[own2]: $src }
+  *t::Own2[own2]: Pure { ~src t::Src k: $src.k + 100 }
+  *t::Part[part]: Pure { ~src t::SE txt: $src.txt, g[pg]: $src.g }
+  *t::PG[pg]: Pure { ~src t::SG label: $src.label }
+  *t::P2[p2]: Pure { ~src t::SE key: $src.key, txt: $src.txt, inner[pg]: $src.g, me[part]: $src }
+  *t::EG[eg]: Relational { ~mainTable [t::DB]G label: [t::DB]G.LABEL }
+  *t::Extra[extra]: Relational { ~mainTable [t::DB]E key: [t::DB]E.KEY, txt: [t::DB]E.TXT, glabel: [t::DB]@EG | G.LABEL, g[eg]: [t::DB]@EG }
+  t::A1: XStore { extras[t, extra]: $this.k == $that.key, ts[extra, t]: $this.key == $that.k }
+  t::A2: XStore { one[t, extra]: $this.k == $that.key && $that.txt != 'y' }
+  t::A3: XStore { labelled[t, extra]: $this.name == $that.glabel, t3[extra, t]: $this.glabel == $that.name }
+  t::A4: XStore { pures[t, p2]: $this.k == $that.key, t4[p2, t]: $this.key == $that.k }
+  t::A5: XStore { ownExtras[own, extra]: $this.k == $that.key, owner[extra, own]: $this.key == $that.k }
+  t::A6: XStore { viaDerived[t, extra]: $this.up() == $that.txt->toUpper() || $this.k == $that.key }
+  t::A7: XStore { twoConds[t, extra]: $this.k == $that.key && $this.name == $that.glabel }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q XK project_assoc t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.extras.txt])->sort([~k->ascending(), ~x->ascending()])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+[3, null]
+@@q XK project_assoc_to_one t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.one.txt])->sort(~k->ascending())
+@@a in order
+[1, x]
+[2, z]
+[3, null]
+@@q XK project_assoc_join_leaf t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.extras.glabel])->sort([~k->ascending(), ~x->ascending()])
+@@a in order
+[1, a]
+[1, b]
+[2, a]
+[3, null]
+@@q XK project_assoc_pure t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.pures.txt])->sort([~k->ascending(), ~x->ascending()])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+[3, null]
+@@q XK project_rel_to_pure t::RT
+t::Extra.all()->project(~[x: e|$e.txt, k: e|$e.ts.k])->sort([~x->ascending(), ~k->ascending()])
+@@a in order
+[x, 1]
+[y, 1]
+[z, 2]
+@@q XK project_assoc_and_own t::RT
+t::T.all()->project(~[k: t|$t.k, l: t|$t.own.loud, x: t|$t.extras.txt])->sort([~k->ascending(), ~x->ascending()])
+@@a in order
+[1, A, x]
+[1, A, y]
+[2, B, z]
+[3, C, null]
+@@q XK project_assoc_and_parts t::RT
+t::T.all()->project(~[k: t|$t.k, p: t|$t.parts.g.label, x: t|$t.one.txt])->sort([~k->ascending(), ~p->ascending()])
+@@a in order
+[1, a, x]
+[1, b, x]
+[2, a, z]
+[3, null, null]
+@@q XK project_count t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.extras->size()])->sort(~k->ascending())
+@@a in order
+[1, 2]
+[2, 1]
+[3, 0]
+@@q XK project_count_and_own t::RT
+t::T.all()->project(~[l: t|$t.own.loud, n: t|$t.extras->size()])->sort(~l->ascending())
+@@a in order
+[A, 2]
+[B, 1]
+[C, 0]
+@@q XK project_filter_exists t::RT
+t::T.all()->filter(t|$t.extras->exists(e|$e.txt == 'z'))->project(~[k: t|$t.k])
+@@a
+[2]
+@@q XK project_filter_exists_own t::RT
+t::T.all()->filter(t|$t.extras->exists(e|$e.txt == 'z'))->project(~[l: t|$t.own.loud])
+@@a
+[B]
+@@q XK groupby_assoc t::RT
+t::T.all()->groupBy([t|$t.k], [agg(t|$t.extras.txt, y|$y->count())], ['k','n'])->sort('k')
+@@a in order
+[1, 2]
+[2, 1]
+[3, 0]
+@@q XK nav_root_project t::RT
+t::T.all().extras->project(~[x: e|$e.txt])->sort(~x->ascending())
+@@a in order
+[x]
+[y]
+[z]
+[null]
+@@q XK rel_filter_pure t::RT
+t::Extra.all()->filter(e|$e.ts->exists(t|$t.name == 'a'))->project(~[x: e|$e.txt])->sort(~x->ascending())
+@@a in order
+[x]
+[y]
+@@q XK rel_count_pure t::RT
+t::Extra.all()->project(~[x: e|$e.txt, n: e|$e.ts->size()])->sort(~x->ascending())
+@@a in order
+[x, 1]
+[y, 1]
+[z, 1]
+@@q XK project_assoc_exists t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras->exists(e|$e.txt == 'y')])->sort(~k->ascending())
+@@a in order
+[1, true]
+[2, false]
+[3, false]
+@@q XK project_assoc_join t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.txt->joinStrings(',')])->sort(~k->ascending())
+@@a in order
+[1, x,y]
+[2, z]
+[3, null]
+@@q XK project_assoc_filter t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras->filter(e|$e.txt != 'x').txt])->sort([~k->ascending(), ~b->ascending()])
+@@a in order
+[1, y]
+[2, z]
+[3, null]
+@@q XK project_assoc_two_hops t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.g.label])->sort([~k->ascending(), ~b->ascending()])
+@@a in order
+[1, a]
+[1, b]
+[2, a]
+[3, null]
+@@q XK project_assoc_back t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.ts.name])->sort([~k->ascending(), ~b->ascending()])
+@@a in order
+[1, a]
+[1, a]
+[2, b]
+[3, null]
+@@q XK groupby_by_assoc t::RT
+t::T.all()->groupBy([t|$t.extras.txt], [agg(t|$t.k, y|$y->sum())], ['x','s'])->sort('x')
+@@a in order
+[x, 1]
+[y, 1]
+[z, 2]
+[null, 3]
+@@q XK derived_extra t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extraTxt()])->sort(~k->ascending())
+@@a in order
+[1, x]
+[2, z]
+[3, null]
+@@q XK derived_count t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.count()])->sort(~k->ascending())
+@@a in order
+[1, 2]
+[2, 1]
+[3, 0]
+@@q XK sort_by_assoc t::RT
+t::T.all()->sortBy(t|$t.one.txt->toOne())->project(~[k: t|$t.k])
+@@a
+[1]
+[2]
+[3]
+@@q XK filter_assoc_leaf t::RT
+t::T.all()->filter(t|$t.one.txt == 'z')->project(~[k: t|$t.k, n: t|$t.name])
+@@a
+[2, b]
+@@q XK filter_assoc_empty t::RT
+t::T.all()->filter(t|$t.extras->isEmpty())->project(~[k: t|$t.k])
+@@a
+[3]

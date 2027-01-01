@@ -112,7 +112,7 @@ export function membersFrom(result: ResultTable, depth: number): MemberPath[] {
   const out: MemberPath[] = [];
   for (let r = 0; r < result.rowCount; r++) {
     const path: GroupKey[] = [];
-    for (let g = 0; g < depth; g++) path.push(groupValue(result.columns[g]?.values[r] ?? null));
+    for (let g = 0; g < depth; g++) path.push(groupValue(result.columns[g]?.values[r] ?? null, result.columns[g]?.type));
     out.push(path);
   }
   return out;

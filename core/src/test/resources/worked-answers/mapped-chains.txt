@@ -1,0 +1,113 @@
+@@seed C
+S|1|a|10
+S|2|b|-20
+E|1|1|x
+E|2|1|y
+E|3|2|z
+@@model C
+###Pure
+Class t::A { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::AE[*]; }
+Class t::AE { txt: String[1]; key: Integer[1]; }
+Class t::B { k: Integer[1]; label: String[1]; amt: Integer[1]; kids: t::BE[*]; view: t::BV[1]; words: String[*]; }
+Class t::BE { txt: String[1]; key: Integer[1]; }
+Class t::BV { loud: String[1]; k: Integer[1]; }
+Class t::C { k: Integer[1]; title: String[1]; size: String[1]; kids: t::CE[*]; view: t::CV[1]; inner: String[1]; words: String[*]; twice() { $this.k * 2 }: Integer[1]; }
+Class t::CE { txt: String[1]; key: Integer[1]; }
+Class t::CV { loud: String[1]; k: Integer[1]; }
+Class t::X { txt: String[1]; }
+Association t::CX { cs: t::C[*]; xs: t::X[*]; }
+Association t::CP { cs2: t::C[*]; ps: t::PX[*]; }
+Class t::PX { txt: String[1]; own: t::CE[0..1]; }
+Class t::D { k: Integer[1]; up: String[1]; kids: t::DE[*]; }
+Class t::DE { t: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+)
+###Mapping
+Mapping t::M1
+(
+  *t::A: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE }
+  *t::AE: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT, key: [t::DB]E.KEY }
+)
+Mapping t::M2
+(
+  *t::B: Pure { ~src t::A ~filter $src.k < 100 k: $src.k, label: 'L' + $src.name, amt: $src.amt, kids: $src.es, view: $src, words: $src.es.txt }
+  *t::BE: Pure { ~src t::AE txt: $src.txt->toUpper(), key: $src.key }
+  *t::BV: Pure { ~src t::A loud: $src.name->toUpper(), k: $src.k }
+)
+Mapping t::M3
+(
+  *t::C[c]: Pure { ~src t::B k: $src.k, title: $src.label + '!', size: if($src.amt > 0, |'big', |'small'), kids[ce]: $src.kids, view[cv]: $src, inner: $src.view.loud, words: $src.words }
+  *t::CE[ce]: Pure { ~src t::BE txt: '<' + $src.txt + '>', key: $src.key }
+  *t::CV[cv]: Pure { ~src t::B loud: $src.view.loud, k: $src.k }
+  *t::X[x]: Relational { ~mainTable [t::DB]E +key: Integer[1]: [t::DB]E.KEY, txt: [t::DB]E.TXT }
+  *t::PX[px]: Pure { ~src t::BE +key: Integer[1]: $src.key, txt: $src.txt, own[ce]: $src }
+  t::CX: XStore { xs[c, x]: $this.k == $that.key }
+  t::CP: XStore { ps[c, px]: $this.k == $that.key }
+)
+Mapping t::M4
+(
+  *t::D: Pure { ~src t::C k: $src.k, up: $src.title->toLower(), kids: $src.kids }
+  *t::DE: Pure { ~src t::CE t: $src.txt }
+)
+###Connection
+RelationalDatabaseConnection t::Co { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+ModelChainConnection t::Ch3 { mappings: [ t::M2, t::M1 ]; }
+ModelChainConnection t::Ch2 { mappings: [ t::M1 ]; }
+ModelChainConnection t::Ch4 { mappings: [ t::M3, t::M2, t::M1 ]; }
+###Runtime
+Runtime t::R2 { mappings: [ t::M2 ]; connections: [ ModelStore: [ m: t::Ch2 ], t::DB: [ c: t::Co ] ]; }
+Runtime t::R3 { mappings: [ t::M3 ]; connections: [ ModelStore: [ m: t::Ch3 ], t::DB: [ c: t::Co ] ]; }
+Runtime t::R4 { mappings: [ t::M4 ]; connections: [ ModelStore: [ m: t::Ch4 ], t::DB: [ c: t::Co ] ]; }
+@@q C b_project t::R2
+t::B.all()->project(~[k: x|$x.k, l: x|$x.label, t: x|$x.kids.txt, v: x|$x.view.loud])->sort([~k->ascending(), ~t->ascending()])
+@@a in order
+[1, La, X, A]
+[1, La, Y, A]
+[2, Lb, Z, B]
+@@q C c_project t::R3
+t::C.all()->project(~[k: x|$x.k, t: x|$x.title, s: x|$x.size, i: x|$x.inner])->sort(~k->ascending())
+@@a in order
+[1, La!, big, A]
+[2, Lb!, small, B]
+@@q C c_project_kids t::R3
+t::C.all()->project(~[k: x|$x.k, t: x|$x.kids.txt])->sort([~k->ascending(), ~t->ascending()])
+@@a in order
+[1, <X>]
+[1, <Y>]
+[2, <Z>]
+@@q C c_project_view t::R3
+t::C.all()->project(~[k: x|$x.k, t: x|$x.view.loud])->sort(~k->ascending())
+@@a in order
+[1, A]
+[2, B]
+@@q C c_filter_kids t::R3
+t::C.all()->filter(x|$x.kids->exists(k|$k.txt == '<Z>'))->project(~[k: x|$x.k])
+@@a
+[2]
+@@q C c_assoc_project t::R3
+t::C.all()->project(~[k: x|$x.k, t: x|$x.xs.txt])->sort([~k->ascending(), ~t->ascending()])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+@@q C c_groupby t::R3
+t::C.all()->groupBy([x|$x.size], [agg(x|$x.k, y|$y->sum())], ['s','n'])->sort('s')
+@@a in order
+[big, 1]
+[small, 2]
+@@q C d_project t::R4
+t::D.all()->project(~[k: x|$x.k, u: x|$x.up, t: x|$x.kids.t])->sort([~k->ascending(), ~t->ascending()])
+@@a in order
+[1, la!, <X>]
+[1, la!, <Y>]
+[2, lb!, <Z>]
+@@q C c_chained_from t::R3
+t::C.all()->project(~[k: x|$x.k, t: x|$x.title])->sort(~k->ascending())
+@@a in order
+[1, La!]
+[2, Lb!]

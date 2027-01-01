@@ -68,6 +68,8 @@ with os.fdopen(os.open(props, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w"
 print("wrote", props, "and", key, "project:", proj)
 PY
   echo "export LEGENDLITE_PCT_CLOUD_PROPERTIES=\$HOME/.legendlite/cloud-pct.properties"
+  # what a client of Google's signs in with: a load of the history tests does, by itself
+  echo "export GOOGLE_APPLICATION_CREDENTIALS=\$HOME/.legendlite/bigquery-sa.json"
   exit 0
 fi
 if [ "$1" = --snowflake ]; then

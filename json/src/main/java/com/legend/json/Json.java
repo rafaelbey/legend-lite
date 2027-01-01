@@ -94,12 +94,27 @@ public final class Json {
      *
      * @param maxDepth Maximum nesting depth. Inputs exceeding this throw
      *                 {@link IllegalArgumentException}. Default: {@link #DEFAULT_MAX_DEPTH}.
+     * @param names    The most distinct short strings read as one {@code String} each (a repeated string past that
+     *                 many is a new {@code String} each time, equal to the others). Default: {@link #FEW_NAMES}.
      */
-    public record Config(int maxDepth) {
+    public record Config(int maxDepth, int names) {
         public static final Config DEFAULT = new Config(DEFAULT_MAX_DEPTH);
+
+        /** The distinct short strings a document's table keeps unless its reader says otherwise: enough for a
+         *  document's keys and kinds, and bounded for one whose strings are its data. */
+        public static final int FEW_NAMES = 4096;
+
+        /** Every distinct short string kept: for a document whose strings are names, each repeated many times, such
+         *  as a model's (its elements' paths, its properties, tables and columns), which its reader holds anyway. */
+        public static final int EVERY_NAME = Integer.MAX_VALUE;
 
         public Config {
             if (maxDepth < 1) throw new IllegalArgumentException("maxDepth must be >= 1");
+            if (names < 0) throw new IllegalArgumentException("names must be >= 0");
+        }
+
+        public Config(int maxDepth) {
+            this(maxDepth, FEW_NAMES);
         }
     }
 
@@ -897,7 +912,7 @@ public final class Json {
         /** The most digits of an exponent that is read: the reader's exact decimal ({@code java.math.BigDecimal})
          *  refuses an exponent that takes its scale, the fraction's digits less the exponent, out of an
          *  {@code int}, and nine digits under a fraction of at most {@link #MOST_FRACTION_DIGITS} never do. */
-        private static final int MOST_EXPONENT_DIGITS = 9;
+        static final int MOST_EXPONENT_DIGITS = 9;
         /** The most digits of a fraction that is read beside an exponent ({@link #MOST_EXPONENT_DIGITS}). */
         public static final int MOST_FRACTION_DIGITS = 1_000_000_000;
 
@@ -1172,10 +1187,10 @@ public final class Json {
      * 9.5 MB model's JSON parsed in about half the time in the browser's module; the measurements in
      * {@code docs/records/pmcd-json-speed-2026-12-15/}).
      */
-    private static final class Parser {
-        /** The most distinct strings a document's table holds; past it a string is read new (the table bounded for a
-         *  document whose strings are its data). */
-        private static final int MAX_STRINGS = 4096;
+    static final class Parser {
+        /** The most places of the table a string is looked for in, or placed in: strings that share a hash fill one
+         *  run of places, and a document can spell as many as it likes. */
+        private static final int PROBES = 64;
         /** The longest string the table holds: a repeated string is a name, a key or a kind. */
         private static final int SHORT = 64;
 
@@ -1366,25 +1381,39 @@ public final class Json {
         private String canonical(int start, int len, int h) {
             String[] table = strings;
             int mask = table.length - 1;
-            int i = (h ^ (h >>> 16)) & mask;
-            for (String k = table[i]; k != null; k = table[i]) {
+            int i = slot(h, mask);
+            for (int probes = 0; probes < PROBES; probes++) {
+                String k = table[i];
+                if (k == null) {
+                    String string = src.substring(start, start + len);
+                    if (stringCount < config.names()) {
+                        table[i] = string;
+                        lastSlot = i;
+                        if (++stringCount * 2 > table.length) {
+                            grow();
+                        }
+                    } else {
+                        lastSlot = -1;
+                    }
+                    return string;
+                }
                 if (k.length() == len && k.hashCode() == h && sameChars(k, start, len)) {
                     lastSlot = i;
                     return k;
                 }
                 i = (i + 1) & mask;
             }
-            String string = src.substring(start, start + len);
-            if (stringCount < MAX_STRINGS) {
-                table[i] = string;
-                lastSlot = i;
-                if (++stringCount * 2 > table.length) {
-                    grow();
-                }
-            } else {
-                lastSlot = -1;
-            }
-            return string;
+            // no place within the probes a lookup makes (strings that share a hash fill one run of the table): read
+            // new and not kept, so a string costs a bounded number of comparisons whatever the document spells
+            lastSlot = -1;
+            return src.substring(start, start + len);
+        }
+
+        /** Where a string of hash {@code h} is first looked for in a table of {@code mask + 1} places: the hash
+         *  multiplied through, its high bits taken, so that names whose hashes run in sequence ({@code COL_1},
+         *  {@code COL_2}, ...) are spread over the table and do not fill one run of it. */
+        private static int slot(int h, int mask) {
+            return (h * 0x9E3779B9) >>> Integer.numberOfLeadingZeros(mask);
         }
 
         private boolean sameChars(String k, int start, int len) {
@@ -1409,9 +1438,18 @@ public final class Json {
                 String k = old[j];
                 if (k != null) {
                     int h = k.hashCode();
-                    int i = (h ^ (h >>> 16)) & mask;
-                    while (table[i] != null) {
+                    int i = slot(h, mask);
+                    int probes = 0;
+                    while (table[i] != null && ++probes < PROBES) {
                         i = (i + 1) & mask;
+                    }
+                    if (table[i] != null) {
+                        // no place within a lookup's probes in the new table: kept no longer (read new the next time)
+                        stringCount--;
+                        if (j == last) {
+                            lastSlot = -1;
+                        }
+                        continue;
                     }
                     table[i] = k;
                     tableNodes[i] = oldNodes[j];
@@ -1426,38 +1464,94 @@ public final class Json {
 
         /**
          * The rest of a string whose characters from {@code start} to {@code pos} are plain: from {@code pos}, escapes
-         * decoded, a control character or the text's end refused -- the character-at-a-time reader's loop, and its
-         * messages at its positions.
+         * decoded, a control character or the text's end refused, each at its place. The closing quote is found
+         * first, then the characters between escapes are copied a run at a time into an array of the string's size.
          */
         private String finishString(int start) {
-            StringBuilder out = new StringBuilder(pos - start + 16);
-            out.append(src, start, pos);
+            int firstEscape = pos;
+            int escaped = 0;
+            boolean closed = false;
             while (pos < end) {
                 char c = src.charAt(pos++);
-                if (c == '"') return out.toString();
+                if (c == '"') {
+                    closed = true;
+                    break;
+                }
                 if (c == '\\') {
                     if (pos >= end) throw error("Bad escape at end of string");
                     char e = src.charAt(pos++);
                     switch (e) {
-                        case '"'  -> out.append('"');
-                        case '\\' -> out.append('\\');
-                        case '/'  -> out.append('/');
-                        case 'n'  -> out.append('\n');
-                        case 'r'  -> out.append('\r');
-                        case 't'  -> out.append('\t');
-                        case 'b'  -> out.append('\b');
-                        case 'f'  -> out.append('\f');
-                        case 'u'  -> {
+                        case '"', '\\', '/', 'n', 'r', 't', 'b', 'f' -> escaped++;
+                        case 'u' -> {
                             if (pos + 4 > end) throw error("Bad unicode escape");
-                            out.append((char) Integer.parseInt(src.substring(pos, pos + 4), 16));
+                            Integer.parseInt(src.substring(pos, pos + 4), 16);
+                            pos += 4;
+                            escaped += 5;
+                        }
+                        default -> throw error("Invalid escape: \\" + e);
+                    }
+                } else if (c < 0x20) {
+                    throw error("Unescaped control character in string: 0x" + Integer.toHexString(c));
+                }
+            }
+            if (!closed) {
+                throw error("Unterminated string");
+            }
+            int close = pos - 1;
+            char[] out = new char[close - start - escaped];
+            src.getChars(start, firstEscape, out, 0);
+            int n = firstEscape - start;
+            int at = firstEscape;
+            while (at < close) {
+                // every character from here to the quote was checked above: a backslash starts a whole escape
+                int e = at + 1;
+                switch (src.charAt(e)) {
+                    case '"'  -> out[n++] = '"';
+                    case '\\' -> out[n++] = '\\';
+                    case '/'  -> out[n++] = '/';
+                    case 'n'  -> out[n++] = '\n';
+                    case 'r'  -> out[n++] = '\r';
+                    case 't'  -> out[n++] = '\t';
+                    case 'b'  -> out[n++] = '\b';
+                    case 'f'  -> out[n++] = '\f';
+                    default -> {
+                        out[n++] = (char) Integer.parseInt(src.substring(e + 1, e + 5), 16);
+                        e += 4;
+                    }
+                }
+                at = e + 1;
+                int next = src.indexOf('\\', at);
+                if (next < 0 || next > close) {
+                    next = close;
+                }
+                src.getChars(at, next, out, n);
+                n += next - at;
+                at = next;
+            }
+            return new String(out);
+        }
+
+        /** Past a string, checked as {@link #parseString} checks it (each refusal its message at its place), nothing
+         *  kept ({@link JsonCursor#skip}). */
+        void skipString() {
+            expect('"');
+            while (pos < end) {
+                char c = src.charAt(pos++);
+                if (c == '"') return;
+                if (c == '\\') {
+                    if (pos >= end) throw error("Bad escape at end of string");
+                    char e = src.charAt(pos++);
+                    switch (e) {
+                        case '"', '\\', '/', 'n', 'r', 't', 'b', 'f' -> { }
+                        case 'u' -> {
+                            if (pos + 4 > end) throw error("Bad unicode escape");
+                            Integer.parseInt(src.substring(pos, pos + 4), 16);
                             pos += 4;
                         }
                         default -> throw error("Invalid escape: \\" + e);
                     }
                 } else if (c < 0x20) {
                     throw error("Unescaped control character in string: 0x" + Integer.toHexString(c));
-                } else {
-                    out.append(c);
                 }
             }
             throw error("Unterminated string");
@@ -1480,19 +1574,44 @@ public final class Json {
         }
 
         Num parseNumber() {
+            int start = pos;
+            int kind = scanNumber();
+            return numberOf(src, start, pos, (kind & FLOAT) != 0, (kind & ASCII) != 0);
+        }
+
+        /** {@link #scanNumber}'s answer: the number has a fraction or an exponent. */
+        static final int FLOAT = 1;
+        /** {@link #scanNumber}'s answer: every digit of the number is ASCII. */
+        static final int ASCII = 2;
+        /**
+         * {@link #scanNumber}'s answer: {@link #numberOf} may refuse the number, which the grammar passed. It may
+         * refuse a digit that is not ASCII ({@code Double.parseDouble} reads none), and an exponent of more than
+         * {@link CompactCheck#MOST_EXPONENT_DIGITS} digits, or one beside a fraction of more than
+         * {@link CompactCheck#MOST_FRACTION_DIGITS}: the exact decimal refuses an exponent or a scale out of an
+         * {@code int} ({@code 1e99999999999}). It refuses no other number.
+         */
+        static final int UNSURE = 4;
+
+        /**
+         * The number at {@code pos}, checked against the grammar (each refusal its message at its place) and passed:
+         * {@link #FLOAT}, {@link #ASCII} and {@link #UNSURE} as they hold of it. Its value is {@link #numberOf}'s, read
+         * when it is asked for; a number {@link JsonCursor} passes is read only when it is {@link #UNSURE}, so that it
+         * is refused as {@link Json#parse} refuses it (the second audit of PR #324, 2026-12-16: a skip passed
+         * {@code 1e99999999999}, and lite's request check with it).
+         */
+        int scanNumber() {
             // RFC 8259 §6 grammar:
             //   number = [ "-" ] int [ frac ] [ exp ]
             //   int    = "0" / ( digit1-9 *DIGIT )             -- no leading zeros
             //   frac   = "." 1*DIGIT                            -- requires digits after "."
             //   exp    = ("e"|"E") [ "+"|"-" ] 1*DIGIT          -- requires digits after "e"
-            int start = pos;
             if (peek() == '-') pos++;
 
             // Integer part: "0" or digit1-9 followed by any digits.
             if (pos >= end) throw error("Invalid number: expected digit");
             char first = src.charAt(pos);
             // whether every digit is ASCII (Character.isDigit takes other scripts' digits too, which Long.parseLong
-            // reads): only then is a whole number's value summed here
+            // reads): only then is a whole number's value summed here, and only then is a float sure to be read
             boolean ascii = true;
             if (first == '0') {
                 pos++;
@@ -1511,6 +1630,8 @@ public final class Json {
             }
 
             boolean isFloat = false;
+            boolean wide = false;
+            int fraction = 0;
 
             // Optional fraction.
             if (pos < end && src.charAt(pos) == '.') {
@@ -1519,7 +1640,12 @@ public final class Json {
                 if (pos >= end || !digit(src.charAt(pos))) {
                     throw error("Number fraction requires at least one digit after '.'");
                 }
-                while (pos < end && digit(src.charAt(pos))) pos++;
+                int from = pos;
+                while (pos < end && digit(src.charAt(pos))) {
+                    ascii &= src.charAt(pos) <= '9';
+                    pos++;
+                }
+                fraction = pos - from;
             }
 
             // Optional exponent.
@@ -1530,9 +1656,18 @@ public final class Json {
                 if (pos >= end || !digit(src.charAt(pos))) {
                     throw error("Number exponent requires at least one digit");
                 }
-                while (pos < end && digit(src.charAt(pos))) pos++;
+                int from = pos;
+                while (pos < end && digit(src.charAt(pos))) {
+                    ascii &= src.charAt(pos) <= '9';
+                    pos++;
+                }
+                wide = pos - from > CompactCheck.MOST_EXPONENT_DIGITS || fraction > CompactCheck.MOST_FRACTION_DIGITS;
             }
+            return (isFloat ? FLOAT : 0) | (ascii ? ASCII : 0) | (wide || !ascii ? UNSURE : 0);
+        }
 
+        /** The value of the number at {@code start} to {@code end}, which the grammar passed. */
+        static Num numberOf(String src, int start, int pos, boolean isFloat, boolean ascii) {
             if (!isFloat && ascii && pos - start < 19) {
                 // a whole number of at most 18 digits, summed as Long.parseLong reads it (no overflow, no substring)
                 int i = start;

@@ -45,7 +45,7 @@ fn facts_are_duckdbs() {
         r#"{"relational":true,"inProcess":true,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"#
             + r#""inMemoryPath":":memory:","scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
-            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":["SET threads TO 1"],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
+            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":["SET threads TO 1"],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647,"hasErf":false,"landingSessionSetup":[]}"#
     );
 }
 
@@ -125,7 +125,7 @@ fn the_interfaces_defaults_answer_as_javas() {
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"#
             + r#""keysSnapshot":{"refused":{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached "#
             + r#"Plain, which says no snapshot for it"}},"resultColumnLimit":{"refused":{"kind":"DIALECT_CAPABILITY","#
-            + r#""message":"a dynamic pivot's probe plan reached Plain, which says no column limit for it"}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
+            + r#""message":"a dynamic pivot's probe plan reached Plain, which says no column limit for it"}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647,"hasErf":false,"landingSessionSetup":[]}"#
     );
     assert_eq!(d.script(&["a".into(), "b".into()]), "a;\nb;");
     // no statement, no `;` (main's terminatedEach, #153: 2026-12-08, the merge of main at 2a35b99442)
@@ -1535,4 +1535,65 @@ fn a_bad_type_table_is_refused_as_bad_args_are() {
     let lone = r#"{"_type":"select","projections":[{"expr":{"_type":"nullLit","type":{"_type":"typed","sqlType":{"_type":"ref","n":0},"nullable":true}},"alias":"x","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}"#;
     let refused = dispatch(DUCKDB, "query.render", &wrap("query", lone)).unwrap_err();
     assert_eq!((refused.kind(), refused.message.as_str()), ("ILLEGAL_ARGUMENT", "unknown SQL type tag 'ref'"));
+}
+
+// ---------------------------------------------------------------- the resync with main e1ec68ff6f (stage R, step R2)
+
+/// A PLACED REFUSAL UNDER THE SWAP that the MIR's reader meets (the sources `held`, `deployed`: rulings 71, 72)
+/// crosses the seam as `NOT_IMPLEMENTED` -- Java's `com.legend.error.NotImplementedException`, which the JVM rethrows
+/// by that kind -- with the one wording; a LOUD TEMPORARY and any other reading failure stay `ILLEGAL_ARGUMENT`.
+#[test]
+fn a_refusal_under_the_swap_is_not_implemented_at_the_seam() {
+    let select_from = |source: &str| {
+        RAW_SELECT.replace(
+            r#"{"_type":"rawSql","sql":"select 3 as V","alias":"_p","outputs":[],"writtenFor":"DuckDB"}"#,
+            source,
+        )
+    };
+    for (source, area, ruling) in [
+        (r#"{"_type":"held","identity":"i","alias":"h","outputs":[]}"#, "deephaven", 71),
+        (r#"{"_type":"deployed","accessPoint":"p","alias":"d","outputs":[]}"#, "deployed-read", 72),
+    ] {
+        for op in ["query.render", "query.renderInline", "query.renderStatement", "passed"] {
+            let r = refused(op, &wrap("query", &select_from(source)));
+            assert_eq!((r.class, r.kind()), (Refusal::NOT_IMPLEMENTED, "NOT_IMPLEMENTED"), "{op}: {r:?}");
+            assert!(
+                r.message.contains(&format!(
+                    " is not in the Rust SQL layer yet: refused under the swap [{area}] (--//core_rust:swap; ruling \
+                     {ruling}); main's Java answers it with the flag unset"
+                )),
+                "{op}: {}",
+                r.message
+            );
+        }
+    }
+    let r = refused("query.render", &wrap("query", &select_from(r#"{"_type":"nope"}"#)));
+    assert_eq!((r.kind(), r.message.as_str()), ("ILLEGAL_ARGUMENT", "unknown source tag 'nope'"));
+    let ddl = r#"{"_type":"createSchema","schema":"S","quoted":false,"in":{"name":"lake","schema":"main"}}"#;
+    let r = refused("ddl.render", &wrap("ddl", ddl));
+    assert_eq!(
+        (r.kind(), r.message.as_str()),
+        ("ILLEGAL_ARGUMENT", "createSchema.in is not replayed yet (stage R, R3)")
+    );
+}
+
+/// main's two facts of e1ec68ff6f: `hasErf` (ClickHouse, Postgres and Trino write `erf` themselves; main's renderer
+/// base answers no) and `landingSessionSetup` (Postgres's two texts; none elsewhere), for every dialect the seam names.
+#[test]
+fn has_erf_and_landing_session_setup_are_mains_per_dialect() {
+    for name in [
+        "BigQuery", "ClickHouse", "Databricks", "DuckDb", "H2", "MariaDb", "MongoDb", "MySql", "Postgres", "SQLite",
+        "Snowflake", "Trino",
+    ] {
+        let spec = format!(r#"{{"dialect":"{name}"}}"#);
+        let facts = dispatch(&spec, "facts", "{}").unwrap_or_else(|r| panic!("{name}: {r}"));
+        let has_erf = matches!(name, "ClickHouse" | "Postgres" | "Trino");
+        assert!(facts.contains(&format!(r#""hasErf":{has_erf},"#)), "{name}: {facts}");
+        let landing = if name == "Postgres" {
+            r#""landingSessionSetup":["SET DateStyle='ISO'","SET extra_float_digits=3"]}"#
+        } else {
+            r#""landingSessionSetup":[]}"#
+        };
+        assert!(facts.ends_with(landing), "{name}: {facts}");
+    }
 }

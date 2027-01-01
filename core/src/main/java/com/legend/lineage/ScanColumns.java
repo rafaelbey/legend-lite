@@ -100,8 +100,11 @@ public final class ScanColumns {
                         use(p.expr(), env, ctx, out);
                     }
                 }
-                if (s.where() != null) {
-                    use(s.where(), env, VALUE, out);
+                for (SqlExpr c : s.where() == null ? List.<SqlExpr>of()
+                        : com.legend.sql.Conditions.conjunctsAsWritten(s.where())) {
+                    // what a subquery compares with the row it is asked of joins the two
+                    use(c, env, java.util.Collections.disjoint(com.legend.sql.OuterReads.of(c), outer.keySet())
+                            ? VALUE : JOIN, out);
                 }
                 for (SqlExpr g : s.groupBy()) {
                     // an INNER select's PASS-THROUGH grouped key (grouped
@@ -150,10 +153,13 @@ public final class ScanColumns {
             case SqlSource.Join j -> rootSpine(j.left(), out);
             case SqlSource.Table t -> out.add(t.alias());
             case SqlSource.Cte c -> out.add(c.alias());
+            case SqlSource.Held h -> out.add(h.alias());
+            case SqlSource.Deployed d -> out.add(d.alias());
             case SqlSource.RawSql raw -> out.add(raw.alias());
             case SqlSource.GridReport g -> out.add(g.alias());
             case SqlSource.Catalog c -> out.add(c.alias());
             case SqlSource.Subselect s -> out.add(s.alias());
+            case SqlSource.Unpivot up -> out.add(up.alias());
             case SqlSource.Pivot p -> rootSpine(p.source(), out);
             case SqlSource.Values v -> out.add(v.alias());
             case SqlSource.ListElements le -> out.add(le.alias());
@@ -223,11 +229,21 @@ public final class ScanColumns {
                 // even when nothing outside reads its columns
                 scanQuery(s.inner(), outer, out, false);
             }
+            case SqlSource.Unpivot up -> {
+                env.put(up.alias(), subResolver(up.rows(), outer, out));
+                scanQuery(up.rows(), outer, out, false);
+            }
             case SqlSource.Values v -> env.put(v.alias(),
                     (col, ctx, o) -> { });
             case SqlSource.ListElements le -> env.put(le.alias(),
                     (col, ctx, o) -> { });
             case SqlSource.RawSql raw -> env.put(raw.alias(),
+                    (col, ctx, o) -> { });
+            // a table the session holds: its columns' stores are the statement's that made it, another step's
+            case SqlSource.Held h -> env.put(h.alias(),
+                    (col, ctx, o) -> { });
+            // what a deploy made: the stores behind it are the deploy's statement's
+            case SqlSource.Deployed d -> env.put(d.alias(),
                     (col, ctx, o) -> { });
             case SqlSource.GridReport g -> env.put(g.alias(),
                     (col, ctx, o) -> { });

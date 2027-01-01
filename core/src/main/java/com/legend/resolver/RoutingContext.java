@@ -15,7 +15,6 @@ import com.legend.compiler.spec.typed.TypedSerialize;
 import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSortBy;
 import com.legend.compiler.spec.typed.TypedSpec;
-import com.legend.compiler.spec.typed.TypedUserCall;
 
 /**
  * Call-site routing context (slice-1 job 1): the helpers that thread a
@@ -64,24 +63,17 @@ final class RoutingContext {
     static StoreResolver.Context routedContext(TypedNativeCall nc0,
             StoreResolver.Context outer,
             com.legend.compiler.spec.SpecCompiler specs,
-            java.util.function.UnaryOperator<TypedSpec> bind) {
+            java.util.List<TypedSpec> lets) {
+        java.util.function.UnaryOperator<TypedSpec> bind =
+                v -> com.legend.compiler.spec.typed.Lets.bound(v, lets);
         TypedNativeCall nc = entryCall(nc0, bind);
         var mr = java.util.Objects.requireNonNull(routedEntryMapping(nc, bind));
-        TypedSpec rt = nc.args().size() >= 3 ? nc.args().get(2) : null;
-        if (rt instanceof TypedUserCall) {
-            // a HELPER-built runtime (m2m2r::runtime()) is brought to its
-            // VALUE before the context is read
-            rt = new com.legend.compiler.spec.UserCallInliner(specs)
-                    .inlineBody(java.util.List.of(rt)).get(0);
-        }
-        var bound = com.legend.compiler.spec.typed.ExecutionContext.reader()
-                .bind(bind)
-                .read(java.util.Optional.of(mr), rt)
+        var bound = com.legend.compiler.spec.ExecuteChainAssembly.runtimeContext(nc, lets, specs)
                 .withOptions(com.legend.compiler.spec.ExecuteChainAssembly
                         .executionContextArg(nc), bind);
-        // a call that declares no chain of its own INHERITS the enclosing one
-        return new StoreResolver.Context(mr.fullPath(), outer.runtimeFqn(),
-                bound.inheritingChain(outer.chainMappings()).chainMappings());
+        return new StoreResolver.Context(mr.fullPath(),
+                bound.runtime().isPresent() ? bound.runtime().get().fullPath() : outer.runtimeFqn(),
+                bound.chainMappings(), bound.jsonSources(), null);
     }
 
     /** The context in effect at the chain's getAll: fold every in-chain
@@ -124,6 +116,8 @@ final class RoutingContext {
             } else if (cur instanceof com.legend.compiler.spec.typed
                     .TypedPropertyAccess n) {
                 cur = n.source();
+            } else if (cur instanceof com.legend.compiler.spec.typed.TypedMilestonedAccess n) {
+                cur = n.source();
             } else if (cur instanceof TypedNativeCall n
                     && !n.args().isEmpty()) {
                 cur = n.args().get(0);
@@ -132,19 +126,6 @@ final class RoutingContext {
             }
         }
         return c;
-    }
-
-    /** Per-class dispatch: the runtime candidate that BINDS the class wins
-     * (chain-aware — ClassSources owns the binding logic). */
-    /** The memo key of a context-dependent resolution (audit 23: runtime
-     * + chain mappings participate — a mixed read poisoned the cache
-     * across an in-chain from()). */
-    static String contextKey(StoreResolver.Context c) {
-        return (c.explicitMapping() == null ? "" : c.explicitMapping())
-                + '\u0000'
-                + (c.runtimeFqn() == null ? "" : c.runtimeFqn())
-                + (c.chainMappings().isEmpty() ? ""
-                        : '\u0000' + String.join(",", c.chainMappings()));
     }
 
 }

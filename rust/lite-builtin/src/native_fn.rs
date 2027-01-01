@@ -436,10 +436,10 @@ family! {
     /// the lowering consumes.
     LiteDesugar {
         OTHERWISE("meta::legend::lite::otherwise", OTHERWISE__T_1__T_0_1),
+        // (main e1ec68ff6f, NativeFn.java:760-761: the catalog lost legacyAssocPredicate's String overload and
+        // legacyLocalProperty, and the family its member LEGACY_LOCAL_PROPERTY)
         LEGACY_ASSOC_PREDICATE("meta::legend::lite::legacyAssocPredicate",
-            LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1,
-            LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1),
-        LEGACY_LOCAL_PROPERTY("meta::legend::lite::legacyLocalProperty", LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1),
+            LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1),
     }
 }
 by_id!(LiteDesugar);

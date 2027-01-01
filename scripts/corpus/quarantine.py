@@ -9,6 +9,8 @@ case fails (a regression).
 
 Nothing may be added here without a minimized reproduction under repro/ and an entry in
 docs/UPSTREAM_FINDINGS.md. "It fails and I do not know why" is not a quarantine reason.
+LITE_ONLY is the one exception: its entries are not defects, and each names the register
+row (docs/register/) that records the difference instead.
 
 A quarantine is PER ENGINE, not per corpus. Sharing one list across both harnesses was
 wrong and briefly made the differential report the six F6 services as "fixed": they fail in
@@ -16,11 +18,24 @@ legend-engine and AGREE in legend-lite, which is precisely the finding. A case c
 broken in one engine and correct in the other, so each harness carries its own list.
 
   ENGINE_QUARANTINE   legend-engine vs the oracle  -> scripts/corpus/run.py
+  HANGS               legend-engine, not run       -> scripts/corpus/run.py
+  LITE_ONLY           legend-engine, not run       -> scripts/corpus/run.py
   LITE_QUARANTINE     legend-lite   vs the oracle  -> CorpusDifferentialTest
 """
 from __future__ import annotations
 
+import nested
+
 # testable fqn -> (finding id, one-line reason)
+#
+# F6, the fan-out battery (94-fanout-services.pure). F5_TraderChildCounts was deliberately NOT quarantined until
+# 2026-12-19: the only one of the seven whose data held no childless entity, it passed, and so showed that the others
+# fail on the empty case specifically, not because aggregate projections are broken in general. The trading desk's
+# data (PR #343) gave it one: the spines pass copies trader TRD-002 as TRD-002-SP1 for the desk's new chains (an
+# order's trader, a request's dealer), and the copy has no trades and no daily P&L. legend-engine answers 1 for both
+# of the copy's counts, where 0 is right, and every other cell as expected (run 50434189139 of engine-verdict.yml; the
+# whole answer, with --dump, at the same pin), so it joins the others. The other four traders' counts in its own answer
+# are the control now.
 ENGINE_QUARANTINE: dict[str, tuple[str, str]] = {
     f"stress::{name}": ("F6", "count() over an empty to-many returns 1, not 0")
     for name in (
@@ -29,6 +44,7 @@ ENGINE_QUARANTINE: dict[str, tuple[str, str]] = {
         "F2_BookChildCounts",
         "F3_DeskChildCounts",
         "F4_SectorInstrumentCounts",
+        "F5_TraderChildCounts",
         "F6_PositionGreeksCounts",
     )
 }
@@ -101,9 +117,6 @@ ENGINE_QUARANTINE["stress::CV7_PillarsShorter"] = (
 # F37's property-mapping half (F37_SubstringSql) was withdrawn on 2026-10-29: a mapping's substring is the relational
 # dynafunction, SQL's, which the service now asserts and passes. Its TDS-extend half stands (VT_ExtendString, below).
 
-# F41 -- `first()` on a relation returns the whole relation. The service sorts four rows
-# into a total order and asserts the first one; the engine returns all four. Nothing errors,
-# which is what makes it worth a permanent test rather than a note.
 # F13 again, reached a different way. CF_Confluence is the confluence mapping's service --
 # scope and Otherwise on one class, which is the point of 82-confluence.pure -- and its
 # Otherwise half fails exactly as O1 does: the fallback never fires under a TDS projection,
@@ -115,9 +128,6 @@ ENGINE_QUARANTINE["stress::CV7_PillarsShorter"] = (
 # the construct it was written to combine.
 ENGINE_QUARANTINE["stress::CF_Confluence"] = (
     "F13", "Otherwise never falls back under TDS projection, as O1")
-
-ENGINE_QUARANTINE["stress::F41_RelationFirst"] = (
-    "F41", "first() on a relation returns every row instead of the first")
 
 # F39 -- startsWith/endsWith/contains compile the PATTERN operand as literal text, so a
 # column pattern yields `S like 'root.P%'` and is false for every row. Row 3 of the service
@@ -329,6 +339,66 @@ ENGINE_QUARANTINE["stress::MX_PartyProfileTree"] = ("F86", "an M2M merge over a 
 # absent (MX_PartyGradeTree). Minimized in repro/m2m-absent-enum-tds/.
 ENGINE_QUARANTINE["stress::MX_PartyGrade"] = ("F87", "an M2M enumeration transform of an absent code projects as ''")
 
+# The model-to-model matrix (m2m_cross.py, 8120-m2m-cross.pure and 99-m2m-cross-services.pure): 17 ways of computing a
+# property by 15 uses of it, over six shapes of Pure set, reached as itself, as its own source, through a to-one link
+# and through a to-many one, one and two layers deep. 104 of its 212 services pass on legend-engine 4.145.0; each of
+# the other 108 has one cause, read from its error or its rows. Four causes were new, each with its repro:
+# m2m-nested-filter (F160), filtered-link-not-equals (F161), m2m-aggregate-transform (F162) and
+# concat-of-concat-over-link (F163).
+for _finding, _why, _services in (
+    ("F8", "a transform is computed on the absent object",
+     "Band_Compute_Included_Link2 Band_Groups_Plain_Link2 Band_TreeKept_Plain_Link1 Kind_Absent_Kept_Link2 "
+     "Kind_TreeKept_Included_Link1"),
+    ("F43", "size() over a filtered to-many end fails",
+     "Band_Counted_KeptByDesk_Many2 DayOf_Counted_Plain_Many1 DeskName_Counted_Included_Many1 "
+     "Gross_Counted_Routed_Many1 Qty_Counted_Routed_Many1 Ref_Counted_Routed_Many2 Role_Counted_Kept_Many2 "
+     "Sliced_Counted_Kept_Many1 Slices_Counted_Plain_Many2 Status_Counted_Kept_Many1 "
+     "Tag_Counted_Plain_Many1 Tripled_Counted_Routed_Many1 TypeLower_Counted_KeptByDesk_Many1"),
+    ("F54", "text added up on the absent object is not absent",
+     "Ref_Absent_Plain_Link1 Ref_Differs_Plain_Link1 Ref_Project_Included_Many1 Tag_Distinct_Routed_Link2 "
+     "Tag_Project_Included_Many1"),
+    ("F68", "map over an absent value applies the function to NULL",
+     "DeskName_Project_Kept_Link2 PartyName_Compute_Plain_Same1 Status_Compute_Routed_Link1"),
+    ("F82", "a sum over no slices is NULL, not 0",
+     "Sliced_Distinct_Plain_Root1 Sliced_Project_Kept_Root2 Sliced_Top_Routed_Root2 "
+     "Sliced_Total_Routed_Root2"),
+    ("F84", "a source's derived property is not read in an M2M graph fetch over a chain",
+     "Tripled_TreeKept_Included_Same2 Tripled_Tree_KeptByDesk_Link1"),
+    ("F86", "an M2M union over a ModelChainConnection fails",
+     "Band_Absent_Union_Link1 Band_Exists_Union_Many2 DayOf_Absent_Union_Link2 DayOf_Distinct_Union_Link2 "
+     "DayOf_Exists_Union_Many1 DeskName_Differs_Union_Same1 DeskName_Tree_Union_Root2 "
+     "FeesDoubled_Counted_Union_Many2 FeesDoubled_Total_Union_Same1 Gross_Compute_Union_Root2 "
+     "Gross_Equals_Union_Root2 Kind_Compute_Union_Same2 Kind_Counted_Union_Many2 Kind_Equals_Union_Link1 "
+     "Large_Groups_Union_Same2 Large_Holds_Union_Same2 Large_Project_Union_Many2 "
+     "PartyName_Counted_Union_Many2 Qty_Above_Union_Link2 Qty_Groups_Union_Root1 Qty_TreeKept_Union_Link2 "
+     "Ref_Distinct_Union_Root2 Ref_Equals_Union_Same2 Role_Project_Union_Many1 Sliced_Equals_Union_Same2 "
+     "Sliced_TreeKept_Union_Link1 Slices_Equals_Union_Link1 Status_Distinct_Union_Link2 "
+     "Tag_Exists_Union_Many1 Tag_Top_Union_Same2 Tripled_Top_Union_Same1 TypeLower_Equals_Union_Same2 "
+     "TypeLower_Project_Union_Many1"),
+    ("F87", "an M2M enumeration transform of an absent object projects as ''",
+     "Role_Distinct_KeptByDesk_Link2"),
+    ("F160", "a nested Pure set's ~filter is applied to its parent, or not at all",
+     "Band_Project_Routed_Same2 DayOf_Compute_KeptByDesk_Same1 DayOf_Total_KeptByDesk_Same2 "
+     "FeesDoubled_Absent_KeptByDesk_Same1 Gross_Absent_KeptByDesk_Link1 Gross_Differs_KeptByDesk_Link1 "
+     "Kind_Differs_Kept_Same2 Kind_Project_KeptByDesk_Many2 Large_Absent_Kept_Same2 "
+     "Large_Compute_Kept_Same2 PartyName_TreeKept_KeptByDesk_Link1 Qty_Absent_KeptByDesk_Same1 "
+     "Qty_Differs_Kept_Same2 Qty_Distinct_KeptByDesk_Same2 Ref_Groups_KeptByDesk_Same1 "
+     "Role_Absent_Routed_Same1 Sliced_Absent_KeptByDesk_Same2 Sliced_Compute_KeptByDesk_Same1 "
+     "Tag_Absent_KeptByDesk_Same1 Tag_Equals_KeptByDesk_Same2 TypeLower_Absent_Routed_Same1 "
+     "TypeLower_Compute_Kept_Same2 TypeLower_Differs_Kept_Same2 TypeLower_Groups_Routed_Same1"),
+    ("F161", "a filter through a link to a class with a ~filter drops the rows whose link is absent",
+     "PartyName_Absent_Included_Root1 PartyName_Differs_Routed_Link1"),
+    ("F162", "a count or sum in a transform is written with no GROUP BY",
+     "Sliced_Above_Plain_Same2 Sliced_Differs_Kept_Same2 Sliced_Exists_Included_Many2 "
+     "Sliced_Groups_Plain_Link1 Slices_Above_KeptByDesk_Link1 Slices_Absent_Plain_Link1 "
+     "Slices_Compute_Included_Same2 Slices_Differs_Included_Same2 Slices_Distinct_Plain_Same1 "
+     "Slices_Exists_Included_Many2 Slices_Groups_Kept_Root2 Slices_Project_Included_Many2 "
+     "Slices_Top_KeptByDesk_Root1 Slices_Total_Kept_Root2 Slices_TreeKept_Routed_Root2"),
+    ("F163", "text added twice to a value read through a link fails",
+     "DeskName_Compute_KeptByDesk_Link2"),
+):
+    ENGINE_QUARANTINE.update({f"stress::MXC_{_s}": (_finding, _why) for _s in _services.split()})
+
 # F88 -- the relation-mapping pack (the improvement plan's Phase 6, relmap.py): a relation-API projection over a class
 # mapped from a grouped relation sends SQL DuckDB refuses ("GROUP BY term out of range"); the same class projected as a
 # TDS passes (RM_BookTotals). Minimized in repro/relation-groupby-project/.
@@ -342,6 +412,53 @@ ENGINE_QUARANTINE["stress::RM_BookTotalsRelation"] = ("F88", "a relation-API pro
 for _svc in ("stress::SJ_Fee", "stress::SD_Fee"):
     ENGINE_QUARANTINE[_svc] = ("F90", "extractFromSemiStructured to DECIMAL: H2 rounds to a whole number, DuckDB "
                                       "answers the JSON text")
+
+# The trading desk's services (99-trader-services.pure, written by features.py; PR #343), each with the reference
+# evaluator's answer and failing on legend-engine 4.145.0 in its whole verdict of 2026-12-19 (engine-verdict.yml, run
+# 50434189139) for a recorded reason. The user, 2026-12-19: "3,4,5 yes", to recording these failures as known
+# legend-engine bugs (and F5_TraderChildCounts, F6, above).
+#
+# F77 -- each counts over a window, over a whole partition (TF_TradeBookTotals) or in a rows or time-range frame (the
+# other three), and the count is written as a grouped COUNT with no OVER, so DuckDB refuses the statement: "column ...
+# must appear in the GROUP BY clause". Minimized in repro/window-count/.
+ENGINE_QUARANTINE.update({
+    f"stress::{name}": ("F77", "a window count is written without OVER")
+    for name in ("TF_TradeBookTotals", "TF_TradeMoving", "TF_TradeLastFifteenMinutes", "TF_TapeRollingFiveMinutes")
+})
+# F80 -- its twoBack, lag($r, 2), is the previous row's price in all twenty rows; its running sums, row number, lag,
+# lead and first are as expected. Minimized in repro/lag-offset/.
+ENGINE_QUARANTINE["stress::TF_TradeRunning"] = ("F80", "lag with an offset of 2 answers the previous row")
+# F95 -- minBy and maxBy over a rowMapper whose key is computed, toEpochValue of the trade's time, are written with the
+# key alone, and DuckDB refuses min_by(BIGINT). Over two columns they pass (TF_TapeCandles, VG_MinByName,
+# VG_MaxByName). Minimized in repro/minby-computed-argument/.
+ENGINE_QUARANTINE["stress::TF_InstrumentVwap"] = ("F95", "minBy over a rowMapper with a computed key is written with "
+                                                         "the key alone: min_by(BIGINT)")
+
+# F96 to F108 -- classmap.py's WITNESSES: one small model of each way legend-engine fails a class's mapping, the rest of
+# whose combinations its models leave out.
+ENGINE_QUARANTINE.update({
+    "stress::CM_Distinct_Grouped": ("F96", "a class's groupBy takes the place of its mapping's ~distinct"),
+    "stress::CM_Case_Reached": ("F97", "a mapping's case answers its else over a join that lands on nothing"),
+    "stress::CM_View_Distinct": ("F98", "a ~distinct mapping over a view fails plan generation"),
+    "stress::CM_M2M_Union": ("F99", "a model-to-model union projected over a model chain fails plan generation"),
+    "stress::CM_Func_Two_Association": ("F100", "an XStore end by a relation mapping's id fails plan generation"),
+    "stress::CM_Union_Distinct": ("F101", "a union adds each set's key to its ~distinct"),
+    "stress::CM_Union_GroupBy_Business": ("F101", "a union adds the date columns to its set's ~groupBy"),
+    "stress::CM_Func_Union_Inline": ("F102", "an inline embedded property in a union of relation mappings fails"),
+    "stress::CM_Union_Cut_Graph": ("F103", "a union fetched as a graph is cut set by set"),
+    "stress::CM_Func_Embedded_Exists": ("F104", "exists over a relation mapping's embedded object fails"),
+    "stress::CM_M2M_Extended": ("F105", "a TDS extend after a projection over a model chain fails plan generation"),
+    "stress::CM_JoinFilter_Bitemporal_Reached": ("F106", "a bitemporal class filtered through a join is not reached"),
+    "stress::CM_Union_ToOne_Back_Graph": ("F107", "a graph fetch through a union back to a class above it fails"),
+    "stress::CM_Func_Enum_Kept": ("F108", "a filter on an enumeration column of a relation mapping fails"),
+})
+
+# F178 and F179 -- nested.py's: a projection over a JSON connection, and a query's filter over a chain above one.
+ENGINE_QUARANTINE.update({f"stress::{name}": ("F178", "a projection over a JSON model connection is refused")
+                          for name, _shape, _route, form in nested.services() if form != "graph"})
+ENGINE_QUARANTINE.update({
+    f"stress::NJ_{shape}_{route}": ("F179", "a query's filter over a model chain above JSON fails plan generation")
+    for shape in ("Where", "Where_Many") for route in ("Over", "Under")})
 
 # F29 -- a graph fetch returning exactly ONE row serializes `values` as a bare OBJECT
 # rather than a one-element ARRAY. Two rows produce an array from the same query shape, the
@@ -395,6 +512,18 @@ HANGS = {
         ("F15", "hangs rather than failing; see repro/xstore/"),
 }
 
+# Services ONLY LITE RUNS (2026-12-19, PR #343's audit, must-fix 1): each calls a construct of lite's own that legend-
+# engine has no form of. legend-engine compiles the whole corpus as one model, so a single such service fails every
+# testable's compile and the whole verdict dies. run.py leaves each out of the engine's feed by name and reports it as
+# NOT RUN with its reason, as it does a hang; lite's own suites still run it. Each entry names the register row that
+# records the difference, not a finding: it is not a defect of either engine.
+#
+# testable fqn -> (register row, one-line reason)
+LITE_ONLY: dict[str, tuple[str, str]] = {
+    "stress::TF_TapeEma": ("ema-moving-average", "calls lite's own ema: legend-pure and legend-engine have no "
+                                                 "exponential moving average"),
+}
+
 # F58 (2026-10-05): dateDiff in HOURS, MINUTES or SECONDS is ELAPSED time with the remainder dropped (legend-pure's
 # m4 DateDiff); legend-engine's relational SQL counts unit boundaries (DATEDIFF), which differs whenever the start is off
 # a boundary. The oracle followed the engine until 2026-10-05; these five services' expectations moved with it.
@@ -424,7 +553,7 @@ QUARANTINE = ENGINE_QUARANTINE
 
 
 def stale_keys(testables) -> list[str]:
-    """The entries of ENGINE_QUARANTINE, HANGS and LITE_QUARANTINE that name no testable of the corpus.
+    """The entries of ENGINE_QUARANTINE, HANGS, LITE_ONLY and LITE_QUARANTINE that name no testable of the corpus.
 
     A stale entry never reports: run.py judges only the corpus's testables, so it is neither KNOWN-FAIL nor FIXED, and
     the finding it cites reads as pinned when nothing pins it. Three entries sat that way for ten weeks (F54's two and
@@ -433,13 +562,8 @@ def stale_keys(testables) -> list[str]:
     known = set(testables)
     return [f"{where}: {name} ({entry[0]}) names no testable of the corpus"
             for where, entries in (("ENGINE_QUARANTINE", ENGINE_QUARANTINE), ("HANGS", HANGS),
-                                   ("LITE_QUARANTINE", LITE_QUARANTINE))
+                                   ("LITE_ONLY", LITE_ONLY), ("LITE_QUARANTINE", LITE_QUARANTINE))
             for name, entry in sorted(entries.items()) if name not in known]
-
-# stress::F5_TraderChildCounts is deliberately NOT quarantined. It is the only fan-out
-# service whose data contains no childless entity, and it passes. Keeping it in the green
-# set is what proves the other six fail because of the empty case specifically, rather
-# than because aggregate projections are broken in general.
 
 
 def check_f24(c, tables) -> list[str]:

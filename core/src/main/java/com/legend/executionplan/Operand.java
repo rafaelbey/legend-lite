@@ -47,6 +47,15 @@ public sealed interface Operand {
         return Computed.IT;
     }
 
+    /** A raise's {@code operands}, each {@code among} others by its place told by all of them. */
+    static java.util.List<Operand> all(java.util.List<com.legend.sql.SqlExpr> operands,
+            java.util.Map<Integer, java.util.List<String>> among) {
+        return java.util.stream.IntStream.range(0, operands.size()).<Operand>mapToObj(i -> {
+            java.util.List<String> names = among.get(i);
+            return names == null ? of(operands.get(i)) : new OneOf(names);
+        }).toList();
+    }
+
     /** A text literal: a label, a type's name, a bound, a value the query wrote. */
     record Text(String value) implements Operand {
         public Text {
@@ -116,6 +125,19 @@ public sealed interface Operand {
         @Override
         public String key() {
             return "dateTime";
+        }
+    }
+
+    /** One of the {@code names} that the plan holds, a delivery's files: the raise sends which, by its place from 1, so that no
+     *  name comes from the database. */
+    record OneOf(java.util.List<String> names) implements Operand {
+        public OneOf {
+            names = java.util.List.copyOf(names);
+        }
+
+        @Override
+        public String key() {
+            return "oneOf";
         }
     }
 

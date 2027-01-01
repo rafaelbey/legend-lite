@@ -26,17 +26,26 @@ export interface Warehouse {
   connect(url: string, user: string, password: string): Promise<{ readonly session: WarehouseSession; readonly objects: CatalogObject[] }>;
   signInWithKey(url: string, key: string): Promise<{ readonly session: WarehouseSession; readonly objects: CatalogObject[] }>;
   live(session: WarehouseSession, catalog: string, databaseType: string): LiveWarehouse;
+  /** Who signed in last and what it lists for them, their session as it was last renewed. */
+  signedIn(): SignedIn | undefined;
 }
+
+type SignedIn = Awaited<ReturnType<Warehouse['connect']>>;
 
 /** The warehouse's driver over the binding at `base` (its folder's URL). */
 export async function warehouseAt(base: string): Promise<Warehouse> {
   const binding = await loadWarehouseBinding(base);
+  let last: SignedIn | undefined;
+  const renewed = (session: WarehouseSession): void => {
+    if (last?.session.principal === session.principal && last.session.baseUrl === session.baseUrl) last = { ...last, session };
+  };
   return {
-    connect: (url, user, password) => connect(binding, url, user, password),
+    signedIn: () => last,
+    connect: async (url, user, password) => (last = await connect(binding, url, user, password)),
     signInWithKey: async (url, key) => {
       const session = await signInWithKey(binding, url, key);
-      return { session, objects: await listObjects(binding, session) };
+      return (last = { session, objects: await listObjects(binding, session) });
     },
-    live: (session, catalog, databaseType) => new WarehouseEngine(binding, session, catalog, databaseType),
+    live: (session, catalog, databaseType) => new WarehouseEngine(binding, session, catalog, databaseType, undefined, renewed),
   };
 }

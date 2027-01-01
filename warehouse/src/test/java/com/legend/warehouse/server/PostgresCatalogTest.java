@@ -90,12 +90,16 @@ class PostgresCatalogTest {
 
     @Test
     void aStatementIsOneLiteralTaggedWithItsId() {
-        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID + " */ SELECT 1 AS a\n/**/')",
+        // a subquery of the server's own SELECT: Postgres parses one SELECT, whatever the client sent (#405)
+        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID
+                + " */ SELECT * FROM (SELECT 1 AS a\n) AS q')",
                 Postgres.query("SELECT 1 AS a", ID));
         // quotes are doubled: the client's text never leaves the literal
-        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID + " */ SELECT ''it''''s'') --\n/**/')",
+        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID
+                + " */ SELECT * FROM (SELECT ''it''''s'') --\n) AS q')",
                 Postgres.query("SELECT 'it''s') --", ID));
-        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID + " */ SELECT 1\n/**/')",
+        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID
+                + " */ SELECT * FROM (SELECT 1\n) AS q')",
                 Postgres.query("SELECT 1 \n\t ", ID));
     }
 
@@ -203,6 +207,18 @@ class PostgresCatalogTest {
             List<List<com.legend.json.Json.Node>> rows = com.legend.warehouse.server.duck.Collect.json(r, 1);
             assertEquals("UTC", ((com.legend.json.Json.Str) rows.get(0).get(0)).value());
             assertEquals("2025", ((com.legend.json.Json.Str) rows.get(0).get(1)).value(), "the instant's UTC year");
+        }
+    }
+
+    @Test
+    void everyWarehouseDatabaseRunsWithoutTheOptimizerLiteSwitchesOff() throws Exception {
+        DuckLibrary.load(Runfile.property("warehouse.duckdb.library"));
+        try (Database db = Database.open(null);
+             com.legend.warehouse.server.duck.Conn c = db.connect("alice");
+             com.legend.warehouse.server.duck.Result r = c.execute("SELECT current_setting('disabled_optimizers')")) {
+            List<List<com.legend.json.Json.Node>> rows = com.legend.warehouse.server.duck.Collect.json(r, 1);
+            assertEquals("projection_pullup", ((com.legend.json.Json.Str) rows.get(0).get(0)).value(),
+                    "the binding's own setting (DuckDatabase.FIXED_SETTINGS), which every database it opens has");
         }
     }
 }

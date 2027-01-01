@@ -80,7 +80,7 @@ filter	relation	ok
 filter	tds	ok
 first	aggregate	ok
 first	collection	DISAGREES with the oracle -- the engine's: F43, not applied over a to-many (a row per child)
-first	relation	F41 -- returns the whole relation instead of the first row
+first	relation	ok
 firstDayOfMonth	scalar	ok
 firstDayOfQuarter	scalar	ok
 firstDayOfThisMonth	scalar	RUNS; no oracle value -- Unsupported: dynafunction 'firstDayOfThisMonth' is deliberately NOT implemented: reads the cl

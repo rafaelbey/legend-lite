@@ -215,12 +215,26 @@ fn vs(w: &mut Writer, v: &ValueSpecification) {
             string(w, &nc.class_name);
             list(w, nc.type_arguments.iter(), type_expression);
             sub(w, |w| vs(w, &nc.src));
-            opt_string(w, nc.target_set_id.as_ref());
         }),
         V::PackageableElementPtr(p) => node(w, "PackageableElementPtr", |w| string(w, &p.full_path)),
         V::PureCollection(pc) => node(w, "PureCollection", |w| list(w, pc.values.iter(), vs)),
         V::TypeAnnotation(ta) => type_annotation(w, ta),
         V::Variable(x) => variable(w, x),
+        // main e1ec68ff6f: `DataProductAccessor.equals` (product, accessPoint, values) and `IngestAccessor.equals`
+        // (ingest, dataset, qualifier), the position left out as everywhere
+        V::DataProductAccessor(dp) => node(w, "DataProductAccessor", |w| {
+            string(w, &dp.product);
+            string(w, &dp.access_point);
+            list(w, dp.values.iter(), vs);
+        }),
+        V::IngestAccessor(ia) => node(w, "IngestAccessor", |w| {
+            string(w, &ia.ingest);
+            string(w, &ia.dataset);
+            sub(w, |w| match &ia.qualifier {
+                None => w.raw("null"),
+                Some(q) => q.write(w, true),
+            });
+        }),
     }
 }
 

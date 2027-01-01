@@ -21,7 +21,8 @@ from collections import Counter
 from pathlib import Path
 
 # The verdicts that land where they are supposed to (run.py's docstring): passed, quarantined and still failing, and
-# the hangs that are reported without being run. Every other verdict is unexpected and fails the run.
+# the hangs and the services only lite runs, reported without being run. Every other verdict is unexpected and fails
+# the run.
 EXPECTED = ("PASS", "KNOWN-FAIL", "NOT RUN")
 
 
@@ -34,7 +35,7 @@ def summary(verdicts: list[str]) -> str:
     def count(prefix):
         return sum(1 for v in verdicts if v.startswith(prefix))
     return (f"{count('PASS')} passed, {count('KNOWN-FAIL')} known-fail (quarantined), {count('NOT RUN')} not run "
-            f"(hangs), {sum(map(unexpected, verdicts))} unexpected, {len(verdicts)} total")
+            f"(hangs, lite's own), {sum(map(unexpected, verdicts))} unexpected, {len(verdicts)} total")
 
 
 def read_verdicts(path: Path) -> list[tuple[str, str, str]]:

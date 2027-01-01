@@ -7,7 +7,11 @@ import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
+import com.legend.compiler.spec.typed.TypedSort;
+import com.legend.compiler.spec.typed.TypedSortBy;
+import com.legend.compiler.spec.typed.TypedSourceUrl;
 import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
@@ -18,6 +22,7 @@ import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.error.NotImplementedException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -34,9 +39,11 @@ final class FlattenOps {
     /** BELOW-OP SPLIT for a nav-slot flatten: ops whose reads pass
      * through the HOP head hoist ABOVE the materialization
      * (row-equivalent under the INNER hop) with the hop's AssocSub for
-     * dispatch; the rest splice below with factory materials. Collects
+     * dispatch, but for a filter that reads through another head too; the
+     * rest splice below with factory materials. Collects
      * the non-colliding paths ({@code spliceFull}) and the colliding
-     * heads/tail-heads that extend the hop's own demand. */
+     * heads/tail-heads that extend the hop's own demand. {@code isAnEnd}
+     * tells an association's end among {@code src}'s properties. */
     record BelowSplit(List<TypedSpec> hoisted, List<TypedSpec> spliceOps,
             java.util.Set<List<String>> spliceFull,
             java.util.Set<String> hopHeads,
@@ -44,13 +51,15 @@ final class FlattenOps {
 
     static BelowSplit splitBelowOps(List<TypedSpec> belowOps,
             ClassSource src, @com.legend.base.Nullable String alias,
-            java.util.Set<String> navStepKeys) {
+            java.util.Set<String> navStepKeys, java.util.function.Predicate<String> isAnEnd) {
         List<TypedSpec> hoisted = new java.util.ArrayList<>();
         List<TypedSpec> spliceOps = new java.util.ArrayList<>();
         java.util.Set<List<String>> spliceFull = new java.util.LinkedHashSet<>();
         java.util.Set<String> hopHeads = new java.util.LinkedHashSet<>();
         java.util.Set<String> hopTailHeads = new java.util.LinkedHashSet<>();
+        boolean cut = false;   // whether one above cuts what this one leaves
         for (TypedSpec op : belowOps) {
+            cut |= isRowSetOp(op);
             List<TypedLambda> bls = switch (op) {
                 case TypedFilter f -> List.of(f.predicate());
                 case com.legend.compiler.spec.typed.TypedSortBy sb ->
@@ -68,61 +77,87 @@ final class FlattenOps {
                             bl.parameters().get(0), opPaths);
                 }
             }
-            boolean collides = false;
+            java.util.Set<List<String>> ofTheHop = new java.util.LinkedHashSet<>();
+            boolean ofAnother = false;   // whether it reads an object the hop does not join
             for (List<String> pp : opPaths) {
-                TypedSpec hb = src.bindings().get(
-                        SyntheticHeads.realHead(pp.get(0)));
+                String head = SyntheticHeads.realHead(pp.get(0));
+                TypedSpec hb = src.bindings().get(head);
+                String leads = InnerDemand.navSlotAlias(hb, src.rowVar(), navStepKeys);
                 // null alias = no hop to collide with (the assoc-route /
                 // re-root splices reuse this splitter for path collection)
-                if (alias != null && hb != null
-                        && alias.equals(InnerDemand.navSlotAlias(
-                                hb, src.rowVar(), navStepKeys))) {
-                    collides = true;
+                if (alias != null && !cut && !SyntheticHeads.isAtAnotherDate(pp.get(0)) && alias.equals(leads)) {
+                    ofTheHop.add(pp);
+                } else {
+                    ofAnother |= pp.size() > 1 && (hb == null ? isAnEnd.test(head) : leads != null);
+                }
+            }
+            // what a filter keeps is the same on either side of the hop; an order is not
+            if (ofTheHop.isEmpty() || ofAnother && op instanceof TypedFilter) {
+                spliceOps.add(op);
+                spliceFull.addAll(opPaths);
+            } else {
+                hoisted.add(op);
+                for (List<String> pp : ofTheHop) {
                     hopHeads.add(pp.get(0));
                     if (pp.size() >= 2) {
                         hopTailHeads.add(pp.get(1));
                     }
                 }
             }
-            if (collides) {
-                hoisted.add(op);
-            } else {
-                spliceOps.add(op);
-                spliceFull.addAll(opPaths);
-            }
         }
         return new BelowSplit(hoisted, spliceOps, spliceFull,
                 hopHeads, hopTailHeads);
     }
 
+    /** As {@link #splitBelowOps}, of ops that no nav-slot step follows. */
+    static BelowSplit splitBelowOps(List<TypedSpec> ops, ClassSource src) {
+        return splitBelowOps(ops, src, null, java.util.Set.of(), end -> false);
+    }
+
     private FlattenOps() {
     }
 
-    /** SPLICE below-ops into a SLOT-ROUTE pipeline spine: the class
-     * extent the ops act on is {@code base scan + mapping ~filter}, and
-     * the flatten's navigate/joinslot steps must fan out from the
-     * REDUCED set — so the spine rebuilds as
-     * {@code steps( belowOps( mapFilters( base ) ) )}. The mapping
-     * filter reads base columns only, so pulling it beneath the ops is
-     * a syntactic move, not a semantic one; a LIMIT above it would be
-     * wrong (limit-then-filter). */
+    /** {@code pipe}, a class's rows, once {@code belowOps} are applied to them: to an object a row, so beneath each join
+     *  that neither they, nor the filters of {@code pipe}, nor a join those read, reads. */
     static TypedSpec spliceBelow(TypedSpec pipe, List<TypedSpec> belowOps,
             Function<TypedLambda, TypedLambda> sub) {
-        if (pipe instanceof com.legend.compiler.spec.typed.TypedNavigate nv) {
-            return new com.legend.compiler.spec.typed.TypedNavigate(
-                    spliceBelow(nv.source(), belowOps, sub), nv.alias(),
-                    nv.target(), nv.predicate(), nv.form(), nv.info());
+        List<TypedSpec> steps = new java.util.ArrayList<>();   // topmost first: the joins, and the filters among them
+        TypedSpec rows = pipe;
+        while (Pipelines.isStep(rows) || rows instanceof TypedFilter) {
+            steps.add(rows);
+            rows = rows instanceof TypedFilter f ? f.source() : Pipelines.stepSource(rows);
         }
-        if (pipe instanceof com.legend.compiler.spec.typed.TypedJoinSlot js) {
-            return new com.legend.compiler.spec.typed.TypedJoinSlot(
-                    spliceBelow(js.source(), belowOps, sub), js.alias(),
-                    js.target(), js.condition(), js.frameName(), js.info());
+        Map<TypedLambda, TypedLambda> mapped = new java.util.IdentityHashMap<>();
+        Function<TypedLambda, TypedLambda> once = l -> mapped.computeIfAbsent(l, sub);
+        Set<String> aliases = new java.util.LinkedHashSet<>();
+        steps.stream().map(Pipelines::stepAlias).filter(java.util.Objects::nonNull).forEach(aliases::add);
+        Set<String> read = new java.util.LinkedHashSet<>();
+        belowOps.stream().flatMap(op -> op.children().stream()).forEach(c -> {
+            if (c instanceof TypedLambda l) {
+                readsOf(once.apply(l), aliases, read);
+            }
+        });
+        steps.stream().filter(step -> Pipelines.stepAlias(step) == null).forEach(step ->
+                readsOf(step instanceof TypedFilter f ? f.predicate() : Pipelines.stepCondition(step), aliases, read));
+        List<TypedSpec> above = new java.util.ArrayList<>();
+        List<TypedSpec> below = new java.util.ArrayList<>();
+        for (TypedSpec step : steps) {   // a join reads those beneath it alone
+            String alias = Pipelines.stepAlias(step);
+            if (alias == null || read.contains(alias)) {
+                below.add(step);
+                if (alias != null) {
+                    readsOf(Pipelines.stepCondition(step), aliases, read);
+                }
+            } else {
+                above.add(step);
+            }
         }
-        if (pipe instanceof TypedFilter mf) {
-            // mapping ~filter above the steps: keep it BELOW the ops
-            return applyBelow(mf, belowOps, sub);
-        }
-        return applyBelow(pipe, belowOps, sub);
+        return Pipelines.stepsOver(applyBelow(Pipelines.stepsOver(rows, below), belowOps, once), above);
+    }
+
+    /** Adds to {@code read} those of {@code aliases}, joins, that {@code l} reads of the row it is given first. */
+    private static void readsOf(TypedLambda l, Set<String> aliases, Set<String> read) {
+        l.body().forEach(b -> Pipelines.aliasesReadOn(b, l.parameters().get(0), aliases, read));
     }
 
     /** {@code belowOps} arrive in chain-walk order (topmost first);
@@ -182,11 +217,34 @@ final class FlattenOps {
     static java.util.Set<String> downstreamHeads(List<TypedSpec> ops,
             @com.legend.base.Nullable TypedSpec top) {
         java.util.Set<String> heads = new java.util.LinkedHashSet<>();
-        collectLambdaHeads(ops == null ? List.of() : ops, heads);
-        if (top != null) {
-            collectLambdaHeads(List.of(top), heads);
-        }
+        collectLambdaHeads(ofTheirOwn(ops, top), heads);
         return heads;
+    }
+
+    /** What {@code ops} and {@code top} compute of the objects each is given, without what those they come from are
+     *  asked. */
+    private static List<TypedSpec> ofTheirOwn(List<TypedSpec> ops, @com.legend.base.Nullable TypedSpec top) {
+        List<TypedSpec> out = new java.util.ArrayList<>();
+        for (TypedSpec n : top == null ? ops : java.util.stream.Stream.concat(ops.stream(),
+                java.util.stream.Stream.of(top)).toList()) {
+            TypedSpec given = switch (n) {
+                case TypedFilter f -> f.source();
+                case TypedLimit l -> l.source();
+                case TypedDrop d -> d.source();
+                case TypedSlice sl -> sl.source();
+                case com.legend.compiler.spec.typed.TypedSortBy sb -> sb.source();
+                case com.legend.compiler.spec.typed.TypedDistinct d -> d.source();
+                case com.legend.compiler.spec.typed.TypedProject p -> p.source();
+                case com.legend.compiler.spec.typed.TypedGroupBy g -> g.source();
+                default -> null;
+            };
+            if (given == null) {
+                out.add(n);
+            } else {
+                n.children().stream().filter(c -> c != given).forEach(out::add);
+            }
+        }
+        return out;
     }
 
     /** The FULL consumed paths of the ops/top above a hop (heads are
@@ -196,10 +254,7 @@ final class FlattenOps {
     static java.util.Set<List<String>> downstreamPaths(List<TypedSpec> ops,
             @com.legend.base.Nullable TypedSpec top) {
         java.util.Set<List<String>> paths = new java.util.LinkedHashSet<>();
-        collectLambdaPaths(ops == null ? List.of() : ops, paths);
-        if (top != null) {
-            collectLambdaPaths(List.of(top), paths);
-        }
+        collectLambdaPaths(ofTheirOwn(ops, top), paths);
         return paths;
     }
 
@@ -296,6 +351,12 @@ final class FlattenOps {
             return src == null ? null : new com.legend.compiler.spec.typed
                     .TypedDistinct(src, d.columns(), d.info());
         }
+        if (pipe instanceof com.legend.compiler.spec.typed.TypedSlice || pipe instanceof
+                com.legend.compiler.spec.typed.TypedDrop) {
+            TypedSpec below = pipe.children().get(0);
+            TypedSpec src = innerizeOrNull(below, prefix, acc);
+            return src == null ? null : pipe.mapChildren(c -> c == below ? src : c);
+        }
         // a sort spliced below the hop (sortBy(...).visible — group F burn)
         if (pipe instanceof com.legend.compiler.spec.typed.TypedSortBy sb) {
             TypedSpec src = innerizeOrNull(sb.source(), prefix, acc);
@@ -350,7 +411,7 @@ final class FlattenOps {
                 break;
             }
             rowSetSeen |= segs.get(k).stream().anyMatch(FlattenOps::isRowSetOp);
-            if (many.get(k) && rowSetSeen) {
+            if (rowSetSeen && (many.get(k) || readLists(k == 0 ? ops : segs.get(k - 1), k == 0 ? top : null))) {
                 break;
             }
             chain.add(hops.get(k));
@@ -363,6 +424,28 @@ final class FlattenOps {
             }
         }
         return out;
+    }
+
+    /** {@code condition}, whose left side is a class's own rows, over the rows {@code row} that hold them under
+     * {@code prefix}. What it reads off {@code row} itself, as the date of the hop it is of, keeps its name. */
+    static TypedLambda overRow(TypedLambda condition, String prefix, Type.RelationType row,
+            com.legend.compiler.element.TypedFunction coalesce) {
+        String left = condition.parameters().get(0);
+        TypedSpec own = condition.body().get(condition.body().size() - 1).rewriteNodes(n -> true, n ->
+                n instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v && v.name().equals(left)
+                        && v.info().type().equals(row) && pa.property().startsWith(prefix)
+                        ? new TypedPropertyAccess(v, pa.property().substring(prefix.length()), pa.info()) : n);
+        TypedSpec body = Pipelines.prefixColumns(own, left, prefix, v -> new TypedVariable(left, ExprType.one(row)));
+        return new TypedLambda(condition.parameters(), List.of(coalesceThreadedReads(body, left, row, coalesce)),
+                condition.info());
+    }
+
+    /** What {@code paths} read past each of {@code heads}. */
+    static Map<String, List<List<String>>> tailsOf(Set<String> heads, Set<List<String>> paths) {
+        Map<String, List<List<String>>> tails = new java.util.LinkedHashMap<>();
+        paths.stream().filter(p -> p.size() > 1 && heads.contains(p.get(0))).forEach(p ->
+                tails.computeIfAbsent(p.get(0), h -> new java.util.ArrayList<>()).add(p.subList(1, p.size())));
+        return tails;
     }
 
     /** The downstream paths that continue THROUGH the nested head whose
@@ -381,15 +464,90 @@ final class FlattenOps {
         return out;
     }
 
-    /** Whether the NEXT outer hop of hop {@code i} is to-many with a
-     * row-count op between (then it is not this hop's extra head: it
-     * must join ABOVE the op, not inside this hop's target). */
+    /** Whether the NEXT outer hop of hop {@code i} is to-many, or a list
+     * is read off it, with a row-count op between (then it is not this
+     * hop's extra head: it must join ABOVE the op, not inside this
+     * hop's target). */
     static boolean nextHopFans(int i, List<Boolean> many,
-            List<List<TypedSpec>> segs) {
-        return i > 0 && many.get(i - 1)
+            List<List<TypedSpec>> segs, List<TypedSpec> ops, @com.legend.base.Nullable TypedSpec top) {
+        return i > 0 && (many.get(i - 1) || readLists(i == 1 ? ops : segs.get(i - 2), i == 1 ? top : null))
                 && ((!many.get(i)
                         && segs.get(i).stream().anyMatch(FlattenOps::isRowSetOp))
                     || segs.get(i - 1).stream().anyMatch(FlattenOps::isRowSetOp));
+    }
+
+    /** Whether {@code ops}, or a table's columns {@code top}, read a list in the row of the object each is given: such a
+     *  list is joined to the row, which is then no longer the object's alone. */
+    static boolean readLists(List<TypedSpec> ops, @com.legend.base.Nullable TypedSpec top) {
+        boolean columns = top instanceof com.legend.compiler.spec.typed.TypedProject
+                || top instanceof com.legend.compiler.spec.typed.TypedGroupBy;
+        return ofTheirOwn(ops, columns ? top : null).stream().anyMatch(n -> n.anyNode(ChainNormalizer::readsMany));
+    }
+
+    /** The place in {@code ops}, topmost first, of the last cut whose objects a list is read off in the row; else -1. */
+    static int cutBeneathAList(List<TypedSpec> ops, TypedSpec top) {
+        for (int i = 0; i < ops.size(); i++) {
+            if (cuts(ops.get(i))) {
+                return readLists(ops.subList(0, i), top) ? i : -1;
+            }
+        }
+        return -1;
+    }
+
+    /** States the sorts beneath each cut again above it, where the order of what it leaves is read: a cut is made in a
+     *  table of its own, which orders nothing outside it. {@code segments} are what is done to the objects after a
+     *  query's last step, then what is before each step, all topmost first; {@code told}, whether {@code top} tells or
+     *  shows the order of the first's; {@code asked}, whether they are a question's, whose rows are in no order but one
+     *  its SQL states, where a query's own lose theirs only to what is joined to them. */
+    static void sortAboveCuts(List<List<TypedSpec>> segments, TypedSpec top, boolean asked, boolean told) {
+        boolean read = told;
+        for (List<TypedSpec> ops : segments) {
+            List<TypedSpec> stated = new java.util.ArrayList<>();
+            int above = 0;   // where what is done to the objects a cut leaves starts
+            for (int i = 0; i < ops.size(); i++) {
+                TypedSpec op = ops.get(i);
+                if (cuts(op)) {
+                    TypedSpec shown = above == 0 && ops == segments.get(0) ? top : null;
+                    boolean lost = asked ? above == 0 || i > above : joins(ops.subList(above, i), shown);
+                    if (read && lost && !leavesOne(op)) {
+                        ops.subList(i, ops.size()).stream()
+                                .filter(com.legend.compiler.spec.typed.TypedSortBy.class::isInstance)
+                                .forEach(stated::add);
+                    }
+                    above = i + 1;
+                    read = true;   // which objects this cut leaves
+                }
+                stated.add(op);
+            }
+            ops.clear();
+            ops.addAll(stated);
+        }
+    }
+
+    /** Whether the rows {@code top} answers are in the order of the objects it is given, or it reads a group of them in
+     *  that order: all but a plain reduction (a sum, a count) does. */
+    static boolean tellsOrder(TypedSpec top) {
+        return !(top instanceof com.legend.compiler.spec.typed.TypedGroupBy groups) || groups.aggs().stream()
+                .anyMatch(a -> a.reduce().anyNode(n -> n instanceof com.legend.compiler.spec.typed.TypedNativeCall c
+                        && (!com.legend.compiler.element.Reducers.isReducer(c.callee())
+                        || com.legend.builtin.Pure.AT_STRING_JOIN_STRINGS.contains(c.callee().id()))));
+    }
+
+    /** Whether {@code ops}, or a table's columns {@code top}, join more to the row of the object each is given: a list,
+     *  or what a question answers. */
+    private static boolean joins(List<TypedSpec> ops, @com.legend.base.Nullable TypedSpec top) {
+        return readLists(ops, top) || ofTheirOwn(ops, top).stream().anyMatch(n ->
+                n.anyNode(com.legend.compiler.spec.typed.TypedSubQuery.class::isInstance));
+    }
+
+    private static boolean leavesOne(TypedSpec op) {
+        return op instanceof TypedLimit l && l.count() instanceof com.legend.compiler.spec.typed.TypedCInteger n
+                && n.value().longValue() <= 1;
+    }
+
+    /** Whether {@code op} keeps some of the objects by their place. */
+    static boolean cuts(TypedSpec op) {
+        return op instanceof TypedLimit || op instanceof TypedDrop || op instanceof TypedSlice;
     }
 
     /** A row-COUNT-sensitive op: limit / drop / slice / distinct. */
@@ -450,11 +608,10 @@ final class FlattenOps {
             out.add(path);
         }
         InnerDemand.composeAutoMapPaths(n, userVar, out, FlattenOps::consumedPaths);
-        InnerDemand.scanTdsContainsFns(n, userVar, (b, pv) -> consumedPaths(b, pv, out));
         if (n instanceof TypedLambda l && l.parameters().contains(userVar)) {
             return;   // shadowing: the substitution stops here too (one funnel)
         }
-        for (TypedSpec c : n.children()) {
+        for (TypedSpec c : Questions.readBy(n)) {
             consumedPaths(c, userVar, out);
         }
     }
@@ -520,26 +677,66 @@ final class FlattenOps {
      * a keyed table in key order; corpus testEnumTheSame: enumeration-
      * Mappings->first() is Foo by declaration, Active by key). A hop's
      * target columns arrive renamed {@code prefix + name} by its join, so
-     * the ordinal is read through the join's prefix. A sort already in
-     * force wins; an unordered row passes through untouched. */
+     * the ordinal is read through the join's prefix. A JSON document's
+     * objects are in its order, by their places, but where a payload's
+     * records are read alone: the planner cuts those so (DataSources). A
+     * sort already in force wins; an unordered row passes through
+     * untouched. */
     static TypedSpec byDeclarationOrder(TypedSpec pipeline) {
-        if (pipeline instanceof com.legend.compiler.spec.typed.TypedSortBy
-                || pipeline instanceof com.legend.compiler.spec.typed.TypedSort) {
+        return uncut(pipeline) instanceof TypedSourceUrl json && json.records() && json.url().startsWith("data:")
+                ? pipeline : inOrder(pipeline);
+    }
+
+    private static TypedSpec inOrder(TypedSpec pipeline) {
+        Type.RelationType row = Type.schemaView(pipeline.info().type());
+        if (row == null || sorted(pipeline)) {
             return pipeline;
         }
-        com.legend.compiler.element.type.Type.RelationType row =
-                com.legend.compiler.element.type.Type.schemaView(pipeline.info().type());
-        if (row == null) {
-            return pipeline;
+        List<Type.Column> order = JsonSourceFrame.places(pipeline);
+        if (order.isEmpty()) {
+            String ord = com.legend.builtin.SystemMetamodel.ORDINAL_COLUMN;
+            String col = pipeline instanceof com.legend.compiler.spec.typed.TypedJoin j
+                    && j.prefix().isPresent() ? j.prefix().get() + ord : ord;
+            order = row.columns().stream().filter(c -> c.name().equals(col)).toList();
         }
-        String ord = com.legend.builtin.SystemMetamodel.ORDINAL_COLUMN;
-        String col = pipeline instanceof com.legend.compiler.spec.typed.TypedJoin j
-                && j.prefix().isPresent() ? j.prefix().get() + ord : ord;
-        if (row.columns().stream().noneMatch(c -> c.name().equals(col))) {
-            return pipeline;
+        return order.isEmpty() ? pipeline : new TypedSort(pipeline, order.stream()
+                .map(c -> new TypedSort.TypedSortKey(c.name(), true, null)).toList(), pipeline.info());
+    }
+
+    /** {@code rows} in the order a JSON document holds what they are made of; as they are where it is no document's. */
+    static TypedSpec inDocumentOrder(TypedSpec rows) {
+        return JsonSourceFrame.places(rows).isEmpty() ? rows : inOrder(rows);
+    }
+
+    /** {@code answer}, what a query answers of each of its rows, those of a document in its order where they are read
+     *  beside others: joined to them, they may come in any. */
+    static TypedSpec besideOthers(TypedSpec answer) {
+        List<TypedSpec> parts = new ArrayList<>(answer.children());
+        TypedSpec rows = parts.get(0);
+        TypedSpec ordered = inDocumentOrder(rows);
+        if (ordered == rows || !Pipelines.joined(rows) && parts.subList(1, parts.size()).stream()
+                .noneMatch(v -> v.anyNode(n -> !(n instanceof TypedVariable) && Type.schemaView(n.info().type()) != null))) {
+            return answer;
         }
-        return new com.legend.compiler.spec.typed.TypedSort(pipeline,
-                List.of(new com.legend.compiler.spec.typed.TypedSort.TypedSortKey(col, true, null)),
-                pipeline.info());
+        parts.set(0, ordered);
+        return answer.withChildren(parts);
+    }
+
+    /** Whether a sort orders {@code rows}, or those they are some or the values of. */
+    private static boolean sorted(TypedSpec rows) {
+        TypedSpec from = uncut(rows);
+        return from instanceof TypedSortBy || from instanceof TypedSort
+                || from instanceof TypedProject p && sorted(p.source());
+    }
+
+    /** The rows that {@code rows} are some of. */
+    private static TypedSpec uncut(TypedSpec rows) {
+        return switch (rows) {
+            case TypedFilter f -> uncut(f.source());
+            case TypedLimit l -> uncut(l.source());
+            case TypedDrop d -> uncut(d.source());
+            case TypedSlice s -> uncut(s.source());
+            default -> rows;
+        };
     }
 }

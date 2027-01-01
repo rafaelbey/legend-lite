@@ -139,7 +139,11 @@ final class TypeAnnotations {
             throw new TypeInferenceException(
                     "unsupported type annotation form: " + te.getClass().getSimpleName());
         }
-        String name = nr.name();
+        return namedType(nr.name());
+    }
+
+    /** The type {@code name} names. */
+    Type namedType(String name) {
         // the enclosing function's own type parameter (@T inside a
         // generic body) — a type VARIABLE, never a model lookup
         if (!typeParameterFrames.isEmpty() && typeParameterFrames.peek().contains(name)) {

@@ -1,0 +1,162 @@
+###Relational
+// Contracts as payouts, booked cashflows, and the calendars their dates roll on.
+//
+// Every key and join column is NOT NULL or part of the primary key, but a rate index, which a fixed coupon has none
+// of. A column is null only where another says it has no meaning; the notes say which.
+Database pricing::Store
+(
+   include core_calendar::Store
+   include core_instrument::Store
+   include market_data::Store
+   include risk_core::Store
+   include trade_capture::Store
+
+   // Which version of an instrument's terms applied on a day, as known at a time: Legend's business and processing
+   // dates. A new version corrects the terms, or states a change that binds everyone in the contract. What one trade's
+   // parties agree is that trade's next version, which names a new instrument.
+   Table PR_TERMS
+   (
+      milestoning
+      (
+         business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z, INFINITY_DATE = %9999-12-31),
+         processing(PROCESSING_IN = IN_Z, PROCESSING_OUT = OUT_Z, INFINITY_DATE = %9999-12-31T00:00:00.0000)
+      )
+      INSTRUMENT_ID VARCHAR(60) PRIMARY KEY,
+      FROM_Z DATE PRIMARY KEY,
+      IN_Z TIMESTAMP PRIMARY KEY,
+      THRU_Z DATE NOT NULL,
+      OUT_Z TIMESTAMP NOT NULL,
+      TERMS_VERSION INTEGER NOT NULL,
+      // how many payouts and booked cashflows state the terms, so that a lost one is refused
+      ROW_COUNT INTEGER NOT NULL,
+      // the contract has a term these tables do not hold, so it is refused and not mispriced
+      HAS_OTHER_TERMS BIT NOT NULL
+   )
+
+   // One row a payment obligation. Its terms are the one row of its kind's table with the same key.
+   Table PR_PAYOUT
+   (
+      INSTRUMENT_ID VARCHAR(60) PRIMARY KEY,
+      TERMS_VERSION INTEGER PRIMARY KEY,
+      PAYOUT_ID VARCHAR(24) PRIMARY KEY,
+      PAYOUT_KIND VARCHAR(16) NOT NULL,
+      // as the instrument's buyer sees it: +1 received, -1 paid
+      DIRECTION INTEGER NOT NULL
+   )
+
+   // A leg of coupons.
+   Table PR_RATE_PAYOUT
+   (
+      INSTRUMENT_ID VARCHAR(60) PRIMARY KEY,
+      TERMS_VERSION INTEGER PRIMARY KEY,
+      PAYOUT_ID VARCHAR(24) PRIMARY KEY,
+      CCY CHAR(3) NOT NULL,
+      NOTIONAL DOUBLE NOT NULL,
+
+      // the dates as the contract states them, before any is moved. Whole periods run from the first regular date to
+      // the last; with no odd period those are the start and the end
+      START_DATE DATE NOT NULL,
+      FIRST_REGULAR_DATE DATE NOT NULL,
+      LAST_REGULAR_DATE DATE NOT NULL,
+      END_DATE DATE NOT NULL,
+      // TERM is one period from start to end, and has no length
+      FREQUENCY_UNIT VARCHAR(8) NOT NULL,
+      FREQUENCY_LENGTH INTEGER,
+      ROLL_RULE VARCHAR(16) NOT NULL,
+      // the day of the month a period rolls on, where the rule is DAY
+      ROLL_DAY INTEGER,
+      CALENDAR_ID VARCHAR(40) NOT NULL,
+      BUSINESS_DAY_CONVENTION VARCHAR(24) NOT NULL,
+      START_DATE_CONVENTION VARCHAR(24) NOT NULL,
+      END_DATE_CONVENTION VARCHAR(24) NOT NULL,
+
+      // the payment: PAYMENT_LAG_DAYS business days after the period, on a calendar and by a convention of its own
+      PAYMENT_TIMING VARCHAR(32) NOT NULL,
+      PAYMENT_CALENDAR_ID VARCHAR(40) NOT NULL,
+      PAYMENT_CONVENTION VARCHAR(24) NOT NULL,
+      PAYMENT_LAG_DAYS INTEGER NOT NULL,
+
+      DAY_COUNT VARCHAR(24) NOT NULL,
+      // a fixed leg has this, a floating one an index and a spread, and an FRA both this and an index
+      FIXED_RATE DOUBLE,
+      RATE_INDEX VARCHAR(32),
+      SPREAD DOUBLE,
+      // a term rate: business days from its fixing to the period, and what sets an odd period's rate
+      FIXING_OFFSET_DAYS INTEGER,
+      STUB_RATE VARCHAR(16),
+      // an overnight rate, its counts in business days
+      OVERNIGHT_METHOD VARCHAR(24),
+      LOOKBACK_DAYS INTEGER,
+      IS_OBSERVATION_SHIFT BIT,
+      LOCKOUT_DAYS INTEGER
+   )
+
+   Table PR_AMOUNT_PAYOUT
+   (
+      INSTRUMENT_ID VARCHAR(60) PRIMARY KEY,
+      TERMS_VERSION INTEGER PRIMARY KEY,
+      PAYOUT_ID VARCHAR(24) PRIMARY KEY,
+      CCY CHAR(3) NOT NULL,
+      AMOUNT DOUBLE NOT NULL,
+      PAY_DATE DATE NOT NULL,
+      PAYMENT_CALENDAR_ID VARCHAR(40) NOT NULL,
+      BUSINESS_DAY_CONVENTION VARCHAR(24) NOT NULL
+   )
+
+   // Cashflows another system resolved, their dates adjusted and their year fractions computed.
+   Table PR_CASHFLOW
+   (
+      INSTRUMENT_ID VARCHAR(60) PRIMARY KEY,
+      TERMS_VERSION INTEGER PRIMARY KEY,
+      LEG_ID VARCHAR(24) PRIMARY KEY,
+      CF_IDX SMALLINT PRIMARY KEY,
+      CCY CHAR(3) NOT NULL,
+      COUPON_TYPE VARCHAR(20) NOT NULL,
+      RATE_INDEX VARCHAR(32),
+      ACCRUAL_START_DATE DATE NOT NULL,
+      ACCRUAL_END_DATE DATE NOT NULL,
+      FIXING_DATE DATE,
+      OBS_START_DATE DATE,
+      OBS_END_DATE DATE,
+      PAY_DATE DATE NOT NULL,
+      DCF DOUBLE NOT NULL,
+      OBS_DCF DOUBLE,
+      NOTIONAL DOUBLE NOT NULL,
+      FIXED_RATE DOUBLE NOT NULL,
+      SPREAD DOUBLE NOT NULL,
+      PAY_RECEIVE DOUBLE NOT NULL
+   )
+
+   // A joint calendar and the calendars it joins: its business days are the days open in all of them.
+   Table PR_JOINT_CALENDAR
+   (
+      CALENDAR_ID VARCHAR(40) PRIMARY KEY,
+      JOINED_CALENDAR_ID VARCHAR(8) PRIMARY KEY
+   )
+
+   // Each calendar's days, single and joint, with what every convention makes of them, so rolling a date is an
+   // equality join on it, and moving n business days is one on the number.
+   Table PR_CALENDAR_DAY
+   (
+      CALENDAR_ID VARCHAR(40) PRIMARY KEY,
+      CALENDAR_DATE DATE PRIMARY KEY,
+      IS_BUSINESS_DAY BIT NOT NULL,
+      // the calendar's business days counted up to this date, itself included
+      BUSINESS_DAY_NUMBER INTEGER NOT NULL,
+      FOLLOWING_DATE DATE NOT NULL,
+      MODIFIED_FOLLOWING_DATE DATE NOT NULL,
+      PRECEDING_DATE DATE NOT NULL,
+      MODIFIED_PRECEDING_DATE DATE NOT NULL,
+      // the last business day of this date's month, for the end-of-month rule
+      MONTH_END_BUSINESS_DATE DATE NOT NULL
+   )
+
+   Join Pr_TermsInstrument(PR_TERMS.INSTRUMENT_ID = CI_INSTRUMENT.INSTRUMENT_ID)
+   Join Pr_TermsPayout(PR_TERMS.INSTRUMENT_ID = PR_PAYOUT.INSTRUMENT_ID and PR_TERMS.TERMS_VERSION = PR_PAYOUT.TERMS_VERSION)
+   Join Pr_PayoutRate(PR_PAYOUT.INSTRUMENT_ID = PR_RATE_PAYOUT.INSTRUMENT_ID and PR_PAYOUT.TERMS_VERSION = PR_RATE_PAYOUT.TERMS_VERSION and PR_PAYOUT.PAYOUT_ID = PR_RATE_PAYOUT.PAYOUT_ID)
+   Join Pr_PayoutAmount(PR_PAYOUT.INSTRUMENT_ID = PR_AMOUNT_PAYOUT.INSTRUMENT_ID and PR_PAYOUT.TERMS_VERSION = PR_AMOUNT_PAYOUT.TERMS_VERSION and PR_PAYOUT.PAYOUT_ID = PR_AMOUNT_PAYOUT.PAYOUT_ID)
+   Join Pr_RateIndex(PR_RATE_PAYOUT.RATE_INDEX = MD_RATE_INDEX.RATE_INDEX)
+   Join Pr_TermsCashflow(PR_TERMS.INSTRUMENT_ID = PR_CASHFLOW.INSTRUMENT_ID and PR_TERMS.TERMS_VERSION = PR_CASHFLOW.TERMS_VERSION)
+   Join Pr_CashflowIndex(PR_CASHFLOW.RATE_INDEX = MD_RATE_INDEX.RATE_INDEX)
+   Join Pr_JoinedCalendar(PR_JOINT_CALENDAR.JOINED_CALENDAR_ID = CC_CALENDAR.CALENDAR_ID)
+)

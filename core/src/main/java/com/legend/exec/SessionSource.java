@@ -30,7 +30,7 @@ public sealed interface SessionSource
     default Sessions.Session open(ExecutionPlan.Target target) {
         return switch (this) {
             case Given g -> Sessions.view(g.session());
-            case ProjectDatabases p -> PlanSessions.projectDatabase(target);
+            case ProjectDatabases p -> PlanSessions.projectDatabase(target, p.signIn());
             case Fresh f -> Sessions.open(f.connection());
             case Declared d -> {
                 if (!(target.database() instanceof ExecutionPlan.Database.Declared declared)) {
@@ -64,8 +64,9 @@ public sealed interface SessionSource
         }
     }
 
-    /** The server's project databases ({@link PlanSessions#projectDatabase}): legend-engine's execute's. */
-    record ProjectDatabases() implements SessionSource {
+    /** The server's project databases ({@link PlanSessions#projectDatabase}): legend-engine's execute's. {@code signIn}:
+     *  who the run is for, null where nobody signed in. */
+    record ProjectDatabases(com.legend.caller.@com.legend.base.Nullable SignIn signIn) implements SessionSource {
     }
 
     /** A new session per use from the host's connection, owned, closed with the plan's use of it. */

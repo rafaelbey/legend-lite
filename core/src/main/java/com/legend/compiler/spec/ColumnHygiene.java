@@ -96,7 +96,7 @@ final class ColumnHygiene {
      *  empty for one of type variables alone; null where the declaration is no table at all. */
     private static @com.legend.base.Nullable Set<String> declaredColumns(Type declared) {
         if (!(declared instanceof Type.GenericType g)
-                || !com.legend.compiler.element.type.PlatformTypes.RELATION_CARRIERS.contains(g.rawFqn())
+                || !com.legend.compiler.element.type.PlatformTypes.isRelationCarrier(g.rawFqn())
                 || g.arguments().size() != 1) {
             return null;
         }
@@ -185,7 +185,7 @@ final class ColumnHygiene {
     private static Set<String> addedColumns(Type declared) {
         Set<String> out = new LinkedHashSet<>();
         if (declared instanceof Type.GenericType g
-                && PlatformTypes.RELATION_CARRIERS.contains(g.rawFqn()) && g.arguments().size() == 1) {
+                && PlatformTypes.isRelationCarrier(g.rawFqn()) && g.arguments().size() == 1) {
             added(g.arguments().get(0), out);
         }
         return out;

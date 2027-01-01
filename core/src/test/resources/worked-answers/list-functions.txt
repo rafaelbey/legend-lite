@@ -1,0 +1,1079 @@
+@@seed N
+FIRM|1|X|1
+FIRM|2|Y|null
+FIRM|3|null|2
+FIRM|4|Z|0
+PERSON|1|1|null|ann|30
+PERSON|2|1|1|bob|20
+PERSON|3|1|1|null|40
+PERSON|4|2|9|dan|null
+PERSON|5|null|4|eve|50
+PERSON|6|3|5|fay|35
+LOC|1|1|rome|5
+LOC|2|1|oslo|7
+LOC|3|2|null|3
+LOC|4|3|rome|null
+LOC|5|null|bern|1
+LOC|6|6|rome|2
+@@model N
+###Pure
+Class n::Firm { id: Integer[1]; name: String[0..1]; min: Integer[0..1]; }
+Class n::Person { id: Integer[1]; name: String[0..1]; age: Integer[0..1]; }
+Class n::Loc { id: Integer[1]; city: String[0..1]; size: Integer[0..1]; }
+Association n::Emp { firm: n::Firm[0..1]; people: n::Person[*]; }
+Association n::Mgr { boss: n::Person[0..1]; reports: n::Person[*]; }
+Association n::At { person: n::Person[0..1]; locs: n::Loc[*]; }
+###Relational
+Database n::DB (
+  Table FIRM (ID INTEGER PRIMARY KEY, NAME VARCHAR(50), MIN INTEGER)
+  Table PERSON (ID INTEGER PRIMARY KEY, FID INTEGER, BOSS INTEGER, NAME VARCHAR(50), AGE INTEGER)
+  Table LOC (ID INTEGER PRIMARY KEY, PID INTEGER, CITY VARCHAR(50), SIZE INTEGER)
+  Join PF (PERSON.FID = FIRM.ID)
+  Join PB (PERSON.BOSS = {target}.ID)
+  Join LP (LOC.PID = PERSON.ID)
+)
+###Mapping
+Mapping n::M (
+  *n::Firm[firm] : Relational { ~mainTable [n::DB] FIRM id: FIRM.ID, name: FIRM.NAME, min: FIRM.MIN }
+  *n::Person[person] : Relational { ~mainTable [n::DB] PERSON id: PERSON.ID, name: PERSON.NAME, age: PERSON.AGE }
+  *n::Loc[loc] : Relational { ~mainTable [n::DB] LOC id: LOC.ID, city: LOC.CITY, size: LOC.SIZE }
+  n::Emp : Relational { AssociationMapping ( firm[person, firm]: [n::DB]@PF, people[firm, person]: [n::DB]@PF ) }
+  n::Mgr : Relational { AssociationMapping ( boss[person, person]: [n::DB]@PB, reports[person, person]: [n::DB]@PB ) }
+  n::At : Relational { AssociationMapping ( person[loc, person]: [n::DB]@LP, locs[person, loc]: [n::DB]@LP ) }
+)
+###Connection
+RelationalDatabaseConnection n::CN { store: n::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime n::RT { mappings: [n::M]; connections: [ n::DB: [ c: n::CN ] ]; }
+@@q N fp.numbers.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people.age->size(), count: x|$x.people.age->count(), none: x|$x.people.age->isEmpty(), some: x|$x.people.age->isNotEmpty(), sum: x|$x.people.age->sum(), max: x|$x.people.age->max(), min: x|$x.people.age->min(), avg: x|$x.people.age->average()])
+@@a
+[1, 3, 3, false, true, 90, 40, 20, 30.0]
+[2, 0, 0, true, false, null, null, null, null]
+[3, 1, 1, false, true, 35, 35, 35, 35.0]
+[4, 0, 0, true, false, null, null, null, null]
+@@q N fp.numbers.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, has: x|$x.people.age->contains(5), has2: x|$x.people.age->contains(30), in: x|5->in($x.people.age), dsize: x|$x.people.age->distinct()->size(), dsum: x|$x.people.age->distinct()->sum(), sfirst: x|$x.people.age->sort()->first(), slast: x|$x.people.age->sort()->last(), all: x|$x.people.age->forAll(v|$v > 5)])
+@@a
+[1, false, true, false, 3, 90, 20, 40, true]
+[2, false, false, false, 0, null, null, null, true]
+[3, false, false, false, 1, 35, 35, 35, true]
+[4, false, false, false, 0, null, null, null, true]
+@@q N fp.numbers.3 n::RT
+n::Firm.all()->project(~[id: x|$x.id, any: x|$x.people.age->exists(v|$v > 6), fsize: x|$x.people.age->filter(v|$v > 5)->size(), fsum: x|$x.people.age->filter(v|$v > 5)->sum(), msum: x|$x.people.age->map(v|$v * 2)->sum(), mmax: x|$x.people.age->map(v|$v + 1)->max(), isd: x|$x.people.age->isDistinct(), med: x|$x.people.age->median(), gt: x|$x.people.age->sum() > 10])
+@@a
+[1, true, 3, 90, 180, 41, true, 30.0, true]
+[2, false, 0, null, null, null, true, null, null]
+[3, true, 1, 35, 70, 36, true, 35.0, true]
+[4, false, 0, null, null, null, true, null, null]
+@@q N fp.numbers.4 n::RT
+n::Firm.all()->project(~[id: x|$x.id, mgt: x|$x.people.age->max() > 6, arith: x|$x.people.age->size() * 2 + 1, one: x|if($x.people.age->isEmpty(), |0, |1)])
+@@a
+[1, true, 7, 1]
+[2, false, 1, 0]
+[3, true, 3, 1]
+[4, false, 1, 0]
+@@q N fp.n.sum.not n::RT
+n::Firm.all()->filter(x|!($x.people.age->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fp.n.has.not n::RT
+n::Firm.all()->filter(x|!($x.people.age->contains(5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fp.n.in.not n::RT
+n::Firm.all()->filter(x|!(5->in($x.people.age)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fp.n.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people.age->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fp.n.all.not n::RT
+n::Firm.all()->filter(x|!($x.people.age->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+
+@@q N fp.n.any.not n::RT
+n::Firm.all()->filter(x|!($x.people.age->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[2]
+[4]
+@@q N fp.n.isd.not n::RT
+n::Firm.all()->filter(x|!($x.people.age->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N fp.texts.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, join: x|$x.people.name->sort()->joinStrings(','), djoin: x|$x.people.name->distinct()->sort()->joinStrings(','), has: x|$x.people.name->contains('rome'), has2: x|$x.people.name->contains('ann'), in: x|'ann'->in($x.people.name), max: x|$x.people.name->max(), min: x|$x.people.name->min(), sfirst: x|$x.people.name->sort()->first()])
+@@a
+[1, ann,bob, ann,bob, false, true, true, bob, ann, ann]
+[2, dan, dan, false, false, false, dan, dan, dan]
+[3, fay, fay, false, false, false, fay, fay, fay]
+[4, null, null, false, false, false, null, null, null]
+@@q N fp.texts.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, up: x|$x.people.name->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.people.name->map(v|$v->length())->sum(), uniq: x|$x.people.name->distinct()->size() == 1, any: x|$x.people.name->exists(v|$v->startsWith('b')), fjoin: x|$x.people.name->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, ANN,BOB, 6, false, true, bob]
+[2, DAN, 3, true, false, dan]
+[3, FAY, 3, true, false, fay]
+[4, null, null, false, false, null]
+@@q N fp.t.has.not n::RT
+n::Firm.all()->filter(x|!($x.people.name->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fp.t.in.not n::RT
+n::Firm.all()->filter(x|!('ann'->in($x.people.name)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fp.t.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people.name->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fp.t.any.not n::RT
+n::Firm.all()->filter(x|!($x.people.name->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fp.objects.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people->size(), dsize: x|$x.people->distinct()->size(), none: x|$x.people->isEmpty(), any: x|$x.people->exists(o|$o.id == 3), all: x|$x.people->forAll(o|$o.id > 1), mmax: x|$x.people->map(o|$o.id * 2)->max(), msum: x|$x.people->map(o|$o.id * 2)->sum(), sbl: x|$x.people->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 3, 3, false, true, false, 6, 12, 2]
+[2, 1, 1, false, false, true, 8, 8, 1]
+[3, 1, 1, false, false, true, 12, 12, 1]
+[4, 0, 0, true, false, true, null, null, 0]
+@@q N fp.objects.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, sbls: x|$x.people->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.people->filter(o|$o.id > 2)->size(), ffid: x|$x.people->filter(o|$o.id > 2).id->sum(), none2: x|$x.people->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.people->concatenate($x.people)->size(), pair: x|$x.people->size() + $x.people->size()])
+@@a
+[1, 3, 1, 3, true, 6, 6]
+[2, 4, 1, 4, true, 2, 2]
+[3, 6, 1, 6, true, 2, 2]
+[4, null, 0, null, true, 0, 0]
+@@q N fp.o.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fp.o.all.not n::RT
+n::Firm.all()->filter(x|!($x.people->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+[1]
+@@q N pl.numbers.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, size: x|$x.locs.size->size(), count: x|$x.locs.size->count(), none: x|$x.locs.size->isEmpty(), some: x|$x.locs.size->isNotEmpty(), sum: x|$x.locs.size->sum(), max: x|$x.locs.size->max(), min: x|$x.locs.size->min(), avg: x|$x.locs.size->average()])
+@@a
+[1, 2, 2, false, true, 12, 7, 5, 6.0]
+[2, 1, 1, false, true, 3, 3, 3, 3.0]
+[3, 0, 0, true, false, null, null, null, null]
+[4, 0, 0, true, false, null, null, null, null]
+[5, 0, 0, true, false, null, null, null, null]
+[6, 1, 1, false, true, 2, 2, 2, 2.0]
+@@q N pl.numbers.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, has: x|$x.locs.size->contains(5), has2: x|$x.locs.size->contains(30), in: x|5->in($x.locs.size), dsize: x|$x.locs.size->distinct()->size(), dsum: x|$x.locs.size->distinct()->sum(), sfirst: x|$x.locs.size->sort()->first(), slast: x|$x.locs.size->sort()->last(), all: x|$x.locs.size->forAll(v|$v > 5)])
+@@a
+[1, true, false, true, 2, 12, 5, 7, false]
+[2, false, false, false, 1, 3, 3, 3, false]
+[3, false, false, false, 0, null, null, null, true]
+[4, false, false, false, 0, null, null, null, true]
+[5, false, false, false, 0, null, null, null, true]
+[6, false, false, false, 1, 2, 2, 2, false]
+@@q N pl.numbers.3 n::RT
+n::Person.all()->project(~[id: x|$x.id, any: x|$x.locs.size->exists(v|$v > 6), fsize: x|$x.locs.size->filter(v|$v > 5)->size(), fsum: x|$x.locs.size->filter(v|$v > 5)->sum(), msum: x|$x.locs.size->map(v|$v * 2)->sum(), mmax: x|$x.locs.size->map(v|$v + 1)->max(), isd: x|$x.locs.size->isDistinct(), med: x|$x.locs.size->median(), gt: x|$x.locs.size->sum() > 10])
+@@a
+[1, true, 1, 7, 24, 8, true, 6.0, true]
+[2, false, 0, null, 6, 4, true, 3.0, false]
+[3, false, 0, null, null, null, true, null, null]
+[4, false, 0, null, null, null, true, null, null]
+[5, false, 0, null, null, null, true, null, null]
+[6, false, 0, null, 4, 3, true, 2.0, false]
+@@q N pl.numbers.4 n::RT
+n::Person.all()->project(~[id: x|$x.id, mgt: x|$x.locs.size->max() > 6, arith: x|$x.locs.size->size() * 2 + 1, one: x|if($x.locs.size->isEmpty(), |0, |1)])
+@@a
+[1, true, 5, 1]
+[2, false, 3, 1]
+[3, false, 1, 0]
+[4, false, 1, 0]
+[5, false, 1, 0]
+[6, false, 3, 1]
+@@q N pl.n.sum.not n::RT
+n::Person.all()->filter(x|!($x.locs.size->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.n.has.not n::RT
+n::Person.all()->filter(x|!($x.locs.size->contains(5)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.n.in.not n::RT
+n::Person.all()->filter(x|!(5->in($x.locs.size)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.n.sfirst.not n::RT
+n::Person.all()->filter(x|!($x.locs.size->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.n.all.not n::RT
+n::Person.all()->filter(x|!($x.locs.size->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[6]
+@@q N pl.n.any.not n::RT
+n::Person.all()->filter(x|!($x.locs.size->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.n.isd.not n::RT
+n::Person.all()->filter(x|!($x.locs.size->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N pl.texts.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, join: x|$x.locs.city->sort()->joinStrings(','), djoin: x|$x.locs.city->distinct()->sort()->joinStrings(','), has: x|$x.locs.city->contains('rome'), has2: x|$x.locs.city->contains('ann'), in: x|'ann'->in($x.locs.city), max: x|$x.locs.city->max(), min: x|$x.locs.city->min(), sfirst: x|$x.locs.city->sort()->first()])
+@@a
+[1, oslo,rome, oslo,rome, true, false, false, rome, oslo, oslo]
+[2, null, null, false, false, false, null, null, null]
+[3, rome, rome, true, false, false, rome, rome, rome]
+[4, null, null, false, false, false, null, null, null]
+[5, null, null, false, false, false, null, null, null]
+[6, rome, rome, true, false, false, rome, rome, rome]
+@@q N pl.texts.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, up: x|$x.locs.city->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.locs.city->map(v|$v->length())->sum(), uniq: x|$x.locs.city->distinct()->size() == 1, any: x|$x.locs.city->exists(v|$v->startsWith('b')), fjoin: x|$x.locs.city->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, OSLO,ROME, 8, false, false, oslo,rome]
+[2, null, null, false, false, null]
+[3, ROME, 4, true, false, rome]
+[4, null, null, false, false, null]
+[5, null, null, false, false, null]
+[6, ROME, 4, true, false, rome]
+@@q N pl.t.has.not n::RT
+n::Person.all()->filter(x|!($x.locs.city->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[2]
+[4]
+[5]
+@@q N pl.t.in.not n::RT
+n::Person.all()->filter(x|!('ann'->in($x.locs.city)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.t.sfirst.not n::RT
+n::Person.all()->filter(x|!($x.locs.city->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.t.any.not n::RT
+n::Person.all()->filter(x|!($x.locs.city->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.objects.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, size: x|$x.locs->size(), dsize: x|$x.locs->distinct()->size(), none: x|$x.locs->isEmpty(), any: x|$x.locs->exists(o|$o.id == 3), all: x|$x.locs->forAll(o|$o.id > 1), mmax: x|$x.locs->map(o|$o.id * 2)->max(), msum: x|$x.locs->map(o|$o.id * 2)->sum(), sbl: x|$x.locs->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 2, 2, false, false, false, 4, 6, 2]
+[2, 1, 1, false, true, true, 6, 6, 1]
+[3, 1, 1, false, false, true, 8, 8, 1]
+[4, 0, 0, true, false, true, null, null, 0]
+[5, 0, 0, true, false, true, null, null, 0]
+[6, 1, 1, false, false, true, 12, 12, 1]
+@@q N pl.objects.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, sbls: x|$x.locs->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.locs->filter(o|$o.id > 2)->size(), ffid: x|$x.locs->filter(o|$o.id > 2).id->sum(), none2: x|$x.locs->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.locs->concatenate($x.locs)->size(), pair: x|$x.locs->size() + $x.locs->size()])
+@@a
+[1, 3, 0, null, true, 4, 4]
+[2, 3, 1, 3, true, 2, 2]
+[3, 4, 1, 4, true, 2, 2]
+[4, null, 0, null, true, 0, 0]
+[5, null, 0, null, true, 0, 0]
+[6, 6, 1, 6, true, 2, 2]
+@@q N pl.o.any.not n::RT
+n::Person.all()->filter(x|!($x.locs->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[1]
+[3]
+[4]
+[5]
+[6]
+@@q N pl.o.all.not n::RT
+n::Person.all()->filter(x|!($x.locs->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+[1]
+@@q N pbl.numbers.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, size: x|$x.boss.locs.size->size(), count: x|$x.boss.locs.size->count(), none: x|$x.boss.locs.size->isEmpty(), some: x|$x.boss.locs.size->isNotEmpty(), sum: x|$x.boss.locs.size->sum(), max: x|$x.boss.locs.size->max(), min: x|$x.boss.locs.size->min(), avg: x|$x.boss.locs.size->average()])
+@@a
+[1, 0, 0, true, false, null, null, null, null]
+[2, 2, 2, false, true, 12, 7, 5, 6.0]
+[3, 2, 2, false, true, 12, 7, 5, 6.0]
+[4, 0, 0, true, false, null, null, null, null]
+[5, 0, 0, true, false, null, null, null, null]
+[6, 0, 0, true, false, null, null, null, null]
+@@q N pbl.numbers.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, has: x|$x.boss.locs.size->contains(5), has2: x|$x.boss.locs.size->contains(30), in: x|5->in($x.boss.locs.size), dsize: x|$x.boss.locs.size->distinct()->size(), dsum: x|$x.boss.locs.size->distinct()->sum(), sfirst: x|$x.boss.locs.size->sort()->first(), slast: x|$x.boss.locs.size->sort()->last(), all: x|$x.boss.locs.size->forAll(v|$v > 5)])
+@@a
+[1, false, false, false, 0, null, null, null, true]
+[2, true, false, true, 2, 12, 5, 7, false]
+[3, true, false, true, 2, 12, 5, 7, false]
+[4, false, false, false, 0, null, null, null, true]
+[5, false, false, false, 0, null, null, null, true]
+[6, false, false, false, 0, null, null, null, true]
+@@q N pbl.numbers.3 n::RT
+n::Person.all()->project(~[id: x|$x.id, any: x|$x.boss.locs.size->exists(v|$v > 6), fsize: x|$x.boss.locs.size->filter(v|$v > 5)->size(), fsum: x|$x.boss.locs.size->filter(v|$v > 5)->sum(), msum: x|$x.boss.locs.size->map(v|$v * 2)->sum(), mmax: x|$x.boss.locs.size->map(v|$v + 1)->max(), isd: x|$x.boss.locs.size->isDistinct(), med: x|$x.boss.locs.size->median(), gt: x|$x.boss.locs.size->sum() > 10])
+@@a
+[1, false, 0, null, null, null, true, null, null]
+[2, true, 1, 7, 24, 8, true, 6.0, true]
+[3, true, 1, 7, 24, 8, true, 6.0, true]
+[4, false, 0, null, null, null, true, null, null]
+[5, false, 0, null, null, null, true, null, null]
+[6, false, 0, null, null, null, true, null, null]
+@@q N pbl.numbers.4 n::RT
+n::Person.all()->project(~[id: x|$x.id, mgt: x|$x.boss.locs.size->max() > 6, arith: x|$x.boss.locs.size->size() * 2 + 1, one: x|if($x.boss.locs.size->isEmpty(), |0, |1)])
+@@a
+[1, false, 1, 0]
+[2, true, 5, 1]
+[3, true, 5, 1]
+[4, false, 1, 0]
+[5, false, 1, 0]
+[6, false, 1, 0]
+@@q N pbl.n.sum.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.size->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pbl.n.has.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.size->contains(5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[4]
+[5]
+[6]
+@@q N pbl.n.in.not n::RT
+n::Person.all()->filter(x|!(5->in($x.boss.locs.size)))->project(~[id: x|$x.id])
+@@a
+[1]
+[4]
+[5]
+[6]
+@@q N pbl.n.sfirst.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.size->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pbl.n.all.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.size->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+@@q N pbl.n.any.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.size->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[1]
+[4]
+[5]
+[6]
+@@q N pbl.n.isd.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.size->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N pbl.texts.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, join: x|$x.boss.locs.city->sort()->joinStrings(','), djoin: x|$x.boss.locs.city->distinct()->sort()->joinStrings(','), has: x|$x.boss.locs.city->contains('rome'), has2: x|$x.boss.locs.city->contains('ann'), in: x|'ann'->in($x.boss.locs.city), max: x|$x.boss.locs.city->max(), min: x|$x.boss.locs.city->min(), sfirst: x|$x.boss.locs.city->sort()->first()])
+@@a
+[1, null, null, false, false, false, null, null, null]
+[2, oslo,rome, oslo,rome, true, false, false, rome, oslo, oslo]
+[3, oslo,rome, oslo,rome, true, false, false, rome, oslo, oslo]
+[4, null, null, false, false, false, null, null, null]
+[5, null, null, false, false, false, null, null, null]
+[6, null, null, false, false, false, null, null, null]
+@@q N pbl.texts.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, up: x|$x.boss.locs.city->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.boss.locs.city->map(v|$v->length())->sum(), uniq: x|$x.boss.locs.city->distinct()->size() == 1, any: x|$x.boss.locs.city->exists(v|$v->startsWith('b')), fjoin: x|$x.boss.locs.city->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, null, null, false, false, null]
+[2, OSLO,ROME, 8, false, false, oslo,rome]
+[3, OSLO,ROME, 8, false, false, oslo,rome]
+[4, null, null, false, false, null]
+[5, null, null, false, false, null]
+[6, null, null, false, false, null]
+@@q N pbl.t.has.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.city->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[1]
+[4]
+[5]
+[6]
+@@q N pbl.t.in.not n::RT
+n::Person.all()->filter(x|!('ann'->in($x.boss.locs.city)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pbl.t.sfirst.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.city->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pbl.t.any.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs.city->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pbl.objects.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, size: x|$x.boss.locs->size(), dsize: x|$x.boss.locs->distinct()->size(), none: x|$x.boss.locs->isEmpty(), any: x|$x.boss.locs->exists(o|$o.id == 3), all: x|$x.boss.locs->forAll(o|$o.id > 1), mmax: x|$x.boss.locs->map(o|$o.id * 2)->max(), msum: x|$x.boss.locs->map(o|$o.id * 2)->sum(), sbl: x|$x.boss.locs->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 0, 0, true, false, true, null, null, 0]
+[2, 2, 2, false, false, false, 4, 6, 2]
+[3, 2, 2, false, false, false, 4, 6, 2]
+[4, 0, 0, true, false, true, null, null, 0]
+[5, 0, 0, true, false, true, null, null, 0]
+[6, 0, 0, true, false, true, null, null, 0]
+@@q N pbl.objects.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, sbls: x|$x.boss.locs->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.boss.locs->filter(o|$o.id > 2)->size(), ffid: x|$x.boss.locs->filter(o|$o.id > 2).id->sum(), none2: x|$x.boss.locs->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.boss.locs->concatenate($x.boss.locs)->size(), pair: x|$x.boss.locs->size() + $x.boss.locs->size()])
+@@a
+[1, null, 0, null, true, 0, 0]
+[2, 3, 0, null, true, 4, 4]
+[3, 3, 0, null, true, 4, 4]
+[4, null, 0, null, true, 0, 0]
+[5, null, 0, null, true, 0, 0]
+[6, null, 0, null, true, 0, 0]
+@@q N pbl.o.any.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pbl.o.all.not n::RT
+n::Person.all()->filter(x|!($x.boss.locs->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+@@q N pfp.numbers.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, size: x|$x.firm.people.age->size(), count: x|$x.firm.people.age->count(), none: x|$x.firm.people.age->isEmpty(), some: x|$x.firm.people.age->isNotEmpty(), sum: x|$x.firm.people.age->sum(), max: x|$x.firm.people.age->max(), min: x|$x.firm.people.age->min(), avg: x|$x.firm.people.age->average()])
+@@a
+[1, 3, 3, false, true, 90, 40, 20, 30.0]
+[2, 3, 3, false, true, 90, 40, 20, 30.0]
+[3, 3, 3, false, true, 90, 40, 20, 30.0]
+[4, 0, 0, true, false, null, null, null, null]
+[5, 0, 0, true, false, null, null, null, null]
+[6, 1, 1, false, true, 35, 35, 35, 35.0]
+@@q N pfp.numbers.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, has: x|$x.firm.people.age->contains(5), has2: x|$x.firm.people.age->contains(30), in: x|5->in($x.firm.people.age), dsize: x|$x.firm.people.age->distinct()->size(), dsum: x|$x.firm.people.age->distinct()->sum(), sfirst: x|$x.firm.people.age->sort()->first(), slast: x|$x.firm.people.age->sort()->last(), all: x|$x.firm.people.age->forAll(v|$v > 5)])
+@@a
+[1, false, true, false, 3, 90, 20, 40, true]
+[2, false, true, false, 3, 90, 20, 40, true]
+[3, false, true, false, 3, 90, 20, 40, true]
+[4, false, false, false, 0, null, null, null, true]
+[5, false, false, false, 0, null, null, null, true]
+[6, false, false, false, 1, 35, 35, 35, true]
+@@q N pfp.numbers.3 n::RT
+n::Person.all()->project(~[id: x|$x.id, any: x|$x.firm.people.age->exists(v|$v > 6), fsize: x|$x.firm.people.age->filter(v|$v > 5)->size(), fsum: x|$x.firm.people.age->filter(v|$v > 5)->sum(), msum: x|$x.firm.people.age->map(v|$v * 2)->sum(), mmax: x|$x.firm.people.age->map(v|$v + 1)->max(), isd: x|$x.firm.people.age->isDistinct(), med: x|$x.firm.people.age->median(), gt: x|$x.firm.people.age->sum() > 10])
+@@a
+[1, true, 3, 90, 180, 41, true, 30.0, true]
+[2, true, 3, 90, 180, 41, true, 30.0, true]
+[3, true, 3, 90, 180, 41, true, 30.0, true]
+[4, false, 0, null, null, null, true, null, null]
+[5, false, 0, null, null, null, true, null, null]
+[6, true, 1, 35, 70, 36, true, 35.0, true]
+@@q N pfp.numbers.4 n::RT
+n::Person.all()->project(~[id: x|$x.id, mgt: x|$x.firm.people.age->max() > 6, arith: x|$x.firm.people.age->size() * 2 + 1, one: x|if($x.firm.people.age->isEmpty(), |0, |1)])
+@@a
+[1, true, 7, 1]
+[2, true, 7, 1]
+[3, true, 7, 1]
+[4, false, 1, 0]
+[5, false, 1, 0]
+[6, true, 3, 1]
+@@q N pfp.n.sum.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.age->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pfp.n.has.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.age->contains(5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pfp.n.in.not n::RT
+n::Person.all()->filter(x|!(5->in($x.firm.people.age)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pfp.n.sfirst.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.age->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pfp.n.all.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.age->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+
+@@q N pfp.n.any.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.age->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[4]
+[5]
+@@q N pfp.n.isd.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.age->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N pfp.texts.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, join: x|$x.firm.people.name->sort()->joinStrings(','), djoin: x|$x.firm.people.name->distinct()->sort()->joinStrings(','), has: x|$x.firm.people.name->contains('rome'), has2: x|$x.firm.people.name->contains('ann'), in: x|'ann'->in($x.firm.people.name), max: x|$x.firm.people.name->max(), min: x|$x.firm.people.name->min(), sfirst: x|$x.firm.people.name->sort()->first()])
+@@a
+[1, ann,bob, ann,bob, false, true, true, bob, ann, ann]
+[2, ann,bob, ann,bob, false, true, true, bob, ann, ann]
+[3, ann,bob, ann,bob, false, true, true, bob, ann, ann]
+[4, dan, dan, false, false, false, dan, dan, dan]
+[5, null, null, false, false, false, null, null, null]
+[6, fay, fay, false, false, false, fay, fay, fay]
+@@q N pfp.texts.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, up: x|$x.firm.people.name->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.firm.people.name->map(v|$v->length())->sum(), uniq: x|$x.firm.people.name->distinct()->size() == 1, any: x|$x.firm.people.name->exists(v|$v->startsWith('b')), fjoin: x|$x.firm.people.name->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, ANN,BOB, 6, false, true, bob]
+[2, ANN,BOB, 6, false, true, bob]
+[3, ANN,BOB, 6, false, true, bob]
+[4, DAN, 3, true, false, dan]
+[5, null, null, false, false, null]
+[6, FAY, 3, true, false, fay]
+@@q N pfp.t.has.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.name->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pfp.t.in.not n::RT
+n::Person.all()->filter(x|!('ann'->in($x.firm.people.name)))->project(~[id: x|$x.id])
+@@a
+[4]
+[5]
+[6]
+@@q N pfp.t.sfirst.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.name->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q N pfp.t.any.not n::RT
+n::Person.all()->filter(x|!($x.firm.people.name->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[4]
+[5]
+[6]
+@@q N pfp.objects.1 n::RT
+n::Person.all()->project(~[id: x|$x.id, size: x|$x.firm.people->size(), dsize: x|$x.firm.people->distinct()->size(), none: x|$x.firm.people->isEmpty(), any: x|$x.firm.people->exists(o|$o.id == 3), all: x|$x.firm.people->forAll(o|$o.id > 1), mmax: x|$x.firm.people->map(o|$o.id * 2)->max(), msum: x|$x.firm.people->map(o|$o.id * 2)->sum(), sbl: x|$x.firm.people->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 3, 3, false, true, false, 6, 12, 2]
+[2, 3, 3, false, true, false, 6, 12, 2]
+[3, 3, 3, false, true, false, 6, 12, 2]
+[4, 1, 1, false, false, true, 8, 8, 1]
+[5, 0, 0, true, false, true, null, null, 0]
+[6, 1, 1, false, false, true, 12, 12, 1]
+@@q N pfp.objects.2 n::RT
+n::Person.all()->project(~[id: x|$x.id, sbls: x|$x.firm.people->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.firm.people->filter(o|$o.id > 2)->size(), ffid: x|$x.firm.people->filter(o|$o.id > 2).id->sum(), none2: x|$x.firm.people->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.firm.people->concatenate($x.firm.people)->size(), pair: x|$x.firm.people->size() + $x.firm.people->size()])
+@@a
+[1, 3, 1, 3, true, 6, 6]
+[2, 3, 1, 3, true, 6, 6]
+[3, 3, 1, 3, true, 6, 6]
+[4, 4, 1, 4, true, 2, 2]
+[5, null, 0, null, true, 0, 0]
+[6, 6, 1, 6, true, 2, 2]
+@@q N pfp.o.any.not n::RT
+n::Person.all()->filter(x|!($x.firm.people->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[4]
+[5]
+[6]
+@@q N pfp.o.all.not n::RT
+n::Person.all()->filter(x|!($x.firm.people->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+@@q N fpl.numbers.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people.locs.size->size(), count: x|$x.people.locs.size->count(), none: x|$x.people.locs.size->isEmpty(), some: x|$x.people.locs.size->isNotEmpty(), sum: x|$x.people.locs.size->sum(), max: x|$x.people.locs.size->max(), min: x|$x.people.locs.size->min(), avg: x|$x.people.locs.size->average()])
+@@a
+[1, 3, 3, false, true, 15, 7, 3, 5.0]
+[2, 0, 0, true, false, null, null, null, null]
+[3, 1, 1, false, true, 2, 2, 2, 2.0]
+[4, 0, 0, true, false, null, null, null, null]
+@@q N fpl.numbers.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, has: x|$x.people.locs.size->contains(5), has2: x|$x.people.locs.size->contains(30), in: x|5->in($x.people.locs.size), dsize: x|$x.people.locs.size->distinct()->size(), dsum: x|$x.people.locs.size->distinct()->sum(), sfirst: x|$x.people.locs.size->sort()->first(), slast: x|$x.people.locs.size->sort()->last(), all: x|$x.people.locs.size->forAll(v|$v > 5)])
+@@a
+[1, true, false, true, 3, 15, 3, 7, false]
+[2, false, false, false, 0, null, null, null, true]
+[3, false, false, false, 1, 2, 2, 2, false]
+[4, false, false, false, 0, null, null, null, true]
+@@q N fpl.numbers.3 n::RT
+n::Firm.all()->project(~[id: x|$x.id, any: x|$x.people.locs.size->exists(v|$v > 6), fsize: x|$x.people.locs.size->filter(v|$v > 5)->size(), fsum: x|$x.people.locs.size->filter(v|$v > 5)->sum(), msum: x|$x.people.locs.size->map(v|$v * 2)->sum(), mmax: x|$x.people.locs.size->map(v|$v + 1)->max(), isd: x|$x.people.locs.size->isDistinct(), med: x|$x.people.locs.size->median(), gt: x|$x.people.locs.size->sum() > 10])
+@@a
+[1, true, 1, 7, 30, 8, true, 5.0, true]
+[2, false, 0, null, null, null, true, null, null]
+[3, false, 0, null, 4, 3, true, 2.0, false]
+[4, false, 0, null, null, null, true, null, null]
+@@q N fpl.numbers.4 n::RT
+n::Firm.all()->project(~[id: x|$x.id, mgt: x|$x.people.locs.size->max() > 6, arith: x|$x.people.locs.size->size() * 2 + 1, one: x|if($x.people.locs.size->isEmpty(), |0, |1)])
+@@a
+[1, true, 7, 1]
+[2, false, 1, 0]
+[3, false, 3, 1]
+[4, false, 1, 0]
+@@q N fpl.n.sum.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.size->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fpl.n.has.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.size->contains(5)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fpl.n.in.not n::RT
+n::Firm.all()->filter(x|!(5->in($x.people.locs.size)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fpl.n.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.size->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fpl.n.all.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.size->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[3]
+@@q N fpl.n.any.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.size->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fpl.n.isd.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.size->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N fpl.texts.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, join: x|$x.people.locs.city->sort()->joinStrings(','), djoin: x|$x.people.locs.city->distinct()->sort()->joinStrings(','), has: x|$x.people.locs.city->contains('rome'), has2: x|$x.people.locs.city->contains('ann'), in: x|'ann'->in($x.people.locs.city), max: x|$x.people.locs.city->max(), min: x|$x.people.locs.city->min(), sfirst: x|$x.people.locs.city->sort()->first()])
+@@a
+[1, oslo,rome,rome, oslo,rome, true, false, false, rome, oslo, oslo]
+[2, null, null, false, false, false, null, null, null]
+[3, rome, rome, true, false, false, rome, rome, rome]
+[4, null, null, false, false, false, null, null, null]
+@@q N fpl.texts.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, up: x|$x.people.locs.city->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.people.locs.city->map(v|$v->length())->sum(), uniq: x|$x.people.locs.city->distinct()->size() == 1, any: x|$x.people.locs.city->exists(v|$v->startsWith('b')), fjoin: x|$x.people.locs.city->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, OSLO,ROME,ROME, 12, false, false, oslo,rome,rome]
+[2, null, null, false, false, null]
+[3, ROME, 4, true, false, rome]
+[4, null, null, false, false, null]
+@@q N fpl.t.has.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.city->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[2]
+[4]
+@@q N fpl.t.in.not n::RT
+n::Firm.all()->filter(x|!('ann'->in($x.people.locs.city)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fpl.t.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.city->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fpl.t.any.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs.city->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fpl.objects.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people.locs->size(), dsize: x|$x.people.locs->distinct()->size(), none: x|$x.people.locs->isEmpty(), any: x|$x.people.locs->exists(o|$o.id == 3), all: x|$x.people.locs->forAll(o|$o.id > 1), mmax: x|$x.people.locs->map(o|$o.id * 2)->max(), msum: x|$x.people.locs->map(o|$o.id * 2)->sum(), sbl: x|$x.people.locs->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 4, 4, false, true, false, 8, 20, 2]
+[2, 0, 0, true, false, true, null, null, 0]
+[3, 1, 1, false, false, true, 12, 12, 1]
+[4, 0, 0, true, false, true, null, null, 0]
+@@q N fpl.objects.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, sbls: x|$x.people.locs->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.people.locs->filter(o|$o.id > 2)->size(), ffid: x|$x.people.locs->filter(o|$o.id > 2).id->sum(), none2: x|$x.people.locs->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.people.locs->concatenate($x.people.locs)->size(), pair: x|$x.people.locs->size() + $x.people.locs->size()])
+@@a
+[1, 3, 2, 7, true, 8, 8]
+[2, null, 0, null, true, 0, 0]
+[3, 6, 1, 6, true, 2, 2]
+[4, null, 0, null, true, 0, 0]
+@@q N fpl.o.any.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fpl.o.all.not n::RT
+n::Firm.all()->filter(x|!($x.people.locs->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+[1]
+@@q N fil.numbers.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people->filter(p|$p.id > 1).age->size(), count: x|$x.people->filter(p|$p.id > 1).age->count(), none: x|$x.people->filter(p|$p.id > 1).age->isEmpty(), some: x|$x.people->filter(p|$p.id > 1).age->isNotEmpty(), sum: x|$x.people->filter(p|$p.id > 1).age->sum(), max: x|$x.people->filter(p|$p.id > 1).age->max(), min: x|$x.people->filter(p|$p.id > 1).age->min(), avg: x|$x.people->filter(p|$p.id > 1).age->average()])
+@@a
+[1, 2, 2, false, true, 60, 40, 20, 30.0]
+[2, 0, 0, true, false, null, null, null, null]
+[3, 1, 1, false, true, 35, 35, 35, 35.0]
+[4, 0, 0, true, false, null, null, null, null]
+@@q N fil.numbers.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, has: x|$x.people->filter(p|$p.id > 1).age->contains(5), has2: x|$x.people->filter(p|$p.id > 1).age->contains(30), in: x|5->in($x.people->filter(p|$p.id > 1).age), dsize: x|$x.people->filter(p|$p.id > 1).age->distinct()->size(), dsum: x|$x.people->filter(p|$p.id > 1).age->distinct()->sum(), sfirst: x|$x.people->filter(p|$p.id > 1).age->sort()->first(), slast: x|$x.people->filter(p|$p.id > 1).age->sort()->last(), all: x|$x.people->filter(p|$p.id > 1).age->forAll(v|$v > 5)])
+@@a
+[1, false, false, false, 2, 60, 20, 40, true]
+[2, false, false, false, 0, null, null, null, true]
+[3, false, false, false, 1, 35, 35, 35, true]
+[4, false, false, false, 0, null, null, null, true]
+@@q N fil.numbers.3 n::RT
+n::Firm.all()->project(~[id: x|$x.id, any: x|$x.people->filter(p|$p.id > 1).age->exists(v|$v > 6), fsize: x|$x.people->filter(p|$p.id > 1).age->filter(v|$v > 5)->size(), fsum: x|$x.people->filter(p|$p.id > 1).age->filter(v|$v > 5)->sum(), msum: x|$x.people->filter(p|$p.id > 1).age->map(v|$v * 2)->sum(), mmax: x|$x.people->filter(p|$p.id > 1).age->map(v|$v + 1)->max(), isd: x|$x.people->filter(p|$p.id > 1).age->isDistinct(), med: x|$x.people->filter(p|$p.id > 1).age->median(), gt: x|$x.people->filter(p|$p.id > 1).age->sum() > 10])
+@@a
+[1, true, 2, 60, 120, 41, true, 30.0, true]
+[2, false, 0, null, null, null, true, null, null]
+[3, true, 1, 35, 70, 36, true, 35.0, true]
+[4, false, 0, null, null, null, true, null, null]
+@@q N fil.numbers.4 n::RT
+n::Firm.all()->project(~[id: x|$x.id, mgt: x|$x.people->filter(p|$p.id > 1).age->max() > 6, arith: x|$x.people->filter(p|$p.id > 1).age->size() * 2 + 1, one: x|if($x.people->filter(p|$p.id > 1).age->isEmpty(), |0, |1)])
+@@a
+[1, true, 5, 1]
+[2, false, 1, 0]
+[3, true, 3, 1]
+[4, false, 1, 0]
+@@q N fil.n.sum.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).age->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fil.n.has.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).age->contains(5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fil.n.in.not n::RT
+n::Firm.all()->filter(x|!(5->in($x.people->filter(p|$p.id > 1).age)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fil.n.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).age->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fil.n.all.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).age->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+
+@@q N fil.n.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).age->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[2]
+[4]
+@@q N fil.n.isd.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).age->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N fil.texts.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, join: x|$x.people->filter(p|$p.id > 1).name->sort()->joinStrings(','), djoin: x|$x.people->filter(p|$p.id > 1).name->distinct()->sort()->joinStrings(','), has: x|$x.people->filter(p|$p.id > 1).name->contains('rome'), has2: x|$x.people->filter(p|$p.id > 1).name->contains('ann'), in: x|'ann'->in($x.people->filter(p|$p.id > 1).name), max: x|$x.people->filter(p|$p.id > 1).name->max(), min: x|$x.people->filter(p|$p.id > 1).name->min(), sfirst: x|$x.people->filter(p|$p.id > 1).name->sort()->first()])
+@@a
+[1, bob, bob, false, false, false, bob, bob, bob]
+[2, dan, dan, false, false, false, dan, dan, dan]
+[3, fay, fay, false, false, false, fay, fay, fay]
+[4, null, null, false, false, false, null, null, null]
+@@q N fil.texts.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, up: x|$x.people->filter(p|$p.id > 1).name->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.people->filter(p|$p.id > 1).name->map(v|$v->length())->sum(), uniq: x|$x.people->filter(p|$p.id > 1).name->distinct()->size() == 1, any: x|$x.people->filter(p|$p.id > 1).name->exists(v|$v->startsWith('b')), fjoin: x|$x.people->filter(p|$p.id > 1).name->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, BOB, 3, true, true, bob]
+[2, DAN, 3, true, false, dan]
+[3, FAY, 3, true, false, fay]
+[4, null, null, false, false, null]
+@@q N fil.t.has.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).name->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fil.t.in.not n::RT
+n::Firm.all()->filter(x|!('ann'->in($x.people->filter(p|$p.id > 1).name)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fil.t.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).name->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fil.t.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1).name->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fil.objects.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people->filter(p|$p.id > 1)->size(), dsize: x|$x.people->filter(p|$p.id > 1)->distinct()->size(), none: x|$x.people->filter(p|$p.id > 1)->isEmpty(), any: x|$x.people->filter(p|$p.id > 1)->exists(o|$o.id == 3), all: x|$x.people->filter(p|$p.id > 1)->forAll(o|$o.id > 1), mmax: x|$x.people->filter(p|$p.id > 1)->map(o|$o.id * 2)->max(), msum: x|$x.people->filter(p|$p.id > 1)->map(o|$o.id * 2)->sum(), sbl: x|$x.people->filter(p|$p.id > 1)->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 2, 2, false, true, true, 6, 10, 2]
+[2, 1, 1, false, false, true, 8, 8, 1]
+[3, 1, 1, false, false, true, 12, 12, 1]
+[4, 0, 0, true, false, true, null, null, 0]
+@@q N fil.objects.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, sbls: x|$x.people->filter(p|$p.id > 1)->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.people->filter(p|$p.id > 1)->filter(o|$o.id > 2)->size(), ffid: x|$x.people->filter(p|$p.id > 1)->filter(o|$o.id > 2).id->sum(), none2: x|$x.people->filter(p|$p.id > 1)->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.people->filter(p|$p.id > 1)->concatenate($x.people->filter(p|$p.id > 1))->size(), pair: x|$x.people->filter(p|$p.id > 1)->size() + $x.people->filter(p|$p.id > 1)->size()])
+@@a
+[1, 5, 1, 3, true, 4, 4]
+[2, 4, 1, 4, true, 2, 2]
+[3, 6, 1, 6, true, 2, 2]
+[4, null, 0, null, true, 0, 0]
+@@q N fil.o.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1)->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fil.o.all.not n::RT
+n::Firm.all()->filter(x|!($x.people->filter(p|$p.id > 1)->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+
+@@q N fml.numbers.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people->map(p|$p.locs).size->size(), count: x|$x.people->map(p|$p.locs).size->count(), none: x|$x.people->map(p|$p.locs).size->isEmpty(), some: x|$x.people->map(p|$p.locs).size->isNotEmpty(), sum: x|$x.people->map(p|$p.locs).size->sum(), max: x|$x.people->map(p|$p.locs).size->max(), min: x|$x.people->map(p|$p.locs).size->min(), avg: x|$x.people->map(p|$p.locs).size->average()])
+@@a
+[1, 3, 3, false, true, 15, 7, 3, 5.0]
+[2, 0, 0, true, false, null, null, null, null]
+[3, 1, 1, false, true, 2, 2, 2, 2.0]
+[4, 0, 0, true, false, null, null, null, null]
+@@q N fml.numbers.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, has: x|$x.people->map(p|$p.locs).size->contains(5), has2: x|$x.people->map(p|$p.locs).size->contains(30), in: x|5->in($x.people->map(p|$p.locs).size), dsize: x|$x.people->map(p|$p.locs).size->distinct()->size(), dsum: x|$x.people->map(p|$p.locs).size->distinct()->sum(), sfirst: x|$x.people->map(p|$p.locs).size->sort()->first(), slast: x|$x.people->map(p|$p.locs).size->sort()->last(), all: x|$x.people->map(p|$p.locs).size->forAll(v|$v > 5)])
+@@a
+[1, true, false, true, 3, 15, 3, 7, false]
+[2, false, false, false, 0, null, null, null, true]
+[3, false, false, false, 1, 2, 2, 2, false]
+[4, false, false, false, 0, null, null, null, true]
+@@q N fml.numbers.3 n::RT
+n::Firm.all()->project(~[id: x|$x.id, any: x|$x.people->map(p|$p.locs).size->exists(v|$v > 6), fsize: x|$x.people->map(p|$p.locs).size->filter(v|$v > 5)->size(), fsum: x|$x.people->map(p|$p.locs).size->filter(v|$v > 5)->sum(), msum: x|$x.people->map(p|$p.locs).size->map(v|$v * 2)->sum(), mmax: x|$x.people->map(p|$p.locs).size->map(v|$v + 1)->max(), isd: x|$x.people->map(p|$p.locs).size->isDistinct(), med: x|$x.people->map(p|$p.locs).size->median(), gt: x|$x.people->map(p|$p.locs).size->sum() > 10])
+@@a
+[1, true, 1, 7, 30, 8, true, 5.0, true]
+[2, false, 0, null, null, null, true, null, null]
+[3, false, 0, null, 4, 3, true, 2.0, false]
+[4, false, 0, null, null, null, true, null, null]
+@@q N fml.numbers.4 n::RT
+n::Firm.all()->project(~[id: x|$x.id, mgt: x|$x.people->map(p|$p.locs).size->max() > 6, arith: x|$x.people->map(p|$p.locs).size->size() * 2 + 1, one: x|if($x.people->map(p|$p.locs).size->isEmpty(), |0, |1)])
+@@a
+[1, true, 7, 1]
+[2, false, 1, 0]
+[3, false, 3, 1]
+[4, false, 1, 0]
+@@q N fml.n.sum.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).size->sum() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fml.n.has.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).size->contains(5)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fml.n.in.not n::RT
+n::Firm.all()->filter(x|!(5->in($x.people->map(p|$p.locs).size)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fml.n.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).size->sort()->first() == 30))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fml.n.all.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).size->forAll(v|$v > 5)))->project(~[id: x|$x.id])
+@@a
+[1]
+[3]
+@@q N fml.n.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).size->exists(v|$v > 6)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fml.n.isd.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).size->isDistinct()))->project(~[id: x|$x.id])
+@@a
+
+@@q N fml.texts.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, join: x|$x.people->map(p|$p.locs).city->sort()->joinStrings(','), djoin: x|$x.people->map(p|$p.locs).city->distinct()->sort()->joinStrings(','), has: x|$x.people->map(p|$p.locs).city->contains('rome'), has2: x|$x.people->map(p|$p.locs).city->contains('ann'), in: x|'ann'->in($x.people->map(p|$p.locs).city), max: x|$x.people->map(p|$p.locs).city->max(), min: x|$x.people->map(p|$p.locs).city->min(), sfirst: x|$x.people->map(p|$p.locs).city->sort()->first()])
+@@a
+[1, oslo,rome,rome, oslo,rome, true, false, false, rome, oslo, oslo]
+[2, null, null, false, false, false, null, null, null]
+[3, rome, rome, true, false, false, rome, rome, rome]
+[4, null, null, false, false, false, null, null, null]
+@@q N fml.texts.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, up: x|$x.people->map(p|$p.locs).city->map(v|$v->toUpper())->sort()->joinStrings(','), len: x|$x.people->map(p|$p.locs).city->map(v|$v->length())->sum(), uniq: x|$x.people->map(p|$p.locs).city->distinct()->size() == 1, any: x|$x.people->map(p|$p.locs).city->exists(v|$v->startsWith('b')), fjoin: x|$x.people->map(p|$p.locs).city->filter(v|$v != 'ann')->sort()->joinStrings(',')])
+@@a
+[1, OSLO,ROME,ROME, 12, false, false, oslo,rome,rome]
+[2, null, null, false, false, null]
+[3, ROME, 4, true, false, rome]
+[4, null, null, false, false, null]
+@@q N fml.t.has.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).city->contains('rome')))->project(~[id: x|$x.id])
+@@a
+[2]
+[4]
+@@q N fml.t.in.not n::RT
+n::Firm.all()->filter(x|!('ann'->in($x.people->map(p|$p.locs).city)))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fml.t.sfirst.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).city->sort()->first() == 'bob'))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fml.t.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs).city->exists(v|$v->startsWith('b'))))->project(~[id: x|$x.id])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q N fml.objects.1 n::RT
+n::Firm.all()->project(~[id: x|$x.id, size: x|$x.people->map(p|$p.locs)->size(), dsize: x|$x.people->map(p|$p.locs)->distinct()->size(), none: x|$x.people->map(p|$p.locs)->isEmpty(), any: x|$x.people->map(p|$p.locs)->exists(o|$o.id == 3), all: x|$x.people->map(p|$p.locs)->forAll(o|$o.id > 1), mmax: x|$x.people->map(p|$p.locs)->map(o|$o.id * 2)->max(), msum: x|$x.people->map(p|$p.locs)->map(o|$o.id * 2)->sum(), sbl: x|$x.people->map(p|$p.locs)->sortBy(o|$o.id)->limit(2)->size()])
+@@a
+[1, 4, 4, false, true, false, 8, 20, 2]
+[2, 0, 0, true, false, true, null, null, 0]
+[3, 1, 1, false, false, true, 12, 12, 1]
+[4, 0, 0, true, false, true, null, null, 0]
+@@q N fml.objects.2 n::RT
+n::Firm.all()->project(~[id: x|$x.id, sbls: x|$x.people->map(p|$p.locs)->sortBy(o|$o.id)->limit(2).id->sum(), fsize: x|$x.people->map(p|$p.locs)->filter(o|$o.id > 2)->size(), ffid: x|$x.people->map(p|$p.locs)->filter(o|$o.id > 2).id->sum(), none2: x|$x.people->map(p|$p.locs)->filter(o|$o.id > 9)->isEmpty(), cat: x|$x.people->map(p|$p.locs)->concatenate($x.people->map(p|$p.locs))->size(), pair: x|$x.people->map(p|$p.locs)->size() + $x.people->map(p|$p.locs)->size()])
+@@a
+[1, 3, 2, 7, true, 8, 8]
+[2, null, 0, null, true, 0, 0]
+[3, 6, 1, 6, true, 2, 2]
+[4, null, 0, null, true, 0, 0]
+@@q N fml.o.any.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs)->exists(o|$o.id == 3)))->project(~[id: x|$x.id])
+@@a
+[2]
+[3]
+[4]
+@@q N fml.o.all.not n::RT
+n::Firm.all()->filter(x|!($x.people->map(p|$p.locs)->forAll(o|$o.id > 1)))->project(~[id: x|$x.id])
+@@a
+[1]

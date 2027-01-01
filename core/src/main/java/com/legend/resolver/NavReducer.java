@@ -76,6 +76,13 @@ final class NavReducer {
             return new Shape(f, var, new com.legend.compiler.spec.typed.TypedCInteger(1L,
                     ExprType.one(Type.Primitive.INTEGER)));
         }
+        if (arg instanceof TypedPropertyAccess pa && CorrelatedSubselects.isCountFamily(rc)
+                && navigationOffThis(pa, thisVar)
+                && Type.asClassType(pa.info().type()) instanceof Type.ClassType) {
+            // the counted head itself ($this.employees->size()): one row per element
+            return new Shape(pa, "_e" + System.identityHashCode(pa), new com.legend.compiler.spec.typed.TypedCInteger(
+                    1L, ExprType.one(Type.Primitive.INTEGER)));
+        }
         return null;
     }
 

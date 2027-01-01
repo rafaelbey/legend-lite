@@ -29,13 +29,14 @@ public final class ModelFromProtocol {
     /** A model given as records, as the compiler's parsed model. A shape the model cannot represent is refused by
      *  name ({@link Unrepresentable}), never dropped. */
     public static ParsedModel of(Protocol.PureModelContextData model) {
-        return of(model, null, List.of());
+        return of(model, null, line -> -1, List.of());
     }
 
     /** {@link #of(Protocol.PureModelContextData)} for a model parsed from {@code source}: the text kept on the model,
-     *  and the sections no grammar claimed (the platform dialect records them). */
+     *  where each of its lines starts as its parse found it ({@code lineStart}: a line's offset, -1 for a line the
+     *  text has not), and the sections no grammar claimed (the platform dialect records them). */
     public static ParsedModel of(Protocol.PureModelContextData model, @com.legend.base.Nullable String source,
-            List<ParsedModel.UnclaimedSection> unclaimed) {
+            java.util.function.IntUnaryOperator lineStart, List<ParsedModel.UnclaimedSection> unclaimed) {
         Map<String, Protocol.PSection> sectionOf = new HashMap<>();
         // the model's whole import scope: every section's, a section with no element included
         ImportScope.Builder all = new ImportScope.Builder();
@@ -89,11 +90,10 @@ public final class ModelFromProtocol {
             // a model parsed from a text keeps where each element starts as an offset into that text, as it always
             // has (what reads a model's text by offset goes on working); one kind of position per model
             Map<String, Integer> offsets = new LinkedHashMap<>();
-            int[] lineStarts = lineStarts(source);
             for (Map.Entry<String, ParsedModel.Position> p : spans.entrySet()) {
                 int line = p.getValue().line();
-                int offset = line >= 1 && line <= lineStarts.length
-                        ? lineStarts[line - 1] + p.getValue().column() - 1 : -1;
+                int start = lineStart.applyAsInt(line);
+                int offset = start >= 0 ? start + p.getValue().column() - 1 : -1;
                 if (offset < 0 || offset > source.length()) {
                     // the spans were parsed from this text: one outside it is the parser's bug, never clamped
                     throw new IllegalStateException(p.getKey() + "'s span " + line + ":" + p.getValue().column()
@@ -105,22 +105,6 @@ public final class ModelFromProtocol {
                     Map.of());
         }
         return new ParsedModel(elements, all.build(), null, Map.of(), elementImports, Map.of(), unclaimed, spans);
-    }
-
-    /** The char offset each line of {@code text} starts at (line 1 at index 0). */
-    private static int[] lineStarts(String text) {
-        List<Integer> starts = new ArrayList<>();
-        starts.add(0);
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == '\n') {
-                starts.add(i + 1);
-            }
-        }
-        int[] out = new int[starts.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = starts.get(i);
-        }
-        return out;
     }
 
     /**
@@ -206,16 +190,31 @@ public final class ModelFromProtocol {
             // 2026-10-16 (docs/MONGODB_PLAN_2026_10_16.md, D3 and D6): a store whose collections are tables, their
             // columns the declared JSON schema's (until then carried opaque)
             case Protocol.PMongoDatabase m -> MongoDeclarations.toDatabaseDefinition(m);
-            case Protocol.PDataQualityValidation v ->
-                    carried("DataQualityValidation", "DataQualityValidation", v.qualifiedName());
-            case Protocol.PDataQualityRelationValidation v ->
-                    carried("DataQualityValidation", "DataQualityRelationValidation", v.qualifiedName());
-            case Protocol.PDataQualityRelationComparison v ->
-                    carried("DataQualityValidation", "DataQualityRelationComparison", v.qualifiedName());
+            // 2026-10-29 (LITE-DESIGN-lakehouse): an ingest, whose database the model builder makes
+            case Protocol.PIngest i -> new IngestDefinition(i.qualifiedName(), i);
+            // 2026-11-15 (docs/DEPLOYMENT_DESIGN_2026_11_14.md §8): what an environment lands, from where, on what
+            case Protocol.PDeployment d -> new DeploymentDefinition(d.qualifiedName(), d);
+            // 2026-11-15 (docs/DEPLOYMENT_DESIGN_2026_11_14.md §7, step 2): a data product, the part lite carries
+            case Protocol.PDataProduct d -> new DataProductDefinition(d.qualifiedName(), d);
+            case Protocol.PDataQuality q -> new DataQualityDefinition(q.qualifiedName(), q);
             case Protocol.PSchemaSet s -> carried("ExternalFormat", "SchemaSet", s.qualifiedName());
-            case Protocol.PBinding b -> carried("ExternalFormat", "Binding", b.qualifiedName());
+            // a Binding's model unit, the classes a binding transformer may read (legend-engine's ModelUnit): its
+            // includes and excludes, each a path joined by ","
+            case Protocol.PBinding b -> new GenericSectionElementDefinition("ExternalFormat", "Binding",
+                    b.qualifiedName(), Map.of(BINDING_INCLUDES, String.join(",", b.modelIncludes()),
+                            BINDING_EXCLUDES, String.join(",", b.modelExcludes()),
+                            BINDING_CONTENT_TYPE, b.contentType()), null);
             case Protocol.PServiceStoreDefinition s -> carried("ServiceStore", "ServiceStore", s.qualifiedName());
-            case Protocol.PRelationalMapper m -> carried("QueryPostProcessor", "RelationalMapper", m.qualifiedName());
+            // the schemas and tables a relational mapper renames, by pointer (checked only: lite renames nothing yet)
+            case Protocol.PRelationalMapper m -> new RelationalMapperDefinition(m.qualifiedName(),
+                    m.databaseMappers().stream().map(d -> d.schemas().stream().map(p ->
+                            new RelationalMapperDefinition.SchemaPointer(p.database(), p.database(), p.schema()))
+                            .toList()).toList(),
+                    m.schemaMappers().stream().map(sm -> new RelationalMapperDefinition.SchemaPointer(
+                            sm.from().database(), sm.from().database(), sm.from().schema())).toList(),
+                    m.tableMappers().stream().map(tm -> new RelationalMapperDefinition.TablePointer(
+                            tm.from().database(), tm.from().database(), tm.from().schema(), tm.from().table()))
+                            .toList());
             // legend-lite's own records (no wire carries them; only its parser makes them)
             case Protocol.PNativeFunction n -> new NativeFunctionDefinition(n.qualifiedName(), n.typeParams(),
                     n.multParams(), FromProtocol.toFunctionParams(n.parameters()), n.returnType(), n.returnMultiplicity(),
@@ -247,6 +246,11 @@ public final class ModelFromProtocol {
         }
         return new FunctionActivatorDefinition(a.qualifiedName(), a.kind(), fields);
     }
+
+    /** The field of a carried Binding that lists its model unit's includes, and its excludes (paths joined by ","). */
+    public static final String BINDING_INCLUDES = "modelIncludes";
+    public static final String BINDING_EXCLUDES = "modelExcludes";
+    public static final String BINDING_CONTENT_TYPE = "contentType";
 
     private static PackageableElement carried(String section, String kind, String qualifiedName) {
         return new GenericSectionElementDefinition(section, kind, qualifiedName, Map.of(), null);
@@ -284,9 +288,10 @@ public final class ModelFromProtocol {
             case Protocol.PDeephavenDatabase d -> d.sourceInformation();
             case Protocol.PElasticsearch7Cluster s -> s.sourceInformation();
             case Protocol.PMongoDatabase m -> m.sourceInformation();
-            case Protocol.PDataQualityValidation v -> v.sourceInformation();
-            case Protocol.PDataQualityRelationValidation v -> v.sourceInformation();
-            case Protocol.PDataQualityRelationComparison v -> v.sourceInformation();
+            case Protocol.PIngest i -> i.sourceInformation();
+            case Protocol.PDeployment d -> d.sourceInformation();
+            case Protocol.PDataProduct d -> d.sourceInformation();
+            case Protocol.PDataQuality q -> q.sourceInformation();
             case Protocol.PSchemaSet s -> s.sourceInformation();
             case Protocol.PBinding b -> b.sourceInformation();
             case Protocol.PServiceStoreDefinition s -> s.sourceInformation();

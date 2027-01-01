@@ -48,9 +48,16 @@ final class NavExistsMaterial {
             boolean filterTwoHop, List<TypedSpec> ops,
             Map<String, Substitution.AssocSub> parentAssocs,
             ScopeFn scopeFn) {
-        String navAlias = SyntheticHeads.realHead(head);
         String registerKey = head;
-        TypedSpec hb1 = cs.bindings().get(navAlias);
+        TypedSpec hb1 = cs.bindings().get(SyntheticHeads.realHead(head));
+        if (hb1 != null && Pipelines.unwrapToOne(hb1) instanceof com.legend.compiler.spec.typed.TypedRefusal) {
+            return;   // a step of its name is another line's
+        }
+        String slot = InnerDemand.navSlotAlias(hb1, cs.rowVar(), Pipelines.navSteps(cs.pipeline()).keySet());
+        if (slot == null && cs.over() != null) {
+            return;   // the steps are named after the source class's properties, not this one's
+        }
+        String navAlias = slot == null ? SyntheticHeads.realHead(head) : slot;
         if (hb1 instanceof TypedNativeCall toc
                 && toc.args().size() == 1
                 && com.legend.builtin.Pure.isToOneCall(
@@ -92,14 +99,11 @@ final class NavExistsMaterial {
         if (nav == null || !(nav.target()
                 instanceof TypedGetAll tg)
                 // eager material only when the target class IS mapped
-                // here (M2M nav targets live upstream — must not throw
-                // for a rewrite that may never fire)
-                || !sources.binds(cs.mappingFqn(), tg.classFqn())) {
+                // (must not throw for a rewrite that may never fire)
+                || !sources.bindsTarget(cs, nav)) {
             return;
         }
         ClassSource t = sources.navTarget(cs, tg.classFqn(), nav, registerKey);
-        Set<String> tSlots0 = Pipelines.slotAliases(t.pipeline());
-        Set<String> tDemand0 = new LinkedHashSet<>();
         Set<String> innerLeaves = new LinkedHashSet<>();
         if (registerKey.equals(head)) {
             innerLeaves.addAll(InnerDemand.leaves(ops, head));
@@ -120,14 +124,9 @@ final class NavExistsMaterial {
                         liftedPred0.parameters().get(0), innerLeaves);
             }
         }
-        for (String leaf : innerLeaves) {
-            TypedSpec lb = t.bindings().get(leaf);
-            if (lb != null) {
-                CorrelatedSubselects.collectAliasReads(lb, t.rowVar(),
-                        tSlots0, tDemand0);
-            }
-        }
-        tDemand0 = Pipelines.closeOverConditions(t.pipeline(), tDemand0);
+        List<List<String>> reads = InnerDemand.reads(innerLeaves, List.of());
+        Set<String> tDemand0 = JoinDates.tablesOf(temporal, t, registerKey,
+                temporal.behind(registerKey, t.classFqn()), reads).keySet();
         // #69: a CORRELATED pred's TARGET-side reads may hop the
         // target's OWN class-typed navigate steps ($e.address.name over
         // the navigated rows) — demand those steps, let the
@@ -146,7 +145,8 @@ final class NavExistsMaterial {
                 : Pipelines.materialize(
                         t.pipeline(), tDemand0, tNavDemand, t.classFqn(),
                         (al2, tc2) -> Pipelines.materialize(
-                                sources.navTarget(t, tc2, ClassSources.stepOf(t, al2), al2)
+                                sources.navTarget(t, tc2, ClassSources.stepOf(t, al2),
+                                                InnerDemand.headOf(al2, predNavAliases))
                                         .pipeline(),
                                 java.util.Set.of(), tc2).pipeline());
         Map<String, Substitution.SubNav> tSubNavs = new LinkedHashMap<>();
@@ -158,7 +158,7 @@ final class NavExistsMaterial {
             if (pfx == null || !(stepT instanceof TypedGetAll stg)) {
                 continue;
             }
-            ClassSource sub = sources.navTarget(t, stg.classFqn(), stepN, pne.getValue());
+            ClassSource sub = sources.navTarget(t, stg.classFqn(), stepN, pne.getKey());
             tSubNavs.put(pne.getKey(), new Substitution.SubNav(
                     pfx, sub.rowVar(), sub.bindings()));
         }
@@ -173,9 +173,8 @@ final class NavExistsMaterial {
             }
             tPipe0 = StackBuilder.demandForKeys(tPipe0, tgtReads);
         }
-        TypedSpec tTemporal = temporal.temporalTargetPipe(cs, t,
-                registerKey,
-                temporal.applyJoinTemporalFilters(tPipe0, t, Map.of()));
+        TypedSpec tTemporal = temporal.targetAt(cs, t, registerKey,
+                new Pipelines.Materialized(tPipe0, tMat0.slotPrefixes(), tMat0.stripped()), reads, predNavAliases);
         final ClassSource ft = t;
         // a CORRELATED lifted pred composes into the nav step's own
         // (parent, target) condition — both rows in scope, the same
@@ -183,15 +182,15 @@ final class NavExistsMaterial {
         TypedLambda navCond = nav.predicate();
         TypedLambda corrNav = corrNav0;
         if (corrNav != null) {
-            navCond = assocMaterial.andCorrelatedIntoCondition(
+            navCond = assocMaterial.andCorrelatedIntoCondition(temporal, registerKey,
                     navCond, corrNav, cs, t, tMat0.slotPrefixes(),
                     parentAssocs, tSubNavs);
         }
         final Map<String, Substitution.SubNav> ftSubNavs = tSubNavs;
-        tTemporal = synthetics.applyToPipe(registerKey, tTemporal,
+        tTemporal = synthetics.applyToPipe(registerKey, tTemporal, ft, temporal.nestedFrame(ft.classFqn(), registerKey),
                 (p, pred) -> CorrelatedSubselects.predFilteredPipe(p, ft,
                         tMat0.slotPrefixes(), ftSubNavs,
-                        pred, cs.mappingFqn()));
+                        pred));
         Pipelines.Materialized tMat = new Pipelines.Materialized(
                 tTemporal, tMat0.slotPrefixes(), tMat0.stripped());
         // DOTTED (embedded) key: multiplicity comes off the NAV STEP's
@@ -215,8 +214,8 @@ final class NavExistsMaterial {
         TypedSpec chainPipe = tMat.pipeline();
         if (corrNav == null && navCond.parameters().size() == 2) {
             CorrelatedSubselects.CompositeChain cc =
-                    corrSubs.compositeChainTarget(
-                            cs, navCond, chainPipe);
+                    corrSubs.compositeChainTarget(cs, navCond, chainPipe, JoinDates.between(temporal, cs, null,
+                            temporal.root(), registerKey, t.classFqn()));
             if (cc != null) {
                 chainPipe = cc.pipeline();
                 navCond = cc.orientedCond();

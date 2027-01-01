@@ -9,6 +9,8 @@ import com.legend.compiler.spec.typed.TypedAggCol;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.sql.OutputCol;
+import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
@@ -24,7 +26,7 @@ import java.util.function.IntSupplier;
 /**
  * CALENDAR-AGGREGATION lowering (engine {@code calendarFunctions.pure},
  * task G1): a calendar native ({@code ytd($p.date, 'NY', %end, $p.value)})
- * in an aggregate MAP joins the fiscal calendar table TWICE — once on the
+ * as an aggregate's MAP joins the fiscal calendar table TWICE — once on the
  * row's date, once on the report end date — and the aggregated value
  * becomes {@code CASE WHEN <fiscal condition over the two calendar rows>
  * THEN value ELSE NULL END}. Conditions are transcribed 1:1 from the
@@ -68,16 +70,15 @@ final class CalendarAgg {
             String key = type + "|" + dateExpr + "|" + endExpr;
             Ctx ctx = byKey.get(key);
             if (ctx == null) {
-                String table = "LegendCalendarSchema." + type + "_Calendar";
                 String cal0 = "cal" + aliasCounter.getAsInt();
                 String cal1 = "cal" + aliasCounter.getAsInt();
                 from = new SqlSource.Join(from,
-                        new SqlSource.Table(table, cal0, List.of(), false, java.util.Map.of(), com.legend.sql.NameQuoting.BARE),
+                        calendar(type, cal0),
                         SqlSource.Join.Kind.LEFT,
                         SqlExpr.Call.of(SqlFn.EQUAL, dateExpr,
                                 SqlExpr.Column.physical(cal0, "date")));
                 from = new SqlSource.Join(from,
-                        new SqlSource.Table(table, cal1, List.of(), false, java.util.Map.of(), com.legend.sql.NameQuoting.BARE),
+                        calendar(type, cal1),
                         SqlSource.Join.Kind.LEFT,
                         SqlExpr.Call.of(SqlFn.EQUAL, endExpr,
                                 SqlExpr.Column.physical(cal1, "date")));
@@ -87,6 +88,35 @@ final class CalendarAgg {
             ctxOut.put(a, ctx);
         }
         return byKey.isEmpty() ? base : base.withFrom(from);
+    }
+
+    private static SqlSource calendar(String type, String alias) {
+        return new SqlSource.Table("LegendCalendarSchema." + type + "_Calendar", alias, List.of(), false,
+                java.util.Map.of(), com.legend.sql.NameQuoting.BARE);
+    }
+
+    /**
+     * {@code call} as a row's own value, anywhere but as a group's whole aggregated value: its two calendar rows read
+     * in a subquery, so that the select it stands in keeps its order and its columns, which a join to it would not.
+     * One row for a date is the calendar's own; {@code MAX} says so to a database that asks for it.
+     */
+    static SqlExpr ofARow(TypedNativeCall call, List<SqlExpr> args, IntSupplier aliasCounter) {
+        String type = constString(call.args().get(1), "calendarType");
+        Ctx ctx = new Ctx("cal" + aliasCounter.getAsInt(), "cal" + aliasCounter.getAsInt());
+        SqlSource both = new SqlSource.Join(calendar(type, ctx.cal0()), calendar(type, ctx.cal1()),
+                SqlSource.Join.Kind.INNER, eq(args.get(2), SqlExpr.Column.physical(ctx.cal1(), "date")));
+        SqlExpr value = caseValue(call, ctx, args.get(3));
+        return new SqlExpr.ScalarSubquery(SqlSelect.starOf(both)
+                .withWhere(eq(args.get(0), SqlExpr.Column.physical(ctx.cal0(), "date")))
+                .withProjections(List.of(new SqlSelect.Projection(
+                        new SqlAgg.Reducer(SqlAgg.Fn.MAX, List.of(value), false, List.of()), "v",
+                        new OutputCol("v", PureSql.type(call.info().type()), true)))));
+    }
+
+    /** Whether {@code e} computes over rows other than its own: a window call or a reducer. */
+    static boolean overRows(SqlExpr e) {
+        return e instanceof SqlExpr.WindowCall || e instanceof SqlAgg.Reducer
+                || e.children().stream().anyMatch(CalendarAgg::overRows);
     }
 
     private static TypedSpec lastBody(TypedAggCol a) {

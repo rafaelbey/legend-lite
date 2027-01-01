@@ -57,6 +57,13 @@ class ClassWritesExecutionTest {
             Runtime c::RT { mappings: [ c::M ]; connections: [ c::DB: [ k: c::Conn ] ]; }
             """;
 
+    /** {@link #MODEL}, its association written as a condition over the two classes. */
+    private static final String JOINED_OVER_CLASSES = MODEL
+            .replace("age: [c::DB]PERSON.AGE }", "age: [c::DB]PERSON.AGE, +firmId: Integer[0..1]: [c::DB]PERSON.FIRM_ID }")
+            .replace("legal: [c::DB]FIRM.LEGAL }", "legal: [c::DB]FIRM.LEGAL, +id: Integer[1]: [c::DB]FIRM.ID }")
+            .replace("Relational { AssociationMapping ( firm: [c::DB]@PersonFirm, employees: [c::DB]@PersonFirm ) }",
+                    "ModelJoin { {firm: c::Firm[1], employees: c::Person[1] | $employees.firmId == $firm.id} }");
+
     /** A class whose mapping is not direct, a column that is no property: refused by name. */
     @Test
     void whatIsNotDirectIsRefusedByName() throws Exception {
@@ -127,38 +134,43 @@ class ClassWritesExecutionTest {
 
     /** Every check, on {@code backend}'s own workspace. */
     static void writes(TestBackend backend) throws Exception {
+        writes(backend, MODEL);
+        writes(backend, JOINED_OVER_CLASSES);
+    }
+
+    private static void writes(TestBackend backend, String model) throws Exception {
         try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER, FIRM_ID INTEGER)");
             run(c, "CREATE TABLE FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(20))");
             String name = backend.name();
             // instances created: the key column into the primary key, each property into its column
-            assertEquals(2L, count(backend, c, "|#TDS\nk, name, age\n1, a, 10\n2, b, 20\n#"
+            assertEquals(2L, count(model, backend, c, "|#TDS\nk, name, age\n1, a, 10\n2, b, 20\n#"
                     + "->meta::legend::lite::writeInstances(c::Person, ~k)"), name);
-            assertEquals(1L, count(backend, c, "|#TDS\nk, legal\n7, F\n#"
+            assertEquals(1L, count(model, backend, c, "|#TDS\nk, legal\n7, F\n#"
                     + "->meta::legend::lite::writeInstances(c::Firm, ~k)"), name);
             assertEquals(List.of("1|a|10|null", "2|b|20|null"), people(c), name);
             // merged by key: the named properties set, the others as they were
-            assertEquals(1L, count(backend, c, "|#TDS\nk, age\n1, 11\n#"
+            assertEquals(1L, count(model, backend, c, "|#TDS\nk, age\n1, 11\n#"
                     + "->meta::legend::lite::mergeInstances(c::Person, ~k)"), name);
             assertEquals(List.of("1|a|11|null", "2|b|20|null"), people(c), name);
             // an end the class's own table holds by foreign key, linked from the class's end
-            assertEquals(1L, count(backend, c, "|#TDS\nk, firm\n1, 7\n#"
+            assertEquals(1L, count(model, backend, c, "|#TDS\nk, firm\n1, 7\n#"
                     + "->meta::legend::lite::link(c::Person, ~firm, ~k)"), name);
             assertEquals(List.of("1|a|11|7", "2|b|20|null"), people(c), name);
             // and from the other end: the other table's row holds the key
-            assertEquals(1L, count(backend, c, "|#TDS\nk, employees\n7, 2\n#"
+            assertEquals(1L, count(model, backend, c, "|#TDS\nk, employees\n7, 2\n#"
                     + "->meta::legend::lite::link(c::Firm, ~employees, ~k)"), name);
             assertEquals(List.of("1|a|11|7", "2|b|20|7"), people(c), name);
             // unlinked: the foreign key none
-            assertEquals(1L, count(backend, c, "|#TDS\nk, firm\n1, 7\n#"
+            assertEquals(1L, count(model, backend, c, "|#TDS\nk, firm\n1, 7\n#"
                     + "->meta::legend::lite::unlink(c::Person, ~firm, ~k)"), name);
             assertEquals(List.of("1|a|11|null", "2|b|20|7"), people(c), name);
             // deleted by key
-            assertEquals(1L, count(backend, c, "|#TDS\nk\n2\n#->meta::legend::lite::deleteInstances(c::Person, ~k)"),
+            assertEquals(1L, count(model, backend, c, "|#TDS\nk\n2\n#->meta::legend::lite::deleteInstances(c::Person, ~k)"),
                     name);
             assertEquals(List.of("1|a|11|null"), people(c), name);
             // a program's class writes in one transaction: the second's failure takes the first back
-            assertThrows(RuntimeException.class, () -> count(backend, c, "{|#TDS\nk, name\n3, c\n#"
+            assertThrows(RuntimeException.class, () -> count(model, backend, c, "{|#TDS\nk, name\n3, c\n#"
                     + "->meta::legend::lite::writeInstances(c::Person, ~k); #TDS\nk, name\n1, d\n#"
                     + "->meta::legend::lite::writeInstances(c::Person, ~k);}"), name);
             assertEquals(List.of("1|a|11|null"), people(c), name);
@@ -166,7 +178,11 @@ class ClassWritesExecutionTest {
     }
 
     private static Object count(TestBackend backend, Sessions.Session c, String query) {
-        Lean.Result r = Lean.run(MODEL.formatted(backend.connectionBody()), query, "c::RT", c);
+        return count(MODEL, backend, c, query);
+    }
+
+    private static Object count(String model, TestBackend backend, Sessions.Session c, String query) {
+        Lean.Result r = Lean.run(model.formatted(backend.connectionBody()), query, "c::RT", c);
         return java.util.Objects.requireNonNull(r).one();
     }
 

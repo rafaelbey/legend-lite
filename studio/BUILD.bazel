@@ -94,7 +94,7 @@ filegroup(
 
 # The WebAssembly modules the page loads from ./vendor/, laid out as DataCube's and Query's are so a site serves one
 # copy for every app (//site:dist): the compiler (vendor/classes.wasm), the SDLC (vendor/sdlc/), DuckDB for running
-# functions in the tab (vendor/duckdb-eh.wasm and its extensions, engine-client's copy), the fonts, and the query builder's
+# functions in the tab (vendor/duckdb-base.wasm and its extensions, engine-client's copy), the fonts, and the query builder's
 # stylesheets: Query's (vendor/query/) and DataCube's for its results grid (vendor/cube/, Query's copy).
 copy_to_directory(
     name = "vendor",
@@ -117,8 +117,8 @@ copy_to_directory(
         "sdlc-server/page/classes.wasm",
         "sdlc-server/page/wasm-gc-module-runtime.js",
         "engine-client/duckdb-extensions/**",
-        "**/dist/duckdb-eh.wasm",
-        "**/dist/duckdb-browser-eh.worker.js",
+        "**/dist/duckdb-base.wasm",
+        "**/dist/duckdb-browser-base.worker.js",
         "legend-art/fonts/roboto-latin-400-normal.woff2",
         "legend-art/fonts/roboto-latin-500-normal.woff2",
         "legend-art/fonts/roboto-latin-700-normal.woff2",

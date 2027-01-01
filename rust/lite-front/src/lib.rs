@@ -72,6 +72,7 @@ pub mod source_information;
 pub mod spec_children;
 pub mod spec_parser;
 pub mod stack;
+pub mod swap_refusal;
 pub mod tail_emitter;
 pub mod temporal;
 pub mod ustr;

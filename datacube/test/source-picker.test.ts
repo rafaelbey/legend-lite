@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
+import { documentOf } from '../src/app/batch-document.ts';
+import { commandSaid } from '../src/app/deployment-asks.ts';
+import type { Offer, Shelf } from '../src/project-sources.ts';
+import { classSection, deploymentSection, projectSection } from '../src/ui/project-sections.ts';
 import { pickSource, type PickerSections } from '../src/ui/source-picker.ts';
 
 let dom: JSDOM;
@@ -261,5 +265,166 @@ describe('the source picker', () => {
     assert.match($('.dc-picker-panel').textContent ?? '', /No examples/);
     $<HTMLButtonElement>('.dc-picker-close').click();
     await chosen;
+  });
+});
+
+describe('the picker\'s sections over a project', () => {
+  const offer = (name: string, more: Partial<Offer> = {}): Offer =>
+    ({ name, of: 'p::Feed', kind: 'dataset', asks: [], read: () => Promise.reject(new Error('read by the host')), ...more });
+  const shelf: Shelf = {
+    places: [{ id: 'p::Tab', title: 'p::Tab' }, { id: 'p::Server', title: 'p::Server' }],
+    at: (place) => [...(place === undefined ? [] : [offer('TRADES'), offer('byDesk', { kind: 'access point', asks: [{ name: 'desk', type: 'String', value: '' }] })]),
+      offer('NEWS', { why: 'no deployment loads it' })],
+  };
+  const chosen = (read: (project: string) => Promise<Shelf>): Promise<string | undefined> => pickSource<string>(doc, {
+    purpose: 'add',
+    sections: { tables: async () => (p) => projectSection(p, {
+      heading: 'Open a table', lead: '', place: 'Deployment',
+      projects: async () => [{ id: 'g:a:1', title: 'The desk' }, { id: 'g:b:1', title: 'Another' }],
+      shelf: read,
+      open: async (project, place, o, values) => {
+        if (o.name === 'TRADES' && place === 'p::Server') throw new Error('the server is not running');
+        return [project, place, o.name, ...values].join(' ');
+      },
+    }) },
+  });
+  const select = async (which: number, value: string): Promise<void> => {
+    const at = doc.querySelectorAll<HTMLSelectElement>('.dc-picker select')[which]!;
+    at.value = value;
+    at.dispatchEvent(new dom.window.Event('change'));
+    await settle();
+  };
+  const offered = (): string[] => [...doc.querySelectorAll<HTMLButtonElement>('.dc-picker-row')].map((r) => `${r.disabled ? '-' : ''}${r.dataset['offer']}`);
+  const row = (name: string): HTMLButtonElement => $(`.dc-picker-row[data-offer="p::Feed::${name}"]`);
+
+  it('a project, then a place, then what opens there; what opens nowhere says why', async () => {
+    const reads: string[] = [];
+    const made = chosen(async (project) => { reads.push(project); return shelf; });
+    await settle();
+    assert.deepEqual(reads, [], 'no project is read before it is chosen');
+    await select(0, 'g:a:1');
+    assert.deepEqual(reads, ['g:a:1']);
+    assert.deepEqual(offered(), ['-p::Feed::NEWS']);
+    assert.match(row('NEWS').textContent ?? '', /no deployment loads it/);
+    await select(1, 'p::Server');
+    assert.deepEqual(offered(), ['p::Feed::TRADES', 'p::Feed::byDesk', '-p::Feed::NEWS']);
+    row('TRADES').click();
+    await settle();
+    assert.equal($('.dc-picker-status').textContent, 'the server is not running', 'refused inside the window');
+    await select(1, 'p::Tab');
+    row('TRADES').click();
+    assert.equal(await made, 'g:a:1 p::Tab TRADES');
+  });
+
+  it('what asks for a value asks before it opens; a search keeps what matches; the one place there is needs no choice', async () => {
+    const made = chosen(async () => ({ ...shelf, places: [{ id: 'p::Tab', title: 'p::Tab' }, { id: 'x', title: 'x', why: 'it names no runtime' }] }));
+    await settle();
+    await select(0, 'g:b:1');
+    const search = $<HTMLInputElement>('.dc-picker-search');
+    search.value = 'BYDESK';
+    search.dispatchEvent(new dom.window.Event('input'));
+    assert.deepEqual(offered(), ['p::Feed::byDesk']);
+    row('byDesk').click();
+    assert.match($('.dc-picker-list form').textContent ?? '', /desk \(String\)/);
+    $<HTMLInputElement>('.dc-picker-list input').value = 'Rates';
+    $<HTMLFormElement>('.dc-picker-list form').requestSubmit();
+    assert.equal(await made, 'g:b:1 p::Tab byDesk Rates');
+  });
+
+  it('where no place opens, each says why in the list, beside what no place loads', async () => {
+    const made = chosen(async () => ({ ...shelf, places: [{ id: 'p::Tab', title: 'p::Tab', why: 'Postgres is not reached from this page' }] }));
+    await settle();
+    await select(0, 'g:a:1');
+    assert.equal($('.dc-picker-list .dc-picker-note').textContent, 'p::Tab: Postgres is not reached from this page');
+    assert.deepEqual(offered(), ['-p::Feed::NEWS']);
+    $<HTMLButtonElement>('.dc-picker-close').click();
+    assert.equal(await made, undefined);
+  });
+
+  it('a project that cannot be read says so, and another can be chosen', async () => {
+    const made = chosen(async (project) => { if (project === 'g:a:1') throw new Error('it does not compile'); return shelf; });
+    await settle();
+    await select(0, 'g:a:1');
+    assert.equal($('.dc-picker-list .dc-bad').textContent, 'it does not compile');
+    await select(0, 'g:b:1');
+    assert.deepEqual(offered(), ['-p::Feed::NEWS']);
+    $<HTMLButtonElement>('.dc-picker-close').click();
+    assert.equal(await made, undefined);
+  });
+
+  it('a class by its path, its project and revision left blank or given', async () => {
+    const made = pickSource<string>(doc, {
+      purpose: 'add', sections: { classes: async () => (p) => classSection(p, async (given) => JSON.stringify(given)) },
+    });
+    await settle();
+    $<HTMLInputElement>('.dc-picker-form input').value = ' p::Trade ';
+    $<HTMLFormElement>('.dc-picker-form').requestSubmit();
+    assert.equal(await made, '{"class":"p::Trade"}');
+  });
+
+  it('a query\'s deployment, of those that load its table; a section left before its code came paints nothing', async () => {
+    const made = pickSource<string>(doc, {
+      purpose: 'open', sections: { tables: async () => (p) => deploymentSection(p, 'the dataset TRADES of p::Feed', [{ id: 'p::Tab', on: 'DuckDB' }, { id: 'p::Server', on: "Postgres, through lite's server" }, { id: 'p::Far', why: 'no road' }]) },
+    });
+    await settle();
+    assert.deepEqual([...doc.querySelectorAll<HTMLButtonElement>('[data-deployment]')].map((b) => [b.textContent, b.disabled]),
+      [['p::Tab (DuckDB)', false], ["p::Server (Postgres, through lite's server)", false], ['p::Far (no road)', true]]);
+    $<HTMLButtonElement>('[data-deployment="p::Server"]').click();
+    assert.equal(await made, 'p::Server');
+    const left = pickSource<string>(doc, {
+      purpose: 'open', sections: { files: files(async () => 'f'), tables: async () => (p) => deploymentSection(p, 'x', [{ id: 'p::Tab' }]) },
+    });
+    $<HTMLButtonElement>('[data-section="tables"]').click();
+    $<HTMLButtonElement>('[data-section="files"]').click();
+    await settle();
+    assert.equal(doc.querySelector('[data-deployment]'), null);
+    $<HTMLButtonElement>('.dc-picker-close').click();
+    await left;
+  });
+});
+
+describe("what a deployment's command did, in the window's words", () => {
+  const columns = ['dataset', 'batch', 'already_landed', 'incoming', 'inserted', 'updated', 'terminated'].map((name) => ({ name }));
+
+  it('each table, each view that followed, each that did not and why, and how long it is kept', () => {
+    const answer = {
+      columns, rows: [['MOVE', 3, false, 2, 1, 1, 0]], kept: 'Gone with the tab.',
+      next: [{ name: 'f::Stock', command: { refresh: { ingest: 'f::Stock' } }, answer: { columns: [...columns, { name: 'read' }], rows: [['STOCK', 4, true, 2, 0, 0, 0, 'f::Moves 3']] } },
+        { name: 'f::Low', command: { refresh: { ingest: 'f::Low' } }, failed: 'the key is there twice', cause: new Error('the key is there twice') }, { failed: 'f::Left and f::Right read each other' }],
+    } as unknown as Parameters<typeof commandSaid>[0];
+    assert.deepEqual(commandSaid(answer), [
+      { text: 'MOVE: batch 3 landed. Rows: 2 read, 1 added, 1 changed, 0 ended.' },
+      { text: 'STOCK was up to date, as batch 4: nothing changed.' },
+      { text: 'The views of f::Low were not refreshed: the key is there twice', bad: true },
+      { text: 'No views were refreshed after it: f::Left and f::Right read each other', bad: true },
+      { text: 'Gone with the tab.' },
+    ]);
+  });
+
+  it('a view refused after a load is refreshed anyway as asked for by hand: it does not wait', () => {
+    const cause = Object.assign(new Error('the snapshot of LOW would leave it empty: say that it may be ("mayBeEmpty": ["LOW"])'), { kind: 'SNAPSHOT_EMPTY', operands: [{ string: 'LOW' }] });
+    const answer = { columns: [], rows: [], next: [{ name: 'f::Low', command: { refresh: { ingest: 'f::Low', barrier: 'wait' } }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];
+    assert.deepEqual(commandSaid(answer)[0]!.anyway, { label: 'Refresh it anyway', command: { refresh: { ingest: 'f::Low', mayBeEmpty: ['LOW'] } } });
+  });
+
+  it('an empty file, of changes too, is loaded anyway where asked again for its dataset, told without how a command line says so', () => {
+    const load = { ingest: 'f::Prices', files: [], mayBeEmpty: ['TRADE'] };
+    const cause = Object.assign(new Error("the file 'prices.csv' is empty: say that it may be (\"mayBeEmpty\": [\"PRICE\"])"), { kind: 'FILE_EMPTY', operands: [{ string: 'prices.csv' }, { string: 'PRICE' }] });
+    const answer = { columns: [], rows: [], next: [{ name: 'f::Prices', command: { load }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];
+    const [said] = commandSaid(answer);
+    assert.deepEqual(said!.anyway, { label: 'Load it anyway', command: { load: { ...load, mayBeEmpty: ['TRADE', 'PRICE'] } } });
+    assert.match(said!.text, /the file 'prices\.csv' is empty$/);
+  });
+
+  it('an empty file whose rows alone would say its day is offered no way on: loaded so, it is refused again', () => {
+    const cause = Object.assign(new Error('the snapshot of LOW is empty, and only its rows say its day (AS_OF)'), { kind: 'SNAPSHOT_EMPTY', operands: [{ string: 'LOW' }, { string: 'AS_OF' }] });
+    const answer = { columns: [], rows: [], next: [{ name: 'f::Low', command: { load: { ingest: 'f::Low', files: [] } }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];
+    assert.equal(commandSaid(answer)[0]!.anyway, undefined);
+  });
+
+  it('a number of a batch is refused by its digits, not its size', () => {
+    const fields = [{ name: 'n', type: 'Float', as: 'number', required: true }] as const;
+    assert.deepEqual(documentOf(fields, new Map([['n', '100000000000000000']])), { n: 1e17 });
+    assert.throws(() => documentOf(fields, new Map([['n', '1234567890.1234567']])), /more digits/);
   });
 });

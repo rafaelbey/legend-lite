@@ -569,8 +569,121 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  raised.ts's strict forms and whole-number spelling, which the grid's plan runner carries). Measured 440,373 on Linux.
  *  440,400 -> 440,700 (2026-11-23, item 3 of the compatibility program, the user's word that day: "Raise budget"; PR #132's
  *  CI at 581a93cb red on all three OSes: the generated raise table's three in-body assert kinds, ASSERT_TRUE, ASSERT_FALSE
- *  and ASSERT_NOT_EMPTY, worded by the one catalog, S6). Measured 440,594 on Linux; the same Windows headroom as before. */
-const BUDGET = 440_700;
+ *  and ASSERT_NOT_EMPTY, worded by the one catalog, S6). Measured 440,594 on Linux; the same Windows headroom as before.
+ *  440,700 -> 450,700 (2026-12-18, the tab's machinery of the Deephaven line, with nothing of Deephaven's: live tables
+ *  in the tab's DuckDB and the grids and charts that follow them, Run on, the released versions, the model's home and
+ *  the ingest plans' client; phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md. The same bytes awaited the user's
+ *  word on the Deephaven line, whose note of 2026-12-10 read "this total awaits the user's word"; the user,
+ *  2026-12-18, of these budgets as measured: "Accept the page growth yes"). Measured 450,547 on Linux.
+ *  450,700 -> 451,700 (2026-12-18, the market demo, phase 1's last unit: the page's boot offers the trading desk
+ *  where it plans in the tab -- the planner's class named at the start, the desk's chunk asked beside DuckDB's; the
+ *  user's word of that day covers it, the grid page asked as 440,700 to 451,700: "Accept the page growth yes"; the
+ *  Deephaven line's own total was 452,100). Measured 451,555 on Linux; 451,644 once the desk's screens were a chunk of
+ *  their own (2026-12-19). The desk's chunk, a dynamic import, is not in this count: it has a budget of its own
+ *  (DESK_OFFER_BUDGET).
+ *  451,700 -> 452,100 (2026-12-18, phase 3's unit 2, DataCube on Deephaven,
+ *  docs/designs/2026-12-18-deephaven-landing-phase-3.md question 5; the user that day: "Budget is fine to raise").
+ *  The Deephaven grids' code is a chunk of its own, fetched only when a model names a server; the first page grows by
+ *  430: about 280 the bundler's (the warehouse session's end written as a file of its own), about 80 the page's own
+ *  lines (the key vault read, the planner's module handed to the routing, the grids' chunk fetched), about 70 helpers
+ *  of two shared modules. Measured 452,039 on Linux; 452,058 over the market demo, its screens a chunk of their own
+ *  (2026-12-19).
+ *  452,100 -> 452,200 (2026-12-19, phase 4's unit 1, a deployment's plan for a Deephaven server,
+ *  docs/designs/2026-12-18-deephaven-landing-phase-4.md; the user that day: "Bump the download limits if needed"). The
+ *  page asks its planner about a Deephaven server -- a deployment's load plan, its topics, what a server holds when a
+ *  grid connects -- by one request of the planner's protocol (`deephaven`: LitePlanner.deephaven and the tab's answer
+ *  to it, planner-answer.ts), 43 bytes; phase 4's other units add nothing to this page. Measured 452,101 on Linux,
+ *  1 byte over the budget before.
+ *  452,200 -> 452,300 (2026-12-19, phase 5's unit 2, docs/designs/2026-12-18-deephaven-landing-phase-5.md
+ *  approach point 1: DataCube writes a grid's base as a let for every database -- each query's base a `let`, written
+ *  before the page's lens (cube.ts, runner.ts `letBased`), and a query over a mapping its `from` on its last statement
+ *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
+ *  150 bytes each").
+ *  Measured 452,237 on Linux, 452,131 before.
+ *  452,300 -> 452,400 (2026-12-20, the engine page's incident that day, run 50626755971: Linux arm64 measured that page
+ *  13 bytes more than Linux x86-64, and this page had 20 bytes of room on x86-64, so a few bytes of shared growth would
+ *  pass every PR and fail the arm64 nightly).
+ *  Measured 452,280 on Linux x86-64 (main 4e5c2a683b); it passed on Linux arm64 at c33b814fab.
+ *  Unmoved by DuckDB 2.0.1 (PR #405, docs/designs/2026-12-20-duckdb-2.md): the page bundles DuckDB-WASM's own client,
+ *  1.33.1-dev136.0 for 1.33.1-dev57.0, to start DuckDB in the tab, and none of the page's own code grew; measured
+ *  452,310 on Linux x86-64 with main's raise merged.
+ *  452,400 -> 452,600 (2026-12-21, PR #407, legend-engine's compile checks on its edition: the planner this page
+ *  carries holds them, about 124 bytes over main's 452,280, the last a relation function's line read through a
+ *  Binding checked as legend-engine checks it). Measured 452,404 on Linux x86-64 at 915cbf8855, 4 bytes over; the
+ *  200 bytes leave room for Linux arm64's 13 more.
+ *  452,600 -> 453,100 (2026-12-22, phase 6's step 1(d), docs/designs/2026-12-22-lakehouse-end-to-end.md: the source
+ *  picker's Models and Tables, whose own code is fetched when one is first shown, and the deployment a grid over a
+ *  table keeps; the user, 2026-12-19, "Bump the download limits if needed"). Measured 453,016 on Linux x86-64, 452,506
+ *  before; the rest is room for Linux arm64's 13 more.
+ *  453,100 -> 453,700 (2026-12-22, phase 6's step 2, docs/designs/2026-12-22-lakehouse-end-to-end.md: the raise table
+ *  this page carries says why a delivered file cannot land, in seven kinds more; the same word of the user's). Measured
+ *  453,406 on Linux x86-64; the rest is room for the kinds the step's load command, its snapshots and its incremental
+ *  batches add, so that this moves once. Main f8a8d01bb6 measured 453,098, less room than Linux arm64 takes.
+ *  453,700 -> 453,900 (2026-12-24, phase 6's loads on BigQuery, the same page: one kind more, a document in a file that
+ *  its database keeps no document of; the same word of the user's). Measured 453,716 on Linux x86-64; the rest is room
+ *  for Linux arm64's 13 more and for the kinds the step's other pieces add.
+ *  453,900 -> 454,100 (2026-12-25, phase 6's step 3, docs/designs/2026-12-23-access-points-as-views.md, its amendment
+ *  for `currentUserId()`: the raise table this page carries says why a deploy stops where its database tells a view no
+ *  user, one kind more, beside the one main gained the same day for a date in a JSON source; the same word of the
+ *  user's). Measured 453,901 on Linux x86-64, 453,839 on main before it; the rest is room for Linux arm64's 13 more
+ *  and for the kinds the phase's other steps add.
+ *  454,100 -> 454,400 (2026-12-26, a deployment's history read on the browser's own DuckDB: where a grid's rows run now
+ *  names it, its own code fetched when one is first read; the same word of the user's). Measured 454,334 on Linux
+ *  x86-64, 453,981 before it; the rest is room for Linux arm64's 13 more.
+ *  454,400 -> 454,600 (2026-12-26, docs/designs/2026-12-24-materialized-views-and-availability.md, step 4: the raise
+ *  table this page carries says why a delivery sent again with another document is refused and, with the step's second
+ *  half, why the views of an ingest whose barrier does not hold are: two kinds more, and nothing else of the page's).
+ *  Measured on Linux x86-64: 454,413 with the first and 454,496 with both; the rest is room for Linux arm64's 13 more
+ *  and for the kinds the program's other steps add.
+ *  Unmoved by a deployment's commands in the source picker (2026-12-26: the grids on a deployment read again once one
+ *  lands; all else of them is fetched when first used): measured 454,508 on Linux x86-64 with the two together.
+ *  454,600 -> 455,000 (2026-12-26, the register's ingest-keep-at-least: the raise table says why a full load that would
+ *  leave too few of a table's rows is refused, one kind more, and the page reads the two counts that raise alone sends,
+ *  register S389; the user's word of 2026-12-19, above). Measured on Linux x86-64: 454,693 alone, 454,787 with a
+ *  deployment's commands in the source picker; the rest is room for Linux arm64's 13 more and for the kinds the program's
+ *  other steps add.
+ *  455,000 -> 455,300 (2026-12-26, docs/designs/2026-12-26-query-from-anywhere.md, step 2, on the user's standing word,
+ *  "Bump the download limits if needed"): where nobody is signed in to a grid's database, its notice offers to sign in and
+ *  runs what failed again. What asks for a token is fetched when a model on Snowflake is first read. Measured 455,112 on
+ *  Linux x86-64.
+ *  455,300 -> 455,500 (2026-12-26, docs/designs/2026-12-26-bitemporal-milestoning.md, step 2: the raise table says why a file
+ *  whose dates end before they start, or overlap for one key, is refused, and one for a table landed another way: three
+ *  kinds more, and nothing else of the page's). Measured 455,338 on Linux x86-64; the rest is room for Linux arm64's 13 more
+ *  and for the kinds the design's other steps add.
+ *  455,500 -> 455,800 (2026-12-27, on the user's standing word, "Bump the download limits if needed"): a grid shows what a
+ *  column of any type holds, a text without its quotes, where it showed each cell's JSON. Measured 455,753 on Linux x86-64,
+ *  main aedbfdc33d 455,493.
+ *  455,800 -> 455,900 (2026-12-27, docs/designs/2026-12-27-iceberg-tables.md, step 1, on the same standing word): the
+ *  raise table says why a load that keeps Iceberg tables refuses a table that is there already as an ordinary one (one
+ *  kind more, and nothing else of the page's). Measured 455,828 on Linux x86-64; the rest is room for Linux arm64's 13
+ *  more.
+ *  455,900 -> 456,100 (2026-12-29, docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md, on the same standing
+ *  word): the raise table says why a data product is not read, not deployed or not allowed, by the product's name (four
+ *  kinds more). Measured 456,081 on Linux x86-64; the rest is room for Linux arm64's 13 more.
+ *  456,100 -> 456,800 (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md, points 3 to 5 and what a deploy does
+ *  to a table that holds rows, on the same standing word): the raise table says why a deploy refuses to change what is
+ *  there, and what to do (ten kinds more). Measured 456,712 on Linux x86-64; the rest is room for Linux arm64's 13 more.
+ *  456,800 -> 457,700 (2026-12-30, docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4, on the same standing word): the
+ *  raise table says why a delivery of several files is refused, and which line of which file a refusal is of (nine kinds
+ *  more, and three forms more of each of seven). Measured 457,616 on Linux x86-64; the rest is room for Linux arm64's 13
+ *  more.
+ *  457,700 -> 457,800 (2026-12-30, docs/designs/2026-12-29-teams-use-each-others-models.md, step 2, on the same standing
+ *  word): the raise table says why a refresh by an older text of another team's product does not land (one kind more).
+ *  Measured 457,733 on Linux x86-64; the rest is room for Linux arm64's 13 more. */
+const BUDGET = 457_800;
+
+/** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
+ *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static
+ *  imports alone. Set 2026-12-19 at its first measure (PR #345's first audit, S3: the desk's screens, 11,095 bytes, had
+ *  been in that chunk, fetched at every start; they are now a chunk of their own, fetched when the desk is opened, as
+ *  its market's world is when its market starts). Measured 2,467. The user, 2026-12-19, asked whether the market demo
+ *  lands with these 2,467 bytes fetched at every start of the grid page, under this budget of their own: "Yes accept
+ *  market demo". 2,561 with the desk's words on its Deephaven context beside them (phase 3's unit 2, 2026-12-19: the
+ *  context offered in Run on).
+ *  2026-12-23 (the swaps desk, docs/designs/2026-12-23-swaps-desk.md): the offer of every desk (demo/desks.ts), within
+ *  the same budget: what starts a desk's world left the chunk, fetched when it is asked for, and the swaps desk's words
+ *  came in. Measured 2,451 on Linux x86-64; 2,640 with both desks' pages read from their files. */
+const DESK_OFFER_BUDGET = 3_000;
 
 /** The engine page's (demo/engine.html: DataCube on Python's engine, which runs its queries) startup download,
  *  gzipped: no DuckDB-WASM and no compiler. Set 2026-10-08 at its first measure (288,876 bytes) and the app's headroom
@@ -812,8 +925,30 @@ const BUDGET = 440_700;
  *  wording, as the grid's note). Measured 425,638 over main's 425,473.
  *  425,650 -> 425,800 (2026-11-17, the user's word typed in D's session, 2026-11-17: "raise the three datacube bundle budgets to 438,250 / 425,800 / 454,150"; re-measured on d-stage b27bfa1a7, as the grid's note).
  *  Measured 425,750 on Linux.
- *  425,800 -> 426,250 (2026-11-17 ~22:58, the user's word relayed by the orchestrator: "Datacube is also okay to raise"; the host train -- lite API v1's protocol, error shape and routes client, the plain-type plan v57 and its run-time parameters). Measured 426,192 on Linux. */
-const ENGINE_BUDGET = 426_250;
+ *  425,800 -> 426,250 (2026-11-17 ~22:58, the user's word relayed by the orchestrator: "Datacube is also okay to raise"; the host train -- lite API v1's protocol, error shape and routes client, the plain-type plan v57 and its run-time parameters). Measured 426,192 on Linux.
+ *  426,250 -> 435,250 (2026-12-18, the tab's machinery of the Deephaven line, as the grid's note of that day;
+ *  phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md. The same bytes awaited the user's word on the Deephaven
+ *  line, whose note of 2026-12-10 read "this total awaits the user's word"; the user, 2026-12-18, of these budgets
+ *  as measured: "Accept the page growth yes"). Measured 435,067 on Linux.
+ *  435,250 -> 435,350 (2026-12-19, phase 5's unit 2, docs/designs/2026-12-18-deephaven-landing-phase-5.md
+ *  approach point 1: DataCube writes a grid's base as a let for every database -- each query's base a `let`, written
+ *  before the page's lens (cube.ts, runner.ts `letBased`), and a query over a mapping its `from` on its last statement
+ *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
+ *  150 bytes each").
+ *  Measured 435,294 on Linux, 435,205 before.
+ *  435,350 -> 435,450 (2026-12-20, main's nightly of 12:44 UTC, run 50626755971, job linux-arm-early / shard-05, red on
+ *  Linux arm64 alone: the engine page measured 435,359 there and 435,346 on Linux x86-64, 13 bytes more on arm64 for
+ *  the same tree. PRs measure Linux x86-64 only, so a raise leaves room for arm64).
+ *  Measured 435,346 on Linux x86-64 (main 4e5c2a683b) and 435,359 on Linux arm64 (c33b814fab).
+ *  435,450 -> 436,100 (2026-12-22, phase 6's step 1(d), the source picker's Models and Tables -- the grid-only page's
+ *  note of the same date). Measured 435,988 on Linux x86-64.
+ *  436,100 -> 436,200 (2026-12-22, room for Linux arm64, as the grid-only page's note of phase 6's step 2). Measured
+ *  436,067 on Linux x86-64, 436,065 on main f8a8d01bb6.
+ *  436,200 -> 436,500 (2026-12-26, a sign-in offered where nobody is signed in: the grid-only page's note of the same
+ *  date). Measured 436,322 on Linux x86-64.
+ *  436,500 -> 436,600 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
+ *  436,547 on Linux x86-64, main aedbfdc33d 436,372. */
+const ENGINE_BUDGET = 436_600;
 
 /** What a page's first chart fetches beyond its startup, gzipped: ECharts (its chunk) and the drawing (chart-option.ts).
  *  Set 2026-10-14 at its first measure (DataCube charts batch 2, docs/DATACUBE_CHARTS_DESIGN_2026_10_09.md §5: "the
@@ -1074,8 +1209,13 @@ const isKinds = (file: string): boolean => /[\\/]chart-(?:render-)?kinds-[^\\/]+
  *  counted here since phase 6's audit). Measured 66,807.
  *  68,000 -> 70,000 (2026-10-25, the timeseries tile's candles, docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md):
  *  ECharts' candlestick registered with these rarer charts, fetched by a timeseries tile when it first draws candles, so
- *  neither a first chart nor a first timeseries carries it. Measured 69,759. */
-const KINDS_BUDGET = 70_000;
+ *  neither a first chart nor a first timeseries carries it. Measured 69,759.
+ *  70,000 -> 70,500 (2026-12-18, the Deephaven line's charts landing with the tab's machinery: the candlestick's
+ *  volume beneath the candles, the market map and the stock chart. The line's own note, from the same 68,000:
+ *  "68,000 -> 70,500 (2026-10-24, docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md K3, the trader screens: the candlestick --
+ *  ECharts' candlestick series, the candles and the volume beneath them; signed off by the user 2026-10-25, D9)", kept
+ *  at 70,500 when main's candlestick merged into the line, 2026-10-27). Measured 70,154. */
+const KINDS_BUDGET = 70_500;
 
 const isMaps = (file: string): boolean => /[\\/]chart-(?:render-)?maps-[^\\/]+\.js$/.test(file);
 /** A chunk of ECharts' SVG painter (chart-render.ts svgChart): fetched with a timeseries' picture as SVG alone. */
@@ -1093,8 +1233,13 @@ const MAPS_BUDGET = 78_000;
  *  its first measure, 4,872, with room for batch 3's fields.
  *  8,000 -> 6,000 (2026-10-15, the bundles minified, their names kept: datacube/BUILD.bazel _BUNDLES; the user's "does
  *  minify buy anything if already zipped?" -- it does, about a third). Measured 4,858 (a chunk that small gains
- *  little); unminified, the same tree 5,793. */
-const FORM_BUDGET = 6_000;
+ *  little); unminified, the same tree 5,793.
+ *  6,000 -> 7,000 (2026-12-18, the Deephaven line's chart options landing with the tab's machinery. The line's own
+ *  note: "6,000 -> 7,000 (2026-10-27, main (PRs #73-#78) merged into the Deephaven line: each line within 6,000 alone --
+ *  main's options in the Properties window's design, two columns (5,775), the line's candlestick, market map, stock
+ *  chart and news feed options (5,500) -- the two together over it, from 4,802 at their base; signed off by the user
+ *  2026-10-27, D9)"). Measured 6,505. */
+const FORM_BUDGET = 7_000;
 
 /** An example page's builder (src/examples/charts-dashboard.ts), fetched when it is picked: set 2026-10-14 at its first
  *  measure, 3,264.
@@ -1341,9 +1486,40 @@ const EXAMPLE_BUDGET = 4_000;
  *  Measured 453,807.
  *  454,100 -> 454,150 (2026-11-17, the user's word typed in D's session, 2026-11-17: "raise the three datacube bundle budgets to 438,250 / 425,800 / 454,150"; re-measured on d-stage b27bfa1a7, as the grid's note).
  *  Measured 454,117 on Linux.
- *  454,150 -> 454,600 (2026-11-17 ~22:58, the user's word relayed by the orchestrator: "Datacube is also okay to raise"; the host train -- lite API v1's protocol, error shape and routes client, the plain-type plan v57 and its run-time parameters). Measured 454,563 on Linux. */
-const WIDGET_BUDGET = 454_600;
+ *  454,150 -> 454,600 (2026-11-17 ~22:58, the user's word relayed by the orchestrator: "Datacube is also okay to raise"; the host train -- lite API v1's protocol, error shape and routes client, the plain-type plan v57 and its run-time parameters). Measured 454,563 on Linux.
+ *  454,600 -> 464,300 (2026-12-18, the tab's machinery of the Deephaven line, as the grid's note of that day;
+ *  phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md. The same bytes awaited the user's word on the Deephaven
+ *  line, whose note of 2026-12-10 read "this total awaits the user's word"; the user, 2026-12-18, of these budgets
+ *  as measured: "Accept the page growth yes"). Measured 464,131 on Linux.
+ *  464,300 -> 464,400 (2026-12-19, phase 5's unit 2, docs/designs/2026-12-18-deephaven-landing-phase-5.md
+ *  approach point 1: DataCube writes a grid's base as a let for every database -- each query's base a `let`, written
+ *  before the page's lens (cube.ts, runner.ts `letBased`), and a query over a mapping its `from` on its last statement
+ *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
+ *  150 bytes each").
+ *  Measured 464,332 on Linux, 464,267 before.
+ *  464,400 -> 464,500 (2026-12-20, the engine page's incident that day, run 50626755971: Linux arm64 measured that page
+ *  13 bytes more than Linux x86-64, and this module had 7 bytes of room on x86-64, so a few bytes of shared growth
+ *  would pass every PR and fail the arm64 nightly).
+ *  Measured 464,393 on Linux x86-64 (main 4e5c2a683b); it passed on Linux arm64 at c33b814fab.
+ *  464,500 -> 465,100 (2026-12-22, phase 6's step 1(d), the source picker's Models and Tables -- the grid-only page's
+ *  note of the same date). Measured 465,009 on Linux x86-64.
+ *  465,100 -> 465,200 (2026-12-22, room for Linux arm64, as the grid-only page's note of phase 6's step 2). Measured
+ *  465,099 on Linux x86-64, 465,095 on main f8a8d01bb6.
+ *  465,200 -> 465,500 (2026-12-26, a sign-in offered where nobody is signed in: the grid-only page's note of the same
+ *  date). Measured 465,353 on Linux x86-64.
+ *  465,500 -> 465,700 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
+ *  465,616 on Linux x86-64, main aedbfdc33d 465,500, its whole budget. */
+const WIDGET_BUDGET = 465_700;
 const LOADER_BUDGET = 10_000;
+
+/** What a size may be over its budget where it is not measured on Linux x86-64, as every pull request's is: the same files
+ *  gzip to a few bytes more with another platform's zlib.
+ *  2026-12-26, the night's run 51949494111 on main 17851ab6e8: the notebook cube's module is 465,200 on Linux x86-64, its
+ *  whole budget, and 465,206 on Windows, 465,211 on Linux arm64 and 465,217 on macOS. */
+const ELSEWHERE = process.platform === 'linux' && process.arch === 'x64' ? 0 : 50;
+
+/** Whether a gzipped `size` keeps to `budget`. */
+const within = (size: number, budget: number): boolean => size <= budget + ELSEWHERE;
 
 describe('the page loads ECharts only when a chart draws', () => {
   it('esbuild\'s record names every file the bundle wrote, the chunks beside it and no other', () => {
@@ -1367,6 +1543,20 @@ describe('the page loads ECharts only when a chart draws', () => {
     assert.equal(chunksOf().filter((f) => holds(f, 'src/ui/layout-picker.ts')).length, 1, 'one chunk holds the layout picker');
   });
 
+  // (2026-12-18, Deephaven's landing, phase 3, unit 2, docs/designs/2026-12-18-deephaven-landing-phase-3.md: "fetched
+  // as a chunk of its own when a model names a server", held here; the routing that fetches it, src/runtime-engines.ts,
+  // is itself a chunk fetched with a page's first model)
+  it('the Deephaven grids\' code and the engine under it are fetched when a model names a Deephaven server, not at startup', () => {
+    const deephaven = (m: string): boolean => m.endsWith('/datacube/src/deephaven-grids.ts')
+      || /\/engine-client\/src\/(doors\/)?deephaven[^/]*\.ts$/.test(m);
+    const held = chunksOf().filter((f) => PAGE.get(f)!.modules.some(deephaven));
+    assert.ok(held.length > 0, 'a chunk of the page holds the Deephaven grids\' code');
+    assert.ok([...PAGE.get(join(DEMO, 'bundle.js'))!.modules].every((m) => !deephaven(m)), 'the bundle holds no Deephaven code');
+    const first = new Set(startup());
+    assert.deepEqual(held.filter((f) => first.has(f)), [], 'no file the page loads at startup holds Deephaven code');
+    for (const f of startup()) assert.ok(!holds(f, 'src/runtime-engines.ts'), `${f} carries the routing`);
+  });
+
   it(`the first chart fetches at most ${CHART_BUDGET.toLocaleString()} bytes more, gzipped: ECharts and the drawing`, () => {
     // what a chart adds to the page, beside the grid's own budget (docs/DATACUBE_CHARTS_DESIGN_2026_10_09.md §5)
     // ECharts' chunks and the drawing's that a first chart fetches (firstChart): a chunk only batch 3's kinds and the
@@ -1376,7 +1566,7 @@ describe('the page loads ECharts only when a chart draws', () => {
       && fetched.has(f));
     assert.ok(chart.length >= 1, 'the chart\'s chunks are found');
     const size = chart.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= CHART_BUDGET, `a first chart fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${CHART_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, CHART_BUDGET), `a first chart fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${CHART_BUDGET.toLocaleString()}`);
   });
 
   it(`a first timeseries tile fetches at most ${TIMESERIES_BUDGET.toLocaleString()} bytes more than the startup and a first chart, gzipped`, () => {
@@ -1402,7 +1592,7 @@ describe('the page loads ECharts only when a chart draws', () => {
     const own = [...fetched].filter((f) => !at.has(f) && !chart.has(f));
     assert.ok(own.length >= 2, 'the timeseries chunks are found');
     const size = own.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= TIMESERIES_BUDGET, `a first timeseries fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${TIMESERIES_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, TIMESERIES_BUDGET), `a first timeseries fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${TIMESERIES_BUDGET.toLocaleString()}`);
   });
 
   it(`batch 3's kinds are chunks of their own, fetched with the first of them: at most ${KINDS_BUDGET.toLocaleString()} bytes more`, () => {
@@ -1417,7 +1607,7 @@ describe('the page loads ECharts only when a chart draws', () => {
         `${f} holds ECharts code a first chart does not fetch, and is fetched by something other than the kinds or the maps`);
     }
     const size = [...kinds, ...shared].reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= KINDS_BUDGET, `batch 3's kinds fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${KINDS_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, KINDS_BUDGET), `batch 3's kinds fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${KINDS_BUDGET.toLocaleString()}`);
   });
 
   it(`ECharts' SVG painter is chunks of its own, fetched with a picture as SVG alone: at most ${SVG_BUDGET.toLocaleString()} bytes`, () => {
@@ -1428,7 +1618,7 @@ describe('the page loads ECharts only when a chart draws', () => {
       for (const f of out.statics) assert.ok(!isSvgPainter(f) || isSvgPainter(importer), `${importer} fetches ${f}, the SVG painter, with itself`);
     }
     const size = painter.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= SVG_BUDGET, `the SVG painter fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${SVG_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, SVG_BUDGET), `the SVG painter fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${SVG_BUDGET.toLocaleString()}`);
   });
 
   it(`batch 5's maps are chunks of their own, fetched with the first of them: at most ${MAPS_BUDGET.toLocaleString()} bytes more`, () => {
@@ -1438,24 +1628,43 @@ describe('the page loads ECharts only when a chart draws', () => {
     // the shapes come with the drawing alone: in no chunk a first chart or batch 3's kinds fetch
     assert.deepEqual(chunksOf().filter((f) => holds(f, 'src/maps/world-110m.ts')).map((f) => isMaps(f)), [true]);
     const size = maps.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= MAPS_BUDGET, `batch 5's maps fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${MAPS_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, MAPS_BUDGET), `batch 5's maps fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${MAPS_BUDGET.toLocaleString()}`);
   });
 
-  it(`the options form and an example page are chunks of their own, each within its budget`, () => {
+  it(`the options form, a feed's cards and an example page are chunks of their own, each within its budget`, () => {
     const sized = (module: string): number => chunksOf().filter((f) => holds(f, module))
       .reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
     for (const f of startup()) {
       assert.ok(!holds(f, 'src/ui/chart-form.ts') && !holds(f, 'src/examples/charts-dashboard.ts'), `${f} carries the form or an example`);
+      // a news feed's cards (K15), fetched with the first feed
+      assert.ok(!holds(f, 'src/ui/chart-feed.ts'), `${f} carries a feed's cards`);
     }
+    assert.ok(sized('src/ui/chart-feed.ts') > 0, 'a feed\'s cards are a chunk of the bundle');
     const form = sized('src/ui/chart-form.ts');
     const example = sized('src/examples/charts-dashboard.ts');
-    assert.ok(form > 0 && form <= FORM_BUDGET, `the options form is ${form.toLocaleString()} bytes gzipped (budget ${FORM_BUDGET.toLocaleString()})`);
-    assert.ok(example > 0 && example <= EXAMPLE_BUDGET, `the example page is ${example.toLocaleString()} bytes gzipped (budget ${EXAMPLE_BUDGET.toLocaleString()})`);
+    assert.ok(form > 0 && within(form, FORM_BUDGET), `the options form is ${form.toLocaleString()} bytes gzipped (budget ${FORM_BUDGET.toLocaleString()})`);
+    assert.ok(example > 0 && within(example, EXAMPLE_BUDGET), `the example page is ${example.toLocaleString()} bytes gzipped (budget ${EXAMPLE_BUDGET.toLocaleString()})`);
+  });
+
+  it(`the desks' offer fetches at most ${DESK_OFFER_BUDGET.toLocaleString()} bytes, gzipped, no desk's world with it`, () => {
+    const start = new Set(startup());
+    const offer = chunksOf().filter((f) => holds(f, 'demo/desks.ts'));
+    assert.equal(offer.length, 1, `the desks' offer is in ${offer.length} chunks`);
+    assert.ok(!start.has(offer[0]!), 'the desks\' offer is among the files the page loads at startup');
+    // what the offer fetches beyond the start: its chunk and what that imports statically
+    const fetched = startup(offer[0]).filter((f) => !start.has(f));
+    const later = ['demo/market-sim/local-host.ts', 'demo/market-sim/live-market.ts', 'demo/swaps/local-host.ts', 'demo/swaps/live-swaps.ts', 'demo/swaps/world.ts'];
+    for (const module of later) {
+      for (const f of [...start, ...fetched]) assert.ok(!holds(f, module), `${f} carries ${module}`);
+      assert.ok(chunksOf().some((f) => holds(f, module)), `${module} is in a chunk of the bundle`);
+    }
+    const size = fetched.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
+    assert.ok(size > 0 && within(size, DESK_OFFER_BUDGET), `the desks' offer fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${DESK_OFFER_BUDGET.toLocaleString()}`);
   });
 
   it(`a grid-only page downloads at most ${BUDGET.toLocaleString()} bytes of script, gzipped`, () => {
     const size = startup().reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= BUDGET, `the grid's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${BUDGET.toLocaleString()}`);
+    assert.ok(within(size, BUDGET), `the grid's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${BUDGET.toLocaleString()}`);
   });
 
   it(`the engine page downloads at most ${ENGINE_BUDGET.toLocaleString()} bytes of script, gzipped, and no ECharts`, () => {
@@ -1466,7 +1675,7 @@ describe('the page loads ECharts only when a chart draws', () => {
     // the Pure library's text a chunk of its own, fetched with the first query that calls it (2026-10-27)
     for (const f of files) assert.ok(!holds(f, 'src/pure-library-text.ts', outputs), `${f} carries the Pure library's text`);
     const size = files.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= ENGINE_BUDGET,
+    assert.ok(within(size, ENGINE_BUDGET),
       `the engine page's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${ENGINE_BUDGET.toLocaleString()}`);
   });
 });
@@ -1528,11 +1737,11 @@ describe('a notebook\'s cube is one module and its lazy chunks, fetched over the
   it(`the module, what it imports at start and its styles are at most ${WIDGET_BUDGET.toLocaleString()} bytes gzipped, with no DuckDB-WASM`, () => {
     const text = [module, ...readdirSync(chunks).map((f) => join(chunks, f))].map((f) => readFileSync(f, 'utf8')).join('\n');
     // DuckDB-WASM's code, by what a page that can start it must name: its package, its workers and its modules
-    // (duckdb-browser-*.worker.js, duckdb-eh.wasm), its client. Not the word: since 2026-10-12 (DataCube one app, step
+    // (duckdb-browser-*.worker.js, duckdb-base.wasm), its client. Not the word: since 2026-10-12 (DataCube one app, step
     // 2a) the module is the app, whose examples and Remote section say in words what DuckDB does with a file
-    assert.ok(!/duckdb-wasm|duckdb-(?:browser|eh|mvp|coi)\b|AsyncDuckDB/i.test(text), 'the notebook cube runs nothing in the page: no DuckDB-WASM');
+    assert.ok(!/duckdb-wasm|duckdb-(?:browser|base|threads|eh|mvp|coi)\b|AsyncDuckDB/i.test(text), 'the notebook cube runs nothing in the page: no DuckDB-WASM');
     const size = atStart().reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0) + gzipSync(readFileSync(styles)).length;
-    assert.ok(size <= WIDGET_BUDGET,
+    assert.ok(within(size, WIDGET_BUDGET),
       `a notebook cube's module is ${size.toLocaleString()} bytes gzipped, over its budget of ${WIDGET_BUDGET.toLocaleString()}`);
   });
 

@@ -839,18 +839,9 @@ final class HostJudgments {
         Object actual = com.legend.testexecutionplan.JudgeJson.STRICT.read(ajson);
         // no [x] for x (the user's ruling, 2026-11-03): a result serialized otherwise than the engine serializes it
         // is the serializer's to fix.
-        // D3 for graph results: an INCIDENTAL-order chain (a root
-        // read with no sort) has SQL arrival order on BOTH sides —
-        // the golden's is H2's, ours DuckDB's — so the ROOT array
-        // compares as a multiset, exactly the row verdict's policy
-        // under the same compile-time fact; nested arrays stay
-        // ordered (a property's order is the mapping's)
-        boolean incidentalRoot = j.incidentalRoot();
-        String diff = incidentalRoot
-                ? com.legend.testexec.Equality.pureJsonUnorderedRoot(expected, actual)
-                : com.legend.testexec.Equality.pureJson(expected, actual);
-        return diff == null ? com.legend.testexecutionplan.Verdicts.ok()
-                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.jsonDiffers(ejson, ajson, incidentalRoot));
+        return com.legend.testexec.Equality.pureJson(expected, actual, j.order()) == null
+                ? com.legend.testexecutionplan.Verdicts.ok()
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.jsonDiffers(ejson, ajson, j.order()));
     
     }
 }

@@ -2,8 +2,8 @@
 # P0-14 and P5-01): every CI lane is a suite here, run as `bazel test //gates:<lane>` (.github/workflows/gates-run.yml),
 # and the same suites are what a session runs before it pushes to main (`bazel test //gates:local`). A lane's members
 # are listed here and nowhere else. `lanes` is every lane, which Linux x86-64 runs, a PR's CI and its night; macOS,
-# Windows and Linux arm64 run `lanes_every_platform`, every lane but `servers`, `pct_more`, `corpora` and `browser` (CI
-# where Bazel judges, PR 5, 2026-12-11: what each CI platform runs is a suite of lanes, below;
+# Windows and Linux arm64 run `lanes_every_platform`, every lane but `servers`, `pct_more`, `corpora`, `browser` and
+# `deephaven` (CI where Bazel judges, PR 5, 2026-12-11: what each CI platform runs is a suite of lanes, below;
 # tools/ci/platform_suites.bzl maps each platform to its suite). CI's product job holds that every test in the
 # repository is in some lane or in `heavy` (`bazel query 'tests(//...) except tests(//gates:lanes) except
 # tests(//gates:heavy)'` is empty: a query's //... includes manual targets). `heavy` holds what a PR does not run by
@@ -44,9 +44,15 @@ test_suite(
         # the data delivery matrix on the embedded Postgres 16, unprivileged: every door's data kinds and failure cells
         # (A1, 2026-11-10; in no gate suite until the A checkpoint's tenets audit, 12)
         "//compatibility/test-runner:data_delivery_matrix_postgres_test",
+        # each account of a deployment with the rights that `rights` prints for it, and no other, on the embedded Postgres 16
+        # (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+        "//core:account_rights_postgres_test",
         # the Arrow writer's round-trip gate (track A, 2026-10-29): lite's Arrow stream against its JSON rows, read by
         # pyarrow on the platforms that have its wheel
         "//core:arrow_writer_test",
+        # Commons Pool behind exec's pool seam: its connections, a source that is not JDBC, kept in-memory databases
+        # (docs/designs/2026-12-20-commons-pool.md, 2026-12-20)
+        "//core:commons_connection_pool_test",
         "//core:core_tests",
         # (//core:core_tests_judges, the judge matrix: deleted 2026-12-06 -- lite's own tests take both judges by
         # default, so //test-runner:runner_tests in this list is their run under both)
@@ -62,9 +68,26 @@ test_suite(
         "//core:cypher_parity_test",
         # a CSV file's load on the embedded Postgres 16, its own reader or a refusal by name (A3, 2026-11-10)
         "//core:data_loads_postgres_test",
+        # a deployment's access points deployed as views and functions on its history target, and read as any tool
+        # reads a database, on a DuckDB file and on the embedded Postgres 16
+        # (docs/designs/2026-12-23-access-points-as-views.md)
+        "//core:deployed_access_points_postgres_test",
+        "//core:deployed_access_points_test",
+        # the runners' shared cases, by Java's runner, on the embedded Postgres 16 and on a DuckDB file
+        # (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md)
+        "//core:deployment_cases_postgres_test",
+        "//core:deployment_cases_test",
+        # no driver waits forever on a server that never answers (docs/designs/2026-12-20-commons-pool.md, 2026-12-23)
+        "//core:driver_timeouts_test",
         # the edge's tests that run a test body, and compatibility/test-runner's (step 9's audit, finding 2, 2026-11-30:
         # out of //core:core_tests, so that suite is the product's alone)
         "//core:edge_tests",
+        # a delivery landed as a batch on a history target, on a DuckDB file and on the embedded Postgres 16
+        # (docs/designs/2026-12-22-lakehouse-end-to-end.md, step 2)
+        "//core:history_loads_postgres_test",
+        "//core:history_loads_test",
+        "//core:history_made_up_postgres_test",
+        "//core:history_made_up_test",
         # the least and greatest instance, ordered by its declared fields, on the embedded Postgres 16 (2026-12-07)
         "//core:instance_extreme_postgres_test",
         "//core:iq_parity_postgres_test",
@@ -77,6 +100,14 @@ test_suite(
         # isNumeric's one rule on DuckDB, H2, SQLite and the embedded Postgres 16 (census J20); found in no lane by CI's
         # lane guard on PR #118 (PR #118 fix round, 2026-11-18)
         "//core:is_numeric_probe_test",
+        # the Java class generator: every option compiled, the classes run, the corpus's classes (PR #482)
+        "//core:javaclasses_test",
+        # the same from a Python script and a real browser, on Linux x86-64
+        "//core:kerberos_callers_test",
+        "//core:kerberos_deployment_test",
+        # a query run in Postgres as the person who sent it, by their Kerberos ticket, on Linux x86-64
+        "//core:kerberos_postgres_test",
+        "//core:kerberos_restricted_test",
         # the keyed expansion's one fixture, Java's reader (the C final audit's H8, 2026-11-12): the tab's and Python's
         # read it in //engine-client:plan_runner_test and //python:planned_test
         "//core:keyed_expansion_conformance_test",
@@ -86,6 +117,8 @@ test_suite(
         # the planner on java.base alone (P3-19): seconds
         "//core:planner_on_java_base_test",
         "//core:postgres_arm_test",
+        # what the pricing library says a book of trades is worth, on the embedded Postgres 16
+        "//core:pricing_postgres_test",
         # the legend-engine door's test-data route on Postgres (A3, 2026-11-20)
         "//core:pure_meaning_postgres_test",
         # a product raise's envelope, one fixture Java's, the tab's and Python's readers agree on (#104's M2(b), 2026-11-15)
@@ -96,6 +129,8 @@ test_suite(
         "//core:section_grammar_registry_test",
         # a server database's pool on the embedded Postgres 16 (the serving path's step 6, pooling, 2026-12-13)
         "//core:server_pool_postgres_test",
+        # a page signed in to Snowflake by its person's Kerberos ticket, in Firefox, with a stand-in for Snowflake
+        "//core:snowflake_exchange_test",
         # the #SQL{}# island's cases on the embedded Postgres 16: Postgres's own answers, and the islands through the
         # Postgres dialect
         "//core:sql_island_postgres_test",
@@ -336,6 +371,8 @@ test_suite(
         "//tools/deps:duckdb_closure_test",
         # the product's tests reach no edge (F's census lines A5 and A6, 2026-11-17)
         "//tools/deps:edge_separation_closure_test",
+        # Kerberos reaches no form of the compiler, and Apache Kerby nothing shipped
+        "//tools/deps:kerberos_closure_test",
         # each TypeScript run and planner layer typechecked alone (C5-T, 2026-11-15: the rule that replaces the run wall)
         "//tools/deps:layers_alone",
         "//tools/deps:pools_list_test",
@@ -483,8 +520,8 @@ test_suite(
 test_suite(
     name = "stress",
     tests = [
-        "//compatibility/test-runner:stress_suites",
         "//compatibility/test-runner:stress_suites_h2",
+        "//scripts/corpus:parity_test",
     ],
 )
 
@@ -539,11 +576,21 @@ test_suite(
         # the compiler as a native shared library (//native:compiler, built here as the warehouse's image is), through
         # its Python bindings: the planner differential corpus, the bindings' own suite, the frames and the engine
         "//python:bindings_test",
+        # a load, a refresh and a deploy from Python, held to the runners' shared cases, on the embedded Postgres 16 and on a
+        # DuckDB file, and what it sends to Snowflake (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md); and with their
+        # tables in an embedded Polaris, a catalog of Iceberg tables (docs/designs/2026-12-27-iceberg-tables.md, step 2)
+        "//python:deployment_iceberg_test",
+        "//python:deployment_postgres_test",
+        "//python:deployment_snowflake_test",
+        "//python:deployment_test",
         # the edge's Python tests, the one target that takes //python:edge (legend-engine's routes on); found in no lane by
         # CI's lane guard on PR #118 (PR #118 fix round, 2026-11-18)
         "//python:edge_test",
         "//python:engine_test",
         "//python:frames_test",
+        # the views and products of the graph that teams make together, on a DuckDB file and on the embedded Postgres 16
+        "//python:graphs_postgres_test",
+        "//python:graphs_test",
         # a page's grid run by DataCube's own code in V8: its view, its relation, its rows as pandas
         "//python:headless_test",
         # the markets example over the trading model's classes on Python: its saved queries, tiles and marks (Phase 6, D6)
@@ -554,6 +601,16 @@ test_suite(
         "//python:notebook_test",
         # the one send: a statement no plan carries refused by name (the total wall's C3, 2026-11-12)
         "//python:planned_test",
+        # a query from Python on its runtime's own database, held to the values that every runner of one answers alike, on the
+        # embedded Postgres 16 and on DuckDB (docs/designs/2026-12-26-query-from-anywhere.md)
+        "//python:queries_postgres_test",
+        "//python:queries_test",
+        # Python through lite's server: the same values, and on Postgres as each person who asks
+        "//python:server_kerberos_test",
+        "//python:server_test",
+        # teams that use each other's data through data products, on a DuckDB file and on the embedded Postgres 16
+        "//python:teams_postgres_test",
+        "//python:teams_test",
         "//python:tools_build_test",
         # #TS's Python builders: gs-quant's names over core's catalog, every Show Python fixture read back (item 13;
         # found in no lane by CI's lane guard on #81, 2026-11-09)
@@ -608,6 +665,7 @@ test_suite(
     tests = [
         # where queries run in the tab, shared by Studio, Query and DataCube: a model's own test data in DuckDB, Snap
         "//engine-client:tests",
+        "//query-store:context_test",
         "//query-store:lite_test",
         "//query-store:share_test",
         "//query-store:wasm_test",
@@ -636,6 +694,9 @@ test_suite(
         # DataCube's harnesses (//datacube:browser's, its smoke harness and browser guard aside): stress, charts, the
         # class and join builders, cubes, features by section, the flow builder, layout (alone: a wall-clock budget),
         # the page, real data and remote, upload, the planner in the browser
+        "//datacube:browser_history_test",
+        "//datacube:browser_snowflake_test",
+        "//datacube:kerberos_datacube_test",
         "//datacube:run_stress_test",
         "//datacube:verify_charts_test",
         "//datacube:verify_class_test",
@@ -644,8 +705,14 @@ test_suite(
         "//datacube:verify_flow_test",
         "//datacube:verify_join_test",
         "//datacube:verify_layout_test",
+        # the trading desk on DataCube's static site, the market in the tab's own DuckDB (2026-12-18, phase 1 of
+        # docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, the market demo)
+        "//datacube:verify_live_desk_test",
         "//datacube:verify_page_test",
         "//datacube:verify_remote_test",
+        # the swaps desk on the same site, its swaps priced in the tab's own DuckDB (2026-12-23,
+        # docs/designs/2026-12-23-swaps-desk.md)
+        "//datacube:verify_swaps_desk_test",
         "//datacube:verify_upload_test",
         "//datacube:verify_wasm_browser_test",
         # Query's hand tools compile (their closure holds the native image), and Query end to end against a legend-lite
@@ -674,6 +741,9 @@ test_suite(
         # the SDLC's compile check is lite's own (2026-11-26)
         "//sdlc-server:core_grammar_test",
         "//sdlc-server:git_repository_test",
+        # the versions a site releases (docs/ONE_CONNECTION_DESK_2026_10_28.md D5; on main 2026-12-18, phase 1 of
+        # docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md)
+        "//sdlc-server:released_versions_test",
     ],
 )
 
@@ -701,7 +771,7 @@ test_suite(
 #
 # the embedded database servers (MariaDB, MySQL, ClickHouse and MongoDB ship x86 builds only, each test's
 # target_compatible_with; Trino's server is Java, and starts on Linux and macOS alone: LINUX_AND_MACOS, 2026-12-11):
-# PCT channels A and B on each, and their own tests
+# PCT channels A and B on each, and their own tests; and Polaris, a catalog of tables, with its own
 test_suite(
     name = "servers",
     tags = ["manual"],
@@ -711,6 +781,9 @@ test_suite(
         # a data: source on every embedded server database, each by its declared delivery (2026-11-11, the user: "we
         # need to make json work everywhere"; core/BUILD.bazel's data_source_servers_test)
         "//core:data_source_servers_test",
+        # DuckDB's loads into the tables of an embedded Polaris, a catalog of Iceberg tables (2026-12-28,
+        # docs/designs/2026-12-27-iceberg-tables.md, step 2)
+        "//core:history_loads_iceberg_test",
         # the MongoDB v0 end to end on the embedded MongoDB 8.0 (docs/MONGODB_PLAN_2026_10_16.md §11, 2026-10-17)
         "//core:mongodb_plan_test",
         # #TS's documents and replay on the embedded ClickHouse against DuckDB (docs/TS_DECISIONS_2026_11_07.md item 9)
@@ -783,6 +856,68 @@ test_suite(
     ],
 )
 
+# DEEPHAVEN'S REAL SERVER (2026-12-18, phase 2's unit 5 of docs/designs/2026-12-18-deephaven-landing-phase-2.md;
+# docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md ruling 2, the user, 2026-12-17, to "real-server lanes run in CI": "Yes on
+# 1-2-3"): the tests that start the pinned Deephaven Community server (tools/deephaven: test input only, fetched by
+# Bazel, a 270 MB download) and drive it from a real browser page, with no server of lite's between. Nine tests today:
+# the stress corpus on the server against the oracle, held to its floor; since phase 3's unit 1, Deephaven from the
+# browser; since phase 4's third unit, the server's tables made at its start by lite's loader from a deployment's plan,
+# the market world read on them, and its feed misbehaving; since phase 4's fourth unit, the trading desk in DataCube on
+# that server; and since phase 5's third unit, the Deephaven branch's seventh, the flat grid, on the market world, and
+# (2026-12-19, phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its third unit) the cube's and the board's tests,
+# their base checks passing on the session's counts (phase 5's second unit), out of //gates:heavy, which keeps the
+# benches and hand tools. Every pull request runs them, in a job of their own beside the others (tools/ci/shards.py
+# WHOLE_LANES), the desk in a second job, a part of the lane (WHOLE_LANE_PARTS: its longest test), and the cube, the
+# board and the browser's own test in a third, a part of their own, where each runs alone, one after the other (Bazel's
+# "exclusive", as datacube's timed browser test does: each judges budgets of time on screen): the user, 2026-12-18, of
+# the trial nights first planned, "17 we need to get it in to PR CI without increasing wall time". The corpus test reads
+# no piece of the build stage: the lane's job waits for the product job by choice (tools/ci/shards.py WHOLE_LANE_WAITS,
+# which says why) and its jobs are analysed as the product is, with the C toolchain, so their tests read core from the
+# cache, and the browser's tests the WebAssembly planner, a piece of the stage they need the product job for (with
+# --config=no-c the job compiled the planner again: two of its five minutes, measured 2026-12-18). The tests' own code
+# (the stress suites' tool, which makes the cases and judges them, and the test libraries under it) the jobs build where
+# the cache has no copy, as every lane builds its tests' code. Linux x86-64 only, as `browser` is
+# (`lanes_every_platform` leaves it out).
+test_suite(
+    name = "deephaven",
+    tags = ["manual"],
+    tests = [
+        # DataCube's page of several grids and charts on the market world at its big size, and its cube page: each
+        # grid's base made once in the session and read by every query, a desk moved to another region through the
+        # market's feed while a pivot shows it, every grid and chart following its ticks, each gesture and tick within
+        # its budget (2026-12-19, phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its third unit: by hand until
+        # their base checks passed, and the cube's until the user ruled its tick's budget, "Okay", the same day; their
+        # own job, tools/ci/shards.py WHOLE_LANE_PARTS)
+        "//datacube:deephaven_board_test",
+        "//datacube:deephaven_corpus_test",
+        "//datacube:deephaven_cube_test",
+        # the trading desk in DataCube on the desk's deployment: every tab's grids and charts, ticking; saved, opened
+        # again, opened with the tab's DuckDB, and the server restarted under it (2026-12-18, phase 4's fourth unit of
+        # docs/designs/2026-12-18-deephaven-landing-phase-4.md)
+        "//datacube:deephaven_desk_test",
+        # the server's tables made at its start by lite's loader from the desk deployment's plan, each typed as its
+        # store declares it, every row read once (2026-12-18, phase 4's third unit of
+        # docs/designs/2026-12-18-deephaven-landing-phase-4.md)
+        "//datacube:deephaven_door_test",
+        # the same unit: the market world's feed misbehaving, read on the desk's deployment
+        "//datacube:deephaven_feed_test",
+        # a flat grid of 100,000 ticking positions read by a window: the market world at the risk demo's big size, on
+        # the desk's deployment (2026-12-19, phase 5's third unit of
+        # docs/designs/2026-12-18-deephaven-landing-phase-5.md)
+        "//datacube:deephaven_flat_test",
+        # the same unit: the market world on the desk's deployment, its 25 checks, the check on connect first
+        "//datacube:deephaven_market_test",
+        # Deephaven from the browser, on the same server (2026-12-18, phase 3's unit 1 of
+        # docs/designs/2026-12-18-deephaven-landing-phase-3.md): the tab's planner, sender and live reader, a result
+        # followed live
+        "//datacube:deephaven_test",
+        # a server's materialized views, made by lite's loader from the deployment's plan: read by another session,
+        # ticking, made again by a restart, one that fails refusing only the queries that read it
+        # (docs/designs/2026-12-24-materialized-views-and-availability.md)
+        "//datacube:deephaven_views_test",
+    ],
+)
+
 # EVERY LANE: what the product job's guard compares the repository's tests against (not `all`: that name is also
 # Bazel's wildcard for a package). Manual since 2026-12-10 (the heavy correctness lanes above say why): it is queried
 # and named, never matched by //...
@@ -797,6 +932,7 @@ test_suite(
         ":corpus_duckdb",
         ":corpus_h2",
         ":datacube",
+        ":deephaven",
         ":edge_net",
         ":parser_equivalence",
         ":pct_channel_b",
@@ -814,19 +950,19 @@ test_suite(
 )
 
 # THE LANES EVERY PLATFORM RUNS (CI where Bazel judges, PR 5, 2026-12-11): what CI runs on macOS, Windows and Linux
-# arm64 each night, and on macOS and Windows on a `run-platforms` PR (Linux arm64 runs gate.yml's four lanes there);
-# Linux x86-64 runs `lanes`, every lane. Every lane of `lanes` but the
-# heavy correctness lanes (servers, pct_more, corpora), for now (the user, 2026-12-11, asked whether #211 should keep
-# the heavy tests on Linux x86 only: "Yes keep heavy to Linux for now"), and `browser`, whose tests answer the same on
-# every platform. The user, of a first cut that put constraints on each test: "What is the right expert bazel way to do
-# this 'run everything on Linux x86, run subset on everything else'? That makes it simple and easy"; and of PR 3's
-# browser tests: "We shouldn't just group these tests as a grouping or something?". So the split is Bazel's usual one: a
-# test's target_compatible_with says where it CANNOT run (a fact: Trino and Python's lint off Windows, the embedded
-# servers' builds), and this suite says, lane by lane, what each platform's CI CHOOSES to run (a policy); every test
-# still runs on any desk it can run on. tools/ci/platform_suites.bzl maps each CI platform to its suite; each platform's
-# shard map is packed from its suite's lanes (tools/ci/repack.sh) and held to exactly its tests (//tools/ci:shards_test),
-# and gates-run.yml's lanes mode runs the lanes of the platform's map. Widening it is a line here and a repack of the
-# three maps.
+# arm64 each night, and on a `run-platforms` PR (all of Linux arm64's since 2026-12-21: four of them until then);
+# Linux x86-64 runs `lanes`, every lane. Every lane of `lanes` but the heavy correctness lanes (servers, pct_more,
+# corpora), for now (the user, 2026-12-11, asked whether #211 should keep the heavy tests on Linux x86 only: "Yes keep
+# heavy to Linux for now"), and `browser`, whose tests answer the same on every platform, and `deephaven` (2026-12-18),
+# a real server's driven from that browser. The user, of a first cut that put constraints on each test: "What is the
+# right expert bazel way to do this 'run everything on Linux x86, run subset on everything else'? That makes it simple
+# and easy"; and of PR 3's browser tests: "We shouldn't just group these tests as a grouping or something?". So the
+# split is Bazel's usual one: a test's target_compatible_with says where it CANNOT run (a fact: Trino and Python's lint
+# off Windows, the embedded servers' builds), and this suite says, lane by lane, what each platform's CI CHOOSES to run
+# (a policy); every test still runs on any desk it can run on. tools/ci/platform_suites.bzl maps each CI platform to its
+# suite; each platform's shard map is packed from its suite's lanes (tools/ci/repack.sh) and held to exactly its tests
+# (//tools/ci:shards_test), and gates-run.yml's lanes mode runs the lanes of the platform's map. Widening it is a line
+# here and a repack of the three maps.
 test_suite(
     name = "lanes_every_platform",
     tags = ["manual"],
@@ -865,6 +1001,20 @@ test_suite(
         # 2026-12-09, on P0's pull request: "First byte, run-ahead, speed and concurrency move to a target of their own
         # that the nightly runs, gated on Linux x86_64, and that PR shards don't"): nightly_reports
         "//core:arrow_scorecard_timing_test",
+        # a deployment's access points deployed as views on a Snowflake account: its credentials and its cost
+        "//core:deployed_access_points_snowflake_iceberg_test",
+        "//core:deployed_access_points_snowflake_test",
+        # an ingest's files landed as history on a cloud account: its credentials and its cost
+        "//core:history_desk_loads_snowflake_iceberg_test",
+        "//core:history_desk_loads_snowflake_test",
+        "//core:history_loads_bigquery_test",
+        "//core:history_loads_databricks_test",
+        "//core:history_loads_snowflake_iceberg_test",
+        "//core:history_loads_snowflake_test",
+        "//core:history_milestoned_loads_bigquery_test",
+        "//core:history_milestoned_loads_databricks_test",
+        "//core:history_milestoned_loads_snowflake_iceberg_test",
+        "//core:history_milestoned_loads_snowflake_test",
         # the identifier escaping measured on a live cloud (core/BUILD.bazel's identifier_escaping_cloud_probe, the
         # orchestrator's item 4, 2026-11-13): manual, external and local, a measurement run by hand -- an account's
         # credentials (LEGENDLITE_PCT_CLOUD_PROPERTIES) and its cost; found in no lane by CI's lane guard on PR #101
@@ -877,6 +1027,9 @@ test_suite(
         # core/BUILD.bazel's pg_regress_corpus_test): manual, it names a suite kept out of the repository
         # (-Dsql.corpus.regress) and fails without it
         "//core:pg_regress_corpus_test",
+        # the pricing library on Snowflake (docs/designs/2026-12-20-pricing-v1-linear-rates.md, "Where it runs"): an
+        # account's credentials and its cost, two small swaps
+        "//core:pricing_snowflake_test",
         # the product's raise text on each external database (PR #104's fix round, 2026-11-15): manual, external and
         # local, one database a run (LEGENDLITE_PROBE_DATABASE)
         "//core:product_raise_probe",
@@ -884,6 +1037,8 @@ test_suite(
         # hand at its two heaps, in no per-push lane
         "//core:seam_benchmark",
         "//core:seam_benchmark_small_heap",
+        # a page signed in to the account by its person's Kerberos ticket: its credentials and its cost
+        "//core:snowflake_exchange_live_test",
         "//core:ts_documents_snowflake_test",
         # the exponential average's two forms on Snowflake (docs/designs/2026-12-11-ts-exponential-averages-recursive.md):
         # manual, the account's credentials and its cost
@@ -895,8 +1050,34 @@ test_suite(
         # #TS at scale (docs/TS_DECISIONS_2026_11_07.md item 7, 2026-11-07): manual, its numbers printed
         "//core:ts_scale_measure",
         "//core:ts_scale_measure_postgres",
+        # looked-up values and erf on the warehouses (2026-12-23): an account's credentials and its cost, seconds each
+        "//core:values_bigquery_test",
+        "//core:values_databricks_test",
+        "//core:values_snowflake_test",
+        # the first-rows, network and session benchmarks and the hand tools (the walk-through, the recording) on the
+        # market world (2026-12-19, phase 5's third unit of docs/designs/2026-12-18-deephaven-landing-phase-5.md), and
+        # the flat grid's tick budget judged (the lane's deephaven_flat_test says the time, a shared CI runner's frame
+        # being several times a quiet machine's): by hand
+        "//datacube:deephaven_first_bench",
+        "//datacube:deephaven_flat_measure",
+        "//datacube:deephaven_network_bench",
+        "//datacube:deephaven_record",
+        "//datacube:deephaven_session_bench",
+        # the Deephaven server's tick and tree benchmarks (datacube/bench/deephaven/README.md; 2026-12-18, phase 4's
+        # fourth unit of docs/designs/2026-12-18-deephaven-landing-phase-4.md): each needs the pinned Deephaven server
+        # (a 270 MB download) and prints its numbers; by hand
+        "//datacube:deephaven_tick_bench",
+        "//datacube:deephaven_tree_bench",
+        # the walk-through (phase 5's third unit): by hand
+        "//datacube:deephaven_walkthrough",
+        # the market simulator's measure in the tab's DuckDB (docs/DUCKDB_LIVE_2026_10_25.md §2, stage A; 2026-12-18,
+        # phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): by hand
+        "//datacube:market_measure",
         # the DataCube model design's measurement (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §11, 2026-10-10): manual
         "//datacube:model_scale_measure",
+        # DataCube on a Snowflake account with no server, and through lite's: its credentials and its cost
+        "//datacube:snowflake_live_test",
+        "//datacube:snowflake_server_live_test",
         # the timeseries SQL's measurement (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md, the SQL's size, 2026-10-30):
         # manual, its numbers printed
         "//datacube:timeseries_sql_measure",
@@ -904,6 +1085,9 @@ test_suite(
         # in the test's outputs
         "//datacube:tour_test",
         "//datacube:ts_examples_measure",
+        # a deployment's commands sent to a Snowflake account from a page, and through lite's server: its credentials and its cost
+        "//engine-client:snowflake_live_test",
+        "//engine-client:snowflake_server_live_test",
         # the PCT suites and channel B on the cloud databases (2026-10-11, docs/CLOUD_BACKENDS_PCT_2026_10_11.md): an
         # account's credentials (its §4, never in the repository; CI's nightly and a PR's run-cloud label read them
         # since 2026-12-08 and 2026-12-09) and its cost
@@ -913,6 +1097,9 @@ test_suite(
         "//pct:pct_channel_b_snowflake",
         "//pct:pct_databricks",
         "//pct:pct_snowflake",
+        # the same commands sent to the account from Python: its credentials and its cost
+        "//python:deployment_snowflake_live_test",
+        "//python:teams_snowflake_live_test",
         # the stress corpus through legend-engine at the pinned release (2026-10-21, Bazel workplan P3-25 as
         # docs/STRESS_CORPUS_PLAN_2026_10_19.md Phase 0): sharded, hours of CPU; run on a corpus or quarantine change
         # and on a legend-engine bump
@@ -932,10 +1119,10 @@ test_suite(
 #   into theirs -- early shards, and late ones that wait for the build-stage jobs they read. Until
 #   2026-12-10 the heavy correctness tests were here too (nightly_servers, nightly_pct, nightly_corpora): CI where Bazel
 #   judges, PR 5, made them the lanes `servers`, `pct_more` and `corpora` above.
-# - THE CLOUD (`cloud_*`): each database's group the union of its jobs' suites (four for each database's PCT, channels
-#   A and B; two for Snowflake's #TS tests: below), the repository's credentials, a red to the night's issue, and on a
-#   PR only by its label run-cloud (2026-12-09; the clouds' money). A job's tests run at once (the warehouse is billed
-#   while it is up, and these wait on it: the cloud jobs within eight minutes, 2026-12-11).
+# - THE CLOUD (`cloud_*`): each database's group the union of its jobs' suites (below), the repository's credentials, a
+#   red to the night's issue, and on a PR only by its label run-cloud (2026-12-09; the clouds' money). A job's tests run
+#   at once (the warehouse is billed while it is up, and these wait on it: the cloud jobs within eight minutes,
+#   2026-12-11).
 # - BY HAND (`heavy_dispatch`).
 # - THE KNOWN REDS (`known_red`, `cloud_bigquery_known_red`), the nightly's quarantine, below.
 
@@ -1021,11 +1208,12 @@ test_suite(
 # A NEW CLOUD TEST GOES INTO ONE OF THESE JOB SUITES: one listed only in a database's group passes the guards and runs
 # in no job.
 
-# Databricks's Essential, channels A and B
+# Databricks's Essential, channels A and B, and its looked-up values and erf
 test_suite(
     name = "cloud_databricks_essential",
     tags = ["manual"],
     tests = [
+        "//core:values_databricks_test",
         "//pct:pct_channel_b_databricks_essential",
         "//pct:pct_databricks_essential",
     ],
@@ -1063,23 +1251,38 @@ test_suite(
     ],
 )
 
-# Databricks: PCT channels A and B, its jobs above
+# Databricks's history loads, their cases at once. In the nightly's jobs alone, not in a pull request's cloud round: every
+# load waits for the one warehouse, which puts this job and those beside it past the round's eight minutes. For a change
+# aimed at them, by hand: tools/cloud-lane-credentials.sh databricks, export the variable it prints, then
+# bazel test --jobs=30 --local_test_jobs=30 --local_resources=cpu=30 //gates:cloud_databricks_history
+test_suite(
+    name = "cloud_databricks_history",
+    tags = ["manual"],
+    tests = [
+        "//core:history_loads_databricks_test",
+        "//core:history_milestoned_loads_databricks_test",
+    ],
+)
+
+# Databricks: PCT channels A and B, and its history loads, its jobs above
 test_suite(
     name = "cloud_databricks",
     tags = ["manual"],
     tests = [
         ":cloud_databricks_essential",
         ":cloud_databricks_grammar_unclassified",
+        ":cloud_databricks_history",
         ":cloud_databricks_relation",
         ":cloud_databricks_standard",
     ],
 )
 
-# BigQuery's Essential, channels A and B
+# BigQuery's Essential, channels A and B, and its looked-up values and erf
 test_suite(
     name = "cloud_bigquery_essential",
     tags = ["manual"],
     tests = [
+        "//core:values_bigquery_test",
         "//pct:pct_bigquery_essential",
         "//pct:pct_channel_b_bigquery_essential",
     ],
@@ -1129,11 +1332,13 @@ test_suite(
     ],
 )
 
-# Snowflake's Essential, channels A and B
+# Snowflake's Essential, channels A and B, its looked-up values and erf, and two small swaps priced
 test_suite(
     name = "cloud_snowflake_essential",
     tags = ["manual"],
     tests = [
+        "//core:pricing_snowflake_test",
+        "//core:values_snowflake_test",
         "//pct:pct_channel_b_snowflake_essential",
         "//pct:pct_snowflake_essential",
     ],
@@ -1214,6 +1419,63 @@ test_suite(
     ],
 )
 
+# an ingest's files landed as history on a cloud database, its cases at once. BigQuery's are two jobs: a job runs 28
+# cases at once, and in one job the milestoned cases, the long ones, all waited behind the others (they began 58 to
+# 229 s in, the longest then took 269 s: 7 min 56 s for the job, run 51656611469)
+test_suite(
+    name = "cloud_bigquery_history_loads",
+    tags = ["manual"],
+    tests = ["//core:history_loads_bigquery_test"],
+)
+
+test_suite(
+    name = "cloud_bigquery_history_milestoned",
+    tags = ["manual"],
+    tests = ["//core:history_milestoned_loads_bigquery_test"],
+)
+
+# BigQuery's history loads, its two jobs above
+test_suite(
+    name = "cloud_bigquery_history",
+    tags = ["manual"],
+    tests = [
+        ":cloud_bigquery_history_loads",
+        ":cloud_bigquery_history_milestoned",
+    ],
+)
+
+# Snowflake's history loads and its data products' access points again, every table a load keeps an Iceberg one
+test_suite(
+    name = "cloud_snowflake_iceberg",
+    tags = ["manual"],
+    tests = [
+        "//core:deployed_access_points_snowflake_iceberg_test",
+        "//core:history_desk_loads_snowflake_iceberg_test",
+        "//core:history_loads_snowflake_iceberg_test",
+        "//core:history_milestoned_loads_snowflake_iceberg_test",
+    ],
+)
+
+# Snowflake's history loads, its data products' access points deployed as views there, the same commands sent from a page,
+# from Python and through lite's server, and DataCube's grids, their cases at once
+test_suite(
+    name = "cloud_snowflake_history",
+    tags = ["manual"],
+    tests = [
+        "//core:deployed_access_points_snowflake_test",
+        "//core:history_desk_loads_snowflake_test",
+        "//core:history_loads_snowflake_test",
+        "//core:history_milestoned_loads_snowflake_test",
+        "//core:snowflake_exchange_live_test",
+        "//datacube:snowflake_live_test",
+        "//datacube:snowflake_server_live_test",
+        "//engine-client:snowflake_live_test",
+        "//engine-client:snowflake_server_live_test",
+        "//python:deployment_snowflake_live_test",
+        "//python:teams_snowflake_live_test",
+    ],
+)
+
 # by hand only: legend-engine's stress corpus (hours; engine-verdict.yml), the two corpora kept out of the repository, the answer snapshot, the probes that need a variable naming their database, and the shrink-only check (gate.yml's own job)
 test_suite(
     name = "heavy_dispatch",
@@ -1224,6 +1486,18 @@ test_suite(
         "//core:iq_corpus_test",
         "//core:pg_regress_corpus_test",
         "//core:product_raise_probe",
+        # the Deephaven server's benches and hand tools (phase 5's third unit of
+        # docs/designs/2026-12-18-deephaven-landing-phase-5.md, 2026-12-19: the cube's and the board's tests left for the
+        # `deephaven` lane once their base checks passed and the user ruled their ticks' budgets): by hand
+        "//datacube:deephaven_first_bench",
+        "//datacube:deephaven_flat_measure",
+        "//datacube:deephaven_network_bench",
+        "//datacube:deephaven_record",
+        "//datacube:deephaven_session_bench",
+        "//datacube:deephaven_tick_bench",
+        "//datacube:deephaven_tree_bench",
+        "//datacube:deephaven_walkthrough",
+        "//datacube:market_measure",
         "//scripts/corpus:engine_stress",
         # the shrink-only check, here because heavy_dispatch lists every manual member of //gates:heavy by hand (the CI
         # clean sheet, 2026-12-07, phase 1b); it runs in //gates:local and gate.yml's shrink-only job, never dispatched

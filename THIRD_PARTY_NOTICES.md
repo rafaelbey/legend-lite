@@ -19,13 +19,14 @@ See [NOTICE](NOTICE) for the files and their notice.
 
 | Component | Version | Licence | Shipped in |
 |---|---|---|---|
-| [DuckDB](https://github.com/duckdb/duckdb) (JDBC driver and native library) | 1.5.6.0 (core), 1.5.5.1 (warehouse) | MIT, © Stichting DuckDB Foundation; DuckDB includes third-party code under its own licences (see its `third_party/` directory) | core server; warehouse; DataCube app |
-| DuckDB [postgres extension](https://github.com/duckdb/duckdb-postgres) | 1.5.5 | MIT; links libpq (PostgreSQL Licence) | warehouse; DataCube app |
+| [DuckDB](https://github.com/duckdb/duckdb) (JDBC driver and native library) | 2.0.1.0 | MIT, © Stichting DuckDB Foundation; DuckDB includes third-party code under its own licences (see its `third_party/` directory) | core server; warehouse; DataCube app |
+| DuckDB [postgres extension](https://github.com/duckdb/duckdb-postgres) | 2.0.1 | MIT; links libpq (PostgreSQL Licence) | warehouse; DataCube app |
 | [H2 Database Engine](https://h2database.com) | 2.1.214 | MPL-2.0 or EPL-1.0 (source: https://github.com/h2database/h2database) | core server |
 | [PostgreSQL JDBC Driver](https://jdbc.postgresql.org) | 42.7.13 | BSD-2-Clause | core server |
 | [sqlite-jdbc](https://github.com/xerial/sqlite-jdbc) | 3.47.1.0 | Apache-2.0; includes code under the Zentus BSD-style licence; SQLite itself is public domain | core server |
 | [Eclipse Jetty](https://jetty.org) (`jetty-server`, `jetty-http`, `jetty-io`, `jetty-util`) | 12.1.16 | EPL-2.0 or Apache-2.0, used under Apache-2.0; Copyright (c) 1995 Mort Bay Consulting Pty Ltd and others | core server |
 | [SLF4J](https://www.slf4j.org) API (`slf4j-api`), which Jetty logs through | 2.0.20 | MIT | core server |
+| [Apache Commons Pool](https://commons.apache.org/proper/commons-pool/) (`commons-pool2`), exec's pool | 2.13.1 | Apache-2.0 (NOTICE below) | core server |
 | [GraalVM Community Edition](https://www.graalvm.org) (Substrate VM and the JDK class library compiled into native images) | 25.0.2 | GPL-2.0 with the Classpath Exception; GraalVM's third-party licences | warehouse native server; DataCube app; `libcompiler`; Python wheel (licence files ship in its `.dist-info`) |
 | [zlib](https://zlib.net) | 1.3.2 | Zlib | native images (Linux) |
 | [TeaVM](https://teavm.org) class library, JSO and runtime | 0.15.0 | Apache-2.0 | WebAssembly planner and the SDLC page (`classes.wasm`, `wasm-gc-module-runtime.js`) |
@@ -34,7 +35,7 @@ See [NOTICE](NOTICE) for the files and their notice.
 
 | Component | Version | Licence | Shipped in |
 |---|---|---|---|
-| [DuckDB-Wasm](https://github.com/duckdb/duckdb-wasm) (with DuckDB compiled in) | 1.33.1-dev57.0 | MIT; DuckDB's third-party code as above | Query, Studio, DataCube |
+| [DuckDB-Wasm](https://github.com/duckdb/duckdb-wasm) (with DuckDB compiled in) | 1.33.1-dev136.0 (DuckDB 2.0.1) | MIT; DuckDB's third-party code as above | Query, Studio, DataCube |
 | [Apache Arrow](https://arrow.apache.org) (JavaScript) | 17.0.0 | Apache-2.0 (NOTICE below) | Query, Studio, DataCube, Python wheel's site |
 | [FlatBuffers](https://github.com/google/flatbuffers) | 24.12.23 | Apache-2.0 | as Arrow |
 | [tslib](https://github.com/microsoft/tslib) | 2.8.1, 2.3.0 | 0BSD | as Arrow; DataCube |
@@ -346,4 +347,14 @@ its NOTICE file:
 
   This product includes software developed by Hewlett-Packard:
   (c) Copyright [2014-2015] Hewlett-Packard Development Company, L.P
+```
+
+## Apache Commons Pool NOTICE
+
+```
+Apache Commons Pool
+Copyright 2001-2025 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
 ```

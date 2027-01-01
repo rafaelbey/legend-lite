@@ -156,7 +156,8 @@ final class IsolatedRun {
             // the verdict (and its message): the name each planner gives an assert (a helper's, or the assert inside
             // it) is how it is reported, not what it decides
             if (h == null || d == null || h.report() != d.report() || h.pass() != d.pass()
-                    || !Objects.equals(withoutStatementOffset(h.detail()), withoutStatementOffset(d.detail()))) {
+                    || !Objects.equals(withoutWhereInTheStatement(h.detail()),
+                            withoutWhereInTheStatement(d.detail()))) {
                 return "the judges disagree at assert " + i + ": host " + describe(h) + "; database " + describe(d)
                         + (h == null ? " (host's run " + quote(host.ending()) + ")" : "")
                         + (d == null ? " (database's run " + quote(database.ending()) + ")" : "");
@@ -168,24 +169,31 @@ final class IsolatedRun {
             return "the judges' failures differ: host " + quote(host.ending()) + "; database "
                     + quote(database.ending());
         }
-        if (!Objects.equals(withoutStatementOffset(host.ending()), withoutStatementOffset(database.ending()))) {
+        if (!Objects.equals(withoutWhereInTheStatement(host.ending()),
+                withoutWhereInTheStatement(database.ending()))) {
             return "the judges' runs ended differently: host " + quote(host.ending()) + "; database "
                     + quote(database.ending());
         }
         return null;
     }
 
-    /** {@code text} without a database driver's offset into the statement it ran (PostgreSQL's {@code Position: N}): the
-     *  two judges send two statements, so the SAME database error names two offsets, and the agreement compares the
-     *  error, never where in each judge's own statement it stood (2026-12-06, follow-up 5c5 of the test-vs-product
-     *  census: five Postgres bodies "disagreed" on the offset alone). The test runner's comparison; the text each run
-     *  reports is unchanged. */
-    static @Nullable String withoutStatementOffset(@Nullable String text) {
-        return text == null ? null : STATEMENT_OFFSET.matcher(text).replaceAll("");
+    /** {@code text} without where in the statement it ran a database's error stood: PostgreSQL's offset into it
+     *  ({@code Position: N}), and DuckDB's quotation of its line ({@code LINE n: } and the line, carets under the token,
+     *  after a blank line). The two judges send two statements, so the SAME database error names two places, and the
+     *  agreement compares the error, never where in each judge's own statement it stood (2026-12-06, follow-up 5c5 of
+     *  the test-vs-product census: five Postgres bodies "disagreed" on the offset alone; 2026-12-20, DuckDB 2, which
+     *  quotes a literal's conversion error too, PCT's testAdjustBy*BigNumber: line 1 of the host's statement, line 3 of
+     *  the database judge's). The test runner's comparison; the text each run reports is the database's, unchanged. */
+    static @Nullable String withoutWhereInTheStatement(@Nullable String text) {
+        return text == null ? null
+                : STATEMENT_QUOTATION.matcher(STATEMENT_OFFSET.matcher(text).replaceAll("")).replaceAll("");
     }
 
     private static final java.util.regex.Pattern STATEMENT_OFFSET =
             java.util.regex.Pattern.compile("\\s+Position: \\d+(?=\\s|$)");
+
+    private static final java.util.regex.Pattern STATEMENT_QUOTATION =
+            java.util.regex.Pattern.compile("\\n{2,}LINE \\d+: [^\\n]*\\n *\\^+");
 
     private static com.legend.error.@Nullable ErrorRecord record(@Nullable RuntimeException failure) {
         return failure instanceof com.legend.error.AssertFailed f ? f.record() : null;

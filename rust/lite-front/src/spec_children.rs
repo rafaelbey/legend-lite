@@ -74,6 +74,10 @@ impl ValueSpecification {
             V::NewInstance(ni) => ni.properties.iter().map(|b| b.expression.value.clone()).collect(),
             V::NewInstanceCast(nc) => vec![nc.src.clone()],
             V::PureCollection(pc) => pc.values.to_vec(),
+            // main e1ec68ff6f (`ValueSpecification.java:116-117`): an access point's read holds its values, a
+            // dataset's read nothing
+            V::DataProductAccessor(dp) => dp.values.to_vec(),
+            V::IngestAccessor(_) => Vec::new(),
             V::ColumnInstance(ColumnInstance::ColSpecArray(ca)) => ca
                 .col_specs
                 .iter()
@@ -181,8 +185,15 @@ impl ValueSpecification {
                 class_name: nc.class_name.clone(),
                 type_arguments: nc.type_arguments.clone(),
                 src: child(&cs, 0).clone(),
-                target_set_id: nc.target_set_id.clone(),
             })),
+            // main e1ec68ff6f (`ValueSpecification.java:177-178`): `dp.withValues(cs)`; a dataset's read is itself
+            V::DataProductAccessor(dp) => V::DataProductAccessor(Arc::new(crate::records::DataProductAccessor {
+                product: dp.product.clone(),
+                access_point: dp.access_point.clone(),
+                values: cs.into(),
+                pos: dp.pos.clone(),
+            })),
+            V::IngestAccessor(_) => self.clone(),
             V::PureCollection(old) => V::PureCollection(Arc::new(PureCollection {
                 values: cs.into(),
                 pos: old.pos.clone(),
@@ -509,7 +520,6 @@ mod tests {
             class_name: JStr::from("a::P"),
             type_arguments: crate::nodes::empty(),
             src,
-            target_set_id: Some(JStr::from("s1")),
         }));
         let after = walked(&v);
         assert_eq!(json(&after), json(&v).replace("\"name\":\"x\"", "\"name\":\"y\""));

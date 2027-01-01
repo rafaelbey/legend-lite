@@ -1,0 +1,28 @@
+diff --git a/core/src/main/java/com/legend/sql/dialect/Snowflake.java b/core/src/main/java/com/legend/sql/dialect/Snowflake.java
+index 9406d8fcd9..837584d1f8 100644
+--- a/core/src/main/java/com/legend/sql/dialect/Snowflake.java
++++ b/core/src/main/java/com/legend/sql/dialect/Snowflake.java
+@@ -626,6 +626,10 @@ public class Snowflake extends AnsiSqlRenderer {
+     private SqlWriter explodedColumn(SqlWriter writer, String table, SqlExpr.Column c, Map<String, SqlExpr> cols) {
+         SqlExpr list = java.util.Objects.requireNonNull(cols.get(c.name()), "exploded column");
+         SqlType t = typeOf(c) != null ? typeOf(c) : listElement(list);
++        if (cols.size() == 1) {
++            // SPIKE (2026-12-21): the one list's FLATTEN is over the list itself (markerPositions)
++            return writer.piece(typed(w -> w.append(aliasIdent(table)).append(".VALUE"), t));
++        }
+         return writer.piece(typed(w -> w.append("GET(").expr(list, 0).append(", ").append(aliasIdent(table))
+                 .append(".\"INDEX\")"), t));
+     }
+@@ -3381,6 +3385,12 @@ public class Snowflake extends AnsiSqlRenderer {
+ 
+     private static SqlWriter.Piece markerPositions(SqlSelect m) {
+         List<SqlExpr> lists = m.projections().stream().map(p -> ((SqlExpr.Call) p.expr()).args().get(0)).toList();
++        if (lists.size() == 1) {
++            // SPIKE (2026-12-21, pricing spikes, not for main): one list is flattened itself and its element read as
++            // VALUE (explodedColumn), not GET(list, INDEX) over its positions, which builds the list again for every
++            // element: quadratic in a per-row list's length
++            return w -> w.expr(lists.get(0), 0);
++        }
+         return w -> {
+             w.append("ARRAY_GENERATE_RANGE(0, ");
+             if (lists.size() == 1) {

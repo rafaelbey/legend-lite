@@ -1,0 +1,1496 @@
+A checked fetch of a class mapped in Pure says where each object came from: its "source" is the object it was made of,
+written as a fetch that is not checked writes an object, with no defects, holding what the tree's nodes and rules read
+of it and what its set's filter reads, by their names. The source's own rules are not read and not worked out yet: its
+defects are empty, where legend-engine lists those of its class, and it holds nothing that only they read, where
+legend-engine writes that too. Each is asked of records (J) and of a table's rows (T). A record's own source is its
+number among the connection's records and its text as given. The tree's own values alone (plain; narrow: only what is
+asked is read), a rule of the class (rule) and of the source's class (srcrule: not read, not worked out), a set's
+filter (setfilter) and the query's (queryfilter: what it reads is read of a record, whose objects are all made before
+any is left out, and not of a table's row), objects below (child; childrule: their rule's reads), a line that reads a
+path (path), a class with no line for a property (nolinedown), a line that computes (computed), an object over the
+same source (itself), and a class made of one that another mapping makes (layers: each layer's object is the source of
+the one above, and the rule of the layer between is not worked out). A rule of the source's class that holds an
+optional value to one, guarded (orguard) or not (unheld), is not worked out either, nor is one that guards it in a
+lambda over a list of the record (lamguard). Nor is one that reads a value its line holds behind a join to many, which
+would give the object once for each row (manyrule), one that does not type (untypedrule: of the source's class and of
+a class below it), or one that reads a property whose line lite does not read (unreadrule). A rule of the class itself
+that guards the value its line gives (ownguard) is worked out as on any fetch, over a table's row and over a record:
+where the guard is false, the value's check is not made.
+Of a table's row that holds a document in a JSON column (C): the row is the source, holding the document as it is
+held, and no rule of the row's class (rowrule), of the document's (docrule) or of a class in a list of the document
+(listrule) is worked out. Of a source over tables, written as any other where a fetch that works their rules out
+refuses them: an object its own row holds, of a class with a rule (embedded), objects only a rule of its class reads
+(onlyrule), an object two of its objects may share, read by their rule (shared), an object of its own class, read
+by its rule (again), and rules that read what the source's mapping leaves out: a required value, an object, a list
+and a value of an object its row holds (unmapped).
+Of some of the objects, the rows cut before the fetch: the first (cut), all but the first (rest), the first of those a
+filter keeps (filteredcut), of records and of rows, through two layers too; and the same cut on a fetch that is not
+checked, of an object that holds one over the same source (plaincut). The rows are read once, as with no cut.
+@@model plainJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q plainJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@seed plainT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model plainT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q plainT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@model narrowJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q narrowJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3}},"value":{"k":3}}]
+@@seed narrowT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model narrowT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q narrowT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3}}]
+@@model ruleJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q ruleJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2}}]
+@@seed ruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model ruleT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q ruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2}}]
+@@model srcruleJ
+###Pure
+Class s::P [ grown: $this.age->isNotEmpty() && ($this.age->toOne() > 18) ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q srcruleJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3}},"value":{"k":3}}]
+@@seed srcruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model srcruleT
+###Pure
+Class s::P [ grown: $this.age->isNotEmpty() && ($this.age->toOne() > 18) ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q srcruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3}}]
+@@model setfilterJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P ~filter $src.last != 'Lee' k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q setfilterJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"last":"Ray"}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"last":"Fox"}},"value":{"k":3}}]
+@@seed setfilterT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model setfilterT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P ~filter $src.last != 'Lee' k: $src.id, v: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q setfilterT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"last":"Ray"}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"last":"Fox"}},"value":{"k":3}}]
+@@model childJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q childJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"os":[{"it":"pen"},{"it":"ink"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+@@seed childT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model childT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q childT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink"},{"item":"pen"}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+@@model childruleJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O [ less: $this.qty < 20 ] { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O [ few: $this.q < 10 ] { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q childruleJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"os":[{"it":"pen"},{"it":"ink"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+@@seed childruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model childruleT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O [ less: $this.qty < 20 ] { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O [ few: $this.q < 10 ] { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q childruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink","qty":1},{"item":"pen","qty":2}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+@@model queryfilterJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q queryfilterJ q t::RT
+t::P.all()->filter(p|$p.v == 'Bob')->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2}}]
+@@seed queryfilterT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model queryfilterT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q queryfilterT q t::RT
+t::P.all()->filter(p|$p.v == 'Bob')->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
+@@model pathJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.firm.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q pathJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"k":1,"v":"Acme"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"firm":{"name":"Bolt"}}},"value":{"k":2,"v":"Bolt"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"firm":null}},"value":{"k":3,"v":null}}]
+@@seed pathT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model pathT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.firm.name }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q pathT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"k":1,"v":"Acme"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"firm":{"name":"Bolt"}}},"value":{"k":2,"v":"Bolt"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"firm":null}},"value":{"k":3,"v":null}}]
+@@model nolinedownJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { id: Integer[1]; first: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P id: $src.id }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q nolinedownJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{id,first}}#)->serialize(#{t::P{id,first}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"id":1,"first":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"id":2,"first":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"id":3,"first":"Cy"}}]
+@@seed nolinedownT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model nolinedownT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { id: Integer[1]; first: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P id: $src.id }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q nolinedownT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{id,first}}#)->serialize(#{t::P{id,first}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"id":1,"first":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"id":2,"first":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"id":3,"first":"Cy"}}]
+@@model computedJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.full }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q computedJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"v":"Ann Lee"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"v":"Bob Ray"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"v":"Cy Fox"}}]
+@@seed computedT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model computedT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.full }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q computedT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"v":"Ann Lee"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"v":"Bob Ray"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"v":"Cy Fox"}}]
+@@model itselfJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; own: t::Own[1]; } Class t::Own { n: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, own: $src }
+  *t::Own: Pure { ~src s::P n: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q itselfJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"own":{"n":"Ann"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"own":{"n":"Bob"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"own":{"n":"Cy"}}}]
+@@seed itselfT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model itselfT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; own: t::Own[1]; } Class t::Own { n: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, own: $src }
+  *t::Own: Pure { ~src s::P n: $src.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q itselfT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"own":{"n":"Ann"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"own":{"n":"Bob"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"own":{"n":"Cy"}}}]
+@@model layersJ
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; } Class w::P { a: Integer[1]; b: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *w::P: Pure { ~src t::P a: $src.k, b: $src.v + '!' }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","firm":{"name":"Bolt","city":"Oslo"},"orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q layersJ q t::RT
+w::P.all()->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}},"value":{"a":2,"b":"Bob!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}},"value":{"a":3,"b":"Cy!"}}]
+@@seed layersT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model layersT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; } Class w::P { a: Integer[1]; b: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+  *w::P: Pure { ~src t::P a: $src.k, b: $src.v + '!' }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q layersT q t::RT
+w::P.all()->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}},"value":{"a":2,"b":"Bob!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}},"value":{"a":3,"b":"Cy!"}}]
+@@model orguardJ
+###Pure
+Class s::P [ adult: $this.age->isEmpty() || ($this.age->toOne() > 18) ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class t::P { k: Integer[1]; v: String[1]; a: Integer[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first, a: $src.age }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","age":30},{"id":2,"first":"Bob"},{"id":3,"first":"Cy","age":12}]'; } }# ] ]; }
+@@q orguardJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@seed orguardT
+PT|1|Ann|30
+PT|2|Bob|null
+PT|3|Cy|12
+@@model orguardT
+###Pure
+Class s::P [ adult: $this.age->isEmpty() || ($this.age->toOne() > 18) ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class t::P { k: Integer[1]; v: String[1]; a: Integer[0..1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, FIRST VARCHAR(20), AGE INTEGER) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first, a: $src.age }
+  *s::P[sp]: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID, first: [t::DB]PT.FIRST, age: [t::DB]PT.AGE }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q orguardT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@model unheldJ
+###Pure
+Class s::P [ adult: $this.age->toOne() > 18 ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class t::P { k: Integer[1]; v: String[1]; a: Integer[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first, a: $src.age }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","age":30},{"id":2,"first":"Bob"},{"id":3,"first":"Cy","age":12}]'; } }# ] ]; }
+@@q unheldJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@seed unheldT
+PT|1|Ann|30
+PT|2|Bob|null
+PT|3|Cy|12
+@@model unheldT
+###Pure
+Class s::P [ adult: $this.age->toOne() > 18 ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class t::P { k: Integer[1]; v: String[1]; a: Integer[0..1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, FIRST VARCHAR(20), AGE INTEGER) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first, a: $src.age }
+  *s::P[sp]: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID, first: [t::DB]PT.FIRST, age: [t::DB]PT.AGE }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q unheldT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@model ownguardJ
+###Pure
+Class s::P [ ok: $this.id > 0 ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class t::P [ adult: $this.a->isNotEmpty() && ($this.a->toOne() > 18) ] { k: Integer[1]; v: String[1]; a: Integer[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first, a: $src.age }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","age":30},{"id":2,"first":"Bob"},{"id":3,"first":"Cy","age":12}]'; } }# ] ]; }
+@@q ownguardJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"age":30,"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"age":null,"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"age":12,"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@seed ownguardT
+PT|1|Ann|30
+PT|2|Bob|null
+PT|3|Cy|12
+@@model ownguardT
+###Pure
+Class s::P [ ok: $this.id > 0 ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class t::P [ adult: $this.a->isNotEmpty() && ($this.a->toOne() > 18) ] { k: Integer[1]; v: String[1]; a: Integer[0..1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, FIRST VARCHAR(20), AGE INTEGER) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first, a: $src.age }
+  *s::P[sp]: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID, first: [t::DB]PT.FIRST, age: [t::DB]PT.AGE }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q ownguardT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"age":30,"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"age":12,"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"age":null,"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+@@seed rowruleC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model rowruleC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+Class s::Row [ low: $this.id < 3 ] { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.first }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q rowruleC q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Ann","id":1}}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Bob","id":2}}},"value":{"k":2,"v":"Bob"}}]
+@@seed docruleC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model docruleC
+###Pure
+Class s::Person [ old: $this.id > 2 ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.first }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q docruleC q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Ann","id":1}}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Bob","id":2}}},"value":{"k":2,"v":"Bob"}}]
+@@seed listruleC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model listruleC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order [ few: $this.qty < 3 ] { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; items: String[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, items: $src.doc.orders.item }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q listruleC q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,items}}#)->serialize(#{t::P{k,items}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}}},"value":{"k":1,"items":["pen","ink"]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":2,"orders":[]}}},"value":{"k":2,"items":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":3,"orders":[{"item":"cup"}]}}},"value":{"k":3,"items":["cup"]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":4,"orders":[{"item":"pen"}]}}},"value":{"k":4,"items":["pen"]}}]
+@@seed embeddedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|Bolt
+PE|3|Cy|Fox|12|X
+@@model embeddedT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; firm: s::F[1]; }
+Class s::F [ long: $this.name->length() > 2 ] { name: String[1]; }
+Class t::P { k: Integer[1]; fn: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, fn: $src.firm.name }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, firm ( name: [t::DB]PE.FN ) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q embeddedT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,fn}}#)->serialize(#{t::P{k,fn}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"k":1,"fn":"Acme"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"firm":{"name":"Bolt"}}},"value":{"k":2,"fn":"Bolt"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"firm":{"name":"X"}}},"value":{"k":3,"fn":"X"}}]
+@@seed onlyruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model onlyruleT
+###Pure
+Class s::P [ hasOrders: $this.orders.qty->sum() < 25, firmNamed: $this.firm.name->isNotEmpty() ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; }
+Class s::F [ long: $this.name->length() > 2 ] { name: String[1]; city: String[1]; }
+Class s::O [ less: $this.qty < 20 ] { item: String[1]; qty: Integer[1]; seller: s::F[0..1]; }
+Class t::P { k: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q onlyruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3}}]
+@@seed sharedT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model sharedT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; orders: s::O[*]; }
+Class s::F [ long: $this.name->length() > 2 ] { name: String[1]; city: String[1]; }
+Class s::O [ sold: $this.seller.name->isNotEmpty() ] { item: String[1]; qty: Integer[1]; seller: s::F[0..1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PO (PE.ID = ORD.PID)
+  Join OF (ORD.ITEM = FI.NAME)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY, seller[f]: [t::DB]@OF }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q sharedT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink"},{"item":"pen"}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+@@seed againT
+PE|1|Ann|Lee|30|2
+PE|2|Bob|Ray|null|3
+PE|3|Cy|Fox|12|null
+@@model againT
+###Pure
+Class s::P [ ruled: $this.boss.boss.first->isEmpty() ] { id: Integer[1]; first: String[1]; boss: s::P[0..1]; }
+Class t::P { k: Integer[1]; b: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, BOSS INTEGER)
+  Join PB (PE.BOSS = {target}.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, b: $src.boss.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, boss[p]: [t::DB]@PB }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q againT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,b}}#)->serialize(#{t::P{k,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"boss":{"first":"Bob"}}},"value":{"k":1,"b":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"boss":{"first":"Cy"}}},"value":{"k":2,"b":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"boss":null}},"value":{"k":3,"b":null}}]
+@@model lamguardJ
+###Pure
+Class s::O { item: String[1]; qty: Integer[0..1]; }
+Class s::P [ x: $this.orders->forAll(o|$o.qty->isEmpty() || ($o.qty->toOne() < 10)) ] { id: Integer[1]; first: String[1]; orders: s::O[*]; }
+Class t::P  { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","orders":[{"item":"a","qty":3},{"item":"b"}]},{"id":2,"first":"Bob","orders":[{"item":"c","qty":30}]},{"id":3,"first":"Cy","orders":[]}]'; } }# ] ]; }
+@@q lamguardJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"orders\":[{\"item\":\"a\",\"qty\":3},{\"item\":\"b\"}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"orders\":[{\"item\":\"c\",\"qty\":30}]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"orders\":[]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@seed unmappedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|Bolt
+PE|3|Cy|Fox|12|X
+@@model unmappedT
+###Pure
+Class s::P [ hasFirm: $this.boss.first->isNotEmpty(), needed: $this.need > 0, few: $this.orders->size() < 5, inTown: $this.firm.city->isNotEmpty() ]
+{ id: Integer[1]; first: String[1]; firm: s::F[1]; boss: s::B[0..1]; need: Integer[1]; orders: s::O[*]; }
+Class s::F { name: String[1]; city: String[0..1]; }
+Class s::B { first: String[1]; }
+Class s::O { item: String[1]; }
+Class t::P { k: Integer[1]; fn: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, fn: $src.firm.name }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, firm ( name: [t::DB]PE.FN ) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q unmappedT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,fn}}#)->serialize(#{t::P{k,fn}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"k":1,"fn":"Acme"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"firm":{"name":"Bolt"}}},"value":{"k":2,"fn":"Bolt"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"firm":{"name":"X"}}},"value":{"k":3,"fn":"X"}}]
+
+@@seed manyruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model manyruleT
+###Pure
+Class s::P [ x: $this.age->isNotEmpty() ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]@PO | ORD.QTY, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q manyruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3}}]
+
+@@q manyruleT down t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink"},{"item":"pen"}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+
+@@seed untypedruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model untypedruleT
+###Pure
+Class s::P [ x: $this.toString() != 'a' ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O [ y: $this.toString() != 'a' ] { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q untypedruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink"},{"item":"pen"}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+
+@@seed unreadruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model unreadruleT
+###Pure
+Class s::P [ x: $this.last->length() > 0 ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; }
+Class s::F { name: String[1]; city: String[1]; }
+Class s::O { item: String[1]; qty: Integer[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: foo([t::DB]PE.LA), age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q unreadruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3}}]
+@@q plainJ cut t::RT
+t::P.all()->limit(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+@@q plainJ rest t::RT
+t::P.all()->drop(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@q plainJ filteredcut t::RT
+t::P.all()->filter(p|$p.k > 1)->take(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+@@q plainT cut t::RT
+t::P.all()->limit(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+@@q plainT rest t::RT
+t::P.all()->drop(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@q layersJ cut t::RT
+w::P.all()->limit(1)->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+@@q layersT cut t::RT
+w::P.all()->limit(1)->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+@@q itselfJ plaincut t::RT
+t::P.all()->limit(1)->graphFetch(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"k":1,"own":{"n":"Ann"}}]
+@@q itselfT plaincut t::RT
+t::P.all()->limit(1)->graphFetch(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"k":1,"own":{"n":"Ann"}}]
+@@q itselfJ cut t::RT
+t::P.all()->limit(1)->graphFetchChecked(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"own":{"n":"Ann"}}}]

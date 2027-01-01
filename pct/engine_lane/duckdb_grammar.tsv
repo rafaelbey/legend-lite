@@ -100,7 +100,7 @@ meta::pure::functions::lang::tests::letFn::testLetChainedWithAnotherFunction	REF
 meta::pure::functions::lang::tests::letFn::testLetInsideIf	REFUSES	letFunction_String_1__T_m__T_m_	PASS		LITE_ANSWERS
 meta::pure::functions::lang::tests::letFn::testLetWithParam	REFUSES	letFunction_String_1__T_m__T_m_	PASS		LITE_ANSWERS
 meta::pure::functions::math::tests::divide::testComplexDivide	PASS		PASS		SAME
-meta::pure::functions::math::tests::divide::testDecimalDivide	PASS		PASS		SAME
+meta::pure::functions::math::tests::divide::testDecimalDivide	PASS		FAIL	WRONG_ANSWER	LITE_BEHIND
 meta::pure::functions::math::tests::divide::testDivideWithNonTerminatingExpansion	PASS		PASS		SAME
 meta::pure::functions::math::tests::divide::testFloatDivide	PASS		PASS		SAME
 meta::pure::functions::math::tests::divide::testNegativeDivide	PASS		PASS		SAME

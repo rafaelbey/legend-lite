@@ -122,6 +122,11 @@ public final class PrintedSides {
         return "{\"builder\":{\"_type\":\"json\"},\"values\":" + oneBare(serializedText(columns, rows)) + "}";
     }
 
+    /** The properties that lead, in what {@code print} writes, to the document its operand answers. */
+    static List<String> within(Print print) {
+        return print.envelope() == JsonWalk.Envelope.JSON && print.walk().isEmpty() ? List.of("values") : List.of();
+    }
+
     /** An executed serialize's values as legend-engine's {@code execute()} answers them ({@code JsonWalk.Envelope.VALUES};
      *  census C12c, 2026-12-03): the serialize's one text, the database's, spelled by its JsonBuilder's
      *  cardinality rule ({@link #oneBare}). */

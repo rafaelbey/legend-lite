@@ -1,0 +1,430 @@
+A property that no line of a class mapped in Pure gives: the source class's own stored property of the same name, where the
+property's type and multiplicity can hold it, as legend-engine and Pure have it; else nothing, or an error where one is required.
+From tables (T) and from a JSON document (J).
+@@seed T
+S|1|up|Ann|7|1.5|x|A|A|2020-01-02|30|O|21
+S|2|un|Bob|8|2.5|y|B|B|2020-01-03|null|C|null
+T|1|m1
+T|1|m2
+O|11|1|pen|2
+O|12|1|ink|1
+O|21|null|cap|1
+@@model T
+###Pure
+Enum s::E { A, B }
+Class s::B { sup: String[1]; }
+Class s::S extends s::B { id: Integer[1]; first: String[1]; n: Integer[1]; f: Float[1]; s: String[1]; tags: String[*]; e: s::E[1]; g: s::E[1]; d: StrictDate[1]; age: Integer[0..1]; st: String[1]; o: s::O[0..1]; os: s::O[*]; comp() {'c' + $this.s}: String[1]; }
+Class s::O { i: Integer[1]; item: String[1]; q: Integer[1]; }
+Enum held::F { A, B }
+Class held::T { k: Integer[1]; n: Number[0..1]; s: String[*]; e: s::E[0..1]; d: Date[0..1]; age: Integer[0..1]; }
+Class not::T { k: Integer[1]; f: Integer[0..1]; n: Float[0..1]; tags: String[0..1]; g: held::F[0..1]; comp: String[0..1]; sup: String[0..1]; }
+Class need::Age { k: Integer[1]; age: Integer[1]; }
+Class need::Type { k: Integer[1]; f: Integer[1]; }
+Class need::Sup { k: Integer[1]; sup: String[1]; }
+Class need::Obj { k: Integer[1]; o: obj::N[1]; }
+Class up::B { first: String[1]; }
+Class up::T extends up::B { k: Integer[1]; }
+Class obj::T { k: Integer[1]; o: obj::N[0..1]; os: obj::N[*]; }
+Class obj::N { i: Integer[1]; }
+Class two::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class none::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class list::T { k: Integer[1]; l: list::N[*]; }
+Class list::N { i: Integer[1]; item: String[1]; }
+Class one::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; both() {$this.first + '!'}: String[1]; }
+Class over::T { k: Integer[1]; first: String[1]; }
+Class over::L { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (ID INTEGER PRIMARY KEY, SUP VARCHAR(20) NOT NULL, FNM VARCHAR(20) NOT NULL, N INTEGER NOT NULL, F DOUBLE NOT NULL, S VARCHAR(20) NOT NULL, E VARCHAR(5) NOT NULL, G VARCHAR(5) NOT NULL, D DATE NOT NULL, AGE INTEGER, ST VARCHAR(5) NOT NULL, O INTEGER)
+  Table T (SID INTEGER, V VARCHAR(20) NOT NULL)
+  Table O (I INTEGER PRIMARY KEY, SID INTEGER, ITEM VARCHAR(20) NOT NULL, Q INTEGER NOT NULL)
+  Join STG(S.ID = T.SID)
+  Join SO(S.O = O.I)
+  Join OS(S.ID = O.SID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::S: Relational { ~mainTable [t::DB]S id: [t::DB]S.ID, sup: [t::DB]S.SUP, first: [t::DB]S.FNM, n: [t::DB]S.N, f: [t::DB]S.F, s: [t::DB]S.S, tags: [t::DB]@STG | T.V, e: EnumerationMapping E: [t::DB]S.E, g: EnumerationMapping E: [t::DB]S.G, d: [t::DB]S.D, age: [t::DB]S.AGE, st: [t::DB]S.ST, o: [t::DB]@SO, os: [t::DB]@OS }
+  *s::O: Relational { ~mainTable [t::DB]O i: [t::DB]O.I, item: [t::DB]O.ITEM, q: [t::DB]O.Q }
+  s::E: EnumerationMapping E { A: 'A', B: 'B' }
+  *held::T: Pure { ~src s::S k: $src.id }
+  *not::T: Pure { ~src s::S k: $src.id }
+  *need::Age: Pure { ~src s::S k: $src.id }
+  *need::Type: Pure { ~src s::S k: $src.id }
+  *need::Sup: Pure { ~src s::S k: $src.id }
+  *need::Obj: Pure { ~src s::S k: $src.id }
+  *up::T: Pure { ~src s::S k: $src.id }
+  *obj::T: Pure { ~src s::S k: $src.id }
+  *obj::N: Pure { ~src s::O i: $src.i }
+  *two::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(two_a, two_b) }
+  two::T[two_a]: Pure { ~src s::S ~filter $src.st == 'O' k: $src.id, first: 'o' + $src.first }
+  two::T[two_b]: Pure { ~src s::S ~filter $src.st == 'C' k: $src.id }
+  *none::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(none_a, none_b) }
+  none::T[none_a]: Pure { ~src s::S ~filter $src.st == 'O' k: $src.id }
+  none::T[none_b]: Pure { ~src s::S ~filter $src.st == 'C' k: $src.id }
+  *list::T: Pure { ~src s::S k: $src.id, l: $src.os }
+  *list::N: Pure { ~src s::O i: $src.i }
+  *one::T: Pure { ~src s::S k: $src.id }
+  *over::T: Pure { ~src one::T k: $src.k }
+  *over::L: Pure { ~src one::T k: $src.k, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q T held_fetch t::RT
+held::T.all()->graphFetch(#{held::T{k,n,s,e,d,age}}#)->serialize(#{held::T{k,n,s,e,d,age}}#)
+@@a
+[{"k":1,"n":7,"s":["x"],"e":"A","d":"2020-01-02","age":30}]
+[{"k":2,"n":8,"s":["y"],"e":"B","d":"2020-01-03","age":null}]
+@@q T held_columns t::RT
+held::T.all()->project([x|$x.k, x|$x.n, x|$x.s, x|$x.e, x|$x.d, x|$x.age],['k','n','s','e','d','a'])
+@@a
+[1, 7, x, A, 2020-01-02, 30]
+[2, 8, y, B, 2020-01-03, null]
+@@q T not_fetch t::RT
+not::T.all()->graphFetch(#{not::T{k,f,n,tags,g,comp,sup}}#)->serialize(#{not::T{k,f,n,tags,g,comp,sup}}#)
+@@a
+[{"k":1,"f":null,"n":null,"tags":null,"g":null,"comp":null,"sup":null}]
+[{"k":2,"f":null,"n":null,"tags":null,"g":null,"comp":null,"sup":null}]
+@@q T not_columns t::RT
+not::T.all()->project([x|$x.k, x|$x.f, x|$x.n, x|$x.tags, x|$x.g, x|$x.comp, x|$x.sup],['k','f','n','t','g','c','s'])
+@@a
+[1, null, null, null, null, null, null]
+[2, null, null, null, null, null, null]
+@@q T need_age_fetch t::RT
+need::Age.all()->graphFetch(#{need::Age{k,age}}#)->serialize(#{need::Age{k,age}}#)
+@@a
+!! MappingResolutionException: property 'age' of class 'need::Age' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T need_age_columns t::RT
+need::Age.all()->project([x|$x.k, x|$x.age],['k','v'])
+@@a
+!! MappingResolutionException: property 'age' of class 'need::Age' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T need_age_unread t::RT
+need::Age.all()->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+@@q T need_type_fetch t::RT
+need::Type.all()->graphFetch(#{need::Type{k,f}}#)->serialize(#{need::Type{k,f}}#)
+@@a
+!! MappingResolutionException: property 'f' of class 'need::Type' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T need_type_columns t::RT
+need::Type.all()->project([x|$x.k, x|$x.f],['k','v'])
+@@a
+!! MappingResolutionException: property 'f' of class 'need::Type' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T need_type_unread t::RT
+need::Type.all()->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+@@q T need_inherited_fetch t::RT
+need::Sup.all()->graphFetch(#{need::Sup{k,sup}}#)->serialize(#{need::Sup{k,sup}}#)
+@@a
+!! MappingResolutionException: property 'sup' of class 'need::Sup' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T need_inherited_columns t::RT
+need::Sup.all()->project([x|$x.k, x|$x.sup],['k','v'])
+@@a
+!! MappingResolutionException: property 'sup' of class 'need::Sup' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T need_inherited_unread t::RT
+need::Sup.all()->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+@@q T need_object_fetch t::RT
+need::Obj.all()->graphFetch(#{need::Obj{k,o{i}}}#)->serialize(#{need::Obj{k,o{i}}}#)
+@@a
+!! MappingResolutionException: property 'o' of class 'need::Obj' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q T inherited_fetch t::RT
+up::T.all()->graphFetch(#{up::T{k,first}}#)->serialize(#{up::T{k,first}}#)
+@@a
+[{"k":1,"first":"Ann"}]
+[{"k":2,"first":"Bob"}]
+@@q T inherited_columns t::RT
+up::T.all()->project([x|$x.k, x|$x.first],['k','f'])
+@@a
+[1, Ann]
+[2, Bob]
+@@q T objects_fetch t::RT
+obj::T.all()->graphFetch(#{obj::T{k,o{i},os{i}}}#)->serialize(#{obj::T{k,o{i},os{i}}}#)
+@@a
+[{"k":1,"o":null,"os":[]}]
+[{"k":2,"o":null,"os":[]}]
+@@q T objects_columns t::RT
+obj::T.all()->project([x|$x.k, x|$x.o.i, x|$x.os->size()],['k','i','n'])
+@@a
+[1, null, 0]
+[2, null, 0]
+@@q T two_fetch t::RT
+two::T.all()->graphFetch(#{two::T{k,first,age}}#)->serialize(#{two::T{k,first,age}}#)
+@@a
+[{"k":1,"first":"oAnn","age":30}]
+[{"k":2,"first":"Bob","age":null}]
+@@q T two_columns t::RT
+two::T.all()->project([x|$x.k, x|$x.first, x|$x.age],['k','f','a'])
+@@a
+[1, oAnn, 30]
+[2, Bob, null]
+@@q T none_fetch t::RT
+none::T.all()->graphFetch(#{none::T{k,first,age}}#)->serialize(#{none::T{k,first,age}}#)
+@@a
+[{"k":1,"first":"Ann","age":30}]
+[{"k":2,"first":"Bob","age":null}]
+@@q T none_columns t::RT
+none::T.all()->project([x|$x.k, x|$x.first, x|$x.age],['k','f','a'])
+@@a
+[1, Ann, 30]
+[2, Bob, null]
+@@q T list_fetch t::RT
+list::T.all()->graphFetch(#{list::T{k,l{i,item}}}#)->serialize(#{list::T{k,l{i,item}}}#)
+@@a
+[{"k":1,"l":[{"i":11,"item":"pen"},{"i":12,"item":"ink"}]}]
+[{"k":2,"l":[]}]
+@@q T list_columns t::RT
+list::T.all()->project([x|$x.k, x|$x.l.item],['k','i'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+@@q T filtered_fetch t::RT
+one::T.all()->filter(x|$x.first == 'Ann')->graphFetch(#{one::T{k}}#)->serialize(#{one::T{k}}#)
+@@a
+[{"k":1}]
+@@q T filtered_columns t::RT
+one::T.all()->filter(x|$x.age->isEmpty())->project([x|$x.first],['f'])
+@@a
+[Bob]
+@@q T sorted_columns t::RT
+one::T.all()->sortBy(x|$x.first)->take(1)->project([x|$x.k],['k'])
+@@a
+[1]
+@@q T grouped_columns t::RT
+one::T.all()->groupBy([x|$x.first],[agg(x|$x.age, y|$y->sum())],['f','n'])
+@@a
+[Ann, 30]
+[Bob, null]
+@@q T computed_columns t::RT
+one::T.all()->project([x|$x.both()],['b'])
+@@a
+[Ann!]
+[Bob!]
+@@q T over_fetch t::RT
+over::T.all()->graphFetch(#{over::T{k,first}}#)->serialize(#{over::T{k,first}}#)
+@@a
+[{"k":1,"first":"Ann"}]
+[{"k":2,"first":"Bob"}]
+@@q T over_line_columns t::RT
+over::L.all()->project([x|$x.k, x|$x.v],['k','v'])
+@@a
+[1, Ann]
+[2, Bob]
+@@model J
+###Pure
+Enum s::E { A, B }
+Class s::B { sup: String[1]; }
+Class s::S extends s::B { id: Integer[1]; first: String[1]; n: Integer[1]; f: Float[1]; s: String[1]; tags: String[*]; e: s::E[1]; g: s::E[1]; d: StrictDate[1]; age: Integer[0..1]; st: String[1]; o: s::O[0..1]; os: s::O[*]; comp() {'c' + $this.s}: String[1]; }
+Class s::O { i: Integer[1]; item: String[1]; q: Integer[1]; }
+Enum held::F { A, B }
+Class held::T { k: Integer[1]; n: Number[0..1]; s: String[*]; e: s::E[0..1]; d: Date[0..1]; age: Integer[0..1]; }
+Class not::T { k: Integer[1]; f: Integer[0..1]; n: Float[0..1]; tags: String[0..1]; g: held::F[0..1]; comp: String[0..1]; sup: String[0..1]; }
+Class need::Age { k: Integer[1]; age: Integer[1]; }
+Class need::Type { k: Integer[1]; f: Integer[1]; }
+Class need::Sup { k: Integer[1]; sup: String[1]; }
+Class need::Obj { k: Integer[1]; o: obj::N[1]; }
+Class up::B { first: String[1]; }
+Class up::T extends up::B { k: Integer[1]; }
+Class obj::T { k: Integer[1]; o: obj::N[0..1]; os: obj::N[*]; }
+Class obj::N { i: Integer[1]; }
+Class two::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class none::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class list::T { k: Integer[1]; l: list::N[*]; }
+Class list::N { i: Integer[1]; item: String[1]; }
+Class one::T { k: Integer[1]; first: String[1]; age: Integer[0..1]; both() {$this.first + '!'}: String[1]; }
+Class over::T { k: Integer[1]; first: String[1]; }
+Class over::L { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (ID INTEGER PRIMARY KEY, SUP VARCHAR(20) NOT NULL, FNM VARCHAR(20) NOT NULL, N INTEGER NOT NULL, F DOUBLE NOT NULL, S VARCHAR(20) NOT NULL, E VARCHAR(5) NOT NULL, G VARCHAR(5) NOT NULL, D DATE NOT NULL, AGE INTEGER, ST VARCHAR(5) NOT NULL, O INTEGER)
+  Table T (SID INTEGER, V VARCHAR(20) NOT NULL)
+  Table O (I INTEGER PRIMARY KEY, SID INTEGER, ITEM VARCHAR(20) NOT NULL, Q INTEGER NOT NULL)
+  Join STG(S.ID = T.SID)
+  Join SO(S.O = O.I)
+  Join OS(S.ID = O.SID)
+)
+###Mapping
+Mapping t::M
+(
+  *held::T: Pure { ~src s::S k: $src.id }
+  *not::T: Pure { ~src s::S k: $src.id }
+  *need::Age: Pure { ~src s::S k: $src.id }
+  *need::Type: Pure { ~src s::S k: $src.id }
+  *need::Sup: Pure { ~src s::S k: $src.id }
+  *need::Obj: Pure { ~src s::S k: $src.id }
+  *up::T: Pure { ~src s::S k: $src.id }
+  *obj::T: Pure { ~src s::S k: $src.id }
+  *obj::N: Pure { ~src s::O i: $src.i }
+  *two::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(two_a, two_b) }
+  two::T[two_a]: Pure { ~src s::S ~filter $src.st == 'O' k: $src.id, first: 'o' + $src.first }
+  two::T[two_b]: Pure { ~src s::S ~filter $src.st == 'C' k: $src.id }
+  *none::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(none_a, none_b) }
+  none::T[none_a]: Pure { ~src s::S ~filter $src.st == 'O' k: $src.id }
+  none::T[none_b]: Pure { ~src s::S ~filter $src.st == 'C' k: $src.id }
+  *list::T: Pure { ~src s::S k: $src.id, l: $src.os }
+  *list::N: Pure { ~src s::O i: $src.i }
+  *one::T: Pure { ~src s::S k: $src.id }
+  *over::T: Pure { ~src one::T k: $src.k }
+  *over::L: Pure { ~src one::T k: $src.k, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"id":1,"sup":"up","first":"Ann","n":7,"f":1.5,"s":"x","tags":["m1","m2"],"e":"A","g":"A","d":"2020-01-02","age":30,"st":"O","o":{"i":21,"item":"cap","q":1},"os":[{"i":11,"item":"pen","q":2},{"i":12,"item":"ink","q":1}]},{"id":2,"sup":"un","first":"Bob","n":8,"f":2.5,"s":"y","tags":[],"e":"B","g":"B","d":"2020-01-03","st":"C","os":[]}]'; } }# ] ]; }
+@@q J held_fetch t::RT
+held::T.all()->graphFetch(#{held::T{k,n,s,e,d,age}}#)->serialize(#{held::T{k,n,s,e,d,age}}#)
+@@a
+[{"k":1,"n":7,"s":["x"],"e":"A","d":"2020-01-02","age":30}]
+[{"k":2,"n":8,"s":["y"],"e":"B","d":"2020-01-03","age":null}]
+@@q J held_columns t::RT
+held::T.all()->project([x|$x.k, x|$x.n, x|$x.s, x|$x.e, x|$x.d, x|$x.age],['k','n','s','e','d','a'])
+@@a
+[1, 7, x, A, 2020-01-02, 30]
+[2, 8, y, B, 2020-01-03, null]
+@@q J not_fetch t::RT
+not::T.all()->graphFetch(#{not::T{k,f,n,tags,g,comp,sup}}#)->serialize(#{not::T{k,f,n,tags,g,comp,sup}}#)
+@@a
+[{"k":1,"f":null,"n":null,"tags":null,"g":null,"comp":null,"sup":null}]
+[{"k":2,"f":null,"n":null,"tags":null,"g":null,"comp":null,"sup":null}]
+@@q J not_columns t::RT
+not::T.all()->project([x|$x.k, x|$x.f, x|$x.n, x|$x.tags, x|$x.g, x|$x.comp, x|$x.sup],['k','f','n','t','g','c','s'])
+@@a
+[1, null, null, null, null, null, null]
+[2, null, null, null, null, null, null]
+@@q J need_age_fetch t::RT
+need::Age.all()->graphFetch(#{need::Age{k,age}}#)->serialize(#{need::Age{k,age}}#)
+@@a
+!! MappingResolutionException: property 'age' of class 'need::Age' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J need_age_columns t::RT
+need::Age.all()->project([x|$x.k, x|$x.age],['k','v'])
+@@a
+!! MappingResolutionException: property 'age' of class 'need::Age' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J need_age_unread t::RT
+need::Age.all()->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+@@q J need_type_fetch t::RT
+need::Type.all()->graphFetch(#{need::Type{k,f}}#)->serialize(#{need::Type{k,f}}#)
+@@a
+!! MappingResolutionException: property 'f' of class 'need::Type' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J need_type_columns t::RT
+need::Type.all()->project([x|$x.k, x|$x.f],['k','v'])
+@@a
+!! MappingResolutionException: property 'f' of class 'need::Type' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J need_type_unread t::RT
+need::Type.all()->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+@@q J need_inherited_fetch t::RT
+need::Sup.all()->graphFetch(#{need::Sup{k,sup}}#)->serialize(#{need::Sup{k,sup}}#)
+@@a
+!! MappingResolutionException: property 'sup' of class 'need::Sup' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J need_inherited_columns t::RT
+need::Sup.all()->project([x|$x.k, x|$x.sup],['k','v'])
+@@a
+!! MappingResolutionException: property 'sup' of class 'need::Sup' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J need_inherited_unread t::RT
+need::Sup.all()->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+@@q J need_object_fetch t::RT
+need::Obj.all()->graphFetch(#{need::Obj{k,o{i}}}#)->serialize(#{need::Obj{k,o{i}}}#)
+@@a
+!! MappingResolutionException: property 'o' of class 'need::Obj' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@q J inherited_fetch t::RT
+up::T.all()->graphFetch(#{up::T{k,first}}#)->serialize(#{up::T{k,first}}#)
+@@a
+[{"k":1,"first":"Ann"}]
+[{"k":2,"first":"Bob"}]
+@@q J inherited_columns t::RT
+up::T.all()->project([x|$x.k, x|$x.first],['k','f'])
+@@a
+[1, Ann]
+[2, Bob]
+@@q J objects_fetch t::RT
+obj::T.all()->graphFetch(#{obj::T{k,o{i},os{i}}}#)->serialize(#{obj::T{k,o{i},os{i}}}#)
+@@a
+[{"k":1,"o":null,"os":[]}]
+[{"k":2,"o":null,"os":[]}]
+@@q J objects_columns t::RT
+obj::T.all()->project([x|$x.k, x|$x.o.i, x|$x.os->size()],['k','i','n'])
+@@a
+[1, null, 0]
+[2, null, 0]
+@@q J two_fetch t::RT
+two::T.all()->graphFetch(#{two::T{k,first,age}}#)->serialize(#{two::T{k,first,age}}#)
+@@a
+[{"k":1,"first":"oAnn","age":30}]
+[{"k":2,"first":"Bob","age":null}]
+@@q J two_columns t::RT
+two::T.all()->project([x|$x.k, x|$x.first, x|$x.age],['k','f','a'])
+@@a
+[1, oAnn, 30]
+[2, Bob, null]
+@@q J none_fetch t::RT
+none::T.all()->graphFetch(#{none::T{k,first,age}}#)->serialize(#{none::T{k,first,age}}#)
+@@a
+[{"k":1,"first":"Ann","age":30}]
+[{"k":2,"first":"Bob","age":null}]
+@@q J none_columns t::RT
+none::T.all()->project([x|$x.k, x|$x.first, x|$x.age],['k','f','a'])
+@@a
+[1, Ann, 30]
+[2, Bob, null]
+@@q J list_fetch t::RT
+list::T.all()->graphFetch(#{list::T{k,l{i,item}}}#)->serialize(#{list::T{k,l{i,item}}}#)
+@@a
+[{"k":1,"l":[{"i":11,"item":"pen"},{"i":12,"item":"ink"}]}]
+[{"k":2,"l":[]}]
+@@q J list_columns t::RT
+list::T.all()->project([x|$x.k, x|$x.l.item],['k','i'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+@@q J filtered_fetch t::RT
+one::T.all()->filter(x|$x.first == 'Ann')->graphFetch(#{one::T{k}}#)->serialize(#{one::T{k}}#)
+@@a
+[{"k":1}]
+@@q J filtered_columns t::RT
+one::T.all()->filter(x|$x.age->isEmpty())->project([x|$x.first],['f'])
+@@a
+[Bob]
+@@q J sorted_columns t::RT
+one::T.all()->sortBy(x|$x.first)->take(1)->project([x|$x.k],['k'])
+@@a
+[1]
+@@q J grouped_columns t::RT
+one::T.all()->groupBy([x|$x.first],[agg(x|$x.age, y|$y->sum())],['f','n'])
+@@a
+[Ann, 30]
+[Bob, null]
+@@q J computed_columns t::RT
+one::T.all()->project([x|$x.both()],['b'])
+@@a
+[Ann!]
+[Bob!]
+@@q J over_fetch t::RT
+over::T.all()->graphFetch(#{over::T{k,first}}#)->serialize(#{over::T{k,first}}#)
+@@a
+[{"k":1,"first":"Ann"}]
+[{"k":2,"first":"Bob"}]
+@@q J over_line_columns t::RT
+over::L.all()->project([x|$x.k, x|$x.v],['k','v'])
+@@a
+[1, Ann]
+[2, Bob]

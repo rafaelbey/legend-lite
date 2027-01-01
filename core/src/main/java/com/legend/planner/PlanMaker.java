@@ -11,6 +11,8 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.FreeVars;
+import com.legend.compiler.spec.typed.TypedHeldTable;
 import com.legend.compiler.spec.typed.TypedLet;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.database.Databases;
@@ -90,6 +92,61 @@ public final class PlanMaker {
      *  Data fill, and a model whose fill could not be written was refused on every road). */
     public static ExecutionPlan plan(TypedQuery query, @Nullable String given, Set<Feature> features,
             boolean projectDatabase) {
+        HistoryPlanner.LastBatches last = new HistoryPlanner.LastBatches(query.context(), () -> runtimeOf(query, given));
+        ExecutionPlan plan = read(query, given, features, projectDatabase, last).plan();
+        if (last.before().isEmpty()) {
+            return plan;
+        }
+        return ExecutionPlan.reading(plan.parameters(), switch (plan.root()) {
+            case ExecutionPlan.TdsResult t -> new ExecutionPlan.TdsResult(t.shape(), t.columns(), t.sql().after(last.before()));
+            case ExecutionPlan.Keyed k -> new ExecutionPlan.Keyed(k.keys().after(last.before()), k.keysOf(), k.admitted(),
+                    k.keyFields(), k.outputs(), k.perKeyAt(), k.body(), k.snapshot(), k.maxColumns(), k.shape());
+            case ExecutionPlan.Constant c -> c;
+            case ExecutionPlan.Sequence s -> throw severalSteps();
+            case ExecutionPlan.Update u -> throw severalSteps();
+            case ExecutionPlan.Check c -> throw severalSteps();
+            case ExecutionPlan.Effect e -> throw severalSteps();
+            case ExecutionPlan.Load l -> throw severalSteps();
+        });
+    }
+
+    private static IllegalStateException severalSteps() {
+        return new IllegalStateException("a question whose tables' last batches are asked first is one statement");
+    }
+
+    /** A query's plan and, where the plan is one statement that answers a relation's rows or a value, that
+     *  statement's tree as its dialect was handed it: what the planner writes a text from that is no run's statement (a
+     *  view's, {@link AccessPointPlanner}; a barrier's, {@link IngestBarrier}); null for any other plan. {@code steps}: a
+     *  program's that writes, as planned; none for any other. */
+    record Read(ExecutionPlan plan, @Nullable SqlQuery statement, List<PlannedStep> steps) {
+        Read(ExecutionPlan plan, @Nullable SqlQuery statement) {
+            this(plan, statement, List.of());
+        }
+    }
+
+    /** {@link #plan}, with its answering statement's tree beside it. */
+    static Read read(TypedQuery query, @Nullable String given, Set<Feature> features, boolean projectDatabase) {
+        return read(query, given, features, projectDatabase, java.util.function.UnaryOperator.identity());
+    }
+
+    /** {@link #read(TypedQuery, String, Set, boolean)} of a function's body, whose parameters are the function's: its
+     *  statement is no run's, and is written by its dialect's {@link SqlDialect#ofAFunction}. Nothing is asked before it,
+     *  so it looks the last batches of its tables up itself, where {@link #plan} asks them first. */
+    static Read readOfAFunction(TypedQuery query, String given) {
+        return read(query, given, Set.of(), false, HistoryPlanner.LastBatches.inItsText(query.context(), given),
+                SqlDialect::ofAFunction);
+    }
+
+    /** {@link #read(TypedQuery, String, Set, boolean)} of a query whose body, once it stands on the tables it reads, is
+     *  {@code onItsTables}' reading of it ({@link ProductStatements#prepare}). */
+    static Read read(TypedQuery query, @Nullable String given, Set<Feature> features, boolean projectDatabase,
+            java.util.function.UnaryOperator<List<TypedSpec>> onItsTables) {
+        return read(query, given, features, projectDatabase, onItsTables, java.util.function.UnaryOperator.identity());
+    }
+
+    private static Read read(TypedQuery query, @Nullable String given, Set<Feature> features, boolean projectDatabase,
+            java.util.function.UnaryOperator<List<TypedSpec>> onItsTables,
+            java.util.function.UnaryOperator<SqlDialect> as) {
         // a comparison across types in the query (B3 step 5, the one equality): a compile error, refused by name before
         // anything else is read -- a compatibility door rewrote upstream's before this (edge.EngineComparisons,
         // edge.PureComparisons)
@@ -116,24 +173,41 @@ public final class PlanMaker {
             }
             Programmed p = programmed(query, runtime, slots, features, NO_TEST_KINDS,
                     probe.readsSystem(), projectDatabase, false);
-            return ExecutionPlan.writing(declarations(declared, query.context()),
-                    new ExecutionPlan.Sequence(products(p.steps())));
+            return new Read(ExecutionPlan.writing(declarations(declared, query.context()),
+                    new ExecutionPlan.Sequence(products(p.steps()))), null, p.steps());
         }
         // the product's statement road (M2, B11); a value the program wrote is answered as a constant, nothing sent
         // a query's inline execute(...) reads are frames too (D15, M3f): their activities' stamps the statement's own
         ProgramFrames frames = new ProgramFrames();
-        ProductStatements.Statement st = ProductStatements.prepare(query, query.body(), runtime, null, features, frames);
+        ProductStatements.Statement st = ProductStatements.prepare(query, query.body(), runtime, features, frames,
+                onItsTables);
         ExecutionPlan.Constant constant = ProductStatements.constant(st);
         if (constant != null) {
-            return ExecutionPlan.reading(declarations(declared, query.context()), constant);
+            return new Read(ExecutionPlan.reading(declarations(declared, query.context()), constant), null);
         }
         // a typed plan answers a graph fetch's objects one per row: the streaming graph root
         Prepared.Planned planned = ProductStatements.planned(st);
+        // ON A DATABASE THAT KEEPS A TABLE IT MAKES CURRENT (phase 5 of the Deephaven landing, its first unit: the
+        // dialect's keepsRelationLets, a fact of the database, never of the query): each relation let the answer reads
+        // planned alone as a step before it, and read by the answer as the table its session holds (keptLets, kept).
+        // Asked once the statement is prepared, its runtime decided there: every refusal keeps its order. Every other
+        // database splices the let into its readers, as before
+        List<ExecutionPlan.Node> made = List.of();
+        if (runtime != null && !st.stores().contains(SystemMetamodel.STORE_FQN)) {
+            Set<Integer> keeps = keptLets(query.body());
+            if (!keeps.isEmpty() && decide(query.context(), runtime).dialect().keepsRelationLets()) {
+                Kept kept = kept(query, runtime, slots, features, keeps, projectDatabase);
+                made = kept.steps();
+                frames = new ProgramFrames();
+                st = ProductStatements.prepare(query, kept.body(), runtime, null, features, frames);
+                planned = ProductStatements.planned(st);
+            }
+        }
         Compiler.LoweredQuery l = new Compiler.LoweredQuery(ProductStatements.lower(query, planned, true,
                 withStamps(slots, frames), new ObjectSites()),
                 planned.body().get(planned.body().size() - 1), query.context());
         Decided decided = decide(l.ctx(), runtime);
-        SqlDialect dialect = decided.dialect();
+        SqlDialect dialect = as.apply(decided.dialect());
         if (st.stores().contains(SystemMetamodel.STORE_FQN)) {
             // a query that reads the metamodel: on the process's CATALOG, the model's rows registered in the run's turn
             // and rolled back with it (L4's product half, 2026-11-10, docs/SYSTEM_CATALOG_DESIGN_2026_11_08.md 4.4: the
@@ -150,8 +224,8 @@ public final class PlanMaker {
             }
             com.legend.executionplan.DatabaseType runsOn = ConnectionPlans.type(decided.target().type());
             ExecutionPlan.Target catalog = SystemCatalog.forQuery(l.ctx(), runsOn);
-            return ExecutionPlan.reading(declarations(declared, l.ctx()), stampedIfRead(typed(l.root(),
-                    EnumValueTables.apply(l.plan()), SystemCatalog.dialect(runsOn, decided.target().sessionSettings()), catalog), st.reads().ownStamp()));
+            return new Read(ExecutionPlan.reading(declarations(declared, l.ctx()), stampedIfRead(typed(l.root(),
+                    EnumValueTables.apply(l.plan()), SystemCatalog.dialect(runsOn, decided.target().sessionSettings()), catalog), st.reads().ownStamp())), null);
         }
         // an enumeration parameter compared with a mapped column: through that place's value table; each data: source
         // read as the target's database takes it, by the statement itself (the JSON pass, 2026-11-11)
@@ -162,12 +236,25 @@ public final class PlanMaker {
         ExecutionPlan.Node answer = stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
                 st.reads().ownStamp());
         if (staged.tables().isEmpty()) {
-            return ExecutionPlan.reading(declarations(declared, l.ctx()), answer);
+            if (made.isEmpty()) {
+                // the tree typed() handed the dialect for a relation's rows or a value
+                return new Read(ExecutionPlan.reading(declarations(declared, l.ctx()), answer),
+                        answer instanceof ExecutionPlan.TdsResult rows
+                                && (rows.shape() == ExecutionPlan.TdsResult.Shape.RELATION
+                                        || rows.shape() == ExecutionPlan.TdsResult.Shape.VALUE)
+                                ? TypedRows.statement(staged.statement()) : null);
+            }
+            // the kept lets' tables made before the answer that reads them: a session's own, never a change of the
+            // database's, and let go at the session's timing, never by a step of the plan (the run-side ruling,
+            // 2026-11-16: "dropped at the runtime's timing")
+            List<ExecutionPlan.Node> steps = new ArrayList<>(made);
+            steps.add(answer);
+            return new Read(ExecutionPlan.reading(declarations(declared, l.ctx()), new ExecutionPlan.Sequence(steps)), null);
         }
         // the shared relations' tables made ahead of the answer and dropped after it (stagedShared): effects, a
         // session's own tables, never a change of the database's (no transaction is opened for them: ClickHouse's
         // driver takes none, "setAutoCommit(false) is not supported", measured 2026-11-07)
-        List<ExecutionPlan.Node> steps = new ArrayList<>();
+        List<ExecutionPlan.Node> steps = new ArrayList<>(made);
         for (String table : staged.tables()) {
             // a table a failed run left in the session (its drop never ran) is dropped before it is made again
             steps.add(new ExecutionPlan.Effect(dropping(dialect, table, target)));
@@ -181,7 +268,97 @@ public final class PlanMaker {
         }
         // a reading plan (its tables a session's own: it changes no store), run on its answer's session -- the
         // staging's session, the same (ProductRun)
-        return ExecutionPlan.reading(declarations(declared, l.ctx()), new ExecutionPlan.Sequence(steps));
+        return new Read(ExecutionPlan.reading(declarations(declared, l.ctx()), new ExecutionPlan.Sequence(steps)), null);
+    }
+
+    /**
+     * THE RELATION LETS A DATABASE THAT KEEPS A TABLE IT MAKES CURRENT KEEPS ({@code SqlDialect.keepsRelationLets};
+     * phase 5 of the Deephaven landing, its first unit: docs/designs/2026-12-18-deephaven-landing-phase-5.md, signed by
+     * the user 2026-12-19): the places in {@code body}, a query's statements, of each let whose value is a relation and
+     * that its last statement reads, itself or through the lets it reads (a later let of one name hiding an earlier
+     * one). A let nothing reads is dissolved, as on every database: no table is made that no statement reads.
+     */
+    static Set<Integer> keptLets(List<TypedSpec> body) {
+        Set<String> read = new HashSet<>(FreeVars.ofBodyReadingTrees(body.subList(body.size() - 1, body.size())));
+        Set<Integer> kept = new HashSet<>();
+        for (int i = body.size() - 2; i >= 0; i--) {
+            if (body.get(i) instanceof TypedLet let && read.remove(let.name())) {
+                read.addAll(FreeVars.ofBodyReadingTrees(List.of(let.value())));
+                if (Type.isRelation(let.value().info().type())) {
+                    kept.add(i);
+                }
+            }
+        }
+        return kept;
+    }
+
+    /** A query's kept lets planned ({@link #kept}): each one's step, in order, and the query's statements with each
+     *  kept let bound to the table its step makes. */
+    private record Kept(List<ExecutionPlan.Node> steps, List<TypedSpec> body) {
+    }
+
+    /**
+     * Each relation let of {@code query} at {@code places} ({@link #keptLets}) PLANNED ALONE, a statement of its own
+     * before the answer (the phase 5 design's point 2, "as SQL would make a temporary table once"): from its value and
+     * the lets before it, never from what reads it, so no column a reader prunes and no filter it pushes down reaches
+     * it, and one value plans one statement, one identity, in every query that reads it. Each is a step sent for the
+     * table it makes (an effect), and the let is bound, for the lets and the statement after it, to a read of the table
+     * the session holds under that statement's identity ({@link TypedHeldTable}: the MIR's {@code SqlSource.Held},
+     * which the answer's request reads by its {@code reads}).
+     */
+    private static Kept kept(TypedQuery query, String runtime, List<SqlExpr.PlanParam> slots, Set<Feature> features,
+            Set<Integer> places, boolean projectDatabase) {
+        Decided decided = decide(query.context(), runtime);
+        SqlDialect dialect = decided.dialect();
+        ExecutionPlan.Target target = target(decided.target(), runtime, query.context(), dialect, projectDatabase);
+        String database = dialect.getClass().getSimpleName();
+        List<TypedSpec> body = query.body();
+        List<TypedSpec> statements = new ArrayList<>();
+        List<ExecutionPlan.Node> steps = new ArrayList<>();
+        for (int i = 0; i < body.size() - 1; i++) {
+            TypedLet let = (TypedLet) body.get(i);
+            if (!places.contains(i)) {
+                statements.add(let);
+                continue;
+            }
+            ProgramFrames frames = new ProgramFrames();
+            ProductStatements.Statement st = ProductStatements.prepare(query, with(statements, let.value()), runtime,
+                    null, features, frames);
+            SqlQuery q = DataSources.read(EnumValueTables.apply(ProductStatements.lower(query,
+                    ProductStatements.planned(st), false, withStamps(slots, frames), new ObjectSites())), dialect);
+            if (!stagedShared(dialect, q, target, 0).tables().isEmpty()) {
+                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                        + ", stages a relation it reads twice in a table of its own: a kept let's statement is one");
+            }
+            ExecutionPlan.Sql made = sql(q, dialect, target);
+            String own = st.reads().ownStamp();
+            if (own != null && reads(made, own)) {
+                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                        + ", reads an inline execute(...)'s activity comment: the step that makes its table binds no"
+                        + " stamp");
+            }
+            ExecutionPlan.Request request = made.request();
+            if (request == null) {
+                throw new IllegalStateException("the relation let " + let.name() + ", kept on " + database + ", is"
+                        + " sent as text: a database that keeps a table it makes current is sent its statements as"
+                        + " requests, each named by its identity");
+            }
+            // the table's columns are the statement's, read by their names: the let's relation's, in order
+            Type.RelationType schema = Type.relationSchema(let.value().info().type());
+            List<String> columns = q.outputs().stream().map(OutputCol::name).toList();
+            if (schema == null || !schema.dynamicColumns().isEmpty()
+                    || !columns.equals(schema.columns().stream().map(Type.Column::name).toList())) {
+                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                        + ": its statement answers the columns " + columns + ", and its relation's are "
+                        + (schema == null ? "not known" : schema.columns().stream().map(Type.Column::name).toList()
+                                + (schema.dynamicColumns().isEmpty() ? "" : " and columns known when it runs"))
+                        + " -- a table its session holds is read by its columns' names");
+            }
+            steps.add(new ExecutionPlan.Effect(made));
+            statements.add(StagedRows.heldBoundTo(let, request.identity(), q.outputs()));
+        }
+        statements.add(body.get(body.size() - 1));
+        return new Kept(steps, statements);
     }
 
     /**
@@ -228,7 +405,7 @@ public final class PlanMaker {
                 throw new NotImplementedException("the pull copied into " + table + " is not one statement: a raw"
                         + " grid's report (a keyed result)");
             }
-            return sql(dialect.renderStatement(new SqlDml.CreateTableAs(schema, table, statement)), target, null);
+            return sql(new SqlDml.CreateTableAs(schema, table, statement), dialect, target);
         }
     }
 
@@ -586,9 +763,8 @@ public final class PlanMaker {
         Lowerer lowerer = ProductStatements.lowerer(query, sp, false,
                 withStamps(state.slots(), state.frames()), state.sites());
         SqlQuery grid = lowerer.lower(ProductStatements.seeded(sp.body(), sp.env(), query.context()));
-        ExecutionPlan.Sql stagedSql = sql(state.dialect().renderStatement(new SqlDml.CreateTempTableAs(table, grid,
-                List.of(), true)), state.target(), null);
-        state.add(new ExecutionPlan.Update(stagedSql, null));
+        SqlDml staged = new SqlDml.CreateTempTableAs(table, grid, List.of(), true);
+        state.add(new ExecutionPlan.Update(sql(staged, state.dialect(), state.target()), null), staged);
         state.stage(table);
         state.let(StagedRows.gridBoundTo(let.name(), gridRead(table, state.dialect()), raw, let.info()));
     }
@@ -626,15 +802,15 @@ public final class PlanMaker {
                 ProductStatements.postProcessed(lowerer.lower(ProductStatements.seeded(sp.body(), sp.env(), ctx)),
                         sp.env()))), st.reads().definitions()));
         TypedSpec rowsRoot = sp.body().get(sp.body().size() - 1);
-        ExecutionPlan.Sql stagedSql = sql(state.dialect().renderStatement(SqlDml.CreateTempTableAs
-                .staged(table, q, StagedRows.columns(rowsRoot.info()))), state.target(), null);
+        SqlDml staged = SqlDml.CreateTempTableAs.staged(table, q, StagedRows.columns(rowsRoot.info()));
+        ExecutionPlan.Sql stagedSql = sql(staged, state.dialect(), state.target());
         String own = st.reads().ownStamp();
         if (own != null && reads(stagedSql, own)) {
             // a write is sent with no trace comment (the M3 audit's B7c)
             throw new NotImplementedException("a staged let's rows read an inline"
                     + " execute(...)'s activity comment: a write is sent with no trace comment to record");
         }
-        state.add(new ExecutionPlan.Update(stagedSql, null));
+        state.add(new ExecutionPlan.Update(stagedSql, null), staged);
         state.stage(table);
         state.let(StagedRows.boundTo(let.name(), table, rows.info(),
                 StagedRows.storeOf(sp.body(), ctx, state.runtime()), let.info()));
@@ -676,8 +852,7 @@ public final class PlanMaker {
         if (st.prepared() instanceof Prepared.StoreWrite w) {
             SqlDml dml = state.read(ProductStatements.storeWrite(query, w, state.slots(),
                     state.sites()));
-            state.add(new ExecutionPlan.Update(sql(dialect.renderStatement(dml), target, null),
-                    last ? ExecutionPlan.COUNT : null));
+            state.add(new ExecutionPlan.Update(sql(dml, dialect, target), last ? ExecutionPlan.COUNT : null), dml);
             if (last) {
                 state.add(count(query, w.write(), dialect, target, state.sites()));
             }
@@ -685,8 +860,7 @@ public final class PlanMaker {
         }
         Staged staged = staged(state, st, false, dialect, target);
         SqlQuery q = staged.statement();
-        state.add(stampedIfRead(new ExecutionPlan.Check(sql(dialect.renderStatement(q), target, q)),
-                st.reads().ownStamp()));
+        state.add(stampedIfRead(new ExecutionPlan.Check(sql(q, dialect, target)), st.reads().ownStamp()));
     }
 
     /**
@@ -912,14 +1086,30 @@ public final class PlanMaker {
 
     /** The statement that drops {@code table} where it is ({@code DROP TABLE IF EXISTS}). */
     static ExecutionPlan.Sql dropping(SqlDialect dialect, String table, ExecutionPlan.Target target) {
-        return new ExecutionPlan.Sql(dialect.render(new SqlDdl.DropTable(null, table, NameQuoting.BARE, true)),
-                List.of(), target, null, List.of());
+        return text("a staged table's drop", dialect.render(new SqlDdl.DropTable(null, table, NameQuoting.BARE, true)),
+                target);
+    }
+
+    /** {@code statements} as one script in {@code dialect}'s bracket: all of them or none. */
+    static ExecutionPlan.Effect script(String what, List<String> statements, SqlDialect dialect, ExecutionPlan.Target target) {
+        return script(what, statements, dialect.script(statements), dialect, target);
+    }
+
+    /** {@code bracketed}, a script that brackets itself. */
+    static ExecutionPlan.Effect script(String what, String bracketed, SqlDialect dialect, ExecutionPlan.Target target) {
+        return script(what, List.of(bracketed), bracketed, dialect, target);
+    }
+
+    private static ExecutionPlan.Effect script(String what, List<String> statements, String bracketed, SqlDialect dialect,
+            ExecutionPlan.Target target) {
+        return new ExecutionPlan.Effect(text(what, String.join("\n", statements), target), new ExecutionPlan.Effect.Script(statements,
+                bracketed, dialect.scriptAbort()));
     }
 
     /** The statement that makes {@code table} of {@code staged}: a temporary table of the session holding its rows. */
     static ExecutionPlan.Sql staging(SqlDialect dialect, Staged staged, String table, ExecutionPlan.Target target) {
-        return sql(dialect.renderStatement(new SqlDml.CreateTempTableAs(table,
-                Objects.requireNonNull(staged.queries().get(table), table))), target, null);
+        return sql(new SqlDml.CreateTempTableAs(table, Objects.requireNonNull(staged.queries().get(table), table)),
+                dialect, target);
     }
 
     /** {@code q}, each read of a staged relation ({@code tables}' keys) a read of its table. */
@@ -974,8 +1164,7 @@ public final class PlanMaker {
         // then a stamp no step bound, an execute(...) run inside a frame let's own query, was refused here)
         SqlDialect dialect = state.dialect();
         for (String table : dialect.dropsStagedTablesWithTheirTransaction() ? List.<String>of() : state.staged()) {
-            steps.add(new PlannedStep.Product(new ExecutionPlan.Update(new ExecutionPlan.Sql(dialect.render(
-                    new SqlDdl.DropTable(null, table, NameQuoting.BARE, true)), List.of(), state.target(), null, List.of()),
+            steps.add(new PlannedStep.Product(new ExecutionPlan.Update(dropping(dialect, table, state.target()),
                     null)));
         }
         return steps;
@@ -1079,10 +1268,40 @@ public final class PlanMaker {
         };
     }
 
-    /** A rendered statement as the plan's, on {@code target}, its raise sites planned ({@link #sites}). (Its unused
+    /** {@code dml} final for {@code target}: rendered in {@code dialect}, as {@link #sql(SqlQuery, SqlDialect,
+     *  ExecutionPlan.Target)} makes a query's (a store write, a copy, a staged table). */
+    static ExecutionPlan.Sql sql(SqlDml dml, SqlDialect dialect, ExecutionPlan.Target target) {
+        return sql(dialect.renderStatement(dml), dialect, target, null);
+    }
+
+    /** {@code rendered}, a statement its dialect wrote with no tree of its own, final for {@code target}. */
+    static ExecutionPlan.Sql sql(RenderedStatement rendered, SqlDialect dialect, ExecutionPlan.Target target) {
+        return sql(rendered, dialect, target, null);
+    }
+
+    /** {@code statement}, a text sent as it is written (a person's statement, a table's drop, a host's operation),
+     *  final for {@code target}: {@code what} refused by name where its database is sent requests, whose statement is
+     *  its request and never a text (PR #347's audit, should-fix 1, 2026-12-19: the plan's record refused it as a
+     *  defect). */
+    static ExecutionPlan.Sql text(String what, String statement, ExecutionPlan.Target target) {
+        com.legend.executionplan.DatabaseType type = target.database().type();
+        if (type.sentRequests()) {
+            throw new NotImplementedException(what + " on " + type + ": its server reads table operations as a"
+                    + " request, not text");
+        }
+        return ExecutionPlan.Sql.of(statement, target);
+    }
+
+    /** A rendered statement as the plan's, on {@code target}, its raise sites planned ({@link #sites}), sent as its
+     *  request where its database reads a binary protocol ({@link BinaryRequests}: one road for every statement
+     *  {@code renderStatement} writes, PR #347's audit, should-fix 1, 2026-12-19), else as its text. (Its unused
      *  {@code style} parameter went with the edition's E0c, 2026-11-25.) */
-    static ExecutionPlan.Sql sql(RenderedStatement rendered, ExecutionPlan.Target target,
+    private static ExecutionPlan.Sql sql(RenderedStatement rendered, SqlDialect dialect, ExecutionPlan.Target target,
             @Nullable SqlQuery tree) {
+        // the statement stays what the dialect rendered, its raise sites with it; where its database reads a binary
+        // protocol (Deephaven's table operations) it gains its request, the bytes a session sends as they are
+        // (docs/designs/2026-12-17-deephaven-statement-request.md)
+        ExecutionPlan.@Nullable Request request = BinaryRequests.statement(dialect, rendered);
         // each payload a slot binds named by its digest, its text the statement's content (the JSON pass, 2026-11-11:
         // the payload's bytes once in the plan's data, as a load's are), digested once
         Map<String, String> content = new LinkedHashMap<>();
@@ -1097,16 +1316,20 @@ public final class PlanMaker {
                 slots.add(new ExecutionPlan.Slot(b.parameter(), binding(b.binding())));
             }
         }
-        List<ExecutionPlan.Region> regions = rendered.regions().stream()
-                .map(r -> new ExecutionPlan.Region(r.start(), r.end(), r.lead(), r.separator(), r.empty(),
-                        r.firstBind(), r.bindCount(), r.counters())).toList();
+        List<ExecutionPlan.Region> regions = regions(rendered.regions());
         // the typed tree carried beside the statement names each payload by its digest, never its text or rows (the
         // JSON pass: the bytes once in the plan -- a bound payload's the statement's content, an inline one's its text)
         SqlQuery carried = tree == null ? null : DataSources.byDigest(tree, content.keySet());
         // the raise sites its render wrote, planned: each token's kind, where and operands, no words (phase D's Phase 2,
         // 2026-11-16; stage B's B1, 2026-11-20)
-        return new ExecutionPlan.Sql(rendered.sql(), slots, target, carried, regions, null, content)
-                .raising(sites(rendered.sites()));
+        return new ExecutionPlan.Sql(rendered.sql(), slots, target, carried, regions, null, content,
+                sites(rendered.sites()), request, rendered.alone(), null, List.of());
+    }
+
+    /** The per-key regions a dialect's render wrote, as the plan's. */
+    static List<ExecutionPlan.Region> regions(List<RenderedStatement.Region> written) {
+        return written.stream().map(r -> new ExecutionPlan.Region(r.start(), r.end(), r.lead(), r.separator(), r.empty(),
+                r.firstBind(), r.bindCount(), r.counters())).toList();
     }
 
     /** The raise sites a dialect's render wrote into a statement ({@code sql.dialect.RaiseSite}), PLANNED (phase D's
@@ -1114,7 +1337,7 @@ public final class PlanMaker {
      *  the run (stage B's B1, 2026-11-20: no words planned, none recorded). */
     public static List<ExecutionPlan.Site> sites(List<com.legend.sql.dialect.RaiseSite> written) {
         return written.stream().map(w -> new ExecutionPlan.Site(w.n(), w.kind(),
-                w.operands().stream().map(com.legend.executionplan.Operand::of).toList())).toList();
+                com.legend.executionplan.Operand.all(w.operands(), w.among()), w.codes())).toList();
     }
 
     /**
@@ -1263,30 +1486,27 @@ public final class PlanMaker {
      * (A5, 2026-11-10: as legend-engine runs a lambda's {@code ->from(mapping, runtime)} on that runtime when the
      * request names none, and as lite's server already chose it, {@code edge.ExecuteInputs.runtimeOf} (moved from LiteV1Api, J40); until then every door but
      * the server's refused such a query, and a from()'s runtime's test data was refused as a test's seed on the
-     * product's doors). A query naming several runtimes and given none is refused by name; one naming none stays
-     * unplaced ({@code Compiler.executesOn} refuses it, {@code Compiler.NO_RUNTIME}).
+     * product's doors). A query naming several runtimes and given none is refused by name; one naming none runs where the
+     * data products it reads are deployed ({@link DeploymentPlanner#placeOf}), and one that reads none stays unplaced
+     * ({@code Compiler.executesOn} refuses it, {@code Compiler.NO_RUNTIME}).
      */
     public static @Nullable String runtimeOf(TypedQuery query, @Nullable String given) {
         if (given != null) {
             return given;
         }
+        String named = namedBy(query);
+        return named != null ? named
+                : DeploymentPlanner.placeOf(query.context(), () -> ProductStatements.products(query));
+    }
+
+    /** The one runtime {@code query}'s {@code from()}s name; null where they name none, and refused where they name several. */
+    static @Nullable String namedBy(TypedQuery query) {
         Set<String> named = new java.util.TreeSet<>();
         // after G½: a from() inside a function the query calls names its runtime too (the checkpoint tenets audit's 1)
-        // -- each statement inlined after the lets before it, as a program's statements are planned one by one
-        com.legend.compiler.spec.UserCallInliner inliner = new com.legend.compiler.spec.UserCallInliner(query.specs());
-        List<TypedSpec> body = query.body();
-        List<TypedSpec> lets = new java.util.ArrayList<>();
-        for (int i = 0; i < body.size(); i++) {
-            List<TypedSpec> seq = new java.util.ArrayList<>(lets);
-            seq.add(body.get(i));
-            for (TypedSpec statement : inliner.inlineBody(seq, body.size() > 1 ? i : null)) {
-                for (com.legend.compiler.spec.typed.TypedFrom fr
-                        : com.legend.compiler.spec.typed.ExecutionContext.froms(statement)) {
-                    fr.runtime().ifPresent(r -> named.add(r.fullPath()));
-                }
-            }
-            if (body.get(i) instanceof com.legend.compiler.spec.typed.TypedLet) {
-                lets.add(body.get(i));
+        for (TypedSpec statement : inlined(query)) {
+            for (com.legend.compiler.spec.typed.TypedFrom fr
+                    : com.legend.compiler.spec.typed.ExecutionContext.froms(statement)) {
+                fr.runtime().ifPresent(r -> named.add(r.fullPath()));
             }
         }
         if (named.size() > 1) {
@@ -1296,11 +1516,31 @@ public final class PlanMaker {
         return named.isEmpty() ? null : named.iterator().next();
     }
 
+    /** {@code query}'s statements to be read before it is planned, every call in them inlined: each after the lets before
+     *  it, as a program's are planned one by one. An access point one reads is read through, to what its function reads:
+     *  what answers it is asked where the statement is planned, on a runtime. */
+    static List<TypedSpec> inlined(TypedQuery query) {
+        com.legend.compiler.spec.UserCallInliner inliner = new com.legend.compiler.spec.UserCallInliner(query.specs(),
+                null, (read, dated) -> null);
+        List<TypedSpec> body = query.body();
+        List<TypedSpec> lets = new java.util.ArrayList<>();
+        List<TypedSpec> inlined = new java.util.ArrayList<>();
+        for (int i = 0; i < body.size(); i++) {
+            List<TypedSpec> seq = new java.util.ArrayList<>(lets);
+            seq.add(body.get(i));
+            inlined.addAll(inliner.inlineBody(seq, body.size() > 1 ? i : null));
+            if (body.get(i) instanceof com.legend.compiler.spec.typed.TypedLet) {
+                lets.add(body.get(i));
+            }
+        }
+        return inlined;
+    }
+
     /** {@code statement} final for {@code target}: rendered in {@code dialect}, each placeholder's binding as the
      *  dialect decided it, the typed tree kept (the judges' plans take it too, JudgePlans, step 6), its raise sites
      *  planned. */
     public static ExecutionPlan.Sql sql(SqlQuery statement, SqlDialect dialect, ExecutionPlan.Target target) {
-        return sql(dialect.renderStatement(statement), target, statement);
+        return sql(dialect.renderAlone(statement), dialect, target, statement);
     }
 
     /** A placeholder's binding, as the dialect decided it, in the plan's own terms. */
@@ -1341,6 +1581,9 @@ public final class PlanMaker {
                     named.refused());
         }
         ExecutionPlan.Database database = database(decided, named);
+        if (database instanceof ExecutionPlan.Database.Declared d && readsItsHistory(ctx, runtime)) {
+            database = new ExecutionPlan.Database.Declared(ConnectionPlans.ofHistory(ctx, runtime), d.project());
+        }
         ExecutionPlan.Target bare = Targets.of(database, dialect);
         // the runtime's declared test data, each its own load
         // established on acquisition (L2, 2026-11-09: until then the target's setup steps)
@@ -1352,6 +1595,12 @@ public final class PlanMaker {
         }
         loads.addAll(LoadPlanner.targetLoads(declared, bare));
         return Targets.of(database, dialect, loads);
+    }
+
+    /** Whether a query on {@code place}, a runtime or a deployment, reads what a deployment's history target keeps. */
+    private static boolean readsItsHistory(ModelContext ctx, String place) {
+        return ctx.findDeployment(place).map(d -> d.deployment().live() == null && d.deployment().history() != null)
+                .orElse(false);
     }
 
     /** The database the compiler {@code decided}: the platform's own engine, or the declared connection's, a
@@ -1425,7 +1674,10 @@ public final class PlanMaker {
                     case SqlSource.RawSql r -> other[0] = true;
                     case SqlSource.Catalog c -> other[0] = true;
                     case SqlSource.GridReport g -> other[0] = true;
+                    case SqlSource.Held h -> other[0] = true;   // a table its session holds, made by a step
+                    case SqlSource.Deployed d -> other[0] = true;
                     case SqlSource.Pivot p -> { }
+                    case SqlSource.Unpivot up -> { }
                     case SqlSource.Cte c -> { }
                     case SqlSource.Dual d -> { }
                     case SqlSource.Subselect sub -> { }

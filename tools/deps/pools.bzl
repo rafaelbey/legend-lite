@@ -48,7 +48,9 @@ POOL_USERS = {
     # legend-engine and legend-pure: TEST INPUTS ONLY, for the packages that referee lite against them (AGENTS.md,
     # reference-checkout tenet); in tools/junit only runner_test, which takes JUnit 4 from here for its JUnit 3
     # fixtures (tools/junit:junit is on every test's classpath, so the package as a whole is not a user)
-    "maven_upstream": ["parser-equivalence", "pct", "tools/junit:runner_test", "tools/par", "tools/reference"],
+    # core:javaclasses_tests_lib (2026-12-24, the Java class generator, PR #482): Jackson alone, the pool's only copy
+    # of it, to read and write the generated classes as a person's project would; no legend-engine class is named
+    "maven_upstream": ["core:javaclasses_tests_lib", "parser-equivalence", "pct", "tools/junit:runner_test", "tools/par", "tools/reference"],
 }
 
 POOLS = sorted(POOL_USERS.keys())

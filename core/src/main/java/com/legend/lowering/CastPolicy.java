@@ -72,6 +72,11 @@ final class CastPolicy {
             // corpus contract (engine-lite lineage) is SQL-style
             // conversion, so a NARROWING cast converts here.
             Type src = c.source().info().type();
+            // a mapping's text column read as a document: its text is the JSON
+            if (c.wire() && src == Type.Primitive.STRING
+                    && c.target() instanceof Type.ClassType doc && PlatformTypes.isVariant(doc)) {
+                return new SqlExpr.Cast(value, SqlType.Scalar.JSON, SqlExpr.Reason.CARRIER);
+            }
             if (isSqlPrimitive(c.target()) && isSqlPrimitive(src)
                     && !isWidening(src, c.target())
                     && !PureSql.type(src).equals(PureSql.type(c.target()))) {
@@ -103,6 +108,10 @@ final class CastPolicy {
             return value;
         }
         boolean many = isMany;
+        // a mapping's semi-structured column read as a document is one already
+        if (c.wire() && c.target() instanceof Type.ClassType doc && PlatformTypes.isVariant(doc)) {
+            return value;
+        }
         // meta::json KIND casts (->cast(@JSONObject) over an element, over
         // a list of elements): the value IS the JSON value already —
         // identity in every multiplicity (the kind is a type assertion).
@@ -111,6 +120,10 @@ final class CastPolicy {
                 && c.target() instanceof Type.ClassType jt
                 && PlatformTypes.isVariant(jt)) {
             return value;
+        }
+        if (many && c.pure() && c.target() instanceof Type.ClassType objects && !PlatformTypes.isVariant(objects)
+                && !PlatformTypes.isAny(objects)) {
+            throw VariantShapes.wholeObjects(objects);
         }
         if (many) {
             boolean variantTarget = c.target() instanceof Type.ClassType t

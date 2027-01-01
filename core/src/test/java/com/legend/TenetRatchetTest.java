@@ -84,7 +84,10 @@ class TenetRatchetTest {
     // (the plan path's phase 5, 2026-10-27) and the ceiling stayed at 21, so main counted 8 under it and growth went unseen (PR #85's
     // tier-1 audit, nit N3). The 9th is PR #85's own: JdbcDecode.Reader's DIRECT read, getObject(i, LocalDateTime.class)
     // on a TIMESTAMP-slot column, the one read that replaces getObject(i) and its re-read (carriage, C1.2)
-    private static final int RESULT_SET_ACCESSOR_SITES = 9;
+    // 9 -> 10 (2026-12-26, Snowflake through lite's server, docs/designs/2026-12-26-query-from-anywhere.md): the same read
+    // from a driver that answers no java.time, getTimestamp(i, a calendar at UTC), of a date-time and of a time of day
+    // (JdbcDecode.atUtc; carriage, C1.2)
+    private static final int RESULT_SET_ACCESSOR_SITES = 10;
 
     // A ratchet of its own (2026-12-14, the serving path's step 8, PR #276): the reads of DuckDB's vectors through its C
     // library (//duckdb), in a file that reads through the binding -- DuckDbDecode's typed carriers, one read per wire

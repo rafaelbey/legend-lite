@@ -23,7 +23,8 @@ public sealed interface ConnectionSpecification
                 ConnectionSpecification.Snowflake,
                 ConnectionSpecification.Spanner,
                 ConnectionSpecification.Databricks,
-                ConnectionSpecification.BigQuery {
+                ConnectionSpecification.BigQuery,
+                ConnectionSpecification.Deephaven {
 
     /** Whether the platform MAKES the database a connection of {@code spec} names (an in-memory database: an
      *  {@code InMemory} one, or legend-engine's {@code LocalH2}), as opposed to one the user names or a server holds.
@@ -41,6 +42,24 @@ public sealed interface ConnectionSpecification
      *  run as it is and never modified (the third re-audit's MUST-FIX 2, 2026-11-12). */
     static boolean madeInProcess(ConnectionSpecification spec) {
         return platformMakes(spec) || spec instanceof EmbeddedH2;
+    }
+
+    /** The schema {@code spec} puts a table in whose name says none; null where it names none, and its database's own
+     *  default is that. */
+    static @com.legend.base.Nullable String defaultSchema(ConnectionSpecification spec) {
+        return switch (spec) {
+            case BigQuery b -> b.defaultDataset();
+            case Trino t -> t.schema();
+            case InMemory m -> null;
+            case LocalFile f -> null;
+            case LocalH2 h -> null;
+            case EmbeddedH2 h -> null;
+            case StaticDatasource s -> null;
+            case Snowflake s -> null;
+            case Spanner s -> null;
+            case Databricks d -> null;
+            case Deephaven d -> null;
+        };
     }
 
     /**
@@ -96,8 +115,7 @@ public sealed interface ConnectionSpecification
             @com.legend.base.Nullable String schema, @com.legend.base.Nullable String clientTags, boolean ssl)
             implements ConnectionSpecification {}
 
-    /** Engine's Snowflake datasource; carried for parse coverage — dialect
-     *  selection refuses Snowflake execution loudly. */
+    /** Engine's Snowflake datasource. */
     record Snowflake(String databaseName, String accountName, String warehouseName,
             String region, @com.legend.base.Nullable String accountType,
             @com.legend.base.Nullable String cloudType,
@@ -117,4 +135,8 @@ public sealed interface ConnectionSpecification
     /** Engine's BigQuery datasource; carried for parse coverage. */
     record BigQuery(String projectId, String defaultDataset)
             implements ConnectionSpecification {}
+
+    /** A Deephaven server (lite's own, docs/DEEPHAVEN_PLAN_2026_10_22.md §4): its host, its gRPC port, and whether the
+     *  channel is TLS. Every field is written; none defaults (AGENTS invariant 4). */
+    record Deephaven(String host, int port, boolean useTls) implements ConnectionSpecification {}
 }

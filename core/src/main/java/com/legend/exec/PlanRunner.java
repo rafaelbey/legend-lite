@@ -11,6 +11,7 @@ import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
 import com.legend.result.Batcher;
 import com.legend.result.ResultSink;
+import com.legend.result.Unjoined;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -75,10 +76,18 @@ public final class PlanRunner {
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             ResultSink sink, int capacity, java.util.UUID execution, com.legend.base.RunControl control)
             throws IOException {
+        stream(plan, values, sessions, null, sink, capacity, execution, control);
+    }
+
+    /** {@link #stream} of a plan that may load {@code files} (null: its caller handed it none, and its plan loads
+     *  nothing): the tables whose small files it did not join. */
+    static List<Unjoined> stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
+            com.legend.executionplan.@Nullable DataStores files, ResultSink sink, int capacity,
+            java.util.UUID execution, com.legend.base.RunControl control) throws IOException {
         // the runtime wall (the deep audit, 2026-11-05): while the plan runs, nothing on this thread plans
         try (var run = com.legend.base.RunScope.enter(execution, control)) {
             bound(plan, control);
-            streamRun(plan, values, sessions, sink, capacity);
+            return streamRun(plan, values, sessions, files, sink, capacity);
         } catch (com.legend.error.DataError e) {
             com.legend.base.RunControl.Stopped stopped = control.stoppedBy(e);
             if (stopped != null) {
@@ -143,7 +152,7 @@ public final class PlanRunner {
     private static void targets(ExecutionPlan.Node node, java.util.List<ExecutionPlan.Target> out) {
         switch (node) {
             case ExecutionPlan.Sequence s -> {
-                for (ExecutionPlan.Node step : s.steps()) {
+                for (ExecutionPlan.Node step : s.all()) {
                     targets(step, out);
                 }
             }
@@ -178,12 +187,13 @@ public final class PlanRunner {
         return e;
     }
 
-    private static void streamRun(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
-            ResultSink sink, int capacity) throws IOException {
+    private static List<Unjoined> streamRun(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
+            com.legend.executionplan.@Nullable DataStores files, ResultSink sink, int capacity) throws IOException {
         // (the execution's id told to the sink here before anything else: gone 2026-12-03, the one-edition program's L7,
         // census C35 -- the id is a fact of the answer, told once where its writer is made, result.Output#writerFor)
         Map<String, PlanParameters.Checked> checked = executionsBound(admitSources(PlanParameters.check(
                 plan.parameters(), values), List.of(plan.root()), sessions.admitted()), List.of(plan.root()));
+        List<Unjoined> unjoined = List.of();
         switch (plan.root()) {
             case ExecutionPlan.TdsResult tds -> {
                 if (reported(tds)) {
@@ -193,7 +203,7 @@ public final class PlanRunner {
                             st.reportedBatches(statement, tds.sql().slots(), bound, streamed::columns, capacity,
                                     streamed));
                     streamed.end();
-                    return;
+                    return unjoined;
                 }
                 Streamed streamed = new Streamed(tds.columns(), sink);
                 send(tds.sql(), checked, sessions, (st, statement, bound) ->
@@ -204,8 +214,9 @@ public final class PlanRunner {
             case ExecutionPlan.Sequence sequence -> {
                 // a plan of several steps: exec's one walker (step 9's S8, 2026-11-30), after the product door's own
                 // rules for one
-                productSequence(sequence);
-                ProgramRunner.sequence(plan.parameters(), sequence, values, sessions, sink, capacity);
+                productSequence(sequence, files != null);
+                unjoined = ProgramRunner.sequence(plan.parameters(), sequence, values, sessions,
+                        files == null ? com.legend.executionplan.DataStores.none() : files, sink, capacity);
             }
             case ExecutionPlan.Constant constant -> {
                 // a value the program wrote: answered with nothing sent, no session opened
@@ -224,6 +235,7 @@ public final class PlanRunner {
             case ExecutionPlan.Load seeds -> throw new IllegalStateException("a plan whose root is a seed step: a"
                     + " program's step, run by the program runner (ProgramRunner.run)");
         }
+        return unjoined;
     }
 
     /** A load on the graph's system database is the system store's own (the planner's {@code SystemCatalog.seeds}): the
@@ -426,6 +438,12 @@ public final class PlanRunner {
         Held(int capacity) {
             this.capacity = capacity;
         }
+
+        /** Nothing held: the steps it held an answer of are run again. */
+        void clear() {
+            columns = List.of();
+            batches.clear();
+        }
     }
 
     /** Where a keyed plan's answer goes: its columns once the keys are read, then what a session hands of its body's
@@ -438,17 +456,23 @@ public final class PlanRunner {
 
     /** The product door's rules for a plan of several steps, held before the walk (step 9's S8 audit, F2, 2026-11-30:
      *  the product's own walk held them until S8 made the program runner the one walker): its answer is one result
-     *  step; it holds no load (seeds are the test door's, a target's loads its sessions'); its steps name one target,
-     *  so they run on one session, in one transaction. Each refused by name, as before. */
-    private static void productSequence(ExecutionPlan.Sequence sequence) {
+     *  step; it holds no load (seeds are the test door's, a target's loads its sessions') but, where its caller handed
+     *  it files ({@code loadsFiles}), its own at their places; its steps name one target, so they run on one session,
+     *  in one transaction. Each refused by name, as before. */
+    private static void productSequence(ExecutionPlan.Sequence sequence, boolean loadsFiles) {
+        if (!sequence.after().isEmpty() && !loadsFiles) {
+            throw new IllegalStateException("a plan with statements after its changes is a command's: nobody else is told"
+                    + " which it could not join");
+        }
         int results = 0;
         ExecutionPlan.Target target = null;
-        for (ExecutionPlan.Node step : sequence.steps()) {
+        for (ExecutionPlan.Node step : sequence.all()) {
             if (step instanceof ExecutionPlan.TdsResult || step instanceof ExecutionPlan.Keyed
                     || step instanceof ExecutionPlan.Constant) {
                 results++;
             }
-            if (step instanceof ExecutionPlan.Load u) {
+            if (step instanceof ExecutionPlan.Load u
+                    && !(loadsFiles && u.cadence() == ExecutionPlan.Load.Cadence.AT_STEP)) {
                 throw new NotImplementedException("a " + u.cadence() + " load in a plan the query door runs: seeds"
                         + " are the test door's (the program runner's, ProgramRunner.run), a target's loads its"
                         + " sessions'");
@@ -536,6 +560,9 @@ public final class PlanRunner {
                 // what undoes the script's own work: sent whether or not the run was stopped
                 try (var undoing = com.legend.base.RunScope.control().undoing()) {
                     sendStatement(abort, st);
+                } catch (DataError ended) {
+                    // the script's last statement, its commit, has ended its transaction itself: what failed is still told
+                    failed.addSuppressed(ended);
                 }
             }
             throw failed;
@@ -603,98 +630,169 @@ public final class PlanRunner {
      *  runs: a statement's, a statements blob's each as written, a file's statements reading its verified copy. */
     private static void deliver(ExecutionPlan.Load seeds, Statements seeding,
             com.legend.executionplan.DataStores stores, List<Boolean> answered, Sessions.Session session) {
-        for (ExecutionPlan.LoadStep each : seeds.steps()) {
-            switch (each) {
-                case ExecutionPlan.LoadStep.Statement s -> {
-                    StatementOrigin.sent(seeding.mark(), s.sql());
-                    answered.add(seeding.execute(s.planned()));
-                }
-                case ExecutionPlan.LoadStep.Statements s -> {
-                    // the model's data: the blob's statements, from the load's own bundle (its bytes checked against
-                    // their digest where a plan is read, PlanJson.read; an in-process plan's bundle is the planner's
-                    // own, the load's identity checked above), each sent as it is written (§1.1)
-                    for (PlannedSql statement : seeds.plannedStatements(s)) {
-                        StatementOrigin.sent(seeding.mark(), statement.text());
-                        try {
-                            seeding.execute(statement);
-                        } catch (com.legend.error.DataError e) {
-                            // the database's own words, the data named (§3 rule 5): the plan names its table, the
-                            // catalog words it (stage B's BE, 2026-11-21)
-                            throw new com.legend.error.DataError(com.legend.error.ErrorRecord.of(
-                                    com.legend.error.ErrorKind.LOAD_REFUSED, List.of(s.table(),
-                                            String.valueOf(e.getMessage()))), null, e);
-                        }
+        java.util.Deque<OnItsWay> sending = new java.util.ArrayDeque<>();
+        try {
+            for (ExecutionPlan.LoadStep each : seeds.steps()) {
+                boolean beside = each instanceof ExecutionPlan.LoadStep.File f
+                        && f.delivery() instanceof ExecutionPlan.LoadStep.Delivery.Copies copies && copies.then().isEmpty();
+                ended(sending, beside ? AT_ONCE - 1 : 0);
+                deliver(each, seeds, seeding, stores, answered, session, sending);
+            }
+            ended(sending, 0);
+        } finally {
+            sending.forEach(s -> s.sending().dropped());
+        }
+    }
+
+    /** How many small files are on their way at a time, where the database takes more than one. */
+    private static final int AT_ONCE = 8;
+
+    private record OnItsWay(com.legend.executionplan.DataRef file, Statements.Underway sending) {
+    }
+
+    /** The first of {@code sending} waited for, until {@code left} of them are on their way. */
+    private static void ended(java.util.Deque<OnItsWay> sending, int left) {
+        while (sending.size() > left) {
+            // one of them until it has ended: a run that stops before this drops it with the others
+            OnItsWay first = sending.getFirst();
+            try {
+                first.sending().ended();
+                sending.removeFirst();
+            } catch (com.legend.error.DataError e) {
+                throw e.databaseMessage() == null ? e : inFile(first.file(), e);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+    }
+
+    private static void deliver(ExecutionPlan.LoadStep each, ExecutionPlan.Load seeds, Statements seeding,
+            com.legend.executionplan.DataStores stores, List<Boolean> answered, Sessions.Session session,
+            java.util.Deque<OnItsWay> sending) {
+        switch (each) {
+            case ExecutionPlan.LoadStep.Statement s -> {
+                StatementOrigin.sent(seeding.mark(), s.sql());
+                answered.add(seeding.execute(s.planned()));
+            }
+            case ExecutionPlan.LoadStep.Statements s -> {
+                // the model's data: the blob's statements, from the load's own bundle (its bytes checked against
+                // their digest where a plan is read, PlanJson.read; an in-process plan's bundle is the planner's
+                // own, the load's identity checked above), each sent as it is written (§1.1)
+                for (PlannedSql statement : seeds.plannedStatements(s)) {
+                    StatementOrigin.sent(seeding.mark(), statement.text());
+                    try {
+                        seeding.execute(statement);
+                    } catch (com.legend.error.DataError e) {
+                        // the database's own words, the data named (§3 rule 5): the plan names its table, the
+                        // catalog words it (stage B's BE, 2026-11-21)
+                        throw new com.legend.error.DataError(com.legend.error.ErrorRecord.of(
+                                com.legend.error.ErrorKind.LOAD_REFUSED, List.of(s.table(),
+                                        String.valueOf(e.getMessage()))), null, e);
                     }
-                    answered.add(false);
                 }
-                case ExecutionPlan.LoadStep.File f -> {
-                    // the file by its reference, its verified bytes delivered as the plan says (DataLoads): the model's
-                    // text above the inline threshold from the load's own bundle (L6c: its bytes checked against their
-                    // digest where a plan is read, PlanJson.read; an in-process plan's bundle is the planner's own),
-                    // any other file through the stores the run was given, verified there (DataLoads.verified)
-                    byte[] bytes = f.ref().namespace() == com.legend.executionplan.DataRef.Namespace.CONTENT
-                            ? java.util.Objects.requireNonNull(seeds.content().get(f.ref().digest()),
-                                    "a load's bundle holds every digest its steps read").getBytes(
-                                    java.nio.charset.StandardCharsets.UTF_8)
-                            : DataLoads.verified(f.ref(), stores);
+                answered.add(false);
+            }
+            case ExecutionPlan.LoadStep.File f -> {
+                // the file by its reference, its bytes read once and refused at their end unless they are the
+                // plan's (DataLoads), reach its database as the plan says
+                try (java.io.InputStream bytes = DataLoads.bytes(f, seeds.target().database().type(), seeds.content(),
+                        stores)) {
                     switch (f.delivery()) {
-                        case ExecutionPlan.LoadStep.Delivery.Reads reads -> {
-                            // a copy of the runner's own, which the database reads with its own reader, each
-                            // statement's ? the copy's path
-                            try (DataLoads.Staged staged = DataLoads.stage(f.ref(), bytes, f.sizeLimitMegabytes(),
-                                    // asked only where a file is staged (the landing audit's N1)
-                                    session.fileFolder())) {
+                        case ExecutionPlan.LoadStep.Delivery.Reads reads ->
+                                readsCopy(f.ref(), reads, bytes, seeding, session);
+                        case ExecutionPlan.LoadStep.Delivery.Copies copies -> {
+                            StatementOrigin.sent(seeding.mark(), copies.statement());
+                            try {
+                                sending.add(new OnItsWay(f.ref(), seeding.copies(copies.planned(), f.ref(), bytes)));
+                            } catch (com.legend.error.DataError e) {
+                                // a refusal of the bytes themselves names their file already
+                                throw e.databaseMessage() == null ? e : inFile(f.ref(), e);
+                            }
+                            if (!copies.then().isEmpty()) {
+                                ended(sending, 0);
+                            }
+                            for (PlannedSql statement : copies.plannedThen()) {
+                                StatementOrigin.sent(seeding.mark(), statement.text());
                                 try {
-                                    for (PlannedSql statement : reads.plannedStatements()) {
-                                        StatementOrigin.sent(seeding.mark(), statement.text());
-                                        try {
-                                            seeding.readsFile(statement, staged.path());
-                                        } catch (com.legend.error.DataError e) {
-                                            // the database's own words, the file named (its reader cannot name it)
-                                            throw new com.legend.error.DataError("the file '" + f.ref().name()
-                                                    + "': " + e.getMessage(), e);
-                                        }
-                                    }
-                                } catch (RuntimeException | Error failed) {
-                                    // what the reading set on the session undone on the failed load's way out too,
-                                    // whatever failed (§3 rule 2, the A checkpoint's tenets audit, 14; the A delta
-                                    // audit's note 11, 2026-11-11: until then on a DataError alone): an undo that fails
-                                    // is kept beside the load's own failure, never in its place, which is rethrown
-                                    // what undoes the reading's own work: sent whether or not the run was stopped
-                                    try (var undoing = com.legend.base.RunScope.control().undoing()) {
-                                        for (PlannedSql statement : reads.plannedAfter()) {
-                                            StatementOrigin.sent(seeding.mark(), statement.text());
-                                            try {
-                                                seeding.execute(statement);
-                                            } catch (com.legend.error.DataError undo) {
-                                                failed.addSuppressed(undo);
-                                            }
-                                        }
-                                    }
-                                    throw failed;
-                                }
-                                try (var undoing = com.legend.base.RunScope.control().undoing()) {
-                                    for (PlannedSql statement : reads.plannedAfter()) {
-                                        StatementOrigin.sent(seeding.mark(), statement.text());
-                                        seeding.execute(statement);
-                                    }
+                                    seeding.execute(statement);
+                                } catch (com.legend.error.DataError e) {
+                                    throw inFile(f.ref(), e);
                                 }
                             }
                         }
+                        // a session is sent a file's bytes: a page alone is planned its text
+                        case ExecutionPlan.LoadStep.Delivery.AsText text -> throw new IllegalStateException("the load "
+                                + seeds.identity() + " sends the file '" + f.ref().name() + "' as a statement's text,"
+                                + " which a runner with a session of its own does not");
                     }
-                    answered.add(false);
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
                 }
-                // a host's statement, bound from its own store (B3's Q3): only a HOST_SESSION load holds one, which exec
-                // never runs; exec holds no host's store
-                case ExecutionPlan.LoadStep.Bound b -> throw new IllegalStateException("the load " + seeds.identity()
-                        + " binds a statement from a host's store, which exec holds none of: " + b.sql());
-                // a remote plane's stream and a held value attached by name (a host's snapshot, a Python frame: the
-                // user's ruling of 2026-11-11): HOST_SESSION steps, which exec never runs; exec holds no host's planes
-                // or values
-                case ExecutionPlan.LoadStep.Stream s -> throw new IllegalStateException("the load " + seeds.identity()
-                        + " streams the remote plane " + s.plane() + ", which exec holds none of");
-                case ExecutionPlan.LoadStep.Attach a -> throw new IllegalStateException("the load " + seeds.identity()
-                        + " attaches the host's value " + a.held() + ", which exec holds none of");
+                answered.add(false);
+            }
+            // the statements after it read the file where it is: nothing to send
+            case ExecutionPlan.LoadStep.Located l -> answered.add(false);
+            // a host's statement, bound from its own store (B3's Q3): only a HOST_SESSION load holds one, which exec
+            // never runs; exec holds no host's store
+            case ExecutionPlan.LoadStep.Bound b -> throw new IllegalStateException("the load " + seeds.identity()
+                    + " binds a statement from a host's store, which exec holds none of: " + b.sql());
+            // a remote plane's stream and a held value attached by name (a host's snapshot, a Python frame: the
+            // user's ruling of 2026-11-11): HOST_SESSION steps, which exec never runs; exec holds no host's planes
+            // or values
+            case ExecutionPlan.LoadStep.Stream s -> throw new IllegalStateException("the load " + seeds.identity()
+                    + " streams the remote plane " + s.plane() + ", which exec holds none of");
+            case ExecutionPlan.LoadStep.Attach a -> throw new IllegalStateException("the load " + seeds.identity()
+                    + " attaches the host's value " + a.held() + ", which exec holds none of");
+        }
+    }
+
+    /** {@code e}, a refusal of the file, with the file named: the database's own words do not say which it is; a raise of
+     *  lite's own may. */
+    private static com.legend.error.DataError inFile(com.legend.executionplan.DataRef file,
+            com.legend.error.DataError e) {
+        return e.record() != null && e.record().values().contains(file.name()) ? e
+                : new com.legend.error.DataError("the file '" + file.name() + "': " + e.getMessage(), e);
+    }
+
+    /** A copy of {@code bytes}, the runner's own, read by the database's own reader: each statement's {@code ?} the
+     *  copy's path. */
+    private static void readsCopy(com.legend.executionplan.DataRef file,
+            ExecutionPlan.LoadStep.Delivery.Reads reads, java.io.InputStream bytes, Statements seeding,
+            Sessions.Session session) {
+        // the folder asked only where a file is staged (the landing audit's N1)
+        try (DataLoads.Staged staged = DataLoads.stage(bytes, session.fileFolder())) {
+            try {
+                for (PlannedSql statement : reads.plannedStatements()) {
+                    StatementOrigin.sent(seeding.mark(), statement.text());
+                    try {
+                        seeding.readsFile(statement, staged.path());
+                    } catch (com.legend.error.DataError e) {
+                        throw inFile(file, e);
+                    }
+                }
+            } catch (RuntimeException | Error failed) {
+                // what the reading set on the session undone on the failed load's way out too, whatever failed (§3 rule
+                // 2, the A checkpoint's tenets audit, 14; the A delta audit's note 11, 2026-11-11: until then on a
+                // DataError alone): an undo that fails is kept beside the load's own failure, never in its place, which
+                // is rethrown
+                // what undoes the reading's own work: sent whether or not the run was stopped
+                try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                    for (PlannedSql statement : reads.plannedAfter()) {
+                        StatementOrigin.sent(seeding.mark(), statement.text());
+                        try {
+                            seeding.execute(statement);
+                        } catch (com.legend.error.DataError undo) {
+                            failed.addSuppressed(undo);
+                        }
+                    }
+                }
+                throw failed;
+            }
+            try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                for (PlannedSql statement : reads.plannedAfter()) {
+                    StatementOrigin.sent(seeding.mark(), statement.text());
+                    seeding.execute(statement);
+                }
             }
         }
     }
@@ -751,6 +849,7 @@ public final class PlanRunner {
     static void result(ExecutionPlan.TdsResult t, Map<String, PlanParameters.Checked> values, Statements st,
             Held held) throws IOException {
         PlannedSql statement = t.sql().planned();
+        before(t.sql(), st);
         StatementOrigin.sent(st.mark(), statement.text());
         KeyedSink into = heldSink(held);
         if (reported(t)) {
@@ -866,6 +965,7 @@ public final class PlanRunner {
         unstamped(keyed.keys());
         unstamped(keyed.body());
         ExecutionPlan.Sql probe = keyed.keys();
+        before(probe, st);
         if (keyed.keysOf() == ExecutionPlan.Keyed.KeysOf.COLUMNS) {
             // a raw grid's: each column its result reports a key, its label the key's one cell (the seam program's
             // S3c, 2026-10-30) -- read when the plan runs, never at planning
@@ -1058,10 +1158,19 @@ public final class PlanRunner {
                 values.add(value(checked, sql, sql.slots().get(i), i + 1));
             }
             PlannedSql statement = sql.planned();
+            before(sql, st);
             // counted here alone, for every session kind (a session sends, the runner counts: JdbcStatements counted
             // each statement a second time, 2026-10-21)
             StatementOrigin.sent(st.mark(), statement.text());
             ask.of(st, statement, values);
+        }
+    }
+
+    /** The statements that {@code sql} has sent just before it, on its own session: their answers stay with the connection. */
+    private static void before(ExecutionPlan.Sql sql, Statements st) {
+        for (PlannedSql asked : sql.plannedBefore()) {
+            StatementOrigin.sent(st.mark(), asked.text());
+            st.execute(asked);
         }
     }
 
@@ -1136,7 +1245,7 @@ public final class PlanRunner {
             case ExecutionPlan.Keyed k -> List.of(k.keys(), k.body());
             case ExecutionPlan.Sequence s -> {
                 List<ExecutionPlan.Sql> all = new ArrayList<>();
-                for (ExecutionPlan.Node step : s.steps()) {
+                for (ExecutionPlan.Node step : s.all()) {
                     all.addAll(statementsOf(step));
                 }
                 yield all;

@@ -174,9 +174,9 @@ public final class AggregationAwareRouting {
         if (md == null) {
             return null;
         }
-        for (var cb : md.classBindingsWithIncludes(classFqn, ctx::findMapping)) {
+        for (var cb : com.legend.compiler.element.MappingIncludes.ofClass(ctx, md, classFqn)) {
             if (cb instanceof MappingDefinition.ClassBinding.Relational rb
-                    && rb.source() instanceof MappingDefinition.RelationalSource.Table t
+                    && rb.source() instanceof MappingDefinition.RelationalSource t
                     && t.aggregationAwareMain()) {
                 return cb.setId();
             }
@@ -192,7 +192,7 @@ public final class AggregationAwareRouting {
         if (md == null) {
             return List.of();
         }
-        for (var cb : md.classBindingsWithIncludes(classFqn, ctx::findMapping)) {
+        for (var cb : com.legend.compiler.element.MappingIncludes.ofClass(ctx, md, classFqn)) {
             if (cb instanceof MappingDefinition.ClassBinding.Relational rb
                     && !rb.aggregateViews().isEmpty()) {
                 return rb.aggregateViews();
@@ -222,6 +222,7 @@ public final class AggregationAwareRouting {
             case com.legend.compiler.spec.typed.TypedMilestonedAccess ma ->
                     "Property->" + ma.property() + "(" + path(ma.source(), env) + ")";
             case TypedCast c -> path(c.source(), env);
+            case com.legend.compiler.spec.typed.TypedSubQuery q -> path(q.filled(), env);
             case TypedMap m -> mapPath(m.source(), m.mapper(), env);
             case TypedNativeCall nc -> {
                 String fqn = nc.writtenName();
@@ -316,6 +317,7 @@ public final class AggregationAwareRouting {
                 yield all;
             }
             case TypedLambda l -> canRewrite(l.body().get(l.body().size() - 1), env, groupByPaths);
+            case com.legend.compiler.spec.typed.TypedSubQuery q -> canRewrite(q.filled(), env, groupByPaths);
             case TypedCString ignored -> true;
             case TypedCInteger ignored -> true;
             case TypedCFloat ignored -> true;

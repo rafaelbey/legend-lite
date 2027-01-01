@@ -18,7 +18,7 @@ import { from, fromJson, lambda, type ValueSpecification } from '../../../pure-p
 import type { ClassAt, ClassElement, ClassGiven } from '../class-source.ts';
 import type { ClassOf } from '../class-tree.ts';
 import { loadLibrary, withLibrary } from '../pure-library.ts';
-import type { HeldCopy } from '../app.ts';
+import type { CubeAppOptions, HeldCopy } from '../app.ts';
 import type { CubeConfiguration } from '../config.ts';
 import type { HostSnap, Planner, SnapTarget } from '../cube.ts';
 import {
@@ -52,15 +52,18 @@ import type { GridMaker } from '../page/page-app.ts';
 import type { PageModelRef } from '../page-model.ts';
 import type { ModelOptions } from '../planner.ts';
 import { inferFormat, type S3Credentials } from '../remote.ts';
-import { localHost, type PlanAndRun, type QueryRunner } from '../runner.ts';
+import { letBased, localHost, type PlanAndRun, type QueryRunner } from '../runner.ts';
 import { SAMPLES, sampleById, sampleFileName, type Sample } from '../samples.ts';
-import type { CubeSnapshot } from '../snapshot.ts';
+import { sameValue, type CubeSnapshot } from '../snapshot.ts';
 import { sourceColumns } from '../source-columns.ts';
+import type { DataSpaceRead, DeploymentOf } from '../saved-queries.ts';
 import type { TreeState } from '../tree.ts';
-import { pickSource, type DatabaseSession, type PickerSections, type RemoteCredentials, type SectionId } from '../ui/source-picker.ts';
+import {
+  pickSource, type DatabaseSession, type LaterSection, type PickerSections, type RemoteCredentials, type SectionId,
+} from '../ui/source-picker.ts';
 import { formatOf, modelLanded, tableNameOf } from '../upload.ts';
 import type { GridStartOpened, JoinRead, JoinSourcesHost } from './join-sources.ts';
-import type { ConfiguredProject, GridRows, LocalEngine, QueryService, Services, WarehouseService } from './services.ts';
+import type { GridRows, LiveGrid, LocalEngine, QueryService, Services, WarehouseService } from './services.ts';
 import { lazily } from '../lazily.ts';
 
 // saved queries' code, fetched the first time it is needed -- the Saved queries section, a query link -- as charts
@@ -69,6 +72,7 @@ const savedQueries = () => lazily(() => import('../saved-queries.ts'));
 const queryStores = () => lazily(() => import('../../../query-store/src/index.ts'));
 // a join's opener, fetched the first time a grid joins: a page with no join never downloads it (test/bundle-budget.test.ts)
 const joinSources = () => lazily(() => import('./join-app.ts'));
+const projectPicks = () => lazily(() => import('./project-picks.ts'));
 
 /** A grid's place, as a maker takes it: where its rows are and how it is written down. */
 export type GridPlace = {
@@ -98,6 +102,9 @@ export type GridPlace = {
   readonly planner?: Planner;
   /** Planned and run by the host instead (a Python host's frame: R4): no planner or engine in the page. */
   readonly runner?: PlanAndRun;
+  /** Its rows change under it (a live server's): each grid made here takes its own runner and what follows them
+   *  (services.ts LiveGrid), in place of `runner`. */
+  readonly ticking?: () => LiveGrid;
   /** What its header says it reads. */
   readonly label?: string;
   /**
@@ -112,6 +119,8 @@ export type GridPlace = {
   readonly tables?: readonly string[];
   /** Its columns panel folded at the start: a grid added beside others; open, one opened alone. */
   readonly foldPanel?: boolean;
+  /** What it checks before its first view (CubeAppOptions.prepares): a saved query typed when its rows are first read. */
+  readonly prepares?: CubeAppOptions['prepares'];
 };
 
 /**
@@ -201,6 +210,13 @@ export interface SourcesOf {
   readonly taken: readonly string[];
   /** Ask the person in the saved pages' window (a file to choose, a click to allow); undefined: nothing to ask now. */
   readonly ask: (content: readonly (string | HTMLElement)[] | undefined) => void;
+  /** Told when a deployment's command landed: a load, a refresh or a deploy. */
+  readonly landed?: () => void;
+  /** Told when a saved query is read through a data space (`dataSpaces`). */
+  readonly readDataSpace?: () => void;
+  /** The context this tab runs a data space's saved queries on, where the page was opened with one (Open With ▸: the
+   *  address's `#open=…&space=…&context=…`) -- a parameter of the opening: each query is read on it, and kept as saved. */
+  readonly openedWith?: { readonly dataSpace: string; readonly context: string };
 }
 
 /** The page's sources: what each grid reads, and opening one. */
@@ -218,6 +234,9 @@ export interface PageSources {
   reads(id: string): CubeSource | undefined;
   /** The files on the page now: each grid's, one per table it reads from a file (a join's leaves' among them). */
   filesNow(): GridFile[];
+  /** The data spaces this page's saved queries were read through, by path, each with its contexts as its model declares
+   *  them (Open With ▸: docs/ONE_CONNECTION_DESK_2026_10_28.md D2) -- knowledge read with the queries, never asked for. */
+  dataSpaces(): ReadonlyMap<string, DataSpaceRead>;
   /** Where a grid whose rows are not in the tab already snaps: copies of its own in the tab's database (§18.3); none
    *  where the page has no database of its own. */
   snapTarget(): SnapTarget | undefined;
@@ -244,8 +263,9 @@ export interface PageSources {
    * again) -- `capped` beside the page's others; undefined when the person gave up.
    */
   openedBox(source: RowsSource, page: PageDocument, how: { readonly capped: boolean; readonly tables?: readonly string[] }): Promise<Opened | undefined>;
-  /** A saved query's record -- from a store, or as a share link carries it -- as a cube's source. */
-  openedRecord(q: SavedQueryRecord): Promise<OpenedQuery>;
+  /** A saved query's record -- from a store, or as a share link carries it -- as a cube's source; one over a table, on
+   *  `deployment`, or the one that loads it. */
+  openedRecord(q: SavedQueryRecord, deployment?: string): Promise<OpenedQuery>;
   /** A frame of the host's (Python's dataframe) for a grid: fresh, or a saved cube rebuilt over it. */
   openedFrame(name: string, saved?: CubeDocument, capped?: boolean): Promise<Opened>;
   /** A class of a project in the model home, at a revision, for a grid (a dashboard's tile): fresh, or a saved cube
@@ -267,6 +287,8 @@ export interface PageSources {
   /** The frames a grid reads, by its id -- its leaves' (cube-document.ts leavesOf): what following the host's frames
    *  refreshes. */
   framesOf(id: string): string[];
+  /** Whether a grid reads a deployment's tables, itself or through another grid's rows. */
+  readsDeployment(id: string): boolean;
   /** A frame's version as the page last read it; undefined when no grid has read it. */
   frameVersion(name: string): number | undefined;
   /** A frame read again, its host having moved it: whether its model is the one its grids read (its new version noted,
@@ -282,7 +304,9 @@ export interface PageSources {
   filesHeld(): string | undefined;
 }
 
-type SavedQueryRecord = Pick<Query, 'name' | 'groupId' | 'artifactId' | 'versionId' | 'content' | 'executionContext' | 'defaultParameterValues'>;
+/** A version of a project, as a query's record names it. */
+export type ProjectAt = Pick<Query, 'groupId' | 'artifactId' | 'versionId'>;
+export type SavedQueryRecord = ProjectAt & Pick<Query, 'name' | 'content' | 'executionContext' | 'defaultParameterValues'>;
 
 /** A size in words: 2.1 MB. */
 function bytes(n: number): string {
@@ -389,11 +413,25 @@ export function pageSources(d: SourcesOf): PageSources {
   /** Saved queries, offered on every host: read by its compiler, run where its rows are (C5). */
   const queries = services.queries;
   /** A grid's place from its rows: a planner and the engine it runs on, or the host's runner. */
-  const rowsPlace = (rows: GridRows): Pick<GridPlace, 'planner' | 'engine' | 'runner'> =>
-    (rows.runner ? { runner: rows.runner } : { planner: rows.planner, engine: rows.engine });
+  const rowsPlace = (rows: GridRows): Pick<GridPlace, 'planner' | 'engine' | 'runner' | 'ticking'> =>
+    (rows.runner ? { runner: rows.runner, ...(rows.live ? { ticking: rows.live } : {}) } : { planner: rows.planner, engine: rows.engine });
   /** What types a source's columns: the rows' planner, or the host's runner (both answer lambdaRelationType). */
   const typer = (rows: GridRows): Planner | QueryRunner => rows.runner ?? rows.planner;
-  /** The rows' own planner let go (a runner holds no model in the page). */
+  /** The data spaces the page's saved queries were read through, by path (`dataSpaces`). */
+  const dataSpacesRead = new Map<string, DataSpaceRead>();
+  const readSpace = (space: DataSpaceRead): void => {
+    dataSpacesRead.set(space.path, space);
+    d.readDataSpace?.();
+  };
+  /** A saved query as this tab reads it: over the data space the page was opened with a context for (`openedWith`), on
+   *  that context; any other as saved. What a grid keeps, and the page saves, is the query as saved. */
+  const asOpened = <Q extends Pick<Query, 'executionContext'>>(q: Q): Q => {
+    const w = d.openedWith;
+    const at = q.executionContext;
+    if (w === undefined || at?._type !== 'dataSpaceExecutionContext' || at.dataSpacePath !== w.dataSpace) return q;
+    return { ...q, executionContext: { ...at, executionKey: w.context } };
+  };
+  /** The rows' own planner let go (a runner holds no model in the page; a live grid's own rows go with its grid). */
   const letGo = (rows: GridRows): void => { rows.planner?.dispose?.(); };
 
   // -- each grid's file and planners, kept by its id ---------------------------------------------------------------
@@ -1137,27 +1175,38 @@ export function pageSources(d: SourcesOf): PageSources {
     }
     return p;
   };
-  const projectFor = (q: Pick<Query, 'groupId' | 'artifactId' | 'versionId'>): ConfiguredProject | undefined =>
-    queries?.projects.find((p) => p.groupId === q.groupId && p.artifactId === q.artifactId && p.versionId === q.versionId);
-
   async function openedQuery(store: QueryReader, id: string): Promise<OpenedQuery> {
     return openedRecord(await store.get(id));
   }
 
-  /** A saved query's record -- from a store, or as a share link carries it -- as a cube's source. */
-  async function openedRecord(q: SavedQueryRecord): Promise<OpenedQuery> {
+  /** A saved query's project's model text, fetched once: its version, by name, from the model home's Depot -- where
+   *  every project is found, the site's released versions among them (docs/ONE_CONNECTION_DESK_2026_10_28.md D5). */
+  async function modelOf(q: ProjectAt & Pick<SavedQueryRecord, 'name'>): Promise<string> {
     if (!queries) throw new Error(`“${q.name}” is a saved query: this page reads none`);
+    const { projectOf } = await savedQueries();
+    if (!modelHome) throw new Error(`“${q.name}” belongs to ${projectOf(q)}, and this page reaches no model home to open it from (config.json \`depot\`)`);
+    return once(projectModels, projectOf(q), async () => (await lazily(() => import('../../../depot-client/src/model-text.ts')))
+      .modelText((await modelHome.connect()).depot, q.groupId, q.artifactId, q.versionId));
+  }
+
+  /** A project's elements of `kinds` (absent: all it has), read once for every query of it. */
+  const elementsOf = (q: ProjectAt, model: string, kinds?: readonly string[]): Promise<readonly unknown[]> =>
+    once(projectElements, `${q.groupId}:${q.artifactId}:${q.versionId}:${kinds?.join() ?? ''}`, () => services.engine.reading.elements(model, kinds));
+
+  /** The deployment a query over a table runs on: the one its cube keeps, else the one that loads the table, chosen by
+   *  the person where several do. Undefined on a host that reads none, which refuses such a query. */
+  function deploymentOf(q: SavedQueryRecord, model: string, kept: string | undefined): DeploymentOf | undefined {
+    const { reading } = services.engine;
+    return reading.project && (async (table) => kept ?? (await projectPicks()).deploymentPick(pickSource, q.name, table, reading, model));
+  }
+
+  /** A saved query's record -- from a store, or as a share link carries it -- as a cube's source. */
+  async function openedRecord(q: SavedQueryRecord, on?: string): Promise<OpenedQuery> {
     // read by the host's compiler (the tab's planner, Python's native library: C5), planned over its project's
     // mapping, its rows the project's own Data rows where the host's runs its project databases (C5)
     const { reading } = services.engine;
-    const { projectOf, savedQueryOpened } = await savedQueries();
-    const project = projectFor(q);
-    if (!project && !modelHome) throw new Error(`“${q.name}” belongs to ${projectOf(q)}, which this page has no model for (config.json projects[], or a depot)`);
-    const key = projectOf(q);
-    // the page's own project (config.json projects[]), else the version opened by name from Depot (design Phase 3)
-    const model = await once(projectModels, key, async () => (project
-      ? (await Promise.all(project.models.map((url) => queries.fetchText(url)))).join('\n')
-      : (await lazily(() => import('../../../depot-client/src/model-text.ts'))).modelText((await modelHome!.connect()).depot, q.groupId, q.artifactId, q.versionId)));
+    const { savedQueryOpened } = await savedQueries();
+    const model = await modelOf(q);
     // rules 1-4, the one rule (saved-queries.ts savedQueryOpened), typed over its rows where the host reads them; the
     // project's elements read once for every query of it
     let rows: GridRows | undefined;
@@ -1165,30 +1214,72 @@ export function pageSources(d: SourcesOf): PageSources {
     // over its grid plans on the one hold, its 4 MB model compiled once; its elements read from the model alone
     const library = await loadLibrary();
     const planned = withLibrary(model, library);
-    const elements = once(projectElements, key, () => reading.elements(model));
-    const read = { parse: (text: string) => reading.parse(text), elements: (text: string) => (text === model ? elements : reading.elements(text)) };
-    const { runtime, how, source } = await savedQueryOpened(q, model, read, (at, options) => {
+    const read = { parse: (text: string) => reading.parse(text), elements: (_text: string, kinds?: readonly string[]) => elementsOf(q, model, kinds) };
+    const { runtime, how, source, dataSpace, deployment } = await savedQueryOpened(asOpened(q), model, read, (at, options) => {
       rows = services.engine.rows(planned, at, { ...options, overLibrary: { model, library } });
       return typer(rows);
-    });
+    }, deploymentOf(q, model, on));
     if (rows === undefined) throw new Error('unreachable: a saved query is typed over its rows');
+    if (dataSpace) readSpace(dataSpace);
     const columns = await sourceColumns(typer(rows), source);
     // in the tab, a project brings its own rows: its Data elements' tables, in a database of the version's own inside
     // the tab's DuckDB (C5, engine-client's project-data.ts) -- another version may be on the page beside it, in its
-    // own. On Python, Python runs a project's model in its own (the host's runner). Asked once the query is typed: its
-    // model held then, the planner reads it as held (Boundary.projectData), compiled no more.
-    const versioned: QueryEngine | undefined = local
+    // own. On Python, Python runs a project's model in its own (the host's runner); so does a host whose runner reads a
+    // server's rows: the tab loads no copy of them it would never read. Asked once the query is
+    // typed: its model held then, the planner reads it as held (Boundary.projectData), compiled no more. A deployment's
+    // history is a database of its own already.
+    const versioned: QueryEngine | undefined = local && rows.engine === local.engine
       ? (await (await local.projects()).engineFor(planned, local.engine)).engine : undefined;
     const { sharedPart } = await queryStores();
     const cubeSource: QuerySource = {
-      _type: 'savedQuery', name: q.name, query: sharedPart(q), columns: columns.map((c) => ({ name: c.name, type: c.type })),
+      _type: 'savedQuery', name: q.name, query: sharedPart(q), ...(deployment === undefined ? {} : { deployment }),
+      columns: columns.map((c) => ({ name: c.name, type: c.type })),
     };
     return { label: q.name, model, runtime, how, source, columns, rows, cubeSource, ...(versioned ? { engine: versioned } : {}) };
   }
 
+  /**
+   * A SAVED PAGE'S SAVED QUERY ON LIVE ROWS (a server's, followed: a host's runner -- the trading desk's), its grid made
+   * at once with the columns the page saved, its query typed when the grid first reads its rows (rule 4 and its columns:
+   * saved-queries.ts savedQueryTyped, CubeAppOptions.prepares) -- a grid on a sheet not shown reads them when the sheet
+   * is: lazy about work (docs/TENETS.md; the user, 2026-10-26: the desk's ten tabs typed every grid's query before any
+   * showed). Typed otherwise than saved, the grid starts as it reads now (cube-document.ts rebuilt), its notes on its
+   * status bar. A saved query whose rows are not live, or a cube saved with no columns, is typed as it opens.
+   */
+  async function reopenedSavedQuery(src: QuerySource, saved: CubeDocument, capped: boolean): Promise<Opened> {
+    const q = src.query;
+    const model = await modelOf(q);
+    const { savedQueryRead, savedQueryTyped } = await savedQueries();
+    const read = await savedQueryRead(asOpened(q), model, services.engine.reading, deploymentOf(q, model, src.deployment));
+    if (read.dataSpace) readSpace(read.dataSpace);
+    const rows = services.engine.rows(model, read.runtime, read.how);
+    if (rows.live === undefined || src.columns.length === 0) {
+      letGo(rows);
+      return openedSavedQuery(await openedRecord(q, read.deployment), saved, capped);
+    }
+    const savedColumns = src.columns.map((c) => ({ name: c.name, type: c.type }));
+    const r = rebuilt(saved, read.source, savedColumns, q.name, capped);
+    const prepares: CubeAppOptions['prepares'] = async () => {
+      const typed = await savedQueryTyped(read, typer(rows));
+      const columns = await sourceColumns(typer(rows), typed.source);
+      if (sameValue(typed.source, read.source) && sameValue(columns, savedColumns)) return undefined;
+      const now = rebuilt(saved, typed.source, columns, q.name, capped);
+      return { start: { snapshot: now.snapshot, configuration: now.configuration, ...(now.tree ? { tree: now.tree } : {}) }, notes: now.notes };
+    };
+    return {
+      label: q.name,
+      notes: r.notes,
+      make: gridMaker(r.snapshot, r.configuration, [], {
+        ...rowsPlace(rows), cubeSource: read.deployment === undefined ? src : { ...src, deployment: read.deployment },
+        label: q.name, ...(r.tree ? { tree: r.tree } : {}), foldPanel: capped, prepares,
+      }),
+      discard: async () => letGo(rows),
+    };
+  }
+
   /** A saved query for a grid: its own planner over its project's model, its version's rows; the query written down. */
   function openedSavedQuery(o: OpenedQuery, saved?: CubeDocument, capped = false): Opened {
-    const r = rebuilt(saved, o.source, o.columns, o.label, capped);
+    const r = rebuilt(saved, o.source, o.columns, o.label, capped || o.rows.capped);
     return {
       label: o.label,
       notes: r.notes,
@@ -1225,7 +1316,10 @@ export function pageSources(d: SourcesOf): PageSources {
       // Both branches take the grid's own road, a door that plans, then runs typed by the plan (runner.ts planAndRun) --
       // the runner's branch did before C5-T, the other ran its statement untyped until then (C5-T, 2026-11-15; the
       // audit's nit): so a class's probe refuses only what its grid's first query would, at open, by the class's name.
-      const first = lambda([], from(source).limit(1).node);
+      // Its base a `let`, as its grid's queries write theirs (runner.ts `letBased`): on Deephaven the class's rows made
+      // once on the server, read by the probe and then by the grid's first view (a page's filter on the class aside,
+      // which rewrites the grid's base and not the probe's); elsewhere spliced, the same query
+      const first = letBased(lambda([], from(source).limit(1).node), from(source).node);
       try {
         if (rows.runner) await rows.runner.host.planAndRun(first, 0);
         else await localHost(rows.planner, rows.engine).planAndRun(first, 0);
@@ -1237,7 +1331,7 @@ export function pageSources(d: SourcesOf): PageSources {
         _type: 'class', name, class: at.class, project: at.project, workspace: at.workspace, revision: at.revision,
         mapping: at.mapping, runtime: at.runtime, columns: columns.map((c) => ({ name: c.name, type: c.type })),
       };
-      const r = rebuilt(saved, source, columns, name, capped);
+      const r = rebuilt(saved, source, columns, name, capped || rows.capped);
       return {
         label: name,
         // what it leaves out, said when it is first opened: a saved grid's reopening is no change of it
@@ -1323,7 +1417,7 @@ export function pageSources(d: SourcesOf): PageSources {
         ...(tables ? { kept: tables } : {}) });
     }
     // `several`: one of a page's grids, its columns panel folded as a grid added beside others is
-    if (src._type === 'savedQuery') return openedSavedQuery(await openedRecord(src.query), doc, several);
+    if (src._type === 'savedQuery') return reopenedSavedQuery(src, doc, several);
     if (src._type === 'warehouseTable') return reopenTable(src, doc, several);
     if (src._type === 'remoteFile') return reopenRemote(src, doc, several);
     // a dataframe's rows are the Python's that serves it: opened where the host has its frames, refused elsewhere
@@ -1388,13 +1482,24 @@ export function pageSources(d: SourcesOf): PageSources {
       } } : {}),
       // a class of a project at a revision (K17): where the page reads a model home and writes a place's runtime, or its
       // host makes the class's cube
-      ...((local && modelHome && services.engine.modelWriting) || database.made ? { classes: {
-        open: (given: { readonly class: string; readonly project?: string; readonly revision?: string }) => act({ kind: 'class', given }),
-      } } : {}),
+      ...((local && modelHome && services.engine.modelWriting) || database.made ? {
+        classes: async () => {
+          const { classSection } = await projectPicks();
+          return (p) => classSection(p, (given) => act({ kind: 'class', given }));
+        },
+      } : {}),
+      ...(local && modelHome && queries ? { models: projectSection('models', act), tables: projectSection('tables', act) } : {}),
     };
     const made = await pickSource(document, { purpose, sections, ...(start ? { start } : {}) });
     return made ?? undefined;
   }
+
+  /** A section over a project of the model home: its models through a data space, or its tables on a deployment. */
+  const projectSection = <T>(kind: 'models' | 'tables', act: (chosen: Chosen) => Promise<T | null>): LaterSection<T | null> =>
+    async () => (await projectPicks()).projectPick(kind, services, async (at) => {
+      const text = await modelOf({ ...at, name: at.artifactId });
+      return { text, elements: await elementsOf(at, text) };
+    }, async (record, on) => act({ kind: 'saved', query: await openedRecord(record, on) }), () => d.landed?.());
 
   /** The Saved queries section: the store's queries, searched; one opened as a grid's source, or its link copied. */
   function savedSection<T>(queries: QueryService, address: (() => string) | undefined,
@@ -1408,18 +1513,15 @@ export function pageSources(d: SourcesOf): PageSources {
           showCurrentUserQueriesOnly: mineOnly,
           sortByOption: 'SORT_BY_UPDATE',
           limit: 50,
-        })).map((q) => {
-          const project = projectFor(q);
-          return {
-            id: q.id,
-            name: q.name,
-            ...(q.owner ? { owner: q.owner } : {}),
-            ...(q.lastUpdatedAt ? { modified: new Date(q.lastUpdatedAt).toLocaleDateString(UI_LOCALE) } : {}),
-            project: project?.title ?? `${q.groupId}:${q.artifactId}:${q.versionId}`,
-            // with a depot, a project not in config.json opens by name (openedRecord)
-            ...(project || modelHome ? {} : { unusable: 'This page has no model for its project' }),
-          };
-        }),
+        })).map((q) => ({
+          id: q.id,
+          name: q.name,
+          ...(q.owner ? { owner: q.owner } : {}),
+          ...(q.lastUpdatedAt ? { modified: new Date(q.lastUpdatedAt).toLocaleDateString(UI_LOCALE) } : {}),
+          project: `${q.groupId}:${q.artifactId}:${q.versionId}`,
+          // its project opened by name from the model home (openedRecord): a page that reaches none opens no saved query
+          ...(modelHome ? {} : { unusable: 'This page reaches no model home to open its project from' }),
+        })),
         open: async (id) => act({ kind: 'saved', query: await openedQuery(await queries.store(), id) }),
         // a link to this page that opens the query as its source (query-store/src/share.ts), where the page has an
         // address others can open
@@ -1445,6 +1547,7 @@ export function pageSources(d: SourcesOf): PageSources {
       return place ? readsOf(place) : undefined;
     },
     filesNow,
+    dataSpaces: () => dataSpacesRead,
     snapTarget: () => (local ? snapInto(local) : undefined),
     reserve: (names) => { for (const t of names) reserved.add(t); },
     // the files read for grids not made yet go when each is made or let go (madeGrid, discard), not with an opening: a
@@ -1463,6 +1566,11 @@ export function pageSources(d: SourcesOf): PageSources {
       const place = gridPlaces.get(id);
       const src = place ? readsOf(place) : undefined;
       return src ? leavesOf(src).flatMap((l) => (l._type === 'frame' ? [l.name] : [])) : [];
+    },
+    readsDeployment: (id) => {
+      const place = gridPlaces.get(id);
+      const src = place ? readsOf(place) : undefined;
+      return src !== undefined && leavesOf(src).some((l) => l._type === 'savedQuery' && l.deployment !== undefined);
     },
     frameVersion: (name) => framesRead.get(name)?.version,
     frameAgain: async (name) => {

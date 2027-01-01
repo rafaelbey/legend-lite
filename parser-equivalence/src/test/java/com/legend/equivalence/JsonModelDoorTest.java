@@ -62,7 +62,8 @@ class JsonModelDoorTest {
      *  (compileLegendValueSpecification($treeString)), which the parser folds and a JSON model cannot carry (the fold
      *  belongs after the door, in name resolution: docs/PROTOCOL_PROGRAM_2026_10_05.md leg 8's as-built note), and
      *  two variables typed meta::pure::mapping::Result, which legend-engine's own reader brings up to
-     *  Result<Any|1..*> (ProtocolUpgrade; its print measured in PureV1ApiTest), so its own JSON hop changes them.
+     *  Result<Any|1..*> (as lite's reader does, ProtocolReader.varType; its print measured in PureV1ApiTest), so its
+     *  own JSON hop changes them.
      *  7099 -> 7085 (2026-10-21, the reference checks): a function's constraints are the compiler's now, and the
      *  engine's parser drops them (rule A), so the 14 texts holding them (AbstractTestConstraints 5, TestNestedCollection
      *  2, TestPureRuntimeFunction_Constraint 7, by name in the GATES entry) are rule A's, written whole, below. */

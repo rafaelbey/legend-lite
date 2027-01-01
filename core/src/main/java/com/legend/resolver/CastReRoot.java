@@ -55,7 +55,7 @@ final class CastReRoot {
             List<TypedSpec> belowOps) {
         TypedSpec left = belowOps.isEmpty() ? src.pipeline()
                 : below.apply(src, belowOps, context);
-        ClassSource t = sources.get(src.mappingFqn(), subFqn, src.scope());
+        ClassSource t = sources.get(src.mappingFqn(), subFqn, src.context());
         // the subtype's extent MATERIALIZED without its navigate slots (a
         // hop above the cast splices the class's own step onto the composed
         // row — NavProvenance.spliceOwnStep — exactly as any composed
@@ -67,9 +67,11 @@ final class CastReRoot {
         List<String> pk = List.of();
         var md = ctx.findMapping(src.mappingFqn()).orElse(null);
         if (md != null) {
-            for (var cb : md.classBindingsWithIncludes(subFqn, ctx::findMapping)) {
-                pk = cb.primaryKeyColumns();
-                break;
+            for (var cb : com.legend.compiler.element.MappingIncludes.ofClass(ctx, md, subFqn)) {
+                if (sources.written(cb)) {
+                    pk = cb.primaryKeyColumns();
+                    break;
+                }
             }
         }
         if (pk.isEmpty()) {
@@ -133,7 +135,7 @@ final class CastReRoot {
         ExprType rowInfo = new ExprType(row, one);
         TypedSpec joined = new TypedJoin(left, right,
                 AssociationJoins.leftKind(), condLam, Optional.of(prefix),
-                ViewFrames.frameNameOf(ctx, t),
+                ViewFrames.frameNameOf(ctx, sources, t),
                 new ExprType(Type.relation(row), one), false /* resolver-synth */);
         Map<String, TypedSpec> bindings = new LinkedHashMap<>();
         for (var e : t.bindings().entrySet()) {
@@ -141,7 +143,7 @@ final class CastReRoot {
                     t.rowVar(), prefix, src.rowVar(), rowInfo));
         }
         return new ClassSource(src.mappingFqn(), subFqn, t.setId(), joined,
-                src.rowVar(), bindings, row)
-                .withComposedPrefix(prefix).withScope(src.scope());
+                src.rowVar(), bindings, row, src.merged() || t.merged(), src.context())
+                .withComposedPrefix(prefix);
     }
 }

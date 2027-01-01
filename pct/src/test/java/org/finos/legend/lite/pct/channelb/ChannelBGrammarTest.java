@@ -114,7 +114,10 @@ class ChannelBGrammarTest {
         // 2026-11-03 (the walker-deletion program, channel B's walk closed: -Dlegend.walk.allowed=none): the floors
         // TIGHTENED to the measured counts. A body the closed walk refuses is an ERROR row, so any slack here would let
         // it, or a regression of a test channel A's ledger lists, pass silently (the channel B audit, 2026-11-03)
-        assertTrue(c.pass() >= 137, "grammar PASS fell: " + c.pass());
+        // 137 -> 136 (2026-12-20, #405, DuckDB 2.0.1; the user's ruling that day: DuckDB 2's own rounding, this test
+        // failing until the exact decimal division that follows the move): testDecimalDivide fails on DuckDB, in both
+        // channels' ledgers (register: duckdb-2-round-of-a-double); back to 137 with that fix
+        assertTrue(c.pass() >= 136, "grammar PASS fell: " + c.pass());
         assertTrue(c.wireBug() <= 0,
                 "grammar WIRE-BUG census grew: " + c.wireBug());
         assertTrue(c.trueWireBug() == 0,

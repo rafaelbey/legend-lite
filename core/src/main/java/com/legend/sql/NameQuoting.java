@@ -13,10 +13,26 @@ package com.legend.sql;
  *
  * @param schema the schema's name was declared quoted
  * @param table  the table's name was declared quoted
+ * @param in     the catalog the table is in, where that is not the connection's own database
  */
-public record NameQuoting(boolean schema, boolean table) {
+public record NameQuoting(boolean schema, boolean table, @com.legend.base.Nullable Catalog in) {
 
     /** Neither part declared quoted: every name the platform makes itself (a CTE, a frame, a verdict table), and every
      *  stored name a store declares bare. */
     public static final NameQuoting BARE = new NameQuoting(false, false);
+
+    /** A table of the connection's own database. */
+    public NameQuoting(boolean schema, boolean table) {
+        this(schema, table, null);
+    }
+
+    /** This table in {@code catalog}; null: in the connection's own database. */
+    public NameQuoting within(@com.legend.base.Nullable Catalog catalog) {
+        return new NameQuoting(schema, table, catalog);
+    }
+
+    /** A catalog beside the connection's own database: the name the connection calls it by, and the schema of it that a
+     *  table with none of its own is in. */
+    public record Catalog(String name, String schema) {
+    }
 }

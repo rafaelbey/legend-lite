@@ -119,7 +119,10 @@ class   CarrierPurityRatchetTest {
             // list of a value carried with its kind (three arrays: positions, tags, comparables), and a written
             // list's upcast element read by its kind. Designed carriers of the one rule, none a shape guess. To the
             // user at landing (the record's "what moves" list).
-            "new SqlExpr\\.ArrayLit\\(", 48,
+            // 48 -> 46 (2026-12-29, the third review of #727): the list of one value has one construction,
+            // ListEncodings.single, which map and concatSide use, and the chain of a JSON record's objects
+            // (VariantShapes.readAlong), which adds none of its own.
+            "new SqlExpr\\.ArrayLit\\(", 46,
             // 1 -> 2 (track L, 2026-10-29, D50): the tagged list's sort orders its positions by the comparable
             // (TaggedLists.sort), the same ordered aggregate the spelling carrier's sort used; L2 deletes that one.
             // 2 -> 5 (track L, 2026-10-29, D50d): the row-major flatten's arrays are ordered aggregates over its
@@ -250,7 +253,8 @@ class   CarrierPurityRatchetTest {
             // the end, four list instructions), and "the first of each value" is one helper for the elements and
             // for their forms (EqForm.firstOfEach, three where the plain filter had two). Put to the user with its
             // reason the same day: "Yes to all decision".
-            "SqlFn\\.LIST_", 198,
+            // 198 -> 197 (2026-12-24, a shrink: the two sums of a list, and the store's array_sum, are one helper)
+            "SqlFn\\.LIST_", 197,
             // 12→13 (disagree-9 burn 2026-08-31): staticTemporalText
             // SEE-THROUGH pattern-MATCHES the existing literal-list
             // egress (UNNEST/LIST_FILTER wrappers) to restore written

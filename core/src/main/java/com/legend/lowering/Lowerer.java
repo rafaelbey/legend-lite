@@ -33,6 +33,7 @@ import com.legend.compiler.spec.typed.TypedFlatten;
 import com.legend.compiler.spec.typed.TypedFold;
 import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
+import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
@@ -63,11 +64,13 @@ import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.compiler.spec.typed.TypedViewRelation;
 import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.compiler.spec.typed.TypedWrite;
+import com.legend.error.CatalogFeature;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
 import com.legend.sql.Conditions;
 import com.legend.sql.OutputCol;
+import com.legend.sql.SaidColumns;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
@@ -183,17 +186,19 @@ public final class Lowerer {
      * convertDateToSqlString: the dbTimeZone, default GMT) — batch 86. */
     private @com.legend.base.Nullable String dbTimeZone;
 
-    /** How the target's database computes with a Float literal (register S20, built 2026-11-17, Phase 5b): the
-     *  target dialect's, passed by the planner as data (the lowering imports no dialect); a user's Float literal is
-     *  built with it, asked only where one is lowered (naming the target can need the runtime's database); none (no
-     *  target named) refuses one by name. */
-    private java.util.function.Supplier<com.legend.sql.SqlExpr.FloatLit.@com.legend.base.Nullable Kind> floatLiteralKind =
-            () -> null;
+    /** What the target's dialect says of its database, passed by the planner as data (the lowering imports no dialect)
+     *  and asked only where it decides what is written, since naming the target can need the runtime's database. */
+    private java.util.function.Supplier<com.legend.sql.@com.legend.base.Nullable TargetFacts> target = () -> null;
 
-    public Lowerer withFloatLiteralKind(
-            java.util.function.Supplier<com.legend.sql.SqlExpr.FloatLit.@com.legend.base.Nullable Kind> kind) {
-        this.floatLiteralKind = kind;
+    public Lowerer withTarget(java.util.function.Supplier<com.legend.sql.@com.legend.base.Nullable TargetFacts> facts) {
+        this.target = facts;
         return this;
+    }
+
+    /** The target's facts, for {@code what}, which is written by them: refused where no target is named. */
+    private com.legend.sql.TargetFacts targetFor(String what) {
+        return java.util.Objects.requireNonNull(target.get(), () -> what + " lowered with no target named: how it is"
+                + " written is its database's to say (SqlDialect.facts)");
     }
 
     public Lowerer withDbTimeZone(@com.legend.base.Nullable String zone) {
@@ -275,9 +280,9 @@ public final class Lowerer {
     /** {@code spec}, a relation the statement reads more than once: lowered the first time it is read, its rows a
      *  common table expression of the statement's head; each read the expression by name. Written where it stands at
      *  each read instead: a relation whose order the statement keeps (an ORDER BY at its top: a sort before a
-     *  positional read; a union's members, which a graph envelope serializes in their order, {@link
-     *  UnionSerialOrder}; a common table expression carries no order), and a bare read of one source (a raw grid, a
-     *  table: no larger than a reference to it, and a raw grid's report reads the grid as it is written). */
+     *  positional read; a union whose members a text joined over it keeps in order, {@link Fold#orderedUnion}; a
+     *  common table expression carries no order), and a bare read of one source (a raw grid, a table: no larger than a
+     *  reference to it, and a raw grid's report reads the grid as it is written). */
     private SqlSelect sharedRead(SharedRelations.Frame frame, TypedSpec spec) {
         SqlSource.Cte cte = frame.read.get(spec);
         if (cte == null) {
@@ -288,19 +293,22 @@ public final class Lowerer {
             } finally {
                 frame.lowering.remove(spec);
             }
-            if (!body.orderBy().isEmpty() || UnionSerialOrder.surfaces(body) || SharedRelations.bare(body)) {
+            if (!body.orderBy().isEmpty() || Fold.orderedUnion(body, setUnions) || SharedRelations.bare(body)) {
                 frame.nodes.remove(spec);
                 return body;
             }
             String name = SqlWith.SHARED_PREFIX + frame.written.size();
-            frame.written.add(new SqlWith.Cte(name, body));
+            frame.written.add(new SqlWith.Cte(name, SharedRelations.unframed(body)));
+            if (!SaidColumns.ofATable(body, frame.said)) {
+                frame.said.add(name);
+            }
             cte = new SqlSource.Cte(name, name, body.outputs());
             frame.read.put(spec, cte);
         }
         return SqlSelect.starOf(new SqlSource.Cte(cte.name(), nextAlias(), cte.outputs()));
     }
 
-    /** The equalities standing as POSITIVE CONDITIONS ({@link #asCondition}), by node, while their condition is
+    /** The comparisons standing as POSITIVE CONDITIONS ({@link #asCondition}), by node, while their condition is
      *  lowered. */
     private final java.util.Set<TypedSpec> positiveConditions =
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -356,11 +364,12 @@ public final class Lowerer {
         }
     }
 
-    /** The equalities reached from {@code condition} through {@code &&} and {@code ||} alone, each with how many
+    /** The comparisons reached from {@code condition} through {@code &&} and {@code ||} alone, each with how many
      *  times it is so reached. */
     private void countPositive(TypedSpec condition, java.util.IdentityHashMap<TypedSpec, int[]> out) {
         if (condition instanceof TypedNativeCall n) {
-            if (isFamily(n, com.legend.builtin.Comparisons.EQUAL) && n.args().size() == 2) {
+            if (isFamily(n, com.legend.builtin.Comparisons.EQUAL) && n.args().size() == 2
+                    || isFamily(n, NullSemantics.GUARDED)) {
                 out.computeIfAbsent(n, k -> new int[1])[0]++;
             } else if (isFamily(n, Pure.AT_BOOLEAN_AND) || isFamily(n, Pure.AT_BOOLEAN_OR)) {
                 n.args().forEach(a -> countPositive(a, out));
@@ -398,7 +407,18 @@ public final class Lowerer {
      * Here, because every position passes here: a window's column and a reducer's input never pass {@link #scalar}.
      */
     private SqlExpr written(TypedNativeCall call, List<SqlExpr> args) {
-        SqlExpr e = Scalars.lower(call, args, implementations);
+        if (CalendarAgg.calendarCallOf(call) != null) {
+            // (a window's or a group's value has no place in the subquery that reads the calendar: read as a column)
+            if (args.stream().anyMatch(CalendarAgg::overRows)) {
+                throw new UnfoldableRef("a calendar function's argument computed over a window or a group");
+            }
+            return CalendarAgg.ofARow(call, args, () -> aliasCounter++);
+        }
+        SqlExpr e = Scalars.lower(positiveConditions.contains(call) && isFamily(call, NullSemantics.GUARDED)
+                ? NullSemantics.asTheirRowsHold(call) : call, args, implementations);
+        if (e instanceof SqlExpr.Call erf && erf.fn() == SqlFn.ERF && !targetFor("erf").erf()) {
+            return ErfFormula.of(erf.args().getFirst(), this::nextAlias);
+        }
         if (verbatimEquality) {
             return EqNot.verbatim(true, e);
         }
@@ -436,9 +456,13 @@ public final class Lowerer {
         if (n.args().size() == 2 && n.args().get(1) instanceof TypedLambda test && !test.body().isEmpty()
                 && POSITIVE_LIST_PREDICATES.contains(n.callee().id())) {
             return asCondition(LambdaBinding.last(test), n,
-                    () -> LambdaBinding.lowerNativeArgs(n, columns, this::scalar));
+                    () -> LambdaBinding.lowerNativeArgs(n, columns, this::argument));
         }
-        return LambdaBinding.lowerNativeArgs(n, columns, this::scalar);
+        return LambdaBinding.lowerNativeArgs(n, columns, this::argument);
+    }
+
+    private SqlExpr argument(TypedSpec arg, ColumnResolver columns) {
+        return Coercions.asRead(scalar(arg, columns), arg);
     }
 
     /** The planner's answers for comparisons of two whole sides ({@link #withWholeComparisons}); null where no
@@ -656,8 +680,9 @@ public final class Lowerer {
         return wholeComparisons.asTheStatement(comparison, negated);
     }
 
-    /** STREAMING graph root (driver opt-in) — see {@link
-     *  StreamingGraphRoot}; nested serializes keep aggregating. */
+    /** STREAMING graph root (driver opt-in): the statement answers one
+     *  object a row, in place of one array; nested serializes keep
+     *  aggregating. */
     private boolean streamingGraphRoot;
 
     public Lowerer withStreamingGraphRoot() {
@@ -852,7 +877,8 @@ public final class Lowerer {
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
-        return LeanRules.of(q, tableKeys);
+        return OwnAggregates.checked(LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias),
+                tied, tableKeys, this::nextAlias), this::nextAlias);
     }
 
     /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
@@ -922,7 +948,7 @@ public final class Lowerer {
      *  types them so, by name: WriteChecker). */
     private SqlQuery writtenRows(TypedSpec source, TypedTableReference t, String op) {
         SqlQuery lowered = lower(source);
-        SqlQuery rows = namedColumns(SubselectPrune.prune(lowered, true));
+        SqlQuery rows = namedColumns(OncePerRow.of(SubselectPrune.prune(lowered, true), this::nextAlias));
         java.util.Set<String> declared = new java.util.LinkedHashSet<>();
         java.util.Objects.requireNonNull(Type.schemaView(t.info().type()), "a store table's type is a relation")
                 .columns().forEach(c -> declared.add(c.name()));
@@ -936,23 +962,16 @@ public final class Lowerer {
         return rows;
     }
 
-    /** {@code rows} with each of its columns NAMED in the select, in its relation's order: a statement that takes
-     *  rows by position (an INSERT into the columns it lists, a staged table whose columns it names) reads them in
-     *  that order, where a star is the database's order of its source's columns, which the model's declaration need
-     *  not be (PR #67's review, 2026-10-22: Postgres staged a table declared {@code (ID, NAME)} and made
-     *  {@code (NAME, ID)} with each value under the other's name). */
+    /** {@code rows} for a statement that takes them by position (an INSERT into the columns it lists, a staged table whose
+     *  columns it names): in its relation's order, {@link SaidColumns}. */
     public SqlQuery namedColumns(SqlQuery rows) {
         com.legend.base.RunScope.planning("lower a spec");
-        if (!(rows instanceof SqlSelect s) || !s.projections().isEmpty()) {
-            return rows;
-        }
-        SqlSelect over = s.from() instanceof SqlSource.Join ? isolate(s) : s;
-        List<SqlSelect.Projection> named = new ArrayList<>();
-        for (OutputCol o : over.outputs()) {
-            named.add(new SqlSelect.Projection(SqlExpr.Column.of(over.from().alias(), o), o.name(),
-                    new OutputCol(o.name(), o.type(), o.nullable(), OutputCol.Origin.DERIVED)));
-        }
-        return over.withProjections(named);
+        return SaidColumns.said(rows, java.util.Set.of());
+    }
+
+    /** The shared relations of the statement being lowered whose columns are said ({@link SaidColumns}). */
+    private java.util.Set<String> said() {
+        return sharing == null ? java.util.Set.of() : sharing.said;
     }
 
     /** A lambda over the table's row ({@code scan}, the table read under one alias) as one expression over that alias:
@@ -1024,7 +1043,7 @@ public final class Lowerer {
         // its declared key noted under its alias (keyed: KeyedCounts, PR #81's final review, 2026-11-09)
         SqlSource.Table table = keyed(t, new SqlSource.Table(t.table(), nextAlias(),
                 OutputCol.declaredQuoted(outputsOf(t.info(), OutputCol.Origin.PHYSICAL), t.quotedColumns()), t.call(),
-                t.storedTypes(), new com.legend.sql.NameQuoting(t.quotedSchema(), t.quotedTable())));
+                t.storedTypes(), quotingOf(t)));
         if (!swaps.isEmpty()) {
             SqlQuery rows = TableSwaps.rows(t, swaps.peek());
             if (rows != null) {
@@ -1045,7 +1064,7 @@ public final class Lowerer {
     }
 
     private static com.legend.sql.NameQuoting quotingOf(TypedTableReference t) {
-        return new com.legend.sql.NameQuoting(t.quotedSchema(), t.quotedTable());
+        return new com.legend.sql.NameQuoting(t.quotedSchema(), t.quotedTable(), t.in());
     }
 
     private static java.util.Set<String> quotedOf(TypedTableReference t, List<String> columns) {
@@ -1106,7 +1125,8 @@ public final class Lowerer {
         return lower(List.of(new TypedVariable(name, type)));
     }
 
-    /** Whether {@code spec} is a USER {@code toOne()} over a relation (never the conformance {@code trustOne}). */
+    /** Whether {@code spec} is a USER {@code toOne()} over a table's rows (never the conformance {@code trustOne}): one
+     *  table's own {@code toOne()} is the table, and no call by now (the inliner's {@code tablesPicked}). */
     private static boolean checkedToOne(TypedSpec spec) {
         return spec instanceof com.legend.compiler.spec.typed.TypedNativeCall tc
                 && Pure.isToOneCall(tc.callee().qualifiedName())
@@ -1143,7 +1163,7 @@ public final class Lowerer {
         }
         // A terminal concatenate is a BARE set operation — no wrapping SELECT *.
         if (spec instanceof TypedConcatenate c) {
-            return union(c);
+            return union(c, this::rootBranch, true);
         }
         // ANY relation-ish root — a table, the .rows collection, or ONE
         // ROW (an at()-pick: a one-row TABULAR, matching ResultShape) —
@@ -1152,8 +1172,8 @@ public final class Lowerer {
         if (Type.schemaView(spec.info().type()) instanceof Type.RelationType rrt) {
             SqlQuery rows = Fold.collectionRootEgress(relation(spec), rrt,
                     Stamps.isMany(spec), this::nextAlias);
-            // a relation's toOne() at the statement's ROOT: the database checks it is exactly one row (D2, the user,
-            // 2026-11-07: "sql guard is good"); a toOne nested in a pipeline keeps upstream's look-through
+            // the toOne() of a table's rows at the statement's ROOT: the database checks it is exactly one row; a toOne
+            // nested in a pipeline keeps upstream's look-through
             return checkedToOne(spec) ? ToOneGuard.exactlyOne(rows, this::nextAlias) : rows;
         }
         // relation->map(row|scalar) at the ROOT is the single-column
@@ -1417,7 +1437,7 @@ public final class Lowerer {
      *  lowers to the expression's own name, so the step reads the previous round's rows; the database stops when a
      *  round yields none. The expression's columns are the base's. */
     private SqlSelect recurse(com.legend.compiler.spec.typed.TypedRecurse r) {
-        SqlSelect base = relation(r.source());
+        SqlSelect base = SaidColumns.said(relation(r.source()), said());
         // upper case: Snowflake refuses a recursive CTE whose quoted name has a lower-case letter ("'__walk0' is an
         // invalid Recursive CTE", measured on the account 2026-12-11), and a name kept as written (the user's ruling 3)
         // is then one every dialect takes
@@ -1429,7 +1449,7 @@ public final class Lowerer {
         SqlSource.Cte before = recursions.put(param, self);
         SqlSelect step;
         try {
-            step = relation(LambdaBinding.last(r.step()));
+            step = SaidColumns.said(relation(LambdaBinding.last(r.step())), said());
         } finally {
             if (before == null) {
                 recursions.remove(param);
@@ -1496,6 +1516,9 @@ public final class Lowerer {
     /** Each table read's declared primary key, by the alias it is read under ({@link KeyedCounts}). */
     private final java.util.Map<String, List<String>> tableKeys = new java.util.HashMap<>();
 
+    /** The aliases of the rows a mapping ties to the row around them ({@link JoinedTables}, {@link QuestionJoins}). */
+    private final java.util.Set<String> tied = new java.util.HashSet<>();
+
     /** {@code table}, its key noted under its alias ({@link #tableKeys}). */
     private SqlSource.Table keyed(TypedTableReference t, SqlSource.Table table) {
         if (!t.key().isEmpty()) {
@@ -1510,36 +1533,6 @@ public final class Lowerer {
         if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
             return sharedRead(frame, spec);
         }
-        // POSITIONAL reads over a relation: at(n) IS slice(n, n+1);
-        // first()/head() IS limit 1 — row selection, not value extraction
-        if (spec instanceof TypedNativeCall pc
-                && !pc.args().isEmpty()
-                && Type.relationValued(pc.args().get(0).info())) {
-            String fqn = pc.callee().qualifiedName();
-            if (fqn.equals("meta::pure::functions::collection::at")
-                    && pc.args().size() == 2
-                    && pc.args().get(1) instanceof TypedCInteger n) {
-                var one = ExprType.one(
-                        Type.Primitive.INTEGER);
-                return relation(new TypedSlice(
-                        pc.args().get(0),
-                        new TypedCInteger(
-                                n.value().longValue(), one),
-                        new TypedCInteger(
-                                n.value().longValue() + 1, one),
-                        pc.args().get(0).info(), TypedSlice.OF_A_RELATION));
-            }
-            if ((fqn.equals("meta::pure::functions::collection::first")
-                    || fqn.equals("meta::pure::functions::collection::head"))
-                    && pc.args().size() == 1) {
-                var one = ExprType.one(
-                        Type.Primitive.INTEGER);
-                return relation(new TypedLimit(
-                        pc.args().get(0),
-                        new TypedCInteger(1L, one),
-                        pc.args().get(0).info()));
-            }
-        }
         return switch (spec) {
             case TypedSourceUrl su -> SqlSelect.starOf(
                     new SqlSource.SourceUrl(unswapped(su.url(), "the source URL "), nextAlias(),
@@ -1551,6 +1544,10 @@ public final class Lowerer {
             // a VIEW at relation position: its body lowered flat, a name is not a nesting (the audit's K5, 2026-11-17;
             // the two-form LoweringForms#view, identical in both forms, deleted by the edition's E0c, 2026-11-25)
             case TypedViewRelation v -> relation(v.body());
+            // an access point's read: inlined at G½, never here
+            case com.legend.compiler.spec.typed.TypedAccessPointRead read -> throw read.escaped();
+            case com.legend.compiler.spec.typed.TypedDeployedRead read -> SqlSelect.starOf(DeployedReads.source(this,
+                    unswapped(read, "what is deployed for an access point"), List.copyOf(enclosing)));
 
             case com.legend.compiler.spec.typed.TypedRawSqlRelation raw -> rawGrid(unswapped(raw, "a raw SQL relation"));
             case com.legend.compiler.spec.typed.TypedCatalogGrid g -> catalogGrid(unswapped(g, "a catalog grid"));
@@ -1560,6 +1557,9 @@ public final class Lowerer {
                     unswapped(fr, "a planned frame"));
             // a relation read over a reloaded slice's rows (B2d.2): each table it reads by its typed reference swapped
             case com.legend.compiler.spec.typed.TypedTableSwap ts -> overSlice(ts);
+            // a table the session holds, made by an earlier step (a kept relation let, phase 5 of the Deephaven landing)
+            case com.legend.compiler.spec.typed.TypedHeldTable h -> SqlSelect.starOf(new SqlSource.Held(
+                    unswapped(h, "a table its session holds").identity(), nextAlias(), h.columns()));
 
             case TypedFilter f -> filter(f);
 
@@ -1607,15 +1607,6 @@ public final class Lowerer {
                 yield (Fold.limitFolds(src) ? src : isolate(src)).withLimit(ConstBounds.intOf(l.count()));
             }
 
-            // first()/head() over a RELATION: the first row — LIMIT 1 (the
-            // result stays row-typed, one row's TABULAR).
-            case TypedNativeCall n when n.args().size() == 1
-                    && Type.relationValued(n.args().get(0).info())
-                    && (isFamily(n, Pure.AT_RELATION_FIRST, Pure.AT_COLLECTION_FIRST) || isFamily(n, Pure.AT_COLLECTION_HEAD)) -> {
-                SqlSelect src = relation(n.args().get(0));
-                yield (Fold.limitFolds(src) ? src : isolate(src)).withLimit(1L);
-            }
-
             case TypedDrop d -> {
                 SqlSelect src = relation(d.source());
                 yield (Fold.offsetFolds(src) ? src : isolate(src)).withOffset(ConstBounds.intOf(d.count()));
@@ -1645,11 +1636,14 @@ public final class Lowerer {
                             this::scalar, noScope(), this::nextAlias,
                             this::sqlTypeOf);
 
+            // each row's object as a graph writes it, and values of the row beside it
+            case TypedProject p when LambdaBinding.last(p.columns().get(0).fn()) instanceof TypedSerializeGraph g
+                    && g.source() instanceof TypedVariable -> objectRows(g, p);
+
             case TypedProject p -> project(relation(p.source()),
                     p.columns(), p.info());
 
-            case TypedConcatenate c -> SqlSelect.starOf(
-                    new SqlSource.Subselect(union(c), nextAlias(), null));
+            case TypedConcatenate c -> concatenate(c);
 
             case TypedExtendWindow w -> extendWindow(w);
 
@@ -1722,25 +1716,48 @@ public final class Lowerer {
         };
     }
 
-    /** Nested concatenates flatten into ONE multi-branch union. */
-    private SqlUnion union(TypedConcatenate c) {
-        List<SqlQuery> branches = new ArrayList<>();
-        collectBranches(c, branches);
+    /** The aliases of the unions made of a mapping's sets, whose rows are in no order ({@link
+     *  TypedConcatenate.Of#SETS}). */
+    private final java.util.Set<String> setUnions = new java.util.HashSet<>();
+
+    private SqlSelect concatenate(TypedConcatenate c) {
+        SqlUnion rows = union(c, this::relation, true);
+        String alias = nextAlias();
+        if (c.of() == TypedConcatenate.Of.SETS) {
+            setUnions.add(alias);
+        }
+        return SqlSelect.starOf(new SqlSource.Subselect(rows, alias, null));
+    }
+
+    /** A branch of the statement's own union, its cells as those of a statement's whole answer are. */
+    private SqlSelect rootBranch(TypedSpec branch) {
+        SqlSelect rows = relation(branch);
+        return Type.schemaView(branch.info().type()) instanceof Type.RelationType row
+                ? Fold.collectionRootEgress(rows, row, true, this::nextAlias) : rows;
+    }
+
+    /** Nested concatenates flatten into ONE multi-branch union, each branch by {@code rows}; {@code all}: it keeps each
+     *  row, else the distinct ones. */
+    private SqlUnion union(TypedConcatenate c, java.util.function.Function<TypedSpec, SqlSelect> rows, boolean all) {
+        List<SqlQuery> each = new ArrayList<>();
+        collectBranches(c, each, rows);
+        List<SqlQuery> branches = SaidColumns.ofUnion(each, all, said());
         List<OutputCol> outs = outputsOf(c.info());
         // a VALUE-typed concatenate carries no relation schema: the
         // union's outputs are its branches' own (SqlUnion.ofBranches)
-        return outs.isEmpty() ? SqlUnion.ofBranches(branches, true)
-                : new SqlUnion(branches, true, outs);
+        return outs.isEmpty() ? SqlUnion.ofBranches(branches, all)
+                : new SqlUnion(branches, all, outs);
     }
 
-    private void collectBranches(TypedSpec spec, List<SqlQuery> out) {
+    private void collectBranches(TypedSpec spec, List<SqlQuery> out,
+            java.util.function.Function<TypedSpec, SqlSelect> rows) {
         if (spec instanceof TypedConcatenate c) {
-            collectBranches(c.left(), out);
-            collectBranches(c.right(), out);
+            collectBranches(c.left(), out, rows);
+            collectBranches(c.right(), out, rows);
         } else {
             // a union's branch has no ORDER BY, LIMIT or OFFSET of its own
             // in SQL: a branch that sorts or slices is a subselect
-            SqlSelect branch = relation(spec);
+            SqlSelect branch = rows.apply(spec);
             out.add(branch.orderBy().isEmpty() && branch.limit() == null
                     && branch.offset() == null ? branch : isolate(branch));
         }
@@ -1754,6 +1771,11 @@ public final class Lowerer {
         SqlSelect src = relation(g.source());
         SqlSelect base = Fold.groupByFolds(src) ? src : isolate(src);
         return foldOrIsolate(base, "groupBy", b -> buildGroupBy(b, g));
+    }
+
+    private static boolean enumeration(TypedGroupBy g, String key) {
+        return Type.requireRelationSchema(g.info().type()).columns().stream()
+                .anyMatch(c -> c.name().equals(key) && c.type() instanceof Type.EnumType);
     }
 
     private SqlSelect buildGroupBy(SqlSelect base0, TypedGroupBy g) {
@@ -1773,8 +1795,9 @@ public final class Lowerer {
                     ? scalar(LambdaBinding.last(k.fn().get()), (v, name) -> resolveOrThrow(base, name))
                     : resolveOrThrow(base, k.column());
             // an enum-DECODE key groups on its RAW source (C1.4, engine
-            // parity); the projection keeps the decoded name
-            SqlExpr key = com.legend.sql.DecodeShapes.sourceExpr(e).orElse(e);
+            // parity); the projection keeps the decoded name. A String's own
+            // CASE of the same shape groups on what it answers
+            SqlExpr key = enumeration(g, k.column()) ? com.legend.sql.DecodeShapes.sourceExpr(e).orElse(e) : e;
             // a NULL key (a typed empty: a property no class declares) groups
             // as a value of the contract's declared type, CAST(NULL AS t): a
             // constant key is an expression only where it is typed (Postgres,
@@ -1788,10 +1811,9 @@ public final class Lowerer {
                             && c.name().equals(k.column()) ? null : k.column(),
                     Fold.named(contract, k.column())));
         }
-        AggCols ac = aggCols(base, g.aggs(), calCtx, contract);
+        AggCols ac = aggCols(base, g.aggs(), calCtx, contract, List.of());
         ps.addAll(ac.ps());
-        return ac.base().withGroupBy(keys)
-                .withProjections(ps);
+        return GroupLists.reduced(this, ac.base().withGroupBy(keys).withProjections(ps), g.aggs(), contract);
     }
 
     /** One envelope lambda lowered STRICTLY against the base select —
@@ -1836,175 +1858,98 @@ public final class Lowerer {
                         p.outputName(), p.out())));
     }
 
+    /** {@code g}'s envelope: its objects as one array, or, streamed, one a row, in the order asked for, and only that
+     *  one; an object alone as it is. */
     private SqlSelect serializeGraph(TypedSerializeGraph g,
             boolean streamRoot) {
-        SqlSelect src = relation(g.source());
-        SqlSelect base0 = Fold.groupByFolds(src) ? src : isolate(src);
+        List<Sorts.Apart> each = g.writers().stream().map(w -> objects(w, List.of(), List.of())).toList();
+        Sorts.Apart objects = each.size() == 1 ? each.get(0) : Sorts.inTurn(this, each);
+        SqlExpr object = objects.rows().projections().get(0).expr();
+        if (!g.arrayWrap() || streamRoot) {
+            SqlSelect rows = objects.rows().withProjections(resultColumn(object));
+            return g.arrayWrap() ? rows.withOrderBy(objects.order()) : rows;
+        }
+        return objects.rows().withProjections(resultColumn(
+                new SqlExpr.JsonArrayAgg(object, Sorts.placingNulls(objects.order()))));
+    }
+
+    private static List<SqlSelect.Projection> resultColumn(SqlExpr value) {
+        return List.of(new SqlSelect.Projection(value, "result",
+                new OutputCol("result", PureSql.type(Type.Primitive.STRING), false)));
+    }
+
+    /** The rows of {@code p}: the object {@code g} writes of each, then the other columns. */
+    private SqlSelect objectRows(TypedSerializeGraph g, TypedProject p) {
+        List<TypedSpec> over = new ArrayList<>(g.children());
+        over.set(0, p.source());
+        List<OutputCol> outputs = outputsOf(p.info());
+        Sorts.Apart rows = objects((TypedSerializeGraph) g.withChildren(over),
+                p.columns().subList(1, p.columns().size()), outputs.subList(1, outputs.size()));
+        return rows.rows().withOrderBy(rows.order());
+    }
+
+    /** The objects {@code g} writes of its own rows, one a row, {@code beside} each what the row holds of {@code shown},
+     *  the order asked of them apart. */
+    private Sorts.Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown, List<OutputCol> beside) {
+        Sorts.Apart asked = Sorts.apart(this, relation(g.source()));
+        SqlSelect base0 = asked.rows();
         SqlSelect[] fr = {base0};
         // no fold pass's resolver (its reads have no isolate-and-retry behind them): the budget refuses nothing
         ColumnResolver own = scopedResolver(base0, g.rowVar(), Fold.Budget.unbounded());
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
-        java.util.Set<String> arrayProps = new java.util.LinkedHashSet<>();
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
-            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonDateWrap(
-                    envelopeScalar(leaf, fr[0], "serialize leaf"),
-                    Fold.leafResultType(leaf)), this::nextAlias));
+            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(
+                    envelopeScalar(leaf, fr[0], "serialize leaf"), leaf), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
-        for (var child : g.nested()) {
-            kv.add(new SqlExpr.StringLit(child.property()));
-            if (child.node().arrayWrap()) {
-                arrayProps.add(child.property());
-            }
-            if (child.node().inlineChild()) {
-                // EMBEDDED child: same-row json object (task #78 H4b)
-                kv.add(inlineWrapped(fr, child.node(), hoists, List.of(child.property())));
-                continue;
-            }
-            enclosing.push(own);
-            try {   // a CHECKED child rides a lateral envelope (CheckedEnvelope.childTerm)
-                kv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
-                        child, hoists, this::nextAlias, List.of()));
-            } finally {
-                enclosing.pop();
-            }
-        }
-        // includeType: (typeKey, concrete-type) leads each object
-        List<SqlExpr> baseKv = kv;
-        if (g.typeKeyName() != null && g.classFqn() != null && !g.bareValue()) {
-            baseKv = new ArrayList<>();
-            baseKv.add(new SqlExpr.StringLit(g.typeKeyName()));
-            baseKv.add(new SqlExpr.StringLit(SnapshotEnvelope.typeName(g.classFqn(), g.fqTypePath())));
-            baseKv.addAll(kv);
-        }
+        nested(fr, g, own, hoists, List.of(), kv);
         // bareValue: a to-many PRIMITIVE leaf aggregates raw values.
         // removeNull/removeEmpty: per-key json_object singletons folded
         // through json_merge_patch — RFC 7386 merge REMOVES null-valued
         // keys, which IS the engine's removePropertiesWithNullValues;
-        // removeEmptySets maps a child's '[]' aggregate to NULL first.
+        // removeEmptySets maps an empty list to NULL first.
         SqlExpr obj = g.bareValue() ? kv.get(1)
-                : g.removeNullKeys() || g.removeEmptySets()
-                        ? SnapshotEnvelope.mergePatchObject(baseKv,
-                                arrayProps, g.removeEmptySets())
-                        : new SqlExpr.JsonObject(baseKv);
-        // ->subType views: DISJOINT members -> ONE CASE over the witnesses;
-        // a member's branch serializes fr[0] + subtype fields IN FULL (engine
-        // keeps "coordinate":null on member rows); non-members fall through
-        if (!g.subTypePatches().isEmpty() && !g.bareValue()) {
-            List<SqlExpr.Case.When> whens = new ArrayList<>();
-            for (var p : g.subTypePatches()) {
-                List<SqlExpr> pkv = new ArrayList<>();
-                if (g.typeKeyName() != null) {
-                    pkv.add(new SqlExpr.StringLit(g.typeKeyName()));
-                    pkv.add(new SqlExpr.StringLit(
-                            SnapshotEnvelope.typeName(p.subTypeFqn(), g.fqTypePath())));
-                }
-                pkv.addAll(kv);
-                for (TypedFuncCol leaf : p.leaves()) {
-                    pkv.add(new SqlExpr.StringLit(leaf.name()));
-                    pkv.add(Fold.jsonDateWrap(
-                            envelopeScalar(leaf, fr[0], "subType patch leaf"),
-                            Fold.leafResultType(leaf)));
-                }
-                for (var child : p.children()) {
-                    pkv.add(new SqlExpr.StringLit(child.property()));
-                    enclosing.push(own);
-                    try {
-                        pkv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
-                                child, hoists, this::nextAlias, List.of()));
-                    } finally {
-                        enclosing.pop();
-                    }
-                }
-                SqlExpr member = envelopeScalar(p.member(), fr[0],
-                        "subType membership witness");
-                whens.add(new SqlExpr.Case.When(member,
-                        new SqlExpr.JsonObject(pkv)));
-            }
-            obj = new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
-        }
+                : SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv));
+        obj = ofItsClass(fr, g, kv, obj, own, hoists, List.of());
         // CHECKED envelope: {defects: [...], value: obj} — extracted rule
         if (g.checkedConstraints() != null) {
             obj = CheckedEnvelope.wrap(g, obj,
-                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists);
+                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists, sourceOf(fr, g));
         }
-        if (g.objectRefPrefix() != null) {   // ASOR {objectReference, value}
+        if (g.objectReference() != null) {   // ASOR {objectReference, value}
             String connection = objectReferenceConnection == null ? null : objectReferenceConnection.get();
             if (connection == null) {
                 throw new IllegalStateException("an object reference names the connection its door hands the planner"
                         + " (PlanEnv.configure, or withObjectReferenceConnection): this Lowerer was handed none");
             }
-            obj = SnapshotEnvelope.asorWrap(g, connection, obj,
+            obj = SnapshotEnvelope.asorWrap(g.objectReference(), connection, obj,
                     k -> envelopeScalar(k, fr[0], "objectReference pk"));
         }
-        SqlSelect envelope = fr[0];
-        SqlExpr result;
-        if (g.arrayWrap()) {
-            List<SqlExpr.JsonArrayAgg.Key> okeys =
-                    new ArrayList<>(g.orderKeys().size());
-            for (TypedFuncCol k : g.orderKeys()) {
-                if (!k.name().startsWith(TypedSerializeGraph.PK_ORDER_PREFIX)) {
-                    // union WITNESS key: DESC (TRUE-first), load-bearing
-                    okeys.add(new SqlExpr.JsonArrayAgg.Key(
-                            envelopeScalar(k, fr[0], "envelope order key"), true));
-                    continue;
-                }
-                // PK determinism key: ASC and BEST-EFFORT — an explicit
-                // fr[0] projection resolves normally; a star pass-through
-                // resolves against the DRIVING (leftmost) source only (pk
-                // spellings collide across tables — never bind a guessed
-                // join side). Pruned or ambiguous columns skip, scan order
-                // stands.
-                String col = k.name().substring(
-                        TypedSerializeGraph.PK_ORDER_PREFIX.length());
-                boolean explicit = fr[0].projections().stream()
-                        .anyMatch(p -> col.equals(p.outputName()));
-                SqlExpr pkE = null;
-                if (explicit) {
-                    if (attempt(() -> scalar(LambdaBinding.last(k.fn()),
-                            (v, name) -> resolveOrThrow(fr[0], name)))
-                            instanceof Resolution.Resolved r) {
-                        pkE = r.expr();
-                    }
-                } else if (fr[0].projections().isEmpty()
-                        || fr[0].projections().stream().anyMatch(
-                                p -> p.expr() instanceof SqlExpr.Star)) {
-                    pkE = Fold.sourceColumnDriving(fr[0].from(), col);
-                }
-                if (pkE instanceof SqlExpr.Column pc
-                        && !Fold.physicallyRenderable(fr[0].from(), pc)) {
-                    pkE = null;   // stale stamping — skip, scan order stands
-                }
-                if (pkE != null) {
-                    okeys.add(new SqlExpr.JsonArrayAgg.Key(pkE, false));
-                }
-            }
-            // UNION-MEMBER serial order (engine contract: union members
-            // serialize in BRANCH DECLARATION order — the engine's stitch
-            // is serial per member; json_group_array inherits scan order):
-            // a UNION ALL under pass-through selects gains a per-branch
-            // ordinal projection, NEGATED because the ordered-agg renders
-            // DESC (the witness TRUE-first contract). SQL-level only —
-            // the typed schema never sees the column.
-            SqlSelect withOrd = UnionSerialOrder.inject(fr[0]);
-            if (withOrd != null) {
-                envelope = withOrd;
-                okeys.add(0, new SqlExpr.JsonArrayAgg.Key(
-                        resolveOrThrow(envelope, UnionSerialOrder.COLUMN), true));
-            }
-            if (streamRoot) {
-                return StreamingGraphRoot.select(envelope, obj, okeys);
-            }
-            result = new SqlExpr.JsonArrayAgg(obj, okeys);
-        } else {
-            result = obj;
+        List<SqlExpr> values = shown.stream().map(c -> GraphAggDecorrelate.apply(fr,
+                envelopeScalar(c, fr[0], "a value beside an object"), this::nextAlias)).toList();
+        List<SqlSelect.Projection> columns = new ArrayList<>(List.of(new SqlSelect.Projection(obj, "result",
+                new OutputCol("result", SqlType.Scalar.JSON, false))));
+        for (int i = 0; i < values.size(); i++) {
+            columns.add(new SqlSelect.Projection(values.get(i), beside.get(i).name(), beside.get(i)));
         }
-        return envelope.withProjections(
-                List.of(new SqlSelect.Projection(result, "result",
-                        new OutputCol("result",
-                                PureSql.type(Type.Primitive.STRING),
-                                false))));
+        return new Sorts.Apart(fr[0].withProjections(columns), asked.order());
+    }
+
+    /** What the checked object that {@code g} writes was made of, over the same row: a checked object too, its
+     *  defects its own, with its own source in it; or a record, as it is. Null where it has none. */
+    private @com.legend.base.Nullable SqlExpr sourceOf(SqlSelect[] fr, TypedSerializeGraph g) {
+        for (var child : g.nested()) {
+            if (child.place() == TypedGraphTree.Place.SOURCE) {
+                TypedSerializeGraph of = child.node();
+                List<SqlExpr.CheckedDefects.Hoist> own = new ArrayList<>();
+                SqlExpr obj = inlineChildObject(fr, of, own, List.of());
+                SqlExpr under = sourceOf(fr, of);
+                return of.checkedConstraints() == null ? obj : CheckedEnvelope.wrap(of, obj,
+                        cc -> envelopeScalar(cc, fr[0], "checked constraint"), own, under);
+            }
+        }
+        return null;
     }
 
     /** An INLINE (embedded) child's json object over the parent select:
@@ -2029,40 +1974,98 @@ public final class Lowerer {
             kv.add(new SqlExpr.StringLit(leaf.name()));
             switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()),
                     (v, name) -> resolveOrThrow(base, name)))) {
-                case Resolution.Resolved r -> kv.add(Fold.jsonDateWrap(
-                        r.expr(), Fold.leafResultType(leaf)));
+                case Resolution.Resolved r -> kv.add(Fold.jsonLeaf(r.expr(), leaf));
                 case Resolution.Unfoldable u -> throw new IllegalStateException(
                         "embedded serialize leaf '" + leaf.name()
                                 + "' references column '" + u.column()
                                 + "', unresolvable in the parent envelope");
             }
         }
-        for (var child : g.nested()) {
-            kv.add(new SqlExpr.StringLit(child.property()));
-            if (child.node().inlineChild()) {
-                List<String> path = new ArrayList<>(prefix);
-                path.add(child.property());
-                kv.add(inlineWrapped(fr, child.node(), hoists, path));
-            } else {
-                enclosing.push(scopedResolver(base, g.rowVar(), Fold.Budget.unbounded()));
+        ColumnResolver own = scopedResolver(base, g.rowVar(), Fold.Budget.unbounded());
+        nested(fr, g, own, hoists, prefix, kv);
+        return ofItsClass(fr, g, kv, SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv)), own, hoists, prefix);
+    }
+
+    /** {@code obj}, the object {@code g} writes of {@code kv}; of a row that is of a class under its own which the
+     *  tree has a node for, the object with what that node adds. The first node a row is of says all it shows: one
+     *  CASE over their witnesses, and a row of none is written as it was. */
+    private SqlExpr ofItsClass(SqlSelect[] fr, TypedSerializeGraph g, List<SqlExpr> kv, SqlExpr obj, ColumnResolver own,
+            List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
+        if (g.subTypePatches().isEmpty() || g.bareValue()) {
+            return obj;
+        }
+        List<SqlExpr.Case.When> whens = new ArrayList<>();
+        for (var p : g.subTypePatches()) {
+            List<SqlExpr> pkv = new ArrayList<>();
+            if (g.typeKeyName() != null) {
+                pkv.add(new SqlExpr.StringLit(g.typeKeyName()));
+                pkv.add(new SqlExpr.StringLit(
+                        SnapshotEnvelope.typeName(p.subTypeFqn(), g.fqTypePath())));
+            }
+            pkv.addAll(kv);
+            for (TypedFuncCol leaf : p.leaves()) {
+                pkv.add(new SqlExpr.StringLit(leaf.name()));
+                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
+            }
+            for (var child : p.children()) {
+                pkv.add(new SqlExpr.StringLit(child.property()));
+                enclosing.push(own);
                 try {
-                    kv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
+                    pkv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
                             child, hoists, this::nextAlias, prefix));
                 } finally {
                     enclosing.pop();
                 }
             }
+            SqlExpr member = envelopeScalar(p.member(), fr[0],
+                    "subType membership witness");
+            whens.add(new SqlExpr.Case.When(member,
+                    new SqlExpr.JsonObject(pkv)));
         }
-        return new SqlExpr.JsonObject(kv);
+        return new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
+    }
+
+    /** The objects an object of {@code g} holds, each under its name: one of its own row inline, the others a subquery
+     *  of the row {@code own} reads. Of one that is there only for its broken rules nothing is written but those; its
+     *  source is written beside it ({@link #sourceOf}). */
+    private void nested(SqlSelect[] fr, TypedSerializeGraph g, ColumnResolver own,
+            List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix, List<SqlExpr> kv) {
+        for (var child : g.nested()) {
+            if (child.place() == TypedGraphTree.Place.SOURCE) {
+                continue;
+            }
+            SqlExpr value;
+            if (child.node().inlineChild()) {
+                List<String> path = new ArrayList<>(prefix);
+                path.add(child.property());
+                value = inlineWrapped(fr, child.node(), hoists, path);
+            } else {
+                enclosing.push(own);
+                try {   // a CHECKED child rides a lateral envelope (CheckedEnvelope.childTerm)
+                    value = CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
+                            child, hoists, this::nextAlias, prefix);
+                } finally {
+                    enclosing.pop();
+                }
+            }
+            if (child.place() == TypedGraphTree.Place.VALUE) {
+                kv.add(new SqlExpr.StringLit(child.property()));
+                kv.add(value);
+            }
+        }
     }
 
     /** aggregate: whole-relation reduction — aggregates only, no GROUP BY clause. */
     private SqlSelect aggregate(TypedAggregate a) {
         SqlSelect src = relation(a.source());
-        SqlSelect base = Fold.groupByFolds(src) ? src : isolate(src);
-        return foldOrIsolate(base, "aggregate", b -> {
-            AggCols ac = aggCols(b, a.aggs(), null, outputsOf(a.info()));
-            return ac.base().withProjections(ac.ps());
+        // the order rows are read in is the order each reducer that tells it reads them in
+        List<SqlSelect.SortKey> order = src.limit() == null && src.offset() == null ? src.orderBy() : List.of();
+        SqlSelect rows = order.isEmpty() ? src : src.withOrderBy(List.of());
+        return foldOrIsolate(Fold.groupByFolds(rows) ? src : isolate(src), "aggregate", b -> {
+            List<OutputCol> contract = outputsOf(a.info());
+            AggCols ac = b == src ? aggCols(rows, a.aggs(), null, contract, order)
+                    : aggCols(b, a.aggs(), null, contract, List.of());
+            return GroupLists.reduced(this, ac.base().withProjections(ac.ps()), a.aggs(), contract);
         });
     }
 
@@ -2073,20 +2076,68 @@ public final class Lowerer {
 
     private AggCols aggCols(SqlSelect base, List<TypedAggCol> aggs,
             java.util.@com.legend.base.Nullable Map<TypedAggCol, CalendarAgg.Ctx> cal,
-            List<OutputCol> contract) {
+            List<OutputCol> contract, List<SqlSelect.SortKey> order) {
         List<SqlSelect.Projection> ps = new ArrayList<>(aggs.size());
         for (TypedAggCol a : aggs) {
-            SqlExpr av = aggValue(base, a, cal == null ? null : cal.get(a));
+            SqlExpr av = Fold.readInOrder(aggColumn(base, a, cal == null ? null : cal.get(a)), order);
+            if (Windows.holdsEma(av)) {
+                throw Windows.unordered();
+            }
             // §3b: the obligation sees through wrapping Calls
-            if (Fold.orderUnionAggregateExpr(base, av)
+            if (Fold.orderUnionAggregateExpr(base, av, setUnions)
                     instanceof Fold.OrderedAggExpr oa) {
                 base = oa.base();
                 av = oa.expr();
             }
-            ps.add(new SqlSelect.Projection(av, a.name(),
-                    Fold.named(contract, a.name())));
+            ps.add(new SqlSelect.Projection(av, a.name(), aggOutput(a, contract)));
         }
         return new AggCols(base, ps);
+    }
+
+    /** What the group's select computes for {@code a}: its aggregate, or the list its reduce reads ({@link GroupLists}). */
+    private SqlExpr aggColumn(SqlSelect base, TypedAggCol a, CalendarAgg.@com.legend.base.Nullable Ctx calendar) {
+        if (!GroupLists.listed(a)) {
+            return aggValue(base, a, calendar);
+        }
+        if (aggSelectorBody(a) instanceof TypedVariable) {
+            throw new NotImplementedException(CatalogFeature.AGGREGATE_IN_GROUP_BY, "aggregate '" + a.name()
+                    + "' reads its group's rows as a list, which is not supported yet: aggregate one of their columns");
+        }
+        return new SqlAgg.Reducer(SqlAgg.Fn.LIST, List.of(mappedValue(base, a, calendar)), false, aggOrder(base, a));
+    }
+
+    private static OutputCol aggOutput(TypedAggCol a, List<OutputCol> contract) {
+        return GroupLists.listed(a) ? GroupLists.column(a, aggSelectorBody(a)) : Fold.named(contract, a.name());
+    }
+
+    /** An aggregate column over a window. */
+    private SqlSelect.Projection windowAgg(SqlSelect base, TypedAggCol a, Over over, List<OutputCol> contract) {
+        return new SqlSelect.Projection(Windows.windowize(aggColumn(base, a, null), over.partitionBy(), over.orderBy(),
+                over.frame()), a.name(), aggOutput(a, contract));
+    }
+
+    /** What {@code a}'s map gives for one row; a CALENDAR native's is the CASE over the pre-joined calendar aliases, its
+     *  value argument the value. */
+    private SqlExpr mappedValue(SqlSelect base, TypedAggCol a, CalendarAgg.@com.legend.base.Nullable Ctx calendar) {
+        TypedSpec mapBody = aggSelectorBody(a);
+        return calendar != null && CalendarAgg.calendarCallOf(mapBody) instanceof TypedNativeCall call
+                ? CalendarAgg.caseValue(call, calendar, scalar(call.args().get(3), (v, name) -> resolveOrThrow(base, name)))
+                : scalar(mapBody, (v, name) -> resolveOrThrow(base, name));
+    }
+
+    /** ORDER-SENSITIVE aggregation (sortBy before joinStrings): the key lowers in the SAME row scope as the map body and
+     *  rides inside the SQL aggregate (string_agg(x, sep ORDER BY k)). */
+    private List<SqlSelect.SortKey> aggOrder(SqlSelect base, TypedAggCol a) {
+        List<SqlSelect.SortKey> keys = new ArrayList<>(a.order().size());
+        for (TypedAggCol.AggOrder o : a.order()) {
+            SqlExpr key = scalar(LambdaBinding.last(o.key()), (v, name) -> resolveOrThrow(base, name));
+            // (a literal, the same in every row, orders nothing, and DuckDB refuses it as a key)
+            if (!SideOrdinal.literal(key)) {
+                keys.add(new SqlSelect.SortKey(key, o.ascending(), Sorts.nullsOf(new TypedSort.TypedSortKey("",
+                        o.ascending(), o.nullOrder()), false), null));
+            }
+        }
+        return keys;
     }
 
     /**
@@ -2096,6 +2147,10 @@ public final class Lowerer {
      */
     SqlAgg.Reducer aggExpr(SqlSelect base, TypedAggCol a) {
         SqlExpr e = aggValue(base, a);
+        // a pivot's cell is a group's aggregate: an EMA's values have no order there (PR #244's audit, M3)
+        if (Windows.holdsEma(e)) {
+            throw Windows.unordered();
+        }
         if (!(e instanceof SqlAgg.Reducer r)) {
             throw new IllegalStateException("aggregate '" + a.name()
                     + "' composes multiple reducers (wavg) — PIVOT USING"
@@ -2127,6 +2182,11 @@ public final class Lowerer {
     private SqlExpr aggValue(SqlSelect base, TypedAggCol a,
             CalendarAgg.@com.legend.base.Nullable Ctx calendar) {
         TypedSpec reduceBody = LambdaBinding.last(a.reduce());
+        if (GroupLists.listed(a)) {
+            throw new NotImplementedException(CatalogFeature.AGGREGATE_IN_GROUP_BY, "aggregate '" + a.name()
+                    + "' reads its group as a list, which is not supported here yet: write it as a column of groupBy,"
+                    + " aggregate or extend");
+        }
         // A cast WRAPPING the reducer (y|$y->plus()->cast(@Integer)) rides
         // AROUND the SQL aggregate: unwrap, lower the inner reducer, re-wrap
         // by the cast policy (widening/same-type is the assertion no-op —
@@ -2148,76 +2208,52 @@ public final class Lowerer {
             throw new IllegalStateException("aggregate reduce must be a native reducer call, got "
                     + reduceBody.getClass().getSimpleName());
         }
-        // A SCALAR around the reducer — y|$y->average()->round(), or the
-        // reducer inside an arithmetic run (y|$y->sum() * 2 = times([sum(y), 2]))
-        SqlExpr around = aroundReducer(base, a, call);
-        if (around != null) {
-            return around;
-        }
-        // A SCALAR OVER SEVERAL REDUCERS, no condition (y|$y->max()->toOne() - $y->min()->toOne(): a range, the DataCube
-        // timeseries library's overPeriod, 2026-10-27) -- each reducer the aggregate it is, the arithmetic around them
-        // the scalar's, as under a condition
-        if (Aggregates.reducerOrNull(call.callee()) == null) {
+        // A SCALAR around reducers (y|$y->average()->round(), y|$y->sum() * 2, a range y|$y->max() - $y->min()): each
+        // reducer the aggregate it is, the arithmetic around them the scalar's, as under a condition
+        if (!GroupLists.reduces(a, call)) {
             return overReducers(base, a, reduceBody);
         }
         SqlAgg.Fn fn = Aggregates.reducerFor(call.callee());
-        TypedSpec mapBody = aggSelectorBody(a);
-        // ORDER-SENSITIVE aggregation (sortBy before joinStrings): the key
-        // lowers in the SAME row scope as the map body and rides inside
-        // the SQL aggregate (string_agg(x, sep ORDER BY k))
-        List<SqlSelect.SortKey> aggOrder = new ArrayList<>(a.order().size());
-        for (TypedAggCol.AggOrder o : a.order()) {
-            aggOrder.add(new SqlSelect.SortKey(
-                    scalar(LambdaBinding.last(o.key()), (v, name) -> resolveOrThrow(base, name)),
-                    o.ascending(), Sorts.nullsOf(new TypedSort.TypedSortKey("", o.ascending(),
-                            o.nullOrder()), false), null));
+        if (fn == SqlAgg.Fn.EMA) {
+            // ema's two arguments, each by its place, before the loop below, which reads a reducer's arguments by their
+            // kind and not their place: so each spelling the first two reviews of PR #337 found slipped past it in its
+            // own way (a constant in the values' place read as the alpha and the alpha after it dropped; a computed
+            // alpha, a sort before the fold), and each was refused where it surfaced, in four places. Its third round
+            // states both arguments here, once
+            requireEmaArguments(call.args(), a);
         }
-        // Reducer EXTRA arguments (joinStrings('_') carries its separator;
-        // percentile carries p [+ ascending, continuous]): literal args ride
-        // along after the value; variable refs are the reducer's own
-        // collection params; anything ELSE is unsupported and must be LOUD.
+        TypedSpec mapBody = aggSelectorBody(a);
+        List<SqlSelect.SortKey> aggOrder = aggOrder(base, a);
+        // A reducer's arguments, each by its place. First the group's values: the reduce's own collection, bare, made
+        // distinct or cast. Then its constants (joinStrings('_') carries its separator; percentile carries p
+        // [+ ascending, continuous]): a literal, or a variable that is not the reduce's (a query's parameter), bound as
+        // the value it is. Anything ELSE is unsupported and must be LOUD. Read by their kind until the parity
+        // program's aggregates (2026-12-24), any variable was taken for the collection: joinStrings($separator)
+        // dropped its separator, and a reducer over a parameter's list answered the group's figure.
         List<SqlExpr> extra = new ArrayList<>();
         List<Boolean> flags = new ArrayList<>();
         TypedCast valueCast = null;
         boolean distinctValues = false;
         boolean descending = false;
-        for (TypedSpec argSpec : call.args()) {
-            if (argSpec instanceof TypedNativeCall dn
-                    && dn.callee().qualifiedName().equals(
-                            "meta::pure::functions::collection::distinct")
-                    && dn.args().size() == 1
-                    && dn.args().get(0) instanceof TypedVariable) {
-                // y|$y->distinct()->count(): DISTINCT inside the SQL
-                // aggregate (engine: count(distinct(col)))
-                distinctValues = true;
-            } else if (argSpec instanceof TypedCBoolean b) {
+        TypedSpec values = call.args().get(0);
+        if (GroupLists.distinctValues(a, values)) {
+            // y|$y->distinct()->count(): DISTINCT inside the SQL
+            // aggregate (engine: count(distinct(col)))
+            distinctValues = true;
+        } else if (values instanceof TypedCast vc && GroupLists.isTheGroup(a, vc.source())) {
+            // $x->cast(@T)->plus(): the grouped VALUES cast before
+            // reducing — a value-cast on the aggregated expression.
+            valueCast = vc;
+        } else if (!GroupLists.isTheGroup(a, values)) {
+            throw notAReducersArgument(values);
+        }
+        for (TypedSpec argSpec : call.args().subList(1, call.args().size())) {
+            if (argSpec instanceof TypedCBoolean b) {
                 flags.add(b.value());
-            } else if (argSpec instanceof TypedCString
-                    || argSpec instanceof TypedCInteger
-                    || argSpec instanceof TypedCFloat
-                    || argSpec instanceof TypedCDecimal
-                    // NEGATED numeric literal (uniqueValueOnly(-1)): pure
-                    // spells -1 as minus(1) — same literal channel
-                    || argSpec instanceof TypedNativeCall neg
-                            && neg.args().size() == 1
-                            && com.legend.builtin.Pure.AT_MATH_MINUS.contains(neg.callee().id())
-                            && (neg.args().get(0) instanceof TypedCInteger
-                                    || neg.args().get(0) instanceof TypedCFloat
-                                    || neg.args().get(0) instanceof TypedCDecimal)) {
+            } else if (constantArgument(argSpec) || argSpec instanceof TypedVariable && !GroupLists.isTheGroup(a, argSpec)) {
                 extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
-            } else if (argSpec instanceof TypedNativeCall && rowFree(argSpec)) {
-                // a constant the database computes (a library word's parameter made into one, 90 / 100: the frame
-                // offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1) -- it reads no row
-                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
-            } else if (argSpec instanceof TypedCast vc
-                    && vc.source() instanceof TypedVariable) {
-                // $x->cast(@T)->plus(): the grouped VALUES cast before
-                // reducing — a value-cast on the aggregated expression.
-                valueCast = vc;
-            } else if (!(argSpec instanceof TypedVariable)) {
-                throw new IllegalStateException("aggregate reducer argument of kind "
-                        + argSpec.getClass().getSimpleName()
-                        + " is not supported (literals only)");
+            } else {
+                throw notAReducersArgument(argSpec);
             }
         }
         Aggregates.AggFlavor flavor = Aggregates.aggFlavor(fn, flags, extra.size());
@@ -2274,18 +2310,10 @@ public final class Lowerer {
                 && !Fold.unionBacked(base.from())) {
             return new SqlAgg.Reducer(fn, List.of(), false, java.util.List.of());
         }
-        // CALENDAR native in map position: the value is the CASE over the
-        // pre-joined calendar aliases; the fn's VALUE argument aggregates
-        if (calendar != null
-                && CalendarAgg.calendarCallOf(mapBody)
-                        instanceof TypedNativeCall calCall) {
-            SqlExpr calVal = scalar(calCall.args().get(3),
-                    (v, name) -> resolveOrThrow(base, name));
-            return new SqlAgg.Reducer(fn,
-                    List.of(CalendarAgg.caseValue(calCall, calendar, calVal)),
-                    false, java.util.List.of());
+        SqlExpr value = mappedValue(base, a, calendar);
+        if (calendar != null && CalendarAgg.calendarCallOf(mapBody) != null) {
+            return new SqlAgg.Reducer(fn, List.of(value), false, java.util.List.of());
         }
-        SqlExpr value = scalar(mapBody, (v, name) -> resolveOrThrow(base, name));
         if (valueCast != null) {
             value = CastPolicy.castByPolicy(value,
                     valueCast.source().info().type(), valueCast.target(), valueCast.wire());
@@ -2487,7 +2515,7 @@ public final class Lowerer {
                         String lat = nextAlias();
                         target = target.withFrom(new SqlSource.Join(
                                 target.from(),
-                                Fold.lateralElem(r.expr(),
+                                Fold.lateralElem(CollectionLanes.withoutEmptySlots(body, r.expr()),
                                         PureSql.type(elemT),
                                         nextAlias(), lat),
                                 SqlSource.Join.Kind.LEFT_LATERAL,
@@ -2541,19 +2569,18 @@ public final class Lowerer {
                 windowRef = true;
             }
         }
-        if (predicate == null) {
+        if (predicate == null || Fold.filterSlot(src, windowRef) == Fold.FilterSlot.ISOLATE) {
             src = isolate(src);
             predicate = predicateOrThrow(src, f.predicate(), "filter", true);
+            windowRef = false;
         }
         } finally {
             verbatimEquality = prevVerbatim;
         }
-        Fold.FilterSlot slot = Fold.filterSlot(src, windowRef);
-        if (slot == Fold.FilterSlot.ISOLATE) {
-            src = isolate(src);
-            predicate = predicateOrThrow(src, f.predicate(), "filter", true);
-            slot = Fold.filterSlot(src, false);
+        if (f.stamp() == TypedFilter.Stamp.CORRELATION) {
+            tied.addAll(com.legend.sql.OuterReads.aliases(src.from()));
         }
+        Fold.FilterSlot slot = Fold.filterSlot(src, windowRef);
         return switch (slot) {
             case WHERE -> {
                 // the EXISTS as lowered at every door (S367, amended 2026-12-02: legend-engine's join to the distinct
@@ -2568,48 +2595,14 @@ public final class Lowerer {
         };
     }
 
-    /** The scalar-around-the-reducer shape: the ONE reducer among the
-     *  operands (direct, or inside an arithmetic run) lowers as the
-     *  aggregate, the rest as literals (no row scope), the scalar's rule
-     *  applies around it; null for any other shape. */
-    private @com.legend.base.Nullable SqlExpr aroundReducer(SqlSelect base, TypedAggCol a,
-            TypedNativeCall call) {
-        if (Aggregates.reducerOrNull(call.callee()) != null || call.args().isEmpty()) {
-            return null;
-        }
-        List<TypedNativeCall> reducers = new ArrayList<>();
-        for (TypedSpec arg : call.args()) {
-            for (TypedSpec e : arg instanceof TypedCollection run ? run.elements() : List.of(arg)) {
-                if (e instanceof TypedNativeCall rc && Aggregates.reducerOrNull(rc.callee()) != null) {
-                    reducers.add(rc);
-                }
-            }
-        }
-        if (reducers.size() != 1) {
-            return null;
-        }
-        TypedNativeCall reducer = reducers.get(0);
-        SqlExpr inner = aggValue(base, new TypedAggCol(a.name(), a.map(),
-                new TypedLambda(a.reduce().parameters(),
-                        List.of(reducer), a.reduce().info()),
-                a.order()));
-        java.util.function.Function<TypedSpec, SqlExpr> operand =
-                e -> e == reducer ? inner : scalar(e, noScope());
-        List<SqlExpr> wrapped = new ArrayList<>();
-        for (TypedSpec arg : call.args()) {
-            wrapped.add(arg instanceof TypedCollection run ? listLiteral(run, operand) : operand.apply(arg));
-        }
-        return written(call, wrapped);
-    }
-
-    /** A reduce body of SEVERAL REDUCERS under a condition, or one reducer under a cast: each reducer of the reduce's
+    /** A reduce body of reducers under a condition, a cast or a scalar: each reducer of the reduce's
      *  collection lowers as the aggregate it is (one reducer's agg column, {@link #aggValue}), the condition, its arms,
      *  the casts and the arithmetic around them by the scalar's rule -- one CASE, which {@link Windows#windowize}
      *  windows reducer by reducer. A read of the collection other than a reducer's is the scalar rule's error (no row
      *  scope). */
     private SqlExpr overReducers(SqlSelect base, TypedAggCol a, TypedSpec e) {
         return switch (e) {
-            case TypedNativeCall c when Aggregates.reducerOrNull(c.callee()) != null -> aggValue(base,
+            case TypedNativeCall c when GroupLists.reduces(a, c) -> aggValue(base,
                     new TypedAggCol(a.name(), a.map(), new TypedLambda(a.reduce().parameters(), List.of(c), a.reduce().info()),
                             a.order()));
             case TypedIf i -> {
@@ -2618,6 +2611,15 @@ public final class Lowerer {
                 yield LeanRules.ofCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB,
                         asCondition(i.condition(), () -> overReducers(base, a, i.condition())),
                         overReducers(base, a, thenB), elseB == null ? new SqlExpr.NullLit() : overReducers(base, a, elseB)));
+            }
+            // whether a group holds a value: their count
+            case TypedNativeCall c when GroupLists.holdsAValue(a, c) -> {
+                TypedSpec value = aggSelectorBody(a);
+                boolean empty = isFamily(c, Pure.AT_COLLECTION_IS_EMPTY);
+                yield SqlExpr.Call.of(empty ? SqlFn.LESS : SqlFn.GREATER,
+                        new SqlAgg.Reducer(SqlAgg.Fn.COUNT, value instanceof TypedVariable ? List.of()
+                                : List.of(scalar(value, (v, name) -> resolveOrThrow(base, name))), false, List.of()),
+                        new SqlExpr.IntLit(empty ? 1 : 0));
             }
             case TypedNativeCall c -> {
                 List<SqlExpr> args = new ArrayList<>();
@@ -2634,22 +2636,24 @@ public final class Lowerer {
             // line's trader screens found). Only a cast over the reduce's collection: one that reads no row keeps the
             // scalar rule below, with its whole dispatch (a variant's get, a string's +), which this walk has not
             // (2026-12-11, the PR's re-audit)
-            case TypedCast c when readsTheCollection(a, c.source()) -> cast(c, overReducers(base, a, c.source()));
+            case TypedCast c when GroupLists.reads(a, c.source()) -> cast(c, overReducers(base, a, c.source()));
             default -> scalar(e, noScope());
         };
     }
 
-    /** Whether {@code e} reads the reduce's collection: one of {@code a}'s reduce parameters. */
-    private static boolean readsTheCollection(TypedAggCol a, TypedSpec e) {
-        return a.reduce().parameters().stream()
-                .anyMatch(p -> com.legend.compiler.spec.typed.VarUse.reads(e, p));
+    private static IllegalStateException notAReducersArgument(TypedSpec argSpec) {
+        return new IllegalStateException("aggregate reducer argument of kind " + argSpec.getClass().getSimpleName()
+                + " is not supported (literals only)");
     }
 
     /** The list literal a collection lowers to — ONE construction site;
-     *  the element lowering is the caller's channel (plain or window). */
+     *  the element lowering is the caller's channel (plain or window). What a filter left out of a written list is no
+     *  element of it, in any channel; an operator's operand that is empty stays one, and makes the operator's value. */
     static SqlExpr listLiteral(TypedCollection c,
             java.util.function.Function<TypedSpec, SqlExpr> element) {
-        return new SqlExpr.ArrayLit(c.elements().stream().map(element).toList());
+        SqlExpr written = new SqlExpr.ArrayLit(c.elements().stream().map(element).toList());
+        return !c.operatorRun() && c.elements().stream().anyMatch(CollectionLanes::underACondition)
+                ? new SqlExpr.CompactList(written) : written;
     }
 
     /** A statement's WHERE with {@code predicate} appended: conjunct order is no answer's. (The style's merge until
@@ -2937,10 +2941,9 @@ public final class Lowerer {
                 || d.columns().equals((Type.requireRelationSchema(d.source().info().type()))
                         .columns().stream().map(Type.Column::name).toList());
         if (wholeRow && d.source() instanceof TypedConcatenate tc) {
-            SqlUnion u = union(tc);
-            SqlUnion dedup = new SqlUnion(u.branches(), false, u.outputs());
+            SqlUnion u = union(tc, this::relation, false);
             SqlSource.Subselect sub = new SqlSource.Subselect(
-                    dedup, nextAlias(), null);
+                    u, nextAlias(), null);
             List<SqlSelect.Projection> projs = new ArrayList<>();
             for (Type.Column c : (Type.requireRelationSchema(d.info().type()))
                     .columns()) {
@@ -3067,6 +3070,10 @@ public final class Lowerer {
      *  expression's) -- names the grids it ranges over, a let followed to its value. A grid whose rows are also read by
      *  a column's name is refused by name: a row read as its cells is the list of them, with no column of its own. */
     private static java.util.Set<String> cellGrids(List<TypedSpec> body) {
+        if (body.stream().noneMatch(st -> st.anyNode(
+                com.legend.compiler.spec.typed.TypedRawSqlRelation.class::isInstance))) {
+            return java.util.Set.of();
+        }
         Map<String, TypedSpec> lets = new HashMap<>();
         for (TypedSpec st : body) {
             if (st instanceof TypedLet let) {
@@ -3075,8 +3082,9 @@ public final class Lowerer {
         }
         java.util.Set<String> cells = new java.util.HashSet<>();
         Map<String, String> byName = new HashMap<>();
+        java.util.Set<TypedSpec> seen = TypedSpec.nodeSet();
         for (TypedSpec st : body) {
-            scanRowReads(st, null, lets, cells, byName);
+            scanRowReads(st, null, lets, cells, byName, seen);
         }
         for (String grid : cells) {
             if (byName.containsKey(grid)) {
@@ -3089,15 +3097,20 @@ public final class Lowerer {
     }
 
     private static void scanRowReads(TypedSpec n, @com.legend.base.Nullable TypedSpec parent,
-            Map<String, TypedSpec> lets, java.util.Set<String> cells, Map<String, String> byName) {
+            Map<String, TypedSpec> lets, java.util.Set<String> cells, Map<String, String> byName,
+            java.util.Set<TypedSpec> seen) {
         if (n instanceof TypedLambda lambda && parent != null && !parent.children().isEmpty()
                 && parent.children().get(0) != n) {
             // a lambda over its operation's rows: its parameters range over the operation's source
             for (String param : lambda.parameters()) {
                 for (TypedSpec b : lambda.body()) {
-                    rowReads(b, param, gridsOf(parent.children().get(0), lets), cells, byName);
+                    java.util.Set<String> grids = gridsOf(parent.children().get(0), lets);
+                    b.eachNode(r -> rowRead(r, param, grids, cells, byName));
                 }
             }
+        }
+        if (!seen.add(n)) {
+            return;
         }
         if (n instanceof TypedPropertyAccess pa && !(pa.source() instanceof TypedVariable)
                 && lateBoundRow(pa.source())) {
@@ -3110,13 +3123,13 @@ public final class Lowerer {
             }
         }
         for (TypedSpec c : n.children()) {
-            scanRowReads(c, n, lets, cells, byName);
+            scanRowReads(c, n, lets, cells, byName, seen);
         }
     }
 
-    /** The reads of row {@code param} in {@code n}: {@code values} marks {@code grids} read as cells, any other
+    /** {@code n}, where it reads row {@code param}: {@code values} marks {@code grids} read as cells, any other
      *  property marks them read by name. */
-    private static void rowReads(TypedSpec n, String param, java.util.Set<String> grids, java.util.Set<String> cells,
+    private static void rowRead(TypedSpec n, String param, java.util.Set<String> grids, java.util.Set<String> cells,
             Map<String, String> byName) {
         if (n instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v && v.name().equals(param)
                 && lateBoundRow(v)) {
@@ -3127,9 +3140,6 @@ public final class Lowerer {
                     byName.putIfAbsent(grid, pa.property());
                 }
             }
-        }
-        for (TypedSpec c : n.children()) {
-            rowReads(c, param, grids, cells, byName);
         }
     }
 
@@ -3142,18 +3152,20 @@ public final class Lowerer {
     /** The raw grids {@code spec} reads (a let followed to its value; a lambda's body is not its rows' source). */
     private static java.util.Set<String> gridsOf(TypedSpec spec, Map<String, TypedSpec> lets) {
         java.util.Set<String> out = new java.util.HashSet<>();
-        gridsOf(spec, lets, out, new java.util.HashSet<>());
+        gridsOf(spec, lets, out, TypedSpec.nodeSet());
         return out;
     }
 
     private static void gridsOf(TypedSpec n, Map<String, TypedSpec> lets, java.util.Set<String> out,
-            java.util.Set<String> followed) {
+            java.util.Set<TypedSpec> seen) {
+        if (!seen.add(n)) {
+            return;
+        }
         switch (n) {
             case com.legend.compiler.spec.typed.TypedRawSqlRelation raw -> out.add(gridKey(raw));
-            case TypedVariable v when lets.containsKey(v.name()) && followed.add(v.name()) ->
-                    gridsOf(lets.get(v.name()), lets, out, followed);
+            case TypedVariable v when lets.containsKey(v.name()) -> gridsOf(lets.get(v.name()), lets, out, seen);
             case TypedLambda ignored -> { }
-            default -> n.children().forEach(c -> gridsOf(c, lets, out, followed));
+            default -> n.children().forEach(c -> gridsOf(c, lets, out, seen));
         }
     }
 
@@ -3210,7 +3222,27 @@ public final class Lowerer {
             }
             rows.add(cells);
         }
-        return SqlSelect.starOf(new SqlSource.Values(rows, names, alias, outputsOf(tds.info())));
+        return SqlSelect.starOf(new SqlSource.Values(rows, names, alias, holding(rows, outputsOf(tds.info()))));
+    }
+
+    /** {@code columns} as the cells written in {@code rows} have them: Pure's Decimal says no digits after the point, and a
+     *  database told of fewer than its cells have rounds what it computes from them. */
+    private static List<OutputCol> holding(List<List<SqlExpr>> rows, List<OutputCol> columns) {
+        List<OutputCol> out = new ArrayList<>(columns);
+        for (int i = 0; i < columns.size(); i++) {
+            OutputCol c = columns.get(i);
+            int scale = 0;
+            boolean written = c.type() instanceof SqlType.Decimal;
+            for (List<SqlExpr> row : rows) {
+                written &= row.get(i) instanceof SqlExpr.DecimalLit || row.get(i) instanceof SqlExpr.NullLit;
+                scale = row.get(i) instanceof SqlExpr.DecimalLit cell ? Math.max(scale, cell.value().scale()) : scale;
+            }
+            if (written) {
+                int most = Type.PrecisionDecimal.MAX_PRECISION;
+                out.set(i, new OutputCol(c.name(), new SqlType.Decimal(most, Math.min(most, scale)), c.nullable(), c.origin()));
+            }
+        }
+        return out;
     }
 
     // ==================================================================
@@ -3625,17 +3657,14 @@ public final class Lowerer {
                         Fold.named(contract, c.name())));
             }
             for (TypedAggCol a : w.aggs()) {
-                ps.add(new SqlSelect.Projection(
-                        Windows.windowize(aggValue(b, a), over.partitionBy(), over.orderBy(),
-                                over.frame()),
-                        a.name(), Fold.named(contract, a.name())));
+                ps.add(windowAgg(b, a, over, contract));
             }
             // the copies the window columns write (Fold.overCopied): past the budget, and where the base isolated reads as it
             // did, isolated and read by name
             if (Fold.overCopied(b, ps) instanceof String copied) {
                 throw new UnfoldableRef(copied);
             }
-            return b.withProjections(ps);
+            return GroupLists.reduced(this, b.withProjections(ps), w.aggs(), contract);
         });
         // a class-extent window closes its select (TypedExtendWindow
         // .extentBoundary): the query's filter lands in the OUTER WHERE
@@ -3650,14 +3679,12 @@ public final class Lowerer {
             List<OutputCol> contract = outputsOf(ea.info());
             List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
             for (TypedAggCol a : ea.aggs()) {
-                ps.add(new SqlSelect.Projection(
-                        Windows.windowize(aggValue(b, a), List.of(), List.of(), null),
-                        a.name(), Fold.named(contract, a.name())));
+                ps.add(windowAgg(b, a, new Over(List.of(), List.of(), null), contract));
             }
             if (Fold.overCopied(b, ps) instanceof String copied) {
                 throw new UnfoldableRef(copied);
             }
-            return b.withProjections(ps);
+            return GroupLists.reduced(this, b.withProjections(ps), ea.aggs(), contract);
         });
         return ea.extentBoundary() ? isolate(out) : out;
     }
@@ -3879,6 +3906,73 @@ public final class Lowerer {
         return spec;
     }
 
+    /** The refusal of an {@code ema} whose alpha is no constant: one text, wherever the alpha's spelling is met. */
+    private static com.legend.error.ModelException emaAlphaNotConstant() {
+        return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
+                "ema's alpha is a constant Float, as ema(0.1) or ema(2.0 / 11.0): an alpha a query's parameter"
+                        + " gives, or any other expression computes, has no spelling yet");
+    }
+
+    /** The refusal of an {@code ema} whose values are not its window's own (a constant, a query's parameter): one
+     *  text, wherever it is met. */
+    private static com.legend.error.ModelException emaValuesNotTheWindows() {
+        return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
+                "ema folds its window's own values, as $y->ema(0.1) over the window's y: any other value in their"
+                        + " place has no window to fold, so it is refused");
+    }
+
+    /** ema's two arguments, each by its place (its third review round's root cause: the reducer loop reads arguments
+     *  by kind, not place); the design's "What it will not do" states this rule, the one place it is written. First
+     *  the window's own values: the reduce lambda's parameter, bare or cast (a cast is every reducer's value cast,
+     *  CastPolicy's: a widening one asserts, a narrowing one converts each value); in their place a value that reads
+     *  none of the window's (a constant, a query's parameter) is refused, and so is any other expression over them
+     *  (distinct(), a sort, a map), as is an order of the reducer's own -- the window's order is the fold's. Then the
+     *  alpha: a constant ({@link #constantArgument}: a literal, or a value reading no row, ema(2.0 / 11.0)); anything
+     *  else, a query's parameter or an expression over one included, is refused. */
+    private static void requireEmaArguments(List<TypedSpec> args, TypedAggCol a) {
+        List<String> parameters = a.reduce().parameters();
+        String own = parameters.isEmpty() ? null : parameters.get(0);
+        TypedSpec values = args.get(0);
+        TypedSpec read = values instanceof TypedCast c ? c.source() : values;
+        if (!(read instanceof TypedVariable v && v.name().equals(own))) {
+            throw own != null && com.legend.compiler.spec.typed.VarUse.reads(values, own) ? emaValuesReordered()
+                    : emaValuesNotTheWindows();
+        }
+        if (!a.order().isEmpty()) {
+            throw emaValuesReordered();
+        }
+        if (args.size() != 2 || !constantArgument(args.get(1))) {
+            throw emaAlphaNotConstant();
+        }
+    }
+
+    /** A reducer's argument that is a constant, riding after the values (joinStrings('_')'s separator, percentile's
+     *  p, ema's alpha): a literal; a negated number literal (uniqueValueOnly(-1): Pure spells -1 as minus(1), the
+     *  same literal channel); or a value the database computes once, reading no row (a library word's parameter made
+     *  into one, 90 / 100: the frame offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1). */
+    private static boolean constantArgument(TypedSpec argSpec) {
+        return argSpec instanceof TypedCString
+                || argSpec instanceof TypedCInteger
+                || argSpec instanceof TypedCFloat
+                || argSpec instanceof TypedCDecimal
+                || argSpec instanceof TypedNativeCall neg
+                        && neg.args().size() == 1
+                        && com.legend.builtin.Pure.AT_MATH_MINUS.contains(neg.callee().id())
+                        && (neg.args().get(0) instanceof TypedCInteger
+                                || neg.args().get(0) instanceof TypedCFloat
+                                || neg.args().get(0) instanceof TypedCDecimal)
+                || argSpec instanceof TypedNativeCall && rowFree(argSpec);
+    }
+
+    /** The refusal of an {@code ema} over an expression of its window's values (made distinct, sorted, mapped): one
+     *  text, wherever it is met. */
+    private static com.legend.error.ModelException emaValuesReordered() {
+        return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
+                "ema folds its window's own values in the window's order: distinct(), a sort or any other expression"
+                        + " over them before it is refused -- write the ema over the window's own values (a change to"
+                        + " each value belongs in the window's map, {p,w,r|...})");
+    }
+
     /** Whether {@code spec} reads no row: literals, and functions of them (a lambda of no parameter among them, an
      *  {@code if}'s branch) -- a value the database computes once for every row. */
     private static boolean rowFree(TypedSpec spec) {
@@ -3892,8 +3986,9 @@ public final class Lowerer {
     }
 
     /**
-     * Literal Integer args (ntile n, lag/lead offset) ride along; variable
-     * refs are the window params; a value that reads no row (a library word's
+     * Literal Integer args (ntile n, lag/lead offset) ride along; a variable
+     * that is one value is a query's parameter, lowered as any scalar, and any
+     * other is the window's own (its rows, its window, its row); a value that reads no row (a library word's
      * parameter, arithmetic over one: the frame offset's rule,
      * docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1, S1d) lowered as
      * any scalar, the database's to compute; anything else is LOUD, never
@@ -3903,6 +3998,8 @@ public final class Lowerer {
         for (TypedSpec a : call.args()) {
             if (a instanceof TypedCInteger c) {
                 args.add(new SqlExpr.IntLit(c.value().longValue()));
+            } else if (a instanceof TypedVariable v && v.info().type() instanceof Type.Primitive) {
+                args.add(scalar(v, scopedResolver(base, null)));
             } else if (a instanceof TypedNativeCall && rowFree(a)) {
                 args.add(scalar(refusingFail(a), scopedResolver(base, null)));
             } else if (!(a instanceof TypedVariable)) {
@@ -4083,26 +4180,19 @@ public final class Lowerer {
         // is declared many and is ONE value a row (Equalities.oneValue). The final review of the closing batch, X1:
         // asked for a list's length, a number was "empty" on SQLite (its JSON length is 0) and a database error on
         // DuckDB and H2
-        return Equalities.oneValue(where) ? Equalities.isNone(where) : Scalars.emptiness(side, withoutEmptySlots(side, where));
+        return Equalities.oneValue(where) ? Equalities.isNone(where) : Scalars.emptiness(side, CollectionLanes.withoutEmptySlots(side, where));
     }
 
-    /** {@code where}, the list value {@code side} lowers to, with its empty slots dropped where it may hold one: a
-     *  slot is no element, so a list of them alone holds nothing (step 6B, slice 5: counted as it stood, an empty
-     *  optional value through a filter was "some", and two sides that both held nothing were not the same). */
-    private static SqlExpr withoutEmptySlots(TypedSpec side, SqlExpr where) {
-        // (a mixed list keeps its own size: its positions are its elements, and a wrapper would hide it from the rule
-        // that counts them -- the audit of slice 5's last fixes, finding 2)
-        // (only where the query's text shows the list is built with such slots: this is a count, no comparison of
-        // two list values, and a filter written on suspicion grew two of core's statements -- the SQL size pin)
-        return Equalities.aList(where) && !(where instanceof SqlExpr.TaggedList || where instanceof SqlExpr.CompactList)
-                && CollectionLanes.buildsEmptySlots(side) ? new SqlExpr.CompactList(where) : where;
+    /** {@code list} lowered to be read by position: its elements alone. */
+    private SqlExpr listOf(TypedSpec list, ColumnResolver columns) {
+        return CollectionLanes.withoutEmptySlots(list, scalar(list, columns));
     }
 
     /** {@code side}, declared many and read by no statement of its own, evaluated where it stands: the one value
      *  the SQL carries it as, or "none, or some" of the list it is. */
     private static SqlExpr readWhereItStands(TypedSpec side, SqlExpr where) {
         return Equalities.oneValue(where) ? where
-                : Equalities.noneOrSome(Scalars.emptiness(side, withoutEmptySlots(side, where)));
+                : Equalities.noneOrSome(Scalars.emptiness(side, CollectionLanes.withoutEmptySlots(side, where)));
     }
 
     /** Every value of {@code side}, a computed list, READ by the planner's statement that folds them to one
@@ -4171,13 +4261,14 @@ public final class Lowerer {
             // an expected present null cell (C5 step C): lite's null-cell marker, which the judges' canon reads as null
             case TypedCBoolean c -> new SqlExpr.BoolLit(c.value());
             // a value a planned statement answers (B2d.2, 2026-11-11): its statement, read where the value stands
-            case com.legend.compiler.spec.typed.TypedPlannedValue v -> new SqlExpr.ScalarSubquery(v.statement());
+            // (what was asked before the statement stands as itself: a database skips files by a value, not by a subquery)
+            case com.legend.compiler.spec.typed.TypedPlannedValue v -> v.statement() instanceof SqlSelect s
+                    && s.projections().size() == 1 && s.projections().getFirst().expr() instanceof SqlExpr.Call c
+                    && c.fn() == SqlFn.ASKED_BEFORE ? c : new SqlExpr.ScalarSubquery(v.statement());
             // B8: exact digits emit as DecimalLit under the Float label (see CFloat)
             case TypedCFloat c -> c.exact() != null
                     ? new SqlExpr.DecimalLit(c.exact())
-                    : SqlExpr.FloatLit.of(c.value(), java.util.Objects.requireNonNull(floatLiteralKind.get(),
-                            "a Float literal lowered with no target named: how its database computes it is the"
-                            + " target's (SqlDialect.floatLiteralKind)"));
+                    : SqlExpr.FloatLit.of(c.value(), targetFor("a Float literal").floatLiteral());
             case TypedCDecimal c ->
                     new SqlExpr.DecimalLit(c.value());
             // Date literals: full dates/timestamps render typed; PARTIAL
@@ -4191,6 +4282,10 @@ public final class Lowerer {
                     new SqlExpr.Cast(new SqlExpr.StringLit(
                             "9999-12-31T00:00:00.0000"),
                             com.legend.sql.SqlType.Scalar.TEMPORAL_TEXT, SqlExpr.Reason.DECLARED);
+            // a decimal's of the least scale: a column of it and another's is of the other's
+            case com.legend.compiler.spec.typed.TypedMissingCell c -> new SqlExpr.Cast(new SqlExpr.NullLit(),
+                    c.info().type() == Type.Primitive.DECIMAL ? new SqlType.Decimal(1, 0)
+                            : PureSql.type(c.info().type()), SqlExpr.Reason.DECLARED);
             // The EMPTY collection [] (Nil[0]) in scalar position IS SQL
             // NULL — a [0] value has no cell representation other than null
             // (the mapping enum decode chain's tail: CASE ... ELSE NULL). An empty typed as the Variant
@@ -4272,26 +4367,18 @@ public final class Lowerer {
                 // HETEROGENEOUS Pair elements (Pair<String,String> with
                 // Pair<String,Integer>: LUB Pair<String,Any>): every element
                 // CASTS to the LUB's struct shape or the array cannot type
-                if (c.info().type() instanceof Type.GenericType lubG
-                        && PlatformTypes
-                                .isPairCarrier(lubG)) {
-                    boolean uniform = c.elements().stream()
-                            .allMatch(e -> e.info().type().equals(c.info().type()));
-                    if (!uniform) {
-                        // rebuild each struct with per-field COERCION to the
-                        // LUB: Any-typed slots take the variant carrier
-                        // (to_json), never a text CAST
-                        yield new SqlExpr.ArrayLit(c.elements().stream()
-                                .map(e -> (SqlExpr) VariantShapes.pairToLub(scalar(e, columns),
-                                        e.info().type(), lubG))
-                                .toList());
-                    }
-                }
+                boolean uniform = !(c.info().type() instanceof Type.GenericType lubG && PlatformTypes.isPairCarrier(lubG))
+                        || c.elements().stream().allMatch(e -> e.info().type().equals(c.info().type()));
                 // C1 collapse ([x] = x); consumers read stamps honestly.
-                if (ValueCollections.c1Singleton(c)) {
+                if (uniform && ValueCollections.c1Singleton(c)) {
                     yield scalar(c.elements().get(0), columns);
                 }
-                SqlExpr arr = listLiteral(c, e -> scalar(e, columns));
+                // else rebuild each struct with per-field COERCION to the
+                // LUB: Any-typed slots take the variant carrier
+                // (to_json), never a text CAST
+                SqlExpr arr = listLiteral(c, e -> uniform ? scalar(e, columns) : VariantShapes.pairToLub(scalar(e, columns),
+                        e.info().type(), (Type.GenericType) c.info().type(), e.info().multiplicity() instanceof
+                                com.legend.compiler.element.type.Multiplicity.Bounded b && b.lower() == 0));
                 // pure LITERAL FLATTENING at CONSTRUCTION (audit-of-R1:
                 // consumer-site compaction was whack-a-mole — head/tail/
                 // drop/take/makeString all read raw slots): an element
@@ -4302,8 +4389,12 @@ public final class Lowerer {
                 // testSelfJoinPropertyMapping): a ROW-cells list
                 // ($r.values / hand-written property reads) keeps its
                 // NULL cells — TDSNull is DATA on the grid convention.
-                yield MixedEncoding.compacts(c) ? new SqlExpr.CompactList(arr) : arr;
+                yield MixedEncoding.compacts(c) && !(arr instanceof SqlExpr.CompactList) ? new SqlExpr.CompactList(arr) : arr;
             }
+            // an enum value's `.name` IS the value (TypedEnumValue's name string)
+            case TypedPropertyAccess pa when pa.property().equals("name")
+                    && pa.source().info().type() instanceof Type.EnumType ->
+                    scalar(pa.source(), columns);
             // $r.alias.COL — a NAVIGATE slot's struct column flattens to
             // its prefixed physical column (alias_COL).
             case TypedPropertyAccess p when p.source() instanceof TypedPropertyAccess inner
@@ -4335,34 +4426,8 @@ public final class Lowerer {
             // A property CHAIN over to(@Class) on a VARIANT (to(@Firm).boss.name):
             // every hop is a JSON field extraction; only the LEAF materializes
             // (real PCT testToClassAndAccessNestedProperty pins multi-hop).
-            case TypedPropertyAccess p when VariantShapes.variantCastBase(p) != null -> {
-                ArrayDeque<String> path = new ArrayDeque<>();
-                TypedSpec cur = p;
-                while (cur instanceof TypedPropertyAccess pa) {
-                    path.addFirst(pa.property());
-                    cur = pa.source();
-                }
-                var vc = (TypedCast) cur;
-                SqlExpr e = scalar(vc.source(), columns);
-                for (String seg : path) {
-                    e = SqlExpr.Call.of(SqlFn.VARIANT_GET, e,
-                            new SqlExpr.StringLit(seg));
-                }
-                Type leaf = p.info().type();
-                if (leaf instanceof Type.ClassType lc
-                        && !PlatformTypes.isVariant(lc)
-                        && !PlatformTypes.isAny(lc)) {
-                    // a class-typed LEAF is the unsupported-column case —
-                    // real relation runtime's verbatim rejection
-                    throw new ModelException(
-                            LegendCompileException.Phase.LOWER,
-                            com.legend.error.CompileKind.TYPE_NOT_SUPPORTED_YET, List.of(lc.fqn()));
-                }
-                yield p.info().multiplicity().isMany()
-                        ? new SqlExpr.Cast(e,
-                                new SqlType.Array(PureSql.type(leaf)), SqlExpr.Reason.DECLARED)
-                        : new SqlExpr.Cast(e, PureSql.type(leaf), SqlExpr.Reason.DECLARED);
-            }
+            case TypedPropertyAccess p when VariantShapes.variantCastBase(p) != null ->
+                    VariantShapes.read(p, n -> scalar(n, columns), classLayout, () -> "_pa" + aliasCounter++);
             case TypedPropertyAccess p when p.source()
                         instanceof TypedNewInstance ni -> {
                 TypedSpec v = ni.properties().get(p.property());
@@ -4599,10 +4664,6 @@ public final class Lowerer {
             // equality arm below — silently-true 'NYC'=='NYC' across types
             // was an audit finding.
             case TypedEnumValue e -> new SqlExpr.StringLit(e.value());
-            // an enum value's `.name` IS the value (the name string above)
-            case TypedPropertyAccess pa when pa.property().equals("name")
-                    && pa.source().info().type() instanceof Type.EnumType ->
-                    scalarStructural(pa.source(), columns);
 
             // a TYPE written as a value ([String, Integer] vs columns.type;
             // Car): type VALUES travel as their PATHS (docs/PLAN_PATH_PROGRAM_2026_10_17.md §9,
@@ -4610,9 +4671,9 @@ public final class Lowerer {
             // column types and an instance's rawType, so equality compares
             // paths and a reader resolves a namesake; a
             // printer takes the name (Scalars.pureToString)
-            case com.legend.compiler.spec.typed.TypedTypeRef tr ->
-                    new SqlExpr.StringLit(com.legend.compiler.element.type.PlatformTypes
-                            .typeValuePath(tr.target()));
+            case com.legend.compiler.spec.typed.TypedTypeRef tr when Stamps.isMany(tr) -> new SqlExpr.NullLit();   // @[m]: no value
+            case com.legend.compiler.spec.typed.TypedTypeRef tr -> new SqlExpr.StringLit(
+                    com.legend.compiler.element.type.PlatformTypes.typeValuePath(tr.target()));
             case com.legend.compiler.spec.typed.TypedPackageableRef pr
                     when pr.info().type() instanceof
                             com.legend.compiler.element.type.Type.GenericType g
@@ -4672,14 +4733,14 @@ public final class Lowerer {
             // six collection ops were hard Binder errors on singletons)
             case TypedSlice s when !Type.relationValued(s.source().info()) ->
                     ListEncodings.slice(
-                            PureSql.asList(scalar(s.source(), columns),
+                            PureSql.asList(listOf(s.source(), columns),
                                     !CollectionLanes.c1Literal(s.source())),
                             scalar(s.start(), columns),
                             scalar(s.stop(), columns),
                             !com.legend.builtin.Pure.AT_LEGEND_LITE_SLICE_AS_THE_DATABASE.contains(s.function()));
             // drop(n): the suffix from n+1; negative n drops nothing (PCT).
             case TypedDrop d when !Type.relationValued(d.source().info()) -> {
-                SqlExpr src = PureSql.asList(scalar(d.source(), columns),
+                SqlExpr src = PureSql.asList(listOf(d.source(), columns),
                         !CollectionLanes.c1Literal(d.source()));
                 yield SqlExpr.Call.of(SqlFn.LIST_SLICE, src,
                         ListEncodings.onePlus(ListEncodings.clamp0(scalar(d.count(), columns))),
@@ -4689,7 +4750,7 @@ public final class Lowerer {
             // matters because DuckDB reads a negative bound FROM THE END.
             case TypedLimit t when !Type.relationValued(t.source().info()) ->
                     SqlExpr.Call.of(SqlFn.LIST_SLICE,
-                            PureSql.asList(scalar(t.source(), columns),
+                            PureSql.asList(listOf(t.source(), columns),
                                     !CollectionLanes.c1Literal(t.source())),
                             new SqlExpr.IntLit(1),
                             ListEncodings.clamp0(scalar(t.count(), columns)));
@@ -5012,6 +5073,9 @@ public final class Lowerer {
             case com.legend.compiler.spec.typed.TypedMatchRuntime mr ->
                     scalar(MatchFold.fold(mr), columns);
             // SANCTIONED frontier default — see relation() above.
+            case com.legend.compiler.spec.typed.TypedNewInstanceCast c -> throw new NotImplementedException(
+                    CatalogFeature.M2M_NESTED_SET, "a read through the '" + c.classFqn()
+                    + "' that a set of its own maps, inside an expression, is not supported yet");
             default -> throw new NotImplementedException("scalar lowering not yet implemented for "
                     + spec.getClass().getSimpleName());
         };
@@ -5118,10 +5182,8 @@ public final class Lowerer {
      * a static one. A name that is neither is refused.
      *
      * <p>The keys the cast names are the pivot's NAMED values ({@link SqlSource.Pivot#named}, the plan path program's
-     * step 9, 2026-10-19), each the ON key's typed literal: a dialect without a native dynamic PIVOT (H2, Postgres,
-     * SQLite, MariaDB, Trino, ClickHouse, Snowflake, Databricks, BigQuery, MongoDB) pivots on them as on a static
-     * IN, with no row pinned; DuckDB runs the dynamic form. A key whose slot has no literal spelling here is refused
-     * by name.
+     * step 9, 2026-10-19), each the ON key's typed literal: a dialect pivots on them as on a static IN, with no row
+     * pinned. A key whose slot has no literal spelling here is refused by name.
      */
     private SqlSelect castOverDynamicPivot(SqlSelect base, Map<String, Type.Column> src, Type.RelationType tgtRow) {
         List<SqlSource.Pivot> dynamic = KeyedPivot.pivots(base).stream().filter(p -> p.in().isEmpty()).toList();
@@ -5153,8 +5215,10 @@ public final class Lowerer {
                 return s == pivot ? withNamed : s;
             }
         }.rewrite(base);
-        SqlSelect isolated = isolate(renamed);
-        String alias = ((SqlSource.Subselect) isolated.from()).alias();
+        // a star over the pivot and nothing more gives way to the columns that the cast names
+        SqlSelect over = renamed.projections().isEmpty() && renamed.from() == withNamed && renamed.where() == null
+                && renamed.orderBy().isEmpty() && Fold.projectionFolds(renamed) ? renamed : isolate(renamed);
+        String alias = over.from().alias();
         List<SqlSelect.Projection> projs = new ArrayList<>();
         for (Type.Column tc : tgtRow.columns()) {
             Type.Column known = src.get(tc.name());
@@ -5166,12 +5230,7 @@ public final class Lowerer {
                     throw new IllegalStateException("cast(@Relation<...>): the pivot's static column '"
                             + known.name() + "' has no typed slot in the pivot's source");
                 }
-                OutputCol.Origin origin = sc.origin();
-                if (origin == null) {
-                    throw new IllegalStateException("cast(@Relation<...>): the pivot's static column '"
-                            + known.name() + "' carries no origin in the pivot's source");
-                }
-                read = SqlExpr.Column.of(alias, known.name(), typed.type(), typed.nullable(), origin);
+                read = SqlExpr.Column.of(alias, known.name(), typed.type(), typed.nullable(), OutputCol.Origin.DERIVED);
                 out = new OutputCol(tc.name(), typed.type(), typed.nullable());
             } else {
                 String physical = physicalPivotName(tc.name());
@@ -5189,7 +5248,7 @@ public final class Lowerer {
             }
             projs.add(new SqlSelect.Projection(read, tc.name(), out));
         }
-        return isolated.withProjections(projs);
+        return over.withProjections(projs);
     }
 
     /** A generated column's PHYSICAL name from the one a cast spells (the engine's label carries the quotes). */
@@ -5378,12 +5437,12 @@ public final class Lowerer {
     }
 
     /**
-     * An EXISTS subquery projects the constant {@code 1} — its columns are
-     * never read, and {@code SELECT 1} is the reference engines' lean shape
-     * ({@code buildExistsPredicate}).
+     * An EXISTS subquery projects the constant {@code 1}, in no order — its
+     * columns and their order are never read, and {@code SELECT 1} is the
+     * reference engines' lean shape ({@code buildExistsPredicate}).
      */
     static SqlSelect select1(SqlSelect s) {
-        return s.withProjections(List.of(new SqlSelect.Projection(
+        return s.withOrderBy(List.of()).withProjections(List.of(new SqlSelect.Projection(
                 new SqlExpr.IntLit(1), null, null)));
     }
 

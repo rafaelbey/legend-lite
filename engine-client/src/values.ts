@@ -73,6 +73,20 @@ export function exactInteger(v: bigint): number | bigint {
   return v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v;
 }
 
+/** What a cell holds that is said by its JSON: a number, a text or a truth. A number whose digits a double would drop is their
+ *  text, and a structure is its text, as every structure is. A number that JSON has not (`NaN`) is its name, as lite writes it. */
+export function heldIn(json: string): string | number | bigint | boolean | null {
+  if (/^["tfn]/.test(json)) return JSON.parse(json) as string | boolean | null;
+  // a structure, or a name that DuckDB writes bare
+  if (!/^-?\d/.test(json)) return json;
+  if (/^-?\d+$/.test(json)) return exactInteger(BigInt(json));
+  const near = Number(json);
+  return digitsOf(String(near)) === digitsOf(json) ? near : json;
+}
+
+/** A number's digits from its first that is no 0 to its last, wherever its point is. */
+const digitsOf = (number: string): string => number.replace(/e.*|[-.]/gi, '').replace(/^0+|0+$/g, '');
+
 /** A numeric cell as an exact decimal: its unscaled integer and scale. Null when it is not one. */
 export function asDecimal(v: unknown): { unscaled: bigint; scale: number } | null {
   if (typeof v === 'bigint') return { unscaled: v, scale: 0 };
@@ -86,6 +100,20 @@ export function asDecimal(v: unknown): { unscaled: bigint; scale: number } | nul
   const frac = m[3] ?? '';
   const unscaled = BigInt(`${m[2]}${frac}`);
   return { unscaled: m[1] === '-' ? -unscaled : unscaled, scale: frac.length };
+}
+
+/** Which of two numeric cells comes first, by all their digits: below zero where `a` does. `NaN` comes after every number. */
+export function byNumber(a: unknown, b: unknown): number {
+  const x = asDecimal(a);
+  const y = asDecimal(b);
+  // a float that is written with an exponent, or is no number
+  if (x === null || y === null) {
+    const [p, q] = [Number(a), Number(b)];
+    return Number(Number.isNaN(p)) - Number(Number.isNaN(q)) || p - q;
+  }
+  const scale = Math.max(x.scale, y.scale);
+  const apart = x.unscaled * 10n ** BigInt(scale - x.scale) - y.unscaled * 10n ** BigInt(scale - y.scale);
+  return apart < 0n ? -1 : apart > 0n ? 1 : 0;
 }
 
 /** The exact sum of numeric cells, as decimal text at the widest scale among them. */
@@ -114,29 +142,6 @@ export function timestampFromText(text: string): string {
   if (!m) return text;
   const frac = (m[3] ?? '').slice(0, 6).replace(/0+$/, '');
   return `${m[1]}T${m[2]}${frac ? `.${frac}` : ''}`;
-}
-
-/**
- * JSON with its numbers EXACT: an integer past 2^53 becomes a bigint and a number whose
- * digits a double would drop keeps its text; every other number is the number it was.
- * JSON.parse hands the reviver each number's source text (a current browser's feature);
- * one that cannot is refused rather than read lossily.
- */
-export function parseExact(text: string): unknown {
-  return JSON.parse(text, function reviver(_key: string, value: unknown, context?: { source?: string }) {
-    if (typeof value !== 'number') return value;
-    const source = context?.source;
-    if (source === undefined) {
-      throw new Error('this browser cannot read numbers exactly (JSON.parse source text access); '
-        + 'DataCube needs a current Chrome, Edge, Firefox or Safari');
-    }
-    if (/^-?\d+$/.test(source)) {
-      return Number.isSafeInteger(value) ? value : exactInteger(BigInt(source));
-    }
-    const plain = source.includes('e') || source.includes('E') ? null
-      : source.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-    return plain === null || String(value) === plain ? value : source;
-  } as (this: unknown, key: string, value: unknown) => unknown);
 }
 
 /**

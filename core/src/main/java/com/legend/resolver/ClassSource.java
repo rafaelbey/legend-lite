@@ -2,8 +2,6 @@ package com.legend.resolver;
 
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedSpec;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
 /**
  * The resolver's view of one (mapping, class) pair &mdash; the synthesized
@@ -27,13 +25,25 @@ import java.util.Map;
  *
  * @param mappingFqn the mapping this extraction was resolved against
  * @param classFqn   the mapped class
- * @param setId      the binding's set id, or {@code null} for the default set
+ * @param setId      the set's effective id ({@code SetId}), or null for a source no binding gives (a JSON frame)
  * @param pipeline   the relation pipeline (body minus the map terminal) —
  *                   mapping ~filter / joinslots / groupBy / distinct intact
  * @param rowVar     the map lambda's row parameter name
  * @param bindings   property name &rarr; the {@code ^Class} value expression
- *                   (LinkedHashMap: declaration order is load-bearing)
+ *                   (LinkedHashMap: declaration order is load-bearing); a
+ *                   {@code TypedRefusal} for a property that cannot be read
  * @param rowType    the pipeline's output row schema
+ * @param over       the source a model-to-model set is composed over, its
+ *                   source class's; null for a set that reads its own rows
+ * @param merged     whether any of its rows are a merge operation's, its own, those of the source it is composed
+ *                   over or those a navigation re-roots it on: a graph fetch of them, which would make one object of
+ *                   those the merge matches, is refused
+ * @param context    what it was read in: the mapping and runtime, the chain,
+ *                   the JSON connections, and the constructed tree whose
+ *                   instances it reads as inline rows. Every navigation
+ *                   target, subtype cast and association join fetched FOR
+ *                   this source is read in it too: read outside it, a target
+ *                   would come from other data than its source does
  */
 public record ClassSource(
         String mappingFqn,
@@ -43,11 +53,11 @@ public record ClassSource(
         String rowVar,
         Map<String, TypedSpec> bindings,
         Type.RelationType rowType,
-        @com.legend.base.Nullable String sourceClass,
-        Map<String, String> deferredWalls,
+        @com.legend.base.Nullable ClassSource over,
         String composedPrefix,
         @com.legend.base.Nullable String castGate,
-        @com.legend.base.Nullable String scope) {
+        boolean merged,
+        StoreResolver.Context context) {
 
     /** The setId of a resolver-built UNION source (an operation-set union
      * synthesized here over its members, or a concatenated-navigation
@@ -56,58 +66,7 @@ public record ClassSource(
 
 
     public ClassSource {
-        bindings = Collections.unmodifiableMap(new LinkedHashMap<>(bindings));
-        deferredWalls = Collections.unmodifiableMap(
-                new LinkedHashMap<>(deferredWalls));
-    }
-
-    /** Without a scope. */
-    public ClassSource(String mappingFqn, String classFqn,
-            @com.legend.base.Nullable String setId, TypedSpec pipeline,
-            String rowVar, Map<String, TypedSpec> bindings,
-            Type.RelationType rowType,
-            @com.legend.base.Nullable String sourceClass,
-            Map<String, String> deferredWalls, String composedPrefix,
-            @com.legend.base.Nullable String castGate) {
-        this(mappingFqn, classFqn, setId, pipeline, rowVar, bindings,
-                rowType, sourceClass, deferredWalls, composedPrefix, castGate, null);
-    }
-
-    /**
-     * THE SCOPE a class source was resolved under (the constructed-tree
-     * id when this source reads a query's CONSTRUCTED instance as inline
-     * rows; null for the graph's stores). Every navigation target,
-     * subtype cast and association join fetched FOR this source passes
-     * it on ({@code ClassSources.get} requires it) — a target resolved
-     * outside its source's scope would read the store table where the
-     * source reads the query's inline rows (user ruling 2026-09-02: the
-     * system database is read-only; a query carries its own constants).
-     */
-    public ClassSource withScope(@com.legend.base.Nullable String scope) {
-        return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
-                bindings, rowType, sourceClass, deferredWalls, composedPrefix, castGate,
-                scope);
-    }
-
-    /** Without a cast gate. */
-    public ClassSource(String mappingFqn, String classFqn,
-            @com.legend.base.Nullable String setId, TypedSpec pipeline,
-            String rowVar, Map<String, TypedSpec> bindings,
-            Type.RelationType rowType,
-            @com.legend.base.Nullable String sourceClass,
-            Map<String, String> deferredWalls, String composedPrefix) {
-        this(mappingFqn, classFqn, setId, pipeline, rowVar, bindings,
-                rowType, sourceClass, deferredWalls, composedPrefix, null, null);
-    }
-
-    public ClassSource(String mappingFqn, String classFqn,
-            @com.legend.base.Nullable String setId, TypedSpec pipeline,
-            String rowVar, Map<String, TypedSpec> bindings,
-            Type.RelationType rowType,
-            @com.legend.base.Nullable String sourceClass,
-            Map<String, String> deferredWalls) {
-        this(mappingFqn, classFqn, setId, pipeline, rowVar, bindings,
-                rowType, sourceClass, deferredWalls, "");
+        bindings = new RowReads(bindings, rowVar, rowType, composedPrefix);
     }
 
     /** The chain was ->cast(@gate) over a PARTIAL-membership row: reads
@@ -116,16 +75,35 @@ public record ClassSource(
      * do not conform were made to RAISE by the chain's gate filter. */
     public ClassSource withCastGate(@com.legend.base.Nullable String gate) {
         return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
-                bindings, rowType, sourceClass, deferredWalls, composedPrefix, gate, scope);
+                bindings, rowType, over, composedPrefix, gate, merged, context);
     }
 
-    public ClassSource(String mappingFqn, String classFqn,
+    ClassSource(String mappingFqn, String classFqn,
             @com.legend.base.Nullable String setId, TypedSpec pipeline,
             String rowVar, Map<String, TypedSpec> bindings,
             Type.RelationType rowType,
-            @com.legend.base.Nullable String sourceClass) {
+            @com.legend.base.Nullable ClassSource over, boolean merged, StoreResolver.Context context) {
         this(mappingFqn, classFqn, setId, pipeline, rowVar, bindings,
-                rowType, sourceClass, Map.of());
+                rowType, over, "", null, merged, context);
+    }
+
+    /** This source's objects, read off {@code rows}. */
+    ClassSource withRows(TypedSpec rows) {
+        return new ClassSource(mappingFqn, classFqn, setId, rows, rowVar, bindings,
+                Type.requireRelationSchema(rows.info().type()), over, composedPrefix, castGate, merged, context);
+    }
+
+    /** The rows of this source as those of objects of {@code cls} that have the properties {@code lines} does: an object
+     *  that a row holds for its owner. */
+    ClassSource withLines(String cls, Map<String, TypedSpec> lines) {
+        return new ClassSource(mappingFqn, cls, setId, pipeline, rowVar, lines, rowType, over, composedPrefix, null,
+                merged, context);
+    }
+
+    /** This source, some of whose rows are a merge operation's. */
+    ClassSource asMerged() {
+        return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
+                bindings, rowType, over, composedPrefix, castGate, true, context);
     }
 
     /** A FLATTENED (re-rooted) source: this class's own physical columns
@@ -134,27 +112,50 @@ public record ClassSource(
      * (the depth leg, 2026-09-02). Empty on a root source. */
     public ClassSource withComposedPrefix(String prefix) {
         return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
-                bindings, rowType, sourceClass, deferredWalls, prefix, castGate, scope);
+                bindings, rowType, over, prefix, castGate, merged, context);
     }
 
-    /** A binding whose M2M composition walled PER KEY (ledger cluster
-     * 21): the wall throws at READ time — a query that never demands the
-     * property composes cleanly. Consult on a null bindings().get(). */
-    public void throwIfDeferred(String prop) {
-        String wall = deferredWalls.get(prop);
-        if (wall != null) {
-            throw new com.legend.error.NotImplementedException(wall);
-        }
-    }
-
-    /** No known upstream source class (relational sets, synthesized
+    /** A source composed over no other (relational sets, synthesized
      * unions) — consumers requiring source identity fall back to
      * structural checks (audit 24 F4). */
-    public ClassSource(String mappingFqn, String classFqn,
+    ClassSource(String mappingFqn, String classFqn,
             @com.legend.base.Nullable String setId,
             TypedSpec pipeline, String rowVar,
-            Map<String, TypedSpec> bindings, Type.RelationType rowType) {
+            Map<String, TypedSpec> bindings, Type.RelationType rowType,
+            boolean merged, StoreResolver.Context context) {
         this(mappingFqn, classFqn, setId, pipeline, rowVar, bindings,
-                rowType, null);
+                rowType, null, merged, context);
+    }
+
+    /** The mapping that {@code step}, a navigate step of this source's pipeline, finds its target in: that of the
+     *  innermost source holding the step, for a composed source keeps the steps of the one it is over. */
+    String mappingOf(com.legend.compiler.spec.typed.TypedNavigate step) {
+        return over != null && Pipelines.outerNavSteps(over.pipeline()).values().stream()
+                .anyMatch(s -> s.alias().equals(step.alias()) && s.target().equals(step.target()))
+                ? over.mappingOf(step) : mappingFqn;
+    }
+
+    /** The mapping that {@code sourceClass}, the class of a source this one is composed over, is read in. */
+    String mappingOfSource(String sourceClass) {
+        if (over == null) {
+            throw new IllegalStateException("resolver bug: '" + classFqn + "' in '" + mappingFqn
+                    + "' is composed over no source of class '" + sourceClass + "'");
+        }
+        return over.classFqn().equals(sourceClass) ? over.mappingFqn() : over.mappingOfSource(sourceClass);
+    }
+
+    /** Refuses what reads {@code path} where this set's line for it is one lite cannot read, an embedded object's
+     *  among them: nothing else by the property's name answers for the line. A block with a join for what it does not
+     *  map is left to its reader, which takes the block's lines or the join. */
+    void refuseUnreadable(java.util.List<String> path) {
+        TypedSpec line = bindings.get(SyntheticHeads.realHead(path.get(0)));
+        for (int hop = 1; line != null; hop++) {
+            line = Pipelines.unwrapToOne(line);
+            if (line instanceof com.legend.compiler.spec.typed.TypedRefusal refused) {
+                throw refused.atUse();
+            }
+            line = hop < path.size() && line instanceof com.legend.compiler.spec.typed.TypedNewInstance block
+                    ? block.properties().get(SyntheticHeads.realHead(path.get(hop))) : null;
+        }
     }
 }

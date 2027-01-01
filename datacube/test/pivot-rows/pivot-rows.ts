@@ -10,7 +10,7 @@
 // generated name, so this judges any way of producing them.
 
 import assert from 'node:assert/strict';
-import { startNodeDuckDb } from '../../../engine-client/src/node-require.ts';
+import { startNodeDuckDb } from '../../../engine-client/test/node-database.ts';
 import { before, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
@@ -225,7 +225,7 @@ Promise<void> {
 /** A fresh in-memory DuckDB holding the seed TRADES: the suite's, and a test's own when it writes (Bazel workplan
  *  P3-10: no test changes rows another test reads). */
 async function seededConnection(): Promise<ArrowishConnection> {
-  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner);
   const connection = db.connect() as ArrowishConnection;
   const local = new DuckDbEngine(connection);
   await asTest(local).run(unplanned(`CREATE TABLE TRADES (region VARCHAR(32), desk VARCHAR(32), book VARCHAR(32),
@@ -235,8 +235,8 @@ async function seededConnection(): Promise<ArrowishConnection> {
 }
 
 before(async () => {
-  conn = await seededConnection();
   planner = new LitePlanner({ model: MODEL, runtime: RUNTIME, assetBaseUrl: MODULE_DIR, cache: false });
+  conn = await seededConnection();
 });
 
 describe('a grouped pivot, judged by rows', () => {

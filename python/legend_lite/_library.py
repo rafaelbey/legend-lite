@@ -12,7 +12,8 @@ from pathlib import Path
 from ._loader import NOT_PLANNING, SERVICE_KEY_NAMES, loaded
 
 # The library's entries that plan nothing: its services (the site's types, the warehouse's binding, the model home's
-# stores) and a held model let go -- which a finalizer may do at any point, a run's included. Every other entry is the
+# stores), a held model let go -- which a finalizer may do at any point, a run's included -- and a file's lines checked
+# and a large one cut, which are a runner's own work, asked for as it delivers the file. Every other entry is the
 # planner's, refused inside a run of its flow (_runframe.py, the witness, 2026-11-13).
 # (The warehouse's two are the service key's since C5-P, refused by this key before this set is read; they stay
 # listed, as the native services PlannerSurfaceTest holds this set to.)
@@ -27,6 +28,8 @@ _NOT_PLANNING = frozenset(
         "lite_sdlc_handle",
         "lite_depot_handle",
         "lite_release_model",
+        "lite_file_lines",
+        "lite_file_parts",
         "lite_store_queries",
         "lite_store_cubes",
     }

@@ -42,11 +42,16 @@ class ParkedWorkLedgerTest {
      * or a moved site all fail. */
     private static final Map<String, Anchor> REGISTER = new TreeMap<>(Map.ofEntries(
             // PARK-1: cross-store associations require ONE shared predicate;
-            // the engine's model is per-end. The wall is the anchor, and its
-            // two sites also pin the duplicated implementation.
+            // the engine's model is per-end. The wall is the anchor.
+            // 2026-12-25, PR 601 (the mapping compile's step 2): the wall's two sites are one. The column-space
+            // and the property-space path each compared its lines' re-written copies; both state their lines as
+            // written with views now and call one comparison (XStorePureEnds.agreed). The row is re-pointed,
+            // not closed: one shared predicate is still required.
+            // 2026-12-29, the mapping compile's plan, item 2.11: the comparison's class is AssociationConditions
+            // (XStorePureEnds is deleted). Re-pointed, not closed: one shared predicate is still required.
             Map.entry("PARK-1 xstore per-end predicates",
                     new Anchor("has direction-specific conditions",
-                            List.of("MappingNormalizer.java", "XStorePureEnds.java"))),
+                            List.of("AssociationConditions.java"))),
             // PARK-2: no common-subexpression pass in the normal lowering
             // path, so a union read twice is built twice. The CTE builder is
             // reachable ONLY from the opt-in parity post-processor.
@@ -152,11 +157,10 @@ class ParkedWorkLedgerTest {
             // lines is refused, the spans not saying where its lines break; designed with leg 8
             Map.entry("PARK-22 engine JSON with spans for a path literal across lines is refused",
                     new Anchor("a multi-line path literal span", List.of("SpecIslandReader.java"))),
-            // PARK-25 (2026-10-11, the DataCube line's duplicate-mapping report): services, data, connections,
-            // runtimes and clean-sheet mappings still slot last-wins by plain intern; a DSL mapping takes its slot
-            Map.entry("PARK-25 the shared element namespace misses services, data, connections, runtimes and clean-sheet mappings",
-                    new Anchor("putAtId\\(services, intern\\(sd\\.qualifiedName\\(\\)\\), sd\\)",
-                            List.of("ModelBuilder.java"))),
+            // PARK-25 (2026-12-22, PR #424): every element's name takes its slot in claim, where a package would
+            Map.entry("PARK-25 the shared element namespace holds no packages",
+                    new Anchor("if \\(claimed\\.add\\(el\\)\\) \\{\\s+internElement\\(el\\.qualifiedName\\(\\)\\);"
+                            + "\\s+\\}", List.of("ModelBuilder.java"))),
             // PARK-26 (2026-10-11, the same audit): two spellings of one include resolve to one name, counted twice
             // and satisfied once, so the mapping is refused as a cycle
             Map.entry("PARK-26 a mapping included under two spellings is refused as an include cycle",
@@ -182,10 +186,11 @@ class ParkedWorkLedgerTest {
             Map.entry("PARK-38 the element kinds lite carries by name are not compiled",
                     new Anchor("private static PackageableElement carried\\(String section, String kind, String qualifiedName\\)",
                             List.of("ModelFromProtocol.java"))),
-            // PARK-39 (the same day): the class mappings the door skips -- merge and unknown Operations, and a
+            // PARK-39 (the same day): the class mappings the door skips -- a merge of sets that are not relational (a
+            // merge of relational ones is kept since 2026-12-24), unknown Operations, and a
             // ServiceStore's or MongoDB's -- so the mapping compiles and a query of the class says it is unmapped
             Map.entry("PARK-39 the class mappings lite skips compile as no mapping",
-                    new Anchor("return null;    // parse-and-skip, as above",
+                    new Anchor("return null;    // not kept: its set is counted",
                             List.of("MappingFromProtocol.java")))));
 
     private record Anchor(String pattern, List<String> files) {

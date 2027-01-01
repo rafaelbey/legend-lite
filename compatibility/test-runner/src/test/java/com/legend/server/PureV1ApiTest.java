@@ -3,6 +3,8 @@ package com.legend.server;
 import com.legend.exec.Sessions;
 import com.legend.json.Json;
 import com.legend.testbackend.Fixture;
+import com.legend.testexec.LiteWords;
+import com.legend.testexecutionplan.JsonOrder;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -401,6 +403,116 @@ class PureV1ApiTest {
         assertEquals(brokenText.json(), com.legend.edge.PureV1Routes.compile(com.legend.edge.PureV1Routes.grammarToJsonModel(broken, true).json()).json());
     }
 
+    /**
+     * lite's own model route reads lite's own Pure where E2 refuses it (docs/ONE_CONNECTION_DESK_2026_10_28.md D1,
+     * 2026-10-28; since main's lite API v1, 2026-11-17, lite's route is {@code model/elements}): a model holding a
+     * Kafka connection, and one holding a Deephaven connection, read whole, the engine's text read as E2 reads it,
+     * element for element (spans aside).
+     */
+    @Test
+    void liteModelRoute_readsLitesOwnPure_andTheEnginesAsE2Does() {
+        String kafka = """
+                ###Connection
+                RelationalDatabaseConnection demo::TickerPlant
+                {
+                  store: tickerplant::Topics;
+                  type: Kafka;
+                  specification: Kafka { bootstrapServers: '127.0.0.1:19092'; };
+                  auth: Test;
+                }
+                """;
+        String withKafka = model + "\n" + kafka;
+        LiteV1Api.Answer refused = com.legend.edge.PureV1Routes.grammarToJsonModel(withKafka, false);
+        assertEquals(400, refused.status(), refused.json());
+        assertTrue(refused.json().contains("Kafka"), refused.json());
+        LiteV1Api.Answer read = lite("model/elements", Json.toCompact(Map.of("model", withKafka)));
+        assertEquals(200, read.status(), read.json());
+        assertTrue(read.json().contains("\"_type\":\"kafka\""), read.json());
+        // legend-engine's jsonToGrammar: no rule to print lite's words, said by name
+        LiteV1Api.Answer printed = com.legend.edge.PureV1Routes.jsonToGrammarModel(
+                com.legend.door.Parse.documentJson(kafka, true), null);
+        assertEquals(500, printed.status(), printed.json());
+        assertTrue(printed.json().contains("no composer rule for the Kafka datasource"), printed.json());
+        // a Deephaven server's connection and its pre-shared key, lite's own words alike: refused on legend-engine's
+        // routes, read by lite's, and no rule to print them
+        String deephaven = model + """
+
+                ###Connection
+                RelationalDatabaseConnection trades::h2::Live
+                {
+                  store: trades::h2::DB;
+                  type: Deephaven;
+                  specification: Deephaven { host: 'localhost'; port: 10000; useTls: true; };
+                  auth: PreSharedKey { keyVaultReference: 'deephaven.psk'; };
+                }
+                """;
+        LiteV1Api.Answer deephavenRefused = com.legend.edge.PureV1Routes.grammarToJsonModel(deephaven, false);
+        assertEquals(400, deephavenRefused.status(), deephavenRefused.json());
+        assertTrue(deephavenRefused.json().contains("Deephaven"), deephavenRefused.json());
+        LiteV1Api.Answer deephavenRead = lite("model/elements", Json.toCompact(Map.of("model", deephaven)));
+        assertEquals(200, deephavenRead.status(), deephavenRead.json());
+        assertTrue(deephavenRead.json().contains("\"_type\":\"deephaven\""), deephavenRead.json());
+        LiteV1Api.Answer deephavenPrinted = com.legend.edge.PureV1Routes.jsonToGrammarModel(
+                com.legend.door.Parse.documentJson(deephaven, true), null);
+        assertEquals(500, deephavenPrinted.status(), deephavenPrinted.json());
+        assertTrue(deephavenPrinted.json().contains("no composer rule for"), deephavenPrinted.json());
+        // E2 keeps legend-engine's five spans without source information (edge.EngineSpans, J35); lite keeps none
+        assertEquals(Json.parseObject(com.legend.protocol.SourceInformation.stripAll(
+                        com.legend.edge.PureV1Routes.grammarToJsonModel(model, false).json())).get("elements"),
+                Json.parseObject(lite("model/elements", Json.toCompact(Map.of("model", model))).json()).get("elements"));
+    }
+
+    /**
+     * A refusal of the protocol JSON reaches both doors as main's did, an IllegalArgumentException naming where it is
+     * (PR #322's second audit, must-fix 3); a request's lambda is read at the request's depth limit, 4096, as it was
+     * inside the request's tree (its must-fix 4: a not 520 deep, its JSON deeper than 1,024, is read); and a request
+     * whose model or lambda is no JSON object is refused by name (its nit 4: main's module crashed on both).
+     */
+    @Test
+    void aProtocolJsonRefusal_isAnIllegalArgument_atBothDoors_andALambdaNestsAsDeepAsItsRequest() throws Exception {
+        String small = Json.toCompact(Map.of("_type", "text", "code", "Class a::B { x: Integer[1]; }"));
+        String ok = "{\"_type\":\"lambda\",\"body\":[{\"_type\":\"boolean\",\"value\":true}],\"parameters\":[]}";
+        assertEquals("{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: no reader rule for element "
+                + "_type 'nosuchElement' -- add the rule, do not drop it, at line 1, column 29\",\"status\":\"error\"}",
+                com.legend.edge.PureV1Routes.compile("{\"_type\":\"data\",\"elements\":[{\"_type\":\"nosuchElement\"}]}")
+                        .json());
+        assertEquals("{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: value specification has a field "
+                + "no reader rule takes: 'y', at line 1, column 137\",\"status\":\"error\"}",
+                com.legend.edge.PureV1Routes.lambdaReturnType("{\"model\":" + small + ",\"lambda\":{\"_type\":\"lambda\","
+                        + "\"body\":[{\"_type\":\"boolean\",\"value\":true,\"y\":1}]}}").json());
+        // lite's routes read a query from its place in the request too, so its refusal names that place: the refused
+        // object's, in the body (2026-12-16, the one-pass reader's follow-ups; until then read from a tree, none)
+        assertEquals("{\"kind\":\"internal\",\"message\":\"IllegalArgumentException: protocol JSON: no reader rule for "
+                + "value specification _type 'nosuchSpec' -- add the rule, do not drop it, at line 1, column 76\"}",
+                lite("query/type", "{\"model\":\"Class a::B { x: Integer[1]; }\",\"query\":{\"_type\":\"lambda\","
+                        + "\"body\":[{\"_type\":\"nosuchSpec\"}]}}").json());
+        String not = "{\"_type\":\"boolean\",\"value\":true}";
+        for (int i = 0; i < 520; i++) {
+            not = "{\"_type\":\"func\",\"function\":\"not\",\"parameters\":[" + not + "]}";
+        }
+        // read at the request's limit, the lambda is answered as a shallow one is, by the model's refusal: the model is
+        // one that does not compile, so the answer is the reader's alone, whatever the typer's stack (on the JVM's
+        // default 1 MiB stack the typer types 500 nested calls and overflows from 600 in a warm JVM, from 700 in a
+        // fresh one, measured 2026-12-16; the server's threads have Transport.STACK, EdgeServerWireTest)
+        String broken = Json.toCompact(Map.of("_type", "text", "code", "Class a::B { x: Strin[1]; }"));
+        LiteV1Api.Answer shallow = com.legend.edge.PureV1Routes.lambdaReturnType("{\"model\":" + broken
+                + ",\"lambda\":" + ok + "}");
+        assertEquals(400, shallow.status(), shallow.json());
+        // on a thread with a 64 MB stack: a deep read's stack is not what this is about
+        String deep = "{\"model\":" + broken + ",\"lambda\":{\"_type\":\"lambda\",\"body\":[" + not + "]}}";
+        java.util.concurrent.FutureTask<String> read = new java.util.concurrent.FutureTask<>(
+                () -> com.legend.edge.PureV1Routes.lambdaReturnType(deep).json());
+        Thread onABigStack = new Thread(null, read, "a big stack", 64L << 20);
+        onABigStack.start();
+        assertEquals(shallow.json(), read.get());
+        assertEquals("{\"code\":-1,\"message\":\"IllegalArgumentException: the request's 'model' is not a JSON object, at "
+                + "line 1, column 10\",\"status\":\"error\"}",
+                com.legend.edge.PureV1Routes.lambdaReturnType("{\"model\":null,\"lambda\":" + ok + "}").json());
+        assertEquals("{\"code\":-1,\"message\":\"IllegalArgumentException: the request's 'lambda' is not a JSON object, at "
+                + "line 1, column 75\",\"status\":\"error\"}",
+                com.legend.edge.PureV1Routes.lambdaReturnType("{\"model\":" + small + ",\"lambda\":\"x\"}").json());
+    }
+
     @Test
     void aModelContextOfAnotherKind_isRefusedByName() {
         LiteV1Api.Answer a = com.legend.edge.PureV1Routes.compile("{\"_type\":\"pointer\",\"sdlcInfo\":{}}");
@@ -553,6 +665,22 @@ class PureV1ApiTest {
                 + "{\"name\":\"nope\",\"value\":{\"_type\":\"integer\",\"value\":1}}]}");
         // measured, 4.145.0: a value for no parameter of the lambda is ignored
         assertEquals(200, stray.status(), stray.json());
+    }
+
+    /** legend-engine's plan refuses only a parameter whose lower bound is above zero: one that may be empty and is
+     *  given no value is empty. */
+    @Test
+    void e8_execute_aParameterThatMayBeEmpty_givenNoValue_isEmpty() {
+        String lam = com.legend.edge.PureV1Routes.grammarToJsonLambda("{region:String[0..1]|#>{trades::h2::DB.TRADES_SCHEMA.TRADES}#"
+                + "->filter(r|$region->isEmpty() || $r.region == $region)->from(trades::h2::RT)}", false).json();
+        LiteV1Api.Answer leftOut = execute("{\"function\":" + lam + ",\"model\":" + textModel() + "}");
+        assertEquals(200, leftOut.status(), leftOut.json());
+        LiteV1Api.Answer given = execute("{\"function\":" + lam + ",\"model\":" + textModel()
+                + ",\"parameterValues\":[{\"name\":\"region\",\"value\":{\"_type\":\"string\",\"value\":\"EMEA\"}}]}");
+        assertEquals(200, given.status(), given.json());
+        int every = Json.parseObject(leftOut.json()).getObj("result").getArr("rows").items().size();
+        int emea = Json.parseObject(given.json()).getObj("result").getArr("rows").items().size();
+        assertTrue(emea > 0 && emea < every, "every region " + every + ", EMEA " + emea);
     }
 
     /**
@@ -948,20 +1076,24 @@ class PureV1ApiTest {
     /**
      * G2: a graph fetch through execute is the engine's JSON result -- its recorded answers for
      * the Query app's demo model, compared as JSON trees: one object bare, none as [], checked
-     * results with their defects, nesting across to-one and to-many, derived properties.
+     * results with their defects, nesting across to-one and to-many, derived properties. No query
+     * sorts, so objects compare in any order.
      */
     @Test
     void e8_execute_graphFetch_isTheEnginesJsonResult() throws IOException {
         String trading = resource("upstream-api/query-app/trading.pure");
         String modelContext = Json.toCompact(Map.of("_type", "text", "code", trading));
         Json.Arr cases = (Json.Arr) Json.parse(resource("upstream-api/query-app/graph-fetch-execute.json"));
+        JsonOrder objects = JsonOrder.of(false, List.of(List.of("values"), List.of("values", "employees"),
+                List.of("values", "employees", "trades")));
         for (Json.Node n : cases.items()) {
             Json.Obj c = (Json.Obj) n;
             String q = c.getString("query");
             String lam = com.legend.edge.PureV1Routes.grammarToJsonLambda(q, false).json();
             LiteV1Api.Answer a = execute("{\"function\":" + lam + ",\"model\":" + modelContext + "}");
             assertEquals(200, a.status(), q + " -> " + a.json());
-            assertEquals(Json.toCompact(c.get("engine")), Json.toCompact(Json.parse(a.json())), q);
+            assertEquals(LiteWords.canonJson(Json.toCompact(c.get("engine")), objects),
+                    LiteWords.canonJson(Json.toCompact(Json.parse(a.json())), objects), q);
         }
     }
 

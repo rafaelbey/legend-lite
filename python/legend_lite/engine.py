@@ -80,7 +80,7 @@ from ._planned import PlannedSql, across_the_bridge, connect
 from ._plans import PlanParamsRefused
 from ._pool import _on_compiler_threads, _workers
 from ._reads import count_of, read_plane, run_on_plane, run_plan
-from ._types import is_float, is_model_type, is_strict_date
+from ._types import is_float, is_model_type, is_strict_date, said_in_json
 from .compiler import LegendError
 from .frames import Frames, ModelRefused, Reading, UntypedColumn, redact_held
 from .keeper import PageKeeper, Refused
@@ -257,11 +257,15 @@ def _carried_float(value: Any) -> Decimal:
 
 
 def _lite_cell(cell: Any, column: compiler.Column) -> Any:
-    """ONE CELL OF lite's query/run JSON ANSWER, as the server writes it (LiteV1Planning.Answered, CellText.pureJson,
+    """ONE CELL OF lite's query/run JSON ANSWER, as the server writes it (result.TypedRowsWriter, CellText.pureJson,
     the PRODUCT's dates, register S312): an Integer an exact number; a Float its carried token (a non-finite one its
     name, a string); a Decimal its plain text, a string; a boolean, a text (a Variant's JSON text among them); a
     StrictDate, or a date-time of a column that holds days, its day; any other date-time UTC, nine fraction digits and
     Z. A list or a structure is refused by name: the server writes its own JSON form, which Python does not yet."""
+    if cell is not None and said_in_json(column.type, column.raw.get("slot")):
+        cell = _json.held(cell)
+        if isinstance(cell, (dict, list)):
+            return cell
     float_column = not is_model_type(column.type) and is_float(column.type)
     if cell is None or isinstance(cell, (bool, str)):
         return cell
@@ -325,7 +329,7 @@ def unexpected(failure: BaseException, held: Iterable[str]) -> Answer:
 
 def duckdb_extensions() -> Path | None:
     """DuckDB's extensions as legend-lite carries them, laid out as DuckDB's own extension folder
-    (``v1.5.5/<platform>/httpfs.duckdb_extension``): LEGEND_LITE_DUCKDB_EXTENSIONS, else the folder inside this package;
+    (``v2.0.1/<platform>/httpfs.duckdb_extension``): LEGEND_LITE_DUCKDB_EXTENSIONS, else the folder inside this package;
     None when it holds no httpfs for this DuckDB (a build without it: no remote file is read)."""
     folder = _extensions_folder()
     return (
@@ -538,11 +542,12 @@ class NativePlanner:
     plane = "local"
     label = "Plan local (in Python: the native library)"
 
-    def plan(self, query: str, held: compiler.HeldModel, runtime: str) -> str:
+    def plan(self, query: str, held: compiler.HeldModel, runtime: str | None) -> str:
         """``query`` (a query's tree as JSON text, its numbers exact) planned over the model this process holds: lite's
         ``query/plan`` over a held model (``lite_query_plan_held``), its tagged answer as DataCube's planner reads it
         (``OK`` and ``{"plan": <lite's plan>}``, or ``ERR`` and §3's error) -- the lite API spec's §2, §7a, 2026-11-17."""
-        request = '{"query":' + query + ',"runtime":' + _json.dumps(runtime) + "}"
+        place = "" if runtime is None else ',"runtime":' + _json.dumps(runtime)
+        request = '{"query":' + query + place + "}"
         return library().call("lite_query_plan_held", held.handle, request)
 
     def read(self, answer: str) -> compiler.Plan:
@@ -755,8 +760,8 @@ class Engine:
         return Answer(status, "application/json", said.encode("utf-8"))
 
     def _query_run(self, body: str) -> Answer:
-        """LITE'S query/run ON PYTHON'S SERVER (the spec's §2, §4; the host train, 2026-11-17): ``{model, query, runtime,
-        params?, format?}`` -- the query's tree planned by the product's query/plan over the model Python holds of that
+        """LITE'S query/run ON PYTHON'S SERVER (the spec's §2, §4; the host train, 2026-11-17): ``{model, query, runtime?,
+        params?, format}`` -- the query's tree planned by the product's query/plan over the model Python holds of that
         text, its run's values bound at run (``_params.bind``: checked against the plan's declarations, every problem
         named at once), and run where the model's rows are: the tables this engine serves (a page's frames and files, a
         snap's copies), else a project's own Data rows in a database of the project's own (C5) -- never one read in the
@@ -784,11 +789,14 @@ class Engine:
             return request(f"has no key {', '.join(unknown)}")
         # each key it must name, format among them (the orchestrator's ruling of 2026-11-17, 23:08: no default format
         # on any binding), refused in the server's words
-        missing = [k for k in ("model", "query", "runtime", "format") if k not in asked]
+        missing = [k for k in ("model", "query", "format") if k not in asked]
         if missing:
-            return request(f"names no {', '.join(missing)} (it holds model, query, runtime, format; optional params)")
+            return request(f"names no {', '.join(missing)} (it holds model, query, format; optional params, runtime)")
+        runtime = asked.get("runtime")
         if not (
-            isinstance(asked["model"], str) and isinstance(asked["query"], dict) and isinstance(asked["runtime"], str)
+            isinstance(asked["model"], str)
+            and isinstance(asked["query"], dict)
+            and ("runtime" not in asked or isinstance(runtime, str))
         ):
             return request("is {model: a model's text, query: a query's tree, runtime: a runtime's path}")
         params = asked.get("params", {})
@@ -797,7 +805,7 @@ class Engine:
         form = asked["format"]
         if form not in ("json", "arrow"):
             return request(f"runs in the format json or arrow, not {form!r}")
-        plan_asked = {"lambda": _json.dumps(asked["query"]), "runtime": asked["runtime"]}
+        tree = _json.dumps(asked["query"])
 
         def run(planned: str, rows_of: Callable[[compiler.Plan], pa.Table]) -> Answer:
             try:
@@ -831,9 +839,7 @@ class Engine:
         try:
             with self.frames.reading() as read:
                 self._noted(self.frames.models())
-                planned = self.frames.plan_over(
-                    asked["model"], lambda held: self.planner.plan(plan_asked["lambda"], held, asked["runtime"])
-                )
+                planned = self.frames.plan_over(asked["model"], lambda held: self.planner.plan(tree, held, runtime))
                 if planned is not None:
                     # a column of the model's own type (an enumeration's) carried, as the server's query/run carries it
                     return run(planned, lambda plan: read.run(plan, params, model_types=True))
@@ -841,7 +847,7 @@ class Engine:
                 if project is None:
                     # neither: a model of tables this engine does not serve, with no Data rows of its own (F28)
                     return refused(LegendError(self._unserved(asked["model"]), compiler.error_kind("REQUEST")))
-                planned = self.planner.plan(plan_asked["lambda"], project.held, asked["runtime"])
+                planned = self.planner.plan(tree, project.held, runtime)
                 return run(planned, lambda plan: run_plan(project.cursor, plan, (), params, model_types=True))
         except (ModelRefused, NotAModel) as no_model:
             # the model's own refusal by the compiler: its kind and where, as the compiler said them

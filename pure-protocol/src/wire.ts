@@ -88,13 +88,29 @@ export interface GenericTypeInstance {
   readonly genericType: GenericType;
 }
 
-/** An embedded DSL: `#>{db.s.t}#`, `~name`, `~[a, b]`. */
-export type ClassInstance = RelationStoreAccessor | ColSpecInstance | ColSpecArrayInstance;
+/** An embedded DSL: `#>{db.s.t}#`, `#P{product.accessPoint}#`, `#I{ingest.DATASET}#`, `~name`, `~[a, b]`. */
+export type ClassInstance = RelationStoreAccessor | AccessPointAccessor | DatasetAccessor | ColSpecInstance | ColSpecArrayInstance;
 
 export interface RelationStoreAccessor {
   readonly _type: 'classInstance';
   readonly type: '>';
   readonly value: { readonly path: readonly string[] };
+}
+
+/** `#P{product.accessPoint(%2026-12-22, $desk)}#`: a data product's access point, by the product's full name and its
+ *  id, with a value for each of its parameters -- each as its own text, which is how the wire holds it. */
+export interface AccessPointAccessor {
+  readonly _type: 'classInstance';
+  readonly type: 'P';
+  readonly value: { readonly path: readonly string[]; readonly parameters: readonly string[] };
+}
+
+/** `#I{ingest.DATASET}#`: an ingest's dataset, by the ingest's full name and its own; with a qualifier
+ *  (`#I{ingest.DATASET|metadata}#`), what it names in place of the rows. */
+export interface DatasetAccessor {
+  readonly _type: 'classInstance';
+  readonly type: 'I';
+  readonly value: { readonly path: readonly string[]; readonly metadata: boolean; readonly accessorQualifier?: string };
 }
 
 export interface ColSpecInstance {

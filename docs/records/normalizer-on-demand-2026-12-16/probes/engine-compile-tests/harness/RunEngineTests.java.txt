@@ -1,0 +1,45 @@
+// SCRATCH (never committed): runs every @Test method of legend-engine's two mapping compile test classes against the
+// recording base class.
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import org.finos.legend.engine.language.pure.compiler.test.TestCompilationFromGrammar;
+
+public class RunEngineTests {
+    public static void main(String[] a) throws Exception {
+        Path out = Path.of(a[0]);
+        Files.createDirectories(out);
+        TestCompilationFromGrammar.OUT = out;
+        List<String> rows = new ArrayList<>();
+        for (int c = 1; c < a.length; c++) {
+            Class<?> k = Class.forName(a[c]);
+            Object o = k.getDeclaredConstructor().newInstance();
+            Method[] ms = k.getMethods();
+            Arrays.sort(ms, Comparator.comparing(Method::getName));
+            for (Method m : ms) {
+                if (m.getAnnotation(org.junit.Test.class) == null) continue;
+                TestCompilationFromGrammar.CURRENT = k.getSimpleName() + "\t" + m.getName();
+                TestCompilationFromGrammar.IDX = 0;
+                String after = "";
+                try {
+                    m.invoke(o);
+                } catch (InvocationTargetException e) {
+                    Throwable t = e.getCause();
+                    after = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).replace('\n', ' ').replace('\t', ' ');
+                    if (after.length() > 300) after = after.substring(0, 300);
+                }
+                rows.add(k.getSimpleName() + "\t" + m.getName() + "\t" + (m.getDeclaringClass() == k ? "own" : "inherited") + "\t"
+                        + TestCompilationFromGrammar.IDX + "\t" + after);
+                System.out.println(rows.get(rows.size() - 1));
+            }
+        }
+        Files.writeString(out.resolve("methods.tsv"), String.join("\n", rows) + "\n", StandardCharsets.UTF_8);
+        System.out.println("METHODS " + rows.size() + " CASES " + TestCompilationFromGrammar.N);
+    }
+}

@@ -60,12 +60,14 @@ describe('the run frame', () => {
     await assert.rejects(first, REFUSED);
   });
 
-  it('lets a held model go inside a run: a release plans nothing (T6), and nothing else is let through', async () => {
+  it('lets a held model go inside a run, and a file be checked as it is delivered: neither plans anything, and nothing else is let through', async () => {
     // the final audit of 9af16fbe58's T6: a release inside a run was refused, LitePlanner's let-go swallowed it, and
     // the model stayed held
-    assert.deepEqual([...NOT_PLANNING], ['release']);
+    assert.deepEqual([...NOT_PLANNING], ['release', 'fileLines']);
     await inRun("a test's run", async () => {
       planning('release');
+      // Java's runner makes the same check in its run (exec.DataLoads)
+      planning('fileLines');
       assert.equal(answer(module, { kind: 'release', handle: 7 }), 'OK\n');
     });
     assert.deepEqual(released, [7], 'the model was let go');
@@ -296,7 +298,7 @@ describe("the tab's DuckDB starts alongside the planner's asks", () => {
       hostOperations: async (databaseType: string): Promise<PlannedSql[][]> => {
         order.push(`asked hostOperations(${databaseType})${currentRun() === undefined ? '' : ' INSIDE A RUN'}`);
         await plannerStarted;
-        return [[statement]];
+        return [[statement], [statement]];
       },
       sessionSetup: async (databaseType: string): Promise<readonly PlannedSql[]> => {
         order.push(`asked sessionSetup(${databaseType})${currentRun() === undefined ? '' : ' INSIDE A RUN'}`);
@@ -308,7 +310,8 @@ describe("the tab's DuckDB starts alongside the planner's asks", () => {
       'https://site/vendor/duckdb-extensions',
       planner,
       async (database, setup) => {
-        order.push(`connected ${database} in ${currentRun() ?? 'no run'} with ${setup.extensions.length}+${setup.session.length}`);
+        order.push(`connected ${database} in ${currentRun() ?? 'no run'} with `
+          + `${setup.database.length}+${setup.extensions.length}+${setup.session.length}`);
         return 'the tab';
       },
     );
@@ -318,7 +321,20 @@ describe("the tab's DuckDB starts alongside the planner's asks", () => {
     answer();
     assert.equal(await opened, 'the tab');
     assert.deepEqual(order, ['asked hostOperations(DuckDB)', 'instantiate begun', 'asked sessionSetup(DuckDB)',
-      "connected the database in the tab's DuckDB started with 1+1"]);
+      "connected the database in the tab's DuckDB started with 1+1+1"]);
+  });
+
+  it('a setup without one of its operations is refused, and nothing connects', async () => {
+    const statement = unplanned("SET TimeZone = 'UTC'");
+    let connected = false;
+    await assert.rejects(openedInTab(
+      async () => 'the database',
+      'https://site/vendor/duckdb-extensions',
+      // the database's setup answered, the extension folder's not
+      { hostOperations: async () => [[statement]], sessionSetup: async () => [statement] },
+      async () => { connected = true; return 'the tab'; },
+    ), /the tab's DuckDB setup lacks an operation/);
+    assert.equal(connected, false);
   });
 });
 

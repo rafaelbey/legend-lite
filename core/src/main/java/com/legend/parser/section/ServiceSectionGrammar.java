@@ -59,14 +59,12 @@ public final class ServiceSectionGrammar
     /** One element at the cursor: {@code Service} or
      *  {@code ExecutionEnvironment}. */
     public static Protocol.Element parseElement(TokenStreamCursor c) {
-        if (c.peek() == TokenType.SERVICE) {
-            return parseService(c);
-        }
-        if (c.isIdentifierToken(c.peek())
-                && "ExecutionEnvironment".equals(c.safeText())) {
-            return parseExecutionEnvironment(c);
-        }
-        throw c.error("unsupported ###Service element: " + c.safeText());
+        String kind = SectionParse.kind(c);
+        return switch (kind) {
+            case "Service" -> parseService(c);
+            case "ExecutionEnvironment" -> parseExecutionEnvironment(c);
+            default -> throw c.error("unsupported ###Service element: " + kind);
+        };
     }
 
     // ============================================================
@@ -95,13 +93,9 @@ public final class ServiceSectionGrammar
     }
 
     private static Protocol.PService parseService(TokenStreamCursor c) {
-        int declStart = c.pos();
-        c.expect(TokenType.SERVICE);
-        TokenStreamCursor.Decorations dec = c.parseDecorations();
-        String qn = Protocol.unquotePath(c.parseQualifiedName());
-        int cut = qn.lastIndexOf("::");
-        String pkg = cut < 0 ? "" : qn.substring(0, cut);
-        String name = cut < 0 ? qn : qn.substring(cut + 2);
+        SectionParse.Head head = SectionParse.head(c, "Service", true);
+        int declStart = head.declStart();
+        String qn = head.qualifiedName();
         c.expect(TokenType.BRACE_OPEN);
 
         String pattern = null;
@@ -243,8 +237,8 @@ public final class ServiceSectionGrammar
             throw TokenStreamCursor.throwAt(c.tokens(), declStart,
                     "Field 'documentation' is required");
         }
-        return new Protocol.PService(pkg, name, dec.stereotypes(),
-                dec.taggedValues(), pattern, title, owners, ownershipKind,
+        return new Protocol.PService(head.pkg(), head.name(), head.dec().stereotypes(),
+                head.dec().taggedValues(), pattern, title, owners, ownershipKind,
                 ownershipId, ownershipUsers, mcpServer,
                 documentation, autoActivate, execution, test,
                 testSuites, postValidations,
@@ -252,148 +246,21 @@ public final class ServiceSectionGrammar
     }
 
 
-    /** {@code name = toBytes('...')} — the byte-array parameter literal:
-     *  wire {@code {"_type":"byteArray","value":"<base64>"}} spanning the
-     *  whole call (harvest testBindingServices, probe-verified). Null when
-     *  the value is not a toBytes literal. */
-    private static Protocol.PServiceTestSuite.@com.legend.base.Nullable PSuiteParam
-            byteArrayParam(TokenStreamCursor c, String name) {
-        if (!(c.peek() == TokenType.VALID_STRING
-                && "toBytes".equals(c.safeText()))) {
-            return null;
-        }
-        int vs = c.pos();
-        c.advance();
-        c.expect(TokenType.PAREN_OPEN);
-        String quoted = c.text();
-        c.expect(TokenType.STRING);
-        String decoded = TokenStreamCursor.unquoteAndUnescape(quoted, c);
-        c.expect(TokenType.PAREN_CLOSE);
-        String b64 = java.util.Base64.getEncoder().encodeToString(
-                decoded.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        return new Protocol.PServiceTestSuite.PSuiteParam(name,
-                new com.legend.protocol.spec.CByteArray(b64,
-                        c.spanOf(vs, c.pos() - 1)));
-    }
-
-
-    /** One legacy-test parameter VALUE — the engine's primitiveValue
-     *  grammar, which differs from general expressions in three probed
-     *  ways (harvest testServiceTestParameters): signed literals FOLD
-     *  (-54 is integer -54, not minus(54)); Enum.value is an enumValue
-     *  node; a [list] wires as classInstance/listInstance (wrapped at
-     *  the emitter over the PureCollection this returns). */
+    /** One legacy-test parameter's value: a test's value, or {@code list([...])}, which wires as a listInstance over
+     *  the list (the emitter wraps the marker this returns, its span the whole call's). */
     private static com.legend.protocol.spec.ValueSpecification
             legacyParamValue(TokenStreamCursor c, int from) {
         var ts = c.tokens();
-        int n = c.pos() - from;
-        // -NUMBER → folded negative literal
-        if (n == 2 && ts.type(from) == TokenType.MINUS) {
-            TokenType lt = ts.type(from + 1);
-            String txt = ts.text(from + 1);
-            var span = c.spanOf(from, from + 1);
-            if (lt == TokenType.INTEGER) {
-                return new com.legend.protocol.spec.CInteger(
-                        Long.parseLong("-" + txt), span);
-            }
-            if (lt == TokenType.FLOAT) {
-                return new com.legend.protocol.spec.CFloat(
-                        Double.parseDouble("-" + txt), span);
-            }
-        }
-        // path DOT ident → enumValue
-        int dot = -1;
-        for (int i = from; i < c.pos(); i++) {
-            if (ts.type(i) == TokenType.DOT) {
-                dot = i;
-            }
-        }
-        if (dot > from && dot == c.pos() - 2
-                && c.isIdentifierToken(ts.type(c.pos() - 1))) {
-            boolean pathish = true;
-            for (int i = from; i < dot; i++) {
-                if (!(c.isIdentifierToken(ts.type(i))
-                        || ts.type(i) == TokenType.PATH_SEPARATOR)) {
-                    pathish = false;
-                    break;
-                }
-            }
-            if (pathish) {
-                StringBuilder path = new StringBuilder();
-                for (int i = from; i < dot; i++) {
-                    path.append(ts.text(i));
-                }
-                return new com.legend.protocol.spec.EnumValue(
-                        Protocol.unquotePath(path.toString()),
-                        ts.text(c.pos() - 1), null,
-                        c.spanOf(from, c.pos() - 1));
-            }
-        }
-        // list([...]) → classInstance/listInstance wire; the span is the
-        // WHOLE call (probed 9..23 over list(['param'])) — build the
-        // marker AppliedFunction with that span so the emitter can wrap
         if (c.isIdentifierToken(ts.type(from)) && "list".equals(ts.text(from))
                 && from + 1 < c.pos()
                 && ts.type(from + 1) == TokenType.PAREN_OPEN
                 && ts.type(c.pos() - 1) == TokenType.PAREN_CLOSE) {
-            com.legend.protocol.spec.ValueSpecification inner =
-                    com.legend.parser.SpecParser.parse(c.tokens().slice(from + 2, c.pos() - 1), c.dialect());
-            return com.legend.protocol.spec.AppliedFunction.list(foldSignedLiterals(inner),
+            return com.legend.protocol.spec.AppliedFunction.list(
+                    SpecParser.parseTestValue(ts.slice(from + 2, c.pos() - 1), c.dialect()),
                     c.spanOf(from, c.pos() - 1));
         }
-        return foldSignedLiterals(com.legend.parser.SpecParser.parse(c.tokens().slice(from, c.pos()), c.dialect()));
+        return SpecParser.parseTestValue(ts.slice(from, c.pos()), c.dialect());
     }
-
-    /** The folded literal's span runs the '-' through the digits (harvest
-     *  testServiceTestParameters [1.8, 2, -3] → cols 65-66). */
-    private static com.legend.protocol.@com.legend.base.Nullable SourceInfo
-            signedSpan(
-            com.legend.protocol.@com.legend.base.Nullable SourceInfo minus,
-            com.legend.protocol.@com.legend.base.Nullable SourceInfo lit) {
-        if (minus == null || lit == null) {
-            return minus;
-        }
-        return new com.legend.protocol.SourceInfo(minus.sourceId(),
-                minus.startLine(), minus.startColumn(),
-                lit.endLine(), lit.endColumn());
-    }
-
-    /** The engine's primitiveValue grammar folds SIGNED literals (-3 is
-     *  integer -3, not minus(3)) at every depth of a parameter value —
-     *  rewrite unary-minus-over-literal recursively (harvest
-     *  testServiceTestParameters list([1,2,-3])). */
-    private static com.legend.protocol.spec.ValueSpecification
-            foldSignedLiterals(com.legend.protocol.spec.ValueSpecification v) {
-        if (v instanceof com.legend.protocol.spec.AppliedFunction af
-                && "minus".equals(af.function())
-                && af.parameters().size() == 1) {
-            var arg = af.parameters().get(0);
-            if (arg instanceof com.legend.protocol.spec.CInteger ci) {
-                return new com.legend.protocol.spec.CInteger(
-                        -ci.value().longValue(),
-                        signedSpan(af.pos(), ci.pos()));
-            }
-            if (arg instanceof com.legend.protocol.spec.CFloat cf) {
-                return new com.legend.protocol.spec.CFloat(-cf.value(),
-                        signedSpan(af.pos(), cf.pos()));
-            }
-        }
-        java.util.List<com.legend.protocol.spec.ValueSpecification> cs =
-                v.children();
-        if (cs.isEmpty()) {
-            return v;
-        }
-        java.util.List<com.legend.protocol.spec.ValueSpecification> out =
-                new ArrayList<>(cs.size());
-        boolean changed = false;
-        for (var child : cs) {
-            var f = foldSignedLiterals(child);
-            changed |= f != child;
-            out.add(f);
-        }
-        return changed ? v.withChildren(out) : v;
-    }
-
 
     /** One {@code postValidations} entry — description/params/assertions
      *  (harvest testServiceWithPostValidation). Assertion lambdas parse
@@ -443,7 +310,10 @@ public final class ServiceSectionGrammar
                             }
                             c.advance();
                         }
-                        params.add(com.legend.parser.SpecParser.parse(c.tokens().slice(pS, c.pos()), c.dialect()));
+                        // the wire's parameters are lambdas: a value written alone is one of no parameters, no span
+                        var param = SpecParser.parse(c.tokens().slice(pS, c.pos()), c.dialect());
+                        params.add(param instanceof com.legend.protocol.spec.LambdaFunction ? param
+                                : new com.legend.protocol.spec.LambdaFunction(List.of(), List.of(param), null));
                         c.match(TokenType.COMMA);
                     }
                     c.expect(TokenType.BRACKET_CLOSE);
@@ -739,13 +609,6 @@ public final class ServiceSectionGrammar
                     while (c.peek() != TokenType.PAREN_CLOSE) {
                         String pn = c.parseIdentifier();
                         c.expect(TokenType.EQUAL);
-                        Protocol.PServiceTestSuite.PSuiteParam tb =
-                                byteArrayParam(c, pn);
-                        if (tb != null) {
-                            parameters.add(tb);
-                            c.match(TokenType.COMMA);
-                            continue;
-                        }
                         int vs = c.pos();
                         int d = 0;
                         while (!c.atEnd()) {
@@ -765,7 +628,7 @@ public final class ServiceSectionGrammar
                             c.advance();
                         }
                         parameters.add(new Protocol.PServiceTestSuite
-                                .PSuiteParam(pn, SpecParser.parse(c.tokens().slice(vs, c.pos()), c.dialect())));
+                                .PSuiteParam(pn, SpecParser.parseTestValue(c.tokens().slice(vs, c.pos()), c.dialect())));
                         c.match(TokenType.COMMA);
                     }
                     c.expect(TokenType.PAREN_CLOSE);
@@ -894,13 +757,6 @@ public final class ServiceSectionGrammar
                         while (c.peek() != TokenType.BRACKET_CLOSE) {
                             String pn = c.parseIdentifier();
                             c.expect(TokenType.EQUAL);
-                            Protocol.PServiceTestSuite.PSuiteParam tb2 =
-                                    byteArrayParam(c, pn);
-                            if (tb2 != null) {
-                                parameters.add(tb2);
-                                c.match(TokenType.COMMA);
-                                continue;
-                            }
                             int vs2 = c.pos();
                             int d2 = 0;
                             while (!c.atEnd()) {
@@ -920,7 +776,7 @@ public final class ServiceSectionGrammar
                                 c.advance();
                             }
                             parameters.add(new Protocol.PServiceTestSuite
-                                    .PSuiteParam(pn, SpecParser.parse(c.tokens().slice(vs2,
+                                    .PSuiteParam(pn, SpecParser.parseTestValue(c.tokens().slice(vs2,
                                                     c.pos()), c.dialect())));
                             c.match(TokenType.COMMA);
                         }

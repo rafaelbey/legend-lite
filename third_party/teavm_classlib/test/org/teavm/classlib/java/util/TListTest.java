@@ -48,6 +48,18 @@ class TListTest {
     }
 
     @Test
+    void anEmptyCollectionsCopyIsTheOneEmptyList() {
+        // as the JDK's List.copyOf answers List.of() for an empty collection: no list and no array made for it
+        assertSame(TList.of(), TList.copyOf(new TArrayList<String>()));
+        assertSame(TList.of(), TList.copyOf(new THashSet<String>()));
+        TArrayList<String> emptied = new TArrayList<>();
+        emptied.add("a");
+        emptied.remove(0);
+        assertSame(TList.of(), TList.copyOf(emptied));
+        assertThrows(NullPointerException.class, () -> TList.copyOf(null));
+    }
+
+    @Test
     void aNullIsRefusedEitherWay() {
         TArrayList<String> mutable = new TArrayList<>();
         mutable.add(null);

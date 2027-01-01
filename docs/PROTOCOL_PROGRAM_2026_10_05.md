@@ -43,8 +43,9 @@ JSON ──read───▶ records ──compose─▶ text
 2. **One printer.** `PureComposer` (values) and the element composers are one composer over records: one set of
    conventions (indentation, quoting, identifier rules, styles STANDARD/PRETTY), split into files by family only for size.
    Values inside elements print through the value composer, never a second way.
-3. **One reader.** JSON to records for models and lambdas alike, through `ProtocolUpgrade` first (older wire forms
-   brought current, as upstream's converters do). Numbers exact (a decimal's digits as written; the user chose exact
+3. **One reader.** JSON to records for models and lambdas alike, older wire forms brought current as upstream's
+   converters do (through `ProtocolUpgrade` first until 2026-12-16; since, by the readers where they meet them: the
+   one-pass reader, `docs/designs/2026-12-16-pmcd-one-pass-reader.md`). Numbers exact (a decimal's digits as written; the user chose exact
    decimals, `ComposerParityTest.EXACT_DECIMAL`). Unknown `_type`: refused by name -- never dropped, never guessed.
 4. **Exactness over the whole corpus,** both against the engine (where the engine is the spec) and against ourselves
    (the round trips). An element a leg cannot handle is refused by name; plan S19: Studio then opens it read-only as

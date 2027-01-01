@@ -39,8 +39,7 @@ import java.util.Objects;
  *                            names, in declaration order — engine allows
  *                            SEVERAL connections per store
  * @param jsonConnections     inline {@code JsonModelConnection} bindings parsed
- *                            from {@code #{ ... }#} islands (cross-baked into
- *                            the bound mappings by {@code ModelBuilder})
+ *                            from {@code #{ ... }#} islands
  * @param inlineConnections   NON-json embedded islands (relational, xml,
  *                            model-chain) hoisted to anonymous elements whose
  *                            names carry the reserved {@code $} sigil;

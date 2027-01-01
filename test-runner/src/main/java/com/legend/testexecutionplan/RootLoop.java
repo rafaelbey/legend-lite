@@ -142,10 +142,11 @@ public record RootLoop(List<Root> roots, Map<String, String> fragments) {
      * @param keys   the keyed-class facts the two sides' record restricts its instances by, as the host judge's own
      *               record does ({@code HostJudgments.asEqualSees}: a keyed instance listed by its class and keys), or
      *               null where the sides hold no instance the row writes whole
+     * @param json   which arrays of the actual document have no order of their own ({@link Family#JSON} alone), else null
      */
     public record Report(Family family, boolean want, HostJudgment.@Nullable SideFacts e,
             HostJudgment.@Nullable SideFacts a, com.legend.error.@Nullable ErrorRecord fixed, int index,
-            HostJudgment.@Nullable Keys keys) {
+            HostJudgment.@Nullable Keys keys, @Nullable JsonOrder json) {
         public Report {
             Objects.requireNonNull(family, "family");
             if (fixed != null && !(fixed.code() instanceof com.legend.error.AssertKind)) {
@@ -154,6 +155,21 @@ public record RootLoop(List<Root> roots, Map<String, String> fragments) {
             if (index < -1) {
                 throw new IllegalArgumentException("an element index is -1 or more: " + index);
             }
+            if ((json != null) != (family == Family.JSON)) {
+                throw new IllegalArgumentException("a document's order is a JSON report's, and every one's: " + family);
+            }
+        }
+
+        /** The report of a document compared with its golden. */
+        public static Report ofJson(JsonOrder order) {
+            return new Report(Family.JSON, true, null, null, null, -1, null, order);
+        }
+
+        /** A report over no document. */
+        public Report(Family family, boolean want, HostJudgment.@Nullable SideFacts e,
+                HostJudgment.@Nullable SideFacts a, com.legend.error.@Nullable ErrorRecord fixed, int index,
+                HostJudgment.@Nullable Keys keys) {
+            this(family, want, e, a, fixed, index, keys, null);
         }
 
         /** A report whose record restricts no instance. */
@@ -164,12 +180,12 @@ public record RootLoop(List<Root> roots, Map<String, String> fragments) {
 
         /** This report framed at an unrolled quantifier's element {@code at}. */
         public Report atElement(int at) {
-            return new Report(family, want, e, a, fixed, at, keys);
+            return new Report(family, want, e, a, fixed, at, keys, json);
         }
 
         /** This report with the caller's literal message as its failure. */
         public Report withFixed(com.legend.error.ErrorRecord failure) {
-            return new Report(family, want, e, a, failure, index, keys);
+            return new Report(family, want, e, a, failure, index, keys, json);
         }
     }
 
@@ -222,8 +238,6 @@ public record RootLoop(List<Root> roots, Map<String, String> fragments) {
         /** {@code assertJsonStringsEqual}: {@code [verdict, golden text, document text]}, the document's text a list of
          *  its one value (item 3's S4, the last families). */
         JSON,
-        /** {@link #JSON} where the document's root has no defined order: its root's elements compared as a multiset. */
-        JSON_UNORDERED_ROOT,
         /** {@link #EMPTY} over a graph side: {@code [verdict, documents]}, each document's root objects the side's values,
          *  as the host reads a graph side (item 3's S4, the last families). */
         EMPTY_GRAPH,

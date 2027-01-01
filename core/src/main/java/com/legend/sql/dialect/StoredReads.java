@@ -5,6 +5,7 @@ package com.legend.sql.dialect;
 
 import com.legend.sql.DialectCapability;
 
+import com.legend.sql.NameQuoting;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlDdl;
 import com.legend.sql.SqlExpr;
@@ -17,17 +18,18 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 
 /**
  * THE STORED READS (docs/STORE_TYPES_HOMEWORK_2026_10_02.md, 4.3; ruled 2026-10-02): a table
  * column whose DECLARED store type the dialect cannot use as the database holds it -- a type
- * Pure cannot name, read as text; on Postgres a nested value, read as {@code jsonb} -- is read
+ * Pure cannot name, read as text; on Postgres a nested value, read as {@code jsonb}; on DuckDB a
+ * document a catalog's table keeps as its text, read as JSON -- is read
  * by that type at EVERY reference: projected, filtered, joined on, grouped, sorted, partitioned.
  * A Pure String then behaves as a string in the database, and every clause sees the same value.
  *
  * <p>The facts: each scanned {@link SqlSource.Table} carries its columns' stored types (the
- * Lowerer stamps them); the dialect says which it reads ({@code reads}). Aliases are unique per
+ * Lowerer stamps them); the dialect says which it reads of a table named so ({@code reads}). Aliases are unique per
  * statement (the {@link SourceSpelling} precedent), so a reference qualified by a table's alias
  * is a reference to that table's column, over the whole statement, correlated ones included.
  * Each becomes a {@link SqlExpr.StoredRead}. A star over such a table is spelled out, column by
@@ -37,8 +39,9 @@ import java.util.function.Predicate;
  * <p>An UNQUALIFIED reference to a read column cannot be resolved without guessing its scope,
  * and the lowering builds none (measured 2026-10-02: no unqualified physical reference to a
  * table in its own select's FROM across the core suite, the stress suites, every spec corpus and
- * PCT on DuckDB and H2): one is refused by name, never read raw. So is a PIVOT straight over such
- * a table, whose arguments are unqualified by construction.
+ * PCT on DuckDB and H2): one is refused by name, never read raw. A PIVOT straight over such a table, whose
+ * arguments are unqualified by construction, is over a query of the table's columns instead, each read there;
+ * one over a join of such tables is refused.
  *
  * <p>Registered LAST on every dialect ({@code renderPasses}): every source the passes introduced
  * is in scope, and every reference they built is read. A statement over no such table is
@@ -46,12 +49,12 @@ import java.util.function.Predicate;
  */
 final class StoredReads extends SqlRewriter {
 
-    private final Predicate<SqlDdl.ColumnType> reads;
+    private final BiPredicate<NameQuoting, SqlDdl.ColumnType> reads;
     /** alias of a scanned table -> its columns this dialect reads, by name -> stored type, in the block being
      *  rewritten. */
     private final Map<String, Map<String, SqlDdl.ColumnType>> read = new HashMap<>();
 
-    StoredReads(Predicate<SqlDdl.ColumnType> reads) {
+    StoredReads(BiPredicate<NameQuoting, SqlDdl.ColumnType> reads) {
         this.reads = reads;
     }
 
@@ -70,7 +73,7 @@ final class StoredReads extends SqlRewriter {
                 if (s instanceof SqlSource.Table t) {
                     Map<String, SqlDdl.ColumnType> cols = new HashMap<>();
                     t.storedTypes().forEach((name, type) -> {
-                        if (reads.test(type)) {
+                        if (reads.test(t.quoting(), type)) {
                             cols.put(name, type);
                         }
                     });
@@ -98,6 +101,11 @@ final class StoredReads extends SqlRewriter {
     @Override
     protected SqlSource source(SqlSource s) {
         if (s instanceof SqlSource.Pivot p) {
+            if (p.source() instanceof SqlSource.Table t && read.containsKey(t.alias())) {
+                return new SqlSource.Pivot(new SqlSource.Subselect(withProjections(SqlSelect.starOf(t), everyColumn(
+                        List.of(t), null, List.of())), t.alias(), null), p.on(), p.in(), p.named(), p.usings(), p.alias(),
+                        p.outputs());
+            }
             List<SqlSource.Table> under = new ArrayList<>();
             leaves(p.source(), under);
             for (SqlSource.Table t : under) {

@@ -1,0 +1,5 @@
+# ingest-business-deletes
+
+| id | kind | legend-pure / legend-engine | lite | why, decided by | evidence | owner |
+|---|---|---|---|---|---|---|
+| ingest-business-deletes | outcome | legend-engine's open loader, by default, takes a row marked deleted to remove only the version of its key that starts on that very date, and lets the one before it run on; where none starts then, it does nothing. Its other way, `TerminateLatestActive`, ends the version that has no end | in a dataset that keeps business dates, a row marked deleted ends its key on its date, until the next date known for it. It counts where there is nothing to end yet: its day is kept in `batch_dates`, and a row for an earlier day that comes in after it still ends there. Where rows give both dates, it takes away the row with its key and start. A sender who means "take that version back" sends the earlier value for that date | docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user 2026-12-26 ("Yes go for bitemporal including whatever fixes or pins or changes needed to fix to make it super fast"): choice 2 | `planner/Timeline.java` `each`, `says`; `HistoryBusinessDates` | lite |

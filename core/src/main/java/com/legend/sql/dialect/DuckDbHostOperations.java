@@ -27,6 +27,9 @@ final class DuckDbHostOperations implements HostOperations {
 
     static final DuckDbHostOperations INSTANCE = new DuckDbHostOperations();
 
+    /** The optimizer a database's setup switches off (DatabaseSetup) and its check reads (DatabaseSetupHeld). */
+    private static final String PULLUP = "projection_pullup";
+
     /** A name as DuckDB stores it (one dialect per use, 2026-11-09: a dialect keeps state while it writes, so none is
      *  shared statically). */
     private static String physicalName(String name) {
@@ -72,6 +75,10 @@ final class DuckDbHostOperations implements HostOperations {
                     + String.join(", ", i.columns().stream().map(c -> physicalName(c.target())).toList())
                     + ") SELECT " + String.join(", ", i.columns().stream().map(c -> quoted(c.from())).toList())
                     + " FROM " + source(i.from()));
+            case HostOperation.Clear c -> List.of("DELETE FROM " + name(c.target()) + (c.whole().partitions().isEmpty()
+                    ? "" : " WHERE " + inPartitionsOf(c.target(), c.whole(), c.from())));
+            case HostOperation.Upsert u -> upsert(u);
+            case HostOperation.Bound b -> List.of(bound(b));
             // the database makes every row: range(count)'s i, each column its formula of i (SYNTHESIZE, register S303)
             case HostOperation.Synthesize g -> List.of("INSERT INTO " + name(g.target()) + " ("
                     + String.join(", ", g.columns().stream().map(f -> physicalName(f.column())).toList())
@@ -107,6 +114,11 @@ final class DuckDbHostOperations implements HostOperations {
                 case COMMIT -> "COMMIT";
                 case ROLLBACK -> "ROLLBACK";
             });
+            case HostOperation.OwnDatabase d -> switch (d.step()) {
+                case OPEN -> openDatabase(d.name());
+                case USE -> useDatabase(d.name());
+                case CLOSE -> closeDatabase(d.name());
+            };
             case HostOperation.NameTaken t -> List.of("SELECT"
                     + " (SELECT count(*) FROM duckdb_tables() WHERE database_name IN (current_database(), 'temp')"
                     + " AND lower(table_name) = lower(" + literal(t.name()) + "))"
@@ -128,6 +140,18 @@ final class DuckDbHostOperations implements HostOperations {
                     + databaseIs(e.database()) + " AND lower(schema_name) = lower(" + literal(e.schema()) + ")");
             case HostOperation.CurrentDatabase c -> List.of("SELECT current_database() AS name");
             case HostOperation.Platform p -> List.of("PRAGMA platform");
+            // DuckDB 2.0.1's projection_pullup off: it loses rows of a query lite writes (the Cypher lanes'; the user,
+            // 2026-12-20: "Use the flag for cypher since that is a bug"). DuckDB holds it for the whole database, so
+            // one statement on one connection is every connection's (measured, DuckDB-WASM 1.33.1-dev136.0); the Java
+            // binding and Python's host open their databases with it (DuckDatabase.FIXED_SETTINGS)
+            case HostOperation.DatabaseSetup s -> List.of("SET disabled_optimizers = " + literal(PULLUP));
+            // the same setting read back: DuckDB keeps the disabled optimizers as one text, lower case, comma-separated
+            // ('filter_pushdown,projection_pullup' for a SET of 'Projection_Pullup , filter_pushdown': measured on 2.0.1)
+            case HostOperation.DatabaseSetupHeld s -> List.of("SELECT count(*) AS n FROM duckdb_settings()"
+                    + " WHERE name = 'disabled_optimizers' AND list_contains(string_split(value, ','), "
+                    + literal(PULLUP) + ")");
+            case HostOperation.AttachedDatabases a -> List.of("SELECT database_name AS name, type, path,"
+                    + " options['endpoint'] AS endpoint FROM duckdb_databases()");
             case HostOperation.IcebergManifestLists l -> List.of(
                     "SELECT manifest_list AS path FROM iceberg_snapshots(" + literal(l.url()) + ")");
             case HostOperation.IcebergManifests m -> List.of("SELECT DISTINCT manifest_path AS path FROM read_avro(["
@@ -247,6 +271,73 @@ final class DuckDbHostOperations implements HostOperations {
                     + name);
         }
         return name;
+    }
+
+    /** The source's last row of each key (its row order: a table's, as its rows went in) as the key's version,
+     *  replacing the target's, its milestoning columns computed here -- the digest DuckDB's SHA-256 of the row's own
+     *  values as text, the batch the table's largest plus one, the open batch id -- and, with a delete indicator, a
+     *  last row it marks removing its key instead (lite's digest: register: batch-milestoned-digest). A whole set's
+     *  second statement removes every key the source does not hold as a version, of the partitions it has a row in where
+     *  it is their whole set: the insert first, so the batch is the table's next while it holds a row (an empty whole
+     *  set empties the table, and its next landing is batch 1). */
+    private static List<String> upsert(HostOperation.Upsert u) {
+        String table = name(u.target());
+        String latest = "(SELECT *, row_number() OVER (PARTITION BY " + String.join(", ", u.key().stream()
+                .map(k -> quoted(fromOf(u, k))).toList()) + " ORDER BY rowid DESC) AS \"__latest\" FROM "
+                + name(u.from().name()) + ")";
+        HostOperation.DeleteWhen delete = u.delete();
+        String marked = delete == null ? null : marked(delete, "");
+        List<String> own = u.columns().stream().map(c -> quoted(c.from())).toList();
+        String insert = "INSERT OR REPLACE INTO " + table + " ("
+                + String.join(", ", u.columns().stream().map(c -> physicalName(c.target())).toList()) + ", "
+                + physicalName(u.milestones().digest()) + ", "
+                + physicalName(u.milestones().batchIn()) + ", "
+                + physicalName(u.milestones().batchOut()) + ") SELECT " + String.join(", ", own)
+                + ", sha256(CAST(ROW(" + String.join(", ", own) + ") AS VARCHAR)), (SELECT coalesce(max("
+                + physicalName(u.milestones().batchIn()) + "), 0) + 1 FROM " + table + "), "
+                + u.milestones().openBatch() + " FROM " + latest + " WHERE \"__latest\" = 1"
+                + (marked == null ? "" : " AND NOT coalesce(" + marked + ", false)");
+        if (delete == null && u.whole() == null) {
+            return List.of(insert);
+        }
+        String sameKey = String.join(" AND ", u.key().stream().map(k -> table + "." + physicalName(k) + " = \"l\"."
+                + quoted(fromOf(u, k))).toList());
+        if (u.whole() != null) {
+            return List.of(insert, "DELETE FROM " + table + " WHERE " + (u.whole().partitions().isEmpty() ? ""
+                    : inPartitionsOf(u.target(), u.whole(), u.from()) + " AND ") + "NOT EXISTS (SELECT 1 FROM " + latest
+                    + " AS \"l\" WHERE \"l\".\"__latest\" = 1" + (delete == null ? "" : " AND NOT coalesce("
+                    + marked(delete, "\"l\".") + ", false)") + " AND " + sameKey + ")");
+        }
+        return List.of(insert, "DELETE FROM " + table + " WHERE EXISTS (SELECT 1 FROM " + latest + " AS \"l\" WHERE"
+                + " \"l\".\"__latest\" = 1 AND " + marked(java.util.Objects.requireNonNull(delete), "\"l\".") + " AND "
+                + sameKey + ")");
+    }
+
+    /** The test of a row of {@code target}: {@code from} has a row in its partition. */
+    private static String inPartitionsOf(HostOperation.Name target, HostOperation.Whole whole,
+            HostOperation.Source.Relation from) {
+        return "EXISTS (SELECT 1 FROM " + name(from.name()) + " AS \"p\" WHERE " + String.join(" AND ",
+                whole.partitions().stream().map(c -> name(target) + "." + physicalName(c)
+                        + " IS NOT DISTINCT FROM \"p\"." + quoted(c)).toList()) + ")";
+    }
+
+    /** A delete indicator's test: the field, as text, among its values. */
+    private static String marked(HostOperation.DeleteWhen d, String qualifier) {
+        return "CAST(" + qualifier + quoted(d.field()) + " AS VARCHAR) IN (" + String.join(", ", d.values().stream()
+                .map(DuckDbHostOperations::literal).toList()) + ")";
+    }
+
+    /** The source column the target's column {@code target} is read from. */
+    private static String fromOf(HostOperation.Upsert u, String target) {
+        return u.columns().stream().filter(c -> c.target().equals(target)).findFirst().orElseThrow().from();
+    }
+
+    /** Every row older, by arrival, than the latest {@code rows}: DuckDB's row order is its rows' arrival, kept across
+     *  a checkpoint's renumbering (the roadmap's C0, measured 2026-11-14). */
+    private static String bound(HostOperation.Bound b) {
+        String table = name(b.target());
+        return "DELETE FROM " + table + " WHERE rowid < (SELECT rowid FROM " + table + " ORDER BY rowid DESC LIMIT 1"
+                + " OFFSET " + (b.rows() - 1) + ")";
     }
 
     /** A catalog question's database: the one named, or the current one. */

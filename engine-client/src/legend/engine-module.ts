@@ -9,6 +9,7 @@
 // The module's answers are the planner module's before the split, byte for byte (//wasm:engine_routes_test). It is
 // stateless: each request carries its own model, so it holds nothing the planner module holds.
 
+import { OUT_OF_STACK, STACK_OVERFLOW } from '../out-of-stack.ts';
 import { planning } from '../plan-guard.ts';
 
 /** The one engine whose routes have a module in the tab. */
@@ -37,14 +38,28 @@ export interface EnginePort {
   ask(request: EngineRequest): Promise<string>;
 }
 
-/** One request, answered by the engine module's export of the same name, with no logic of its own. */
+/** Where legend-engine's routes are mounted (com.legend.edge.PureV1Routes.PREFIX): a pureV1 path under it is theirs,
+ *  any other lite's own (/api/lite/v1/<operation>), as EdgeBoundary.pureV1 routes it. */
+const PURE_V1 = '/api/pure/v1/';
+
+/** One request, answered by the engine module's export of the same name, with no logic of its own. A request deeper
+ *  than the tab's stack is answered as the server answers a StackOverflowError (out-of-stack.ts): on legend-engine's
+ *  routes, the execute's halves among them, legend-engine's 500 (EngineEnvelope.answer); on lite's own, lite's refusal,
+ *  a 500 of kind internal (LiteV1Api.answer). */
 export function answerEngine(m: EngineModule, r: EngineRequest): string {
   // a run plans nothing: legend-engine's routes are planning too (plan-guard.ts, as planner-answer.ts asks)
   planning(r.kind);
-  switch (r.kind) {
-    case 'pureV1': return m.exports.pureV1OrError(r.path, r.query, r.body);
-    case 'executePlan': return m.exports.executeJsonPlanOrError(r.body, r.models);
-    case 'executeAnswer': return m.exports.executeJsonAnswerOrError(r.plan, r.rows);
+  try {
+    switch (r.kind) {
+      case 'pureV1': return m.exports.pureV1OrError(r.path, r.query, r.body);
+      case 'executePlan': return m.exports.executeJsonPlanOrError(r.body, r.models);
+      case 'executeAnswer': return m.exports.executeJsonAnswerOrError(r.plan, r.rows);
+    }
+  } catch (e) {
+    if (!OUT_OF_STACK.test((e as Error)?.message)) throw e;
+    const lite = r.kind === 'pureV1' && !r.path.startsWith(PURE_V1);
+    return 'OK\n500\napplication/json\n' + JSON.stringify(lite ? { kind: 'internal', message: STACK_OVERFLOW }
+      : { code: -1, message: STACK_OVERFLOW, status: 'error' });
   }
 }
 

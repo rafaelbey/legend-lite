@@ -119,7 +119,7 @@ final class CallShapes {
         if (ctx.findDatabase(fqn).isPresent()) {
             return "meta::relational::metamodel::Database";
         }
-        if (ctx.findMapping(fqn).isPresent()) {
+        if (ctx.hasMapping(fqn)) {
             return "meta::pure::mapping::Mapping";
         }
         // a runtime ELEMENT is upstream's PackageableRuntime (e::RT.runtimeValue

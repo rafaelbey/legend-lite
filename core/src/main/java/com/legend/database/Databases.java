@@ -27,6 +27,15 @@ public final class Databases {
      *  (a {@code ModelStore}'s JSON, instances): its own in-process engine (SEMANTICS_REGISTER S27, decision D3). */
     public static final DatabaseType PLATFORM = DatabaseType.DuckDB;
 
+    /** The databases a browser's page has one of its own of, which keeps what a server's does: the platform's own
+     *  in-process engine, which runs in a page too. */
+    public static final java.util.Set<DatabaseType> IN_A_PAGE = java.util.Set.of(PLATFORM);
+
+    /** The databases a browser's page opens a deployment's history in: its own, and those outside it that it has a road
+     *  to where its settings name one (docs/designs/2026-12-26-query-from-anywhere.md). */
+    public static final java.util.Set<DatabaseType> OPENED_FROM_A_PAGE = java.util.Set.of(PLATFORM, DatabaseType.Postgres,
+            DatabaseType.Snowflake);
+
     // (REPLAY_REFEREE, the database the SQL-text replay runs on: the test runner's since step 9's S7, 2026-11-30 --
     // testplan.RefereeCopy.DATABASE)
 
@@ -45,9 +54,23 @@ public final class Databases {
     /** Every database the platform executes on: those {@link #dialect} gives a dialect, in the declared type's order
      *  (the dialect program's Phase 6, 2026-10-16: tests and tools iterate it instead of listing databases by hand). */
     public static java.util.List<DatabaseType> implemented() {
+        return executedBy(Runs.PLATFORM);
+    }
+
+    /** Every database the platform plans for and a HOST executes on, in the declared type's order: the plan is the
+     *  platform's, running it the embedding host's (Deephaven: a browser tab's session sends the plan to the server
+     *  itself, docs/DEEPHAVEN_PLAN_2026_10_22.md DH21; that session is engine-client's {@code deephaven.ts}, landed by
+     *  unit 4 of the Deephaven landing's phase 2, #348, docs/designs/2026-12-18-deephaven-landing-phase-2.md). Never
+     *  among {@link #implemented}: no session of the platform's opens on one (its connector refuses by name) and no
+     *  test backend runs one. */
+    public static java.util.List<DatabaseType> hostExecuted() {
+        return executedBy(Runs.HOST);
+    }
+
+    private static java.util.List<DatabaseType> executedBy(Runs who) {
         java.util.List<DatabaseType> out = new java.util.ArrayList<>();
         for (DatabaseType type : DatabaseType.values()) {
-            if (executes(type)) {
+            if (runs(type) == who) {
                 out.add(type);
             }
         }
@@ -60,14 +83,73 @@ public final class Databases {
         return implemented().stream().filter(t -> dialect(t).relational()).toList();
     }
 
-    /** Whether the platform executes on {@code type}: {@link #dialect} gives it one (a test holds the two together). */
-    private static boolean executes(DatabaseType type) {
+    /** Who runs a plan for a database: the platform's own sessions, the host that embeds the planner, nobody yet, or
+     *  nobody ever. */
+    private enum Runs { PLATFORM, HOST, NONE, NEVER }
+
+    /** Who executes on {@code type}: {@link #dialect} gives one exactly when someone does (a test holds the two
+     *  together). */
+    private static Runs runs(DatabaseType type) {
         return switch (type) {
             case DuckDB, H2, Postgres, Databricks, Snowflake, BigQuery, SQLite, MariaDB, MySQL, Trino,
-                 ClickHouse, MongoDB -> true;
+                 ClickHouse, MongoDB -> Runs.PLATFORM;
             case DB2, MemSQL, Sybase, SybaseIQ, Composite, SqlServer, Hive, Presto, Redshift, Spanner, Athena, Oracle,
-                 Aurora -> false;
+                 Aurora -> Runs.NONE;
+            // a host sends a Deephaven plan to the server itself, by design a browser tab's session
+            // (docs/DEEPHAVEN_PLAN_2026_10_22.md DH21; engine-client's deephaven.ts, since phase 2's unit 4, #348); no
+            // server-side session of lite's does
+            case Deephaven -> Runs.HOST;
+            // a topic store's brokers, a drop location, a simulated source: no query ever runs there (an ingest reads
+            // its rows from them; the desk roadmap's B2, docs/DEPLOYMENT_DESIGN_2026_11_14.md §8, §9, §11); a catalog of
+            // Iceberg tables, which a database reads and writes them through
+            case Kafka, Files, Simulated, Iceberg -> Runs.NEVER;
         };
+    }
+
+    /** Whether a query runs on {@code type}'s connections: every database's but a topic store's brokers (Kafka), a
+     *  drop location (Files) and a simulated source (Simulated), which are where rows come from (the desk roadmap's
+     *  B2), and a catalog of tables (Iceberg), never a query's target. */
+    public static boolean answersQueries(DatabaseType type) {
+        return runs(type) != Runs.NEVER;
+    }
+
+    /** A source's declared type and its specification go together (PR #339's audit, 2026-12-18): a topic store's
+     *  brokers take a Kafka specification, a drop location a Files one, a simulated source a Simulated one, and a
+     *  database's connection none of the three. A model can write the mismatch (the model language carries a type and
+     *  a specification and decides nothing by either, D9), so it is refused here, by name, where a runtime's
+     *  connections are first read ({@code Compiler.executesOn}) and where the plan copies one
+     *  ({@code ConnectionPlans.of}): until then a database's type with a source's specification reached the plan's
+     *  copy as a raw error, and a source's type with a database's specification was read as a source with nothing
+     *  said. */
+    public static void requireItsSpecification(com.legend.model.ConnectionDefinition c) {
+        com.legend.model.ConnectionSpecification s = c.specification();
+        String aSources = s instanceof com.legend.model.ConnectionSpecification.Kafka ? "Kafka"
+                : s instanceof com.legend.model.ConnectionSpecification.Files ? "Files"
+                : s instanceof com.legend.model.ConnectionSpecification.Simulated ? "Simulated"
+                : s instanceof com.legend.model.ConnectionSpecification.Iceberg ? "Iceberg" : null;
+        boolean paired = switch (c.databaseType()) {
+            case Kafka -> s instanceof com.legend.model.ConnectionSpecification.Kafka;
+            case Files -> s instanceof com.legend.model.ConnectionSpecification.Files;
+            case Simulated -> s instanceof com.legend.model.ConnectionSpecification.Simulated;
+            case Iceberg -> s instanceof com.legend.model.ConnectionSpecification.Iceberg;
+            case DuckDB, H2, Postgres, Databricks, Snowflake, BigQuery, SQLite, MariaDB, MySQL, Trino, ClickHouse,
+                 MongoDB, DB2, MemSQL, Sybase, SybaseIQ, Composite, SqlServer, Hive, Presto, Redshift, Spanner, Athena,
+                 Oracle, Aurora, Deephaven -> aSources == null;
+        };
+        if (paired) {
+            return;
+        }
+        throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
+                aSources != null
+                        ? "connection '" + c.qualifiedName() + "' is declared 'type: " + c.databaseType() + "' with a "
+                                + aSources + " specification: a " + aSources + " specification is a 'type: "
+                                + aSources + "' connection's ("
+                                + (s instanceof com.legend.model.ConnectionSpecification.Iceberg ? "a catalog of tables"
+                                        : "where an ingest's rows come from") + "; no query runs on it)"
+                        : "connection '" + c.qualifiedName() + "' is declared 'type: " + c.databaseType()
+                                + "' with another kind's specification: a 'type: " + c.databaseType()
+                                + "' connection takes a " + c.databaseType() + " specification",
+                c.qualifiedName());
     }
 
     /** The product's session settings, read by the dialect of a database that takes them (H2's own,
@@ -131,10 +213,20 @@ public final class Databases {
             case ClickHouse -> new com.legend.sql.dialect.ClickHouse();
             // docs/MONGODB_PLAN_2026_10_16.md (D1, D2): the aggregation pipeline as the one compiler's target
             case MongoDB -> new com.legend.sql.dialect.MongoDb();
+            // docs/DEEPHAVEN_PLAN_2026_10_22.md (DH1, DH21): Deephaven's table operations, planned here, sent by a host
+            case Deephaven -> new com.legend.sql.dialect.Deephaven();
             case DB2, MemSQL, Sybase, SybaseIQ, Composite, SqlServer, Hive, Presto,
                  Redshift, Spanner, Athena, Oracle, Aurora ->
                     throw new com.legend.error.NotImplementedException(
                             "SQL dialect for database type '" + type + "' is not implemented yet");
+            case Kafka -> throw new com.legend.error.NotImplementedException("a Kafka connection is a topic store's"
+                    + " brokers: no query runs on it (a stream's ingest reads its topics)");
+            case Files -> throw new com.legend.error.NotImplementedException("a Files connection is a drop location:"
+                    + " no query runs on it (a deployment lands its files)");
+            case Simulated -> throw new com.legend.error.NotImplementedException("a Simulated connection is a world"
+                    + " simulated where its rows land: no query runs on it (a deployment lands from it)");
+            case Iceberg -> throw new com.legend.error.NotImplementedException("an Iceberg connection is a catalog of"
+                    + " tables: no query runs on it (a deployment's history target keeps its tables there)");
         };
     }
 

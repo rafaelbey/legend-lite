@@ -45,6 +45,7 @@ public final class RelationalKinds {
             // aligned with StoreCompiler.columnType: a type Pure cannot name
             // is a String (read as text); a nested value is a Variant
             case RelationalDataType.SemiStructured x -> "Variant";
+            case RelationalDataType.Json x -> "Variant";
             case RelationalDataType.Distinct d -> "String";
             case RelationalDataType.Other o -> "String";
             case RelationalDataType.Array a -> "Variant";

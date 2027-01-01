@@ -56,6 +56,16 @@ public class MySql extends MariaDb {
                 + " '$[*]' COLUMNS (legend_ord FOR ORDINALITY)) AS legend_rows");
     }
 
+    /** MariaDB's, and a derived table that draws at random takes a LIMIT: without one MySQL writes the table's columns
+     *  into what reads them, so that each read of a drawn one would draw again. MariaDB computes such a table first by
+     *  itself, and with a LIMIT it answers a DISTINCT of drawn values with one row. */
+    @Override
+    protected SqlWriter subselectSource(SqlWriter writer, com.legend.sql.SqlSource.Subselect sub, int depth) {
+        return super.subselectSource(writer, sub.inner() instanceof com.legend.sql.SqlSelect s && s.limit() == null
+                && com.legend.sql.Draws.inAColumnOf(s) ? new com.legend.sql.SqlSource.Subselect(s.withLimit(Long.MAX_VALUE), sub.alias(),
+                        sub.frameName()) : sub, depth);
+    }
+
     /** MariaDB's passes, then each window call inside an expression computed in a select below
      *  ({@link WindowsComputedBelow}: MySQL evaluates a subquery of an expression over a window call on every row,
      *  measured, so a guard's raise fired where its CASE did not reach it). */
@@ -91,7 +101,7 @@ public class MySql extends MariaDb {
         return switch (r.fn()) {
             case SUM, COUNT, AVG, MIN, MAX, ANY_VALUE, STDDEV_SAMP, STDDEV_POP, VAR_SAMP, VAR_POP, MEDIAN, MODE,
                  STRING_AGG, LIST, QUANTILE_CONT, QUANTILE_DISC, CORR, COVAR_SAMP, COVAR_POP, ARG_MAX, ARG_MIN, WAVG,
-                 HASH_LIST, BOOL_AND, BOOL_OR, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY, VARIANCE, STDDEV, ROW_NUMBER,
+                 HASH_LIST, BOOL_AND, BOOL_OR, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY, VARIANCE, STDDEV, EMA, ROW_NUMBER,
                  RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE, NTH_VALUE ->
                     super.reducer(writer, r);
         };
@@ -105,24 +115,24 @@ public class MySql extends MariaDb {
             case AND, OR, NOT, EQUAL, NOT_EQUAL, LESS, LESS_EQUAL, GREATER, GREATER_EQUAL, PLUS, MINUS, TIMES,
                  DIVIDE, MOD, REM, NEGATE, ABS, IS_NULL, IS_NOT_NULL, IN, COALESCE, NULLIF, PARSE_INT, CAST_INT, CAST_FLOAT, CONCAT, LENGTH, UPPER,
                  LOWER, GREATEST, LEAST, CONCAT_JOIN, CONCAT_WS, LIST_FILTER, LIST_TRANSFORM, LIST_CONCAT, LIST_GET, LIST_AT,
-                 LIST_POSITION, LIST_EXISTS, LIST_FOR_ALL, STRUCT_INSERT, UNNEST, LIST_FLATTEN, JSON_MERGE_PATCH,
-                 SQRT, CBRT, EXP, LN, LOG10, POW, PI, SIN, COS, TAN, ASIN, ACOS, ACOS_IN_DOMAIN, ASIN_IN_DOMAIN, ATAN,
+                 LIST_POSITION, LIST_EXISTS, LIST_FOR_ALL, LIST_HOLDS_OTHER, STRUCT_INSERT, UNNEST, LIST_FLATTEN, JSON_MERGE_PATCH,
+                 SQRT, CBRT, EXP, LN, LOG10, POW, PI, ERF, SIN, COS, TAN, ASIN, ACOS, ACOS_IN_DOMAIN, ASIN_IN_DOMAIN, ATAN,
                  ATAN2, SINH, COSH, TANH,
                  CEILING, FLOOR, ROUND, SIGN, XOR, BIT_AND, BIT_OR, BIT_XOR, BIT_SHIFT_LEFT, BIT_SHIFT_RIGHT,
                  BIT_NOT, REGEXP_EXTRACT, REGEXP_EXTRACT_ALL, REGEXP_REPLACE, REGEXP_FULL_MATCH, IS_NUMERIC, MAP_FROM_LISTS,
                  MAP_FROM_ENTRIES, MAP_EMPTY, MAP_EXTRACT, MAP_KEYS, MAP_VALUES, MAP_CONCAT, SUBSTRING, SUBSTRING_AS_GIVEN, STRPOS,
                  STARTS_WITH, ENDS_WITH, MATCHES, LEFT, RIGHT, LPAD, RPAD, TRIM, LTRIM, RTRIM, REPLACE, TRANSLATE, SPLIT,
                  SPLIT_PART, PURE_SPLIT_PART, REVERSE_STRING, ASCII_CODE, CHR, UC_FIRST, LC_FIRST, BINARY_COLLATE, ENCODE_BASE64,
-                 LEVENSHTEIN, GUID, RANDOM, FORMAT, HASH, MD5, SHA1, SHA256, EXTRACT, TODAY, NOW, DATE_TRUNC_DAY,
+                 LEVENSHTEIN, GUID, RANDOM, FORMAT, HASH, MD5, SHA1, SHA256, EXTRACT, TODAY, NOW, CLOCK, DATE_TRUNC_DAY,
                  MAKE_DATE,
                  MAKE_TIMESTAMP, DATE_TRUNC, ADD_INTERVAL, DATE_DIFF, TIME_BUCKET, TIMEZONE, DATE_AT_TIME, ADD_INTERVAL_TEMPORAL,
                  EPOCH_SECONDS, EPOCH_MS, EPOCH_NS, FROM_EPOCH_NS, FROM_EPOCH_SECONDS, FROM_EPOCH_MS, DAYNAME, MONTHNAME, COT, RADIANS,
-                 DEGREES, INT_DIVIDE, REPEAT_STR, JARO_WINKLER, DECODE_BASE64, CURRENT_USER_FN, LIST_LENGTH,
+                 DEGREES, INT_DIVIDE, REPEAT_STR, JARO_WINKLER, DECODE_BASE64, CURRENT_USER_FN, ASKED_BEFORE, LIST_LENGTH,
                  LIST_ZIP, LIST_DISTINCT, LIST_APPEND, LIST_SUM, LIST_MIN, LIST_MAX, LIST_AVG, LIST_MEDIAN,
                  LIST_MODE, LIST_SORT, LIST_SORT_DESC, LIST_TAIL, LIST_INIT, RANGE_FN, LIST_PRODUCT, LIST_REDUCE,
                  LIST_SLICE, REPEAT_VALUE, LIST_BOOL_AND, LIST_BOOL_OR, IS_DISTINCT_FROM, ALL_DISTINCT,
                  NULL_SAFE_EQUAL, NULL_SAFE_NOT_EQUAL, SAME_IN_ORDER, SAME_IN_ANY_ORDER, STRFTIME, STRPTIME, PARSE_DATE, LIST_REVERSE, TYPEOF,
-                 ROUND_HALF_UP, ROUND_RAW, DECIMAL_RAW, ERROR, TO_VARIANT, BOOL_TO_TEXT, DECIMAL_TO_TEXT, FLOAT_TO_TEXT, FLOAT_FULL_TEXT, DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT, VARIANT_ELEMENTS,
+                 ROUND_HALF_UP, ROUND_RAW, DECIMAL_RAW, ERROR, TO_VARIANT, BOOL_TO_TEXT, DECIMAL_TO_TEXT, FLOAT_TO_TEXT, FLOAT_FULL_TEXT, DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, VARIANT_ELEMENTS,
                  VARIANT_GET, JSON_TYPE, JSON_ARRAY_LENGTH, JSON_PRETTY -> super.call(writer, c, parentPrec);
         };
     }

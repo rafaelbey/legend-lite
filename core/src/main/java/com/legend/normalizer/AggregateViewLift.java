@@ -3,7 +3,6 @@
 
 package com.legend.normalizer;
 
-import com.legend.compiler.ModelBuilder;
 import com.legend.model.ClassMapping;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.MappingDefinition;
@@ -21,33 +20,6 @@ final class AggregateViewLift {
 
     private AggregateViewLift() {
     }
-
-    /** The AggregationAware node's views compile as SETS like any set
-     * (non-root, their own ids); the main binding carries their
-     * specification facts for the router. */
-    static void lift(ResolvedMapping md,
-            ClassMapping.Relational aggMain, ModelBuilder model,
-            List<FunctionDefinition> lifted,
-            List<MappingDefinition.ClassBinding> classBindings,
-            Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
-            MappingLedger ledger) {
-        for (ClassMapping.AggregateView view : java.util.Objects
-                .requireNonNull(aggMain.aggregation()).views()) {
-            FunctionDefinition viewFn = MappingNormalizer.synthesizeClassMapping(
-                    md, view.set(), model, true, ledger);
-            lifted.add(viewFn);
-            classBindings.add(new MappingDefinition.ClassBinding.Relational(
-                    view.set().className(), view.set().setId(),
-                    view.set().extendsSetId(), /*root*/ false,
-                    viewFn.qualifiedName(),
-                    MappingNormalizer.declaredPrimaryKeyColumns(view.set()),
-                    declaredKeys.getOrDefault(SetKeyFacts.setKey(view.set()),
-                            MappingDefinition.ClassBinding.DeclaredKeys.NONE),
-                    MappingNormalizer.relationalSourceOf(view.set()),
-                    List.of(), MappingNormalizer.propertyPinsOf(view.set())));
-        }
-    }
-
 
     /** The view facts an AggregationAware main binding carries. */
     static List<MappingDefinition.ClassBinding.AggregateViewFacts> facts(

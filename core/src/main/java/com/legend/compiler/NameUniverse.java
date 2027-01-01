@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.legend.base.Nullable;
 
@@ -32,6 +33,10 @@ import com.legend.base.Nullable;
  * (a static one, the platform's, is constant state, {@code SystemArchitectureTest.staticStateIsConstantOrRegistered}).
  * It answers membership and the spellings above; the one caller that needs the names themselves keeps the set it
  * indexed.
+ *
+ * <p>A layer may also say which of its names are FUNCTIONS ({@link #isFunction}): a call's bare name matches a member
+ * of any kind, and one question needs the kind (whether a name lite invented yields to what a scope found,
+ * {@code NameResolver.decide}). A layer made without that knowledge cannot answer for a name it holds, and says so.
  */
 public final class NameUniverse {
 
@@ -46,8 +51,10 @@ public final class NameUniverse {
     private record Entry(String fqn, String pkg, int core) {
     }
 
-    /** One layer: its names, and (an indexed layer) its names filed by last segment. A probed layer has no index. */
-    private record Layer(Set<String> names, @Nullable Map<String, List<Entry>> byLast) {
+    /** One layer: its names, (an indexed layer) its names filed by last segment, and which of its names are functions
+     *  (null: its maker did not say). A probed layer has no index. */
+    private record Layer(Set<String> names, @Nullable Map<String, List<Entry>> byLast,
+            @Nullable Predicate<String> functions) {
     }
 
     private final List<Layer> layers;
@@ -71,8 +78,18 @@ public final class NameUniverse {
         return Collections.unmodifiableMap(rank);
     }
 
-    /** {@code names} indexed: the caller hands over an unmodifiable set nothing changes afterwards. */
+    /** {@code names} indexed: the caller hands over an unmodifiable set nothing changes afterwards. The names' kinds
+     *  are not given: {@link #isFunction} refuses a name of this layer. */
     public static NameUniverse indexed(Set<String> names) {
+        return indexed(names, (Predicate<String>) null);
+    }
+
+    /** {@link #indexed(Set)} with the names that are functions ({@code functions}, unmodifiable too). */
+    public static NameUniverse indexed(Set<String> names, Set<String> functions) {
+        return indexed(names, functions::contains);
+    }
+
+    private static NameUniverse indexed(Set<String> names, @Nullable Predicate<String> functions) {
         Map<String, ArrayList<Entry>> filing = new HashMap<>();
         for (String n : names) {
             int cut = n.lastIndexOf("::");
@@ -89,13 +106,18 @@ public final class NameUniverse {
         for (Map.Entry<String, ArrayList<Entry>> f : filing.entrySet()) {
             byLast.put(f.getKey(), List.copyOf(f.getValue()));
         }
-        return new NameUniverse(List.of(new Layer(names, Collections.unmodifiableMap(byLast))));
+        return new NameUniverse(List.of(new Layer(names, Collections.unmodifiableMap(byLast), functions)));
     }
 
     /** {@code names} as a universe: a probed layer over the caller's set (a live view stays live; nothing is
-     *  copied). */
+     *  copied). The names' kinds are not given: {@link #isFunction} refuses a name of this layer. */
     public static NameUniverse of(Set<String> names) {
-        return new NameUniverse(List.of(new Layer(names, null)));
+        return new NameUniverse(List.of(new Layer(names, null, null)));
+    }
+
+    /** {@link #of(Set)} with the answer to "is this name of yours a function" (asked live, as the set is). */
+    public static NameUniverse of(Set<String> names, Predicate<String> functions) {
+        return new NameUniverse(List.of(new Layer(names, null, java.util.Objects.requireNonNull(functions))));
     }
 
     /** The union of {@code parts}, sharing their layers. */
@@ -113,6 +135,29 @@ public final class NameUniverse {
             if (layers.get(i).names().contains(name)) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /** Whether {@code name}, a member, is a FUNCTION (a class, an enumeration, a store or a profile of that name is
+     *  not). A layer that holds the name but was made without its names' kinds cannot answer, and no answer is
+     *  guessed for it: refused, naming the name. */
+    public boolean isFunction(String name) {
+        boolean unknown = false;
+        for (int i = 0; i < layers.size(); i++) {
+            Layer l = layers.get(i);
+            if (l.functions() != null) {
+                if (l.functions().test(name)) {
+                    return true;
+                }
+            } else if (l.names().contains(name)) {
+                unknown = true;
+            }
+        }
+        if (unknown) {
+            throw new IllegalStateException("whether '" + name + "' is a function was asked of names given without"
+                    + " their kinds: the universe's maker says which names are functions (NameUniverse.indexed(names,"
+                    + " functions), NameUniverse.of(names, functions))");
         }
         return false;
     }

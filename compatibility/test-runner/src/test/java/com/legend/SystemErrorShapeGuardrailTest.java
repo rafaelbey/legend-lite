@@ -130,6 +130,12 @@ class SystemErrorShapeGuardrailTest extends ErrorShapeGuardrailTest {
 
     private static final String MOVED = "moved from the core's ErrorShapeGuardrailTest by step 9's S6, count 8, 2026-11-30: a path move";
 
+    /** The test runner's and compatibility's own, over the core's: 62 when first measured, 2026-12-24. */
+    @Override
+    int refusalsWithoutAFeature() {
+        return super.refusalsWithoutAFeature() + 62;
+    }
+
     @Override
     java.util.Map<String, Integer> broadCatchCounts() {
         java.util.Map<String, Integer> all = new java.util.HashMap<>(super.broadCatchCounts());

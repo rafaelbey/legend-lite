@@ -5,13 +5,8 @@
 
 import type { LiteOperation, Response } from '../../../engine-client/src/legend/planner-protocol.ts';
 
-/** Each lite API v1 operation's route under the host's /api/lite/v1 (operation `a/b`, kind `aB`: the spec's rule). */
-export const OPERATION_PATHS: Readonly<Record<LiteOperation, string>> = {
-  modelCheck: 'model/check', modelElements: 'model/elements', queryParse: 'query/parse', queryPrint: 'query/print',
-  queryType: 'query/type', queryPlan: 'query/plan', modelCreateClass: 'model/createClass',
-  modelCreateAssociation: 'model/createAssociation', modelCreateDataSpace: 'model/createDataSpace', tsItem: 'ts/item',
-  tsStatement: 'ts/statement',
-};
+/** A lite API v1 operation's route under the host's /api/lite/v1: kind `aB` is operation `a/b` (the spec's rule). */
+export const operationPath = (kind: LiteOperation): string => kind.replace(/[A-Z]/, (c) => `/${c.toLowerCase()}`);
 
 /** A host's HTTP answer folded as the planner module folds its own (planner.Folded): a 200's body, or the route's
  *  refusal -- lite API v1's one error shape {kind, message, where?, raise?} (§3) -- as it answered it. A refusal that is

@@ -15,13 +15,15 @@
 // is narrowed here, once, at the boundary.
 
 import type { ConnectionSettings } from './connection-settings.ts';
+import type { Site } from './declared-raises.ts';
 import type { Receipt } from './receipt.ts';
 import type { QueryEngine, RawColumn, RawTable } from './engine.ts';
-import { type QueryError, typedByPlan } from './engine.ts';
+import { type QueryError, sentAsText, typedByPlan } from './engine.ts';
 import type { Plan } from './relation-type.ts';
 import type { ResultTable, Scalar } from './result.ts';
 import { dayText, decimalText, exactInteger, timeText, timestampText } from './values.ts';
 import type { PlannedSql } from './planned-sql.ts';
+import type { PlanValue } from './requests.ts';
 import { failure } from './raised.ts';
 import { sending } from './run-frame.ts';
 
@@ -57,11 +59,9 @@ export interface ArrowishConnection {
     buffer: Uint8Array,
     options: { name: string; schema?: string; create?: boolean },
   ): void | Promise<void>;
-  /**
-   * A statement prepared, to run with its `?`s bound in order: how a plan's step binds the values it is given (a write's
-   * count into the query that answers it: plan-runner.ts). DuckDB-WASM's bindings send the values as JSON, so a value
-   * bound is text, a number, true or false, or null.
-   */
+  /** An answer put into a table as DuckDB wrote it (HeldConnection.answerInto). */
+  insertArrowTable?(answer: ArrowishTable, options: { name: string; create: boolean }): void | Promise<void>;
+  /** A statement prepared, to run with what it is handed (`PlanValue`: DuckDB-WASM's bindings send each value as JSON). */
   prepare?(sql: PlannedSql): ArrowishPrepared | Promise<ArrowishPrepared>;
   close?(): void | Promise<void>;
 }
@@ -69,22 +69,6 @@ export interface ArrowishConnection {
 // the connection a plan holds, a record since the C5-T last round's T1 (query-engine.ts): read here by its importers
 export type { HeldConnection } from './query-engine.ts';
 import type { HeldConnection } from './query-engine.ts';
-
-/**
- * `params` as DuckDB-WASM binds them: through JSON (its prepared statement's `query` and `send` stringify them), which
- * holds a whole number exactly to 2^53 alone. A bigint within it is bound as its number, exactly; one past it is refused
- * by name before anything is sent, never bound as the nearest double (lite's API v1 spec §4: a 64-bit Integer; a server
- * binds it exactly). Measured on DuckDB-WASM 1.33 (the TS host, 2026-11-17): a JSON integer past 2^53 is refused
- * ("Invalid column type encountered"), and a JSON number is bound as a DOUBLE.
- */
-function jsonBound(params: readonly (string | number | bigint | boolean | null)[]): (string | number | boolean | null)[] {
-  return params.map((v) => {
-    if (typeof v !== 'bigint') return v;
-    if (v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER)) return Number(v);
-    throw new RangeError(`the tab's DuckDB binds a value through JSON, which holds no whole number past 2^53 exactly: `
-      + `${v} is not bound (a legend-lite server binds it exactly)`);
-  });
-}
 
 /** A prepared statement, as DuckDB-WASM's connections give one. */
 export interface ArrowishPrepared {
@@ -104,7 +88,19 @@ export interface ArrowishVector {
   readonly length: number;
   get(i: number): unknown;
   /** Arrow's chunks: the raw storage `get()` rounds (a timestamp to milliseconds). */
-  readonly data?: readonly { readonly values: ArrayLike<unknown>; readonly offset: number; readonly length: number }[];
+  readonly data?: readonly ArrowishChunk[];
+  slice?(from: number, to: number): ArrowishVector;
+  /** Of a column whose cells are of several types, those of one of them. */
+  getChildAt?(i: number): ArrowishVector | null;
+}
+
+interface ArrowishChunk {
+  readonly values: ArrayLike<unknown>;
+  readonly length: number;
+  /** Of a column whose cells are of several types: each cell's type, and where it is among those of that type, unless each has
+   *  its row there too. */
+  readonly typeIds?: ArrayLike<number>;
+  readonly valueOffsets?: ArrayLike<number>;
 }
 
 /**
@@ -195,13 +191,13 @@ export function decimalToScalar(raw: unknown, scale: number): Scalar {
 }
 
 /** One column's decoder: a vector and a row to the value, exactly as stored (values.ts). */
-type Decode = (vector: ArrowishVector, row: number) => Scalar;
+export type Decode = (vector: ArrowishVector, row: number) => Scalar;
 
 /** The raw stored value of a row, across Arrow's chunks: what `get()` would round. */
 function rawAt(vector: ArrowishVector, row: number): unknown {
   let i = row;
   for (const chunk of vector.data ?? []) {
-    if (i < chunk.length) return chunk.values[chunk.offset + i];
+    if (i < chunk.length) return chunk.values[i];
     i -= chunk.length;
   }
   return undefined;
@@ -211,9 +207,10 @@ function rawAt(vector: ArrowishVector, row: number): unknown {
  * A decoder for one column, chosen once from its Arrow STORAGE type -- what the database
  * wrote -- and exact: a DATE is its calendar day (never a local-midnight instant), a
  * TIMESTAMP keeps its microseconds, a DECIMAL its digits. What the value MEANS is the
- * plan's compiler type; this only keeps it exact.
+ * plan's compiler type; this only keeps it exact. Every Arrow reader's: the tab's DuckDB, and a
+ * Deephaven server's rows (deephaven-rows.ts), so a value reads the same whichever answered.
  */
-function decoderFor(type: unknown): Decode {
+export function decoderFor(type: unknown): Decode {
   const name = String(type ?? '');
   const nonNull = (d: Decode): Decode => (v, r) => (v.get(r) === null || v.get(r) === undefined ? null : d(v, r));
   if (type && typeof type === 'object' && 'scale' in type
@@ -226,13 +223,36 @@ function decoderFor(type: unknown): Decode {
   const unit = /<(SECOND|MILLISECOND|MICROSECOND|NANOSECOND)/.exec(name)?.[1];
   const toMicros = (raw: unknown): bigint => {
     const n = BigInt(raw as bigint | number);
-    return unit === 'SECOND' ? n * 1_000_000n : unit === 'MILLISECOND' ? n * 1000n
-      : unit === 'NANOSECOND' ? n / 1000n : n;
+    if (unit === 'NANOSECOND') {
+      // the microsecond at or before it, as timestampText floors a second: a bigint's `/` rounds toward zero, which
+      // would move an instant before the epoch later (-1 ns read as the epoch itself)
+      const micros = n / 1000n;
+      return n % 1000n < 0n ? micros - 1n : micros;
+    }
+    return unit === 'SECOND' ? n * 1_000_000n : unit === 'MILLISECOND' ? n * 1000n : n;
   };
   if (/^Timestamp</.test(name)) return nonNull((v, r) => timestampText(toMicros(rawAt(v, r))));
   if (/^Time(32|64)</.test(name)) return nonNull((v, r) => timeText(toMicros(rawAt(v, r))));
   if (/^(Struct|List|FixedSizeList|Map)</.test(name)) return nonNull((v, r) => nestedJson(v.get(r), type));
+  if (/^Union</.test(name)) return ofItsOwnType(type as SeveralTypes);
   return (v, r) => toScalar(v.get(r));
+}
+
+/** An Arrow type whose cells are of several. */
+interface SeveralTypes {
+  readonly children: readonly { readonly type: unknown }[];
+  readonly typeIdToChildIndex: Readonly<Record<number, number>>;
+}
+
+/** A decoder for a column whose cells are of several types: each cell by the decoder of its own. */
+function ofItsOwnType({ children, typeIdToChildIndex }: SeveralTypes): Decode {
+  const decoders = children.map((c) => decoderFor(c.type));
+  return (v, r) => {
+    const cell = v.slice!(r, r + 1);
+    const { typeIds, valueOffsets } = cell.data![0]!;
+    const its = typeIdToChildIndex[typeIds![0]!]!;
+    return decoders[its]!(cell.getChildAt!(its)!, valueOffsets?.[0] ?? 0);
+  };
 }
 
 /**
@@ -240,7 +260,9 @@ function decoderFor(type: unknown): Decode {
  * top-level cell of that type is read (decoderFor): a decimal its exact text, never the unscaled integer its row view
  * hands out; a date its day and a timestamp its text, never the epoch milliseconds the row view hands out; a 64-bit
  * integer its digits. A nested timestamp keeps the milliseconds the row view keeps (its raw storage is the child
- * vector's). The phase 3 audit, 2026-10-27: a nested decimal crossed mis-scaled and a nested date failed to parse.
+ * vector's), the millisecond at or before it, as a top-level one floors (PR #346's audit, nit 3: truncated toward the
+ * epoch, -1 ns read as the epoch itself). The phase 3 audit, 2026-10-27: a nested decimal crossed mis-scaled and a
+ * nested date failed to parse.
  */
 function nestedJson(value: unknown, type: unknown): string {
   if (value === null || value === undefined) return 'null';
@@ -251,7 +273,7 @@ function nestedJson(value: unknown, type: unknown): string {
     return typeof exact === 'string' ? JSON.stringify(exact) : String(exact);
   }
   if (/^Date(32|64)</.test(name)) return JSON.stringify(dayText(Math.floor(Number(value) / 86_400_000)));
-  if (/^Timestamp</.test(name)) return JSON.stringify(timestampText(BigInt(Math.trunc(Number(value))) * 1000n));
+  if (/^Timestamp</.test(name)) return JSON.stringify(timestampText(BigInt(Math.floor(Number(value))) * 1000n));
   const children = t.children ?? [];
   if (/^Struct</.test(name)) {
     const row = typeof (value as { toJSON?: unknown }).toJSON === 'function'
@@ -365,17 +387,37 @@ export class DuckDbEngine implements QueryEngine {
   readonly #conn: ArrowishConnection;
   /** Tail of the queue of queries on this connection. See #serialised. */
   #chain: Promise<void> = Promise.resolve();
+  /** The queue's last turn (`close`), once asked for, and whether it has come. */
+  #closing: Promise<void> | undefined;
+  #closed = false;
   /** Remote files a mounted source reads over HTTP (`readsRemote`), for the receipt. */
   readonly #reads: string[] = [];
+
+  /** The connection reads each result whole (`query`): see the constructor. */
+  readonly #readsWhole: boolean;
 
   /** Where this engine's database keeps the settings a remote file's mount made on a connection (a session variable:
    *  B3's Q3), replayed on every connection its host opens: the tab's (duckdb-tab.ts), none where the host keeps them
    *  itself (Python's: the mount's answer carries them). */
   readonly settings: ConnectionSettings | undefined;
 
-  constructor(connection: ArrowishConnection, options: { readonly settings?: ConnectionSettings } = {}) {
+  /**
+   * `whole`: this connection reads every result in ONE round trip to DuckDB's worker (`query`), never streamed -- a
+   * capability chosen when the connection is made, as the streaming one is had (the branch below stays on capability).
+   * For a connection whose every result is small and never cancelled: the live engine's (duckdb-live.ts), measured
+   * (docs/DUCKDB_LIVE_2026_10_25.md §2): a streamed statement took two or three round trips, each ~1.3-4.8 ms, so its
+   * writes and refreshes spent most of their time in passage, not in DuckDB.
+   */
+  constructor(connection: ArrowishConnection,
+    options: { readonly whole?: boolean; readonly settings?: ConnectionSettings } = {}) {
     this.#conn = connection;
+    this.#readsWhole = options.whole === true;
     this.settings = options.settings;
+  }
+
+  /** Whether results here stream (the connection can, and was not made to read them whole). */
+  #streams(): boolean {
+    return !this.#readsWhole && typeof this.#conn.send === 'function';
   }
 
   /**
@@ -437,25 +479,24 @@ export class DuckDbEngine implements QueryEngine {
     return this.#serialised(() => work({
       // each send a run's, on Node (run-frame.ts sending): the held connection's statements are a plan's, run by the
       // plan runner inside its run -- refused at each send (its own, or #whole's)
-      rows: async (sql, params) => {
+      rows: async (sql, params, sites) => {
         sending("DuckDB's connection");
         if (params.length > 0 && conn.prepare === undefined) throw new Error("this tab's database binds no statement's values");
-        const bound = jsonBound(params);
         try {
-          if (bound.length === 0) return rowsOf(await conn.query(sql));
+          if (params.length === 0) return rowsOf(await conn.query(sql));
           const prepared = await conn.prepare!(sql);
           try {
-            return rowsOf(await prepared.query(...bound));
+            return rowsOf(await prepared.query(...params));
           } finally {
             await prepared.close?.();
           }
         } catch (cause) {
           // the database's words, any value a kept setting binds taken out (M2)
-          throw this.#failed(cause, sql);
+          throw this.#failed(cause, sql, sites);
         }
       },
       // a promise, refused as one (#whole's refusal rejects it): never a throw where a promise is promised
-      table: async (sql) => this.#whole(sql, 0, undefined, performance.now()),
+      table: async (sql, sites) => this.#whole(sql, 0, undefined, performance.now(), [], sites),
       insertArrow: async (bytes, target, create) => {
         sending("DuckDB's connection");
         const insert = conn.insertArrowFromIPCStream;
@@ -466,24 +507,35 @@ export class DuckDbEngine implements QueryEngine {
           throw this.#failed(cause, `the rows streamed into ${target.schema ? `${target.schema}.` : ''}${target.table}`);
         }
       },
+      answerInto: async (sql, table) => {
+        sending("DuckDB's connection");
+        if (conn.insertArrowTable === undefined) throw new Error("this tab's database has no Arrow import: no table is made from an answer");
+        try {
+          const answer = await conn.query(sql);
+          await conn.insertArrowTable(answer, { name: table, create: true });
+          return answer.numRows;
+        } catch (cause) {
+          throw this.#failed(cause, sql);
+        }
+      },
     }));
   }
 
   async execute(plan: Plan, epoch: number, signal?: AbortSignal): Promise<ResultTable> {
     // the plan's own values its statement binds (a data: payload: plan-params.ts, M3), bound to its `?`s
-    return { ...typedByPlan(await this.run(plan.sql, epoch, signal, plan.params ?? []), plan), receipt: this.receipt() };
+    return { ...typedByPlan(await this.run(sentAsText(plan), epoch, signal, plan.params ?? []), plan), receipt: this.receipt() };
   }
 
   async run(
     sql: PlannedSql,
     epoch: number,
     signal?: AbortSignal,
-    params: readonly (string | number | bigint | boolean | null)[] = [],
+    params: readonly PlanValue[] = [],
+    sites?: readonly Site[],
   ): Promise<RawTable> {
     // a run's, on Node: refused at the send primitives (#whole, #batches, #bound: run-frame.ts sending), DuckDB's one
     // choke point (PlannedSqlTest's DATABASE_SENDS)
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
-    const bound = jsonBound(params);
     return this.#serialised(async () => {
       // Checked AGAIN after waiting for the connection. This is where
       // the promise of "queries behind the one in flight never start"
@@ -491,12 +543,12 @@ export class DuckDbEngine implements QueryEngine {
       // superseded query simply never runs.
       if (signal?.aborted) throw signal.reason ?? new Error('aborted');
       const started = performance.now();
-      if (typeof this.#conn.send === 'function') {
+      if (this.#streams()) {
         const acc = new BatchAccumulator();
-        await this.#batches(sql, signal, (batch) => acc.add(batch), bound);
+        await this.#batches(sql, signal, (batch) => acc.add(batch), params, sites);
         return acc.build(epoch, performance.now() - started);
       }
-      return this.#whole(sql, epoch, signal, started, bound);
+      return this.#whole(sql, epoch, signal, started, params, sites);
     });
   }
 
@@ -505,7 +557,7 @@ export class DuckDbEngine implements QueryEngine {
    * the prepared statement streams (DuckDB-WASM's), else whole as one batch -- the prepared statement closed once read.
    * A connection that prepares none refuses it by name.
    */
-  async *#bound(sql: PlannedSql, params: readonly (string | number | bigint | boolean | null)[]): AsyncIterable<ArrowishTable> {
+  async *#bound(sql: PlannedSql, params: readonly PlanValue[]): AsyncIterable<ArrowishTable> {
     sending("DuckDB's connection");
     if (this.#conn.prepare === undefined) throw new Error("this database binds no statement's values: a plan's payload is not run here");
     const prepared = await this.#conn.prepare(sql);
@@ -532,16 +584,17 @@ export class DuckDbEngine implements QueryEngine {
     signal?: AbortSignal,
   ): Promise<void> {
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
+    const sql = sentAsText(plan);
     return this.#serialised(async () => {
       if (signal?.aborted) throw signal.reason ?? new Error('aborted');
       const started = performance.now();
       const params = plan.params ?? [];
-      if (typeof this.#conn.send === 'function') {
-        await this.#batches(plan.sql, signal, (batch) =>
+      if (this.#streams()) {
+        await this.#batches(sql, signal, (batch) =>
           onChunk(typedByPlan(toRawTable(batch, epoch, performance.now() - started), plan)), params);
         return;
       }
-      onChunk(typedByPlan(await this.#whole(plan.sql, epoch, signal, started, params), plan));
+      onChunk(typedByPlan(await this.#whole(sql, epoch, signal, started, params), plan));
     });
   }
 
@@ -568,6 +621,7 @@ export class DuckDbEngine implements QueryEngine {
     // Never inherit a failure from the query ahead of us in the queue.
     await previous.catch(() => {});
     try {
+      if (this.#closed) throw new Error("this connection to the tab's database is closed");
       return await run();
     } finally {
       release();
@@ -579,13 +633,13 @@ export class DuckDbEngine implements QueryEngine {
    * value a kept setting binds taken out (ConnectionSettings.redact) -- an expired presigned link's read repeats the
    * whole URL -- and, where any was, without the database's own error, which still holds it.
    */
-  #failed(cause: unknown, sql: string): QueryError {
+  #failed(cause: unknown, sql: string, sites?: readonly Site[]): QueryError {
     const said = cause instanceof Error ? cause.message : String(cause);
     const message = this.settings === undefined ? said : this.settings.redact(said);
     // a product raise in lite's words, as Java's runner and Python's one send word it (raised.ts; #104's M2(b)), its
     // words the plans' own (declared-raises.ts; phase D's option (D), 2026-11-15); static, measured 2026-11-16 (lazy,
     // the engine and notebook pages paid ~600 bytes for the chunk's loader, the grid saved ~50)
-    return failure(message, sql, message === said ? { cause } : {});
+    return failure(message, sql, message === said ? { cause } : {}, sites);
   }
 
   async #whole(
@@ -593,7 +647,8 @@ export class DuckDbEngine implements QueryEngine {
     epoch: number,
     signal: AbortSignal | undefined,
     started: number,
-    params: readonly (string | number | bigint | boolean | null)[] = [],
+    params: readonly PlanValue[] = [],
+    sites?: readonly Site[],
   ): Promise<RawTable> {
     // THE SEND PRIMITIVES each refuse a statement sent outside a run, on Node (run-frame.ts sending; the C5-T audit's
     // item 7, 2026-11-15): this one, #batches and #bound -- so no public method that reaches one skips it
@@ -610,7 +665,7 @@ export class DuckDbEngine implements QueryEngine {
         return acc.build(epoch, performance.now() - started);
       }
     } catch (cause) {
-      throw this.#failed(cause, sql);
+      throw this.#failed(cause, sql, sites);
     }
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
     return toRawTable(table, epoch, performance.now() - started);
@@ -628,7 +683,8 @@ export class DuckDbEngine implements QueryEngine {
     sql: PlannedSql,
     signal: AbortSignal | undefined,
     onBatch: (batch: ArrowishTable) => void,
-    params: readonly (string | number | bigint | boolean | null)[] = [],
+    params: readonly PlanValue[] = [],
+    sites?: readonly Site[],
   ): Promise<void> {
     sending("DuckDB's connection");
     const send = this.#conn.send;
@@ -651,7 +707,7 @@ export class DuckDbEngine implements QueryEngine {
       batches = params.length === 0 ? await send.call(this.#conn, sql) : this.#bound(sql, params);
     } catch (cause) {
       if (signal?.aborted) throw signal.reason ?? cause;
-      throw this.#failed(cause, sql);
+      throw this.#failed(cause, sql, sites);
     }
 
     try {
@@ -667,13 +723,19 @@ export class DuckDbEngine implements QueryEngine {
         await cancel();
         throw signal.reason ?? cause;
       }
-      throw this.#failed(cause, sql);
+      throw this.#failed(cause, sql, sites);
     }
 
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
   }
 
-  async close(): Promise<void> {
-    await this.#conn.close?.();
+  /** Closed once what was asked before has answered, what is asked after refused: DuckDB in a browser sent a statement on a
+   *  connection it has let go reads freed memory, and traps ("table index is out of bounds") or takes the page with it. */
+  close(): Promise<void> {
+    this.#closing ??= this.#serialised(async () => {
+      this.#closed = true;
+      await this.#conn.close?.();
+    });
+    return this.#closing;
   }
 }

@@ -12,8 +12,12 @@ label=${1:?usage: tools/census/lanes.sh <label>}
 # (and pct_h2: a suite of one target per suite since 2026-11-26, its five suites in gate 7)
 expanded=$(bazel query 'tests(//core:core_tests + //core:edge_tests + //pct:pct_duckdb + //pct:pct_channel_b + //pct:pct_h2 + //spec:corpus_duckdb + //spec:corpus_h2)')
 [ -n "$expanded" ] || { echo "lanes.sh: the suites expanded to nothing" >&2; exit 1; }
-lanes=(//compatibility/test-runner:stress_suites //compatibility/test-runner:stress_suites_h2 $expanded)
+lanes=(//compatibility/test-runner:stress_suites_h2 $expanded)
 mkdir -p runs/census/$label
+# the stress corpus on DuckDB is a build action whose rows are pinned (//scripts/corpus:parity_test), so it writes no
+# test.log: the measuring tool runs it for the census, its log kept under the name the lane's had
+LEGEND_LITE_DUMP_SQL=1 bazel run //compatibility/test-runner:stress_tool -- --jvm_flag=-Dlegend.diagnostics=dump-sql \
+  --out "$PWD/runs/census/$label/stress" > runs/census/$label/compatibility_test-runner_stress_suites.log 2>&1
 bazel test "${lanes[@]}" --jvmopt=-Dlegend.diagnostics=dump-sql,pct-cases \
   --test_env=LEGEND_LITE_DUMP_SQL=1 --cache_test_results=no \
   > runs/census/$label/bazel.out 2>&1

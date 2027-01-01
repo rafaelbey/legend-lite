@@ -17,6 +17,10 @@ final class MilestoningFacts {
 
     private MilestoningFacts() {}
 
+    /** What legend-pure spells a milestoned class's property for all its versions: {@code <property>AllVersions},
+     *  the edge point a mapping may name the property by. */
+    static final String EDGE_POINT = "AllVersions";
+
     static boolean isTemporal(String classFqn, ModelBuilder model) {
         for (ClassDefinition cd : model.knowledge().lineage(classFqn)) {
             for (var st : cd.stereotypes()) {

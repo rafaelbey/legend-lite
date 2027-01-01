@@ -57,4 +57,11 @@ public final class Surfaces {
         return com.legend.door.ModelFromText.parse(source,
                 com.legend.parser.GrammarLevel.LEGEND_ENGINE);
     }
+
+    /** {@code source} as lite writes legend-engine's JSON of it, source information included, read in legend-engine's
+     *  grammar. */
+    public static String engineDocument(String source) {
+        return com.legend.parser.PmcdParser.parseDocument(source, true,
+                com.legend.parser.GrammarLevel.LEGEND_ENGINE);
+    }
 }

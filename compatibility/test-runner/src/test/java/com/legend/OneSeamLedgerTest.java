@@ -200,7 +200,9 @@ class OneSeamLedgerTest {
             Map.entry("com.legend.result.ResultSink", 4),
             Map.entry("com.legend.server.LegendHttpServer$Mount", 1),
             Map.entry("com.legend.server.LegendHttpServer$Routes", 3),
-            Map.entry("com.legend.server.LiteV1Api$Models", 6),
+            // 6 -> 4 (2026-12-25, docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step; a shrink):
+            // LiteV1Api#operate asks for a request's model in one place, where three operations each did
+            Map.entry("com.legend.server.LiteV1Api$Models", 4),
             Map.entry("com.legend.server.LiteV1Api$Runner", 0),
             Map.entry("com.legend.server.LiteV1Planning$Runner", 2),
             Map.entry("com.legend.server.MountProvider", 3),

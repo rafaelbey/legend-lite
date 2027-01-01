@@ -43,68 +43,167 @@ final class ActivatorReader {
             "description", "documentation", "functionName", "pattern", "permissionScheme", "udfName", "usageRole");
 
     /** The reader for one activator {@code _type}. */
-    static Function<Wire, Protocol.Element> reader(String wireType) {
-        String kind = KINDS.get(wireType);
-        return w -> activator(w, java.util.Objects.requireNonNull(kind, wireType));
+    static Function<Fields, Protocol.Element> reader(String wireType) {
+        String kind = java.util.Objects.requireNonNull(KINDS.get(wireType), wireType);
+        return w -> activator(w, kind);
     }
 
-    private static Protocol.Element activator(Wire w, String kind) {
-        w.emptyArray("actions");
-        String connection = null;
-        SourceInfo connectionSpan = null;
-        Wire cfg = w.optObj("activationConfiguration");
-        if (cfg != null) {
-            String cfgType = CONFIGS.get(kind);
-            if (cfgType == null) {
-                throw Wire.refuse("a " + kind + " activation configuration (the wire never writes one)");
+    /** The activation configuration's connection pointer and its span. */
+    private record Connection(String connection, @com.legend.base.Nullable SourceInfo span) {
+    }
+
+    /** The ownership: a deployment owner's id, or a user list. */
+    private record Ownership(@com.legend.base.Nullable String ownerId, @com.legend.base.Nullable List<String> users) {
+    }
+
+    private static Protocol.Element activator(Fields w, String kind) {
+        boolean hosted = "HostedService".equals(kind);
+        boolean actions = false;
+        boolean lineage = false;
+        boolean storeModel = false;
+        Connection connection = null;
+        String[] scalars = new String[SCALARS.size()];
+        Boolean auto = null;
+        Protocol.PElementRef function = null;
+        Ownership ownership = null;
+        String pkg = null;
+        String name = null;
+        List<Protocol.PStereotype> stereotypes = null;
+        List<Protocol.PTaggedValue> taggedValues = null;
+        SourceInfo pos = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "actions" -> {
+                    w.emptyArray();
+                    actions = true;
+                }
+                case "activationConfiguration" -> {
+                    String cfgType = CONFIGS.get(kind);
+                    if (cfgType == null) {
+                        throw w.refuseValue("a " + kind + " activation configuration (the wire never writes one)");
+                    }
+                    connection = w.obj(cfg -> configuration(cfg, cfgType));
+                }
+                // the walker parses generateLineage/storeModel and discards them: the wire always spells false
+                case "generateLineage" -> {
+                    if (!hosted) {
+                        throw w.unknown();
+                    }
+                    w.constant(false);
+                    lineage = true;
+                }
+                case "storeModel" -> {
+                    if (!hosted) {
+                        throw w.unknown();
+                    }
+                    w.constant(false);
+                    storeModel = true;
+                }
+                case "autoActivateUpdates" -> auto = w.bool();
+                case "function" -> function = w.obj(ActivatorReader::function);
+                case "ownership" -> ownership = w.obj(ActivatorReader::ownership);
+                case "package" -> pkg = w.str();
+                case "name" -> name = w.str();
+                case "stereotypes" -> stereotypes = DomainReader.stereotypes(w);
+                case "taggedValues" -> taggedValues = DomainReader.taggedValues(w);
+                case "sourceInformation" -> pos = w.span();
+                default -> {
+                    int i = SCALARS.indexOf(k);
+                    if (i < 0) {
+                        throw w.unknown();
+                    }
+                    scalars[i] = w.str();
+                }
             }
-            cfg.constant("_type", cfgType);
-            Wire ptr = cfg.obj("activationConnection");
-            ptr.constant("_type", "connectionPointer");
-            connection = ptr.str("connection");
-            connectionSpan = ptr.span();
-            ptr.done(connection);
-            cfg.done(connection);
         }
-        if ("HostedService".equals(kind)) {
-            // the walker parses generateLineage/storeModel and discards them: the wire always spells false
-            w.constant("generateLineage", false);
-            w.constant("storeModel", false);
+        w.need(actions, "actions");
+        if (hosted) {
+            w.need(lineage, "generateLineage");
+            w.need(storeModel, "storeModel");
         }
-        Map<String, String> scalars = new LinkedHashMap<>();
-        for (String key : SCALARS) {
-            String v = w.optStr(key);
-            if (v != null) {
-                scalars.put(key, v);
+        // the optional strings in their slots' order
+        Map<String, String> written = new LinkedHashMap<>();
+        for (int i = 0; i < scalars.length; i++) {
+            if (scalars[i] != null) {
+                written.put(SCALARS.get(i), scalars[i]);
             }
         }
         Map<String, Boolean> booleans = new LinkedHashMap<>();
-        Boolean auto = w.optBool("autoActivateUpdates");
         if (auto != null) {
             booleans.put("autoActivateUpdates", auto);
         }
-        Wire fn = w.obj("function");
-        fn.constant("type", "FUNCTION");
-        String functionPath = fn.str("path");
-        SourceInfo functionSpan = fn.done(fn.span());
-        String ownerId = null;
-        List<String> users = null;
-        Wire own = w.optObj("ownership");
-        if (own != null) {
-            String type = own.type();
-            if ("DeploymentOwner".equals(type)) {
-                ownerId = own.str("id");
-            } else if ("userList".equals(type)) {
-                // left out, the engine's UserList starts it empty
-                List<String> written = own.optStrings("users");
-                users = written == null ? List.of() : written;
-            } else {
-                throw Wire.refuse("no reader rule for activator ownership _type '" + type + "'");
+        Protocol.PElementRef fn = w.need(function, "function");
+        return new Protocol.PFunctionActivator(w.need(pkg, "package"), w.need(name, "name"), kind,
+                w.need(stereotypes, "stereotypes"), w.need(taggedValues, "taggedValues"), written, booleans,
+                fn.path(), fn.sourceInformation(), ownership == null ? null : ownership.ownerId(),
+                ownership == null ? null : ownership.users(), connection == null ? null : connection.connection(),
+                connection == null ? null : connection.span(), pos);
+    }
+
+    /** The activation configuration: its kind's {@code _type}, and a connection pointer. */
+    private static Connection configuration(Fields cfg, String cfgType) {
+        cfg.type(cfgType);
+        Connection out = null;
+        for (String k; (k = cfg.next()) != null; ) {
+            if (!k.equals("activationConnection")) {
+                throw cfg.unknown();
             }
-            own.done(type);
+            out = cfg.obj(ptr -> {
+                ptr.type("connectionPointer");
+                String connection = null;
+                SourceInfo pos = null;
+                for (String f; (f = ptr.next()) != null; ) {
+                    switch (f) {
+                        case "connection" -> connection = ptr.str();
+                        case "sourceInformation" -> pos = ptr.span();
+                        default -> throw ptr.unknown();
+                    }
+                }
+                return new Connection(ptr.need(connection, "connection"), pos);
+            });
         }
-        return new Protocol.PFunctionActivator(w.str("package"), w.str("name"), kind,
-                w.list("stereotypes", DomainReader::stereotype), w.list("taggedValues", DomainReader::taggedValue),
-                scalars, booleans, functionPath, functionSpan, ownerId, users, connection, connectionSpan, w.span());
+        return cfg.need(out, "activationConnection");
+    }
+
+    /** The activated function: a pointer whose {@code type} is always {@code FUNCTION}. */
+    private static Protocol.PElementRef function(Fields fn) {
+        boolean typed = false;
+        String path = null;
+        SourceInfo pos = null;
+        for (String k; (k = fn.next()) != null; ) {
+            switch (k) {
+                case "type" -> {
+                    fn.constant("FUNCTION");
+                    typed = true;
+                }
+                case "path" -> path = fn.str();
+                case "sourceInformation" -> pos = fn.span();
+                default -> throw fn.unknown();
+            }
+        }
+        fn.need(typed, "type");
+        return new Protocol.PElementRef(fn.need(path, "path"), pos);
+    }
+
+    private static Ownership ownership(Fields own) {
+        String type = own.type();
+        boolean deployment = "DeploymentOwner".equals(type);
+        if (!deployment && !"userList".equals(type)) {
+            throw own.refuseHere("no reader rule for activator ownership _type '" + type + "'");
+        }
+        String id = null;
+        List<String> users = null;
+        for (String k; (k = own.next()) != null; ) {
+            if (deployment && k.equals("id")) {
+                id = own.str();
+            } else if (!deployment && k.equals("users")) {
+                users = own.strings();
+            } else {
+                throw own.unknown();
+            }
+        }
+        // left out, the engine's UserList starts its users empty
+        return deployment ? new Ownership(own.need(id, "id"), null)
+                : new Ownership(null, users == null ? List.of() : users);
     }
 }

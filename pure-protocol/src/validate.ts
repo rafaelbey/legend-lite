@@ -116,6 +116,23 @@ function classInstance(o: Json, at: string): ValueSpecification {
       }
       return { _type: 'classInstance', type: '>', value: { path: path as string[] } };
     }
+    case 'P': {
+      const o = obj(value, `${at}.value`);
+      return { _type: 'classInstance', type: 'P', value: { path: names(o, 'path', at), parameters: names(o, 'parameters', at) } };
+    }
+    case 'I': {
+      const o = obj(value, `${at}.value`);
+      const qualifier = o['accessorQualifier'];
+      return {
+        _type: 'classInstance',
+        type: 'I',
+        value: {
+          path: names(o, 'path', at),
+          metadata: o['metadata'] === true,
+          ...(typeof qualifier === 'string' ? { accessorQualifier: qualifier } : {}),
+        },
+      };
+    }
     case 'colSpec':
       return { _type: 'classInstance', type: 'colSpec', value: colSpec(value, `${at}.value`) };
     case 'colSpecArray': {
@@ -131,6 +148,13 @@ function classInstance(o: Json, at: string): ValueSpecification {
       // a graph fetch tree, a path, a TDS value: kept verbatim
       return { _type: 'classInstance', type: kind, value };
   }
+}
+
+/** An accessor's list of texts: its path, or an access point's values. */
+function names(o: Json, field: string, at: string): string[] {
+  const list = arr(o, field, `${at}.value`);
+  if (!list.every((p) => typeof p === 'string')) throw new ProtocolError(`${at}: an accessor's ${field} is a list of texts`);
+  return list as string[];
 }
 
 function colSpec(v: unknown, at: string): ColSpec {

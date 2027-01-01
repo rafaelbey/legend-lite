@@ -1,5 +1,6 @@
 # legend_library (defs.bzl): a Legend model project as a target, compiled alone with its declared dependencies, and
 # legend_graph_test, several compiled together (Bazel workplan P3-23). CompilesTest is the one check both run.
+load("@rules_python//python:py_binary.bzl", "py_binary")
 load("//tools/java:defs.bzl", "legend_java_library")
 load("//tools/guards:defs.bzl", "guards_package")
 
@@ -13,6 +14,13 @@ legend_java_library(
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
+)
+
+# Legend files joined into one text: a part of a project whose other files are made elsewhere (//projects:pricing_library)
+py_binary(
+    name = "join",
+    srcs = ["join.py"],
+    visibility = ["//projects:__pkg__"],
 )
 
 guards_package()

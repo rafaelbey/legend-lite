@@ -1,0 +1,146 @@
+{
+  "note": "When a database refuses a plan's change only because someone else changed the same thing first, exec sends that plan again from its start, after a short pause, six times at most. It never retries a read, any other failure, or work inside a transaction the caller opened. Java's runner, Python's and the page's are each held to the cases here.",
+  "failures": [
+    {"says": "a row that another transaction has changed", "words": "TransactionContext Error: Conflict on update!", "clash": true},
+    {
+      "says": "a table that another has altered, as the transaction commits",
+      "words": "TransactionContext Error: Failed to commit: Transaction conflict: attempting to insert into table \"T\" but it has been altered by a different transaction",
+      "clash": true
+    },
+    {
+      "says": "a key that another has added, as the transaction commits",
+      "words": "TransactionContext Error: Failed to commit: PRIMARY KEY or UNIQUE constraint violation: duplicate key \"9\"",
+      "clash": true
+    },
+    {"says": "a table that another is making", "words": "TransactionContext Error: Catalog write-write conflict on create with \"X\"", "clash": true},
+    {
+      "says": "a log that cannot be written, by a name like a clash's",
+      "words": "TransactionContext Error: Failed to commit: Cannot open file \"/Conflict on /t.wal\": Permission denied",
+      "clash": false
+    },
+    {
+      "says": "a disk that is full",
+      "words": "TransactionContext Error: Failed to commit: Could not write file \"t.wal\": No space left on device",
+      "clash": false
+    },
+    {
+      "says": "a transaction over two databases",
+      "words": "TransactionContext Error: Attempting to write to database \"B\" in a transaction that has already modified database \"A\" - a single transaction can only write to a single attached database.",
+      "clash": false
+    },
+    {
+      "says": "a transaction that only reads",
+      "words": "TransactionContext Error: Cannot write to database \"A\" - transaction is launched in read-only mode",
+      "clash": false
+    },
+    {"says": "a value that its column does not take", "words": "Constraint Error: NOT NULL constraint failed: T.N", "clash": false},
+    {
+      "says": "a catalog's table that is no longer as the transaction read it",
+      "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1' returned a non-200 status code (Conflict_409). \n message: Requirement failed: branch main has changed: expected id 1 != 2\n type: CommitFailedException\n reason: Conflict\n",
+      "clash": true,
+      "inAPage": {
+        "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/transactions/commit' returned a non-200 status code (Conflict_409), with reason: Conflict, body: ",
+        "clash": true
+      }
+    },
+    {
+      "says": "a catalog's table that a deploy has given a column since the transaction read it",
+      "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Table main.t changed incompatibly while retrying commit",
+      "clash": true
+    },
+    {
+      "says": "a catalog's table that another has made, as the transaction commits",
+      "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1' returned a non-200 status code (Conflict_409). \n message: Table already exists: desk.t\n type: AlreadyExistsException\n reason: Conflict\n",
+      "clash": true,
+      "inAPage": {
+        "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/transactions/commit' returned a non-200 status code (Conflict_409), with reason: Conflict, body: ",
+        "clash": true
+      }
+    },
+    {
+      "says": "a catalog's table that another has made, as it is made",
+      "words": "HTTP Error: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/namespaces/desk/tables' returned a non-200 status code (Conflict_409), with reason: Conflict, body: {\"error\":{\"message\":\"Table already exists: desk.t\",\"type\":\"AlreadyExistsException\",\"code\":409}}",
+      "clash": true,
+      "inAPage": {
+        "words": "HTTP Error: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/namespaces/desk/tables' returned a non-200 status code (Conflict_409), with reason: Conflict, body: ",
+        "clash": true
+      }
+    },
+    {
+      "says": "another conflict than that, as a catalog's table is made",
+      "words": "HTTP Error: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/namespaces/desk/tables' returned a non-200 status code (Conflict_409), with reason: Conflict, body: {\"error\":{\"message\":\"why\",\"type\":\"ForbiddenException\",\"code\":409}}",
+      "clash": false,
+      "inAPage": {
+        "words": "HTTP Error: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/namespaces/desk/tables' returned a non-200 status code (Conflict_409), with reason: Conflict, body: ",
+        "clash": true
+      }
+    },
+    {
+      "says": "a commit that the catalog forbids",
+      "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1' returned a non-200 status code (Forbidden_403). \n message: Not authorized\n type: ForbiddenException\n reason: Forbidden\n",
+      "clash": false,
+      "inAPage": {
+        "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/transactions/commit' returned a non-200 status code (Forbidden_403), with reason: Forbidden, body: ",
+        "clash": false
+      }
+    },
+    {
+      "says": "a commit whose end the catalog does not know",
+      "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1' returned a non-200 status code (ServiceUnavailable_503). \n message: unknown\n type: CommitStateUnknownException\n reason: Service Unavailable\n",
+      "clash": false,
+      "inAPage": {
+        "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1/w/transactions/commit' returned a non-200 status code (ServiceUnavailable_503), with reason: Service Unavailable, body: ",
+        "clash": false
+      }
+    }
+  ],
+  "whyInAPage": "DuckDB in a page is told a refusal's status by the browser and not its body, which names what the conflict is. So a 409 as a table is made, or as a transaction commits, is a clash there whatever its body would say.",
+  "meetings": {
+    "note": "Each a transaction's one statement met by another's, which commits first: on one DuckDB file.",
+    "tables": [
+      "CREATE TABLE T (ID INTEGER PRIMARY KEY, N INTEGER NOT NULL)",
+      "CREATE TABLE S (ID INTEGER PRIMARY KEY, N INTEGER NOT NULL)",
+      "CREATE TABLE LOG (ID INTEGER, N INTEGER)",
+      "INSERT INTO T VALUES (1, 0), (2, 0)",
+      "INSERT INTO S VALUES (5, 50)"
+    ],
+    "each": [
+      {"mine": "UPDATE T SET N = 1 WHERE ID = 1", "others": "UPDATE T SET N = 2 WHERE ID = 1", "clash": true},
+      {"mine": "UPDATE T SET N = 1 WHERE ID = 1", "others": "UPDATE T SET N = 2", "clash": true},
+      {"mine": "DELETE FROM T WHERE ID = 1", "others": "DELETE FROM T WHERE ID = 1", "clash": true},
+      {"mine": "INSERT INTO T VALUES (9, 1)", "others": "INSERT INTO T VALUES (9, 2)", "clash": true},
+      {"mine": "INSERT INTO S VALUES (9, 1)", "others": "ALTER TABLE S ADD COLUMN C INTEGER", "clash": true},
+      {"mine": "DELETE FROM S WHERE ID = 5", "others": "ALTER TABLE S ADD COLUMN D INTEGER", "clash": true},
+      {"mine": "UPDATE S SET N = 1 WHERE ID = 5", "others": "DROP TABLE S", "clash": true},
+      {"mine": "CREATE TABLE X (ID INTEGER)", "others": "CREATE TABLE X (N INTEGER)", "clash": true},
+      {"mine": "INSERT INTO T VALUES (2, 1)", "others": "INSERT INTO LOG VALUES (1, 1)", "clash": false},
+      {"mine": "INSERT INTO T VALUES (9, NULL)", "others": "INSERT INTO LOG VALUES (1, 1)", "clash": false},
+      {"mine": "SELECT nosuch FROM T", "others": "INSERT INTO LOG VALUES (1, 1)", "clash": false}
+    ]
+  },
+  "runs": [
+    {"says": "a change that another came before twice lands, and once", "kind": "change", "refused": "clash", "times": 2, "tries": 3, "lands": true},
+    {
+      "says": "one that another comes before each time fails in the database's words",
+      "kind": "change",
+      "refused": "clash",
+      "times": 100,
+      "tries": 7,
+      "lands": false
+    },
+    {"says": "one that is refused for anything else fails at once", "kind": "change", "refused": "another", "times": 1, "tries": 1, "lands": false},
+    {"says": "a read is not sent again, whatever refused it", "kind": "read", "refused": "clash", "times": 1, "tries": 1, "lands": false},
+    {
+      "says": "nor is a change in a transaction that its caller opened, if it is sent at all",
+      "kind": "in the caller's transaction",
+      "refused": "clash",
+      "times": 1,
+      "tries": 1,
+      "lands": false
+    }
+  ],
+  "refusals": {
+    "clash": "TransactionContext Error: Conflict on update!",
+    "another": "TransactionContext Error: Failed to commit: Could not write file \"t.wal\": No space left on device"
+  }
+}

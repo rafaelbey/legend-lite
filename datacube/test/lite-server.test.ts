@@ -5,6 +5,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { lambda, lit } from '../../pure-protocol/src/index.ts';
+import type { LitePlanner } from '../src/lite-planner.ts';
+import { serverGrids } from '../src/outside-grids.ts';
 import { liteServerWorker } from '../src/services/lite-server.ts';
 import type { Request, RequestBody, Response } from '../../engine-client/src/legend/planner-protocol.ts';
 
@@ -77,5 +80,38 @@ describe("the planner's worker on legend-lite's server", () => {
     const unheld = await ask(w, { kind: 'queryTypeHeld', handle: 7, request: '{"query":{}}' });
     assert.ok(unheld.ok && unheld.answer.startsWith('ERR\n') && /no model held as 7/.test(unheld.answer));
     assert.deepEqual(s.asked, [], 'nothing asked of the server');
+  });
+});
+
+describe("a grid's rows through lite's server", () => {
+  it('are asked by the query and its model; a refusal and a server that does not answer are said, with the SQL; and none are none', async () => {
+    const asked: { url: string; body: Record<string, unknown> }[] = [];
+    // Arrow's stream of a whole number named n and no row
+    const empty = Buffer.from('/////wABAAAQAAAAAAAKAA4ADAAHAAgACgAAAAAAAAEQAAAABAAKAAwAAAAIAAQACgAAAAgAAAA8AAAAAQAAAAQAAACI////CAAAABQAAAAIAAAAUkVMQVRJT04AAAAADAAAAGxlZ2VuZC5zaGFwZQAAAAABAAAAGAAAAAAAEgAcAAgADwAXABgAAAAQAAQAEgAAACAAAAAUAAAAAAAAAUwAAAAAAAACUAAAAAEAAABuAAAAAQAAAAwAAAAIAAwACAAEAAgAAAAIAAAAEAAAAAcAAABJbnRlZ2VyAAsAAABsZWdlbmQudHlwZQAAAAAACAAMAAgABwAIAAAAAAAAAUAAAAAAAAAA/////wAAAAA=', 'base64');
+    const answers = [
+      () => new globalThis.Response('{"kind":"signIn","message":"alice was not handed on"}', { status: 403 }),
+      () => { throw new TypeError('fetch failed'); },
+      () => new globalThis.Response(new Blob([empty, '{"end":"whole","rows":0}'])),
+    ];
+    const was = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      asked.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+      return answers.shift()!();
+    }) as typeof fetch;
+    try {
+      const planner = { tables: async () => [], plan: async () => ({ sql: 'SELECT 1', columns: [{ name: 'n', type: 'Integer' }] }), sent: (q: unknown) => q };
+      const rows = serverGrids({ withModel: () => planner } as unknown as LitePlanner, 'http://lite.example/', 'Postgres').rows('Postgres', 'the model', 'p::OnServer');
+      assert.ok(rows.capped);
+      const refused = (message: string): Promise<void> =>
+        assert.rejects(rows.runner.host.planAndRun(lambda([], lit.integer(1)), 0), { name: 'QueryFailure', message, sql: 'SELECT 1' });
+      await refused('alice was not handed on');
+      await refused("lite's server at http://lite.example/api did not answer: fetch failed");
+      const { rows: found } = await rows.runner.host.planAndRun(lambda([], lit.integer(1)), 0);
+      assert.deepEqual([found.rowCount, found.columns.map((c) => [c.name, c.values.length])], [0, [['n', 0]]]);
+      const [{ url, body }] = asked as [typeof asked[number]];
+      assert.deepEqual([url, body['model'], body['runtime'], body['format']], ['http://lite.example/api/lite/v1/query/run', 'the model', 'p::OnServer', 'arrow']);
+    } finally {
+      globalThis.fetch = was;
+    }
   });
 });

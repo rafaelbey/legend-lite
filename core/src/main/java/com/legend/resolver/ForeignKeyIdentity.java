@@ -41,8 +41,9 @@ final class ForeignKeyIdentity {
                     instanceof com.legend.compiler.spec.typed.TypedGetAll tg)) {
                 continue;
             }
+            // read of the metamodel's own rows alone (ChainNormalizer), whose sets lite writes: none is asked for its rows
             List<String> tgtKeys = List.of();
-            for (var tcb : mapping.classBindingsWithIncludes(tg.classFqn(), ctx::findMapping)) {
+            for (var tcb : com.legend.compiler.element.MappingIncludes.ofClass(ctx, mapping, tg.classFqn())) {
                 tgtKeys = tcb.primaryKeyColumns();
                 break;
             }

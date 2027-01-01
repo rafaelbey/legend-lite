@@ -106,7 +106,7 @@ class JoinTortureTest {
     @DisplayName("exists over a collection: Pure semantics incl. exists([]) = false")
     void existsOverCollection() {
         String sql = sqlOf(P + "->filter(x|[30, 50]->exists(n|$n < $x.AGE))");
-        assertTrue(sql.contains("coalesce(list_bool_or(list_transform([30, 50], n -> n < t0.AGE)), FALSE)"),
+        assertTrue(sql.contains("coalesce(list_bool_or(list_transform([30, 50], lambda n: n < t0.AGE)), FALSE)"),
                 sql);
         assertEquals(List.of("Bob|35|ACME", "Cat|45|Widget", "Dan|55|null"),
                 exec(sql + "\nORDER BY t0.AGE"), "anyone older than 30 OR 50");

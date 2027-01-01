@@ -4,16 +4,10 @@
 package com.legend.normalizer;
 
 import com.legend.compiler.ModelBuilder;
-import com.legend.model.AssociationDefinition;
-import com.legend.model.AssociationMapping;
-import com.legend.model.AssociationPropertyMapping;
 import com.legend.model.ClassMapping;
 import com.legend.model.EnumerationMapping;
-import com.legend.model.JsonModelConnection;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.MappingInclude;
-import com.legend.model.PropertyMapping;
-import com.legend.model.RuntimeDefinition;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,17 +20,9 @@ import java.util.Set;
 
 /**
  * THE INCLUDE-ORDER FACTS of every mapping of a graph (T4.1 step 4),
- * computed ONCE per mapping over the mappings' SURFACES and memoized on
+ * computed ONCE per mapping over the mappings as written and memoized on
  * the knowledge kernel ({@code model.knowledge().derived}): a pure
  * function of the index, asked from anywhere Phase E holds the index.
- *
- * <p>A mapping's SURFACE is the authored mapping plus the identity sets
- * every runtime's {@link JsonModelConnection} bindings synthesize into it
- * (our cross-bake of the runtime's bindings into the mapping surface — the
- * engine keeps JsonModelConnection data in memory and never rewrites the
- * mapping; formerly the index's own rewrite) — so an INCLUDER sees an
- * included mapping's identity sets, as it did before step 2 moved the
- * cross-bake into Phase E.
  *
  * <p>Each accessor keeps the rule of the include walker it replaced,
  * recursion shape included — the walkers differed from one another
@@ -49,8 +35,8 @@ import java.util.Set;
 final class MappingClosures {
 
     private final ModelBuilder model;
-    private final Map<String, LegacyMappingDefinition> surfaces = new HashMap<>();
     private final Map<String, Closure> closures = new HashMap<>();
+    private final Map<String, Written> mappings = new HashMap<>();
 
     /** An include naming a mapping the model has not: the model's error, in legend-engine's words
      *  ({@code PureModel.getMapping}). */
@@ -67,85 +53,81 @@ final class MappingClosures {
         return model.knowledge().derived(MappingClosures.class, MappingClosures::new);
     }
 
+    /** A mapping a path names, with what it includes; {@code mapping} is empty where the model has none of the name. */
+    private static final class Written {
+        private final String path;
+        private final Optional<LegacyMappingDefinition> mapping;
+        private final List<Included> includes;
+
+        private Written(String path, Optional<LegacyMappingDefinition> mapping) {
+            this.path = path;
+            this.mapping = mapping;
+            this.includes = new ArrayList<>(mapping.map(of -> of.includes().size()).orElse(0));
+        }
+
+        /** The mapping, or the error of an include naming one the model has not. */
+        private LegacyMappingDefinition found() {
+            return mapping.orElseThrow(() -> missingMapping(path));
+        }
+    }
+
+    /** An include as written, and the mapping it names. {@code ofEnumerations}: the mapping its enumeration mappings
+     *  are read from, a bare path naming one of the including mapping's own package first. */
+    private record Included(MappingInclude written, Written mapping, Written ofEnumerations) {
+    }
+
+    /** The mapping {@code path} names, its includes found with it, each once however many mappings include it. */
+    private Written written(String path) {
+        Written known = mappings.get(path);
+        if (known != null) {
+            return known;
+        }
+        Optional<LegacyMappingDefinition> mapping = model.findLegacyMapping(path);
+        Written read = new Written(path, mapping);
+        mappings.put(path, read);       // before its includes are found: one may lead back to it
+        if (mapping.isPresent()) {
+            String name = mapping.get().qualifiedName();
+            int pkg = name.lastIndexOf("::");
+            for (MappingInclude inc : mapping.get().includes()) {
+                Written included = written(inc.mappingPath());
+                Written near = pkg < 0 || inc.mappingPath().contains("::") ? included
+                        : written(name.substring(0, pkg) + "::" + inc.mappingPath());
+                read.includes.add(new Included(inc, included, near.mapping.isPresent() ? near : included));
+            }
+        }
+        return read;
+    }
+
     /** The included part of {@code mappingFqn}'s closure (its own part is
      * the caller's mapping). */
     Closure closure(String mappingFqn) {
         Closure c = closures.get(mappingFqn);
         if (c == null) {
-            c = new Closure(mappingFqn);
+            c = new Closure(written(mappingFqn));
             closures.put(mappingFqn, c);
         }
         return c;
     }
 
-    /** The SURFACE of the authored mapping: itself plus the identity
-     * {@link ClassMapping.Relational} ({@code sourceUrl} set) for every
-     * class a runtime's JSON connection binds through it, unless the
-     * mapping already maps that class (user-authored wins). */
-    LegacyMappingDefinition surface(LegacyMappingDefinition authored) {
-        LegacyMappingDefinition s = surfaces.get(authored.qualifiedName());
-        if (s == null) {
-            s = withJsonIdentitySets(authored);
-            surfaces.put(authored.qualifiedName(), s);
-        }
-        return s;
-    }
-
-    private Optional<LegacyMappingDefinition> surfaceOf(String path) {
-        return model.findLegacyMapping(path).map(this::surface);
-    }
-
-    private LegacyMappingDefinition withJsonIdentitySets(LegacyMappingDefinition md) {
-        List<ClassMapping> updated = null;
-        for (RuntimeDefinition rd : model.runtimes().toList()) {
-            if (rd.jsonConnections().isEmpty() || !rd.mappings().contains(md.qualifiedName())) {
-                continue;
-            }
-            for (JsonModelConnection jmc : rd.jsonConnections()) {
-                String classFqn = jmc.className();
-                List<ClassMapping> current = updated != null ? updated : md.classMappings();
-                if (current.stream().anyMatch(cm -> classFqn.equals(cm.className()))) {
-                    continue;   // user-authored class mapping wins
-                }
-                if (updated == null) {
-                    updated = new ArrayList<>(md.classMappings());
-                }
-                updated.add(new ClassMapping.Relational(
-                        classFqn,
-                        /* setId */ null,
-                        /* extendsSetId */ null,
-                        /* root */ true,
-                        /* mainTable */ null,
-                        /* filter */ null,
-                        /* distinct */ false,
-                        /* groupBy */ List.of(),
-                        /* primaryKey */ List.of(),
-                        /* propertyMappings */ List.of(),
-                        /* sourceUrl */ jmc.url(), java.util.Map.of(), null));
-            }
-        }
-        return updated == null ? md : md.withClassMappings(updated);
-    }
-
     /** The included part of one mapping's closure, each fact computed on
-     * first ask by the walk it replaced, over surfaces. */
-    final class Closure {
-        private final String fqn;
+     * first ask by the walk it replaced. */
+    static final class Closure {
+        private final Written of;
         private @com.legend.base.Nullable List<LegacyMappingDefinition> mappings;
         private @com.legend.base.Nullable LinkedHashMap<String, ClassMapping> sets;
         private @com.legend.base.Nullable Map<String, ClassMapping.Union> unions;
         private @com.legend.base.Nullable Map<String, ClassMapping.Inheritance> inheritances;
         private @com.legend.base.Nullable LinkedHashMap<String, ClassMapping> roots;
         private @com.legend.base.Nullable List<EnumerationMapping> enums;
-        private @com.legend.base.Nullable Map<String, List<ClassMapping.Relational>> relationalSets;
-        private final Map<String, Map<String, List<PropertyMapping.Join>>> pairEntries = new HashMap<>();
+        /** The mapping each of {@link #sets()} is defined by, by the set's id. */
+        private final Map<String, LegacyMappingDefinition> defining = new HashMap<>();
+        /** The sets of {@link #mappings()}, each as its mapping writes it, by the class each is of. */
+        private final Map<String, List<ClassMapping>> setsWritten = new HashMap<>();
+        /** {@link #sets()} by the class each is of. */
+        private final Map<String, List<ClassMapping>> setsByClass = new HashMap<>();
 
-        private Closure(String fqn) {
-            this.fqn = fqn;
-        }
-
-        private List<MappingInclude> includes() {
-            return surfaceOf(fqn).map(LegacyMappingDefinition::includes).orElse(List.of());
+        private Closure(Written of) {
+            this.of = of;
         }
 
         /** The included mappings, depth-first in include order, each once
@@ -155,43 +137,36 @@ final class MappingClosures {
             if (known == null) {
                 List<LegacyMappingDefinition> out = new ArrayList<>();
                 Set<String> seen = new HashSet<>();
-                seen.add(fqn);
-                for (MappingInclude inc : includes()) {
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkMappings(m, out, seen));
+                seen.add(of.path);
+                for (Included inc : of.includes) {
+                    walkMappings(inc.mapping(), out, seen);
                 }
                 known = List.copyOf(out);
                 mappings = known;
+                for (LegacyMappingDefinition m : known) {
+                    for (ClassMapping cm : m.classMappings()) {
+                        setsWritten.computeIfAbsent(cm.className(), k -> new ArrayList<>()).add(cm);
+                    }
+                }
             }
             return known;
         }
 
-        private void walkMappings(LegacyMappingDefinition md,
-                List<LegacyMappingDefinition> out, Set<String> seen) {
-            if (!seen.add(md.qualifiedName())) {
+        private static void walkMappings(Written md, List<LegacyMappingDefinition> out, Set<String> seen) {
+            if (md.mapping.isEmpty() || !seen.add(md.path)) {
                 return;
             }
-            out.add(md);
-            for (MappingInclude inc : md.includes()) {
-                surfaceOf(inc.mappingPath()).ifPresent(m -> walkMappings(m, out, seen));
+            out.add(md.found());
+            for (Included inc : md.includes) {
+                walkMappings(inc.mapping(), out, seen);
             }
         }
 
-        /** {@code classFqn}'s Relational sets across {@link #mappings()}, in
-         * that order then declaration order. */
-        List<ClassMapping.Relational> relationalSets(@com.legend.base.Nullable String classFqn) {
-            Map<String, List<ClassMapping.Relational>> out = relationalSets;
-            if (out == null) {
-                out = new HashMap<>();
-                for (LegacyMappingDefinition m : mappings()) {
-                    for (ClassMapping cm : m.classMappings()) {
-                        if (cm instanceof ClassMapping.Relational rcm) {
-                            out.computeIfAbsent(rcm.className(), k -> new ArrayList<>()).add(rcm);
-                        }
-                    }
-                }
-                relationalSets = out;
-            }
-            return out.getOrDefault(classFqn, List.of());
+        /** {@code classFqn}'s sets across {@link #mappings()}, each as its mapping writes it, in that order then
+         *  declaration order. */
+        List<ClassMapping> setsWritten(@com.legend.base.Nullable String classFqn) {
+            mappings();
+            return setsWritten.getOrDefault(classFqn, List.of());
         }
 
         /** Set ids visible through the includes, transitively: a nearer
@@ -202,30 +177,45 @@ final class MappingClosures {
             LinkedHashMap<String, ClassMapping> out = sets;
             if (out == null) {
                 out = new LinkedHashMap<>();
-                walkSets(includes(), out, new HashSet<>());
+                walkSets(of.includes, out, new HashSet<>());
+                for (ClassMapping set : out.values()) {
+                    setsByClass.computeIfAbsent(set.className(), k -> new ArrayList<>(1)).add(set);
+                }
                 sets = out;
             }
             return out;
         }
 
-        private void walkSets(List<MappingInclude> incs, Map<String, ClassMapping> bySetId,
-                Set<String> seen) {
-            for (MappingInclude inc : incs) {
-                if (!seen.add(inc.mappingPath())) {
+        /** The sets of {@link #sets()} that are of {@code classFqn}. */
+        List<ClassMapping> sets(String classFqn) {
+            sets();
+            return setsByClass.getOrDefault(classFqn, List.of());
+        }
+
+        private void walkSets(List<Included> incs, Map<String, ClassMapping> bySetId, Set<String> seen) {
+            for (Included inc : incs) {
+                if (!seen.add(inc.mapping().path)) {
                     continue;
                 }
-                LegacyMappingDefinition included = surfaceOf(inc.mappingPath()).orElseThrow(
-                        () -> missingMapping(inc.mappingPath()));
+                LegacyMappingDefinition included = inc.mapping().found();
                 Map<String, ClassMapping> local = new LinkedHashMap<>();
-                walkSets(included.includes(), local, seen);
+                walkSets(inc.mapping().includes, local, seen);
                 for (ClassMapping cm : included.classMappings()) {
-                    local.put(ResolvedMapping.idOf(cm), cm);
+                    String id = ResolvedMapping.idOf(cm);
+                    local.put(id, cm);
+                    defining.put(id, included);
                 }
-                if (!inc.substitutions().isEmpty()) {
-                    local.replaceAll((k, v) -> StoreSubstitutionRewrite.apply(v, inc.substitutions()));
+                if (!inc.written().substitutions().isEmpty()) {
+                    local.replaceAll((k, v) -> StoreSubstitutionRewrite.apply(v, inc.written().substitutions()));
                 }
                 bySetId.putAll(local);
             }
+        }
+
+        /** The included mapping that defines the set {@link #sets()} holds of the id {@code setId}. */
+        LegacyMappingDefinition defining(String setId) {
+            sets();
+            return java.util.Objects.requireNonNull(defining.get(setId), "a set the includes show");
         }
 
         /** The Union operation set for {@code classFqn} through the
@@ -237,9 +227,8 @@ final class MappingClosures {
             if (out == null) {
                 out = new LinkedHashMap<>();
                 Map<String, ClassMapping.Inheritance> outI = new LinkedHashMap<>();
-                for (MappingInclude inc : includes()) {
-                    Map<String, ClassMapping.Union> o = out;
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkOps(m, o, outI));
+                for (Included inc : of.includes) {
+                    walkOps(inc.mapping(), out, outI);
                 }
                 unions = out;
                 inheritances = outI;
@@ -254,12 +243,15 @@ final class MappingClosures {
             return java.util.Objects.requireNonNull(inheritances).get(classFqn);
         }
 
-        private void walkOps(LegacyMappingDefinition md, Map<String, ClassMapping.Union> out,
+        private static void walkOps(Written md, Map<String, ClassMapping.Union> out,
                 Map<String, ClassMapping.Inheritance> outI) {
-            for (MappingInclude inc : md.includes()) {
-                surfaceOf(inc.mappingPath()).ifPresent(m -> walkOps(m, out, outI));
+            for (Included inc : md.includes) {
+                walkOps(inc.mapping(), out, outI);
             }
-            for (ClassMapping cm : md.classMappings()) {
+            if (md.mapping.isEmpty()) {
+                return;
+            }
+            for (ClassMapping cm : md.found().classMappings()) {
                 if (cm instanceof ClassMapping.Union u) {
                     out.put(u.className(), u);
                 } else if (cm instanceof ClassMapping.Inheritance ih) {
@@ -268,42 +260,67 @@ final class MappingClosures {
             }
         }
 
-        /** Set ids taken by more than one DISTINCT set across this mapping's
-         * closure (an include's includes first, then its own; then this
-         * mapping's own), each with the two mappings — the engine's
-         * {@code collectAndValidateClassMappingIds} (R5). */
-        List<String> duplicateIds() {
-            Map<String, String> owner = new LinkedHashMap<>();
-            Map<String, ClassMapping> first = new LinkedHashMap<>();
-            List<String> dups = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            walkIds(fqn, owner, first, dups, seen);
-            return dups;
+        /** The first class mapping id WRITTEN twice across this mapping's closure (an include's includes first,
+         * then its own; then this mapping's own), or null: the engine's {@code collectAndValidateClassMappingIds},
+         * which reads every class mapping a mapping writes ({@link LegacyMappingDefinition#writtenSets}), the ones
+         * the model does not keep among them, so an id a relational set shares with a ServiceStore set is taken
+         * twice. */
+        @com.legend.base.Nullable String duplicateWrittenId() {
+            return walkWrittenIds(of, new HashMap<>(), new HashSet<>());
         }
 
-        private void walkIds(String mappingFqn, Map<String, String> owner,
-                Map<String, ClassMapping> first, List<String> dups, Set<String> seen) {
-            if (!seen.add(mappingFqn)) {
-                return;
+        private static @com.legend.base.Nullable String walkWrittenIds(Written md, Map<String, String> owner,
+                Set<String> seen) {
+            if (!seen.add(md.path)) {
+                return null;
             }
-            LegacyMappingDefinition md = surfaceOf(mappingFqn).orElseThrow(() -> missingMapping(mappingFqn));
-            for (MappingInclude inc : md.includes()) {
-                walkIds(inc.mappingPath(), owner, first, dups, seen);
+            LegacyMappingDefinition mapping = md.found();
+            for (Included inc : md.includes) {
+                String dup = walkWrittenIds(inc.mapping(), owner, seen);
+                if (dup != null) {
+                    return dup;
+                }
             }
             Set<String> own = new HashSet<>();
-            for (ClassMapping cm : md.classMappings()) {
-                String id = ResolvedMapping.idOf(cm);
-                String prev = owner.get(id);
-                if (prev != null && !prev.equals(mappingFqn) && first.get(id) != cm) {
-                    dups.add(id + " (" + prev + ", " + mappingFqn + ")");
-                } else if (prev == null) {
-                    owner.put(id, mappingFqn);
-                    first.put(id, cm);
-                }
-                if (!own.add(id)) {
-                    dups.add(id + " (twice in " + mappingFqn + ")");
+            for (LegacyMappingDefinition.WrittenSet set : mapping.writtenSets()) {
+                String prev = owner.putIfAbsent(set.id(), md.path);
+                if (prev != null && !prev.equals(md.path) || !own.add(set.id())) {
+                    return set.id();
                 }
             }
+            return null;
+        }
+
+        /** The first enumeration mapping id taken twice across this mapping's closure (an include's includes
+         * first, then its own; then this mapping's own), or null: the engine's
+         * {@code collectAndValidateEnumerationMappingIds}, as {@link #duplicateWrittenId} is its class mappings' twin. An
+         * enumeration mapping written with no id has its enumeration's path, underscored
+         * ({@link com.legend.model.SetId#of(String, String)}). */
+        @com.legend.base.Nullable String duplicateEnumerationId() {
+            return walkEnumerationIds(of, new HashMap<>(), new HashSet<>());
+        }
+
+        private static @com.legend.base.Nullable String walkEnumerationIds(Written md, Map<String, String> owner,
+                Set<String> seen) {
+            if (!seen.add(md.path)) {
+                return null;
+            }
+            LegacyMappingDefinition mapping = md.found();
+            for (Included inc : md.includes) {
+                String dup = walkEnumerationIds(inc.mapping(), owner, seen);
+                if (dup != null) {
+                    return dup;
+                }
+            }
+            Set<String> own = new HashSet<>();
+            for (EnumerationMapping em : mapping.enumerationMappings()) {
+                String id = com.legend.model.SetId.of(em.mappingId(), em.enumName());
+                String prev = owner.putIfAbsent(id, md.path);
+                if (prev != null && !prev.equals(md.path) || !own.add(id)) {
+                    return id;
+                }
+            }
+            return null;
         }
 
         /** ROOT class mapping per class through the includes: deeper
@@ -314,25 +331,22 @@ final class MappingClosures {
             if (out == null) {
                 out = new LinkedHashMap<>();
                 Set<String> seen = new HashSet<>();
-                for (MappingInclude inc : includes()) {
-                    if (seen.add(inc.mappingPath())) {
-                        LinkedHashMap<String, ClassMapping> o = out;
-                        surfaceOf(inc.mappingPath()).ifPresent(m -> walkRoots(m, o, seen));
-                    }
+                for (Included inc : of.includes) {
+                    walkRoots(inc.mapping(), out, seen);
                 }
                 roots = out;
             }
             return out;
         }
 
-        private void walkRoots(LegacyMappingDefinition md, Map<String, ClassMapping> out,
-                Set<String> seen) {
-            for (MappingInclude inc : md.includes()) {
-                if (seen.add(inc.mappingPath())) {
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkRoots(m, out, seen));
-                }
+        private static void walkRoots(Written md, Map<String, ClassMapping> out, Set<String> seen) {
+            if (!seen.add(md.path) || md.mapping.isEmpty()) {
+                return;
             }
-            ownRoots(md, out);
+            for (Included inc : md.includes) {
+                walkRoots(inc.mapping(), out, seen);
+            }
+            ownRoots(md.found(), out);
         }
 
         /** The mapping's own root sets: the {@code *} set, or the class's
@@ -357,95 +371,23 @@ final class MappingClosures {
             if (e == null) {
                 List<EnumerationMapping> out = new ArrayList<>();
                 Set<String> seen = new HashSet<>();
-                seen.add(fqn);
-                surfaceOf(fqn).ifPresent(m -> walkEnums(m, out, seen));
+                seen.add(of.path);
+                walkEnums(of, out, seen);
                 e = List.copyOf(out);
                 enums = e;
             }
             return e;
         }
 
-        private void walkEnums(LegacyMappingDefinition md, List<EnumerationMapping> out,
-                Set<String> seen) {
-            for (MappingInclude inc : md.includes()) {
-                String path = inc.mappingPath();
-                if (!path.contains("::") && md.qualifiedName().contains("::")) {
-                    String inPkg = md.qualifiedName().substring(0,
-                            md.qualifiedName().lastIndexOf("::")) + "::" + path;
-                    if (model.findLegacyMapping(inPkg).isPresent()) {
-                        path = inPkg;
-                    }
+        private static void walkEnums(Written md, List<EnumerationMapping> out, Set<String> seen) {
+            for (Included inc : md.includes) {
+                Written included = inc.ofEnumerations();
+                if (seen.add(included.path)) {
+                    out.addAll(included.found().enumerationMappings());
+                    walkEnums(included, out, seen);
                 }
-                if (!seen.add(path)) {
-                    continue;
-                }
-                String includedPath = path;
-                LegacyMappingDefinition included = surfaceOf(includedPath).orElseThrow(() -> missingMapping(includedPath));
-                out.addAll(included.enumerationMappings());
-                walkEnums(included, out, seen);
             }
         }
 
-        /** Per-pair association entries for {@code classFqn} (or a
-         * subclass of the end's owner) through the includes: source set
-         * id &rarr; the routed Join PMs, the mapping's own entries first
-         * (supplied by the caller), then each include's, depth-first. */
-        Map<String, List<PropertyMapping.Join>> pairEntries(String classFqn) {
-            Map<String, List<PropertyMapping.Join>> hit = pairEntries.get(classFqn);
-            if (hit == null) {
-                Map<String, List<PropertyMapping.Join>> out = new LinkedHashMap<>();
-                Set<String> seen = new HashSet<>();
-                seen.add(fqn);
-                for (MappingInclude inc : includes()) {
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkPairs(m, classFqn, out, seen));
-                }
-                out.replaceAll((k, v) -> List.copyOf(v));
-                hit = java.util.Collections.unmodifiableMap(out);
-                pairEntries.put(classFqn, hit);
-            }
-            return hit;
-        }
-
-        private void walkPairs(LegacyMappingDefinition md, String classFqn,
-                Map<String, List<PropertyMapping.Join>> out, Set<String> seen) {
-            if (!seen.add(md.qualifiedName())) {
-                return;
-            }
-            ownPairs(md, classFqn, out);
-            for (MappingInclude inc : md.includes()) {
-                surfaceOf(inc.mappingPath()).ifPresent(m -> walkPairs(m, classFqn, out, seen));
-            }
-        }
-
-        /** The mapping's own pair entries for {@code classFqn}. */
-        void ownPairs(LegacyMappingDefinition md, String classFqn,
-                Map<String, List<PropertyMapping.Join>> out) {
-            for (AssociationMapping am : md.associationMappings()) {
-                if (!(am instanceof AssociationMapping.Relational rel)) continue;
-                AssociationDefinition ad =
-                        model.findAssociation(am.associationName()).orElseThrow(() -> new com.legend.error.ModelException(
-                                com.legend.error.LegendCompileException.Phase.MAPPING,
-                                com.legend.error.CompileKind.MISSING, java.util.List.of("association", am.associationName())));
-                for (AssociationPropertyMapping apm : rel.propertyMappings()) {
-                    if (!(apm.body() instanceof PropertyMapping.Join join)
-                            || apm.sourceSetId() == null) {
-                        continue;
-                    }
-                    String owner = AssociationSynthesis.associationOwnerClass(ad, apm.propertyName());
-                    // the union class may INHERIT the end (B extends A picking
-                    // up AE's 'e' — extends/union family): owner-or-superclass
-                    if (owner == null || !(owner.equals(classFqn)
-                            || model.knowledge().isSubtype(classFqn, owner))) {
-                        continue;
-                    }
-                    PropertyMapping.Join stamped = join.targetSetId() == null
-                            ? new PropertyMapping.Join(join.propertyName(),
-                                    join.database(), join.joins(), apm.targetSetId())
-                            : join;
-                    out.computeIfAbsent(apm.sourceSetId(), k -> new ArrayList<>())
-                            .add(stamped);
-                }
-            }
-        }
     }
 }

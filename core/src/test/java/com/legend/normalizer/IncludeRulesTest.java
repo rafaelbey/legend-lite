@@ -83,8 +83,9 @@ class IncludeRulesTest {
                 """;
         ParsedModel resolved = NameResolver.resolve(com.legend.testing.Own.model(ops));
         ModelBuilder index = ModelBuilder.from(resolved);
+        SynthesizedNames names = new SynthesizedNames(resolved);
         Map<String, ResolvedMapping> rm = MappingPrePass.run(resolved, index, null,
-                new LiftedViews(resolved, index));
+                new LiftedViews(resolved, index, names), names);
         assertEquals(List.of("u2b"), rm.get("w::Top").unionOf("w::Person").memberSetIds());
     }
 
@@ -160,5 +161,123 @@ class IncludeRulesTest {
         assertTrue(both.duplicateElements().isEmpty(), both.duplicateElements().toString());
         Map<String, String> walls = Compiler.buildModule(both.model()).walls();
         assertEquals("Duplicated element 'w::M'", walls.get("w::M"), walls.toString());
+    }
+
+    @Test
+    @DisplayName("a clean-sheet mapping defined twice, beside a DSL mapping of its name or under a class's name, is a"
+            + " duplicate element, as a DSL mapping is")
+    void aCleanSheetMappingDefinedTwiceIsADuplicateElement() {
+        // a clean-sheet mapping's name takes its slot at parse (PR #416, PARK-25's mapping part): before it, two of one
+        // name mapping one class were refused as a lifted function "defined more than once", and one beside a DSL
+        // mapping of its name that maps the class compiled, a query through it then failing as an internal error (PR
+        // #416's second review ran both)
+        String cleanSheet = """
+                ###Mapping
+                Mapping w::N ( include w::A *w::Name: Pure { w::Person.all()->map(p|^w::Name(n = $p.name)) } )
+                """;
+        String names = CLASSES + """
+                ###Pure
+                Class w::Name { n: String[1]; }
+                ###Mapping
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                """ + cleanSheet;
+        Map<String, String> collisions = Map.of(
+                "a clean-sheet mapping twice", names + cleanSheet,
+                "a DSL mapping of its name", names + "###Mapping\nMapping w::N ( include w::A )\n",
+                "a class of its name", names + "###Pure\nClass w::N { id: Integer[1]; }\n");
+        collisions.forEach((what, model) -> {
+            ModelException e = assertThrows(ModelException.class, () -> Compiler.compileModel(model), what);
+            assertTrue(e.getMessage().contains("Duplicated element 'w::N'"), what + ": " + e.getMessage());
+        });
+        // alone, it compiles
+        Compiler.compileModel(names);
+    }
+
+    @Test
+    @DisplayName("an element of any kind defined twice, or under a class's name, is a duplicate element, as legend-engine"
+            + " refuses every duplicated element")
+    void everyKindIsADuplicateElement() {
+        String base = CLASSES + """
+                ###Mapping
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                ###Connection
+                RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime w::R { mappings: [w::A]; connections: [ w::DB: [ c0: w::Conn ] ]; }
+                """;
+        Map<String, String> kinds = Map.of(
+                "a service", """
+                        ###Service
+                        Service w::X { pattern: '/x'; documentation: ''; autoActivateUpdates: true;
+                          execution: Single { query: |w::Person.all()->project([p|$p.name], ['n']); mapping: w::A; runtime: w::R; } }
+                        """,
+                "a runtime", "###Runtime\nRuntime w::X { mappings: [w::A]; connections: [ w::DB: [ c0: w::Conn ] ]; }\n",
+                "a connection", "###Connection\nRelationalDatabaseConnection w::X { store: w::DB; type: DuckDB;"
+                        + " specification: DuckDB { }; auth: Test; }\n",
+                "a data space", "###DataSpace\nDataSpace w::X { executionContexts: [ { name: 'c'; mapping: w::A;"
+                        + " defaultRuntime: w::R; } ]; defaultExecutionContext: 'c'; }\n",
+                "a data product", """
+                        ###DataProduct
+                        DataProduct w::X
+                        {
+                          accessPoints: [ model Model { mapping: w::A; } [ everyone: LH(|#>{w::DB.PERSON_A}#) ] ]
+                        }
+                        """,
+                "data", "###Data\nData w::X { ExternalFormat #{ contentType: 'application/json'; data: '{}'; }# }\n",
+                "a text", "###Text\nText w::X { type: markdown; content: 'notes'; }\n");
+        kinds.forEach((what, element) -> {
+            for (String model : List.of(base + element + element,
+                    base + element + "###Pure\nClass w::X { id: Integer[1]; }\n")) {
+                ModelException e = assertThrows(ModelException.class, () -> Compiler.compileModel(model), what);
+                assertTrue(e.getMessage().contains("Duplicated element 'w::X'"), what + ": " + e.getMessage());
+            }
+            // alone, it compiles
+            Compiler.compileModel(base + element);
+        });
+    }
+
+    @Test
+    @DisplayName("an include of a data space is refused after a name defined twice (the engine's order); a module walls"
+            + " the mapping that includes it")
+    void anIncludedDataSpaceIsRefusedAfterADuplicateAndWalledInAModule() {
+        String noDefault = CLASSES + """
+                ###Mapping
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::M ( include dataspace w::Ds )
+                ###Runtime
+                Runtime w::R { mappings: [w::A]; }
+                ###DataSpace
+                DataSpace w::Ds { executionContexts: [ { name: 'c'; mapping: w::A; defaultRuntime: w::R; } ]; }
+                """;
+        // legend-engine's duplicate check runs first (PureModel), before a mapping's includes are read
+        ModelException twice = assertThrows(ModelException.class,
+                () -> Compiler.compileModel(noDefault + "###Pure\nClass w::Person { name: String[1]; }\n"));
+        assertTrue(twice.getMessage().contains("Duplicated element 'w::Person'"), twice.getMessage());
+        // alone, the include is refused in legend-engine's words; a module walls the mapping that includes it and
+        // compiles the rest
+        ModelException alone = assertThrows(ModelException.class, () -> Compiler.compileModel(noDefault));
+        assertTrue(alone.getMessage().contains("Dataspace w::Ds has no default execution context"), alone.getMessage());
+        Map<String, String> walls = Compiler.buildModule(Compiler.parseSources(List.of(
+                new Compiler.ModelSource("m.pure", noDefault))).model()).walls();
+        assertEquals(java.util.Set.of("w::M"), walls.keySet(), walls.toString());
+        assertTrue(walls.get("w::M").contains("Dataspace w::Ds has no default execution context"), walls.toString());
+        // a refused include is left out of its mapping (PR #413's second review): one naming a mapping is not read
+        // as an include of it, and one listed twice is no include listed twice
+        String module = noDefault + """
+                ###Mapping
+                Mapping w::N ( include dataspace w::A )
+                Mapping w::T ( include dataspace w::Ds include dataspace w::Ds )
+                """;
+        Compiler.BuiltModule built = Compiler.buildModule(Compiler.parseSources(List.of(
+                new Compiler.ModelSource("m.pure", module))).model());
+        assertEquals(java.util.Set.of("w::M", "w::N", "w::T"), built.walls().keySet(), built.walls().toString());
+        assertTrue(built.walls().get("w::N").contains("'w::A' is not a data space"), built.walls().toString());
+        assertTrue(built.walls().get("w::T").contains("Dataspace w::Ds has no default execution context"),
+                built.walls().toString());
+        for (String walled : List.of("w::M", "w::N", "w::T")) {
+            com.legend.model.MappingDefinition read = built.context().findMapping(walled).orElseThrow();
+            assertEquals(List.of(), read.includes(), walled);
+            assertEquals(List.of(), read.classBindings(), walled);
+        }
     }
 }

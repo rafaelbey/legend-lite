@@ -19,6 +19,7 @@ export interface TypeFact {
  */
 export const TYPE_FACTS: Readonly<Record<string, TypeFact>> = {
   'Any': { plain: 'Any', family: 'any' },
+  'Binary': { plain: 'Byte', family: 'binary' },
   'Boolean': { plain: 'Boolean', family: 'boolean' },
   'Byte': { plain: 'Byte', family: 'binary' },
   'Date': { plain: 'Date', family: 'temporal' },

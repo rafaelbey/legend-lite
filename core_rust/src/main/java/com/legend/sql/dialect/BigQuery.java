@@ -29,6 +29,16 @@ public class BigQuery extends AnsiSqlRenderer {
         return rust;
     }
 
+    // ---- THE MEMBERS MAIN'S CLASS OVERRIDES SINCE e1ec68ff6f THAT THE RUST LIBRARY HAS NOT (stage R, step R2; the
+    // owner's rulings 71 and 72): each a placed refusal under the swap, on exactly the pairs main overrides
+
+    /** How this database lands a batch in tables that keep their history. REFUSED UNDER THE SWAP, placed (area {@code landing}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public BatchLanding batchLanding() {
+        throw refusedUnderTheSwap("BigQuery.batchLanding()", com.legend.ffi.LiteSwapRefusal.Area.LANDING);
+    }
+
     @Override
     public String render(SqlQuery query) {
         return rust.render(query);

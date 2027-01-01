@@ -3,9 +3,13 @@
 
 package com.legend.compiler.spec.typed;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -34,66 +38,13 @@ public final class FreeVars {
 
     /** The free variables of one term. */
     public static Set<String> of(TypedSpec term) {
-        Set<String> out = new LinkedHashSet<>();
-        walk(term, Set.of(), out);
-        return out;
+        return new LinkedHashSet<>(new Known(new IdentityHashMap<>(), false).of(term));
     }
 
-    /** {@link #of} of a term whose subterms are SHARED (a let's value spliced at every read, the inliner's): each node's
-     *  free variables computed once, bottom-up, and kept in {@code memo} by identity -- the same answer as {@link #of},
-     *  in time of the distinct nodes, where {@link #of} walks every read again (2026-11-04, a relation read more than
-     *  once lowered once, {@code lowering.SharedRelations}). The same binders as {@link #of}'s walk. */
-    public static Set<String> ofShared(TypedSpec term, java.util.Map<TypedSpec, Set<String>> memo) {
-        Set<String> known = memo.get(term);
-        if (known != null) {
-            return known;
-        }
-        Set<String> out = new LinkedHashSet<>();
-        switch (term) {
-            case TypedVariable v -> out.add(v.name());
-            case TypedLambda l -> {
-                Set<String> scope = new LinkedHashSet<>(l.parameters());
-                for (TypedSpec st : l.body()) {
-                    for (String f : ofShared(st, memo)) {
-                        if (!scope.contains(f)) {
-                            out.add(f);
-                        }
-                    }
-                    if (st instanceof TypedLet let) {
-                        scope.add(let.name());
-                    }
-                }
-            }
-            case TypedMatch m -> {
-                out.addAll(ofShared(m.input(), memo));
-                m.extra().ifPresent(e -> out.addAll(ofShared(e, memo)));
-                for (String f : ofShared(m.body(), memo)) {
-                    if (!f.equals(m.param()) && !m.extraParam().map(f::equals).orElse(false)) {
-                        out.add(f);
-                    }
-                }
-            }
-            case TypedMatchRuntime mr -> {
-                out.addAll(ofShared(mr.input(), memo));
-                mr.extra().ifPresent(e -> out.addAll(ofShared(e, memo)));
-                mr.dynamicArms().ifPresent(d -> out.addAll(ofShared(d, memo)));
-                for (TypedMatchRuntime.Arm a : mr.arms()) {
-                    for (String f : ofShared(a.body(), memo)) {
-                        if (!f.equals(a.param()) && !mr.extraParam().map(f::equals).orElse(false)) {
-                            out.add(f);
-                        }
-                    }
-                }
-            }
-            default -> {
-                for (TypedSpec c : term.children()) {
-                    out.addAll(ofShared(c, memo));
-                }
-            }
-        }
-        Set<String> result = java.util.Collections.unmodifiableSet(out);
-        memo.put(term, result);
-        return result;
+    /** {@link #of}, what is known of each node kept in {@code memo} for the next term that shares nodes with this one
+     *  ({@code lowering.SharedRelations}). */
+    public static Set<String> ofShared(TypedSpec term, Map<TypedSpec, Set<String>> memo) {
+        return new Known(memo, false).of(term);
     }
 
     /** The free variables of {@code term}, given that its subterm
@@ -103,17 +54,18 @@ public final class FreeVars {
      * accumulator) is then read in the size of the step, not of the
      * whole. */
     public static Set<String> of(TypedSpec term, TypedSpec known, Set<String> knownFree) {
-        Set<String> out = new LinkedHashSet<>();
-        new Walk(known, knownFree, false).walk(term, Set.of(), out);
-        return out;
+        Map<TypedSpec, Set<String>> nodes = new IdentityHashMap<>();
+        nodes.put(known, knownFree);
+        return new LinkedHashSet<>(new Known(nodes, false).of(term));
     }
 
     /** The union over INDEPENDENT terms (an argument list, the values of
      * an environment): no term binds for another. */
     public static Set<String> of(Collection<? extends TypedSpec> terms) {
+        Known known = new Known(new IdentityHashMap<>(), false);
         Set<String> out = new LinkedHashSet<>();
         for (TypedSpec t : terms) {
-            walk(t, Set.of(), out);
+            out.addAll(known.of(t));
         }
         return out;
     }
@@ -121,9 +73,7 @@ public final class FreeVars {
     /** The free variables of a STATEMENT SEQUENCE: a let binds its name
      * for the statements after it. */
     public static Set<String> ofBody(List<? extends TypedSpec> statements) {
-        Set<String> out = new LinkedHashSet<>();
-        sequence(statements, Set.of(), out);
-        return out;
+        return new LinkedHashSet<>(new Known(new IdentityHashMap<>(), false).sequence(statements, List.of()));
     }
 
     /** {@link #ofBody}, a graph tree's qualifier arguments read too ({@link TypedGraphTree#args}: no child of the
@@ -131,9 +81,7 @@ public final class FreeVars {
      *  and the substitution's -- does not enter them), under the same binders. The product's binding of a consumed let
      *  reads it (M10c item 12: an executeLegendQuery lambda's parameter read in {@code customer($processingDate)}). */
     public static Set<String> ofBodyReadingTrees(List<? extends TypedSpec> statements) {
-        Set<String> out = new LinkedHashSet<>();
-        TREES.sequence(statements, Set.of(), out);
-        return out;
+        return new LinkedHashSet<>(new Known(new IdentityHashMap<>(), true).sequence(statements, List.of()));
     }
 
     /** Every name a binder beneath {@code term} introduces (a renaming
@@ -141,136 +89,137 @@ public final class FreeVars {
      * below). */
     public static Set<String> binders(TypedSpec term) {
         Set<String> out = new LinkedHashSet<>();
-        binders(term, out);
+        term.eachNode(n -> {
+            switch (n) {
+                case TypedLambda l -> out.addAll(l.parameters());
+                case TypedLet let -> out.add(let.name());
+                case TypedMatch m -> {
+                    out.add(m.param());
+                    m.extraParam().ifPresent(out::add);
+                }
+                case TypedMatchRuntime mr -> {
+                    mr.arms().forEach(a -> out.add(a.param()));
+                    mr.extraParam().ifPresent(out::add);
+                }
+                default -> { }
+            }
+        });
         return out;
     }
 
     /** The name of every {@link TypedLet} beneath {@code term}. */
     public static Set<String> lets(TypedSpec term) {
         Set<String> out = new LinkedHashSet<>();
-        lets(term, out);
+        term.eachNode(n -> {
+            if (n instanceof TypedLet let) {
+                out.add(let.name());
+            }
+        });
         return out;
     }
 
-    private static void lets(TypedSpec n, Set<String> out) {
-        if (n instanceof TypedLet let) {
-            out.add(let.name());
-        }
-        for (TypedSpec c : n.children()) {
-            lets(c, out);
-        }
-    }
+    /** What each node reads free, computed once a node and from the bottom up: a let's value stands at each of its reads
+     *  as the one node, and a walk from the top would enter it at each. {@code trees}: a graph tree's arguments read
+     *  too ({@link #ofBodyReadingTrees}). The sets are shared between nodes, so no caller is handed one to change. */
+    private record Known(Map<TypedSpec, Set<String>> nodes, boolean trees) {
 
-    private static void binders(TypedSpec n, Set<String> out) {
-        switch (n) {
-            case TypedLambda l -> out.addAll(l.parameters());
-            case TypedLet let -> out.add(let.name());
-            case TypedMatch m -> {
-                out.add(m.param());
-                m.extraParam().ifPresent(out::add);
+        Set<String> of(TypedSpec n) {
+            Set<String> was = nodes.get(n);
+            if (was != null) {
+                return was;
             }
-            case TypedMatchRuntime mr -> {
-                mr.arms().forEach(a -> out.add(a.param()));
-                mr.extraParam().ifPresent(out::add);
-            }
-            default -> { }
-        }
-        for (TypedSpec c : n.children()) {
-            binders(c, out);
-        }
-    }
-
-    private static void sequence(List<? extends TypedSpec> statements, Set<String> bound,
-            Set<String> out) {
-        PLAIN.sequence(statements, bound, out);
-    }
-
-    private static void walk(TypedSpec n, Set<String> bound, Set<String> out) {
-        PLAIN.walk(n, bound, out);
-    }
-
-    private static final Walk PLAIN = new Walk(null, Set.of(), false);
-
-    /** The walk that also reads a graph tree's qualifier arguments ({@link #ofBodyReadingTrees}). */
-    private static final Walk TREES = new Walk(null, Set.of(), true);
-
-    /** One walk; {@code known} is the subterm it does not enter (none
-     * when null); {@code trees}: a graph tree's arguments read too. */
-    private record Walk(@com.legend.base.Nullable TypedSpec known, Set<String> knownFree, boolean trees) {
-
-        void sequence(List<? extends TypedSpec> statements, Set<String> bound, Set<String> out) {
-            Set<String> scope = bound;
-            for (TypedSpec st : statements) {
-                walk(st, scope, out);
-                if (st instanceof TypedLet let) {
-                    scope = with(scope, List.of(let.name()));
-                }
-            }
-        }
-
-        void walk(TypedSpec n, Set<String> bound, Set<String> out) {
-            if (n == known) {
-                for (String v : knownFree) {
-                    if (!bound.contains(v)) {
-                        out.add(v);
-                    }
-                }
-                return;
-            }
-            switch (n) {
-                case TypedVariable v -> {
-                    if (!bound.contains(v.name())) {
-                        out.add(v.name());
-                    }
-                }
-                case TypedLambda l -> sequence(l.body(), with(bound, l.parameters()), out);
+            Set<String> free = switch (n) {
+                case TypedVariable v -> Set.of(v.name());
+                case TypedLambda l -> sequence(l.body(), l.parameters());
                 case TypedMatch m -> {
-                    walk(m.input(), bound, out);
-                    m.extra().ifPresent(e -> walk(e, bound, out));
-                    Set<String> inner = with(bound, List.of(m.param()));
-                    walk(m.body(), m.extraParam().map(x -> with(inner, List.of(x))).orElse(inner), out);
+                    List<Set<String>> parts = new ArrayList<>();
+                    parts.add(of(m.input()));
+                    m.extra().ifPresent(e -> parts.add(of(e)));
+                    parts.add(without(of(m.body()), with(m.param(), m.extraParam())));
+                    yield union(parts);
                 }
                 case TypedMatchRuntime mr -> {
-                    walk(mr.input(), bound, out);
-                    mr.extra().ifPresent(e -> walk(e, bound, out));
-                    mr.dynamicArms().ifPresent(d -> walk(d, bound, out));
-                    Set<String> shared =
-                            mr.extraParam().map(x -> with(bound, List.of(x))).orElse(bound);
+                    List<Set<String>> parts = new ArrayList<>();
+                    parts.add(of(mr.input()));
+                    mr.extra().ifPresent(e -> parts.add(of(e)));
+                    mr.dynamicArms().ifPresent(d -> parts.add(of(d)));
                     for (TypedMatchRuntime.Arm a : mr.arms()) {
-                        walk(a.body(), with(shared, List.of(a.param())), out);
+                        parts.add(without(of(a.body()), with(a.param(), mr.extraParam())));
                     }
+                    yield union(parts);
                 }
                 default -> {
+                    List<Set<String>> parts = new ArrayList<>();
                     if (trees) {
-                        List<TypedGraphTree> tree = n instanceof TypedGraphFetch gf ? gf.tree()
-                                : n instanceof TypedSerialize sz ? sz.tree() : List.of();
-                        for (TypedGraphTree t : tree) {
-                            walkTree(t, bound, out);
+                        for (TypedGraphTree t : n instanceof TypedGraphFetch gf ? gf.tree()
+                                : n instanceof TypedSerialize sz ? sz.tree() : List.<TypedGraphTree>of()) {
+                            tree(t, parts);
                         }
                     }
                     for (TypedSpec c : n.children()) {
-                        walk(c, bound, out);
+                        parts.add(of(c));
                     }
+                    yield union(parts);
+                }
+            };
+            nodes.put(n, free);
+            return free;
+        }
+
+        /** A body's statements in order, {@code bound} already bound: a let binds its name for those after it. */
+        Set<String> sequence(List<? extends TypedSpec> statements, List<String> bound) {
+            List<String> scope = new ArrayList<>(bound);
+            List<Set<String>> parts = new ArrayList<>();
+            for (TypedSpec st : statements) {
+                parts.add(without(of(st), scope));
+                if (st instanceof TypedLet let) {
+                    scope.add(let.name());
                 }
             }
+            return union(parts);
         }
 
-        private void walkTree(TypedGraphTree t, Set<String> bound, Set<String> out) {
+        private void tree(TypedGraphTree t, List<Set<String>> parts) {
             for (TypedSpec arg : t.args()) {
-                walk(arg, bound, out);
+                parts.add(of(arg));
             }
             for (TypedGraphTree c : t.children()) {
-                walkTree(c, bound, out);
+                tree(c, parts);
             }
         }
-    }
 
-    private static Set<String> with(Set<String> bound, Collection<String> names) {
-        if (bound.containsAll(names)) {
-            return bound;
+        private static List<String> with(String name, java.util.Optional<String> another) {
+            return another.map(x -> List.of(name, x)).orElse(List.of(name));
         }
-        Set<String> out = new LinkedHashSet<>(bound);
-        out.addAll(names);
-        return out;
+
+        /** {@code names} but those {@code bound}; itself where none is. */
+        private static Set<String> without(Set<String> names, List<String> bound) {
+            if (Collections.disjoint(names, bound)) {
+                return names;
+            }
+            Set<String> out = new LinkedHashSet<>(names);
+            bound.forEach(out::remove);
+            return Collections.unmodifiableSet(out);
+        }
+
+        /** Every name in {@code parts}, in their order; the one part that names any, itself. */
+        private static Set<String> union(List<Set<String>> parts) {
+            Set<String> only = Set.of();
+            Set<String> all = null;
+            for (Set<String> p : parts) {
+                if (p.isEmpty() || p == only) {
+                    continue;
+                }
+                if (all == null && only.isEmpty()) {
+                    only = p;
+                    continue;
+                }
+                if (all == null) {
+                    all = new LinkedHashSet<>(only);
+                }
+                all.addAll(p);
+            }
+            return all == null ? only : Collections.unmodifiableSet(all);
+        }
     }
 }

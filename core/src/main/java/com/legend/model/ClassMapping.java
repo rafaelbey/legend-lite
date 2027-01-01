@@ -172,15 +172,6 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
      * @param groupBy           optional {@code ~groupBy(...)} expressions
      * @param primaryKey        optional {@code ~primaryKey(...)} expressions
      * @param propertyMappings  per-property bindings in declaration order
-     * @param sourceUrl         optional URL for external data sources (e.g.
-     *                          {@code data:application/json,...}, {@code file:},
-     *                          {@code http:}). {@code null} for ordinary
-     *                          table-backed mappings. Populated by
-     *                          {@code ModelBuilder.from()} when a
-     *                          {@code RuntimeDefinition}'s
-     *                          {@code JsonModelConnection} binds this class
-     *                          (engine parity: {@code RelationalMapping.variantIdentity}
-     *                          in legend-engine's PureModelBuilder).
      */
     /** The AggregationAware node's aggregate views (engine
      * aggregateSetImplementations, in declaration order). */
@@ -221,7 +212,6 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             List<RelationalOperation> groupBy,
             List<RelationalOperation> primaryKey,
             List<PropertyMapping> propertyMappings,
-            @com.legend.base.Nullable String sourceUrl,
             java.util.Map<String, String> propertyTargetSets,
             @com.legend.base.Nullable AggregationAware aggregation) implements ClassMapping {
 
@@ -254,8 +244,7 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             // setId, extendsSetId, filter intentionally nullable: each is a
             // presence/absence with no structural variant downstream
             // (setId resolves to a default id; extendsSetId means inherit;
-            // filter means subject the rowset to a Filter; sourceUrl means
-            // bind to an external data source via JsonModelConnection).
+            // filter means subject the rowset to a Filter).
             groupBy = groupBy == null ? List.of() : List.copyOf(groupBy);
             primaryKey = primaryKey == null ? List.of() : List.copyOf(primaryKey);
             propertyMappings = propertyMappings == null ? List.of() : List.copyOf(propertyMappings);
@@ -319,7 +308,19 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
              */
             @com.legend.base.Nullable String sourceClass,
             @com.legend.base.Nullable ValueSpecification filter,
-            List<PropertyBinding> propertyBindings) implements ClassMapping {
+            List<PropertyBinding> propertyBindings,
+            /** an AggregationAware set's aggregate views where its main mapping is this Pure set: their
+             *  specifications and sets, CHECKED as legend-engine compiles them (lite routes no query through a Pure
+             *  main's views); none for any other Pure set */
+            List<PureAggregateView> aggregateViews) implements ClassMapping {
+
+        /** A Pure set with no aggregate view. */
+        public Pure(String className, @com.legend.base.Nullable String setId,
+                @com.legend.base.Nullable String extendsSetId, boolean root,
+                @com.legend.base.Nullable String sourceClass, @com.legend.base.Nullable ValueSpecification filter,
+                List<PropertyBinding> propertyBindings) {
+            this(className, setId, extendsSetId, root, sourceClass, filter, propertyBindings, List.of());
+        }
 
         public Pure {
             Objects.requireNonNull(className, "Class name cannot be null");
@@ -337,6 +338,23 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             propertyBindings = propertyBindings == null
                     ? List.of()
                     : List.copyOf(propertyBindings);
+            aggregateViews = aggregateViews == null ? List.of() : List.copyOf(aggregateViews);
+        }
+
+        /** This set with {@code views} its aggregate views. */
+        public Pure withAggregateViews(List<PureAggregateView> views) {
+            return new Pure(className, setId, extendsSetId, root, sourceClass, filter, propertyBindings, views);
+        }
+
+        /** One aggregate view of an AggregationAware set whose main mapping is Pure: its specification (the
+         *  {@code $this} group-by functions and map/aggregate value pairs) and its set, a Pure set of the class. */
+        public record PureAggregateView(int index, boolean canAggregate,
+                List<ValueSpecification> groupByFunctions, List<AggregateValue> aggregateValues, Pure set) {
+            public PureAggregateView {
+                groupByFunctions = groupByFunctions == null ? List.of() : List.copyOf(groupByFunctions);
+                aggregateValues = aggregateValues == null ? List.of() : List.copyOf(aggregateValues);
+                Objects.requireNonNull(set, "set");
+            }
         }
 
         /**
@@ -361,15 +379,25 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
          *                      zip fan-out — a row-count semantic)
          * @param local         {@code +prop: Type[m]:} mapping-local property
          *                      (engine keeps it DISTINCT from class properties)
+         * @param localType     a local property's declared type and multiplicity, null for any other (the set's
+         *                      mapping class carries it, as legend-engine types a ModelJoin's lambda over it)
          */
         public record PropertyBinding(String propertyName,
                 ValueSpecification expression,
                 @com.legend.base.Nullable String sourceSetId, @com.legend.base.Nullable String targetSetId,
                 boolean explode, boolean local,
-                @com.legend.base.Nullable String enumMappingId) {
+                @com.legend.base.Nullable String enumMappingId,
+                @com.legend.base.Nullable LocalType localType) {
             public PropertyBinding {
                 Objects.requireNonNull(propertyName, "Property name cannot be null");
                 Objects.requireNonNull(expression, "Property binding expression cannot be null");
+            }
+
+            /** A binding whose local property's type is not carried. */
+            public PropertyBinding(String propertyName, ValueSpecification expression,
+                    @com.legend.base.Nullable String sourceSetId, @com.legend.base.Nullable String targetSetId,
+                    boolean explode, boolean local, @com.legend.base.Nullable String enumMappingId) {
+                this(propertyName, expression, sourceSetId, targetSetId, explode, local, enumMappingId, null);
             }
 
             /** No enum transformer (the overwhelmingly common shape). */
@@ -390,7 +418,15 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             /** Same heads, different RHS (name-resolution rebuild). */
             public PropertyBinding withExpression(ValueSpecification e) {
                 return new PropertyBinding(propertyName, e,
-                        sourceSetId, targetSetId, explode, local, enumMappingId);
+                        sourceSetId, targetSetId, explode, local, enumMappingId, localType);
+            }
+        }
+
+        /** A local property's declared type, by path, and multiplicity. */
+        public record LocalType(String type, com.legend.protocol.Multiplicity multiplicity) {
+            public LocalType {
+                Objects.requireNonNull(type, "type");
+                Objects.requireNonNull(multiplicity, "multiplicity");
             }
         }
     }
@@ -401,13 +437,17 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
      * member sets' extents. Synthesized as
      * {@code concatenate(project(set1), project(set2)) -> map(^Class(...))}
      * over the members' SHARED scalar properties.
+     *
+     * @param merge whether it is a merge operation: its extent is the union's, and a graph fetch, which would make one
+     *              object of the members' that its lambda matches, is refused
      */
     record Union(
             String className,
             @com.legend.base.Nullable String setId,
             @com.legend.base.Nullable String extendsSetId,
             boolean root,
-            List<String> memberSetIds) implements ClassMapping {
+            List<String> memberSetIds,
+            boolean merge) implements ClassMapping {
         public Union {
             Objects.requireNonNull(className, "Class name cannot be null");
             memberSetIds = memberSetIds == null ? List.of() : List.copyOf(memberSetIds);
@@ -484,9 +524,33 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
         public record Col(String property, @com.legend.base.Nullable String column, boolean local,
                 @com.legend.base.Nullable String enumMappingId, List<Col> embedded,
                 @com.legend.base.Nullable String inlineSetId,
-                @com.legend.base.Nullable com.legend.protocol.spec.ValueSpecification expr) {
+                @com.legend.base.Nullable com.legend.protocol.spec.ValueSpecification expr,
+                /** a mapping-local column's declared type ({@code +key: Integer[1]: KEY}), which a ModelJoin's body
+                 *  reads as a property of the set's class; null for any other column */
+                Pure.@com.legend.base.Nullable LocalType localType,
+                /** the external-format Binding the value is read through ({@code firm: Binding b : FIRM}, legend-engine's
+                 *  transformer; legend-pure's grammar has none), or null: a relational line's, read alike
+                 *  ({@link PropertyMapping#binding()}) */
+                @com.legend.base.Nullable String binding) {
             public Col {
                 embedded = embedded == null ? List.of() : List.copyOf(embedded);
+            }
+
+            /** A column read through no Binding. */
+            public Col(String property, @com.legend.base.Nullable String column, boolean local,
+                    @com.legend.base.Nullable String enumMappingId, List<Col> embedded,
+                    @com.legend.base.Nullable String inlineSetId,
+                    @com.legend.base.Nullable com.legend.protocol.spec.ValueSpecification expr,
+                    Pure.@com.legend.base.Nullable LocalType localType) {
+                this(property, column, local, enumMappingId, embedded, inlineSetId, expr, localType, null);
+            }
+
+            /** A column with no local type carried. */
+            public Col(String property, @com.legend.base.Nullable String column, boolean local,
+                    @com.legend.base.Nullable String enumMappingId, List<Col> embedded,
+                    @com.legend.base.Nullable String inlineSetId,
+                    @com.legend.base.Nullable com.legend.protocol.spec.ValueSpecification expr) {
+                this(property, column, local, enumMappingId, embedded, inlineSetId, expr, null);
             }
 
             /** Column-name form (no row expression). */
@@ -494,18 +558,6 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
                     @com.legend.base.Nullable String enumMappingId, List<Col> embedded,
                     @com.legend.base.Nullable String inlineSetId) {
                 this(property, column, local, enumMappingId, embedded, inlineSetId, null);
-            }
-
-            /** Replace every {@code $src} in a row-expression binding with the ROW
-             *  variable — the normalizer's inlining step for {@link #expr()} cols. */
-            public static com.legend.protocol.spec.ValueSpecification bindSrc(
-                    com.legend.protocol.spec.ValueSpecification v,
-                    com.legend.protocol.spec.ValueSpecification row) {
-                if (v instanceof com.legend.protocol.spec.Variable var
-                        && "src".equals(var.name())) {
-                    return row;
-                }
-                return v.mapChildren(c -> bindSrc(c, row));
             }
 
             /** An EMBEDDED block ({@code prop ( sub: COL, ... )}). */
@@ -528,7 +580,7 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             /** An EMBEDDED block: {@code prop ( sub: COL, ... )} — the
              * property is class-typed, its sub-bindings share this row. */
             public boolean isEmbedded() {
-                return !embedded.isEmpty();
+                return column == null && expr == null && inlineSetId == null;   // of no lines too: prop ( )
             }
         }
     }

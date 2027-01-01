@@ -22,13 +22,12 @@ use crate::lexer::TokenType;
 use crate::nodes::{Span, boxed, name_ref};
 use crate::protocol::{mentions_return, realization_of, split_fqn};
 use crate::records::{
-    ConstraintDefinition, DerivedPropertyDefinition, Element, Multiplicity, PAssertion, PAssertionEqualTo,
-    PAssertionEqualToJson, PAssertionEqualToRelation, PAssociation, PAssociationProjection, PClass, PDefaultValue,
-    PEnumValue, PEnumeration, PFunction, PFunctionTest, PMeasure, PNativeFunction, PPrimitive, PProfile, PProfileEntry,
-    PProperty, PStereotype, PSuperType, PTaggedValue, PTestData, PTestParam, PTestPayload, PTestPayloadCsvTable,
-    PTestPayloadExternalFormat, PTestPayloadModelEmbedded, PTestPayloadModelStoreData, PTestPayloadReference,
-    PTestPayloadRelationElement, PTestPayloadRelationElements, PTestPayloadRelationalCsv, PTestSuite, PUnit,
-    ParameterDefinition, SourceInfo, TypeExpression, ValueSpecification,
+    ConstraintDefinition, DerivedPropertyDefinition, Element, Multiplicity, PAssertionValue, PAssociation,
+    PAssociationProjection, PClass, PDataReference, PDefaultValue, PEmbeddedDataValue, PEnumValue, PEnumeration,
+    PEqualToValue, PExternalFormatData, PFunction, PFunctionTest, PMeasure, PModelData, PModelEmbeddedData,
+    PModelStoreData, PNativeFunction, PPointer, PPrimitive, PProfile, PProfileEntry, PProperty, PRelationData,
+    PRelationElement, PRelationalCsvData, PRelationalCsvTable, PStereotype, PSuperType, PTaggedValue, PTestAssertion,
+    PTestData, PTestParam, PTestSuite, PUnit, ParameterDefinition, SourceInfo, TypeExpression, ValueSpecification,
 };
 use crate::spec_parser::{parse_code_block_tokens, parse_tokens};
 use crate::ustr::{eq, index_of, index_of_units, last_index_of_str, strip, trim, u};
@@ -1094,7 +1093,7 @@ impl<'s> ElementCursor<'_, 's> {
             self.advance()?;
             let mut payload = self.parse_test_payload()?;
             self.expect(T::SEMI_COLON)?;
-            if let PTestPayload::PTestPayloadRelationElements(re) = &mut payload {
+            if let PEmbeddedDataValue::PRelationData(re) = &mut payload {
                 let s = re
                     .source_information
                     .as_deref()
@@ -1129,8 +1128,9 @@ impl<'s> ElementCursor<'_, 's> {
     }
 
     /// `parseTestPayload`: `(JSON) '...'`, `DataspaceTestData #{ ref }#`, `Relation #{...}#`, `ModelStore #{...}#`,
-    /// `Relational #{...}#`, or a reference.
-    fn parse_test_payload(&mut self) -> R<PTestPayload> {
+    /// `Relational #{...}#`, or a reference -- the data section's records since main e1ec68ff6f (stage R, items.tsv
+    /// E2: `PTestPayload.*` became the `PEmbeddedDataValue` family; the same text, the same spans).
+    fn parse_test_payload(&mut self) -> R<PEmbeddedDataValue> {
         crate::stack::check();
         if self.peek() == T::PAREN_OPEN {
             let fmt_start = self.pos;
@@ -1144,13 +1144,11 @@ impl<'s> ElementCursor<'_, 's> {
             self.advance()?;
             let content_type = self.format_content_type(&fmt)?;
             let data = self.unquote_and_unescape(raw)?;
-            return Ok(PTestPayload::PTestPayloadExternalFormat(Box::new(
-                PTestPayloadExternalFormat {
-                    content_type: JStr(content_type),
-                    data: JStr(data),
-                    source_information: self.span(fmt_start, self.pos - 1),
-                },
-            )));
+            return Ok(PEmbeddedDataValue::PExternalFormatData(Box::new(PExternalFormatData {
+                content_type: JStr(content_type),
+                data: JStr(data),
+                source_information: self.span(fmt_start, self.pos - 1),
+            })));
         }
         if eq(self.peek_text(0), "DataspaceTestData") && self.peek_at(1) == T::ISLAND_OPEN {
             let kind_tok = self.pos;
@@ -1162,11 +1160,8 @@ impl<'s> ElementCursor<'_, 's> {
             }
             let ref_path = trim(&self.reconstruct_text(emb_start, self.pos)).to_vec();
             self.expect(T::ISLAND_END)?;
-            return Ok(PTestPayload::PTestPayloadReference(Box::new(PTestPayloadReference {
-                path: JStr(unquote_path_iae(&ref_path)?),
-                ref_type: Some(JStr::from("DATASPACE")),
-                source_information: self.span(kind_tok, self.pos - 1),
-            })));
+            let path = unquote_path_iae(&ref_path)?;
+            return Ok(data_reference("DATASPACE", path, self.span(kind_tok, self.pos - 1)));
         }
         if eq(self.peek_text(0), "Relation") && self.peek_at(1) == T::ISLAND_OPEN {
             self.advance()?;
@@ -1175,30 +1170,24 @@ impl<'s> ElementCursor<'_, 's> {
                 None => self.span(self.pos - 1, self.pos - 1),
                 Some(e) => e.source_information.clone(),
             };
-            return Ok(PTestPayload::PTestPayloadRelationElements(Box::new(
-                PTestPayloadRelationElements {
-                    elements: els,
-                    source_information: first,
-                },
-            )));
+            return Ok(PEmbeddedDataValue::PRelationData(Box::new(PRelationData {
+                relation_elements: els,
+                source_information: first,
+            })));
         }
         if eq(self.peek_text(0), "ModelStore") && self.peek_at(1) == T::ISLAND_OPEN {
-            return Ok(PTestPayload::PTestPayloadModelStoreData(Box::new(
+            return Ok(PEmbeddedDataValue::PModelStoreData(Box::new(
                 self.parse_model_store_island()?,
             )));
         }
         if eq(self.peek_text(0), "Relational") && self.peek_at(1) == T::ISLAND_OPEN {
-            return Ok(PTestPayload::PTestPayloadRelationalCsv(Box::new(
+            return Ok(PEmbeddedDataValue::PRelationalCsvData(Box::new(
                 self.parse_relational_csv_island()?,
             )));
         }
         let ref_start = self.pos;
         let reference = self.parse_qualified_name()?;
-        Ok(PTestPayload::PTestPayloadReference(Box::new(PTestPayloadReference {
-            path: JStr(reference),
-            ref_type: None,
-            source_information: self.span(ref_start, self.pos - 1),
-        })))
+        Ok(data_reference("DATA", reference, self.span(ref_start, self.pos - 1)))
     }
 
     /// `formatContentType`: `JSON` and `XML`, the two probed formats.
@@ -1215,7 +1204,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseModelStoreIsland`: `ModelStore #{ FQN: ExternalFormat #{ contentType: '...'; data: '...'; }# }#`, read
     /// from the island's coarse chunks.
-    fn parse_model_store_island(&mut self) -> R<PTestPayloadModelStoreData> {
+    fn parse_model_store_island(&mut self) -> R<PModelStoreData> {
         crate::stack::check();
         let kw = self.pos;
         self.advance()?; // 'ModelStore'
@@ -1268,9 +1257,9 @@ impl<'s> ElementCursor<'_, 's> {
             self.expect(T::ISLAND_END)?;
             let (content_type, data) = self.parse_external_format_kv(&inner)?;
             let ts = self.tokens;
-            models.push(Box::new(PTestPayloadModelEmbedded {
+            models.push(PModelData::PModelEmbeddedData(Box::new(PModelEmbeddedData {
                 model: JStr(model),
-                data: Box::new(PTestPayloadExternalFormat {
+                data: PEmbeddedDataValue::PExternalFormatData(Box::new(PExternalFormatData {
                     content_type: JStr(content_type),
                     data: JStr(data),
                     source_information: boxed(SourceInfo {
@@ -1280,7 +1269,7 @@ impl<'s> ElementCursor<'_, 's> {
                         end_line: ts.end_line(inner_end_tok) as i32,
                         end_column: ts.end_column(inner_end_tok) as i32,
                     }),
-                }),
+                })),
                 source_information: boxed(SourceInfo {
                     source_id: JStr::default(),
                     start_line: ts.line_of(chunk_start + a) as i32,
@@ -1288,13 +1277,13 @@ impl<'s> ElementCursor<'_, 's> {
                     end_line: ts.end_line(inner_end_tok) as i32,
                     end_column: ts.end_column(inner_end_tok) as i32,
                 }),
-            }));
+            })));
             if !self.at_end() && self.peek() != T::ISLAND_END && strip(self.tokens.text(self.pos)).is_empty() {
                 self.advance()?;
             }
         }
         self.expect(T::ISLAND_END)?;
-        Ok(PTestPayloadModelStoreData {
+        Ok(PModelStoreData {
             model_data: models,
             source_information: self.span(kw, self.pos - 1),
         })
@@ -1362,7 +1351,7 @@ impl<'s> ElementCursor<'_, 's> {
     }
 
     /// `parseRelationalCsvIsland`: `Relational #{ schema.table: 'csv' + 'csv'; }#`, read from the source text.
-    fn parse_relational_csv_island(&mut self) -> R<PTestPayloadRelationalCsv> {
+    fn parse_relational_csv_island(&mut self) -> R<PRelationalCsvData> {
         crate::stack::check();
         let kw = self.pos;
         self.advance()?; // 'Relational'
@@ -1427,7 +1416,7 @@ impl<'s> ElementCursor<'_, 's> {
                 val_end = close;
                 i = close + 1;
             }
-            tables.push(Box::new(PTestPayloadCsvTable {
+            tables.push(Box::new(PRelationalCsvTable {
                 schema: JStr(schema),
                 table: JStr(table),
                 values: Some(JStr(values)),
@@ -1440,7 +1429,7 @@ impl<'s> ElementCursor<'_, 's> {
                 }),
             }));
         }
-        Ok(PTestPayloadRelationalCsv {
+        Ok(PRelationalCsvData {
             tables,
             source_information: self.span(kw, self.pos - 1),
         })
@@ -1508,11 +1497,11 @@ impl<'s> ElementCursor<'_, 's> {
         self.expect(T::EQUAL)?;
         self.expect(T::GREATER_THAN)?;
         let assertion = if self.peek() == T::PAREN_OPEN {
-            let PTestPayload::PTestPayloadExternalFormat(fmt) = self.parse_test_payload()? else {
+            let PEmbeddedDataValue::PExternalFormatData(fmt) = self.parse_test_payload()? else {
                 unreachable!("a parenthesized payload is an external format")
             };
             let span = fmt.source_information.clone();
-            PAssertion::PAssertionEqualToJson(Box::new(PAssertionEqualToJson { expected: fmt, span }))
+            default_assertion(PAssertionValue::PExternalFormatData(fmt), span)
         } else if self.peek_at(1) == T::ISLAND_OPEN
             && !eq(self.peek_text(0), "Relation")
             && self.peek() == T::VALID_STRING
@@ -1532,10 +1521,10 @@ impl<'s> ElementCursor<'_, 's> {
                     els.len()
                 )));
             }
-            PAssertion::PAssertionEqualToRelation(Box::new(PAssertionEqualToRelation {
-                expected: els.remove(0),
-                span: self.span(rel_start, self.pos - 1),
-            }))
+            default_assertion(
+                PAssertionValue::PRelationElement(els.remove(0)),
+                self.span(rel_start, self.pos - 1),
+            )
         } else {
             let e_start = self.pos;
             let mut depth = 0i64;
@@ -1552,24 +1541,24 @@ impl<'s> ElementCursor<'_, 's> {
                 self.advance()?;
             }
             let expected = self.slice_spec(e_start, self.pos)?;
-            PAssertion::PAssertionEqualTo(Box::new(PAssertionEqualTo {
-                expected,
-                span: self.span(e_start, self.pos - 1),
-            }))
+            default_assertion(
+                PAssertionValue::PEqualToValue(Box::new(PEqualToValue { value: expected })),
+                self.span(e_start, self.pos - 1),
+            )
         };
         self.expect(T::SEMI_COLON)?;
         Ok(PFunctionTest {
             id: JStr(test_id),
             source_information: self.span(test_start, self.pos - 1),
             parameters: params,
-            assertion: Some(assertion),
+            assertion: Some(Box::new(assertion)),
             doc,
         })
     }
 
     /// `parseRelationIslandElements(assertionSpans)`: a relation island's `;`-terminated blocks, read from the source
     /// text; in assertion position every block's span is the engine's reparse artifact (`islandReparseSpan`).
-    fn parse_relation_island_elements(&mut self, assertion_spans: bool) -> R<Vec<Box<PTestPayloadRelationElement>>> {
+    fn parse_relation_island_elements(&mut self, assertion_spans: bool) -> R<Vec<Box<PRelationElement>>> {
         crate::stack::check();
         let open_tok = self.pos;
         self.expect(T::ISLAND_OPEN)?;
@@ -1652,7 +1641,7 @@ impl<'s> ElementCursor<'_, 's> {
         a: usize,
         semi: usize,
         assert_span: Option<&SourceInfo>,
-    ) -> PTestPayloadRelationElement {
+    ) -> PRelationElement {
         let mut body = &source[a..semi];
         let mut paths = Vec::new();
         if let Some(colon) = path_colon_of(body) {
@@ -1696,7 +1685,7 @@ impl<'s> ElementCursor<'_, 's> {
                 end_column: ts.column_of(semi) as i32,
             },
         };
-        PTestPayloadRelationElement {
+        PRelationElement {
             columns,
             paths,
             rows,
@@ -1869,6 +1858,29 @@ pub fn lines_of(text: &[u16]) -> Vec<&[u16]> {
         out.push(&text[start..]);
     }
     out
+}
+
+/// `ElementParser.dataReference` (main e1ec68ff6f): a reference to a data element or a data space's test data, the
+/// pointer's span the reference's own.
+fn data_reference(ty: &str, path: Vec<u16>, span: Span) -> PEmbeddedDataValue {
+    PEmbeddedDataValue::PDataReference(Box::new(PDataReference {
+        data_element: Box::new(PPointer {
+            r#type: JStr::from(ty),
+            path: JStr(path),
+            source_information: span.clone(),
+        }),
+        source_information: span,
+    }))
+}
+
+/// A function test's assertion as main e1ec68ff6f holds it: the data section's `PTestAssertion`, its id always
+/// `default` (`new PTestAssertion("default", expected, span)`).
+fn default_assertion(expected: PAssertionValue, span: Span) -> PTestAssertion {
+    PTestAssertion {
+        id: JStr::from("default"),
+        expected,
+        source_information: span,
+    }
 }
 
 #[cfg(test)]

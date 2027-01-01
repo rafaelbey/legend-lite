@@ -68,7 +68,7 @@ public final class BodyPlanner {
      * door's edition passes {@code StampedCode.NONE}). */
     public static StoreResolver resolver(
             SpecCompiler specs, PlanEnv env, com.legend.resolver.StampedCode outside) {
-        return new StoreResolver(env.ctx(), specs, outside)
+        return new StoreResolver(env.ctx(), specs, outside, env::served)
                 // P2 (2026-12-02): which database, settled for the statement's (OfTheDatabase); and the flags its
                 // execution runs under, settled into the functions they make of its calls (L4, 2026-12-03: the flags
                 // written in the statements are the environment's by here, ProductStatements and EnginePlans)
@@ -104,12 +104,11 @@ public final class BodyPlanner {
     }
 
     public static void collectStores(TypedSpec n, Set<String> out) {
-        if (n instanceof TypedTableReference tr) {
-            out.add(tr.store());
-        }
-        for (TypedSpec c : n.children()) {
-            collectStores(c, out);
-        }
+        n.eachNode(t -> {
+            if (t instanceof TypedTableReference tr) {
+                out.add(tr.connectedStore());
+            }
+        });
     }
 
     /** ONE VALUE expression through the ordinary back half (G½ inline →
@@ -162,7 +161,7 @@ public final class BodyPlanner {
                         : ClassLayouts.objectLayoutOf(ctx, t),
                 f -> ctx.findClass(f).isPresent(), ctx.implementations())
                 .sharingRelations(!env.postProcessors().extractCtes()))
-                .withFloatLiteralKind(env::floatLiteralKind);
+                .withTarget(env::targetFacts);
         // D91: the <<equality.Key>> resolver rides EVERY lane — equal()
         // over keyed instances is the key relation on the execute path
         // too (the structural fallback erased class identity and read
@@ -209,7 +208,7 @@ public final class BodyPlanner {
         single.add(value);
         // placed by the one rule, as every statement is: around a frame its code is outside any store query (piece
         // 2(b), 2026-12-06: an inliner of a test body's own until then, UserCallInliner.ofTestBody)
-        var inliner = new UserCallInliner(specs, hook);
+        var inliner = new UserCallInliner(specs, hook, env::served);
         List<TypedSpec> body = new ArrayList<>(inliner.inlineBody(single, null, true));
         env.queryLets().putAll(inliner.queryLets());
         return body;
@@ -220,19 +219,19 @@ public final class BodyPlanner {
     public static List<TypedSpec> stagedSide(List<TypedSpec> body,
             SpecCompiler specs, PlanEnv env) {
         StepAfterInlining.checked(body);
-        return resolvedToExecute(resolver(specs, env, ProductStatements.sideStamp(body)), body, env);
+        return resolvedToExecute(resolver(specs, env, ProductStatements.sideStamp(body, env.ctx(), env.runtimeFqn())), body, env,
+                null);
     }
 
     /** Phase H for a body that EXECUTES on the env's session: resolved, then every store it touches checked
      *  against the runtime's connections (CrossStoreGuard — one session per query; a store the runtime does
      *  not bind refused). Every execution path resolves through here (C3b: four of the five ran unchecked). */
     public static List<TypedSpec> resolvedToExecute(StoreResolver resolver,
-            List<TypedSpec> body, PlanEnv env) {
-        List<TypedSpec> resolved = resolver.resolve(body, env.runtimeFqn());
+            List<TypedSpec> body, PlanEnv env, @com.legend.base.Nullable String mappingFqn) {
+        List<TypedSpec> resolved = resolver.resolve(body, env.runtimeFqn(), mappingFqn);
         // C2.2: stores bound to DIFFERENT connections cannot share
         // the one session connection — wall, never wrong-database rows
-        CrossStoreGuard.check(resolved, env.ctx(), env.runtimeFqn());
-        return resolved;
+        return CrossStoreGuard.check(resolved, env.ctx(), env.runtimeFqn());
     }
 
     /** A statement's body PREPARED over {@code env} (already routed: {@link SystemRoutes}): framed by the execute call

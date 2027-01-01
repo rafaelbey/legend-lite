@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class Logs implements SLF4JServiceProvider {
 
     /** The logger a request's one line goes to ({@code JettyTransport}'s request log), at INFO. */
-    private static final System.Logger REQUESTS = System.getLogger("com.legend.server.request");
+    private static final System.Logger REQUESTS = System.getLogger(com.legend.server.Transport.REQUESTS);
 
     private final ConcurrentHashMap<String, Logger> loggers = new ConcurrentHashMap<>();
     private final IMarkerFactory markers = new BasicMarkerFactory();

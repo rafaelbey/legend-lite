@@ -1,0 +1,469 @@
+probe	query	legend-engine 4.145.0	rows, or its words
+y0_control_one_join	name	answers	"Ann" | "Bob" | "Cy"
+y0_control_one_join	age	answers	30 | 40 | 50
+y0_control_one_join	born	answers	"2000-01-02" | "1990-05-06" | null
+y0_control_one_join	kind	answers	"A" | "B" | null
+y0_control_one_join	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y0_control_one_join	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+y0_control_one_join	legal	answers	"Acme" | "Bolt" | "Thirty"
+y0_control_one_join	ageWhereName	answers	30
+y0_control_one_join	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+y0_control_one_join	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y0_control_one_join	nameWhereKind	answers	"Ann"
+y0_control_one_join	nameWhereBorn	answers	"Ann"
+y0_control_one_join	nameLength	answers	3 | 3 | 2
+y0_control_one_join	agePlusOne	answers	31 | 41 | 51
+y0_control_one_join	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y0_control_one_join	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y0b_control_by_age	name	answers	"Ann" | "Bob" | "Cy"
+y0b_control_by_age	age	answers	30 | 40 | 50
+y0b_control_by_age	born	answers	"2000-01-02" | "1990-05-06" | null
+y0b_control_by_age	kind	answers	"A" | "B" | null
+y0b_control_by_age	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y0b_control_by_age	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+y0b_control_by_age	legal	answers	"Acme" | "Bolt" | "Thirty"
+y0b_control_by_age	ageWhereName	answers	30
+y0b_control_by_age	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+y0b_control_by_age	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y0b_control_by_age	nameWhereKind	answers	"Ann"
+y0b_control_by_age	nameWhereBorn	answers	"Ann"
+y0b_control_by_age	nameLength	answers	3 | 3 | 2
+y0b_control_by_age	agePlusOne	answers	31 | 41 | 51
+y0b_control_by_age	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y0b_control_by_age	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y1_unrouted_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+y1_unrouted_two_joins	age	answers	30 | 40 | 50
+y1_unrouted_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+y1_unrouted_two_joins	kind	answers	"A" | "B" | null
+y1_unrouted_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y1_unrouted_two_joins	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+y1_unrouted_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+y1_unrouted_two_joins	ageWhereName	answers	30
+y1_unrouted_two_joins	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+y1_unrouted_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y1_unrouted_two_joins	nameWhereKind	answers	"Ann"
+y1_unrouted_two_joins	nameWhereBorn	answers	"Ann"
+y1_unrouted_two_joins	nameLength	answers	3 | 3 | 2
+y1_unrouted_two_joins	agePlusOne	answers	31 | 41 | 51
+y1_unrouted_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y1_unrouted_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y1r_unrouted_two_joins_reversed	name	answers	"Ann" | "Bob" | "Cy"
+y1r_unrouted_two_joins_reversed	age	answers	30 | 40 | 50
+y1r_unrouted_two_joins_reversed	born	answers	"2000-01-02" | "1990-05-06" | null
+y1r_unrouted_two_joins_reversed	kind	answers	"A" | "B" | null
+y1r_unrouted_two_joins_reversed	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y1r_unrouted_two_joins_reversed	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+y1r_unrouted_two_joins_reversed	legal	answers	"Acme" | "Bolt" | "Thirty"
+y1r_unrouted_two_joins_reversed	ageWhereName	answers	30
+y1r_unrouted_two_joins_reversed	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+y1r_unrouted_two_joins_reversed	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y1r_unrouted_two_joins_reversed	nameWhereKind	answers	"Ann"
+y1r_unrouted_two_joins_reversed	nameWhereBorn	answers	"Ann"
+y1r_unrouted_two_joins_reversed	nameLength	answers	3 | 3 | 2
+y1r_unrouted_two_joins_reversed	agePlusOne	answers	31 | 41 | 51
+y1r_unrouted_two_joins_reversed	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y1r_unrouted_two_joins_reversed	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y1s_unrouted_same_join_twice	name	answers	"Ann" | "Bob" | "Cy"
+y1s_unrouted_same_join_twice	age	answers	30 | 40 | 50
+y1s_unrouted_same_join_twice	born	answers	"2000-01-02" | "1990-05-06" | null
+y1s_unrouted_same_join_twice	kind	answers	"A" | "B" | null
+y1s_unrouted_same_join_twice	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y1s_unrouted_same_join_twice	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+y1s_unrouted_same_join_twice	legal	answers	"Acme" | "Bolt" | "Thirty"
+y1s_unrouted_same_join_twice	ageWhereName	answers	30
+y1s_unrouted_same_join_twice	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+y1s_unrouted_same_join_twice	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y1s_unrouted_same_join_twice	nameWhereKind	answers	"Ann"
+y1s_unrouted_same_join_twice	nameWhereBorn	answers	"Ann"
+y1s_unrouted_same_join_twice	nameLength	answers	3 | 3 | 2
+y1s_unrouted_same_join_twice	agePlusOne	answers	31 | 41 | 51
+y1s_unrouted_same_join_twice	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y1s_unrouted_same_join_twice	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y2_root_id_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+y2_root_id_two_joins	age	answers	30 | 40 | 50
+y2_root_id_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+y2_root_id_two_joins	kind	answers	"A" | "B" | null
+y2_root_id_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y2_root_id_two_joins	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+y2_root_id_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+y2_root_id_two_joins	ageWhereName	answers	30
+y2_root_id_two_joins	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+y2_root_id_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y2_root_id_two_joins	nameWhereKind	answers	"Ann"
+y2_root_id_two_joins	nameWhereBorn	answers	"Ann"
+y2_root_id_two_joins	nameLength	answers	3 | 3 | 2
+y2_root_id_two_joins	agePlusOne	answers	31 | 41 | 51
+y2_root_id_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y2_root_id_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y3_unrouted_then_root_id_other_join	name	answers	"Ann" | "Bob" | "Cy"
+y3_unrouted_then_root_id_other_join	age	answers	30 | 40 | 50
+y3_unrouted_then_root_id_other_join	born	answers	"2000-01-02" | "1990-05-06" | null
+y3_unrouted_then_root_id_other_join	kind	answers	"A" | "B" | null
+y3_unrouted_then_root_id_other_join	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y3_unrouted_then_root_id_other_join	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+y3_unrouted_then_root_id_other_join	legal	answers	"Acme" | "Bolt" | "Thirty"
+y3_unrouted_then_root_id_other_join	ageWhereName	answers	30
+y3_unrouted_then_root_id_other_join	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+y3_unrouted_then_root_id_other_join	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y3_unrouted_then_root_id_other_join	nameWhereKind	answers	"Ann"
+y3_unrouted_then_root_id_other_join	nameWhereBorn	answers	"Ann"
+y3_unrouted_then_root_id_other_join	nameLength	answers	3 | 3 | 2
+y3_unrouted_then_root_id_other_join	agePlusOne	answers	31 | 41 | 51
+y3_unrouted_then_root_id_other_join	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y3_unrouted_then_root_id_other_join	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y4_named_set_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+y4_named_set_two_joins	age	answers	30 | 40 | 50
+y4_named_set_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+y4_named_set_two_joins	kind	answers	"A" | "B" | null
+y4_named_set_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+y4_named_set_two_joins	firmLegal	answers	"Ann","Acme" | "Ann","Thirty" | "Bob","Bolt" | "Cy",null
+y4_named_set_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+y4_named_set_two_joins	ageWhereName	answers	30
+y4_named_set_two_joins	graphFirm	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+y4_named_set_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+y4_named_set_two_joins	nameWhereKind	answers	"Ann"
+y4_named_set_two_joins	nameWhereBorn	answers	"Ann"
+y4_named_set_two_joins	nameLength	answers	3 | 3 | 2
+y4_named_set_two_joins	agePlusOne	answers	31 | 41 | 51
+y4_named_set_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+y4_named_set_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+u0_control_union_routes	name	answers	"Ann" | "Bob" | "Cy"
+u0_control_union_routes	age	answers	30 | 40 | 50
+u0_control_union_routes	born	answers	"2000-01-02" | "1990-05-06" | null
+u0_control_union_routes	kind	answers	"A" | "B" | null
+u0_control_union_routes	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+u0_control_union_routes	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+u0_control_union_routes	legal	answers	"Acme" | "Bolt" | "Thirty"
+u0_control_union_routes	ageWhereName	answers	30
+u0_control_union_routes	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+u0_control_union_routes	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+u0_control_union_routes	nameWhereKind	answers	"Ann"
+u0_control_union_routes	nameWhereBorn	answers	"Ann"
+u0_control_union_routes	nameLength	answers	3 | 3 | 2
+u0_control_union_routes	agePlusOne	answers	31 | 41 | 51
+u0_control_union_routes	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+u0_control_union_routes	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+u1_union_member_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+u1_union_member_two_joins	age	answers	30 | 40 | 50
+u1_union_member_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+u1_union_member_two_joins	kind	answers	"A" | "B" | null
+u1_union_member_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+u1_union_member_two_joins	firmLegal	answers	"Ann",null | "Bob","Bolt" | "Cy",null
+u1_union_member_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+u1_union_member_two_joins	ageWhereName	answers	30
+u1_union_member_two_joins	graphFirm	answers	[{"name":"Ann","firm":null},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+u1_union_member_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+u1_union_member_two_joins	nameWhereKind	answers	"Ann"
+u1_union_member_two_joins	nameWhereBorn	answers	"Ann"
+u1_union_member_two_joins	nameLength	answers	3 | 3 | 2
+u1_union_member_two_joins	agePlusOne	answers	31 | 41 | 51
+u1_union_member_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+u1_union_member_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+u2_union_member_same_join_twice	name	answers	"Ann" | "Bob" | "Cy"
+u2_union_member_same_join_twice	age	answers	30 | 40 | 50
+u2_union_member_same_join_twice	born	answers	"2000-01-02" | "1990-05-06" | null
+u2_union_member_same_join_twice	kind	answers	"A" | "B" | null
+u2_union_member_same_join_twice	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+u2_union_member_same_join_twice	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+u2_union_member_same_join_twice	legal	answers	"Acme" | "Bolt" | "Thirty"
+u2_union_member_same_join_twice	ageWhereName	answers	30
+u2_union_member_same_join_twice	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+u2_union_member_same_join_twice	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+u2_union_member_same_join_twice	nameWhereKind	answers	"Ann"
+u2_union_member_same_join_twice	nameWhereBorn	answers	"Ann"
+u2_union_member_same_join_twice	nameLength	answers	3 | 3 | 2
+u2_union_member_same_join_twice	agePlusOne	answers	31 | 41 | 51
+u2_union_member_same_join_twice	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+u2_union_member_same_join_twice	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+u3_union_unrouted_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+u3_union_unrouted_two_joins	age	answers	30 | 40 | 50
+u3_union_unrouted_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+u3_union_unrouted_two_joins	kind	answers	"A" | "B" | null
+u3_union_unrouted_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+u3_union_unrouted_two_joins	firmLegal	fails	PureAssertFailException: Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Found unexpected Operation set implementation for w_Firm on properties firm,firm: specify a non operation targetSet Id"
+u3_union_unrouted_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+u3_union_unrouted_two_joins	ageWhereName	answers	30
+u3_union_unrouted_two_joins	graphFirm	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+u3_union_unrouted_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+u3_union_unrouted_two_joins	nameWhereKind	answers	"Ann"
+u3_union_unrouted_two_joins	nameWhereBorn	answers	"Ann"
+u3_union_unrouted_two_joins	nameLength	answers	3 | 3 | 2
+u3_union_unrouted_two_joins	agePlusOne	answers	31 | 41 | 51
+u3_union_unrouted_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+u3_union_unrouted_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x0_control_extends	name	answers	"Ann" | "Bob" | "Cy"
+x0_control_extends	age	answers	30 | 40 | 50
+x0_control_extends	born	answers	"2000-01-02" | "1990-05-06" | null
+x0_control_extends	kind	answers	"A" | "B" | null
+x0_control_extends	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x0_control_extends	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+x0_control_extends	legal	answers	"Acme" | "Bolt" | "Thirty"
+x0_control_extends	ageWhereName	answers	30
+x0_control_extends	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+x0_control_extends	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x0_control_extends	nameWhereKind	answers	"Ann"
+x0_control_extends	nameWhereBorn	answers	"Ann"
+x0_control_extends	nameLength	answers	3 | 3 | 2
+x0_control_extends	agePlusOne	answers	31 | 41 | 51
+x0_control_extends	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x0_control_extends	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x1_parent_unrouted_child_root_id	name	answers	"Ann" | "Bob" | "Cy"
+x1_parent_unrouted_child_root_id	age	answers	30 | 40 | 50
+x1_parent_unrouted_child_root_id	born	answers	"2000-01-02" | "1990-05-06" | null
+x1_parent_unrouted_child_root_id	kind	answers	"A" | "B" | null
+x1_parent_unrouted_child_root_id	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x1_parent_unrouted_child_root_id	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+x1_parent_unrouted_child_root_id	legal	answers	"Acme" | "Bolt" | "Thirty"
+x1_parent_unrouted_child_root_id	ageWhereName	answers	30
+x1_parent_unrouted_child_root_id	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+x1_parent_unrouted_child_root_id	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x1_parent_unrouted_child_root_id	nameWhereKind	answers	"Ann"
+x1_parent_unrouted_child_root_id	nameWhereBorn	answers	"Ann"
+x1_parent_unrouted_child_root_id	nameLength	answers	3 | 3 | 2
+x1_parent_unrouted_child_root_id	agePlusOne	answers	31 | 41 | 51
+x1_parent_unrouted_child_root_id	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x1_parent_unrouted_child_root_id	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x1b_parent_unrouted_child_unrouted	name	answers	"Ann" | "Bob" | "Cy"
+x1b_parent_unrouted_child_unrouted	age	answers	30 | 40 | 50
+x1b_parent_unrouted_child_unrouted	born	answers	"2000-01-02" | "1990-05-06" | null
+x1b_parent_unrouted_child_unrouted	kind	answers	"A" | "B" | null
+x1b_parent_unrouted_child_unrouted	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x1b_parent_unrouted_child_unrouted	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+x1b_parent_unrouted_child_unrouted	legal	answers	"Acme" | "Bolt" | "Thirty"
+x1b_parent_unrouted_child_unrouted	ageWhereName	answers	30
+x1b_parent_unrouted_child_unrouted	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+x1b_parent_unrouted_child_unrouted	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x1b_parent_unrouted_child_unrouted	nameWhereKind	answers	"Ann"
+x1b_parent_unrouted_child_unrouted	nameWhereBorn	answers	"Ann"
+x1b_parent_unrouted_child_unrouted	nameLength	answers	3 | 3 | 2
+x1b_parent_unrouted_child_unrouted	agePlusOne	answers	31 | 41 | 51
+x1b_parent_unrouted_child_unrouted	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x1b_parent_unrouted_child_unrouted	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x2_parent_two_joins_child_none	name	answers	"Ann" | "Bob" | "Cy"
+x2_parent_two_joins_child_none	age	answers	30 | 40 | 50
+x2_parent_two_joins_child_none	born	answers	"2000-01-02" | "1990-05-06" | null
+x2_parent_two_joins_child_none	kind	answers	"A" | "B" | null
+x2_parent_two_joins_child_none	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x2_parent_two_joins_child_none	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+x2_parent_two_joins_child_none	legal	answers	"Acme" | "Bolt" | "Thirty"
+x2_parent_two_joins_child_none	ageWhereName	answers	30
+x2_parent_two_joins_child_none	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+x2_parent_two_joins_child_none	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x2_parent_two_joins_child_none	nameWhereKind	answers	"Ann"
+x2_parent_two_joins_child_none	nameWhereBorn	answers	"Ann"
+x2_parent_two_joins_child_none	nameLength	answers	3 | 3 | 2
+x2_parent_two_joins_child_none	agePlusOne	answers	31 | 41 | 51
+x2_parent_two_joins_child_none	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x2_parent_two_joins_child_none	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x3_parent_two_joins_child_one	name	answers	"Ann" | "Bob" | "Cy"
+x3_parent_two_joins_child_one	age	answers	30 | 40 | 50
+x3_parent_two_joins_child_one	born	answers	"2000-01-02" | "1990-05-06" | null
+x3_parent_two_joins_child_one	kind	answers	"A" | "B" | null
+x3_parent_two_joins_child_one	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x3_parent_two_joins_child_one	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+x3_parent_two_joins_child_one	legal	answers	"Acme" | "Bolt" | "Thirty"
+x3_parent_two_joins_child_one	ageWhereName	answers	30
+x3_parent_two_joins_child_one	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+x3_parent_two_joins_child_one	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x3_parent_two_joins_child_one	nameWhereKind	answers	"Ann"
+x3_parent_two_joins_child_one	nameWhereBorn	answers	"Ann"
+x3_parent_two_joins_child_one	nameLength	answers	3 | 3 | 2
+x3_parent_two_joins_child_one	agePlusOne	answers	31 | 41 | 51
+x3_parent_two_joins_child_one	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x3_parent_two_joins_child_one	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x4_parent_name_twice_child_none	name	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	age	answers	30 | 40 | 50
+x4_parent_name_twice_child_none	born	answers	"2000-01-02" | "1990-05-06" | null
+x4_parent_name_twice_child_none	kind	answers	"A" | "B" | null
+x4_parent_name_twice_child_none	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x4_parent_name_twice_child_none	firmLegal	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	legal	answers	"Acme" | "Bolt" | "Thirty"
+x4_parent_name_twice_child_none	ageWhereName	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	graphFirm	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	staff	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	nameWhereKind	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	nameWhereBorn	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	nameLength	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	agePlusOne	answers	31 | 41 | 51
+x4_parent_name_twice_child_none	graphAll	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x4_parent_name_twice_child_none	graphNicks	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "name" in "c0" in the mapping "w::M""
+x5_parent_name_twice_child_one	name	answers	"Ann" | "Bob" | "Cy"
+x5_parent_name_twice_child_one	age	answers	30 | 40 | 50
+x5_parent_name_twice_child_one	born	answers	"2000-01-02" | "1990-05-06" | null
+x5_parent_name_twice_child_one	kind	answers	"A" | "B" | null
+x5_parent_name_twice_child_one	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x5_parent_name_twice_child_one	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+x5_parent_name_twice_child_one	legal	answers	"Acme" | "Bolt" | "Thirty"
+x5_parent_name_twice_child_one	ageWhereName	answers	30
+x5_parent_name_twice_child_one	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+x5_parent_name_twice_child_one	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x5_parent_name_twice_child_one	nameWhereKind	answers	"Ann"
+x5_parent_name_twice_child_one	nameWhereBorn	answers	"Ann"
+x5_parent_name_twice_child_one	nameLength	answers	3 | 3 | 2
+x5_parent_name_twice_child_one	agePlusOne	answers	31 | 41 | 51
+x5_parent_name_twice_child_one	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x5_parent_name_twice_child_one	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+x6_child_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+x6_child_two_joins	age	answers	30 | 40 | 50
+x6_child_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+x6_child_two_joins	kind	answers	"A" | "B" | null
+x6_child_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+x6_child_two_joins	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+x6_child_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+x6_child_two_joins	ageWhereName	answers	30
+x6_child_two_joins	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+x6_child_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+x6_child_two_joins	nameWhereKind	answers	"Ann"
+x6_child_two_joins	nameWhereBorn	answers	"Ann"
+x6_child_two_joins	nameLength	answers	3 | 3 | 2
+x6_child_two_joins	agePlusOne	answers	31 | 41 | 51
+x6_child_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+x6_child_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+e0_control_embedded_inner_join	name	answers	"Ann" | "Bob" | "Cy"
+e0_control_embedded_inner_join	age	answers	30 | 40 | 50
+e0_control_embedded_inner_join	born	answers	"2000-01-02" | "1990-05-06" | null
+e0_control_embedded_inner_join	kind	answers	"A" | "B" | null
+e0_control_embedded_inner_join	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+e0_control_embedded_inner_join	firmLegal	answers	"Ann","Ann" | "Bob","Bob" | "Cy","Cy"
+e0_control_embedded_inner_join	legal	answers	"Acme" | "Bolt" | "Thirty"
+e0_control_embedded_inner_join	ageWhereName	answers	30
+e0_control_embedded_inner_join	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Ann"}},{"name":"Bob","firm":{"legal":"Bob"}},{"name":"Cy","firm":{"legal":"Cy"}}]
+e0_control_embedded_inner_join	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+e0_control_embedded_inner_join	nameWhereKind	answers	"Ann"
+e0_control_embedded_inner_join	nameWhereBorn	answers	"Ann"
+e0_control_embedded_inner_join	nameLength	answers	3 | 3 | 2
+e0_control_embedded_inner_join	agePlusOne	answers	31 | 41 | 51
+e0_control_embedded_inner_join	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+e0_control_embedded_inner_join	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+e0_control_embedded_inner_join	firmCity	answers	"Ann","Oslo" | "Bob","Rome" | "Cy",null
+e0_control_embedded_inner_join	ageWhereCity	answers	30
+e0_control_embedded_inner_join	ageWhereAddr	answers	30 | 40
+e0_control_embedded_inner_join	graphCity	answers	[{"name":"Ann","firm":{"legal":"Ann","addr":{"city":"Oslo"}}},{"name":"Bob","firm":{"legal":"Bob","addr":{"city":"Rome"}}},{"name":"Cy","firm":{"legal":"Cy","addr":null}}]
+e0_control_embedded_inner_join	ageWhereFirm	answers	
+e1_embedded_inner_two_joins	name	answers	"Ann" | "Bob" | "Cy"
+e1_embedded_inner_two_joins	age	answers	30 | 40 | 50
+e1_embedded_inner_two_joins	born	answers	"2000-01-02" | "1990-05-06" | null
+e1_embedded_inner_two_joins	kind	answers	"A" | "B" | null
+e1_embedded_inner_two_joins	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+e1_embedded_inner_two_joins	firmLegal	answers	"Ann","Ann" | "Bob","Bob" | "Cy","Cy"
+e1_embedded_inner_two_joins	legal	answers	"Acme" | "Bolt" | "Thirty"
+e1_embedded_inner_two_joins	ageWhereName	answers	30
+e1_embedded_inner_two_joins	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Ann"}},{"name":"Bob","firm":{"legal":"Bob"}},{"name":"Cy","firm":{"legal":"Cy"}}]
+e1_embedded_inner_two_joins	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+e1_embedded_inner_two_joins	nameWhereKind	answers	"Ann"
+e1_embedded_inner_two_joins	nameWhereBorn	answers	"Ann"
+e1_embedded_inner_two_joins	nameLength	answers	3 | 3 | 2
+e1_embedded_inner_two_joins	agePlusOne	answers	31 | 41 | 51
+e1_embedded_inner_two_joins	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+e1_embedded_inner_two_joins	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+e1_embedded_inner_two_joins	firmCity	answers	"Ann","Oslo" | "Ann","Lima" | "Bob","Rome" | "Cy",null
+e1_embedded_inner_two_joins	ageWhereCity	answers	30
+e1_embedded_inner_two_joins	ageWhereAddr	answers	30 | 30 | 40
+e1_embedded_inner_two_joins	graphCity	answers	[{"name":"Ann","firm":{"legal":"Ann","addr":{"city":"Lima"}}},{"name":"Bob","firm":{"legal":"Bob","addr":null}},{"name":"Cy","firm":{"legal":"Cy","addr":null}}]
+e1_embedded_inner_two_joins	ageWhereFirm	answers	
+e2_embedded_inner_same_join_twice	name	answers	"Ann" | "Bob" | "Cy"
+e2_embedded_inner_same_join_twice	age	answers	30 | 40 | 50
+e2_embedded_inner_same_join_twice	born	answers	"2000-01-02" | "1990-05-06" | null
+e2_embedded_inner_same_join_twice	kind	answers	"A" | "B" | null
+e2_embedded_inner_same_join_twice	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+e2_embedded_inner_same_join_twice	firmLegal	answers	"Ann","Ann" | "Bob","Bob" | "Cy","Cy"
+e2_embedded_inner_same_join_twice	legal	answers	"Acme" | "Bolt" | "Thirty"
+e2_embedded_inner_same_join_twice	ageWhereName	answers	30
+e2_embedded_inner_same_join_twice	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Ann"}},{"name":"Bob","firm":{"legal":"Bob"}},{"name":"Cy","firm":{"legal":"Cy"}}]
+e2_embedded_inner_same_join_twice	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+e2_embedded_inner_same_join_twice	nameWhereKind	answers	"Ann"
+e2_embedded_inner_same_join_twice	nameWhereBorn	answers	"Ann"
+e2_embedded_inner_same_join_twice	nameLength	answers	3 | 3 | 2
+e2_embedded_inner_same_join_twice	agePlusOne	answers	31 | 41 | 51
+e2_embedded_inner_same_join_twice	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+e2_embedded_inner_same_join_twice	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+e2_embedded_inner_same_join_twice	firmCity	answers	"Ann","Oslo" | "Bob","Rome" | "Cy",null
+e2_embedded_inner_same_join_twice	ageWhereCity	answers	30
+e2_embedded_inner_same_join_twice	ageWhereAddr	answers	30 | 40
+e2_embedded_inner_same_join_twice	graphCity	answers	[{"name":"Ann","firm":{"legal":"Ann","addr":{"city":"Oslo"}}},{"name":"Bob","firm":{"legal":"Bob","addr":{"city":"Rome"}}},{"name":"Cy","firm":{"legal":"Cy","addr":null}}]
+e2_embedded_inner_same_join_twice	ageWhereFirm	answers	
+e3_embedded_inner_legal_twice	name	answers	"Ann" | "Bob" | "Cy"
+e3_embedded_inner_legal_twice	age	answers	30 | 40 | 50
+e3_embedded_inner_legal_twice	born	answers	"2000-01-02" | "1990-05-06" | null
+e3_embedded_inner_legal_twice	kind	answers	"A" | "B" | null
+e3_embedded_inner_legal_twice	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+e3_embedded_inner_legal_twice	firmLegal	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "legal" in "w_Person_firm" in the mapping "w::M""
+e3_embedded_inner_legal_twice	legal	answers	"Acme" | "Bolt" | "Thirty"
+e3_embedded_inner_legal_twice	ageWhereName	answers	30
+e3_embedded_inner_legal_twice	graphFirm	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "legal" in "w_Person_firm" in the mapping "w::M""
+e3_embedded_inner_legal_twice	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+e3_embedded_inner_legal_twice	nameWhereKind	answers	"Ann"
+e3_embedded_inner_legal_twice	nameWhereBorn	answers	"Ann"
+e3_embedded_inner_legal_twice	nameLength	answers	3 | 3 | 2
+e3_embedded_inner_legal_twice	agePlusOne	answers	31 | 41 | 51
+e3_embedded_inner_legal_twice	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+e3_embedded_inner_legal_twice	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+e3_embedded_inner_legal_twice	firmCity	answers	"Ann","Oslo" | "Bob","Rome" | "Cy",null
+e3_embedded_inner_legal_twice	ageWhereCity	answers	30
+e3_embedded_inner_legal_twice	ageWhereAddr	answers	30 | 40
+e3_embedded_inner_legal_twice	graphCity	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "legal" in "w_Person_firm" in the mapping "w::M""
+e3_embedded_inner_legal_twice	ageWhereFirm	fails	PureAssertFailException: Assert failure at (resource:/core/pure/router/store/builder.pure line:397 column:19), "Found 2 property mappings found for: "legal" in "w_Person_firm" in the mapping "w::M""
+n1_union_member_same_join_twice_a_line_between	name	answers	"Ann" | "Bob" | "Cy"
+n1_union_member_same_join_twice_a_line_between	age	answers	30 | 40 | 50
+n1_union_member_same_join_twice_a_line_between	born	answers	"2000-01-02" | "1990-05-06" | null
+n1_union_member_same_join_twice_a_line_between	kind	answers	"A" | "B" | null
+n1_union_member_same_join_twice_a_line_between	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+n1_union_member_same_join_twice_a_line_between	firmLegal	answers	"Ann","Acme" | "Bob","Bolt" | "Cy",null
+n1_union_member_same_join_twice_a_line_between	legal	answers	"Acme" | "Bolt" | "Thirty"
+n1_union_member_same_join_twice_a_line_between	ageWhereName	answers	30
+n1_union_member_same_join_twice_a_line_between	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Acme"}},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+n1_union_member_same_join_twice_a_line_between	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+n1_union_member_same_join_twice_a_line_between	nameWhereKind	answers	"Ann"
+n1_union_member_same_join_twice_a_line_between	nameWhereBorn	answers	"Ann"
+n1_union_member_same_join_twice_a_line_between	nameLength	answers	3 | 3 | 2
+n1_union_member_same_join_twice_a_line_between	agePlusOne	answers	31 | 41 | 51
+n1_union_member_same_join_twice_a_line_between	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+n1_union_member_same_join_twice_a_line_between	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+n2_union_member_two_joins_a_line_between	name	answers	"Ann" | "Bob" | "Cy"
+n2_union_member_two_joins_a_line_between	age	answers	30 | 40 | 50
+n2_union_member_two_joins_a_line_between	born	answers	"2000-01-02" | "1990-05-06" | null
+n2_union_member_two_joins_a_line_between	kind	answers	"A" | "B" | null
+n2_union_member_two_joins_a_line_between	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+n2_union_member_two_joins_a_line_between	firmLegal	answers	"Ann",null | "Bob","Bolt" | "Cy",null
+n2_union_member_two_joins_a_line_between	legal	answers	"Acme" | "Bolt" | "Thirty"
+n2_union_member_two_joins_a_line_between	ageWhereName	answers	30
+n2_union_member_two_joins_a_line_between	graphFirm	answers	[{"name":"Ann","firm":null},{"name":"Bob","firm":{"legal":"Bolt"}},{"name":"Cy","firm":null}]
+n2_union_member_two_joins_a_line_between	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+n2_union_member_two_joins_a_line_between	nameWhereKind	answers	"Ann"
+n2_union_member_two_joins_a_line_between	nameWhereBorn	answers	"Ann"
+n2_union_member_two_joins_a_line_between	nameLength	answers	3 | 3 | 2
+n2_union_member_two_joins_a_line_between	agePlusOne	answers	31 | 41 | 51
+n2_union_member_two_joins_a_line_between	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+n2_union_member_two_joins_a_line_between	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+n3_unrouted_two_joins_a_line_between	name	answers	"Ann" | "Bob" | "Cy"
+n3_unrouted_two_joins_a_line_between	age	answers	30 | 40 | 50
+n3_unrouted_two_joins_a_line_between	born	answers	"2000-01-02" | "1990-05-06" | null
+n3_unrouted_two_joins_a_line_between	kind	answers	"A" | "B" | null
+n3_unrouted_two_joins_a_line_between	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+n3_unrouted_two_joins_a_line_between	firmLegal	answers	"Ann","Thirty" | "Bob",null | "Cy",null
+n3_unrouted_two_joins_a_line_between	legal	answers	"Acme" | "Bolt" | "Thirty"
+n3_unrouted_two_joins_a_line_between	ageWhereName	answers	30
+n3_unrouted_two_joins_a_line_between	graphFirm	answers	[{"name":"Ann","firm":{"legal":"Thirty"}},{"name":"Bob","firm":null},{"name":"Cy","firm":null}]
+n3_unrouted_two_joins_a_line_between	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+n3_unrouted_two_joins_a_line_between	nameWhereKind	answers	"Ann"
+n3_unrouted_two_joins_a_line_between	nameWhereBorn	answers	"Ann"
+n3_unrouted_two_joins_a_line_between	nameLength	answers	3 | 3 | 2
+n3_unrouted_two_joins_a_line_between	agePlusOne	answers	31 | 41 | 51
+n3_unrouted_two_joins_a_line_between	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+n3_unrouted_two_joins_a_line_between	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"
+n4_embedded_twice_a_line_between	name	answers	"Ann" | "Bob" | "Cy"
+n4_embedded_twice_a_line_between	age	answers	30 | 40 | 50
+n4_embedded_twice_a_line_between	born	answers	"2000-01-02" | "1990-05-06" | null
+n4_embedded_twice_a_line_between	kind	answers	"A" | "B" | null
+n4_embedded_twice_a_line_between	nicks	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Person.nicks' in the mapping 'w::M'"
+n4_embedded_twice_a_line_between	firmLegal	answers	"Ann","a" | "Bob","b" | "Cy",null
+n4_embedded_twice_a_line_between	legal	answers	"Acme" | "Bolt" | "Thirty"
+n4_embedded_twice_a_line_between	ageWhereName	answers	30
+n4_embedded_twice_a_line_between	graphFirm	fails	PureExecutionException: Execution error at (resource:/platform_dsl_mapping/functions_Mapping.pure line:78 column:63), "Cannot cast a collection of size 2 to multiplicity [1]"
+n4_embedded_twice_a_line_between	staff	fails	PureAssertFailException: Assert failure at (resource:/core_relational/relational/helperFunctions/helperFunctions.pure line:395 column:11), "The system can't find a mapping for the property 'w::Firm.staff' in the mapping 'w::M'"
+n4_embedded_twice_a_line_between	nameWhereKind	answers	"Ann"
+n4_embedded_twice_a_line_between	nameWhereBorn	answers	"Ann"
+n4_embedded_twice_a_line_between	nameLength	answers	3 | 3 | 2
+n4_embedded_twice_a_line_between	agePlusOne	answers	31 | 41 | 51
+n4_embedded_twice_a_line_between	graphAll	fails (a 200 whose body is a stack trace)	java.lang.RuntimeException: java.lang.RuntimeException: Enumeration mapping failure. Cannot find transformation for source value 'A' for enumeration property 'kind' of type w::Kind in enumeration mapp
+n4_embedded_twice_a_line_between	graphNicks	fails	PureExecutionException: Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1909 column:141), "The system is trying to get an element at offset 0 where the collection is of size 0"

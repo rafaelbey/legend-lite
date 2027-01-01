@@ -83,6 +83,24 @@ class EditionRowsTest {
     }
 
     @Test
+    @DisplayName("a data product's access points are typed by lite's compile check alone: neither upstream compiler has"
+            + " data products")
+    void accessPointsAreCheckedOnLitesEditionAlone() {
+        String product = """
+                ###DataProduct
+                DataProduct x::Product
+                {
+                  accessPoints: [ one: LH(|1) ]
+                }
+                """;
+        assertEquals(1, Compiler.compileErrors(product).size());
+        assertTrue(Compiler.compileErrors(product).get(0).startsWith("in the access point 'x::Product.one': its function"
+                + " returns "), Compiler.compileErrors(product).toString());
+        assertEquals(List.of(), Compiler.compileFailures(product, Edition.PURE));
+        assertEquals(List.of(), Compiler.compileFailures(product, Edition.ENGINE));
+    }
+
+    @Test
     @DisplayName("every 'as the database' function legend-engine's rows name has Pure's own function to stand for"
             + " outside a store query")
     void everyAsTheDatabaseFunctionHasPuresOwn() {

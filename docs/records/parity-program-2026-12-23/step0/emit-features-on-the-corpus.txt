@@ -1,0 +1,120 @@
+taxonomy features: 118
+scaffolding:class                                    emit 111 | decl 2,330 classes                    | svc     0 | ok     0 | engine     0
+scaffolding:relational-store                         emit  59 | decl 30 databases                     | svc     0 | ok     0 | engine     0
+scaffolding:relational-connection                    emit   6 | decl 16                               | svc     0 | ok     0 | engine     0
+scaffolding:relational-mapping                       emit  49 | decl 2,358 class mappings             | svc  6070 | ok  5200 | engine  5380
+scaffolding:relation-function                        emit  20 | decl 11 functions                     | svc    39 | ok    37 | engine    38
+scaffolding:relation-mapping                         emit  20 | decl 20 class mappings                | svc    39 | ok    37 | engine    38
+scaffolding:m2m-mapping                              emit   9 | decl 23 class mappings                | svc    52 | ok     0 | engine    48
+scaffolding:runtime                                  emit   7 | decl 26                               | svc     0 | ok     0 | engine     0
+scaffolding:model-connection                         emit   1 | decl 3 (2 JSON, 1 XML)                | svc     0 | ok     0 | engine     0
+grammar:association                                  emit  13 | decl 250                              | svc  2606 | ok  2489 | engine  2535
+grammar:class-inheritance                            emit   6 | decl 1,849 subclasses (depth <= 2)    | svc  3520 | ok  2949 | engine  2951
+grammar:constraint                                   emit   1 | decl 28 on 7 classes                  | svc    57 | ok    37 | engine    52
+grammar:derived-property                             emit   8 | decl 206                              | svc  2123 | ok  1542 | engine  1551
+grammar:enumeration                                  emit   5 | decl 21                               | svc   138 | ok   108 | engine   130
+grammar:function                                     emit  22 | decl 21                               | svc    17 | ok    15 | engine    15
+grammar:measure                                      emit   1 | decl 3                                | svc     1 | ok     0 | engine     1
+grammar:nested-association                           emit   3 | decl yes                              | svc  2149 | ok  2143 | engine  2143
+grammar:profile                                      emit   1 | decl 2                                | svc     5 | ok     5 | engine     5
+grammar:qualified-property                           emit   2 | decl 89                               | svc  1401 | ok  1007 | engine  1011
+mapping:aggregation-aware-mapping                    emit   1 | decl 1                                | svc     2 | ok     2 | engine     2
+mapping:cross-store                                  emit   0 | decl 1 XStore association             | svc     2 | ok     0 | engine     1
+mapping:enumeration-mapping                          emit   4 | decl 21                               | svc   133 | ok   105 | engine   127
+mapping:m2m-derived-source-property                  emit   1 | decl 1 (m2m::TradeRef)                | svc     5 | ok     0 | engine     4
+mapping:m2m-local-property                           emit   0 | decl 1 (75-surface-gaps)              | svc     2 | ok     0 | engine     2
+mapping:m2m-transform                                emit   2 | decl 75 property mappings             | svc    51 | ok     0 | engine    47
+mapping:mapping                                      emit   8 | decl 179 mappings                     | svc  6168 | ok  5241 | engine  5472
+mapping:mapping-include                              emit   2 | decl 158 includes                     | svc  5778 | ok  4985 | engine  5108
+mapping:operation-mapping                            emit   3 | decl 1 inheritance op                 | svc     5 | ok     5 | engine     5
+mapping:operation-mapping-merge                      emit   0 | decl 2                                | svc     3 | ok     0 | engine     2
+mapping:operation-mapping-merge-validation           emit   0 | decl 2                                | svc     3 | ok     0 | engine     2
+mapping:relational-association-implementation        emit   1 | decl 238                              | svc  2589 | ok  2476 | engine  2521
+mapping:relational-distinct                          emit   1 | decl 3                                | svc     4 | ok     3 | engine     4
+mapping:relational-embedded                          emit   1 | decl 30                               | svc    29 | ok    26 | engine    29
+mapping:relational-group-by                          emit   2 | decl -                                | svc     0 | ok     0 | engine     0
+mapping:relational-inline-embedded                   emit   1 | decl 1                                | svc     2 | ok     2 | engine     2
+mapping:relational-joined-table-inheritance          emit   1 | decl -                                | svc     0 | ok     0 | engine     0
+mapping:relational-literal                           emit   1 | decl 138                              | svc    43 | ok    25 | engine    40
+mapping:relational-literal-list                      emit   0 | decl 2                                | svc     2 | ok     1 | engine     0
+mapping:relational-main-table-alias                  emit   1 | decl scope blocks: DenseMapping only  | svc    70 | ok    63 | engine    63
+mapping:relational-otherwise-embedded                emit   1 | decl 4                                | svc     4 | ok     2 | engine     2
+mapping:relational-polymorphic-query                 emit   1 | decl inheritance op, 2 subType() serv | svc     2 | ok     2 | engine     2
+mapping:relational-primary-key                       emit   1 | decl 276                              | svc  2729 | ok  2460 | engine  2607
+mapping:relational-single-table-inheritance          emit   1 | decl 1,848                            | svc  3520 | ok  2949 | engine  2951
+mapping:relational-table-alias-column                emit   1 | decl scope blocks: DenseMapping only  | svc    70 | ok    63 | engine    63
+mapping:router-union                                 emit   1 | decl 1                                | svc     3 | ok     3 | engine     3
+mapping:store-union                                  emit   2 | decl 1                                | svc     5 | ok     4 | engine     4
+mapping:relation-binding-transformer                 emit   0 | decl 1                                | svc     2 | ok     0 | engine     2
+mapping:relation-embedded                            emit   2 | decl 1                                | svc     3 | ok     3 | engine     3
+mapping:relation-expression-rhs                      emit   1 | decl 4 property mappings              | svc     4 | ok     4 | engine     4
+mapping:relation-filter                              emit   1 | decl 3 functions                      | svc     7 | ok     7 | engine     7
+mapping:relation-group-by                            emit   1 | decl 1                                | svc     3 | ok     3 | engine     2
+mapping:relation-inline-embedded                     emit   1 | decl 1                                | svc     2 | ok     2 | engine     2
+mapping:relation-local-property                      emit   5 | decl 3                                | svc     9 | ok     9 | engine     9
+mapping:relation-model-join                          emit   4 | decl 2                                | svc     5 | ok     5 | engine     5
+mapping:relation-primary-key                         emit   1 | decl 2 (single, composite)            | svc     3 | ok     3 | engine     3
+mapping:relation-src                                 emit   1 | decl 1                                | svc     4 | ok     4 | engine     4
+mapping:relation-union                               emit   3 | decl 2 operations                     | svc     4 | ok     4 | engine     4
+mapping:relation-window-function                     emit   1 | decl 1                                | svc     2 | ok     2 | engine     2
+mapping:relation-xstore-association                  emit   2 | decl 1                                | svc     4 | ok     4 | engine     4
+store:relational-cross-schema                        emit   3 | decl 5 named schemas                  | svc     1 | ok     1 | engine     1
+store:relational-cross-table-filter                  emit   1 | decl 6                                | svc    20 | ok     9 | engine    20
+store:relational-dyna-function                       emit   1 | decl joins 17, views, 440 property ma | svc   106 | ok    78 | engine    94
+store:relational-filter                              emit   5 | decl 1,856 (+2 multigrain)            | svc  4115 | ok  3524 | engine  3529
+store:relational-inline-view                         emit   4 | decl 7 views                          | svc  1075 | ok  1075 | engine  1075
+store:relational-inner-join                          emit  13 | decl 390 joins                        | svc  2651 | ok  2526 | engine  2579
+store:relational-left-outer-join                     emit   1 | decl default navigation; 6 typed OUTE | svc     8 | ok     2 | engine     8
+store:relational-multi-table                         emit   8 | decl 437 tables                       | svc  2653 | ok  2528 | engine  2583
+store:relational-nested-join                         emit   1 | decl 314 chains                       | svc    25 | ok    24 | engine    25
+store:relational-outer-join                          emit   0 | decl - (no form at the pin)           | svc     0 | ok     0 | engine     0
+store:relational-right-outer-join                    emit   0 | decl - (no form at the pin)           | svc     0 | ok     0 | engine     0
+store:relational-semistructured                      emit  11 | decl 3 columns (2 seeded, C_JSON not  | svc    36 | ok     6 | engine    34
+store:relational-semistructured-array-functions      emit   4 | decl 6 properties (7 array_* calls)   | svc     6 | ok     0 | engine     6
+store:relational-semistructured-array-index          emit   1 | decl 8 indexed paths                  | svc     2 | ok     0 | engine     2
+store:relational-semistructured-binding              emit   4 | decl 3 binding transformers           | svc    12 | ok     0 | engine    12
+store:relational-semistructured-explode              emit   1 | decl 2 joins                          | svc     4 | ok     0 | engine     4
+store:relational-semistructured-flatten              emit   2 | decl 2 bindings with a to-many        | svc     4 | ok     0 | engine     4
+store:relational-semistructured-navigation           emit   5 | decl 30 extractions, 2 filters, 2 joi | svc    36 | ok     6 | engine    34
+store:service-store                                  emit   0 | decl -                                | svc     0 | ok     0 | engine     0
+store:flat-data-store                                emit   0 | decl -                                | svc     0 | ok     0 | engine     0
+milestoning:all-versions-in-range-query              emit   0 | decl -                                | svc     5 | ok     4 | engine     5
+milestoning:all-versions-query                       emit   1 | decl 1                                | svc     5 | ok     4 | engine     4
+milestoning:bi-temporal                              emit   1 | decl 2 classes                        | svc    22 | ok    19 | engine    20
+milestoning:business-temporal                        emit   3 | decl 6 tables, 3 classes              | svc    38 | ok    32 | engine    33
+milestoning:milestoning                              emit   4 | decl -                                | svc   194 | ok   163 | engine   185
+milestoning:point-in-time-query                      emit   3 | decl yes                              | svc   162 | ok   152 | engine   154
+milestoning:processing-temporal                      emit   3 | decl 3 tables                         | svc    93 | ok    71 | engine    91
+execution:bigquery-function                          emit   0 | decl -                                | svc     0 | ok     0 | engine     0
+execution:binding                                    emit   0 | decl 1                                | svc    14 | ok     0 | engine    14
+execution:data-element                               emit  62 | decl 14                               | svc  6161 | ok  5241 | engine  5471
+execution:external-format                            emit   0 | decl -                                | svc     1 | ok     0 | engine     1
+execution:external-format-binding                    emit   5 | decl 1                                | svc    14 | ok     0 | engine    14
+execution:file-generation                            emit   4 | decl -                                | svc     0 | ok     0 | engine     0
+execution:hosted-service                             emit   0 | decl -                                | svc     0 | ok     0 | engine     0
+execution:legacy-mapping-test                        emit   2 | decl -                                | svc     0 | ok     0 | engine     0
+execution:legacy-service-test                        emit   1 | decl -                                | svc     0 | ok     0 | engine     0
+execution:model-generation                           emit   2 | decl -                                | svc     0 | ok     0 | engine     0
+execution:multi-execution-service                    emit   1 | decl 2                                | svc     2 | ok     0 | engine     1
+execution:plan-generation                            emit   3 | decl lite plans every service         | svc  6163 | ok  5241 | engine  5472
+execution:post-validation                            emit   0 | decl 1                                | svc     1 | ok     0 | engine     0
+execution:schema-set                                 emit   0 | decl -                                | svc     0 | ok     0 | engine     0
+execution:service                                    emit  15 | decl 4,742                            | svc  6168 | ok  5241 | engine  5472
+execution:service-test                               emit   5 | decl 4,737 suites                     | svc  6163 | ok  5241 | engine  5472
+execution:shared-test-data                           emit   1 | decl yes                              | svc  6161 | ok  5241 | engine  5471
+execution:snowflake-app                              emit   0 | decl -                                | svc     0 | ok     0 | engine     0
+execution:test-data                                  emit  68 | decl yes                              | svc  6162 | ok  5241 | engine  5472
+persistence:append-only                              emit   1 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:auditing                                 emit   3 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:bitemporal                               emit   2 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:delete-indicator                         emit   2 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:delta                                    emit   5 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:graph-fetch-service-output               emit   1 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:nontemporal                              emit   5 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:notifier                                 emit   1 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:persistence                              emit   9 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:service-output-target                    emit   9 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:snapshot                                 emit   4 | decl -                                | svc     0 | ok     0 | engine     0
+persistence:unitemporal                              emit   2 | decl -                                | svc     0 | ok     0 | engine     0
+store:relational-semistructured-wildcard-path        emit   1 | decl 6 wildcard paths                 | svc     6 | ok     0 | engine     6
+non-scaffolding features: 109; tested in lite: 64; tested on legend-engine: 81

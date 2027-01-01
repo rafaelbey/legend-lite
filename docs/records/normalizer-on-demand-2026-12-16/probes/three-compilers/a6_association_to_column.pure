@@ -1,0 +1,58 @@
+###Pure
+Enum w::Kind { A, B }
+Class w::Person { name: String[1]; age: Integer[0..1]; born: StrictDate[0..1]; kind: w::Kind[0..1]; nicks: String[*]; }
+Class w::Firm { legal: String[0..1]; }
+Association w::PersonFirm { firm: w::Firm[0..1]; staff: w::Person[*]; }
+Class w::Src { name: String[1]; age: Integer[0..1]; nick: String[0..1]; }
+Class w::Tgt { name: String[1]; age: Integer[0..1]; }
+
+###Relational
+Database w::DB
+(
+  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(200), AGE INTEGER, BORN DATE, BORN_TEXT VARCHAR(10), K VARCHAR(10), FIRM_ID INTEGER)
+  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(200))
+  Table OTHER (ID INTEGER PRIMARY KEY, X INTEGER)
+  Table OTHER2 (ID INTEGER PRIMARY KEY, Y INTEGER)
+  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+  Join Other(OTHER.X = OTHER2.ID)
+  Filter Adults(PERSON.AGE >= 18)
+)
+
+###Mapping
+Mapping w::M
+(
+  w::Kind: EnumerationMapping KM { A: 'a', B: 'b' }
+  *w::Person: Relational
+  {
+    ~filter [w::DB] Adults
+    ~mainTable [w::DB] PERSON
+    name: [w::DB] PERSON.NAME,
+    age: [w::DB] PERSON.AGE,
+    born: [w::DB] PERSON.BORN,
+    kind: EnumerationMapping KM: [w::DB] PERSON.K
+  }
+  *w::Firm: Relational
+  {
+    ~mainTable [w::DB] FIRM
+    legal: [w::DB] FIRM.LEGAL
+  }
+  w::PersonFirm: Relational
+  {
+    AssociationMapping
+    (
+      firm[w_Person, w_Firm]: [w::DB] PERSON.FIRM_ID,
+      staff[w_Firm, w_Person]: [w::DB] @PersonFirm
+    )
+  }
+)
+
+###Mapping
+Mapping w::M2
+(
+  *w::Tgt: Pure
+  {
+    ~src w::Src
+    name: $src.name,
+    age: $src.age
+  }
+)

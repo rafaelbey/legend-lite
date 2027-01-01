@@ -160,8 +160,26 @@ final class RustDialectJson {
                 o.put("op", "icebergDataFiles");
                 o.put("url", f.url());
             }
+            // main's seven operations of e1ec68ff6f (stage R, step R2), LOUD TEMPORARIES until step R3 replays them in
+            // rust/lite-dialect's host_ops: none is built only behind a member refused under the swap -- an ingest's
+            // landing on a live target (planner.IngestPlanner.plans :144, :149, :182: Clear, Upsert, Bound) asks
+            // HostOperations.of(dialect) with no refused member before it, and the four of a host's own database are
+            // read from a host's request (wasm planner/HostOperationsJson) -- so each is an error naming it, never
+            // the placed refusal of an area and never statements the library did not write
+            case HostOperation.Clear c -> throw notReplayed("Clear");
+            case HostOperation.Upsert u -> throw notReplayed("Upsert");
+            case HostOperation.Bound b -> throw notReplayed("Bound");
+            case HostOperation.OwnDatabase d -> throw notReplayed("OwnDatabase");
+            case HostOperation.DatabaseSetup s -> throw notReplayed("DatabaseSetup");
+            case HostOperation.DatabaseSetupHeld h -> throw notReplayed("DatabaseSetupHeld");
+            case HostOperation.AttachedDatabases a -> throw notReplayed("AttachedDatabases");
         }
         return o;
+    }
+
+    /** "HostOperation.X is not replayed yet (stage R, R3)". */
+    private static IllegalStateException notReplayed(String operation) {
+        return LiteSwapRefusal.notReplayed("HostOperation." + operation);
     }
 
     private static String kind(HostOperation.Kind k) {

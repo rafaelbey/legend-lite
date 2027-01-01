@@ -220,7 +220,7 @@ final class JdbcStatements implements Statements {
     private static void setUpNow(Connection c, List<PlannedSql> opening) throws SQLException {
         for (PlannedSql statement : opening) {
             StatementOrigin.sent(StatementOrigin.SESSION, statement.text());
-            send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+            send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf, true);
         }
     }
 
@@ -245,12 +245,12 @@ final class JdbcStatements implements Statements {
         String held;
         try {
             StatementOrigin.sent(StatementOrigin.SESSION, read.text());
-            List<String> texts = send(c, read, Send.TEXT_QUERY, Bind.NOTHING, a -> texts(rowsOf(a)));
+            List<String> texts = send(c, read, Send.TEXT_QUERY, Bind.NOTHING, a -> texts(rowsOf(a)), true);
             held = texts.isEmpty() ? null : texts.get(0);
         } catch (SQLException unread) {
             try {
                 StatementOrigin.sent(StatementOrigin.SESSION, reset.text());
-                send(c, reset, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+                send(c, reset, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf, true);
             } catch (SQLException unreset) {
                 unread.addSuppressed(unreset);
                 state.raiseUnreset(String.valueOf(unreset.getMessage()));
@@ -259,7 +259,7 @@ final class JdbcStatements implements Statements {
         }
         StatementOrigin.sent(StatementOrigin.SESSION, reset.text());
         try {
-            send(c, reset, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+            send(c, reset, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf, true);
         } catch (SQLException unreset) {
             failure.addSuppressed(unreset);
             state.raiseUnreset(String.valueOf(unreset.getMessage()));
@@ -306,7 +306,7 @@ final class JdbcStatements implements Statements {
         List<String> otherwise;
         StatementOrigin.sent(StatementOrigin.SESSION, read.text());
         try {
-            otherwise = send(c, read, Send.TEXT_QUERY, Bind.NOTHING, a -> texts(rowsOf(a)));
+            otherwise = send(c, read, Send.TEXT_QUERY, Bind.NOTHING, a -> texts(rowsOf(a)), true);
         } catch (SQLException e) {
             throw RaisedErrors.dataError(e);
         }
@@ -330,11 +330,41 @@ final class JdbcStatements implements Statements {
         return out;
     }
 
+    /** How long a statement that lost its turn at a table waits before it is sent again, at first and at the most, and how
+     *  often it is: a quarter of an hour in all at the least, after which the database's refusal is the run's. */
+    private static final long TURN_MILLIS = 1_000;
+    private static final long LONGEST_TURN_MILLIS = 16_000;
+    private static final int TURNS = 60;
+
+    /** A statement's sending. */
+    private interface Sending<T, X extends Exception> {
+        T sent() throws SQLException, X;
+    }
+
+    /** {@code statement}'s answer, the statement sent again while its database refuses it only because another program
+     *  changes the same table ({@link DatabaseConnector#lostItsTurn}): each time after a longer wait, part of it by the
+     *  clock, so that two which met do not meet again. */
+    private <T, X extends Exception> T inItsTurn(Sending<T, X> statement) throws SQLException, X {
+        long wait = TURN_MILLIS;
+        for (int left = TURNS;; left--, wait = wait < LONGEST_TURN_MILLIS ? 2 * wait : wait) {
+            try {
+                return statement.sent();
+            } catch (SQLException e) {
+                if (left == 0 || declared == null || !declared.lostItsTurn(String.valueOf(e.getMessage()))) {
+                    throw e;
+                }
+            }
+            Wait.pause(java.time.Duration.ofMillis(wait + Long.remainderUnsigned(System.nanoTime(), wait)),
+                    com.legend.base.RunScope.control());
+        }
+    }
+
     @Override
     public boolean execute(PlannedSql statement) {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         try {
-            return send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+            return inItsTurn(() -> send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf,
+                    stops()));
         } catch (SQLException e) {
             throw failed(e, statement);
         }
@@ -345,7 +375,8 @@ final class JdbcStatements implements Statements {
             throws IOException {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         try {
-            return send(c, statement, Send.UPDATE, st -> bindAll(st, slots, values), JdbcStatements::countOf);
+            return inItsTurn(() -> send(c, statement, Send.UPDATE, st -> bindAll(st, slots, values),
+                    JdbcStatements::countOf, stops()));
         } catch (SQLException e) {
             throw naming(e, failed(e, statement), slots);
         }
@@ -355,7 +386,7 @@ final class JdbcStatements implements Statements {
     public List<Reported> columns(PlannedSql statement) {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         try {
-            return send(c, statement, Send.TEXT_QUERY, Bind.NOTHING, a -> reported(rowsOf(a).getMetaData()));
+            return send(c, statement, Send.TEXT_QUERY, Bind.NOTHING, a -> reported(rowsOf(a).getMetaData()), stops());
         } catch (SQLException e) {
             throw failed(e, statement);
         }
@@ -368,7 +399,7 @@ final class JdbcStatements implements Statements {
             return send(c, statement, Send.DESCRIBE, Bind.NOTHING, a -> {
                 java.sql.ResultSetMetaData md = describedOf(a);
                 return md == null ? List.<Reported>of() : reported(md);
-            });
+            }, stops());
         } catch (SQLException e) {
             throw failed(e, statement);
         }
@@ -393,7 +424,47 @@ final class JdbcStatements implements Statements {
                 if (st.getParameterMetaData().getParameterCount() == 1) {
                     st.setString(1, path);
                 }
-            }, JdbcStatements::executedOf);
+            }, JdbcStatements::executedOf, stops());
+        } catch (SQLException e) {
+            throw failed(e, statement);
+        }
+    }
+
+    /** {@inheritDoc} By the driver's own call, which JDBC has none for ({@link DriverCells#copying}); watched by the
+     *  run's control as every statement is ({@link #send}). */
+    @Override
+    public Underway copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
+            throws IOException {
+        act();   // THE WALL's rule 3, per act (2026-11-06)
+        com.legend.base.RunControl control = com.legend.base.RunScope.control();
+        try {
+            DriverCells.Copying copying = DriverCells.copyingOn(c);
+            com.legend.diagnostics.Census.inc(com.legend.diagnostics.Census.Key.SQL_ROUND_TRIPS);
+            try (var watched = control.watch(copying::cancel)) {
+                control.check();
+                copying.send(statement, file, bytes);
+            }
+            return new Underway() {
+                @Override
+                public void ended() throws IOException {
+                    try (var watched = control.watch(copying::cancel)) {
+                        control.check();
+                        copying.ended();
+                    } catch (SQLException e) {
+                        throw failed(e, statement);
+                    }
+                }
+
+                @Override
+                public void dropped() {
+                    try {
+                        copying.cancel();
+                        copying.ended();
+                    } catch (SQLException | IOException e) {
+                        // what is told is why it is wanted no more
+                    }
+                }
+            };
         } catch (SQLException e) {
             throw failed(e, statement);
         }
@@ -435,6 +506,14 @@ final class JdbcStatements implements Statements {
         return connector.takesTransactions();
     }
 
+    /** A deadlock's SQLSTATE: the database took one of those that waited for each other back whole. */
+    private static final String DEADLOCK = "40P01";
+
+    @Override
+    public boolean clashed(com.legend.error.DataError failure) {
+        return DEADLOCK.equals(failure.sqlState());
+    }
+
     @Override
     public boolean ownsTransaction() {
         com.legend.base.RunScope.opening("a transaction bracket");   // the owner's act: refused while planning
@@ -454,7 +533,7 @@ final class JdbcStatements implements Statements {
                     rows.row(JdbcDecode.text(rs, 1));
                 }
                 return Boolean.TRUE;   // the rows went to the act's sink
-            });
+            }, stops());
         } catch (SQLException e) {
             throw naming(e, failed(e, statement), slots);
         }
@@ -530,7 +609,8 @@ final class JdbcStatements implements Statements {
         }
         cursorRead(connector, () -> {
             try {
-                send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
+                Send how = connector.answersRowsAfterCounts() ? Send.ROWS_AFTER_COUNTS : Send.QUERY;
+                inItsTurn(() -> send(c, statement, how, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
                     ResultSet rs = rowsOf(a);
                     java.sql.ResultSetMetaData md = rs.getMetaData();
                     if (md.getColumnCount() == 0 && driver.failedWithoutColumns()) {
@@ -559,7 +639,7 @@ final class JdbcStatements implements Statements {
                         batches.batch(b.build());
                     }
                     return Boolean.TRUE;   // the rows went to the act's sink
-                });
+                }, stops()));
             } catch (SQLException e) {
                 throw naming(e, failed(e, statement), slots);
             }
@@ -653,8 +733,10 @@ final class JdbcStatements implements Statements {
 
     /** How {@link #send} sends a statement: PREPARED, its slots bound -- a query's rows, an update's count, an
      *  execution, a description -- or as its TEXT alone, unprepared -- a statement binding nothing that each act sent so
-     *  before the choke point (an effect's, which may hold several; a column read's; a read-back's; a settings check's). */
-    private enum Send { QUERY, UPDATE, EXECUTE, DESCRIBE, TEXT_QUERY, TEXT_EXECUTE }
+     *  before the choke point (an effect's, which may hold several; a column read's; a read-back's; a settings check's).
+     *  A query's rows come after the counts of its changes where its driver answers a text of several statements so
+     *  ({@link DatabaseConnector#answersRowsAfterCounts}). */
+    private enum Send { QUERY, ROWS_AFTER_COUNTS, UPDATE, EXECUTE, DESCRIBE, TEXT_QUERY, TEXT_EXECUTE }
 
     /** What a send answered, handed to its answer while the result is open. */
     private sealed interface Answered permits Answered.Rows, Answered.Count, Answered.Executed, Answered.Described {
@@ -732,17 +814,23 @@ final class JdbcStatements implements Statements {
      *
      * <p><b>Each statement is watched by the run's control while it is open</b> (the serving path's step 3,
      * 2026-12-12; {@link com.legend.base.RunControl}): a stop from another thread calls the driver's
-     * {@code Statement.cancel} on it, which only signals the driver, and nothing else. A stopped run sends nothing
+     * {@code Statement.cancel} on it, which only signals the driver. A stopped run sends nothing
      * further: its watch refuses the next statement, and a stop that came while a statement was made is read just
      * before it is sent (a driver's cancel that reaches a statement before it runs is lost: the audit of PR #274,
      * should-fix b; the transport sends the cancel again while the statement stays open). What undoes the run's own
      * work is sent inside {@code RunControl.undoing}: neither refused nor watched.
      */
+    /** Whether a run's stop tells a statement of this session's that it has sent to stop: not where its database would
+     *  then keep what the statement began ({@link DatabaseConnector#stopsAStatement}). */
+    private boolean stops() {
+        return declared == null || declared.stopsAStatement();
+    }
+
     private static <T, X extends Exception> T send(Connection c, PlannedSql statement, Send how, Bind bind,
-            Answer<T, X> answer) throws SQLException, X {
+            Answer<T, X> answer, boolean stops) throws SQLException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
         if (how == Send.TEXT_QUERY || how == Send.TEXT_EXECUTE) {
-            try (Statement st = c.createStatement(); var watched = control.watch(st::cancel)) {
+            try (Statement st = c.createStatement(); var watched = stops ? control.watch(st::cancel) : null) {
                 control.check();   // a stop that came while the statement was made: it is not sent
                 if (how == Send.TEXT_EXECUTE) {
                     return answer.of(new Answered.Executed(st.execute(statement.text())));
@@ -752,12 +840,23 @@ final class JdbcStatements implements Statements {
                 }
             }
         }
-        try (PreparedStatement st = c.prepareStatement(statement.text()); var watched = control.watch(st::cancel)) {
+        try (PreparedStatement st = c.prepareStatement(statement.text());
+                var watched = stops ? control.watch(st::cancel) : null) {
             bind.bind(st);
             control.check();   // a stop that came while the statement was prepared and bound: it is not sent
             switch (how) {
                 case QUERY -> {
                     try (ResultSet rs = st.executeQuery()) {
+                        return answer.of(new Answered.Rows(rs));
+                    }
+                }
+                case ROWS_AFTER_COUNTS -> {
+                    for (boolean rows = st.execute(); !rows; rows = st.getMoreResults()) {
+                        if (st.getUpdateCount() == -1) {
+                            throw new SQLException("the statement answered no rows");
+                        }
+                    }
+                    try (ResultSet rs = st.getResultSet()) {
                         return answer.of(new Answered.Rows(rs));
                     }
                 }

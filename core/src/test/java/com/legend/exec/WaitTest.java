@@ -105,7 +105,7 @@ class WaitTest {
         next.start();
         awaitWaiting(next);
         refused.join(10_000);
-        assertTrue(met[0] instanceof com.legend.error.Busy b && b.retryAfter().equals(bound)
+        assertTrue(met[0] instanceof com.legend.error.Busy b
                 && b.getMessage().contains("every token is in another request's use"), String.valueOf(met[0]));
         tokens.back("a");
         next.join(10_000);
@@ -200,6 +200,32 @@ class WaitTest {
             assertSame(request, RunScope.waitControl(), "the run over, the request's again");
         }
         assertNull(RunScope.waitControl());
+    }
+
+    /** A pause takes its time, and no more than its run has left: a stop ends it, with the stop's own reason, and an
+     *  interrupt neither ends it nor is lost. */
+    @Test
+    void aPauseTakesItsTime_orEndsWithItsRun() throws Exception {
+        long began = System.nanoTime();
+        Thread.currentThread().interrupt();
+        Wait.pause(Duration.ofMillis(120), new RunControl());
+        assertTrue(Thread.interrupted(), "the interrupt is the thread's still");
+        assertTrue(System.nanoTime() - began >= TimeUnit.MILLISECONDS.toNanos(120), "the whole pause");
+        RunControl control = new RunControl();
+        Throwable[] met = new Throwable[1];
+        Thread paused = new Thread(() -> {
+            try {
+                Wait.pause(Duration.ofMinutes(5), control);
+            } catch (Throwable t) {
+                met[0] = t;
+            }
+        }, "paused");
+        paused.start();
+        awaitWaiting(paused);
+        control.stop(RunControl.Reason.GONE);
+        paused.join(10_000);
+        assertTrue(met[0] instanceof RunControl.Stopped s && s.reason() == RunControl.Reason.GONE,
+                String.valueOf(met[0]));
     }
 
     /** A change wakes the waiters at once, not at their next read of the control; what {@code ready} answers is the

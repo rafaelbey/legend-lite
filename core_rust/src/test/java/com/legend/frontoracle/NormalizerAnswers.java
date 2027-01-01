@@ -88,12 +88,26 @@ public final class NormalizerAnswers {
     }
 
     /** The boot layer's element names, as {@code Compiler.bootFqns()} unites them. */
-    private static final Set<String> BOOT_FQNS = bootFqns();
+    private static final com.legend.compiler.NameUniverse BOOT_FQNS = bootFqns();
 
-    private static Set<String> bootFqns() {
+    /** As {@code Compiler.BootFqns.union()} makes it at main e1ec68ff6f (stage R, 2027-01-01): the boot layer's names
+     *  indexed, with which of them are functions ({@code NameUniverse.isFunction}; a universe made of the names alone
+     *  refuses that question). Until then {@code resolveAlongside} took the set and made a probed universe of it. */
+    private static com.legend.compiler.NameUniverse bootFqns() {
         Set<String> out = new java.util.HashSet<>(SystemMetamodel.elementFqns());
         out.addAll(Prelude.elementFqns());
-        return out;
+        Set<String> functions = new java.util.HashSet<>();
+        for (java.util.List<com.legend.model.PackageableElement> layer : java.util.List.of(
+                SystemMetamodel.elements(), Prelude.elements())) {
+            for (com.legend.model.PackageableElement el : layer) {
+                if (el instanceof com.legend.model.Function) {
+                    functions.add(el.qualifiedName());
+                }
+            }
+        }
+        return com.legend.compiler.NameUniverse.indexed(
+                java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out)),
+                java.util.Collections.unmodifiableSet(functions));
     }
 
     public static void main(String[] args) throws Exception {
@@ -363,8 +377,9 @@ public final class NormalizerAnswers {
     private static void measureClassMapping(ClassMapping cm, Set<String> tags) {
         switch (cm) {
             case ClassMapping.Relational r -> {
-                tags.add(r.sourceUrl() != null ? "input:class Relational JSON"
-                        : r.mainTable() == null ? "input:class Relational (no main table)"
+                // (the tag "input:class Relational JSON" is retired, 2027-01-01, stage R: main e1ec68ff6f took
+                // sourceUrl off ClassMapping.Relational, so no relational set says it reads JSON)
+                tags.add(r.mainTable() == null ? "input:class Relational (no main table)"
                         : "input:class Relational table");
                 if (r.filter() != null) {
                     tags.add("input:~filter");

@@ -157,11 +157,30 @@ public final class RunControl {
         return busy;
     }
 
+    /** How long until the run's bound stops it where only the run's thread reads the clock (a control with no timer, a
+     *  bound set: {@link #bound}), none where it has passed; null where a timer stops the run or no bound is set. For a
+     *  wait that reads no clock of its own (a pooling library's), so it ends at the bound as one that reads
+     *  {@link #stopDue} would. */
+    public java.time.@Nullable Duration untilBound() {
+        return timer == null ? left() : null;
+    }
+
+    /** How long until the run's timer stops it and its open statement is cancelled, none where that has passed; null
+     *  where no timer does. For a wait that a cancel may never end: a read on a network that lost the database. */
+    public java.time.@Nullable Duration untilCancelled() {
+        return timer == null ? null : left();
+    }
+
+    private java.time.@Nullable Duration left() {
+        Long at = boundAt.get();
+        return at == null ? null : java.time.Duration.ofNanos(Math.max(0L, at - System.nanoTime()));
+    }
+
     /**
-     * The run bounded to {@code within} from the control's making (a connection's {@code queryTimeOutInSeconds}): from
-     * then on it is stopped, for its deadline, at the bound where that comes before the deadline it has. A later bound
-     * only ever makes it earlier. On the run's thread: the control's timer is told, or, where it has none, the run's
-     * thread stops at its next row or statement once the bound has passed ({@link #check}).
+     * The run bounded to {@code within} from the control's making (its maker's deadline, a connection's
+     * {@code queryTimeOutInSeconds}): from then on it is stopped, for its deadline, at the bound where that comes before
+     * the deadline it has. A later bound only ever makes it earlier. On the run's thread: the control's timer is told, or,
+     * where it has none, the run's thread stops at its next row or statement once the bound has passed ({@link #check}).
      */
     public void bound(java.time.Duration within) {
         if (within.isNegative()) {

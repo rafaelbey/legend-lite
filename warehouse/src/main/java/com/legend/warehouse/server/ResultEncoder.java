@@ -50,6 +50,7 @@ final class ResultEncoder {
     }
 
     private static final java.util.Set<String> SCALARS = java.util.Set.of(
+            DuckType.NULL,   // DuckDB 2's type of a bare NULL: every value null, as DuckDB's driver carries it
             "BOOLEAN", "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT",
             "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT", "UHUGEINT",
             "FLOAT", "DOUBLE", "DECIMAL", "VARCHAR", "UUID", "INTERVAL", "ENUM", "JSON", "BLOB",

@@ -1,0 +1,305 @@
+@@seed V
+S|1|5
+S|2|null
+S|3|5
+S|4|9
+O|1|5|p|3|a
+O|2|null|q|4|null
+O|5|9|r|5|b
+O|6|5|w|6|null
+L|1|1
+L|2|2
+L|3|null
+L|4|4
+@@model V
+###Pure
+Class s::L { l: Integer[1]; s: s::S[0..1]; }
+Class s::S { k: Integer[1]; o: s::O[0..1]; }
+Class s::O { id: Integer[1]; n: Integer[1]; nm: String[1]; opt: String[0..1]; }
+###Relational
+Database t::DB (
+  Table L (ID INTEGER PRIMARY KEY, SK INTEGER)
+  Table S (K INTEGER PRIMARY KEY, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL, N INTEGER NOT NULL, OPT VARCHAR(20))
+  Join LS (L.SK = S.K)
+  Join SO (O.ID = S.KY)
+)
+###Mapping
+Mapping t::M (
+  *s::L: Relational { ~mainTable [t::DB]L l: [t::DB]L.ID, s: [t::DB]@LS }
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, o: [t::DB]@SO }
+  *s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, n: [t::DB]O.N, nm: [t::DB]O.NM, opt: [t::DB]O.OPT }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q V s.opt.dot t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o.opt->size(), count: x|$x.o.opt->count(), empty: x|$x.o.opt->isEmpty(), there: x|$x.o.opt->isNotEmpty(), has: x|$x.o.opt->contains('b'), among: x|'b'->in($x.o.opt), one: x|$x.o.opt->in(['a', 'b']), any: x|$x.o.opt->exists(t|$t == 'b'), all: x|$x.o.opt->forAll(t|$t == 'b'), joined: x|$x.o.opt->joinStrings(','), said: x|$x.o.opt->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 1, 1, false, true, true, true, true, true, true, b, b!]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V s.nm.dot t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o.nm->size(), count: x|$x.o.nm->count(), empty: x|$x.o.nm->isEmpty(), there: x|$x.o.nm->isNotEmpty(), has: x|$x.o.nm->contains('b'), among: x|'b'->in($x.o.nm), one: x|$x.o.nm->in(['a', 'b']), any: x|$x.o.nm->exists(t|$t == 'b'), all: x|$x.o.nm->forAll(t|$t == 'b'), joined: x|$x.o.nm->joinStrings(','), said: x|$x.o.nm->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 1, 1, false, true, false, false, false, false, false, r, r!]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V s.n.dot t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o.n->size(), count: x|$x.o.n->count(), empty: x|$x.o.n->isEmpty(), has: x|$x.o.n->contains(5), any: x|$x.o.n->exists(t|$t > 4), all: x|$x.o.n->forAll(t|$t > 9), most: x|$x.o.n->max(), next: x|$x.o.n->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 1, 1, false, true, true, false, 5, 6]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V s.nm.without.dot t::RT
+s::S.all()->filter(x|!$x.o.nm->contains('b'))->project(~[k: x|$x.k])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V s.nm.none.dot t::RT
+s::S.all()->filter(x|$x.o.nm->joinStrings(',') == '')->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q V s.opt.map t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o->map(e|$e.opt)->size(), count: x|$x.o->map(e|$e.opt)->count(), empty: x|$x.o->map(e|$e.opt)->isEmpty(), there: x|$x.o->map(e|$e.opt)->isNotEmpty(), has: x|$x.o->map(e|$e.opt)->contains('b'), among: x|'b'->in($x.o->map(e|$e.opt)), one: x|$x.o->map(e|$e.opt)->in(['a', 'b']), any: x|$x.o->map(e|$e.opt)->exists(t|$t == 'b'), all: x|$x.o->map(e|$e.opt)->forAll(t|$t == 'b'), joined: x|$x.o->map(e|$e.opt)->joinStrings(','), said: x|$x.o->map(e|$e.opt)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 1, 1, false, true, true, true, true, true, true, b, b!]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V s.nm.map t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o->map(e|$e.nm)->size(), count: x|$x.o->map(e|$e.nm)->count(), empty: x|$x.o->map(e|$e.nm)->isEmpty(), there: x|$x.o->map(e|$e.nm)->isNotEmpty(), has: x|$x.o->map(e|$e.nm)->contains('b'), among: x|'b'->in($x.o->map(e|$e.nm)), one: x|$x.o->map(e|$e.nm)->in(['a', 'b']), any: x|$x.o->map(e|$e.nm)->exists(t|$t == 'b'), all: x|$x.o->map(e|$e.nm)->forAll(t|$t == 'b'), joined: x|$x.o->map(e|$e.nm)->joinStrings(','), said: x|$x.o->map(e|$e.nm)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 1, 1, false, true, false, false, false, false, false, r, r!]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V s.n.map t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o->map(e|$e.n)->size(), count: x|$x.o->map(e|$e.n)->count(), empty: x|$x.o->map(e|$e.n)->isEmpty(), has: x|$x.o->map(e|$e.n)->contains(5), any: x|$x.o->map(e|$e.n)->exists(t|$t > 4), all: x|$x.o->map(e|$e.n)->forAll(t|$t > 9), most: x|$x.o->map(e|$e.n)->max(), next: x|$x.o->map(e|$e.n)->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 1, 1, false, true, true, false, 5, 6]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V s.nm.without.map t::RT
+s::S.all()->filter(x|!$x.o->map(e|$e.nm)->contains('b'))->project(~[k: x|$x.k])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V s.nm.none.map t::RT
+s::S.all()->filter(x|$x.o->map(e|$e.nm)->joinStrings(',') == '')->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q V s.opt.itself t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o->map(e|$e)->map(e|$e.opt)->size(), count: x|$x.o->map(e|$e)->map(e|$e.opt)->count(), empty: x|$x.o->map(e|$e)->map(e|$e.opt)->isEmpty(), there: x|$x.o->map(e|$e)->map(e|$e.opt)->isNotEmpty(), has: x|$x.o->map(e|$e)->map(e|$e.opt)->contains('b'), among: x|'b'->in($x.o->map(e|$e)->map(e|$e.opt)), one: x|$x.o->map(e|$e)->map(e|$e.opt)->in(['a', 'b']), any: x|$x.o->map(e|$e)->map(e|$e.opt)->exists(t|$t == 'b'), all: x|$x.o->map(e|$e)->map(e|$e.opt)->forAll(t|$t == 'b'), joined: x|$x.o->map(e|$e)->map(e|$e.opt)->joinStrings(','), said: x|$x.o->map(e|$e)->map(e|$e.opt)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 1, 1, false, true, true, true, true, true, true, b, b!]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V s.nm.itself t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o->map(e|$e)->map(e|$e.nm)->size(), count: x|$x.o->map(e|$e)->map(e|$e.nm)->count(), empty: x|$x.o->map(e|$e)->map(e|$e.nm)->isEmpty(), there: x|$x.o->map(e|$e)->map(e|$e.nm)->isNotEmpty(), has: x|$x.o->map(e|$e)->map(e|$e.nm)->contains('b'), among: x|'b'->in($x.o->map(e|$e)->map(e|$e.nm)), one: x|$x.o->map(e|$e)->map(e|$e.nm)->in(['a', 'b']), any: x|$x.o->map(e|$e)->map(e|$e.nm)->exists(t|$t == 'b'), all: x|$x.o->map(e|$e)->map(e|$e.nm)->forAll(t|$t == 'b'), joined: x|$x.o->map(e|$e)->map(e|$e.nm)->joinStrings(','), said: x|$x.o->map(e|$e)->map(e|$e.nm)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 1, 1, false, true, false, false, false, false, false, r, r!]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V s.n.itself t::RT
+s::S.all()->project(~[k: x|$x.k, size: x|$x.o->map(e|$e)->map(e|$e.n)->size(), count: x|$x.o->map(e|$e)->map(e|$e.n)->count(), empty: x|$x.o->map(e|$e)->map(e|$e.n)->isEmpty(), has: x|$x.o->map(e|$e)->map(e|$e.n)->contains(5), any: x|$x.o->map(e|$e)->map(e|$e.n)->exists(t|$t > 4), all: x|$x.o->map(e|$e)->map(e|$e.n)->forAll(t|$t > 9), most: x|$x.o->map(e|$e)->map(e|$e.n)->max(), next: x|$x.o->map(e|$e)->map(e|$e.n)->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 1, 1, false, true, true, false, 5, 6]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V s.nm.without.itself t::RT
+s::S.all()->filter(x|!$x.o->map(e|$e)->map(e|$e.nm)->contains('b'))->project(~[k: x|$x.k])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V s.nm.none.itself t::RT
+s::S.all()->filter(x|$x.o->map(e|$e)->map(e|$e.nm)->joinStrings(',') == '')->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q V l.opt.dot t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s.o.opt->size(), count: x|$x.s.o.opt->count(), empty: x|$x.s.o.opt->isEmpty(), there: x|$x.s.o.opt->isNotEmpty(), has: x|$x.s.o.opt->contains('b'), among: x|'b'->in($x.s.o.opt), one: x|$x.s.o.opt->in(['a', 'b']), any: x|$x.s.o.opt->exists(t|$t == 'b'), all: x|$x.s.o.opt->forAll(t|$t == 'b'), joined: x|$x.s.o.opt->joinStrings(','), said: x|$x.s.o.opt->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.nm.dot t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s.o.nm->size(), count: x|$x.s.o.nm->count(), empty: x|$x.s.o.nm->isEmpty(), there: x|$x.s.o.nm->isNotEmpty(), has: x|$x.s.o.nm->contains('b'), among: x|'b'->in($x.s.o.nm), one: x|$x.s.o.nm->in(['a', 'b']), any: x|$x.s.o.nm->exists(t|$t == 'b'), all: x|$x.s.o.nm->forAll(t|$t == 'b'), joined: x|$x.s.o.nm->joinStrings(','), said: x|$x.s.o.nm->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.n.dot t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s.o.n->size(), count: x|$x.s.o.n->count(), empty: x|$x.s.o.n->isEmpty(), has: x|$x.s.o.n->contains(5), any: x|$x.s.o.n->exists(t|$t > 4), all: x|$x.s.o.n->forAll(t|$t > 9), most: x|$x.s.o.n->max(), next: x|$x.s.o.n->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 0, 0, true, false, false, true, null, null]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V l.nm.without.dot t::RT
+s::L.all()->filter(x|!$x.s.o.nm->contains('b'))->project(~[l: x|$x.l])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V l.nm.none.dot t::RT
+s::L.all()->filter(x|$x.s.o.nm->joinStrings(',') == '')->project(~[l: x|$x.l])
+@@a
+[2]
+[3]
+[4]
+@@q V l.opt.map t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s.o->map(e|$e.opt)->size(), count: x|$x.s.o->map(e|$e.opt)->count(), empty: x|$x.s.o->map(e|$e.opt)->isEmpty(), there: x|$x.s.o->map(e|$e.opt)->isNotEmpty(), has: x|$x.s.o->map(e|$e.opt)->contains('b'), among: x|'b'->in($x.s.o->map(e|$e.opt)), one: x|$x.s.o->map(e|$e.opt)->in(['a', 'b']), any: x|$x.s.o->map(e|$e.opt)->exists(t|$t == 'b'), all: x|$x.s.o->map(e|$e.opt)->forAll(t|$t == 'b'), joined: x|$x.s.o->map(e|$e.opt)->joinStrings(','), said: x|$x.s.o->map(e|$e.opt)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.nm.map t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s.o->map(e|$e.nm)->size(), count: x|$x.s.o->map(e|$e.nm)->count(), empty: x|$x.s.o->map(e|$e.nm)->isEmpty(), there: x|$x.s.o->map(e|$e.nm)->isNotEmpty(), has: x|$x.s.o->map(e|$e.nm)->contains('b'), among: x|'b'->in($x.s.o->map(e|$e.nm)), one: x|$x.s.o->map(e|$e.nm)->in(['a', 'b']), any: x|$x.s.o->map(e|$e.nm)->exists(t|$t == 'b'), all: x|$x.s.o->map(e|$e.nm)->forAll(t|$t == 'b'), joined: x|$x.s.o->map(e|$e.nm)->joinStrings(','), said: x|$x.s.o->map(e|$e.nm)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.n.map t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s.o->map(e|$e.n)->size(), count: x|$x.s.o->map(e|$e.n)->count(), empty: x|$x.s.o->map(e|$e.n)->isEmpty(), has: x|$x.s.o->map(e|$e.n)->contains(5), any: x|$x.s.o->map(e|$e.n)->exists(t|$t > 4), all: x|$x.s.o->map(e|$e.n)->forAll(t|$t > 9), most: x|$x.s.o->map(e|$e.n)->max(), next: x|$x.s.o->map(e|$e.n)->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 0, 0, true, false, false, true, null, null]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V l.nm.without.map t::RT
+s::L.all()->filter(x|!$x.s.o->map(e|$e.nm)->contains('b'))->project(~[l: x|$x.l])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V l.nm.none.map t::RT
+s::L.all()->filter(x|$x.s.o->map(e|$e.nm)->joinStrings(',') == '')->project(~[l: x|$x.l])
+@@a
+[2]
+[3]
+[4]
+@@q V l.opt.inner t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o.opt)->size(), count: x|$x.s->map(s|$s.o.opt)->count(), empty: x|$x.s->map(s|$s.o.opt)->isEmpty(), there: x|$x.s->map(s|$s.o.opt)->isNotEmpty(), has: x|$x.s->map(s|$s.o.opt)->contains('b'), among: x|'b'->in($x.s->map(s|$s.o.opt)), one: x|$x.s->map(s|$s.o.opt)->in(['a', 'b']), any: x|$x.s->map(s|$s.o.opt)->exists(t|$t == 'b'), all: x|$x.s->map(s|$s.o.opt)->forAll(t|$t == 'b'), joined: x|$x.s->map(s|$s.o.opt)->joinStrings(','), said: x|$x.s->map(s|$s.o.opt)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.nm.inner t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o.nm)->size(), count: x|$x.s->map(s|$s.o.nm)->count(), empty: x|$x.s->map(s|$s.o.nm)->isEmpty(), there: x|$x.s->map(s|$s.o.nm)->isNotEmpty(), has: x|$x.s->map(s|$s.o.nm)->contains('b'), among: x|'b'->in($x.s->map(s|$s.o.nm)), one: x|$x.s->map(s|$s.o.nm)->in(['a', 'b']), any: x|$x.s->map(s|$s.o.nm)->exists(t|$t == 'b'), all: x|$x.s->map(s|$s.o.nm)->forAll(t|$t == 'b'), joined: x|$x.s->map(s|$s.o.nm)->joinStrings(','), said: x|$x.s->map(s|$s.o.nm)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.n.inner t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o.n)->size(), count: x|$x.s->map(s|$s.o.n)->count(), empty: x|$x.s->map(s|$s.o.n)->isEmpty(), has: x|$x.s->map(s|$s.o.n)->contains(5), any: x|$x.s->map(s|$s.o.n)->exists(t|$t > 4), all: x|$x.s->map(s|$s.o.n)->forAll(t|$t > 9), most: x|$x.s->map(s|$s.o.n)->max(), next: x|$x.s->map(s|$s.o.n)->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 0, 0, true, false, false, true, null, null]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V l.nm.without.inner t::RT
+s::L.all()->filter(x|!$x.s->map(s|$s.o.nm)->contains('b'))->project(~[l: x|$x.l])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V l.nm.none.inner t::RT
+s::L.all()->filter(x|$x.s->map(s|$s.o.nm)->joinStrings(',') == '')->project(~[l: x|$x.l])
+@@a
+[2]
+[3]
+[4]
+@@q V l.opt.chain t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o)->map(e|$e.opt)->size(), count: x|$x.s->map(s|$s.o)->map(e|$e.opt)->count(), empty: x|$x.s->map(s|$s.o)->map(e|$e.opt)->isEmpty(), there: x|$x.s->map(s|$s.o)->map(e|$e.opt)->isNotEmpty(), has: x|$x.s->map(s|$s.o)->map(e|$e.opt)->contains('b'), among: x|'b'->in($x.s->map(s|$s.o)->map(e|$e.opt)), one: x|$x.s->map(s|$s.o)->map(e|$e.opt)->in(['a', 'b']), any: x|$x.s->map(s|$s.o)->map(e|$e.opt)->exists(t|$t == 'b'), all: x|$x.s->map(s|$s.o)->map(e|$e.opt)->forAll(t|$t == 'b'), joined: x|$x.s->map(s|$s.o)->map(e|$e.opt)->joinStrings(','), said: x|$x.s->map(s|$s.o)->map(e|$e.opt)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.nm.chain t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o)->map(e|$e.nm)->size(), count: x|$x.s->map(s|$s.o)->map(e|$e.nm)->count(), empty: x|$x.s->map(s|$s.o)->map(e|$e.nm)->isEmpty(), there: x|$x.s->map(s|$s.o)->map(e|$e.nm)->isNotEmpty(), has: x|$x.s->map(s|$s.o)->map(e|$e.nm)->contains('b'), among: x|'b'->in($x.s->map(s|$s.o)->map(e|$e.nm)), one: x|$x.s->map(s|$s.o)->map(e|$e.nm)->in(['a', 'b']), any: x|$x.s->map(s|$s.o)->map(e|$e.nm)->exists(t|$t == 'b'), all: x|$x.s->map(s|$s.o)->map(e|$e.nm)->forAll(t|$t == 'b'), joined: x|$x.s->map(s|$s.o)->map(e|$e.nm)->joinStrings(','), said: x|$x.s->map(s|$s.o)->map(e|$e.nm)->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.n.chain t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o)->map(e|$e.n)->size(), count: x|$x.s->map(s|$s.o)->map(e|$e.n)->count(), empty: x|$x.s->map(s|$s.o)->map(e|$e.n)->isEmpty(), has: x|$x.s->map(s|$s.o)->map(e|$e.n)->contains(5), any: x|$x.s->map(s|$s.o)->map(e|$e.n)->exists(t|$t > 4), all: x|$x.s->map(s|$s.o)->map(e|$e.n)->forAll(t|$t > 9), most: x|$x.s->map(s|$s.o)->map(e|$e.n)->max(), next: x|$x.s->map(s|$s.o)->map(e|$e.n)->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 0, 0, true, false, false, true, null, null]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V l.nm.without.chain t::RT
+s::L.all()->filter(x|!$x.s->map(s|$s.o)->map(e|$e.nm)->contains('b'))->project(~[l: x|$x.l])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V l.nm.none.chain t::RT
+s::L.all()->filter(x|$x.s->map(s|$s.o)->map(e|$e.nm)->joinStrings(',') == '')->project(~[l: x|$x.l])
+@@a
+[2]
+[3]
+[4]
+@@q V l.opt.nested t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o->map(e|$e.opt))->size(), count: x|$x.s->map(s|$s.o->map(e|$e.opt))->count(), empty: x|$x.s->map(s|$s.o->map(e|$e.opt))->isEmpty(), there: x|$x.s->map(s|$s.o->map(e|$e.opt))->isNotEmpty(), has: x|$x.s->map(s|$s.o->map(e|$e.opt))->contains('b'), among: x|'b'->in($x.s->map(s|$s.o->map(e|$e.opt))), one: x|$x.s->map(s|$s.o->map(e|$e.opt))->in(['a', 'b']), any: x|$x.s->map(s|$s.o->map(e|$e.opt))->exists(t|$t == 'b'), all: x|$x.s->map(s|$s.o->map(e|$e.opt))->forAll(t|$t == 'b'), joined: x|$x.s->map(s|$s.o->map(e|$e.opt))->joinStrings(','), said: x|$x.s->map(s|$s.o->map(e|$e.opt))->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, true, true, true, true, true, b, b!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.nm.nested t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o->map(e|$e.nm))->size(), count: x|$x.s->map(s|$s.o->map(e|$e.nm))->count(), empty: x|$x.s->map(s|$s.o->map(e|$e.nm))->isEmpty(), there: x|$x.s->map(s|$s.o->map(e|$e.nm))->isNotEmpty(), has: x|$x.s->map(s|$s.o->map(e|$e.nm))->contains('b'), among: x|'b'->in($x.s->map(s|$s.o->map(e|$e.nm))), one: x|$x.s->map(s|$s.o->map(e|$e.nm))->in(['a', 'b']), any: x|$x.s->map(s|$s.o->map(e|$e.nm))->exists(t|$t == 'b'), all: x|$x.s->map(s|$s.o->map(e|$e.nm))->forAll(t|$t == 'b'), joined: x|$x.s->map(s|$s.o->map(e|$e.nm))->joinStrings(','), said: x|$x.s->map(s|$s.o->map(e|$e.nm))->map(t|$t + '!')])
+@@a
+[1, 1, 1, false, true, false, false, false, false, false, r, r!]
+[2, 0, 0, true, false, false, false, false, false, true, , null]
+[3, 0, 0, true, false, false, false, false, false, true, , null]
+[4, 0, 0, true, false, false, false, false, false, true, , null]
+@@q V l.n.nested t::RT
+s::L.all()->project(~[l: x|$x.l, size: x|$x.s->map(s|$s.o->map(e|$e.n))->size(), count: x|$x.s->map(s|$s.o->map(e|$e.n))->count(), empty: x|$x.s->map(s|$s.o->map(e|$e.n))->isEmpty(), has: x|$x.s->map(s|$s.o->map(e|$e.n))->contains(5), any: x|$x.s->map(s|$s.o->map(e|$e.n))->exists(t|$t > 4), all: x|$x.s->map(s|$s.o->map(e|$e.n))->forAll(t|$t > 9), most: x|$x.s->map(s|$s.o->map(e|$e.n))->max(), next: x|$x.s->map(s|$s.o->map(e|$e.n))->map(t|$t + 1)])
+@@a
+[1, 1, 1, false, true, true, false, 5, 6]
+[2, 0, 0, true, false, false, true, null, null]
+[3, 0, 0, true, false, false, true, null, null]
+[4, 0, 0, true, false, false, true, null, null]
+@@q V l.nm.without.nested t::RT
+s::L.all()->filter(x|!$x.s->map(s|$s.o->map(e|$e.nm))->contains('b'))->project(~[l: x|$x.l])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q V l.nm.none.nested t::RT
+s::L.all()->filter(x|$x.s->map(s|$s.o->map(e|$e.nm))->joinStrings(',') == '')->project(~[l: x|$x.l])
+@@a
+[2]
+[3]
+[4]

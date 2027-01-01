@@ -1,0 +1,1946 @@
+The model-to-model sheet, the people from records and their orders from tables through an association.
+@@seed PlainX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model PlainX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.first }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q PlainX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+[{"k":2,"p":"Bob"}]
+[{"k":3,"p":"Cy"}]
+[{"k":4,"p":"Di"}]
+@@q PlainX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1}},"value":{"first":"Ann","id":1}},"value":{"k":1,"p":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2}},"value":{"first":"Bob","id":2}},"value":{"k":2,"p":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"first":"Cy","id":3}},"value":{"first":"Cy","id":3}},"value":{"k":3,"p":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"first":"Di","id":4}},"value":{"first":"Di","id":4}},"value":{"k":4,"p":"Di"}}]
+@@q PlainX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+[{"k":2,"p":"Bob"}]
+@@q PlainX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q PlainX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'Cy')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q PlainX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Ann, 1]
+[Bob, 1]
+[Cy, 1]
+[Di, 1]
+@@seed ComputedX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ComputedX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.first + ' ' + $src.last }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q ComputedX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann Lee"}]
+[{"k":2,"p":"Bob Ray"}]
+[{"k":3,"p":"Cy Fox"}]
+[{"k":4,"p":"Di Orr"}]
+@@q ComputedX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"p":"Ann Lee"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"p":"Bob Ray"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"p":"Cy Fox"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"k":4,"p":"Di Orr"}}]
+@@q ComputedX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann Lee"}]
+[{"k":2,"p":"Bob Ray"}]
+@@q ComputedX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Orr]
+@@q ComputedX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'Cy Fox')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q ComputedX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Ann Lee, 1]
+[Bob Ray, 1]
+[Cy Fox, 1]
+[Di Orr, 1]
+@@seed ChosenX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ChosenX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: if($src.id > 2, |'big', |'small') }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q ChosenX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"small"}]
+[{"k":2,"p":"small"}]
+[{"k":3,"p":"big"}]
+[{"k":4,"p":"big"}]
+@@q ChosenX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1}},"value":{"id":1}},"value":{"k":1,"p":"small"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2}},"value":{"id":2}},"value":{"k":2,"p":"small"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3}},"value":{"id":3}},"value":{"k":3,"p":"big"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4}},"value":{"id":4}},"value":{"k":4,"p":"big"}}]
+@@q ChosenX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"small"}]
+[{"k":2,"p":"small"}]
+@@q ChosenX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, small]
+[2, small]
+[3, big]
+[4, big]
+@@q ChosenX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'big')->project([t|$t.k], ['k'])
+@@a
+[3]
+[4]
+@@q ChosenX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[big, 2]
+[small, 2]
+@@seed NumberX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model NumberX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.id * 10 }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q NumberX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":10}]
+[{"k":2,"p":20}]
+[{"k":3,"p":30}]
+[{"k":4,"p":40}]
+@@q NumberX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1}},"value":{"id":1}},"value":{"k":1,"p":10}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2}},"value":{"id":2}},"value":{"k":2,"p":20}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3}},"value":{"id":3}},"value":{"k":3,"p":30}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4}},"value":{"id":4}},"value":{"k":4,"p":40}}]
+@@q NumberX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":10}]
+[{"k":2,"p":20}]
+@@q NumberX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, 10]
+[2, 20]
+[3, 30]
+[4, 40]
+@@q NumberX filter ask::RT
+ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q NumberX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[10, 1]
+[20, 1]
+[30, 1]
+[40, 1]
+@@seed MaybeX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model MaybeX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.firm.name }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q MaybeX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Acme"}]
+[{"k":2,"p":null}]
+[{"k":3,"p":"Bolt"}]
+[{"k":4,"p":null}]
+@@q MaybeX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"k":1,"p":"Acme"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"firm":null}},"value":{"id":2,"firm":null}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"firm":{"name":"Bolt"}}},"value":{"id":3,"firm":{"name":"Bolt"}}},"value":{"k":3,"p":"Bolt"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"firm":null}},"value":{"id":4,"firm":null}},"value":{"k":4,"p":null}}]
+@@q MaybeX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Acme"}]
+[{"k":2,"p":null}]
+@@q MaybeX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Acme]
+[2, null]
+[3, Bolt]
+[4, null]
+@@q MaybeX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'Bolt')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q MaybeX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+[4]
+@@q MaybeX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Acme, 1]
+[Bolt, 1]
+[null, 2]
+@@seed EnumX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model EnumX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Enum ask::Sz { Small, Big } Class ask::T { k: Integer[1]; p: ask::Sz[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: EnumerationMapping SZ: $src.id } ask::Sz: EnumerationMapping SZ { Small: [1, 2], Big: [3, 4] }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q EnumX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Small"}]
+[{"k":2,"p":"Small"}]
+[{"k":3,"p":"Big"}]
+[{"k":4,"p":"Big"}]
+@@q EnumX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1}},"value":{"id":1}},"value":{"k":1,"p":"Small"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2}},"value":{"id":2}},"value":{"k":2,"p":"Small"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3}},"value":{"id":3}},"value":{"k":3,"p":"Big"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4}},"value":{"id":4}},"value":{"k":4,"p":"Big"}}]
+@@q EnumX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Small"}]
+[{"k":2,"p":"Small"}]
+@@q EnumX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Small]
+[2, Small]
+[3, Big]
+[4, Big]
+@@q EnumX filter ask::RT
+ask::T.all()->filter(t|$t.p == ask::Sz.Big)->project([t|$t.k], ['k'])
+@@a
+[3]
+[4]
+@@q EnumX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Big, 2]
+[Small, 2]
+@@seed FunctionX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model FunctionX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+function ask::full(s: ask::S[1]): String[1] { $s.first + ' ' + $s.last }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: ask::full($src) }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q FunctionX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann Lee"}]
+[{"k":2,"p":"Bob Ray"}]
+[{"k":3,"p":"Cy Fox"}]
+[{"k":4,"p":"Di Orr"}]
+@@q FunctionX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"p":"Ann Lee"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"p":"Bob Ray"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"p":"Cy Fox"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"k":4,"p":"Di Orr"}}]
+@@q FunctionX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann Lee"}]
+[{"k":2,"p":"Bob Ray"}]
+@@q FunctionX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Orr]
+@@q FunctionX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'Cy Fox')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q FunctionX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Ann Lee, 1]
+[Bob Ray, 1]
+[Cy Fox, 1]
+[Di Orr, 1]
+@@seed ValuesX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ValuesX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.item }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q ValuesX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":["pen","ink"]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":["cup"]}]
+[{"k":4,"p":["box"]}]
+@@q ValuesX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"p":["pen","ink"]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":["cup"]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box"}]}},"value":{"id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":["box"]}}]
+@@q ValuesX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":["pen","ink"]}]
+[{"k":2,"p":[]}]
+@@q ValuesX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q ValuesX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(v|$v == 'pen'))->project([t|$t.k], ['k'])
+@@a
+[1]
+@@q ValuesX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+@@q ValuesX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@seed CountX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model CountX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->size() }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q CountX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":2}]
+[{"k":2,"p":0}]
+[{"k":3,"p":1}]
+[{"k":4,"p":1}]
+@@q CountX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1}},"value":{"id":1}},"value":{"k":1,"p":2}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2}},"value":{"id":2}},"value":{"k":2,"p":0}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3}},"value":{"id":3}},"value":{"k":3,"p":1}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4}},"value":{"id":4}},"value":{"k":4,"p":1}}]
+@@q CountX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":2}]
+[{"k":2,"p":0}]
+@@q CountX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q CountX filter ask::RT
+ask::T.all()->filter(t|$t.p == 2)->project([t|$t.k], ['k'])
+@@a
+[1]
+@@q CountX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@seed SumX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model SumX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.qty->sum() }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q SumX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":3}]
+[{"k":2,"p":null}]
+[{"k":3,"p":30}]
+[{"k":4,"p":5}]
+@@wrong not what legend-pure answers
+@@q SumX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"qty":2},{"qty":1}]}},"value":{"id":1,"orders":[{"qty":2},{"qty":1}]}},"value":{"k":1,"p":3}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"qty":30}]}},"value":{"id":3,"orders":[{"qty":30}]}},"value":{"k":3,"p":30}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"qty":5}]}},"value":{"id":4,"orders":[{"qty":5}]}},"value":{"k":4,"p":5}}]
+@@wrong not what legend-pure answers
+@@q SumX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":3}]
+[{"k":2,"p":null}]
+@@wrong not what legend-pure answers
+@@q SumX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, 3]
+[2, null]
+[3, 30]
+[4, 5]
+@@wrong not what legend-pure answers
+@@q SumX filter ask::RT
+ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q SumX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[3, 1]
+[30, 1]
+[5, 1]
+[null, 1]
+@@wrong not what legend-pure answers
+@@seed JoinedX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model JoinedX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.item->joinStrings(',') }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q JoinedX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen,ink"}]
+[{"k":2,"p":""}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
+@@q JoinedX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"p":"pen,ink"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":""}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":"cup"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box"}]}},"value":{"id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":"box"}}]
+@@q JoinedX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"pen,ink"}]
+[{"k":2,"p":""}]
+@@q JoinedX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@q JoinedX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'cup')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q JoinedX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[box, 1]
+[cup, 1]
+[null, 1]
+[pen,ink, 1]
+@@wrong not what legend-pure answers
+@@seed ObjectX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ObjectX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::F[0..1]; } Class ask::F { nm: String[1]; city: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.firm } *ask::F: Pure { ~src ask::SF nm: $src.name, city: $src.city }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q ObjectX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"k":1,"p":{"nm":"Acme","city":"Rome"}}]
+[{"k":2,"p":null}]
+[{"k":3,"p":{"nm":"Bolt","city":"Oslo"}}]
+[{"k":4,"p":null}]
+@@q ObjectX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"firm":{"city":"Rome","name":"Acme"}}},"value":{"id":1,"firm":{"city":"Rome","name":"Acme"}}},"value":{"k":1,"p":{"nm":"Acme","city":"Rome"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"firm":null}},"value":{"id":2,"firm":null}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"firm":{"city":"Oslo","name":"Bolt"}}},"value":{"id":3,"firm":{"city":"Oslo","name":"Bolt"}}},"value":{"k":3,"p":{"nm":"Bolt","city":"Oslo"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"firm":null}},"value":{"id":4,"firm":null}},"value":{"k":4,"p":null}}]
+@@q ObjectX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"k":1,"p":{"nm":"Acme","city":"Rome"}}]
+[{"k":2,"p":null}]
+@@q ObjectX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
+@@a
+[1, Acme]
+[2, null]
+[3, Bolt]
+[4, null]
+@@q ObjectX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
+@@a
+[1, Acme, Rome]
+[2, null, null]
+[3, Bolt, Oslo]
+[4, null, null]
+@@q ObjectX filter ask::RT
+ask::T.all()->filter(t|$t.p.nm == 'Bolt')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q ObjectX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+[4]
+@@seed ListX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model ListX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::O[*]; } Class ask::O { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders } *ask::O: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q ListX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","qty":2,"note":"red"},{"item":"ink","qty":1,"note":null}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}]
+[{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}]
+@@q ListX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","note":"red","qty":2},{"item":"ink","note":null,"qty":1}]}},"value":{"id":1,"orders":[{"item":"pen","note":"red","qty":2},{"item":"ink","note":null,"qty":1}]}},"value":{"k":1,"p":[{"item":"pen","qty":2,"note":"red"},{"item":"ink","qty":1,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup","note":null,"qty":30}]}},"value":{"id":3,"orders":[{"item":"cup","note":null,"qty":30}]}},"value":{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box","note":"big","qty":5}]}},"value":{"id":4,"orders":[{"item":"box","note":"big","qty":5}]}},"value":{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}}]
+@@q ListX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","qty":2,"note":"red"},{"item":"ink","qty":1,"note":null}]}]
+[{"k":2,"p":[]}]
+@@q ListX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q ListX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
+@@a
+[1, ink, 1]
+[1, pen, 2]
+[2, null, null]
+[3, cup, 30]
+[4, box, 5]
+@@q ListX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
+@@a
+[1]
+@@q ListX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+@@q ListX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@seed KeptX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model KeptX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::O[*]; } Class ask::O { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->filter(o|$o.qty > 1) } *ask::O: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q KeptX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","qty":2,"note":"red"}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}]
+[{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}]
+@@q KeptX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","note":"red","qty":2},{"item":"ink","note":null,"qty":1}]}},"value":{"id":1,"orders":[{"item":"pen","note":"red","qty":2},{"item":"ink","note":null,"qty":1}]}},"value":{"k":1,"p":[{"item":"pen","qty":2,"note":"red"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup","note":null,"qty":30}]}},"value":{"id":3,"orders":[{"item":"cup","note":null,"qty":30}]}},"value":{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box","note":"big","qty":5}]}},"value":{"id":4,"orders":[{"item":"box","note":"big","qty":5}]}},"value":{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}}]
+@@q KeptX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","qty":2,"note":"red"}]}]
+[{"k":2,"p":[]}]
+@@q KeptX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q KeptX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
+@@a
+[1, pen, 2]
+[2, null, null]
+[3, cup, 30]
+[4, box, 5]
+@@q KeptX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
+@@a
+[1]
+@@q KeptX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+@@q KeptX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@seed DeepX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model DeepX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::O[*]; } Class ask::O { item: String[1]; maker: ask::K[0..1]; } Class ask::K { nm: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders } *ask::O: Pure { ~src ask::SO item: $src.item, maker: $src.maker } *ask::K: Pure { ~src ask::SM nm: $src.name }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q DeepX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{ask::T{k, p{item, maker{nm}}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","maker":{"nm":"Bic"}},{"item":"ink","maker":null}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup","maker":{"nm":"Ikea"}}]}]
+[{"k":4,"p":[{"item":"box","maker":null}]}]
+@@q DeepX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{ask::T{k, p{item, maker{nm}}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","maker":{"name":"Bic"}},{"item":"ink","maker":null}]}},"value":{"id":1,"orders":[{"item":"pen","maker":{"name":"Bic"}},{"item":"ink","maker":null}]}},"value":{"k":1,"p":[{"item":"pen","maker":{"nm":"Bic"}},{"item":"ink","maker":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup","maker":{"name":"Ikea"}}]}},"value":{"id":3,"orders":[{"item":"cup","maker":{"name":"Ikea"}}]}},"value":{"k":3,"p":[{"item":"cup","maker":{"nm":"Ikea"}}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box","maker":null}]}},"value":{"id":4,"orders":[{"item":"box","maker":null}]}},"value":{"k":4,"p":[{"item":"box","maker":null}]}}]
+@@q DeepX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{ask::T{k, p{item, maker{nm}}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","maker":{"nm":"Bic"}},{"item":"ink","maker":null}]}]
+[{"k":2,"p":[]}]
+@@q DeepX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q DeepX colsDeep ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.maker.nm], ['k', 'v'])
+@@a
+[1, Bic]
+[1, null]
+[2, null]
+[3, Ikea]
+[4, null]
+@@q DeepX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
+@@a
+[1]
+@@q DeepX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+@@q DeepX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@seed NestedX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model NestedX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::O[*]; } Class ask::O { item: String[1]; parts: ask::P[*]; } Class ask::P { nm: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders } *ask::O: Pure { ~src ask::SO item: $src.item, parts: $src.parts } *ask::P: Pure { ~src ask::SP nm: $src.name }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q NestedX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{ask::T{k, p{item, parts{nm}}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","parts":[{"nm":"nib"},{"nm":"cap"}]},{"item":"ink","parts":[]}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup","parts":[{"nm":"lid"}]}]}]
+[{"k":4,"p":[{"item":"box","parts":[]}]}]
+@@q NestedX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{ask::T{k, p{item, parts{nm}}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","parts":[{"name":"nib"},{"name":"cap"}]},{"item":"ink","parts":[]}]}},"value":{"id":1,"orders":[{"item":"pen","parts":[{"name":"nib"},{"name":"cap"}]},{"item":"ink","parts":[]}]}},"value":{"k":1,"p":[{"item":"pen","parts":[{"nm":"nib"},{"nm":"cap"}]},{"item":"ink","parts":[]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup","parts":[{"name":"lid"}]}]}},"value":{"id":3,"orders":[{"item":"cup","parts":[{"name":"lid"}]}]}},"value":{"k":3,"p":[{"item":"cup","parts":[{"nm":"lid"}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box","parts":[]}]}},"value":{"id":4,"orders":[{"item":"box","parts":[]}]}},"value":{"k":4,"p":[{"item":"box","parts":[]}]}}]
+@@q NestedX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{ask::T{k, p{item, parts{nm}}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen","parts":[{"nm":"nib"},{"nm":"cap"}]},{"item":"ink","parts":[]}]}]
+[{"k":2,"p":[]}]
+@@q NestedX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q NestedX colsDeep ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.parts.nm], ['k', 'v'])
+@@a
+[1, cap]
+[1, nib]
+[1, null]
+[2, null]
+[3, lid]
+[4, null]
+@@q NestedX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
+@@a
+[1]
+@@q NestedX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[2]
+@@q NestedX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@seed MadeX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model MadeX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::F[1]; } Class ask::F { nm: String[1]; city: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: ^ask::SF(name = $src.first + '!', city = $src.last) } *ask::F: Pure { ~src ask::SF nm: $src.name, city: $src.city }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q MadeX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"k":1,"p":{"nm":"Ann!","city":"Lee"}}]
+[{"k":2,"p":{"nm":"Bob!","city":"Ray"}}]
+[{"k":3,"p":{"nm":"Cy!","city":"Fox"}}]
+[{"k":4,"p":{"nm":"Di!","city":"Orr"}}]
+@@q MadeX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"p":{"nm":"Ann!","city":"Lee"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"p":{"nm":"Bob!","city":"Ray"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"p":{"nm":"Cy!","city":"Fox"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"k":4,"p":{"nm":"Di!","city":"Orr"}}}]
+@@q MadeX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"k":1,"p":{"nm":"Ann!","city":"Lee"}}]
+[{"k":2,"p":{"nm":"Bob!","city":"Ray"}}]
+@@q MadeX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
+@@a
+[1, Ann!]
+[2, Bob!]
+[3, Cy!]
+[4, Di!]
+@@q MadeX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
+@@a
+[1, Ann!, Lee]
+[2, Bob!, Ray]
+[3, Cy!, Fox]
+[4, Di!, Orr]
+@@q MadeX filter ask::RT
+ask::T.all()->filter(t|$t.p.nm == 'Cy!')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q MadeX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+@@seed MadeMaybeX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model MadeMaybeX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::F[0..1]; } Class ask::F { nm: String[1]; city: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: if($src.id > 2, |^ask::SF(name = $src.first, city = 'x'), |[]) } *ask::F: Pure { ~src ask::SF nm: $src.name, city: $src.city }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q MadeMaybeX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":null}]
+[{"k":3,"p":{"nm":"Cy","city":"x"}}]
+[{"k":4,"p":{"nm":"Di","city":"x"}}]
+@@q MadeMaybeX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1}},"value":{"first":"Ann","id":1}},"value":{"k":1,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2}},"value":{"first":"Bob","id":2}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"first":"Cy","id":3}},"value":{"first":"Cy","id":3}},"value":{"k":3,"p":{"nm":"Cy","city":"x"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"first":"Di","id":4}},"value":{"first":"Di","id":4}},"value":{"k":4,"p":{"nm":"Di","city":"x"}}}]
+@@q MadeMaybeX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":null}]
+@@q MadeMaybeX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
+@@a
+[1, null]
+[2, null]
+[3, Cy]
+[4, Di]
+@@q MadeMaybeX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
+@@a
+[1, null, null]
+[2, null, null]
+[3, Cy, x]
+[4, Di, x]
+@@q MadeMaybeX filter ask::RT
+ask::T.all()->filter(t|$t.p.nm == 'Cy')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q MadeMaybeX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+[1]
+[2]
+@@seed MadeEachX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model MadeEachX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::O[*]; } Class ask::O { item: String[1]; qty: Integer[1]; note: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->map(o|^ask::SO(id = $o.id, item = $o.item + '!', qty = $o.qty * 2)) } *ask::O: Pure { ~src ask::SO item: $src.item, qty: $src.qty, note: $src.note }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q MadeEachX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"ink!","qty":2,"note":null}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup!","qty":60,"note":null}]}]
+[{"k":4,"p":[{"item":"box!","qty":10,"note":null}]}]
+@@q MadeEachX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"ink!","qty":2,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"p":[{"item":"cup!","qty":60,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"orders":[{"item":"box","qty":5}]}},"value":{"id":4,"orders":[{"item":"box","qty":5}]}},"value":{"k":4,"p":[{"item":"box!","qty":10,"note":null}]}}]
+@@q MadeEachX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
+@@a
+[{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"ink!","qty":2,"note":null}]}]
+[{"k":2,"p":[]}]
+@@q MadeEachX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
+@@a
+[1, ink!]
+[1, pen!]
+[2, null]
+[3, cup!]
+[4, box!]
+@@q MadeEachX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
+@@a
+[1, ink!, 2]
+[1, pen!, 4]
+[2, null, null]
+[3, cup!, 60]
+[4, box!, 10]
+@@q MadeEachX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen!'))->project([t|$t.k], ['k'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q MadeEachX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q MadeEachX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@seed MadeEachOwnerX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model MadeEachOwnerX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::SL { owner: String[1]; item: String[1]; } Class ask::T { k: Integer[1]; p: ask::L[*]; } Class ask::L { owner: String[1]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders->map(o|^ask::SL(owner = $src.first, item = $o.item)) } *ask::L: Pure { ~src ask::SL owner: $src.owner, item: $src.item }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q MadeEachOwnerX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+@@q MadeEachOwnerX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+@@q MadeEachOwnerX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+@@q MadeEachOwnerX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+@@q MadeEachOwnerX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
+@@a
+[1, Ann, ink]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+[4, Di, box]
+@@q MadeEachOwnerX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q MadeEachOwnerX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q MadeEachOwnerX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@seed StarredX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model StarredX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: ask::E[*]; } Class ask::E { owner: String[1]; item: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src } *ask::E: Pure { ~src ask::S owner: $src.first, item*: $src.orders.item }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q StarredX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX cols2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX filter ask::RT
+ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX none ask::RT
+ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@q StarredX size ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
+@@a
+!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+@@seed SetFilterX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model SetFilterX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S ~filter $src.id != 3 k: $src.id, p: $src.first }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q SetFilterX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+[{"k":2,"p":"Bob"}]
+[{"k":4,"p":"Di"}]
+@@q SetFilterX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1}},"value":{"first":"Ann","id":1}},"value":{"k":1,"p":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2}},"value":{"first":"Bob","id":2}},"value":{"k":2,"p":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"first":"Di","id":4}},"value":{"first":"Di","id":4}},"value":{"k":4,"p":"Di"}}]
+@@q SetFilterX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+[{"k":2,"p":"Bob"}]
+@@q SetFilterX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Ann]
+[2, Bob]
+[4, Di]
+@@q SetFilterX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'Di')->project([t|$t.k], ['k'])
+@@a
+[4]
+@@q SetFilterX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Ann, 1]
+[Bob, 1]
+[Di, 1]
+@@seed UnionX
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model UnionX
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::T { k: Integer[1]; p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) } ask::T[a]: Pure { ~src ask::S ~filter $src.id <= 2 k: $src.id, p: $src.first } ask::T[b]: Pure { ~src ask::S ~filter $src.id > 2 k: $src.id, p: $src.last }
+  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray"},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"}},{"id":4,"first":"Di","last":"Orr"}]'; } }# ] ]; }
+@@q UnionX fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+[{"k":2,"p":"Bob"}]
+[{"k":3,"p":"Fox"}]
+[{"k":4,"p":"Orr"}]
+@@q UnionX checked ask::RT
+ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1}},"value":{"first":"Ann","id":1}},"value":{"k":1,"p":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\"}"},"value":{"first":"Bob","id":2}},"value":{"first":"Bob","id":2}},"value":{"k":2,"p":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"}}"},"value":{"id":3,"last":"Fox"}},"value":{"id":3,"last":"Fox"}},"value":{"k":3,"p":"Fox"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\"}"},"value":{"id":4,"last":"Orr"}},"value":{"id":4,"last":"Orr"}},"value":{"k":4,"p":"Orr"}}]
+@@q UnionX first2 ask::RT
+ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
+@@a
+[{"k":1,"p":"Ann"}]
+[{"k":2,"p":"Bob"}]
+@@q UnionX cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Fox]
+[4, Orr]
+@@q UnionX filter ask::RT
+ask::T.all()->filter(t|$t.p == 'Fox')->project([t|$t.k], ['k'])
+@@a
+[3]
+@@q UnionX grouped ask::RT
+ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
+@@a
+[Ann, 1]
+[Bob, 1]
+[Fox, 1]
+[Orr, 1]

@@ -75,6 +75,18 @@ class WarehouseServerTest {
         return new HttpResult(r.statusCode(), r.body());
     }
 
+    /** A file sent for a session's statements to read. */
+    static HttpResult sendFile(TestServer server, String session, String digest, String bytes, String token)
+            throws Exception {
+        HttpCall c = API.sendFile(session, digest, token);
+        return sendTo(server, new HttpCall(c.method(), c.path(), c.headers(), bytes));
+    }
+
+    static String sha256(String bytes) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(bytes.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     static String login(String user, String password) throws Exception {
         return API.token(send(API.login(user, password))).token();
     }
@@ -195,7 +207,7 @@ class WarehouseServerTest {
     @Test
     void noStatementCanChangeWhoTheUserIs() throws Exception {
         String b = login("bob", "bob-pw");
-        String session = API.session(send(API.openSession("main", b))).sessionId();
+        String session = API.session(send(API.openSession("main", null, b))).sessionId();
         // the old way to claim an identity, and a temp macro over the identity function's name
         for (String attempt : List.of("SET VARIABLE app_user = 'alice'", "CREATE TEMP MACRO authenticated_user() AS 'alice'")) {
             assertTrue(run(b, StatementRequest.of(attempt).inSession(session)) instanceof SqlApiBinding.Done, attempt);
@@ -234,7 +246,7 @@ class WarehouseServerTest {
     void anotherUsersSessionDoesNotExistToYou() throws Exception {
         String a = login("alice", "alice-pw");
         String b = login("bob", "bob-pw");
-        String session = API.session(send(API.openSession("main", a))).sessionId();
+        String session = API.session(send(API.openSession("main", null, a))).sessionId();
         HttpResult asBob = send(API.submit(StatementRequest.of("SELECT 1").inSession(session), b));
         assertEquals(404, asBob.status(), asBob.body());
         HttpResult asAlice = send(API.submit(StatementRequest.of("SELECT system.main.authenticated_user()").inSession(session), a));
@@ -244,6 +256,53 @@ class WarehouseServerTest {
         assertEquals(200, send(API.closeSession(session, a)).status());
         assertEquals(404, send(API.submit(StatementRequest.of("SELECT 1").inSession(session), a)).status(),
                 "a closed session is gone");
+    }
+
+    @Test
+    void aFileSentForASessionIsReadThereAndIsGoneWithIt() throws Exception {
+        String a = login("alice", "alice-pw");
+        String session = API.session(send(API.openSession("main", 60, a))).sessionId();
+        String csv = "a\n1\n2\n";
+        HttpResult others = sendFile(server, session, sha256("another"), csv, a);
+        assertEquals(400, others.status(), others.body());
+        assertTrue(others.body().contains("the bytes sent are not those of the SHA-256 " + sha256("another")), others.body());
+        Path file = Path.of(API.file(sendFile(server, session, sha256(csv), csv, a)));
+        Path folder = java.util.Objects.requireNonNull(file.getParent());
+        try (var held = Files.list(folder)) {
+            assertEquals(List.of(file), held.toList(), "the refused bytes are not kept");
+        }
+        SqlApiBinding.Step read = run(a, StatementRequest.of("SELECT CAST(sum(a) AS VARCHAR) FROM read_csv(?)")
+                .withParameters(List.of(file.toString())).inSession(session));
+        assertEquals("3", str(rows(a, (SqlApiBinding.Done) read).get(0).get(0)));
+        assertEquals(404, sendFile(server, session, sha256(csv), csv, login("bob", "bob-pw")).status(),
+                "another's session does not exist to you");
+        send(API.closeSession(session, a));
+        assertTrue(Files.notExists(folder), "its folder is gone with the session");
+        assertEquals(404, sendFile(server, session, sha256(csv), csv, a).status());
+    }
+
+    /** A raise of legend-lite's is found by the marks round it (U+001F), the last of them the message's last character. */
+    @Test
+    void aFailuresWordsKeepTheMarksOfARaise() throws Exception {
+        SqlApiBinding.Step failed = run(login("alice", "alice-pw"), StatementRequest.of(
+                "SELECT error(chr(31) || 'LG#1' || chr(31))"));
+        assertEquals("Invalid Input Error: \u001fLG#1\u001f", ((SqlApiBinding.Failed) failed).error().message());
+    }
+
+    @Test
+    void aTransactionThatAnotherClashedWithIsRefusedByACodeOfItsOwn() throws Exception {
+        String a = login("alice", "alice-pw");
+        query(a, "CREATE OR REPLACE TABLE clashing AS SELECT 1 AS n");
+        List<String> two = List.of(API.session(send(API.openSession("main", null, a))).sessionId(),
+                API.session(send(API.openSession("main", null, a))).sessionId());
+        List<SqlApiBinding.Step> ended = new ArrayList<>();
+        for (String session : two) {
+            assertTrue(run(a, StatementRequest.of("BEGIN TRANSACTION").inSession(session)) instanceof SqlApiBinding.Done);
+            ended.add(run(a, StatementRequest.of("UPDATE clashing SET n = 2").inSession(session)));
+        }
+        assertTrue(ended.get(0) instanceof SqlApiBinding.Done, ended.get(0).toString());
+        assertEquals(ErrorCode.CONFLICT, ((SqlApiBinding.Failed) ended.get(1)).error().code());
+        for (String session : two) send(API.closeSession(session, a));
     }
 
     @Test
@@ -418,6 +477,21 @@ class WarehouseServerTest {
                 "SELECT union_value(k := 1) AS u"))).error();
         assertEquals(ErrorCode.UNSUPPORTED_TYPE, e.code());
         assertTrue(e.message().contains("'u'") && e.message().contains("UNION"), e.message());
+    }
+
+    @Test
+    void aBareNullIsCarriedWithDuckDbTwosTypeForIt() throws Exception {
+        // DuckDB 2 types a bare NULL "NULL" (DuckDB 1.5 typed one INTEGER): carried as DuckDB's driver carries it, by
+        // its name, every value null, alone and nested (Arrow's Null in an Arrow chunk: WarehouseArrowTest)
+        String t = login("alice", "alice-pw");
+        SqlApiBinding.Done done = (SqlApiBinding.Done) run(t, StatementRequest.of(
+                "SELECT NULL AS n, [NULL] AS l, {'a': NULL} AS s FROM range(2)"));
+        assertEquals(List.of("\"NULL\"", "\"NULL\"[]", "STRUCT(a \"NULL\")"),
+                done.status().result().columns().stream().map(SqlApi.Column::type).toList());
+        List<List<Json.Node>> rows = rows(t, done);
+        assertEquals(2, rows.size());
+        assertEquals("[null,{\"value\":[null],\"text\":\"[NULL]\"},{\"value\":{\"a\":null},\"text\":\"{'a': NULL}\"}]",
+                Json.toCompact(new Json.Arr(rows.get(1))));
     }
 
     @Test

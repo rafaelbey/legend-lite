@@ -71,7 +71,10 @@ class LegacyReachbackCensusTest {
             // knowledge kernel; its two reaches (the surface lookup, the
             // package-local include probe) are the whole of Phase E's
             // consumption of the authored include graph
-            "core/src/main/java/com/legend/normalizer/MappingClosures.java", 2,
+            // 2 -> 1 (2026-12-24, a runtime's JSON connection stops writing
+            // sets into its mappings): a mapping is read as written, so the
+            // include probe goes through the one lookup
+            "core/src/main/java/com/legend/normalizer/MappingClosures.java", 1,
             // SURFACE CONTRACT: the Pure metamodel API presents the
             // AUTHORED mapping (includes + own lists; .pure navigation
             // does its own traversal)

@@ -44,8 +44,9 @@ import java.util.List;
  * about an answer. What is its own, each a setting of a class Jetty ships, at the limits the server's settings name
  * ({@link Transport.Limits}: each a flag, each default read from the machine; the plan's D4):
  * <ul>
- *   <li><b>Threads:</b> one pool of platform threads (a native driver's call would hold a virtual thread's carrier:
- *       the homework's section 14 measured it), sized for the requests that run a query, those of every other route,
+ *   <li><b>Threads:</b> one pool of platform threads, each with a route's stack ({@link Transport#STACK}; a native
+ *       driver's call would hold a virtual thread's carrier: the homework's section 14 measured it), sized for the
+ *       requests that run a query, those of every other route,
  *       the paths answered always, and the acceptor and selectors Jetty takes from the same pool. Jetty reserves
  *       none of them for itself ({@code setReservedThreads(0)}): every thread serves the pool's queue.</li>
  *   <li><b>The requests that run a query</b> ({@link Transport.Binder}'s {@code runs}): {@link QoSHandler} admits
@@ -113,7 +114,19 @@ public final class JettyTransport implements Transport {
         Transport.Limits limits = listen.limits();
         int selectors = selectors();
         int threads = limits.queries() + limits.control() + FREE + ACCEPTORS + selectors;
-        QueuedThreadPool pool = new QueuedThreadPool(threads, Math.min(8, threads));
+        QueuedThreadPool pool = new QueuedThreadPool(threads, Math.min(8, threads)) {
+            // EVERY THREAD WITH A ROUTE'S STACK (Transport.STACK, 2026-12-16): the pool's thread as Jetty's own
+            // newThread makes it, its stack aside. The acceptor and the selectors are the pool's threads too.
+            @Override
+            public Thread newThread(Runnable job) {
+                Thread thread = new Thread(null, job, getName(), Transport.STACK);
+                thread.setDaemon(isDaemon());
+                thread.setPriority(getThreadsPriority());
+                thread.setName(getName() + "-" + thread.threadId());
+                thread.setContextClassLoader(getClass().getClassLoader());
+                return thread;
+            }
+        };
         pool.setName("legend-http");
         // NO THREAD RESERVED (the audit of this step, 2026-12-12, must-fix 1): by default Jetty parks some of the
         // pool's threads for its own execution strategy, more of them the more processors and the larger the pool

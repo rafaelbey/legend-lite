@@ -42,6 +42,18 @@ public final class StagedRows {
                 grid.info()), letInfo);
     }
 
+    /** A KEPT RELATION LET's binding (phase 5 of the Deephaven landing, its first unit:
+     *  docs/designs/2026-12-18-deephaven-landing-phase-5.md): {@code let} bound, for the lets and the statement after
+     *  it, to a read of the table its session holds, made by an earlier step of the plan, the statement whose identity
+     *  is {@code identity}, its columns {@code columns}, that statement's outputs in order. The planner plans the step
+     *  ({@code SqlDialect.keepsRelationLets}); the node is minted here, with the staged lets' others: a typed node is
+     *  minted only in the compiler's layers, never in the planner
+     *  ({@code ArchitectureTest.typedNodesAreMintedOnlyByCompilerLayers}). */
+    public static TypedLet heldBoundTo(TypedLet let, String identity, java.util.List<com.legend.sql.OutputCol> columns) {
+        return new TypedLet(let.name(), new com.legend.compiler.spec.typed.TypedHeldTable(identity, columns,
+                let.value().info()), let.info());
+    }
+
     /** The temporary table a RAW GRID let read after a later effect is staged into on the program road (the walk
      *  deletion, 2026-11-06): the let's name and its place in the body, so the test door that stages it and the
      *  asserts' planners that read it name one table, planned apart. */
@@ -98,7 +110,7 @@ public final class StagedRows {
         while (!work.isEmpty()) {
             com.legend.compiler.spec.typed.TypedSpec n = work.poll();
             if (n instanceof TypedTableReference tr) {
-                stores.add(tr.store());
+                stores.add(tr.connectedStore());
             }
             work.addAll(n.children());
         }
@@ -242,8 +254,8 @@ public final class StagedRows {
                             inner.addAll(t.tables());
                             innerAny |= t.any();
                         }
-                    } catch (com.legend.error.TypeInferenceException e) {
-                        innerAny = true;   // an un-typeable callee cannot run; taken to touch any table
+                    } catch (com.legend.error.TypeInferenceException | com.legend.error.NotImplementedException e) {
+                        innerAny = true;   // an un-typeable callee (the model's error or lite's gap) cannot run; taken to touch any table
                     }
                     callee = new Touched(inner, innerAny);
                     memo.put(uc.callee().id(), callee);

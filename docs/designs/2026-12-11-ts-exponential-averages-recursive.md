@@ -34,6 +34,12 @@ this design's audit, and the ClickHouse 10 × 5,040 row was reproduced):
 | daily, 2,000 × 5,040 | 1.53 / 1.52 s | 1.65 / 2.02 s | | |
 | minute bars, 100 × 98,280 | 1.30 / 1.75 s | 1.83 / 5.85 s | | |
 
+*Corrected 2026-12-18 (the user, of landing `ema` with this correction: "Land the slow ema yes"):* the DuckDB
+column's recursive figures were taken on DuckDB 2 (a bare `pip install duckdb` gave the newest), not on the 1.5.6 lite
+ships. On 1.5.6 the recursion is slow: one line of 20,000 rows takes 27.7 s, and 100 lines of 2,000 take 12.3 s
+(0.13 s and 0.04 s on DuckDB 2.0.1), measured in `docs/records/ema-forms-2026-12-17/README.md`. So "for DuckDB" below
+holds for DuckDB 2 only. No answer and no #TS word changes: no word calls the recursion.
+
 Each cell is closed form / recursive. On Postgres and ClickHouse every step re-reads the whole numbered line:
 Postgres's step is a merge join over it, and ClickHouse recomputes the CTE and rebuilds its hash table. So a
 recursion is quadratic per line there. BigQuery refuses it: lite writes the recursion inside a derived table

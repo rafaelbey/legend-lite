@@ -4,6 +4,7 @@
 package com.legend.planner;
 
 import com.legend.Compiler;
+import com.legend.cache.Hash;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.DataStores;
 import com.legend.executionplan.ExecutionPlan;
@@ -124,7 +125,7 @@ class SentStatementsAreThePlansTest {
             }
             reading++;
             ExecutionPlan.LoadStep.File file = new ExecutionPlan.LoadStep.File(new DataRef(DataRef.Namespace.RESOURCE,
-                    "people.csv", DataStores.sha256(csv), csv.length, DataRef.Csv.DEFAULT),
+                    "people.csv", Hash.of(csv).hex(), csv.length, DataRef.Csv.DEFAULT),
                     com.legend.setup.LoadSteps.reads(reads), 500);
             String create = "CREATE TABLE sent_people (NAME VARCHAR(20), AGE INTEGER)";
             ExecutionPlan.Load load = LoadPlanner.load(ExecutionPlan.Load.Cadence.AT_STEP,
@@ -342,6 +343,8 @@ class SentStatementsAreThePlansTest {
                         out.addAll(reads.statements());
                         out.addAll(reads.after());
                     }
+                    case ExecutionPlan.LoadStep.Located l -> throw new IllegalStateException("no file read where it is in"
+                            + " these plans");
                     case ExecutionPlan.LoadStep.Bound b -> throw new IllegalStateException("no host's bound statement"
                             + " in these plans");
                     case ExecutionPlan.LoadStep.Stream r -> throw new IllegalStateException("no host's stream in these"

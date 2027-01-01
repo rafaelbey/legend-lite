@@ -23,7 +23,8 @@ public final class PlanSessions {
      *  a write runs on a database of its own, a database the user names or a URL reaches keeps it). A closed set of
      *  exec's own (2026-11-09, the user's question "why do we have any callbacks?"): a caller names one, exec decides by
      *  its rule; until then a caller's function decided, inside the run, which session a statement went to. */
-    public sealed interface Source permits Marked, Admitting, Shared, Given, Acquired, Refusing, Lane, OnCatalog {
+    public sealed interface Source permits Marked, Admitting, Shared, Asking, Given, Acquired, Refusing, Lane,
+            OnCatalog {
         Sessions.Session open(ExecutionPlan.Target target);
 
         default Sessions.Session openToChange(ExecutionPlan.Target target) {
@@ -90,14 +91,17 @@ public final class PlanSessions {
     }
 
     /** The sessions kept by a target's content: a platform database or a held in-memory one, set up once, kept by the
-     *  one keeper ({@link Keeper}: closed when idle and made again, the serving path's step 6). */
-    private static final Keeper.Databases<Sessions.Session> SHARED = new Keeper.Databases<>(Sessions::closed,
-            Sessions.Session::close);
+     *  process's pool ({@link ConnectionPool}), closed when idle and made again. */
+    private static final ConnectionPool.Kind<Sessions.Session> SHARED = Sessions.keptDatabases(
+            "a plan's kept database");
 
     /** The named in-memory databases kept alive by a keeper session (the session that opened them): closing it lets
-     *  the database go once no session joined to it is open. */
-    private static final Keeper.Databases<Named> NAMED = new Keeper.Databases<>(held -> Sessions.closed(held.keeper()),
-            held -> held.keeper().close());
+     *  the database go once no session joined to it is open. Kept in the process's pool, one a key,
+     *  borrowed only to make or join it: each request's session is a connection of its own joined to it by its name, so
+     *  requests on it run at once. One the pool closes stays alive while a joined session is open, and the next request
+     *  makes another, under a name of its own ({@link #ATTEMPTS}). */
+    private static final ConnectionPool.Kind<Named> NAMED = new ConnectionPool.Kind<>("named in-memory database",
+            ConnectionPool.Shape.DATABASE, held -> !Sessions.closed(held.keeper()), held -> held.keeper().close());
 
     private record Named(Sessions.Session keeper, String name) {
     }
@@ -106,18 +110,191 @@ public final class PlanSessions {
 
     /** The sessions a target opens for itself and keeps: the plan path's own (the server's, the readers'). */
     public static Source shared() {
-        return new Shared();
+        return shared(null);
     }
 
-    private record Shared() implements Source {
+    /** {@link #shared()} of a run that signs in as {@code signIn} says, null where nobody does. */
+    static Source shared(com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
+        return new Shared(signIn);
+    }
+
+    private record Shared(com.legend.caller.@com.legend.base.Nullable SignIn signIn) implements Source {
         @Override
         public Sessions.Session open(ExecutionPlan.Target target) {
-            return openShared(target);
+            Sessions.Session theirs = signedIn(target, signIn);
+            return theirs != null ? theirs : openShared(target, signIn);
         }
 
         @Override
         public Sessions.Session openToChange(ExecutionPlan.Target target) {
-            return openOwn(target);
+            Sessions.Session theirs = signedIn(target, signIn);
+            return theirs != null ? theirs : openOwn(target, signIn);
+        }
+    }
+
+    /** The session of a connection that signs in, as {@code signIn} says, for this use alone; null for any other. */
+    private static Sessions.@com.legend.base.Nullable Session signedIn(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
+        return switch (signIn) {
+            case null -> asCaller(target, null);
+            case com.legend.caller.SignIn.Asking a -> asCaller(target, a.who());
+            case com.legend.caller.SignIn.Environment e -> byItsSecrets(target, e.values());
+        };
+    }
+
+    /** The session of a connection that signs in as the person asking ({@code auth: DelegatedKerberos}, or a database
+     *  that takes a token of theirs: {@link #byToken}), opened as {@code caller} with their ticket, for this use alone:
+     *  never pooled, so nothing signed in outlives it. Null for any other connection, and on a database lite does not
+     *  open so; refused where nobody signed in or there is no ticket for it, before anything is opened. */
+    private static Sessions.@com.legend.base.Nullable Session asCaller(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable Caller caller) {
+        if (!(target.database() instanceof ExecutionPlan.Database.Declared d)) {
+            return null;
+        }
+        DatabaseConnector connector = Connectors.of(d.connection().databaseType());
+        if (!connector.tokenKinds().isEmpty()) {
+            return byToken(target, d, connector, caller == null ? null : caller.token(connector.type().name()));
+        }
+        if (!(d.connection().authentication() instanceof com.legend.executionplan.AuthenticationSpec.DelegatedKerberos)) {
+            return null;
+        }
+        java.util.Properties access = connector.callerAccess();
+        if (access == null || !(connector.opening(d.connection()) instanceof Sessions.Opening.Url server)) {
+            return null;
+        }
+        String opens = "connection '" + d.connection().qualifiedName() + "' opens as the person asking (auth:"
+                + " DelegatedKerberos), and ";
+        if (caller == null) {
+            throw new com.legend.error.NotSignedIn(opens + "this request carried no Kerberos ticket that was read: send"
+                    + " one (Authorization: Negotiate) to lite's own API, on a server started with --kerberos-keytab", false);
+        }
+        String unproven = caller.unproven();
+        if (unproven != null) {
+            throw new com.legend.error.NotSignedIn(opens + unproven, caller.known());
+        }
+        refuseFill(target, d, "a database reached by a URL");
+        String refused;
+        try {
+            refused = caller.refusedAt(connector.callerService(d.connection()));
+        } catch (java.io.IOException e) {
+            String said = opens + e.getMessage();
+            throw com.legend.error.DataError.database(com.legend.error.ErrorKind.CONNECTION_ERROR, null, said, said, e);
+        }
+        if (refused != null) {
+            throw new com.legend.error.NotSignedIn(opens + refused, true);
+        }
+        return Sessions.asCaller(server, connector, access, caller, target.settings());
+    }
+
+    /** A session opened with {@code token}, its caller's own: never by the key or the password its connection names, which is
+     *  for whoever runs a command by hand. */
+    private static Sessions.Session byToken(ExecutionPlan.Target target, ExecutionPlan.Database.Declared d,
+            DatabaseConnector connector, com.legend.caller.@com.legend.base.Nullable DatabaseToken token) {
+        String opens = "connection '" + d.connection().qualifiedName() + "' opens as the person asking, and ";
+        String database = connector.type().name();
+        if (token == null) {
+            throw new com.legend.error.NotSignedIn(opens + "this request carried no " + database + " token of theirs: send"
+                    + " one (" + com.legend.caller.DatabaseToken.header(database) + ", and its kind in "
+                    + com.legend.caller.DatabaseToken.kindHeader(database) + ") to lite's own API", true);
+        }
+        if (!connector.tokenKinds().contains(token.kind())) {
+            throw new com.legend.error.NotSignedIn(opens + "a person signs in to " + database + " with a token of the kind "
+                    + String.join(" or ", connector.tokenKinds()) + ", not " + token.kind(), true);
+        }
+        if (!(connector.opening(d.connection()) instanceof Sessions.Opening.Url server)) {
+            throw new IllegalStateException(database + " is opened with a token at no address");
+        }
+        refuseFill(target, d, "a database reached by a URL");
+        return Sessions.withToken(server, connector, connector.tokenAccess(token), token, opens, target.settings());
+    }
+
+    /** The sessions of a plan that writes, a command's: each opened as {@code signIn} says. */
+    static Source signedIn(com.legend.caller.SignIn signIn) {
+        return switch (signIn) {
+            case com.legend.caller.SignIn.Environment e -> shared(e);
+            case com.legend.caller.SignIn.Asking a -> new Asking(a.who());
+        };
+    }
+
+    /** The session of a connection whose model names its secrets by reference and whose database is signed in to so
+     *  ({@link DatabaseConnector#signsIn}), signed in with the values {@code environment} holds under those names, as
+     *  legend-engine's environment vault reads them; null for any other connection. */
+    private static Sessions.@com.legend.base.Nullable Session byItsSecrets(ExecutionPlan.Target target,
+            java.util.Map<String, String> environment) {
+        if (!(target.database() instanceof ExecutionPlan.Database.Declared d)) {
+            return null;
+        }
+        DatabaseConnector connector = Connectors.of(d.connection().databaseType());
+        java.util.Properties credentials = connector.signsIn(d.connection().authentication(), secrets(
+                d.connection().qualifiedName(), environment));
+        if (credentials == null || !(connector.opening(d.connection()) instanceof Sessions.Opening.Url server)) {
+            return null;
+        }
+        refuseLoads(target, d, "a database reached by a URL");
+        return Sessions.signedIn(server, connector, credentials, target.settings());
+    }
+
+    /** The value {@code environment} holds under each name {@code connection} signs in with. */
+    private static java.util.function.UnaryOperator<String> secrets(String connection,
+            java.util.Map<String, String> environment) {
+        return variable -> {
+            String value = environment.get(variable);
+            if (value == null || value.strip().isEmpty()) {
+                throw new IllegalArgumentException("connection '" + connection + "' signs in with the environment variable "
+                        + variable + ", which is not set");
+            }
+            return value;
+        };
+    }
+
+    /** The catalogs {@code d}'s statements name tables of, each signed in to with the values its environment holds. Refused
+     *  where whoever runs the plan has none: what a file is told of, every session on it reads. */
+    private static java.util.List<DatabaseConnector.Catalog> catalogs(ExecutionPlan.Database.Declared d,
+            com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
+        return d.connection().catalogs().stream().map(c -> {
+            if (!(signIn instanceof com.legend.caller.SignIn.Environment e)) {
+                throw new com.legend.error.NotImplementedException("connection '" + d.connection().qualifiedName() + "' has its"
+                        + " tables in the catalog " + c.connection() + ", which is signed in to by whoever runs a command"
+                        + " by hand: lite's server does not yet, for one who asks it");
+            }
+            if (!(c.authentication() instanceof com.legend.executionplan.AuthenticationSpec.VaultUserNamePassword names)) {
+                throw new IllegalStateException("the catalog " + c.connection() + " is signed in to by no id and secret: a"
+                        + " planner defect");
+            }
+            var secret = secrets(c.connection(), e.values());
+            String base = names.baseVaultReference() == null ? "" : names.baseVaultReference();
+            com.legend.executionplan.Connection.SignIn way = c.signsIn().stream().filter(s -> !s.values().contains(
+                    com.legend.executionplan.Connection.SignIn.Value.token)).findFirst().orElseThrow(() ->
+                            new IllegalStateException("the catalog " + c.connection() + " has no statement that signs in by an id"
+                                    + " and a secret: a planner defect"));
+            return new DatabaseConnector.Catalog(c, way, way.values().stream().map(v -> secret.apply(base + switch (v) {
+                case id -> names.userNameVaultReference();
+                case secret -> names.passwordVaultReference();
+                case token -> throw new IllegalStateException("a token is not asked of the environment");
+            })).toList());
+        }).toList();
+    }
+
+    /** Opened as {@code caller}, for this run alone: a connection that opens as anybody else is refused by name. */
+    private record Asking(com.legend.caller.Caller caller) implements Source {
+        /** {@inheritDoc} None: a database that is opened as a person is a server's, which reads no file here. */
+        @Override
+        public SourceAdmission admitted() {
+            return new SourceAdmission(java.util.List.of(), " (a command run as the person asking reads no file of the"
+                    + " server's machine)");
+        }
+
+        @Override
+        public Sessions.Session open(ExecutionPlan.Target target) {
+            Sessions.Session theirs = asCaller(target, caller);
+            if (theirs == null) {
+                throw new IllegalArgumentException("the server runs a command as the person asking, and "
+                        + (target.database() instanceof ExecutionPlan.Database.Declared d ? "connection '"
+                                + d.connection().qualifiedName() + "'" : "this database") + " does not open as them: that"
+                        + " is a Postgres connection with auth: DelegatedKerberos, or a Snowflake one. On any other, run the"
+                        + " command as yourself: the server program's load, refresh and deploy, Python or a page");
+            }
+            return theirs;
         }
     }
 
@@ -168,7 +345,7 @@ public final class PlanSessions {
         @Override
         public Sessions.Session open(ExecutionPlan.Target target) {
             if (!target.loads().isEmpty()) {
-                return openShared(target);
+                return openShared(target, null);
             }
             Sessions.Session h = held;
             return h != null ? Sessions.view(h) : Sessions.open(fresh);
@@ -306,7 +483,8 @@ public final class PlanSessions {
     /** A session on the target's database kept by the target's content (its setup run once when opened): a view of a
      *  stored owned session, or an owned session of the target's own where the database keeps itself (the user's
      *  named in-memory database, a URL). */
-    private static Sessions.Session openShared(ExecutionPlan.Target target) {
+    private static Sessions.Session openShared(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
         // a kept database is reached without its loads running: each verified against its content where the key that
         // finds it is made (the re-audit's A-7, 2026-11-09)
         target.loads().forEach(PlanRunner::verifyIdentity);
@@ -316,8 +494,8 @@ public final class PlanSessions {
             // it reaches the runner through a caller's source with a system opener (M10a), never the shared one
             case ExecutionPlan.Database.System s -> throw new IllegalStateException("a target naming the graph's system"
                     + " database on " + s.type() + " opens through its holder's sessions source, not the shared one");
-            case ExecutionPlan.Database.Platform p -> Sessions.lent(SHARED.lend(key,
-                            () -> setUpOpened(Sessions.openPrivate(p.type(), target.settings()), target)));
+            case ExecutionPlan.Database.Platform p -> Sessions.lent(SHARED, key,
+                            () -> setUpOpened(Sessions.openPrivate(p.type(), target.settings()), target));
             case ExecutionPlan.Database.Declared d -> {
                 DatabaseConnector connector = Connectors.of(d.connection().databaseType());
                 if (connector.ownSessions()) {
@@ -325,34 +503,33 @@ public final class PlanSessions {
                     yield connector.open(d.connection());
                 }
                 yield switch (Sessions.openingFor(d.connection())) {
-                    case Sessions.Opening.Held h -> Sessions.lent(SHARED.lend(key,
-                                    () -> setUpOpened(Sessions.openHeld(h, target.settings()), target)));
+                    case Sessions.Opening.Held h -> Sessions.lent(SHARED, key,
+                                    () -> setUpOpened(Sessions.openHeld(h, target.settings()), target));
                     case Sessions.Opening.Named n -> {
                         String usersName = n.name();
                         if (usersName != null) {
                             refuseLoads(target, d, "an in-memory database the user named ('" + usersName + "')");
                             yield Sessions.openNamed(n, usersName, target.settings());
                         }
-                        Keeper.Loan<Named> named = NAMED.lend(key, () -> {
-                            String name = "plan_" + key.hex().substring(0, 16) + "_" + ATTEMPTS.incrementAndGet();
-                            return new Named(setUpOpened(Sessions.openKept(n, name, target.settings()), target), name);
-                        });
-                        boolean joined = false;
+                        ConnectionPool.Lent<Named> named = ConnectionPool.inUse().borrow(NAMED,
+                                new ConnectionPool.Key(java.util.List.of(key.hex())), () -> {
+                                    String name = "plan_" + key.hex().substring(0, 16) + "_"
+                                            + ATTEMPTS.incrementAndGet();
+                                    return new Named(setUpOpened(Sessions.openKept(n, name, target.settings()),
+                                            target), name);
+                                }, com.legend.base.RunScope.waitControl());
                         try {
-                            Sessions.Session session = Sessions.returning(Sessions.joinKept(n, named.held().name(),
-                                    target.settings()), named);
-                            joined = true;
-                            yield session;
+                            // joined, then given back at once: the joined session keeps the database alive
+                            yield Sessions.joinKept(n, named.held().name(), target.settings());
                         } finally {
-                            if (!joined) {
-                                named.close();
-                            }
+                            named.giveBack(true);
                         }
                     }
-                    // a kept file (D27) read-only: no load reaches it here, and a plan that writes opens to change
+                    // a kept file (D27): no load reaches it here, and a read makes no file
                     case Sessions.Opening.Url u -> {
                         refuseLoads(target, d, "a database reached by a URL");
-                        yield Sessions.open(u, connector, target.settings(), false, target.plannedSession());
+                        yield Sessions.open(u, connector, target.settings(), false, target.plannedSession(),
+                                catalogs(d, signIn));
                     }
                 };
             }
@@ -361,7 +538,8 @@ public final class PlanSessions {
 
     /** A session of the target's own for a plan that writes: a private database set up for it, or the database the
      *  user names or the URL reaches (shared: those keep themselves). */
-    private static Sessions.Session openOwn(ExecutionPlan.Target target) {
+    private static Sessions.Session openOwn(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
         return switch (target.database()) {
             case ExecutionPlan.Database.System s -> throw new IllegalStateException("a target naming the graph's system"
                     + " database on " + s.type() + " is read-only: no plan writes it");
@@ -370,16 +548,17 @@ public final class PlanSessions {
                 case Sessions.Opening.Held h -> setUpOpened(Sessions.openHeld(h, target.settings()), target);
                 case Sessions.Opening.Named n -> {
                     if (n.name() != null) {
-                        yield openShared(target);
+                        yield openShared(target, signIn);
                     }
                     String name = "plan_own_" + ATTEMPTS.incrementAndGet();
                     yield setUpOpened(Sessions.openKept(n, name, target.settings()), target);
                 }
-                // the database the URL reaches, taken to write: a kept file read-write (the serving path's D27)
+                // the database the URL reaches, taken to write (made where it is not there): a kept file (the serving
+                // path's D27), read-write as every kept file is
                 case Sessions.Opening.Url u -> {
                     refuseLoads(target, d, "a database reached by a URL");
                     yield Sessions.open(u, Connectors.of(d.connection().databaseType()), target.settings(), true,
-                            target.plannedSession());
+                            target.plannedSession(), catalogs(d, signIn));
                 }
             };
         };
@@ -393,15 +572,15 @@ public final class PlanSessions {
     }
 
     /** The projects' own databases (C5), kept by their identity: made once, then reused, closed when idle and made
-     *  again by the one keeper ({@link Keeper}; the serving path's step 6). */
-    private static final Keeper.Databases<Sessions.Session> PROJECTS = new Keeper.Databases<>(Sessions::closed,
-            Sessions.Session::close);
+     *  again by the process's pool ({@link ConnectionPool}). */
+    private static final ConnectionPool.Kind<Sessions.Session> PROJECTS = Sessions.keptDatabases(
+            "a project's database");
 
     /** The server's session source: each plan's target opened as a project's own database ({@link #projectDatabase})
      *  -- a declared connection by {@code Sessions}' opening, the platform's engine for a runtime binding only model
      *  data. {@code ConnectionResolver.SOURCE} until slice 5 (2026-11-09): the source is the runtime's, named here, so
      *  the server names no runtime class. */
-    public static final SessionSource PROJECT_DATABASES = new SessionSource.ProjectDatabases();
+    public static final SessionSource PROJECT_DATABASES = new SessionSource.ProjectDatabases(null);
 
     /**
      * A PROJECT'S OWN DATABASE for {@code target} (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5; the plan-as-data design's
@@ -415,6 +594,13 @@ public final class PlanSessions {
      * establishes a connection on every acquisition.
      */
     public static Sessions.Session projectDatabase(ExecutionPlan.Target target) {
+        return projectDatabase(target, null);
+    }
+
+    /** {@link #projectDatabase(ExecutionPlan.Target)} of a run that signs in as {@code signIn} says, null where nobody
+     *  does. */
+    static Sessions.Session projectDatabase(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
         // a plan the server did not plan names no project: refused by name, never an empty database shared by every
         // model (the follow-up audit, 2026-11-09: since the project is the server's road's alone, TypedQuery.projectPlan)
         ExecutionPlan.Project project = switch (target.database()) {
@@ -426,13 +612,17 @@ public final class PlanSessions {
             throw new IllegalArgumentException("the server's project databases run a plan the server planned "
                     + "(TypedQuery.projectPlan); this plan's target names no project: " + target.database());
         }
+        Sessions.Session theirs = signedIn(target, signIn);
+        if (theirs != null) {
+            return theirs;
+        }
         Hash key = projectKey(target);
         return switch (target.database()) {
             case ExecutionPlan.Database.System s -> throw new IllegalStateException("a target naming the graph's system"
                     + " database on " + s.type() + " opens through its holder's sessions source, not a project's");
             // a kept session serves one request at a time (§3 rule 4, A4): the view holds its lock until closed
-            case ExecutionPlan.Database.Platform p -> Sessions.lent(PROJECTS.lend(key,
-                    () -> made(Sessions.openPrivate(p.type(), target.settings()), target)));
+            case ExecutionPlan.Database.Platform p -> Sessions.lent(PROJECTS, key,
+                    () -> made(Sessions.openPrivate(p.type(), target.settings()), target));
             case ExecutionPlan.Database.Declared d -> {
                 DatabaseConnector connector = Connectors.of(d.connection().databaseType());
                 if (connector.ownSessions()) {
@@ -440,12 +630,12 @@ public final class PlanSessions {
                     yield connector.open(d.connection());
                 }
                 yield switch (Sessions.openingFor(d.connection())) {
-                    // a kept file (D27): read-only for a plan that only reads, read-write where the target's
-                    // acquisition loads write it (a connection's declared test data, run on each query)
+                    // a kept file (D27), read-write as every kept file is: the target's acquisition loads may
+                    // write it (a connection's declared test data, run on each query)
                     case Sessions.Opening.Url u -> {
                         refuseFill(target, d, "a database reached by a URL");
                         yield Sessions.open(u, connector, target.settings(), !target.loads().isEmpty(),
-                                target.plannedSession());
+                                target.plannedSession(), catalogs(d, signIn));
                     }
                     // a named in-memory database is kept alive by its name: the user's, else one per project and
                     // connection (D5), made once with the project's Data; its maker is the kept session, served one
@@ -460,12 +650,12 @@ public final class PlanSessions {
                         // made with openKept, so closing it lets the database go (PR #217's ask 5: with openNamed
                         // it outlived its session, so a keeper that closed it freed nothing), and a name of its own
                         // each make, so one made again starts empty
-                        yield Sessions.lent(PROJECTS.lend(key, () -> made(Sessions.openKept(n, "c_"
+                        yield Sessions.lent(PROJECTS, key, () -> made(Sessions.openKept(n, "c_"
                                 + key.hex().substring(0, 16) + "_" + ATTEMPTS.incrementAndGet(), target.settings()),
-                                target)));
+                                target));
                     }
-                    case Sessions.Opening.Held h -> Sessions.lent(PROJECTS.lend(key,
-                            () -> made(Sessions.openHeld(h, target.settings()), target)));
+                    case Sessions.Opening.Held h -> Sessions.lent(PROJECTS, key,
+                            () -> made(Sessions.openHeld(h, target.settings()), target));
                 };
             }
         };

@@ -19,7 +19,7 @@ import type { ProjectDataStatements } from './requests.ts';
 /** A connection of a project's database: its queries, and itself held for a run of statements with bound values (a
  *  person's file put in: a planned load's, model-data.ts putFile; DuckDbEngine.exclusive). */
 export interface HeldEngine extends QueryEngine {
-  exclusive<T>(work: (held: Pick<HeldConnection, 'rows'>) => Promise<T>): Promise<T>;
+  exclusive<T>(work: (held: Pick<HeldConnection, 'rows' | 'table'>) => Promise<T>): Promise<T>;
 }
 
 /** What a project's database needs of the tab's DuckDB: its type, statements on any connection, and connections of its own. */

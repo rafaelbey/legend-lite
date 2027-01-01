@@ -127,6 +127,10 @@ public final class TypeFacts {
                 .append("  readonly template: string;\n")
                 .append("  readonly slots: readonly string[];\n")
                 .append("  readonly shape: 'TEMPLATE' | 'FILE_SIZE';\n")
+                .append("  /** What goes on in spite of it, which the template says past its values, of the value `of`, from 0. */\n")
+                .append("  readonly way?: ").append(java.util.Arrays.stream(com.legend.error.Way.values()).map(w -> "'" + w.name()
+                        + "'").collect(java.util.stream.Collectors.joining(" | "))).append(";\n")
+                .append("  readonly of?: number;\n")
                 .append("}\n\n")
                 .append("export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {\n");
         for (Map.Entry<String, java.util.List<com.legend.error.ErrorKind.Form>> e : forms().entrySet()) {
@@ -134,12 +138,25 @@ public final class TypeFacts {
             for (com.legend.error.ErrorKind.Form f : e.getValue()) {
                 out.append("    { arity: ").append(f.arity()).append(", emptySlot: ").append(f.emptySlot())
                         .append(", template: '").append(quoted(f.template())).append("', slots: [")
-                        .append(slots(f, "'")).append("], shape: '").append(f.shape().name()).append("' },\n");
+                        .append(slots(f, "'")).append("], shape: '").append(f.shape().name()).append("'")
+                        .append(f.way() == null ? "" : ", way: '" + f.way().name() + "', of: " + f.of()).append(" },\n");
             }
             out.append("  ],\n");
         }
-        out.append("};\n");
+        out.append("};\n\n")
+                .append("/** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's\n")
+                .append(" *  last operands, by how many it has (sql.RaiseKind.counts). A kind that is not here sends none. */\n")
+                .append("export const RAISE_COUNTS: Readonly<Record<string, Readonly<Record<number, number>>>> = { ").append(counts("")).append(" };\n");
         return out.toString();
+    }
+
+    /** Each raise kind that sends counts, its name inside {@code quote}, and how many of so many operands. */
+    private static String counts(String quote) {
+        return java.util.Arrays.stream(com.legend.sql.RaiseKind.values()).map(k -> {
+            String its = com.legend.error.ErrorKind.valueOf(k.name()).forms().stream().map(f -> f.arity()).distinct().filter(n -> k.counts(
+                    n) > 0).map(n -> n + ": " + k.counts(n)).collect(java.util.stream.Collectors.joining(", "));
+            return its.isEmpty() ? "" : quote + k.name() + quote + ": {" + its + "}";
+        }).filter(k -> !k.isEmpty()).collect(java.util.stream.Collectors.joining(", "));
     }
 
     /** Each raise kind's forms (a site's kind: {@code sql.RaiseKind}), error.ErrorKind's, in the kind's order. */
@@ -198,11 +215,15 @@ public final class TypeFacts {
             for (com.legend.error.ErrorKind.Form f : e.getValue()) {
                 out.append("        {'arity': ").append(f.arity()).append(", 'emptySlot': ").append(f.emptySlot())
                         .append(", 'template': '").append(quoted(f.template())).append("', 'slots': [")
-                        .append(slots(f, "'")).append("], 'shape': '").append(f.shape().name()).append("'},\n");
+                        .append(slots(f, "'")).append("], 'shape': '").append(f.shape().name()).append("'")
+                        .append(f.way() == null ? "" : ", 'way': '" + f.way().name() + "', 'of': " + f.of()).append("},\n");
             }
             out.append("    ],\n");
         }
-        out.append("}\n");
+        out.append("}\n\n")
+                .append("# How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's last\n")
+                .append("# operands (sql.RaiseKind.counts). A kind that is not here sends none.\n")
+                .append("RAISE_COUNTS: dict[str, dict[int, int]] = {").append(counts("'")).append("}\n");
         return out.toString();
     }
 

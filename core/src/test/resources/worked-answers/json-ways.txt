@@ -1,0 +1,2607 @@
+A JSON record that is itself the source of an object it leads to, where the set's filter may keep it out (own*), through one mapped
+layer and two (two*); and a document's objects under a class that is itself mapped in Pure, by a set that maps more or fewer
+of their properties than the class's root set (*WJ, *UJ).
+@@model ownH
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::S k: $src.k, ts: $src.ts, p[pb]: $src, ps[pb]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts, q[qa]: $src }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts, q[qb]: $src }
+  *t::Q[qa]: Pure { ~src s::S m: $src.u }
+  t::Q[qb]: Pure { ~src s::S ~filter $src.k < 4 m: $src.n + '?' }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q ownH a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownH a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownH a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q ownH a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q ownH a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q ownH a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownH a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+@@q ownH a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q ownH a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[null]
+@@q ownH a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q ownH a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownH a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q ownH a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q ownH b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownH b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q ownH b3 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@q ownH b4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q->isEmpty()],['k','m'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, true]
+@@q ownH b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q ownH b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q ownH b9 t::RT
+t::T.all()->filter(x|$x.p.q.m == 'C?')->map(x|$x.k)
+@@a
+[3]
+@@q ownH sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownH sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownH sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q ownH sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownH sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownH sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownH sb3 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@model ownD
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::S k: $src.k, ts: $src.ts, p: $src, ps: $src }
+  *t::P: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts, q: $src }
+  *t::Q: Pure { ~src s::S ~filter $src.k < 4 m: $src.n + '?' }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q ownD a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownD a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownD a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q ownD a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q ownD a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q ownD a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownD a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+@@q ownD a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q ownD a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[null]
+@@q ownD a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q ownD a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownD a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q ownD a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q ownD b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownD b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q ownD b3 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@q ownD b4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q->isEmpty()],['k','m'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, true]
+@@q ownD b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q ownD b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q ownD b9 t::RT
+t::T.all()->filter(x|$x.p.q.m == 'C?')->map(x|$x.k)
+@@a
+[3]
+@@q ownD sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownD sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownD sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q ownD sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownD sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownD sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownD sb3 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@model ownU
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(lo, hi) }
+  t::T[lo]: Pure { ~src s::S ~filter $src.k < 3 k: $src.k, ts: $src.ts, p[pb]: $src, ps[pb]: $src }
+  t::T[hi]: Pure { ~src s::S ~filter $src.k >= 3 k: $src.k, ts: $src.ts, p[pa]: $src, ps[pb]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts, q[qa]: $src }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts, q[qb]: $src }
+  *t::Q[qa]: Pure { ~src s::S m: $src.u }
+  t::Q[qb]: Pure { ~src s::S ~filter $src.k < 4 m: $src.n + '?' }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q ownU a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C]
+[4, D]
+@@q ownU a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownU a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+
+@@q ownU a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q ownU a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C"}}]
+[{"k":4,"p":{"n":"D"}}]
+@@q ownU a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownU a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C]
+@@q ownU a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C]
+[4, D]
+@@q ownU a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[null]
+@@q ownU a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q ownU a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownU a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C, 3]
+[D, 4]
+[null, 1]
+@@q ownU a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+@@q ownU b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownU b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q ownU b3 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, y]
+[4, null]
+@@q ownU b4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q->isEmpty()],['k','m'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownU b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q ownU b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q ownU b9 t::RT
+t::T.all()->filter(x|$x.p.q.m == 'C?')->map(x|$x.k)
+@@a
+
+@@q ownU sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownU sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownU sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q ownU sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownU sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownU sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownU sb3 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@model ownL
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src m::S k: $src.k, ts: $src.ts, p[pb]: $src, ps[pb]: $src }
+  *t::P[pa]: Pure { ~src m::S n: $src.n, ts: $src.ts, q[qa]: $src }
+  t::P[pb]: Pure { ~src m::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts, q[qb]: $src }
+  *t::Q[qa]: Pure { ~src m::S m: $src.u }
+  t::Q[qb]: Pure { ~src m::S ~filter $src.k < 4 m: $src.n + '?' }
+  *m::S: Pure { ~src s::S k: $src.k, ts: $src.ts, n: $src.n, u: $src.u }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q ownL a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownL a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownL a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q ownL a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q ownL a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q ownL a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownL a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+@@q ownL a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q ownL a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[null]
+@@q ownL a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q ownL a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownL a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q ownL a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q ownL b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownL b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q ownL b3 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@q ownL b4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.q->isEmpty()],['k','m'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, true]
+@@q ownL b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q ownL b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q ownL b9 t::RT
+t::T.all()->filter(x|$x.p.q.m == 'C?')->map(x|$x.k)
+@@a
+[3]
+@@q ownL sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q ownL sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q ownL sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q ownL sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q ownL sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q ownL sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q ownL sb3 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.q.m],['k','m'])
+@@a
+[1, null]
+[2, B?]
+[3, C?]
+[4, null]
+@@model ownN
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::S k: $src.k, ts: $src.ts, f: $src.f }
+  *t::G: Pure { ~src s::F c: $src.c, own[qf]: $src }
+  *t::Q[qa]: Pure { ~src s::S m: $src.u }
+  t::Q[qf]: Pure { ~src s::F ~filter $src.z > 1 m: $src.c + '?' }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q ownN a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.f.own.m],['k','n'])
+@@a
+[1, F1?]
+[2, null]
+[3, null]
+[4, F4?]
+@@q ownN a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.f.own->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, false]
+@@q ownN a3 t::RT
+t::T.all()->filter(x|$x.f.own->exists(q|$q.m == 'C!'))->map(x|$x.k)
+@@a
+
+@@q ownN a4 t::RT
+t::T.all()->filter(x|$x.f.own.m == 'B!')->map(x|$x.k)
+@@a
+
+@@q ownN a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.f.own->size()],['k','n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 1]
+@@q ownN a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.f.own.m],['k','n'])
+@@a
+[1, F1?]
+[2, null]
+[3, null]
+@@q ownN a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.f.own.m)
+@@a
+[F1?]
+@@q ownN a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.f.own->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, true]
+@@q ownN a11 t::RT
+t::T.all()->filter(x|$x.f.own->isEmpty())->map(x|$x.k)
+@@a
+[2]
+[3]
+@@q ownN a12 t::RT
+t::T.all()->groupBy([x|$x.f.own.m],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[F1?, 1]
+[F4?, 4]
+[null, 5]
+@@q ownN a13 t::RT
+t::T.all()->filter(x|$x.f.own->forAll(q|$q.m == 'C!'))->map(x|$x.k)
+@@a
+[2]
+[3]
+@@model twoR
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::S k: $src.k, ts: $src.ts, p[pa]: $src, ps[pa]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts }
+  t::P[pc]: Pure { ~src s::S n: $src.n + '!', ts: $src.ts }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q twoR a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C]
+[4, D]
+@@q twoR a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+@@q twoR a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+
+@@q twoR a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+
+@@q twoR a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":{"n":"A"}}]
+[{"k":2,"p":{"n":"B"}}]
+[{"k":3,"p":{"n":"C"}}]
+[{"k":4,"p":{"n":"D"}}]
+@@q twoR a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoR a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C]
+@@q twoR a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C]
+[4, D]
+@@q twoR a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[A]
+@@q twoR a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q twoR a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+
+@@q twoR a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[A, 1]
+[B, 2]
+[C, 3]
+[D, 4]
+@@q twoR a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+
+@@q twoR b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, p]
+[1, w]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoR b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoR b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, p-w]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoR b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[1]
+[4]
+@@q twoR c1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,p{n,ts}}}#)->serialize(#{t::T{k,ts,p{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"p":{"n":"A","ts":["p","w"]}}]
+[{"k":2,"ts":[],"p":{"n":"B","ts":[]}}]
+[{"k":3,"ts":["q"],"p":{"n":"C","ts":["q"]}}]
+[{"k":4,"ts":["p","r"],"p":{"n":"D","ts":["p","r"]}}]
+@@q twoR c2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":{"n":"A"}}]
+[{"k":2,"p":{"n":"B"}}]
+[{"k":3,"p":{"n":"C"}}]
+@@q twoR c4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n,x|$x.p.ts],['k','n','t'])
+@@a
+[1, A, p]
+[1, A, w]
+[2, B, null]
+[3, C, q]
+[4, D, p]
+[4, D, r]
+@@q twoR sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C]
+[4, D]
+@@q twoR sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+@@q twoR sa3 t::RT
+t::T.all()->filter(x|$x.ps->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+
+@@q twoR sa4 t::RT
+t::T.all()->filter(x|$x.ps.n == 'B!')->map(x|$x.k)
+@@a
+
+@@q twoR sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[{"n":"A"}]}]
+[{"k":2,"ps":[{"n":"B"}]}]
+[{"k":3,"ps":[{"n":"C"}]}]
+[{"k":4,"ps":[{"n":"D"}]}]
+@@q twoR sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoR sa7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C]
+@@q twoR sa8 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C]
+[4, D]
+@@q twoR sa9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.ps.n)
+@@a
+[A]
+@@q twoR sa10 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q twoR sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+
+@@q twoR sa12 t::RT
+t::T.all()->groupBy([x|$x.ps.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[A, 1]
+[B, 2]
+[C, 3]
+[D, 4]
+@@q twoR sa13 t::RT
+t::T.all()->filter(x|$x.ps->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+
+@@q twoR sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, p]
+[1, w]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoR sb2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->size()],['k','t'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoR sb7 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->joinStrings('-')],['k','t'])
+@@a
+[1, p-w]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoR sb8 t::RT
+t::T.all()->filter(x|$x.ps.ts->contains('p'))->map(x|$x.k)
+@@a
+[1]
+[4]
+@@q twoR sc1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,ps{n,ts}}}#)->serialize(#{t::T{k,ts,ps{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"ps":[{"n":"A","ts":["p","w"]}]}]
+[{"k":2,"ts":[],"ps":[{"n":"B","ts":[]}]}]
+[{"k":3,"ts":["q"],"ps":[{"n":"C","ts":["q"]}]}]
+[{"k":4,"ts":["p","r"],"ps":[{"n":"D","ts":["p","r"]}]}]
+@@q twoR sc2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[{"n":"A"}]}]
+[{"k":2,"ps":[{"n":"B"}]}]
+[{"k":3,"ps":[{"n":"C"}]}]
+@@q twoR sc4 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n,x|$x.ps.ts],['k','n','t'])
+@@a
+[1, A, p]
+[1, A, w]
+[2, B, null]
+[3, C, q]
+[4, D, p]
+[4, D, r]
+@@model twoF
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::S k: $src.k, ts: $src.ts, p[pb]: $src, ps[pb]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts }
+  t::P[pc]: Pure { ~src s::S n: $src.n + '!', ts: $src.ts }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q twoF a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q twoF a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q twoF a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoF a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q twoF a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q twoF a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoF a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+@@q twoF a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q twoF a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[null]
+@@q twoF a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q twoF a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q twoF a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q twoF a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q twoF b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoF b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoF b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoF b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q twoF c1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,p{n,ts}}}#)->serialize(#{t::T{k,ts,p{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"p":null}]
+[{"k":2,"ts":[],"p":{"n":"B!","ts":[]}}]
+[{"k":3,"ts":["q"],"p":{"n":"C!","ts":["q"]}}]
+[{"k":4,"ts":["p","r"],"p":{"n":"D!","ts":["p","r"]}}]
+@@q twoF c2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+@@q twoF c4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n,x|$x.p.ts],['k','n','t'])
+@@a
+[1, null, null]
+[2, B!, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@q twoF sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q twoF sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q twoF sa3 t::RT
+t::T.all()->filter(x|$x.ps->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoF sa4 t::RT
+t::T.all()->filter(x|$x.ps.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q twoF sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q twoF sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoF sa7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+@@q twoF sa8 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q twoF sa9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.ps.n)
+@@a
+[null]
+@@q twoF sa10 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q twoF sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q twoF sa12 t::RT
+t::T.all()->groupBy([x|$x.ps.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q twoF sa13 t::RT
+t::T.all()->filter(x|$x.ps->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q twoF sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoF sb2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoF sb7 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoF sb8 t::RT
+t::T.all()->filter(x|$x.ps.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q twoF sc1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,ps{n,ts}}}#)->serialize(#{t::T{k,ts,ps{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"ps":[]}]
+[{"k":2,"ts":[],"ps":[{"n":"B!","ts":[]}]}]
+[{"k":3,"ts":["q"],"ps":[{"n":"C!","ts":["q"]}]}]
+[{"k":4,"ts":["p","r"],"ps":[{"n":"D!","ts":["p","r"]}]}]
+@@q twoF sc2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+@@q twoF sc4 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n,x|$x.ps.ts],['k','n','t'])
+@@a
+[1, null, null]
+[2, B!, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@model twoG
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::S k: $src.k, ts: $src.ts, p[pc]: $src, ps[pc]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts }
+  t::P[pc]: Pure { ~src s::S n: $src.n + '!', ts: $src.ts }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q twoG a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, A!]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q twoG a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+@@q twoG a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoG a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q twoG a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":{"n":"A!"}}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q twoG a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoG a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, A!]
+[2, B!]
+[3, C!]
+@@q twoG a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, A!]
+[2, null]
+[3, C!]
+[4, D!]
+@@q twoG a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[A!]
+@@q twoG a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q twoG a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+
+@@q twoG a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[A!, 1]
+[B!, 2]
+[C!, 3]
+[D!, 4]
+@@q twoG a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoG b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, p]
+[1, w]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoG b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoG b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, p-w]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoG b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[1]
+[4]
+@@q twoG c1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,p{n,ts}}}#)->serialize(#{t::T{k,ts,p{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"p":{"n":"A!","ts":["p","w"]}}]
+[{"k":2,"ts":[],"p":{"n":"B!","ts":[]}}]
+[{"k":3,"ts":["q"],"p":{"n":"C!","ts":["q"]}}]
+[{"k":4,"ts":["p","r"],"p":{"n":"D!","ts":["p","r"]}}]
+@@q twoG c2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":{"n":"A!"}}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+@@q twoG c4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n,x|$x.p.ts],['k','n','t'])
+@@a
+[1, A!, p]
+[1, A!, w]
+[2, B!, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@q twoG sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, A!]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q twoG sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+@@q twoG sa3 t::RT
+t::T.all()->filter(x|$x.ps->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoG sa4 t::RT
+t::T.all()->filter(x|$x.ps.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q twoG sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[{"n":"A!"}]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q twoG sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoG sa7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, A!]
+[2, B!]
+[3, C!]
+@@q twoG sa8 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, A!]
+[2, null]
+[3, C!]
+[4, D!]
+@@q twoG sa9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.ps.n)
+@@a
+[A!]
+@@q twoG sa10 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q twoG sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+
+@@q twoG sa12 t::RT
+t::T.all()->groupBy([x|$x.ps.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[A!, 1]
+[B!, 2]
+[C!, 3]
+[D!, 4]
+@@q twoG sa13 t::RT
+t::T.all()->filter(x|$x.ps->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoG sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, p]
+[1, w]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoG sb2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->size()],['k','t'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoG sb7 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->joinStrings('-')],['k','t'])
+@@a
+[1, p-w]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoG sb8 t::RT
+t::T.all()->filter(x|$x.ps.ts->contains('p'))->map(x|$x.k)
+@@a
+[1]
+[4]
+@@q twoG sc1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,ps{n,ts}}}#)->serialize(#{t::T{k,ts,ps{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"ps":[{"n":"A!","ts":["p","w"]}]}]
+[{"k":2,"ts":[],"ps":[{"n":"B!","ts":[]}]}]
+[{"k":3,"ts":["q"],"ps":[{"n":"C!","ts":["q"]}]}]
+[{"k":4,"ts":["p","r"],"ps":[{"n":"D!","ts":["p","r"]}]}]
+@@q twoG sc2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[{"n":"A!"}]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+@@q twoG sc4 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n,x|$x.ps.ts],['k','n','t'])
+@@a
+[1, A!, p]
+[1, A!, w]
+[2, B!, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@model twoUF
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(lo, hi) }
+  t::T[lo]: Pure { ~src s::S ~filter $src.k < 3 k: $src.k, ts: $src.ts, p[pb]: $src, ps[pb]: $src }
+  t::T[hi]: Pure { ~src s::S ~filter $src.k >= 3 k: $src.k, ts: $src.ts, p[pc]: $src, ps[pc]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts }
+  t::P[pc]: Pure { ~src s::S n: $src.n + '!', ts: $src.ts }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q twoUF a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q twoUF a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q twoUF a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoUF a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q twoUF a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q twoUF a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoUF a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+@@q twoUF a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q twoUF a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[null]
+@@q twoUF a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q twoUF a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q twoUF a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q twoUF a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q twoUF b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoUF b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoUF b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoUF b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q twoUF c1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,p{n,ts}}}#)->serialize(#{t::T{k,ts,p{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"p":null}]
+[{"k":2,"ts":[],"p":{"n":"B!","ts":[]}}]
+[{"k":3,"ts":["q"],"p":{"n":"C!","ts":["q"]}}]
+[{"k":4,"ts":["p","r"],"p":{"n":"D!","ts":["p","r"]}}]
+@@q twoUF c2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":null}]
+[{"k":2,"p":{"n":"B!"}}]
+[{"k":3,"p":{"n":"C!"}}]
+@@q twoUF c4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n,x|$x.p.ts],['k','n','t'])
+@@a
+[1, null, null]
+[2, B!, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@q twoUF sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, null]
+[2, B!]
+[3, C!]
+[4, D!]
+@@q twoUF sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q twoUF sa3 t::RT
+t::T.all()->filter(x|$x.ps->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoUF sa4 t::RT
+t::T.all()->filter(x|$x.ps.n == 'B!')->map(x|$x.k)
+@@a
+[2]
+@@q twoUF sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q twoUF sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 0]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoUF sa8 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, null]
+[2, null]
+[3, C!]
+[4, D!]
+@@q twoUF sa10 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isNotEmpty()],['k','n'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q twoUF sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+[1]
+@@q twoUF sa12 t::RT
+t::T.all()->groupBy([x|$x.ps.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[B!, 2]
+[C!, 3]
+[D!, 4]
+[null, 1]
+@@q twoUF sa13 t::RT
+t::T.all()->filter(x|$x.ps->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[1]
+[3]
+@@q twoUF sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, null]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoUF sb2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->size()],['k','t'])
+@@a
+[1, 0]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoUF sb7 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->joinStrings('-')],['k','t'])
+@@a
+[1, ]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoUF sb8 t::RT
+t::T.all()->filter(x|$x.ps.ts->contains('p'))->map(x|$x.k)
+@@a
+[4]
+@@q twoUF sc1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,ps{n,ts}}}#)->serialize(#{t::T{k,ts,ps{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"ps":[]}]
+[{"k":2,"ts":[],"ps":[{"n":"B!","ts":[]}]}]
+[{"k":3,"ts":["q"],"ps":[{"n":"C!","ts":["q"]}]}]
+[{"k":4,"ts":["p","r"],"ps":[{"n":"D!","ts":["p","r"]}]}]
+@@q twoUF sc2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[]}]
+[{"k":2,"ps":[{"n":"B!"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+@@q twoUF sc4 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n,x|$x.ps.ts],['k','n','t'])
+@@a
+[1, null, null]
+[2, B!, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@model twoUG
+###Pure
+Class s::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; f: s::F[0..1]; }
+Class s::F { c: String[1]; z: Integer[1]; }
+Class t::Q { m: String[0..1]; }
+Class t::P { n: String[0..1]; ts: String[*]; q: t::Q[0..1]; }
+Class t::T { k: Integer[1]; ts: String[*]; p: t::P[0..1]; ps: t::P[*]; f: t::G[0..1]; }
+Class t::G { c: String[1]; own: t::Q[0..1]; }
+Class m::S { k: Integer[1]; ts: String[*]; n: String[1]; u: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(lo, hi) }
+  t::T[lo]: Pure { ~src s::S ~filter $src.k < 3 k: $src.k, ts: $src.ts, p[pa]: $src, ps[pa]: $src }
+  t::T[hi]: Pure { ~src s::S ~filter $src.k >= 3 k: $src.k, ts: $src.ts, p[pc]: $src, ps[pc]: $src }
+  *t::P[pa]: Pure { ~src s::S n: $src.n, ts: $src.ts }
+  t::P[pb]: Pure { ~src s::S ~filter $src.k > 1 n: $src.n + '!', ts: $src.ts }
+  t::P[pc]: Pure { ~src s::S n: $src.n + '!', ts: $src.ts }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::S; url: 'data:application/json,[{"k":1,"ts":["p","w"],"n":"A","u":"x","f":{"c":"F1","z":5}},{"k":2,"ts":[],"n":"B"},{"k":3,"ts":["q"],"n":"C","u":"y","f":{"c":"F3","z":1}},{"k":4,"ts":["p","r"],"n":"D","f":{"c":"F4","z":9}}]'; } }# ] ]; }
+@@q twoUG a1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C!]
+[4, D!]
+@@q twoUG a2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+@@q twoUG a3 t::RT
+t::T.all()->filter(x|$x.p->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoUG a4 t::RT
+t::T.all()->filter(x|$x.p.n == 'B!')->map(x|$x.k)
+@@a
+
+@@q twoUG a5 t::RT
+t::T.all()->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":{"n":"A"}}]
+[{"k":2,"p":{"n":"B"}}]
+[{"k":3,"p":{"n":"C!"}}]
+[{"k":4,"p":{"n":"D!"}}]
+@@q twoUG a6 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoUG a7 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->project([x|$x.k,x|$x.p.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C!]
+@@q twoUG a8 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C!]
+[4, D!]
+@@q twoUG a9 t::RT
+t::T.all()->sortBy(x|$x.k)->first()->map(x|$x.p.n)
+@@a
+[A]
+@@q twoUG a10 t::RT
+t::T.all()->project([x|$x.k,x|$x.p->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q twoUG a11 t::RT
+t::T.all()->filter(x|$x.p->isEmpty())->map(x|$x.k)
+@@a
+
+@@q twoUG a12 t::RT
+t::T.all()->groupBy([x|$x.p.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[A, 1]
+[B, 2]
+[C!, 3]
+[D!, 4]
+@@q twoUG a13 t::RT
+t::T.all()->filter(x|$x.p->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoUG b1 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts],['k','t'])
+@@a
+[1, p]
+[1, w]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoUG b2 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->size()],['k','t'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoUG b7 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.ts->joinStrings('-')],['k','t'])
+@@a
+[1, p-w]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoUG b8 t::RT
+t::T.all()->filter(x|$x.p.ts->contains('p'))->map(x|$x.k)
+@@a
+[1]
+[4]
+@@q twoUG c1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,p{n,ts}}}#)->serialize(#{t::T{k,ts,p{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"p":{"n":"A","ts":["p","w"]}}]
+[{"k":2,"ts":[],"p":{"n":"B","ts":[]}}]
+[{"k":3,"ts":["q"],"p":{"n":"C!","ts":["q"]}}]
+[{"k":4,"ts":["p","r"],"p":{"n":"D!","ts":["p","r"]}}]
+@@q twoUG c2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,p{n}}}#)->serialize(#{t::T{k,p{n}}}#)
+@@a
+[{"k":1,"p":{"n":"A"}}]
+[{"k":2,"p":{"n":"B"}}]
+[{"k":3,"p":{"n":"C!"}}]
+@@q twoUG c4 t::RT
+t::T.all()->project([x|$x.k,x|$x.p.n,x|$x.p.ts],['k','n','t'])
+@@a
+[1, A, p]
+[1, A, w]
+[2, B, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@q twoUG sa1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C!]
+[4, D!]
+@@q twoUG sa2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isEmpty()],['k','n'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+[4, false]
+@@q twoUG sa3 t::RT
+t::T.all()->filter(x|$x.ps->exists(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoUG sa4 t::RT
+t::T.all()->filter(x|$x.ps.n == 'B!')->map(x|$x.k)
+@@a
+
+@@q twoUG sa5 t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[{"n":"A"}]}]
+[{"k":2,"ps":[{"n":"B"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+[{"k":4,"ps":[{"n":"D!"}]}]
+@@q twoUG sa6 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->size()],['k','n'])
+@@a
+[1, 1]
+[2, 1]
+[3, 1]
+[4, 1]
+@@q twoUG sa8 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->filter(q|$q.n != 'B!').n],['k','n'])
+@@a
+[1, A]
+[2, B]
+[3, C!]
+[4, D!]
+@@q twoUG sa10 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps->isNotEmpty()],['k','n'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q twoUG sa11 t::RT
+t::T.all()->filter(x|$x.ps->isEmpty())->map(x|$x.k)
+@@a
+
+@@q twoUG sa12 t::RT
+t::T.all()->groupBy([x|$x.ps.n],[agg(x|$x.k,y|$y->sum())],['a','b'])
+@@a
+[A, 1]
+[B, 2]
+[C!, 3]
+[D!, 4]
+@@q twoUG sa13 t::RT
+t::T.all()->filter(x|$x.ps->forAll(q|$q.n == 'C!'))->map(x|$x.k)
+@@a
+[3]
+@@q twoUG sb1 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts],['k','t'])
+@@a
+[1, p]
+[1, w]
+[2, null]
+[3, q]
+[4, p]
+[4, r]
+@@q twoUG sb2 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->size()],['k','t'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q twoUG sb7 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.ts->joinStrings('-')],['k','t'])
+@@a
+[1, p-w]
+[2, ]
+[3, q]
+[4, p-r]
+@@q twoUG sb8 t::RT
+t::T.all()->filter(x|$x.ps.ts->contains('p'))->map(x|$x.k)
+@@a
+[1]
+[4]
+@@q twoUG sc1 t::RT
+t::T.all()->graphFetch(#{t::T{k,ts,ps{n,ts}}}#)->serialize(#{t::T{k,ts,ps{n,ts}}}#)
+@@a
+[{"k":1,"ts":["p","w"],"ps":[{"n":"A","ts":["p","w"]}]}]
+[{"k":2,"ts":[],"ps":[{"n":"B","ts":[]}]}]
+[{"k":3,"ts":["q"],"ps":[{"n":"C!","ts":["q"]}]}]
+[{"k":4,"ts":["p","r"],"ps":[{"n":"D!","ts":["p","r"]}]}]
+@@q twoUG sc2 t::RT
+t::T.all()->sortBy(x|$x.k)->take(3)->graphFetch(#{t::T{k,ps{n}}}#)->serialize(#{t::T{k,ps{n}}}#)
+@@a
+[{"k":1,"ps":[{"n":"A"}]}]
+[{"k":2,"ps":[{"n":"B"}]}]
+[{"k":3,"ps":[{"n":"C!"}]}]
+@@q twoUG sc4 t::RT
+t::T.all()->project([x|$x.k,x|$x.ps.n,x|$x.ps.ts],['k','n','t'])
+@@a
+[1, A, p]
+[1, A, w]
+[2, B, null]
+[3, C!, q]
+[4, D!, p]
+[4, D!, r]
+@@model moreWJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o[o2]: $src.o, os[o2]: $src.os }
+  *t::O[o1]: Pure { ~src r::O i: $src.i }
+  t::O[o2]: Pure { ~src r::O i: $src.i, item: $src.ritem, lost: $src.rlost }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q moreWJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":"lB"}}]
+@@q moreWJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q moreWJ olost t::RT
+t::T.all()->project([x|$x.k,x|$x.o.lost],['k','l'])
+@@a
+[1, lA]
+[2, lB]
+@@q moreWJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":"lA"}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":"lB"},{"i":21,"item":"opC","lost":"lC"}]}]
+@@q moreWJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@q moreWJ oslost t::RT
+t::T.all()->project([x|$x.k,x|$x.os.lost],['k','l'])
+@@a
+[1, lA]
+[2, lB]
+[2, lC]
+@@model lessWJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o[o2]: $src.o, os[o2]: $src.os }
+  *t::O[o1]: Pure { ~src r::O i: $src.i, item: $src.ritem, lost: $src.rlost }
+  t::O[o2]: Pure { ~src r::O i: $src.i, item: $src.ritem }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q lessWJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":null}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":null}}]
+@@q lessWJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q lessWJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":null}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":null},{"i":21,"item":"opC","lost":null}]}]
+@@q lessWJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@model rootWJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o: $src.o, os: $src.os }
+  *t::O: Pure { ~src r::O i: $src.i, item: $src.ritem }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q rootWJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":null}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":null}}]
+@@q rootWJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q rootWJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":null}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":null},{"i":21,"item":"opC","lost":null}]}]
+@@q rootWJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@model unionWJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o: $src.o, os: $src.os }
+  *t::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(o1,o2) }
+  t::O[o1]: Pure { ~src r::O ~filter $src.i < 15 i: $src.i, item: $src.ritem }
+  t::O[o2]: Pure { ~src r::O ~filter $src.i >= 15 i: $src.i, item: $src.ritem, lost: $src.rlost }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q unionWJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":null}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":"lB"}}]
+@@q unionWJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q unionWJ olost t::RT
+t::T.all()->project([x|$x.k,x|$x.o.lost],['k','l'])
+@@a
+[1, null]
+[2, lB]
+@@q unionWJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":null}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":"lB"},{"i":21,"item":"opC","lost":"lC"}]}]
+@@q unionWJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@q unionWJ oslost t::RT
+t::T.all()->project([x|$x.k,x|$x.os.lost],['k','l'])
+@@a
+[1, null]
+[2, lB]
+[2, lC]
+@@model moreUJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o[o2]: $src.o, os[o2]: $src.os }
+  *t::O[o1]: Pure { ~src r::O i: $src.i }
+  t::O[o2]: Pure { ~src r::O i: $src.i, item: $src.ritem, lost: $src.rlost }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q moreUJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":"lB"}}]
+@@q moreUJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q moreUJ olost t::RT
+t::T.all()->project([x|$x.k,x|$x.o.lost],['k','l'])
+@@a
+[1, lA]
+[2, lB]
+@@q moreUJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":"lA"}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":"lB"},{"i":21,"item":"opC","lost":"lC"}]}]
+@@q moreUJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@q moreUJ oslost t::RT
+t::T.all()->project([x|$x.k,x|$x.os.lost],['k','l'])
+@@a
+[1, lA]
+[2, lB]
+[2, lC]
+@@model lessUJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o[o2]: $src.o, os[o2]: $src.os }
+  *t::O[o1]: Pure { ~src r::O i: $src.i, item: $src.ritem, lost: $src.rlost }
+  t::O[o2]: Pure { ~src r::O i: $src.i, item: $src.ritem }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q lessUJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":null}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":null}}]
+@@q lessUJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q lessUJ olost t::RT
+t::T.all()->project([x|$x.k,x|$x.o.lost],['k','l'])
+@@a
+[1, null]
+[2, null]
+@@q lessUJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":null}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":null},{"i":21,"item":"opC","lost":null}]}]
+@@q lessUJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@q lessUJ oslost t::RT
+t::T.all()->project([x|$x.k,x|$x.os.lost],['k','l'])
+@@a
+[1, null]
+[2, null]
+@@model rootUJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o: $src.o, os: $src.os }
+  *t::O: Pure { ~src r::O i: $src.i, item: $src.ritem }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q rootUJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":null}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":null}}]
+@@q rootUJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q rootUJ olost t::RT
+t::T.all()->project([x|$x.k,x|$x.o.lost],['k','l'])
+@@a
+[1, null]
+[2, null]
+@@q rootUJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":null}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":null},{"i":21,"item":"opC","lost":null}]}]
+@@q rootUJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@q rootUJ oslost t::RT
+t::T.all()->project([x|$x.k,x|$x.os.lost],['k','l'])
+@@a
+[1, null]
+[2, null]
+@@model unionUJ
+###Pure
+Class r::S { id: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { i: Integer[1]; ritem: String[0..1]; rlost: String[0..1]; }
+Class t::S { id: Integer[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class t::T { k: Integer[1]; o: t::N[0..1]; os: t::N[*]; }
+Class t::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::S: Pure { ~src r::S id: $src.id, o: $src.o, os: $src.os }
+  *t::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(o1,o2) }
+  t::O[o1]: Pure { ~src r::O ~filter $src.i < 15 i: $src.i, item: $src.ritem }
+  t::O[o2]: Pure { ~src r::O ~filter $src.i >= 15 i: $src.i, item: $src.ritem, lost: $src.rlost }
+  *t::T: Pure { ~src t::S k: $src.id, o: $src.o, os: $src.os }
+  *t::N: Pure { ~src t::O i: $src.i }
+
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: r::S; url: 'data:application/json,[{"id":1,"o":{"i":10,"ritem":"opA","rlost":"lA"},"os":[{"i":10,"ritem":"opA","rlost":"lA"}]},{"id":2,"o":{"i":20,"ritem":"opB","rlost":"lB"},"os":[{"i":20,"ritem":"opB","rlost":"lB"},{"i":21,"ritem":"opC","rlost":"lC"}]}]'; } }# ] ]; }
+@@q unionUJ ofetch t::RT
+t::T.all()->graphFetch(#{t::T{k,o{i,item,lost}}}#)->serialize(#{t::T{k,o{i,item,lost}}}#)
+@@a
+[{"k":1,"o":{"i":10,"item":"opA","lost":null}}]
+[{"k":2,"o":{"i":20,"item":"opB","lost":"lB"}}]
+@@q unionUJ oitem t::RT
+t::T.all()->project([x|$x.k,x|$x.o.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+@@q unionUJ olost t::RT
+t::T.all()->project([x|$x.k,x|$x.o.lost],['k','l'])
+@@a
+[1, null]
+[2, lB]
+@@q unionUJ osfetch t::RT
+t::T.all()->graphFetch(#{t::T{k,os{i,item,lost}}}#)->serialize(#{t::T{k,os{i,item,lost}}}#)
+@@a
+[{"k":1,"os":[{"i":10,"item":"opA","lost":null}]}]
+[{"k":2,"os":[{"i":20,"item":"opB","lost":"lB"},{"i":21,"item":"opC","lost":"lC"}]}]
+@@q unionUJ ositem t::RT
+t::T.all()->project([x|$x.k,x|$x.os.item],['k','l'])
+@@a
+[1, opA]
+[2, opB]
+[2, opC]
+@@q unionUJ oslost t::RT
+t::T.all()->project([x|$x.k,x|$x.os.lost],['k','l'])
+@@a
+[1, null]
+[2, lB]
+[2, lC]

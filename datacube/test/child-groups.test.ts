@@ -66,9 +66,9 @@ describe('the child-group query', () => {
 });
 
 describe('placing the figures', () => {
-  const table = (cols: Record<string, (string | number | null)[]>): ResultTable => {
+  const table = (cols: Record<string, (string | number | null)[]>, type = 'String'): ResultTable => {
     const e = Object.entries(cols);
-    return { columns: e.map(([name, values]) => ({ name, type: 'String', values })), rowCount: e[0]?.[1].length ?? 0, epoch: 1, elapsedMs: 0 };
+    return { columns: e.map(([name, values]) => ({ name, type, values })), rowCount: e[0]?.[1].length ?? 0, epoch: 1, elapsedMs: 0 };
   };
 
   it('each group row gets its own figure, by key, whatever order the answer came in', async () => {
@@ -85,5 +85,16 @@ describe('placing the figures', () => {
       [['AMER'], ['APAC'], ['EMEA']], { runner, snapshot: CUBE });
     assert.equal(sent.length, 1);
     assert.deepEqual(out.columns.find((c) => c.name === 'weakest')?.values, [50, null, 300]);
+  });
+
+  it("a number's group is not the same text's, and two groups of one text get none", async () => {
+    const placed = async (type: string, found: (string | number)[], paths: string[]) => {
+      const runner = { name: 'stub', run: async () => ({ rows: table({ region: found, weakest: [300, 50, 7] }, type), sql: '' }) } as unknown as QueryRunner;
+      const out = await withChildAggregates(CUBE, { level: 1, parent: [] }, table({ region: paths }, type), paths.map((p) => [p]), { runner, snapshot: CUBE });
+      return out.columns.find((c) => c.name === 'weakest')?.values;
+    };
+    assert.deepEqual(await placed('Any', ['1', 1, 'a'], ['1', '"1"', '"a"']), [50, 300, 7]);
+    assert.deepEqual(await placed('DateTime', ['2024-01-02T00:00:00', '2024-01-02T00:00:00', '2024-01-03T00:00:00'],
+      ['2024-01-02T00:00:00', '2024-01-02T00:00:00', '2024-01-03T00:00:00']), [null, null, 7]);
   });
 });

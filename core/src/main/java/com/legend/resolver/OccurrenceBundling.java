@@ -29,13 +29,15 @@ final class OccurrenceBundling {
     }
 
     /** May {@code alias} take the per-occurrence bundling route? The
-     * step must carry MULTIPLE identities, every one of them a
+     * step must carry MULTIPLE identities that take the mid at different
+     * dates ({@code dates}: its dates, by head), or every one of them a
      * filter-lifted (closed-pred) head — mixed plain/correlated groups
      * keep today's shared-slot emission (their reads still demand the
      * mid at parent level). */
     static boolean perOccurrenceBundles(SyntheticHeads synthetics,
             String alias, Map<String, String> navHeadByAlias,
-            Map<String, String> extraNavHeads) {
+            Map<String, String> extraNavHeads,
+            java.util.function.Function<String, Map<String, TemporalContext>> dates) {
         String base = navHeadByAlias.getOrDefault(alias, alias);
         List<String> heads = new ArrayList<>();
         heads.add(base);
@@ -46,6 +48,9 @@ final class OccurrenceBundling {
         }
         if (heads.size() < 2) {
             return false;
+        }
+        if (heads.stream().map(dates).distinct().count() > 1) {
+            return true;
         }
         for (String h : heads) {
             String k = h.substring(h.lastIndexOf('.') + 1);
@@ -97,7 +102,7 @@ final class OccurrenceBundling {
      * shape: frames join onto the shared upstream hop). Returns the
      * re-closed demand set. */
     static Set<String> composite(ClassSource cs,
-            CorrelatedSubselects corrSubs, String alias,
+            CorrelatedSubselects corrSubs, java.util.function.UnaryOperator<TypedSpec> dated, String alias,
             Map<String, TypedNavigate> navSteps,
             Map<String, NavMaterializer.NavMat> navMats,
             Map<String, TypedLambda> compositeConds,
@@ -106,7 +111,7 @@ final class OccurrenceBundling {
         var mat = java.util.Objects.requireNonNull(navMats.get(alias));
         CorrelatedSubselects.CompositeChain cc =
                 corrSubs.compositeChainTarget(cs, nav.predicate(),
-                        mat.pipeline(), true);
+                        mat.pipeline(), dated, true);
         if (cc == null) {
             throw new com.legend.error.NotImplementedException(
                     "per-occurrence mid-hop bundling: composite not"
@@ -136,7 +141,7 @@ final class OccurrenceBundling {
     record ExtraComposite(TypedSpec pipe, TypedLambda cond) {}
 
     static ExtraComposite extraComposite(ClassSource cs,
-            CorrelatedSubselects corrSubs, boolean composited,
+            CorrelatedSubselects corrSubs, java.util.function.UnaryOperator<TypedSpec> dated, boolean composited,
             TypedNavigate nav, TypedSpec tPipe, String headKey,
             String alias) {
         if (!composited) {
@@ -144,7 +149,7 @@ final class OccurrenceBundling {
         }
         CorrelatedSubselects.CompositeChain cc =
                 corrSubs.compositeChainTarget(cs, nav.predicate(), tPipe,
-                        true);
+                        dated, true);
         if (cc == null) {
             throw new com.legend.error.NotImplementedException(
                     "per-occurrence mid-hop bundling: composite not"

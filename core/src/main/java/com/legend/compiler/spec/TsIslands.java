@@ -274,7 +274,9 @@ public final class TsIslands {
         }
 
         List<String> functionsIn(String pkg) {
-            return packages.computeIfAbsent(pkg, p -> model.functionFqns().stream().map(f -> memberOf(f, p))
+            // the names a program can write: a function phase E lifts is no word (its name carries the reserved '$'),
+            // and listing them would expand every mapping (the normalizer on demand)
+            return packages.computeIfAbsent(pkg, p -> model.nameableFunctionFqns().stream().map(f -> memberOf(f, p))
                     .filter(java.util.Objects::nonNull).distinct().sorted().toList());
         }
 
@@ -442,7 +444,7 @@ public final class TsIslands {
                     }
                 }
                 out.add(new TsToPure.Overload(ps, gives, doc, aliases, facts, marks,
-                        f.body().map(b -> delegate(model, f, b)).orElse(null)));
+                        f.statements().map(b -> delegate(model, f, b)).orElse(null)));
             }
             return List.copyOf(out);
         }

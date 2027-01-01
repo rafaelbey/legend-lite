@@ -956,6 +956,19 @@ fn to_relational_connection(
         }
     };
     let spec = match &r.datasource_specification {
+        // main e1ec68ff6f's records (stage R, step R2): built only by what the Rust parser REFUSES under the swap
+        // (rulings 71, 72), and this crate holds no model record for them yet (the compiler+plan stage's replay):
+        // loud, never a guessed specification
+        p::PDatasourceSpec::PDeephavenSpec(_)
+        | p::PDatasourceSpec::PKafkaSpec(_)
+        | p::PDatasourceSpec::PFilesSpec(_)
+        | p::PDatasourceSpec::PSimulatedSpec(_)
+        | p::PDatasourceSpec::PIcebergSpec(_) => {
+            return Err(Thrown::Java(lite_front::swap_refusal::never_built(
+                "datasource specification of a connection kind new at main e1ec68ff6f",
+                lite_front::swap_refusal::Area::ConnectionKind,
+            )));
+        }
         p::PDatasourceSpec::PH2Local(h) => {
             S::ConnectionSpecificationLocalH2(Arc::new(ConnectionSpecificationLocalH2 {
                 url: None,
@@ -1036,6 +1049,15 @@ fn to_relational_connection(
     };
     use AuthenticationSpec as A;
     let auth = match &r.authentication_strategy {
+        // main e1ec68ff6f's records (stage R, step R2): built only by what the Rust parser REFUSES under the swap
+        // (rulings 71, 72), and this crate holds no model record for them yet (the compiler+plan stage's replay):
+        // loud, never a guessed authentication
+        p::PAuthStrategy::PPreSharedKey(_) => {
+            return Err(Thrown::Java(lite_front::swap_refusal::never_built(
+                "PPreSharedKey",
+                lite_front::swap_refusal::Area::ConnectionKind,
+            )));
+        }
         p::PAuthStrategy::PH2Default(_) => A::AuthenticationSpecDefaultH2(Arc::new(AuthenticationSpecDefaultH2 {})),
         p::PAuthStrategy::PTestAuth(_) => A::AuthenticationSpecTestAuth(Arc::new(AuthenticationSpecTestAuth {})),
         p::PAuthStrategy::PDelegatedKerberos(k) => {
@@ -1150,9 +1172,16 @@ pub fn element_simple_name(e: &p::Element) -> &'static str {
         p::Element::PDeephavenDatabase(_) => "PDeephavenDatabase",
         p::Element::PElasticsearch7Cluster(_) => "PElasticsearch7Cluster",
         p::Element::PMongoDatabase(_) => "PMongoDatabase",
-        p::Element::PDataQualityValidation(_) => "PDataQualityValidation",
-        p::Element::PDataQualityRelationValidation(_) => "PDataQualityRelationValidation",
-        p::Element::PDataQualityRelationComparison(_) => "PDataQualityRelationComparison",
+        p::Element::PIngest(_) => "PIngest",
+        p::Element::PDeployment(_) => "PDeployment",
+        p::Element::PDataProduct(_) => "PDataProduct",
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityValidation(_)) => "PDataQualityValidation",
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationValidation(_)) => {
+            "PDataQualityRelationValidation"
+        }
+        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationComparison(_)) => {
+            "PDataQualityRelationComparison"
+        }
         p::Element::PSchemaSet(_) => "PSchemaSet",
         p::Element::PBinding(_) => "PBinding",
         p::Element::PServiceStoreDefinition(_) => "PServiceStoreDefinition",

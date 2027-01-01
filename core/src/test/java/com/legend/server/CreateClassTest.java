@@ -350,6 +350,17 @@ class CreateClassTest {
                 + "test data cannot"), a.get("notes"));
     }
 
+    @Test
+    @DisplayName("a sample's cell reads back as it was: a comma, a quote and a backslash, a JSON document's among them")
+    void aSampleCellReadsBack() {
+        List<String> values = List.of("plain", "C:\\dir", "{\"path\":\"C:\\\\dir\"}", "C:\\\\x, y",
+                "{\"note\":\"say \\\"hi\\\"\"}", "a,b\\", "\\\"", "ends with a quote\"");
+        for (String value : values) {
+            String text = "default\nT\nA,B,C\n1," + CreateClass.cell(value) + "," + CreateClass.cell(value) + "\n";
+            assertEquals(List.of(List.of("1", value, value)), com.legend.setup.CsvSeed.blocks(text).get(0).rows(), text);
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Through the route, and what cannot be a class
     // ---------------------------------------------------------------------

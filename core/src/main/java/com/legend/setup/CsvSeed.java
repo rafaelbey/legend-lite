@@ -263,7 +263,9 @@ public final class CsvSeed {
      * breaks included", read "with the same quote-aware record reader the file loads use"; register S191; built by
      * B2d.2, 2026-11-11): the file loader's rules (the CSV format's default, legend-pure's {@code CSVFormat.EXCEL}; the
      * reader {@code base.CsvCells} held them until 00e67e38) -- a cell is QUOTED only where it STARTS with a double
-     * quote: its text runs to the closing quote, a doubled quote one quote, its line breaks kept; after the closing
+     * quote: its text runs to the closing quote, a doubled quote one quote, a backslash before a quote or a backslash
+     * that character (legend-engine's loader reads a test's data with the backslash as its escape, and its tests write a
+     * document's quotes so), its line breaks kept; after the closing
      * quote only whitespace may come before the comma or the record's end; any other cell is its text exactly, a quote
      * inside it a character. A record ends at a line break outside a quoted cell. A text that ends inside a quoted cell,
      * or has text between a closing quote and the next comma, is refused by name ({@link Malformed}), never repaired.
@@ -320,10 +322,14 @@ public final class CsvSeed {
         return out;
     }
 
-    /** The index of the quote that closes a quoted cell whose text starts at {@code from} (a doubled quote is one
-     *  quote of the text), or -1 where the text ends inside the cell. */
+    /** The index of the quote that closes a quoted cell whose text starts at {@code from} (a doubled quote, and a
+     *  quote or a backslash after a backslash, are of the text), or -1 where the text ends inside the cell. */
     private static int closingQuote(String text, int from) {
         for (int k = from; k < text.length(); k++) {
+            if (escapes(text, k)) {
+                k++;
+                continue;
+            }
             if (text.charAt(k) == '"') {
                 if (k + 1 < text.length() && text.charAt(k + 1) == '"') {
                     k++;
@@ -333,6 +339,29 @@ public final class CsvSeed {
             }
         }
         return -1;
+    }
+
+    /** Whether the character at {@code k} is a backslash that stands before a quote or a backslash. */
+    private static boolean escapes(String text, int k) {
+        return text.charAt(k) == '\\' && k + 1 < text.length()
+                && (text.charAt(k + 1) == '"' || text.charAt(k + 1) == '\\');
+    }
+
+    /** A quoted cell's text between its quotes: a doubled quote one quote, a backslash before a quote or a backslash
+     *  that character. */
+    private static String quoted(String between) {
+        if (between.indexOf('"') < 0 && between.indexOf('\\') < 0) {
+            return between;
+        }
+        StringBuilder out = new StringBuilder(between.length());
+        for (int k = 0; k < between.length(); k++) {
+            char c = between.charAt(k);
+            if (escapes(between, k) || c == '"' && k + 1 < between.length() && between.charAt(k + 1) == '"') {
+                k++;
+            }
+            out.append(between.charAt(k));
+        }
+        return out.toString();
     }
 
     /** The index of the comma, line break or end that follows a closing quote at {@code from - 1}, whitespace between
@@ -403,7 +432,8 @@ public final class CsvSeed {
     }
 
     /** One record's cells by the rules of {@link #records}: a cell that starts with a double quote is quoted (its
-     *  commas and line breaks kept, a doubled quote one quote, whitespace after its closing quote dropped), any other
+     *  commas and line breaks kept, a doubled quote one quote, a backslash before a quote or a backslash that
+     *  character, whitespace after its closing quote dropped), any other
      *  cell its text exactly; a line with no quote splits on every comma, as it always did. */
     static String[] cells(String line) {
         if (line.indexOf('"') < 0) {
@@ -417,7 +447,7 @@ public final class CsvSeed {
                 if (close < 0) {
                     throw new Malformed("the test data ends inside a quoted cell of the record '" + line + "'");
                 }
-                out.add(line.substring(i + 1, close).replace("\"\"", "\""));
+                out.add(quoted(line.substring(i + 1, close)));
                 i = afterClosingQuote(line, close + 1, 1);
             } else {
                 int comma = line.indexOf(',', i);

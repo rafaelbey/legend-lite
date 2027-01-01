@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -731,6 +732,103 @@ class UpstreamPrintsTest {
                             null, wrong, options(new RawLedger.Recorder()), null));
             assertEquals("a printed side the plan states answers TEXT was answered INTEGER by the edge's printer",
                     e.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("an executed serialize's values asked for as one: exactly one object bare, none or two the array, as"
+            + " legend-engine's JsonBuilder writes them")
+    void anExecutedSerializesValuesAskedForAsOne() throws Exception {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
+            for (var written : Map.of(
+                    "[{\"name\":\"a\"}]", "{\"n\":\"a\"}",
+                    "[]", "[]",
+                    "[{\"name\":\"a\"},{\"name\":\"b\"}]", "[{\"n\":\"a\"},{\"n\":\"b\"}]").entrySet()) {
+                com.legend.compiler.element.ModelContext ctx = com.legend.Compiler.compileModel(
+                        com.legend.testbackend.StorelessRuntime.with("""
+                                ###Pure
+                                Class t::S { name: String[1]; }
+                                Class t::T { n: String[1]; }
+                                ###Mapping
+                                Mapping t::M ( *t::T: Pure { ~src t::S n: $src.name } )
+                                ###Runtime
+                                Runtime t::RT { mappings: [t::M]; connections: [ ModelStore: [ json: #{
+                                  JsonModelConnection { class: t::S; url: 'data:application/json,%s'; } }# ] ]; }
+                                """.formatted(written.getKey()), com.legend.database.Databases.PLATFORM));
+                String let = "|let r = meta::pure::router::execute(|t::T.all()->graphFetch(#{t::T{n}}#)"
+                        + "->serialize(#{t::T{n}}#), t::M, t::RT.runtimeValue, []); ";
+                for (String values : List.of("$r.values", "$r.values->toOne()")) {
+                    String assertion = "assertJsonStringsEqual('%s', " + values + ");";
+                    run(UpstreamPrints.marked(typed(ctx, let + assertion.formatted(written.getValue()))), c);
+                    run(UpstreamPrints.marked(typed(ctx, let + "let json = " + values + "; "
+                            + "assertJsonStringsEqual('" + written.getValue() + "', $json);")), c);
+                    assertThrows(com.legend.error.AssertFailed.class, () -> run(UpstreamPrints.marked(typed(ctx,
+                            let + assertion.formatted("{\"n\":\"x\"}"))), c), values);
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a fetch's arrays as legend-engine writes them, in its envelope and under a key it spells its own way: in"
+            + " any order where the program gives them none, in its order where it sorts")
+    void aFetchsArraysAsLegendEngineWritesThem() throws Exception {
+        String model = """
+                ###Pure
+                Class t::Firm { name: String[1]; staff: t::Person[*];
+                  since(d: DateTime[1]) { $this.staff->filter(p|$p.hired >= $d) }: t::Person[*]; }
+                Class t::Person { name: String[1]; hired: DateTime[1]; }
+                ###Relational
+                Database t::DB (
+                  Table FIRM (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+                  Table PERSON (ID INTEGER PRIMARY KEY, FIRM INTEGER, NAME VARCHAR(20), HIRED TIMESTAMP)
+                  Join Staff(FIRM.ID = PERSON.FIRM)
+                )
+                ###Mapping
+                Mapping t::M (
+                  *t::Firm[f]: Relational { ~mainTable [t::DB]FIRM name: [t::DB]FIRM.NAME, staff[p]: [t::DB]@Staff }
+                  *t::Person[p]: Relational { ~mainTable [t::DB]PERSON name: [t::DB]PERSON.NAME, hired: [t::DB]PERSON.HIRED }
+                )
+                ###Connection
+                RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+                """;
+        com.legend.compiler.element.ModelContext ctx = com.legend.Compiler.compileModel(model);
+        String tree = "#{t::Firm{name,since(%2020-01-01T00:00:00){name}}}#";
+        String acme = "{\"name\":\"Acme\",\"since(2020-01-01T00:00:00+0000)\":[{\"name\":\"Zoe\"},{\"name\":\"Kim\"}]}";
+        String swapped = "{\"name\":\"Acme\",\"since(2020-01-01T00:00:00+0000)\":[{\"name\":\"Kim\"},{\"name\":\"Zoe\"}]}";
+        String beta = "{\"name\":\"Beta\",\"since(2020-01-01T00:00:00+0000)\":[]}";
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
+            try (com.legend.testbackend.Fixture tables = com.legend.testbackend.Fixture.on(c)) {
+                tables.seed(com.legend.Compiler.parseModel(model).elements(), java.util.Map.of(
+                        "FIRM", List.of(List.of("1", "Acme"), List.of("2", "Beta")),
+                        "PERSON", List.of(List.of("1", "1", "Zoe", "2021-01-01T00:00:00"),
+                                List.of("2", "1", "Kim", "2022-01-01T00:00:00"),
+                                List.of("3", "1", "Adam", "2019-01-01T00:00:00"))));
+            }
+            for (boolean sorted : new boolean[] {false, true}) {
+                String fetch = "|t::Firm.all()" + (sorted ? "->sortBy(f|$f.name)" : "") + "->graphFetch(" + tree
+                        + ")->serialize(" + tree + ")";
+                for (String body : List.of(
+                        "|let r = meta::pure::router::execute({" + fetch + "}, t::M, t::RT.runtimeValue, []);"
+                                + " assertJsonStringsEqual('[FIRMS]', $r.values);",
+                        "|let r = meta::legend::executeLegendQuery({" + fetch + "->from(t::M, t::RT)}, [], []);"
+                                + " assertJsonStringsEqual('{\"builder\":{\"_type\":\"json\"},\"values\":[FIRMS]}', $r);")) {
+                    java.util.function.Consumer<String> holds = firms -> com.legend.testdoor.TestExecution.runProgram(
+                            UpstreamPrints.marked(typed(ctx, body.replace("FIRMS", firms))), "t::RT",
+                            com.legend.exec.SessionSource.given(c), null, AppealRun.with(null),
+                            options(new RawLedger.Recorder()));
+                    holds.accept(acme + "," + beta);
+                    holds.accept(swapped + "," + beta);
+                    if (sorted) {
+                        assertThrows(com.legend.error.AssertFailed.class, () -> holds.accept(beta + "," + acme), body);
+                    } else {
+                        holds.accept(beta + "," + swapped);
+                    }
+                    assertThrows(com.legend.error.AssertFailed.class, () -> holds.accept(acme + "," + acme), body);
+                }
+            }
         }
     }
 

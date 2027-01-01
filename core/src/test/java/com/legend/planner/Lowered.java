@@ -62,11 +62,10 @@ public final class Lowered {
      *  {@code slots} -- the raw-SQL refusal first, as {@link #lower} refuses it (the final audit of 9af16fbe58's J6,
      *  2026-11-14: until then this helper handed the tests a bare Lowerer, which lowered any body). */
     public static com.legend.sql.SqlQuery lowerInZone(TypedQuery query, @com.legend.base.Nullable String zone,
-            List<SqlExpr.PlanParam> slots, SqlExpr.FloatLit.Kind floatLiteralKind) {
+            List<SqlExpr.PlanParam> slots, com.legend.sql.TargetFacts target) {
         QueryDoor.refuseRawSql(query);
-        // a Float literal as the caller's target database computes it (register S20, Phase 5b)
         return ProductStatements.configured(query, false, slots, new ObjectSites())
-                .withDbTimeZone(zone).withFloatLiteralKind(() -> floatLiteralKind)
+                .withDbTimeZone(zone).withTarget(() -> target)
                 .lower(query.body());
     }
 }

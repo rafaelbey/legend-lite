@@ -60,6 +60,7 @@ Class hier::IssuerCountry
 Mapping products::InstrumentLegsMapping
 (
    include products::ProductsMapping
+   include products::mapping::Products
 
    products::Equity_Instrument: Relational
    {
@@ -131,6 +132,7 @@ Mapping products::InstrumentLegsMapping
 Mapping counterparty::ClassificationLinkMapping
 (
    include counterparty::CounterpartyMapping
+   include counterparty::mapping::Counterparty
 
    counterparty::Counterparty_Classification: Relational
    {
@@ -170,6 +172,7 @@ Mapping derivatives::OtcCounterpartyMapping
 (
    include derivatives::OtcMapping
    include counterparty::CounterpartyMapping
+   include counterparty::mapping::Counterparty
 
    derivatives::OtcTradeCounterparty: Relational
    {

@@ -48,6 +48,14 @@ public final class Calls {
         return new AppliedFunction(fqn, args);
     }
 
+    /** A type a built call names ({@code cast(v, @Float)}), by the name the resolver leaves of it
+     *  ({@link NameResolver#builtTypeName}: a primitive's full name), so a type the normalizer writes is born
+     *  resolved, as its call is. */
+    public static com.legend.protocol.spec.TypeAnnotation.Named type(String name) {
+        return new com.legend.protocol.spec.TypeAnnotation.Named(
+                new com.legend.protocol.TypeExpression.NameRef(NameResolver.builtTypeName(name)));
+    }
+
     /** A parser carrier ({@link AppliedFunction#NEW} and its kin): a spelling the language has no function for,
      *  read by its own checker; its record is empty by definition. */
     public static AppliedFunction carrier(String spelling, List<ValueSpecification> args) {
@@ -73,11 +81,27 @@ public final class Calls {
                 original.ownerClass());
     }
 
+    /** A read of {@code store}'s {@code table}, its schema before a {@code '.'} where it names one: the call
+     *  {@code #>{store.table}#} is, with the record the resolver gives a parsed one. */
+    public static AppliedFunction tableReference(String store, String table,
+            @com.legend.base.Nullable com.legend.protocol.SourceInfo pos) {
+        AppliedFunction read = AppliedFunction.tableReference(store, table, pos);
+        return renamed(read, read.function(), read.parameters());
+    }
+
+    /** A read of {@code store}'s {@code table} as the normalizer writes one: the two arguments of the island's
+     *  desugar, without its marker. The language has no {@code tableReference} of two arguments, so the record is
+     *  empty, as {@link #platform} leaves it; said here, a set's every table and join target asks the resolver
+     *  nothing. */
+    public static AppliedFunction tableRead(String store, String table) {
+        return new AppliedFunction("tableReference", List.of(
+                new com.legend.protocol.spec.PackageableElementPtr(store),
+                new com.legend.protocol.spec.CString(table)));
+    }
+
     /** A call whose names a REGISTRY ROW gives (the engine's dynafunction table names the Pure declarations a
-     *  dynafunction is: {@code RelOpTranslator}): recorded as the resolver records an import-resolved call. An
-     *  EMPTY row is deliberate: a dynafunction with no declarations of its own passes through bare, and the
-     *  normalizer's second pass resolves it in the user's namespace ({@code ModelNormalizer.resolveSynthesized}),
-     *  the one built call that resolves there. */
+     *  dynafunction is: {@code RelOpTranslator}), or the section its text is written in (a function no row declares:
+     *  {@code NameResolver.writtenCallNames}): recorded as the resolver records an import-resolved call. */
     public static AppliedFunction among(String name, List<String> referents, List<ValueSpecification> args) {
         return new AppliedFunction(name, args, referents);
     }

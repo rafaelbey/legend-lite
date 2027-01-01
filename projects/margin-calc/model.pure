@@ -1,7 +1,7 @@
 ###Pure
 
 // margin-calc -- how much collateral a counterparty has to have posted by tonight, and
-// whether we are allowed to ask for it. Layer 2: it depends on position-keeping (what is
+// whether we are allowed to ask for it. Layer 3: it depends on position-keeping (what is
 // held, and therefore what is exposed) and on risk-core (the sensitivities the initial
 // margin model is actually computed from), and on nothing else.
 //

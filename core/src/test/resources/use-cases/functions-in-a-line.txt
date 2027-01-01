@@ -1,0 +1,1708 @@
+Functions in a mapping's line: defaultIfEmpty over records and over tables, and the if it means; an enumeration's values and its value by name; at and first of a list of objects; isNoShorterThan. No oracle: what lite answers today
+@@model DefEngine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e | $e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->at(0) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefEngine fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefEngine cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefEngine filter t::RT
+s::First.all()->filter(x|$x.name == 'Unknown')->project([x|$x.name],['name'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model DefFirst
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e | $e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->first() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefFirst fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"J","names":[]}]
+[{"name":"U","names":[]}]
+[{"name":"U","names":[]}]
+@@wrong the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Unknown, Unknown
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefFirst cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+[J]
+[U]
+[U]
+@@wrong the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Unknown, Unknown
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model DefToOne
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e | $e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefToOne fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"Johnson","names":[]}]
+[{"name":"Unknown","names":[]}]
+[{"name":"Unknown","names":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q DefToOne cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+[Johnson]
+[Unknown]
+[Unknown]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@model DefOne
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.name->defaultIfEmpty('Unknown')->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefOne fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":[]}]
+[{"name":"F3","names":[]}]
+[{"name":"Unknown","names":[]}]
+@@q DefOne cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+[F1]
+[F3]
+[Unknown]
+@@q DefOne filter t::RT
+s::First.all()->filter(x|$x.name == 'Unknown')->project([x|$x.name],['name'])
+@@a
+[Unknown]
+@@model DefOneMore
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.name->defaultIfEmpty('Unknown')->toOne() + '!' }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefOneMore fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1!","names":[]}]
+[{"name":"F3!","names":[]}]
+[{"name":"Unknown!","names":[]}]
+@@model DefList
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.tags->defaultIfEmpty('none') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefList fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":"none"}]
+[{"name":null,"names":"none"}]
+@@model DefListOfTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.tags->defaultIfEmpty(['n1','n2']) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefListOfTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":["n1","n2"]}]
+[{"name":null,"names":["n1","n2"]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@model DefSize
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.tags->defaultIfEmpty('none')->size()->toString() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefSize fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSize cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model DefJoined
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.tags->defaultIfEmpty('none')->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefJoined fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefJoined cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model DefHeld
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.employees.lastName->defaultIfEmpty('none') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefHeld fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+[{"name":"F1","names":["Miles","Johnson"]}]
+[{"name":"F3","names":"none"}]
+[{"name":null,"names":["Roberts"]}]
+@@model IfOutTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: if($src.employees->filter(e|$e.firstName == 'John').lastName->isEmpty(), |'Unknown', |$src.employees->filter(e|$e.firstName == 'John').lastName)->at(0) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q IfOutTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"J","names":[]}]
+[{"name":"J","names":[]}]
+[{"name":"U","names":[]}]
+[{"name":"U","names":[]}]
+@@wrong the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Unknown, Unknown
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model IfInTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: if($src.employees->filter(e|$e.firstName == 'John').lastName->isEmpty(), |'Unknown', |$src.employees->filter(e|$e.firstName == 'John').lastName->at(0)) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q IfInTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"Johnson","names":[]}]
+[{"name":"Unknown","names":[]}]
+[{"name":"Unknown","names":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@model IfFirstTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: if($src.employees->filter(e|$e.firstName == 'John').lastName->isEmpty(), |'Unknown', |$src.employees->filter(e|$e.firstName == 'John').lastName)->first() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q IfFirstTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"J","names":[]}]
+[{"name":"J","names":[]}]
+[{"name":"U","names":[]}]
+[{"name":"U","names":[]}]
+@@wrong the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Unknown, Unknown
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model IfSizeTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: if($src.employees->filter(e|$e.firstName == 'John').lastName->isEmpty(), |'Unknown', |$src.employees->filter(e|$e.firstName == 'John').lastName)->size()->toString() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q IfSizeTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@model IfJoinTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: if($src.employees->filter(e|$e.firstName == 'John').lastName->isEmpty(), |'Unknown', |$src.employees->filter(e|$e.firstName == 'John').lastName)->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q IfJoinTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+@@model IfNamesTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: if($src.employees->filter(e|$e.firstName == 'John').lastName->isEmpty(), |'Unknown', |$src.employees->filter(e|$e.firstName == 'John').lastName) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q IfNamesTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value of its own, is not supported yet
+@@model DefAtTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e|$e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->at(0) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q DefAtTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model DefFirstTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e|$e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->first() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q DefFirstTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"J","names":[]}]
+[{"name":"J","names":[]}]
+[{"name":"U","names":[]}]
+[{"name":"U","names":[]}]
+@@wrong the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Unknown, Unknown
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model DefNamesTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.employees->filter(e|$e.firstName == 'John').lastName->defaultIfEmpty('Unknown') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"},{"firstName":"John","lastName":"Jones"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3"}]'; } }# ] ]; }
+@@q DefNamesTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value of its own, is not supported yet
+@@model AtZero
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->at(0).lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q AtZero fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@q AtZero cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@model AtOne
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->at(1).lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q AtOne fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@q AtOne cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@model First
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->first().lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q First fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+[{"name":"Miles"}]
+[{"name":"Roberts"}]
+[{"name":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q First cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+[Miles]
+[Roberts]
+[null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model AtZeroOfTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->at(0).lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"},{"firstName":"Ann","lastName":"Lee"}]}]'; } }# ] ]; }
+@@q AtZeroOfTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@q AtZeroOfTwo cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@model AtOneOfTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->at(1).lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"},{"firstName":"Ann","lastName":"Lee"}]}]'; } }# ] ]; }
+@@q AtOneOfTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@q AtOneOfTwo cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+@@model FilteredAtOfTwo
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e|$e.firstName != 'Dave')->at(0).lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"name":"F2","employees":[{"firstName":"Fab","lastName":"Roberts"},{"firstName":"Ann","lastName":"Lee"}]}]'; } }# ] ]; }
+@@q FilteredAtOfTwo fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q FilteredAtOfTwo cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@model ValuesAtZero
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees.lastName->at(0) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q ValuesAtZero fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q ValuesAtZero cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@model ValuesFirst
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees.lastName->first() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q ValuesFirst fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+[{"name":"Miles"}]
+[{"name":"Roberts"}]
+[{"name":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q ValuesFirst cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+[Miles]
+[Roberts]
+[null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model FilteredAt
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e|$e.firstName != 'Dave')->at(0).lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q FilteredAt fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q FilteredAt cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@model FilteredFirst
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: $src.employees->filter(e|$e.firstName != 'Dave')->first().lastName }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q FilteredFirst fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+[{"name":"Johnson"}]
+[{"name":"Roberts"}]
+[{"name":null}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q FilteredFirst cols t::RT
+s::First.all()->project([x|$x.name],['name'])
+@@a
+[Johnson]
+[Roberts]
+[null]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@model EnumValues
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: $src.name + ' on ' + s::Day->enumValues().name->joinStrings('-') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumValues fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+[{"name":"c1 on MONDAY-TUESDAY-FRIDAY","day":null}]
+[{"name":"c2 on MONDAY-TUESDAY-FRIDAY","day":null}]
+[{"name":"c3 on MONDAY-TUESDAY-FRIDAY","day":null}]
+@@q EnumValues cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+[c1 on MONDAY-TUESDAY-FRIDAY, null]
+[c2 on MONDAY-TUESDAY-FRIDAY, null]
+[c3 on MONDAY-TUESDAY-FRIDAY, null]
+@@model EnumValuesFilter
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car ~filter $src.colour->in(s::Colour->enumValues().name) name: $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumValuesFilter fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+[{"name":"c1","day":null}]
+[{"name":"c3","day":null}]
+@@q EnumValuesFilter cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+[c1, null]
+[c3, null]
+@@model EnumValuesSize
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: s::Day->enumValues()->size()->toString() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumValuesSize fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+[{"name":"3","day":null}]
+[{"name":"3","day":null}]
+[{"name":"3","day":null}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q EnumValuesSize cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+[3, null]
+[3, null]
+[3, null]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@model EnumName
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: s::Day.FRIDAY.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumName fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+[{"name":"FRIDAY","day":null}]
+[{"name":"FRIDAY","day":null}]
+[{"name":"FRIDAY","day":null}]
+@@q EnumName cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+[FRIDAY, null]
+[FRIDAY, null]
+[FRIDAY, null]
+@@model EnumByName
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: $src.name, day: extractEnumValue(s::Day, 'TUESDAY') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumByName fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+[{"name":"c1","day":"TUESDAY"}]
+[{"name":"c2","day":"TUESDAY"}]
+[{"name":"c3","day":"TUESDAY"}]
+@@q EnumByName cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+[c1, TUESDAY]
+[c2, TUESDAY]
+[c3, TUESDAY]
+@@model EnumByRowName
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: $src.name, day: extractEnumValue(s::Day, $src.day) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumByRowName fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@q EnumByRowName cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@model EnumByNoName
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: $src.name, day: extractEnumValue(s::Day, []) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumByNoName fetch t::RT
+s::Out.all()->graphFetch(#{s::Out{name,day}}#)->serialize(#{s::Out{name,day}}#)
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@q EnumByNoName cols t::RT
+s::Out.all()->project([x|$x.name, x|$x.day],['name','day'])
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@model NoShorter
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm name: if($src.name->isNoShorterThan(2), |'long', |'short') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q NoShorter fetch t::RT
+s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
+@@a
+!! NotImplementedException: property 'name' of 's::First' is not supported: 'isNoShorterThan' with 2 argument(s) is legend-engine's meta::pure::functions::string::isNoShorterThan_String_$0_1$__Integer_1__Boolean_1_, which the platform does not carry yet
+@@seed DefTables
+X|1|x1|k1
+X|2|x2|k2
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefTables
+###Pure
+Class s::X { id: String[1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefTables column t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty('z')],['a'])
+@@a
+[x1]
+[x2]
+@@q DefTables columnOfMany t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')],['i','a'])
+@@a
+[x1, red]
+[x1, red]
+[x2, blue]
+@@q DefTables one t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty('z')->toOne()],['a'])
+@@a
+[x1]
+[x2]
+@@q DefTables joined t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')->joinStrings(',')],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_aggregate(VARCHAR, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts. Candidate functions: list_aggregate(list ANY[], function_name VARCHAR, *args ANY) -> ANY
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefTables size t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')->size()],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefTables filter t::RT
+s::X.all()->filter(x|$x.tag->defaultIfEmpty('none')->contains('red'))->project([x|$x.id],['a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_LITERAL)'. You might need to add explicit type casts. Candidate functions: list_contains(list T[], element T) -> BOOLEAN
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefTables extend t::RT
+#>{t::DB.X}#->extend(~d:r|$r.ID->defaultIfEmpty('z')->toOne())->select(~[ID,d])
+@@a
+[x1, x1]
+[x2, x2]
+@@q DefTables relationFilter t::RT
+#>{t::DB.X}#->filter(r|$r.ID->defaultIfEmpty('z')->toOne() == 'x1')->select(~[ID])
+@@a
+[x1]
+@@q DefTables ofNothing t::RT
+s::X.all()->project([x|[]->cast(@String)->defaultIfEmpty('z')->toOne()],['a'])
+@@a
+[z]
+[z]
+@@q DefTables ofAList t::RT
+s::X.all()->project([x|['q','r']->defaultIfEmpty('z')->joinStrings('+')],['a'])
+@@a
+[q+r]
+[q+r]
+@@seed DefNested
+X|1|x1|k1
+X|2|x2|k2
+X|3|x3|k9
+X|4||k1
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefNested
+###Pure
+Class s::X { id: String[0..1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefNested nested t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['a'])
+@@a
+[]
+[x1]
+[x2]
+[x3]
+@@q DefNested chained t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')],['a'])
+@@a
+[x1]
+[x2]
+[x3]
+[y]
+@@wrong not what legend-pure answers: an empty string is a value, and keeps it
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefNested chainOne t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')->toOne()],['a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefNested defMany t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty($x.tag->toOneMany())],['a'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[""]
+[""]
+["x1"]
+["x1"]
+["x2"]
+["x3"]
+@@on sqlite
+[]
+[]
+[x1]
+[x1]
+[x2]
+[x3]
+@@q DefNested toOneDef t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')->toOne()],['i','a'])
+@@a
+[, red]
+[, red]
+[x1, red]
+[x1, red]
+[x2, blue]
+[x3, none]
+@@q DefNested gr t::RT
+s::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->defaultIfEmpty(0)->sum())],['i','s'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type INTEGER[] and INTEGER_LITERAL in CASE expression - an explicit cast is required
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@on sqlite
+[, 0]
+[x1, 120]
+[x2, 5]
+[x3, 0]
+@@q DefNested twoDef t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(['a','b'])],['i','a'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[, ""]
+[x1, "x1"]
+[x2, "x2"]
+[x3, "x3"]
+@@on sqlite
+[, ]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefNested nest1 t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, red]
+[, red]
+[x1, red]
+[x1, red]
+[x2, blue]
+[x3, x3]
+@@q DefNested nestFilt t::RT
+s::X.all()->filter(x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')) == 'x1')->project([x|$x.id],['i'])
+@@a
+[x1]
+@@q DefNested ifDef t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|'a',|'b'))],['i','a'])
+@@a
+[, ]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@model DefNestedLine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.name->defaultIfEmpty($src.name->defaultIfEmpty('U')) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefNestedLine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["F1"]}]
+[{"name":"F3","names":["F3"]}]
+[{"name":null,"names":["U"]}]
+@@model DefListNestedLine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.tags->defaultIfEmpty($src.name->defaultIfEmpty('U')) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefListNestedLine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: Cannot mix values of type VARCHAR[] and VARCHAR in CASE expression - an explicit cast is required
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":"F3"}]
+[{"name":null,"names":"U"}]
+@@model DefChainedLine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.tags->defaultIfEmpty('p')->defaultIfEmpty('U') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefChainedLine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'p' can't be cast to the destination type VARCHAR[]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@model EnumValuesJoinedByRow
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: s::Day->enumValues()->map(d|$d.name)->joinStrings($src.name) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumValuesJoinedByRow f t::RT
+s::Out.all()->project([x|$x.name],['name'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: The "arg" argument in function "string_agg" must be a constant expression
+@@on h2
+[MONDAYc1TUESDAYc1FRIDAY]
+[MONDAYc2TUESDAYc2FRIDAY]
+[MONDAYc3TUESDAYc3FRIDAY]
+@@on sqlite
+[MONDAYc1TUESDAYc1FRIDAY]
+[MONDAYc2TUESDAYc2FRIDAY]
+[MONDAYc3TUESDAYc3FRIDAY]
+@@seed DefThrough
+X|1|x1|k1
+X|2|x2|k2
+X|3|x3|k9
+X|4||k1
+X|5|null|k2
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefThrough
+###Pure
+Class s::X { id: String[0..1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefThrough nestedNull t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefThrough chainedNull t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')],['i','a'])
+@@a
+[, y]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@wrong not what legend-pure answers: an empty string is a value, and keeps it
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough throughToOneMany t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')->toOneMany())],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough toOneManyAsSource t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->toOneMany()->defaultIfEmpty('y')],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough throughIf t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c'))],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefThrough throughIfBoth t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|$x.id->defaultIfEmpty('c')))],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefThrough ifAsSource t::RT
+s::X.all()->project([x|$x.id, x|if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c')->defaultIfEmpty('d')],['i','a'])
+@@a
+[, c]
+[null, b]
+[x1, c]
+[x2, c]
+[x3, c]
+@@on h2
+!! DataError: Invalid value "'c'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough throughCast t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')->cast(@String))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@seed DefSecond
+X|1|x1|k1
+X|2|x2|k2
+X|3|x3|k9
+X|4||k1
+X|5|null|k2
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefSecond
+###Pure
+Class s::X { id: String[0..1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+function s::nm(x:s::X[1]):String[1..*] { if($x.id->isEmpty(), |$x.id->defaultIfEmpty('b'), |'c') }
+function s::nf(x:s::X[1]):String[1..*] { $x.id->defaultIfEmpty('b') }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefSecond three t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond defMany t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.tag->toOneMany())],['i','a'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[, ""]
+[, ""]
+[null, ["blue"]]
+[x1, "x1"]
+[x1, "x1"]
+[x2, "x2"]
+[x3, "x3"]
+@@on sqlite
+[, ]
+[, ]
+[null, ["blue"]]
+[x1, x1]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond isE t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))->isEmpty()],['i','a'])
+@@a
+[, true]
+[null, false]
+[x1, false]
+[x2, false]
+[x3, false]
+@@wrong not what legend-pure answers: an empty string is a value, and is not empty
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond isNE t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->isNotEmpty()],['i','a'])
+@@a
+[, false]
+[null, true]
+[x1, true]
+[x2, true]
+[x3, true]
+@@wrong not what legend-pure answers: an empty string is a value, and is not empty
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond eqNone t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z') == []],['i','a'])
+@@a
+[, false]
+[null, false]
+[x1, false]
+[x2, false]
+[x3, false]
+@@q DefSecond eqOne t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')) == 'z'],['i','a'])
+@@a
+[, false]
+[null, true]
+[x1, false]
+[x2, false]
+[x3, false]
+@@q DefSecond eqEach t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z') == $x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, true]
+[null, true]
+[x1, true]
+[x2, true]
+[x3, true]
+@@q DefSecond conc t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->concatenate('q')->joinStrings(',')],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_concat(VARCHAR, VARCHAR[])'. You might need to add explicit type casts. Candidate functions: list_concat(*args ANY[]) -> ANY[]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond mp t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->map(i|$i+'!')->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond mp2 t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->map(i|$i+'!')->defaultIfEmpty('y')],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond lst t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(['a','b']->defaultIfEmpty('z'))],['i','a'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[, ""]
+[null, ["a","b"]]
+[x1, "x1"]
+[x2, "x2"]
+[x3, "x3"]
+@@on sqlite
+[, ]
+[null, ["a","b"]]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond lst2 t::RT
+s::X.all()->project([x|$x.id, x|['a','b']->filter(s|$s==$x.id)->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q DefSecond szl t::RT
+s::X.all()->project([x|$x.id, x|['a','b']->filter(s|$s==$x.id)->defaultIfEmpty($x.id->defaultIfEmpty('z'))->size()],['i','a'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q DefSecond fst t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))->first()],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x]
+[x2, x]
+[x3, x]
+@@wrong not what legend-pure answers: the first of one value is the value, x1 of x1
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond inn t::RT
+s::X.all()->project([x|$x.id, x|'x1'->in($x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')))],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_LITERAL)'. You might need to add explicit type casts. Candidate functions: list_contains(list T[], element T) -> BOOLEAN
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond letf t::RT
+s::X.all()->project([x|$x.id, x|{|let a=$x.id->defaultIfEmpty('z'); $x.id->defaultIfEmpty($a);}->eval()],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond ifPlain t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|'b',|'c'))],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond fnIf t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x->s::nm())],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond fn t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x->s::nf())],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond filtIf t::RT
+s::X.all()->filter(x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c')) == 'b')->project([x|$x.id],['i'])
+@@a
+[null]
+@@q DefSecond ifOuter t::RT
+s::X.all()->project([x|$x.id, x|if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c')],['i','a'])
+@@a
+[, c]
+[null, b]
+[x1, c]
+[x2, c]
+[x3, c]
+@@q DefSecond navFilt t::RT
+s::X.all()->filter(x|$x.blocks.name->defaultIfEmpty('none') == 'none')->project([x|$x.id],['i'])
+@@a
+[]
+[null]
+[x3]
+@@q DefSecond navFilt2 t::RT
+s::X.all()->filter(x|$x.id->defaultIfEmpty($x.tag->toOneMany()) == 'blue')->project([x|$x.id],['i'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+@@on sqlite
+@@q DefSecond navEx t::RT
+s::X.all()->filter(x|$x.blocks->exists(b|$b.name->defaultIfEmpty($x.id->defaultIfEmpty('z')) == 'a'))->project([x|$x.id],['i'])
+@@a
+[x1]
+@@q DefSecond navDef t::RT
+s::X.all()->project([x|$x.id, x|$x.blocks.name->defaultIfEmpty($x.tag->defaultIfEmpty('none'))],['i','a'])
+@@a
+[, red]
+[, red]
+[null, blue]
+[x1, a]
+[x1, a]
+[x1, a]
+[x1, a]
+[x1, b]
+[x1, b]
+[x2, c]
+[x3, none]
+@@wrong the default's list is joined to each row: legend-pure answers x1 its three names once
+@@q DefSecond intD t::RT
+s::X.all()->project([x|$x.id, x|$x.blocks.q->defaultIfEmpty(0)->defaultIfEmpty(1)],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'len(INTEGER)'. You might need to add explicit type casts. Candidate functions: len(string VARCHAR) -> BIGINT len("bit" BIT) -> BIGINT len(list ANY[]) -> BIGINT
+@@on h2
+!! DataError: Invalid value "10" for parameter "array" [90008-252]
+@@on sqlite
+[, 1]
+[null, 1]
+[x1, 1]
+[x1, 1]
+[x1, 1]
+[x2, 1]
+[x3, 1]
+@@model DefIfInALine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.name->defaultIfEmpty(if($src.tags->isEmpty(), |$src.name->defaultIfEmpty('U'), |'T')) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefIfInALine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["F1"]}]
+[{"name":"F3","names":["F3"]}]
+[{"name":null,"names":["U"]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding

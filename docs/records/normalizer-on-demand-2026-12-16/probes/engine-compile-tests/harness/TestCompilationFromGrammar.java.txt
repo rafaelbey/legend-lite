@@ -1,0 +1,176 @@
+// SCRATCH (never committed): a recording stand-in for legend-engine's test base class. Each test(...) call is written
+// down (model text, expected error, expected warnings), compiled by the real engine exactly as the real base class
+// compiles it, and the engine's own verdict recorded; nothing is asserted.
+package org.finos.legend.engine.language.pure.compiler.test;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.eclipse.collections.api.tuple.Pair;
+import org.eclipse.collections.impl.tuple.Tuples;
+import org.finos.legend.engine.language.pure.compiler.Compiler;
+import org.finos.legend.engine.language.pure.compiler.toPureGraph.PureModel;
+import org.finos.legend.engine.language.pure.compiler.toPureGraph.PureModelProcessParameter;
+import org.finos.legend.engine.language.pure.compiler.toPureGraph.defect.Defect;
+import org.finos.legend.engine.language.pure.grammar.from.PureGrammarParser;
+import org.finos.legend.engine.protocol.pure.v1.PureProtocolObjectMapperFactory;
+import org.finos.legend.engine.protocol.pure.v1.model.context.PureModelContextData;
+import org.finos.legend.engine.shared.core.ObjectMapperFactory;
+import org.finos.legend.engine.shared.core.deployment.DeploymentMode;
+import org.finos.legend.engine.shared.core.identity.Identity;
+import org.finos.legend.engine.shared.core.operational.errorManagement.EngineException;
+import org.junit.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class TestCompilationFromGrammar
+{
+    public static String CURRENT = "?";
+    public static int IDX = 0;
+    public static int N = 0;
+    public static Path OUT;
+
+    static void write(int n, String ext, String s)
+    {
+        try
+        {
+            Files.writeString(OUT.resolve(String.format("%04d.%s", n, ext)), s, StandardCharsets.UTF_8);
+        }
+        catch (Exception e)
+        {
+            throw new RuntimeException(e);
+        }
+    }
+
+    static String pretty(Throwable e)
+    {
+        if (e instanceof EngineException)
+        {
+            EngineException ee = (EngineException) e;
+            try
+            {
+                return EngineException.buildPrettyErrorMessage(ee.getMessage(), ee.getSourceInformation(), ee.getErrorType());
+            }
+            catch (RuntimeException x)
+            {
+                return "EngineException(" + ee.getErrorType() + "): " + ee.getMessage();
+            }
+        }
+        return e.getClass().getName() + ": " + e.getMessage();
+    }
+
+    static Pair<PureModelContextData, PureModel> run(String kind, String str, List<String> expectedErrors, List<String> expectedWarnings)
+    {
+        int n = ++N;
+        int idx = ++IDX;
+        boolean expectsError = expectedErrors != null && !expectedErrors.isEmpty();
+        boolean expectsWarnings = expectedWarnings != null && !expectedWarnings.isEmpty();
+        write(n, "pure", str);
+        write(n, "expected", expectsError ? String.join("\n", expectedErrors) : "");
+        write(n, "expected-warnings", expectedWarnings == null ? "" : String.join("\n", expectedWarnings));
+        String verdict;
+        String message = "";
+        String warnings = "";
+        Pair<PureModelContextData, PureModel> result = null;
+        // the JSON a client sends lite: no source positions, no null fields
+        try
+        {
+            PureModelContextData noPositions = PureGrammarParser.newInstance().parseModel(str, false);
+            ObjectMapper om = PureProtocolObjectMapperFactory.getNewObjectMapper();
+            write(n, "json", om.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL).writeValueAsString(noPositions));
+        }
+        catch (Throwable e)
+        {
+            write(n, "json-error", pretty(e));
+        }
+        try
+        {
+            PureModelContextData modelData = PureGrammarParser.newInstance().parseModel(str);
+            if (!expectsError && !expectsWarnings)
+            {
+                ObjectMapper objectMapper = ObjectMapperFactory.getNewStandardObjectMapperWithPureProtocolExtensionSupports();
+                String json = objectMapper.writeValueAsString(modelData);
+                modelData = objectMapper.readValue(json, PureModelContextData.class);
+            }
+            PureModel pureModel;
+            if (kind.equals("partial"))
+            {
+                PureModelProcessParameter p = PureModelProcessParameter.newBuilder().withEnablePartialCompilation(true).build();
+                pureModel = Compiler.compile(modelData, DeploymentMode.TEST, Identity.getAnonymousIdentity().getName(), null, p);
+            }
+            else
+            {
+                pureModel = Compiler.compile(modelData, DeploymentMode.TEST, Identity.getAnonymousIdentity().getName());
+            }
+            modelData.getElements().parallelStream().forEach(pureModel::getPackageableElement);
+            warnings = pureModel.getDefects().stream().map(Defect::buildPrettyDefectMessage).sorted().collect(Collectors.joining("\n"));
+            String partialErrors = kind.equals("partial")
+                    ? pureModel.getEngineExceptions().stream().map(EngineException::toPretty).collect(Collectors.joining("\n")) : "";
+            if (partialErrors.isEmpty())
+            {
+                verdict = "OK";
+            }
+            else
+            {
+                verdict = "ERROR";
+                message = partialErrors;
+            }
+            result = Tuples.pair(modelData, pureModel);
+        }
+        catch (Throwable e)
+        {
+            verdict = e instanceof EngineException ? "ERROR" : "THROWN";
+            message = pretty(e);
+        }
+        write(n, "engine", verdict + "\n" + message);
+        write(n, "engine-warnings", warnings);
+        write(n, "meta", CURRENT + "\t" + idx + "\t" + kind + "\t" + (expectsError ? "expects-error" : "expects-ok") + "\t" + verdict);
+        return result;
+    }
+
+    public abstract static class TestCompilationFromGrammarTestSuite
+    {
+        protected abstract String getDuplicatedElementTestCode();
+
+        protected abstract String getDuplicatedElementTestExpectedErrorMessage();
+
+        @Test
+        public void testDuplicatedElement()
+        {
+            test(this.getDuplicatedElementTestCode(), this.getDuplicatedElementTestExpectedErrorMessage());
+        }
+
+        public static Pair<PureModelContextData, PureModel> test(String str)
+        {
+            return test(str, null);
+        }
+
+        public static Pair<PureModelContextData, PureModel> test(String str, String expectedErrorMsg)
+        {
+            return test(str, expectedErrorMsg, null);
+        }
+
+        public static Pair<PureModelContextData, PureModel> test(String str, String expectedErrorMsg, List<String> expectedWarnings)
+        {
+            return run("test", str, expectedErrorMsg == null ? null : java.util.Collections.singletonList(expectedErrorMsg), expectedWarnings);
+        }
+
+        public static Pair<PureModelContextData, PureModel> partialCompilationTest(String str)
+        {
+            return partialCompilationTest(str, null);
+        }
+
+        public static Pair<PureModelContextData, PureModel> partialCompilationTest(String str, List<String> expectedEngineExceptions)
+        {
+            return partialCompilationTest(str, expectedEngineExceptions, null);
+        }
+
+        public static Pair<PureModelContextData, PureModel> partialCompilationTest(String str, List<String> expectedEngineExceptions, List<String> expectedWarnings)
+        {
+            return run("partial", str, expectedEngineExceptions, expectedWarnings);
+        }
+    }
+}

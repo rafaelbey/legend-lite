@@ -54,41 +54,31 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
                                   ExprType info,
                                   boolean inlineChild,
                                   List<SubTypePatch> subTypePatches,
-                                  List<TypedFuncCol> orderKeys,
                                   @com.legend.base.Nullable String typeKeyName,
                                   boolean fqTypePath,
                                   @com.legend.base.Nullable List<CheckedConstraint> checkedConstraints,
                                   boolean removeNullKeys,
                                   boolean removeEmptySets,
-                                  @com.legend.base.Nullable String objectRefPrefix,
+                                  @com.legend.base.Nullable ObjectReference objectReference,
                                   boolean readThroughExecuteValues)
         implements TypedSpec {
 
-    /** The same graph over another row source (a resolver fusing two
-     * terminals of one layout over the union of their sources). */
-    public TypedSerializeGraph withSource(TypedSpec newSource) {
-        return new TypedSerializeGraph(newSource, rowVar, leaves, nested, arrayWrap,
-                bareValue, classFqn, info, inlineChild, subTypePatches, orderKeys,
-                typeKeyName, fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, objectRefPrefix, readThroughExecuteValues);
+    /** The objects of {@code first}, then those of {@code next}, each written by its own graph ({@link #writers}). */
+    public static TypedSerializeGraph inTurn(TypedSerializeGraph first, TypedSerializeGraph next) {
+        List<TypedSpec> parts = new ArrayList<>(first.children());
+        parts.set(0, new TypedConcatenate(first, next, TypedConcatenate.Of.COLLECTIONS, first.info()));
+        return (TypedSerializeGraph) first.withChildren(parts);
     }
 
-    /** Engine-execute-cardinality compat: every construction but the
-     * splice's (lite's own serialize results stay arrays). */
-    public TypedSerializeGraph(TypedSpec source, String rowVar,
-            List<TypedFuncCol> leaves, List<Child> nested, boolean arrayWrap,
-            boolean bareValue, @com.legend.base.Nullable String classFqn, ExprType info,
-            boolean inlineChild, List<SubTypePatch> subTypePatches,
-            List<TypedFuncCol> orderKeys,
-            @com.legend.base.Nullable String typeKeyName,
-            boolean fqTypePath,
-            @com.legend.base.Nullable List<CheckedConstraint> checkedConstraints,
-            boolean removeNullKeys, boolean removeEmptySets,
-            @com.legend.base.Nullable String objectRefPrefix) {
-        this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
-                info, inlineChild, subTypePatches, orderKeys, typeKeyName,
-                fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, objectRefPrefix, false);
+    /** The graphs that write this one's objects, in turn: itself, or those it puts together ({@link #inTurn}). */
+    public List<TypedSerializeGraph> writers() {
+        if (!(source instanceof TypedConcatenate c) || !(c.left() instanceof TypedSerializeGraph first)
+                || !(c.right() instanceof TypedSerializeGraph next)) {
+            return List.of(this);
+        }
+        List<TypedSerializeGraph> out = new ArrayList<>(first.writers());
+        out.addAll(next.writers());
+        return out;
     }
 
     /** This graph as the values of an {@code execute(...)} call (the
@@ -97,39 +87,9 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
     public TypedSerializeGraph readThroughExecute() {
         return readThroughExecuteValues ? this : new TypedSerializeGraph(source,
                 rowVar, leaves, nested, arrayWrap, bareValue, classFqn, info,
-                inlineChild, subTypePatches, orderKeys, typeKeyName, fqTypePath,
+                inlineChild, subTypePatches, typeKeyName, fqTypePath,
                 checkedConstraints, removeNullKeys, removeEmptySets,
-                objectRefPrefix, true);
-    }
-
-    /** Config compat (no objectReference channel). */
-    public TypedSerializeGraph(TypedSpec source, String rowVar,
-            List<TypedFuncCol> leaves, List<Child> nested, boolean arrayWrap,
-            boolean bareValue, @com.legend.base.Nullable String classFqn, ExprType info,
-            boolean inlineChild, List<SubTypePatch> subTypePatches,
-            List<TypedFuncCol> orderKeys,
-            @com.legend.base.Nullable String typeKeyName,
-            boolean fqTypePath,
-            @com.legend.base.Nullable List<CheckedConstraint> checkedConstraints,
-            boolean removeNullKeys, boolean removeEmptySets) {
-        this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
-                info, inlineChild, subTypePatches, orderKeys, typeKeyName,
-                fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, null);
-    }
-
-    /** Pre-config compat (removeNull/removeEmpty default off). */
-    public TypedSerializeGraph(TypedSpec source, String rowVar,
-            List<TypedFuncCol> leaves, List<Child> nested, boolean arrayWrap,
-            boolean bareValue, @com.legend.base.Nullable String classFqn, ExprType info,
-            boolean inlineChild, List<SubTypePatch> subTypePatches,
-            List<TypedFuncCol> orderKeys,
-            @com.legend.base.Nullable String typeKeyName,
-            boolean fqTypePath,
-            @com.legend.base.Nullable List<CheckedConstraint> checkedConstraints) {
-        this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
-                info, inlineChild, subTypePatches, orderKeys, typeKeyName,
-                fqTypePath, checkedConstraints, false, false);
+                objectReference, true);
     }
 
     /** This envelope with the array aggregate FORCED — the scalar
@@ -138,16 +98,40 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
     public TypedSerializeGraph asArrayWrapped() {
         return arrayWrap ? this : new TypedSerializeGraph(source, rowVar,
                 leaves, nested, true, bareValue, classFqn, info,
-                inlineChild, subTypePatches, orderKeys, typeKeyName,
+                inlineChild, subTypePatches, typeKeyName,
                 fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, objectRefPrefix, readThroughExecuteValues);
+                removeEmptySets, objectReference, readThroughExecuteValues);
     }
 
-    /** Name prefix marking a PK DETERMINISM order key (ASC, best-effort at
-     * lowering) — everything unprefixed in {@code orderKeys} is a union
-     * WITNESS key (DESC, load-bearing). The prefix keeps the distinction in
-     * typed HIR: the lowering layer must not consult the mapping model. */
-    public static final String PK_ORDER_PREFIX = "pk_ord__";
+    /** This graph where its objects are one at most: the object as it is, and no array of it. */
+    public TypedSerializeGraph ofOne() {
+        return new TypedSerializeGraph(source, rowVar, leaves, nested, false, bareValue, classFqn,
+                new ExprType(info.type(), com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE),
+                inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys,
+                removeEmptySets, objectReference, readThroughExecuteValues);
+    }
+
+    /** This graph, {@code written} its leaves. */
+    public TypedSerializeGraph withLeaves(List<TypedFuncCol> written) {
+        return new TypedSerializeGraph(source, rowVar, written, nested, arrayWrap, bareValue, classFqn, info,
+                inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys,
+                removeEmptySets, objectReference, readThroughExecuteValues);
+    }
+
+    /** The one object this graph writes of {@code row}, {@code written} its leaves. */
+    public TypedSerializeGraph ofItsRow(TypedSpec row, List<TypedFuncCol> written) {
+        return new TypedSerializeGraph(row, rowVar, written, nested, false, bareValue, classFqn,
+                ExprType.one(info.type()), inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints,
+                removeNullKeys, removeEmptySets, objectReference, readThroughExecuteValues);
+    }
+
+    /** The reference each root object is answered with, when the fetch asks for one: the text every one of them starts
+     *  with, and the reads of the row's primary key, in the key's order, that name its object. */
+    public record ObjectReference(String prefix, List<TypedFuncCol> primaryKey) {
+        public ObjectReference {
+            primaryKey = List.copyOf(primaryKey);
+        }
+    }
 
     /** One class constraint riding a CHECKED envelope: the per-row defect
      * gate. Predicate/message are row lambdas (bindings already inlined);
@@ -155,21 +139,8 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
      * is null where the constraint has no {@code ~message}: its defect's words
      * are the one catalog's ({@code ErrorKind.CONSTRAINT_VIOLATED}), written by
      * the lowering (stage B's B2b S3, 2026-11-24). */
-    public record CheckedConstraint(String id, TypedFuncCol predicate,
+    public record CheckedConstraint(String id, @com.legend.base.Nullable String externalId, TypedFuncCol predicate,
             @com.legend.base.Nullable TypedFuncCol message, String level, String definerFqn) {
-    }
-
-    /** Unchecked compat (the common envelope). */
-    public TypedSerializeGraph(TypedSpec source, String rowVar,
-            List<TypedFuncCol> leaves, List<Child> nested, boolean arrayWrap,
-            boolean bareValue, @com.legend.base.Nullable String classFqn, ExprType info,
-            boolean inlineChild, List<SubTypePatch> subTypePatches,
-            List<TypedFuncCol> orderKeys,
-            @com.legend.base.Nullable String typeKeyName,
-            boolean fqTypePath) {
-        this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
-                info, inlineChild, subTypePatches, orderKeys, typeKeyName,
-                fqTypePath, null);
     }
 
     public TypedSerializeGraph {
@@ -177,26 +148,16 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
         nested = List.copyOf(nested);
         subTypePatches = subTypePatches == null ? List.of()
                 : List.copyOf(subTypePatches);
-        orderKeys = orderKeys == null ? List.of() : List.copyOf(orderKeys);
     }
 
-    /** Type-key-free compat (includeType off — the common shape). */
-    public TypedSerializeGraph(TypedSpec source, String rowVar,
-            List<TypedFuncCol> leaves, List<Child> nested, boolean arrayWrap,
-            boolean bareValue, @com.legend.base.Nullable String classFqn, ExprType info,
-            boolean inlineChild, List<SubTypePatch> subTypePatches,
-            List<TypedFuncCol> orderKeys) {
-        this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
-                info, inlineChild, subTypePatches, orderKeys, null, false);
-    }
-
-    /** Order-free compat: envelope row order = scan order. */
+    /** The common shape: no type key, unchecked, nulls kept, no object reference. */
     public TypedSerializeGraph(TypedSpec source, String rowVar,
             List<TypedFuncCol> leaves, List<Child> nested, boolean arrayWrap,
             boolean bareValue, @com.legend.base.Nullable String classFqn, ExprType info,
             boolean inlineChild, List<SubTypePatch> subTypePatches) {
         this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
-                info, inlineChild, subTypePatches, List.of());
+                info, inlineChild, subTypePatches, null, false, null, false,
+                false, null, false);
     }
 
     /** A ->subType(@X){...} view: leaves reading the subtype member's
@@ -243,8 +204,11 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
         this(source, rowVar, leaves, nested, arrayWrap, false, null, info);
     }
 
-    /** One nested hop: the property name and the child's own envelope. */
-    public record Child(String property, TypedSerializeGraph node) {
+    /** One nested hop: the property name, the child's own envelope, and where the child is written in its owner. */
+    public record Child(String property, TypedSerializeGraph node, TypedGraphTree.Place place) {
+        public Child(String property, TypedSerializeGraph node) {
+            this(property, node, TypedGraphTree.Place.VALUE);
+        }
     }
 
     @Override
@@ -258,7 +222,9 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
             out.add(p.member().fn());
             p.children().forEach(c -> out.add(c.node()));
         });
-        orderKeys.forEach(k -> out.add(k.fn()));
+        if (objectReference != null) {
+            objectReference.primaryKey().forEach(k -> out.add(k.fn()));
+        }
         if (checkedConstraints != null) {
             checkedConstraints.forEach(c -> {
                 out.add(c.predicate().fn());
@@ -280,7 +246,7 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
         }
         java.util.List<Child> ns = new java.util.ArrayList<>(nested.size());
         for (Child c : nested) {
-            ns.add(new Child(c.property(), (TypedSerializeGraph) kids.get(i++)));
+            ns.add(new Child(c.property(), (TypedSerializeGraph) kids.get(i++), c.place()));
         }
         java.util.List<SubTypePatch> sps = new java.util.ArrayList<>(subTypePatches.size());
         for (SubTypePatch p : subTypePatches) {
@@ -296,9 +262,13 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
             }
             sps.add(new SubTypePatch(p.subTypeFqn(), pl, mem, pc));
         }
-        java.util.List<TypedFuncCol> oks = new java.util.ArrayList<>(orderKeys.size());
-        for (TypedFuncCol k : orderKeys) {
-            oks.add(new TypedFuncCol(k.name(), (TypedLambda) kids.get(i++), k.documentation()));
+        ObjectReference reference = null;
+        if (objectReference != null) {
+            java.util.List<TypedFuncCol> pks = new java.util.ArrayList<>(objectReference.primaryKey().size());
+            for (TypedFuncCol k : objectReference.primaryKey()) {
+                pks.add(new TypedFuncCol(k.name(), (TypedLambda) kids.get(i++), k.documentation()));
+            }
+            reference = new ObjectReference(objectReference.prefix(), pks);
         }
         java.util.List<CheckedConstraint> ccs = null;
         if (checkedConstraints != null) {
@@ -309,17 +279,17 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
                 TypedFuncCol message = c.message();
                 TypedFuncCol msg = message == null ? null : new TypedFuncCol(message.name(),
                         (TypedLambda) kids.get(i++), message.documentation());
-                ccs.add(new CheckedConstraint(c.id(), pr, msg, c.level(), c.definerFqn()));
+                ccs.add(new CheckedConstraint(c.id(), c.externalId(), pr, msg, c.level(), c.definerFqn()));
             }
         }
         TypedSpec.expectChildren(kids, i, "TypedSerializeGraph");
         return new TypedSerializeGraph(kids.get(0), rowVar, ls, ns, arrayWrap,
-                bareValue, classFqn, info, inlineChild, sps, oks, typeKeyName,
+                bareValue, classFqn, info, inlineChild, sps, typeKeyName,
                 fqTypePath, ccs, removeNullKeys, removeEmptySets,
-                objectRefPrefix, readThroughExecuteValues);
+                reference, readThroughExecuteValues);
     }
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedSerializeGraph(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn, info, inlineChild, subTypePatches, orderKeys, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys, removeEmptySets, objectRefPrefix, readThroughExecuteValues);
+        return new TypedSerializeGraph(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn, info, inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys, removeEmptySets, objectReference, readThroughExecuteValues);
     }
 }

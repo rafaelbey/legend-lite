@@ -5,6 +5,7 @@ package com.legend.exec;
 
 import com.legend.executionplan.DatabaseType;
 import com.legend.executionplan.ConnectionSpecification;
+import com.legend.result.Batch;
 
 
 /** Postgres's sessions: a server, reached by its coordinates. */
@@ -29,6 +30,12 @@ final class PostgresConnector implements DatabaseConnector {
         return false;
     }
 
+    /** {@inheritDoc} Microseconds, all that a timestamp of its own holds. */
+    @Override
+    public Batch.Unit timestampUnit(String typeName) {
+        return Batch.Unit.MICROSECOND;
+    }
+
     @Override
     public String jdbcProduct() {
         return "PostgreSQL";
@@ -38,7 +45,14 @@ final class PostgresConnector implements DatabaseConnector {
     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
         if (def.specification() instanceof ConnectionSpecification.StaticDatasource(String host, int port,
                 String database)) {
-            return new Sessions.Opening.Url("jdbc:postgresql://" + host + ":" + port + "/" + database);
+            // the model's words are the host and the name and nothing more: the driver reads its settings, another role
+            // or another host among them, from the rest of the address
+            if (!host.matches("[A-Za-z0-9._-]+|\\[[0-9A-Fa-f:.]+\\]")) {
+                throw new com.legend.error.NotImplementedException("connection '" + def.qualifiedName() + "' names the"
+                        + " host '" + host + "', which is no host's name");
+            }
+            return new Sessions.Opening.Url("jdbc:postgresql://" + host + ":" + port + "/"
+                    + java.net.URLEncoder.encode(database, java.nio.charset.StandardCharsets.UTF_8));
         }
         return DatabaseConnector.refused(def);
     }
@@ -46,12 +60,50 @@ final class PostgresConnector implements DatabaseConnector {
     /** {@inheritDoc} A login that has not answered within 10 seconds ends, the run's failure (PgJDBC's
      *  {@code loginTimeout}, in seconds; by default it waits forever: on the pool trial's network gone quiet,
      *  2026-12-13, results/29, an open was still waiting at 60 seconds, where HikariCP's, which sets it, ended at 5).
-     *  The TCP connect's own bound is the driver's ({@code connectTimeout}: 10 seconds by default). */
+     *  The TCP connect's own bound is the driver's ({@code connectTimeout}: 10 seconds by default). Its keepalive's
+     *  times are its sockets' ({@link KeepAliveSockets}); the driver has a switch for it alone, and turns it off on any
+     *  socket where that is not set. */
     @Override
     public java.util.Properties serverAccess() {
         java.util.Properties access = new java.util.Properties();
-        access.setProperty("loginTimeout", "10");
+        access.setProperty("loginTimeout", String.valueOf(OPENS_WITHIN.toSeconds()));
+        access.setProperty("tcpKeepAlive", "true");
+        access.setProperty("socketFactory", KeepAliveSockets.class.getName());
         return access;
+    }
+
+    /** {@inheritDoc} With a user and a password. */
+    @Override
+    public java.util.@com.legend.base.Nullable Properties signsIn(com.legend.executionplan.AuthenticationSpec auth,
+            java.util.function.UnaryOperator<String> secret) {
+        if (!(auth instanceof com.legend.executionplan.AuthenticationSpec.VaultUserNamePassword names)) {
+            return null;
+        }
+        String base = names.baseVaultReference() == null ? "" : names.baseVaultReference();
+        java.util.Properties signed = new java.util.Properties();
+        signed.setProperty("user", secret.apply(base + names.userNameVaultReference()));
+        signed.setProperty("password", secret.apply(base + names.passwordVaultReference()));
+        return signed;
+    }
+
+    /** {@inheritDoc} By the ticket on the thread and no other sign-in, the session encrypted by Kerberos. The sign-in is
+     *  bounded by its reads, never by {@code loginTimeout}: the driver keeps that by opening on a thread of its own,
+     *  which has no ticket (Java 25: a thread takes none from the one that made it). */
+    @Override
+    public java.util.Properties callerAccess() {
+        java.util.Properties access = serverAccess();
+        access.remove("loginTimeout");
+        access.setProperty("socketTimeout", String.valueOf(OPENS_WITHIN.toSeconds()));
+        access.setProperty("jaasLogin", "false");
+        access.setProperty("gssEncMode", "require");
+        access.setProperty("requireAuth", "gss");
+        return access;
+    }
+
+    @Override
+    public String callerService(com.legend.executionplan.Connection def) {
+        // the driver's own name for the service (its kerberosServerName), at the host opening() let through
+        return "postgres/" + ((ConnectionSpecification.StaticDatasource) def.specification()).host();
     }
 
     /** {@inheritDoc} Yes: PostgreSQL's dialect leaves nothing on a session but what its transaction holds (a staged

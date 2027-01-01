@@ -54,6 +54,12 @@ DataRef(namespace, name, digest, size, format)
   `sourceUrl`'s `file:` location, is not a reference: it is a pointer, as a table is, read by the database at the run
   under the run's admission (L6a below), with no digest and no copy -- upstream's behaviour, so no register row.
 
+- **Amended 2026-12-25 (`docs/designs/2026-12-25-load-and-refresh-from-anywhere.md`, signed off by the user that day):**
+  a deployment's load may name a file by the address its database reads by itself (§2.3's `Located`). Its digest is what
+  its caller says, or none where nobody here has read it. No runner checks the bytes of one: the plan asks the database
+  for its checksum before and once its rows are read, refuses a file replaced between, and keeps the checksum in the
+  batch's record.
+
 ### 2.2 A load
 
 ```
@@ -82,7 +88,11 @@ LoadStep
                               one (today's SetupStep.Rows, with its digest)
   File(ref, table, columns, delivery)
                               data by reference, delivered as the plan says (2.5)
-  View(url, format, pin, sql) later (§2.4): the database reads a location itself
+  Located(address, digest, format)
+                              a file the database reads where it is (2026-12-25): a path on a Snowflake stage, or a
+                              public s3:// address. The statements after it read it, and a runner sends nothing for it.
+                              With no digest the plan is not pinned to its data: run later, it may read other bytes
+  View(url, format, pin, sql) later (§2.4): a location behind a view
   Held(name)                  later (§2.4): a relation the host already holds, named, never copied
 ```
 
@@ -92,7 +102,8 @@ Small data and large data are one reference: `Rows` is how a small reference tra
 ### 2.4 Kinds that come later, designed now
 
 - **View (a location):** a URL and a format the database reads itself (Parquet, CSV, Iceberg). Not deterministic unless
-  pinned; marked so in the plan; admitted or refused by the runner's policy, never by the plan.
+  pinned; marked so in the plan; admitted or refused by the runner's policy, never by the plan. A load's file is built
+  (`Located`, §2.3), and there the database's own grants say who may read it: the address holds no key.
 - **Held (a host's relation):** a dataframe, an uploaded file's table, a warehouse table: named, never copied, never
   cached as if it were content.
 
@@ -120,6 +131,17 @@ orchestrator):**
 - **Without one** (the default): the copy is a private temporary file, as before.
 - **A server on another machine** cannot read the runner's file: unsupported, its read fails. Refusing it by name is a
   follow-up the user holds.
+
+**Amended 2026-12-26 (`docs/designs/2026-12-26-query-from-anywhere.md`, signed off by the user that day):** a file may reach
+its database as the one value of a statement, its text (`Delivery.AsText(statement, away)`).
+- **For whom:** a runner whose way to its database takes no file. Today that is a page, which asks Snowflake over HTTPS.
+- **What happens:** the statement, written at planning, has the database write the text, byte for byte, into the storage of
+  whoever runs the load, in a folder that no other sending has. The load's own statements read it there and take it away as
+  they end. A runner whose load did not land sends `away`, and what a closed page left there goes with that person's next such
+  load, once it is a day old.
+- **What is refused by name, before anything is sent:** by planning, a size that no value has (on Snowflake over 134,217,728
+  bytes, or under 2, of which it writes no file) and a Parquet file, whose bytes are no text; by the runner, a file that is
+  not UTF-8, which is never sent changed.
 
 ### 2.6 Where loads live in a plan
 

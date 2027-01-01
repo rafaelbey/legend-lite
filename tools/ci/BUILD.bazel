@@ -48,6 +48,9 @@ _LANES = [
     # the browser harnesses and the workflows' linter (CI where Bazel judges, PR 5, 2026-12-11): in datacube, ui and
     # checks until then
     "browser",
+    # Deephaven's real server (2026-12-18, phase 2's unit 5 of docs/designs/2026-12-18-deephaven-landing-phase-2.md):
+    # a lane and a job of its own
+    "deephaven",
 ]
 
 [genquery(
@@ -214,7 +217,10 @@ _HEAVY_GROUPS = [
     "nightly_scale",
     "cloud_databricks",
     "cloud_bigquery",
+    "cloud_bigquery_history",
     "cloud_snowflake",
+    "cloud_snowflake_history",
+    "cloud_snowflake_iceberg",
     "cloud_snowflake_ts",
     "heavy_dispatch",
     # the known reds (CI where Bazel judges, 2026-12-10): gates/BUILD.bazel's suites of the tests known to fail, run

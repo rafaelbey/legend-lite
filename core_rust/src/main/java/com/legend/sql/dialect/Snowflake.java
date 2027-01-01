@@ -29,6 +29,51 @@ public class Snowflake extends AnsiSqlRenderer {
         return rust;
     }
 
+    // ---- THE MEMBERS MAIN'S CLASS OVERRIDES SINCE e1ec68ff6f THAT THE RUST LIBRARY HAS NOT (stage R, step R2; the
+    // owner's rulings 71 and 72): each a placed refusal under the swap, on exactly the pairs main overrides
+
+    /** How this database lands a batch in tables that keep their history. REFUSED UNDER THE SWAP, placed (area {@code landing}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public BatchLanding batchLanding() {
+        throw refusedUnderTheSwap("Snowflake.batchLanding()", com.legend.ffi.LiteSwapRefusal.Area.LANDING);
+    }
+
+    /** {@link #batchLanding} in Iceberg tables. REFUSED UNDER THE SWAP, placed (area {@code landing}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public BatchLanding icebergLanding() {
+        throw refusedUnderTheSwap("Snowflake.icebergLanding()", com.legend.ffi.LiteSwapRefusal.Area.LANDING);
+    }
+
+    /** How this database keeps the views and functions lite deploys on it. REFUSED UNDER THE SWAP, placed (area {@code deployed-views}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public DeployedViews deployedViews() {
+        throw refusedUnderTheSwap("Snowflake.deployedViews()", com.legend.ffi.LiteSwapRefusal.Area.DEPLOYED_VIEWS);
+    }
+
+    /** This dialect for a statement that is a deployed function's body. REFUSED UNDER THE SWAP, placed (area {@code deployed-views}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public SqlDialect ofAFunction() {
+        throw refusedUnderTheSwap("Snowflake.ofAFunction()", com.legend.ffi.LiteSwapRefusal.Area.DEPLOYED_VIEWS);
+    }
+
+    /** What right each account needs on this database. REFUSED UNDER THE SWAP, placed (area {@code account-rights}, the owner's ruling 72; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public AccountRights accountRights() {
+        throw refusedUnderTheSwap("Snowflake.accountRights()", com.legend.ffi.LiteSwapRefusal.Area.ACCOUNT_RIGHTS);
+    }
+
+    /** A query rendered again with each value it takes named once, for a host plan. REFUSED UNDER THE SWAP, placed (area {@code named-rendering}, the owner's ruling 72; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public RenderedStatement renderNamed(SqlQuery query) {
+        throw refusedUnderTheSwap("Snowflake.renderNamed(SqlQuery)", com.legend.ffi.LiteSwapRefusal.Area.NAMED_RENDERING);
+    }
+
     @Override
     public String render(SqlQuery query) {
         return rust.render(query);

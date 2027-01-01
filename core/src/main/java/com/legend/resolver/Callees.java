@@ -21,6 +21,13 @@ final class Callees {
         this.ctx = ctx;
     }
 
+    /** {@code declared} as the model registers it. */
+    TypedFunction of(com.legend.model.NativeFunctionDefinition declared) {
+        var id = com.legend.model.FunctionId.ofAll(declared);
+        return ctx.findFunction(declared.qualifiedName()).stream().filter(f -> id.contains(f.id())).findFirst()
+                .orElseThrow(() -> new IllegalStateException("resolver bug: no " + id + " registration"));
+    }
+
     /** The one resolved 2-arg {@code boolean::and} — the ON-form pass's
      * conjunction builder. */
     TypedFunction and() {
@@ -98,7 +105,7 @@ final class Callees {
      *  the model: lite's for lite's own {@code contains} and {@code in}, a compatibility door's for a door's. What a
      *  membership written out as an EXISTS compares by (step 6B, slice 7): the resolver reads the membership's
      *  function and is told no door. */
-    private TypedFunction equalityOf(com.legend.model.FunctionId membership) {
+    TypedFunction equalityOf(com.legend.model.FunctionId membership) {
         com.legend.model.FunctionId equality = com.legend.builtin.Comparisons.equalityOf(membership);
         TypedFunction lites = equal();
         if (lites != null && equality.equals(lites.id())) {

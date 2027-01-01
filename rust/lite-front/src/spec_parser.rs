@@ -242,6 +242,27 @@ impl<'s> Cursor<'s> for SpecParser<'_, 's> {
     }
 }
 
+/// What stops main's accessor recognizer (`parseAccessor`): an `IllegalArgumentException`, which its caller places
+/// with the island's words, or anything else thrown, which passes as it is.
+enum AccessorStop {
+    IllegalArgument(JStr),
+    Thrown(JavaError),
+}
+
+/// `AccessPointValues.refused(text, from)`: the text at `from`, to the next comma, is no value.
+fn access_point_refused(text: &[u16], from: usize) -> AccessorStop {
+    let end = text[from..]
+        .iter()
+        .position(|&c| c == ch(b','))
+        .map_or(text.len(), |p| from + p);
+    AccessorStop::IllegalArgument(jcat!(
+        "'",
+        strip(&text[from..end]),
+        "' is not a value: write a literal (%2026-12-22, 'C1', 5, true), a variable ($day), an enumeration's value \
+         (a::Side.BUY) or a list of these ([1, 2])"
+    ))
+}
+
 /// What `IslandScan.scanScalar` read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ScalarKind {
@@ -1557,7 +1578,6 @@ impl<'t, 's> SpecParser<'t, 's> {
                 class_name: JStr(class_name),
                 type_arguments: type_args.into_list(),
                 src,
-                target_set_id: None,
             };
             return Ok(vs_fn(applied(
                 JStr::from("new"),
@@ -3016,6 +3036,9 @@ impl<'t, 's> SpecParser<'t, 's> {
                 pos: self.span(island_start, self.pos - 1),
             })));
         }
+        if eq(dsl_type, "P") || eq(dsl_type, "I") {
+            return self.accessor_island(dsl_type, &content, island_start);
+        }
         // the platform's legacy graph-fetch spelling puts the root class in the island kind
         if !self.dialect.refuses_platform_dialect() && is_type_name_shaped(dsl_type) {
             let (from, to) = (self.tokens.start(island_start) + 1, self.tokens.start(self.pos - 1) + 1);
@@ -3024,6 +3047,276 @@ impl<'t, 's> SpecParser<'t, 's> {
                 .map(|g| VS::GraphFetchLiteral(Arc::new(g)));
         }
         Err(self.error(jcat!("unknown DSL island type: '#", dsl_type, "{'")))
+    }
+
+    /// `#P{...}#` and `#I{...}#` (main e1ec68ff6f's arm of `parseDsl`, `SpecParser.java:3430-3451`; stage R, step R2).
+    /// Main reads `#P{product.accessPoint(values)}#` as a `DataProductAccessor` and `#I{ingest.DATASET | qualifier}#` as an
+    /// `IngestAccessor`, at EVERY dialect. Under the parser swap an accessor is REFUSED (ruling 71, area `accessor`):
+    /// exactly where main's recognizer ([`Self::accessor_read`], `parseAccessor`) builds one, at the island's first
+    /// token. Everywhere else this is main: an `IllegalArgumentException` inside the recognizer is main's placed "the
+    /// access point read ..." error; content that is no such read is legend-pure's legacy graph fetch rooted at a class
+    /// named `P` or `I` at the platform's dialect (`#P{name}#`, as before), and main's new words at the others.
+    fn accessor_island(&mut self, dsl_type: &[u16], content: &[u16], island_start: usize) -> R<ValueSpecification> {
+        crate::stack::check();
+        let product = eq(dsl_type, "P");
+        let content_text = trim(content);
+        let span = self.span_of(island_start, self.pos - 1);
+        match self.accessor_read(product, content, self.tokens.end(island_start)) {
+            Err(AccessorStop::IllegalArgument(m)) => {
+                return Err(JavaError::parse(
+                    jcat!(
+                        "the ",
+                        if product { "access point" } else { "dataset" },
+                        " read '#",
+                        dsl_type,
+                        "{",
+                        content_text,
+                        "}#': ",
+                        m
+                    ),
+                    span.start_line,
+                    span.start_column,
+                ));
+            }
+            Err(AccessorStop::Thrown(e)) => return Err(e),
+            // main builds an accessor here: the one place the refusal fires
+            Ok(true) => {
+                return Err(crate::swap_refusal::refusal(
+                    if product {
+                        "the read of a data product's access point, #P{product.accessPoint}#,"
+                    } else {
+                        "the read of an ingest's dataset, #I{ingest.DATASET}#,"
+                    },
+                    crate::swap_refusal::Area::Accessor,
+                    span.start_line,
+                    span.start_column,
+                ));
+            }
+            Ok(false) => {}
+        }
+        if !self.dialect.refuses_platform_dialect() {
+            let (from, to) = (self.tokens.start(island_start) + 1, self.tokens.start(self.pos - 1) + 1);
+            return self
+                .parse_graph_fetch_tree(from, to, island_start)
+                .map(|g| VS::GraphFetchLiteral(Arc::new(g)));
+        }
+        Err(throw_at(
+            self.tokens,
+            island_start,
+            jcat!(
+                "'#",
+                dsl_type,
+                "{",
+                content_text,
+                "}#' is no ",
+                if product {
+                    "access point's read: a data product's access point is read as #P{product.accessPoint}#"
+                } else {
+                    "dataset's read: an ingest's dataset is read as #I{ingest.DATASET}#"
+                },
+                ", a name that is no identifier quoted"
+            ),
+        ))
+    }
+
+    /// `parseAccessor(product, text, from, span)`, as a recognizer: whether main BUILDS an accessor of the content
+    /// `text`, at `from` in the source (`Ok(false)` where main answers null: the content is no such read). An element's
+    /// name, a `.`, the name of what is read of it; then for a product nothing or `( values )`
+    /// ([`Self::access_point_values`]), for an ingest nothing or `| word` (`IngestAccessor.Qualifier.of`).
+    fn accessor_read(&self, product: bool, text: &[u16], from: usize) -> Result<bool, AccessorStop> {
+        crate::stack::check();
+        let Ok(inner_tokens) = self.tokens.lex_range(from, from + text.len()) else {
+            return Err(AccessorStop::Thrown(JavaError::java(
+                "java.lang.IndexOutOfBoundsException",
+                JStr::from(format!("lexRange({from}, {}) outside the source", from + text.len())),
+            )));
+        };
+        let mut inner = SpecParser::new(&inner_tokens, self.span_source_id.clone(), self.dialect, false);
+        if !is_identifier_token(inner.peek()) {
+            return Ok(false);
+        }
+        let name = inner.parse_qualified_name().map_err(AccessorStop::Thrown)?;
+        crate::escapes::unquote_path(&name).map_err(|m| AccessorStop::IllegalArgument(JStr::from(m)))?;
+        if inner.peek() != T::DOT || !is_identifier_token(inner.peek_at(1)) {
+            return Ok(false);
+        }
+        inner.advance().map_err(AccessorStop::Thrown)?;
+        inner.parse_identifier().map_err(AccessorStop::Thrown)?;
+        let rest = strip(&text[inner.tokens.end(inner.pos - 1) - from..]);
+        if product {
+            if rest.is_empty() {
+                return Ok(true);
+            }
+            if !(rest[0] == ch(b'(') && rest[rest.len() - 1] == ch(b')')) {
+                return Ok(false);
+            }
+            self.access_point_values(&rest[1..rest.len() - 1])?;
+            return Ok(true);
+        }
+        if rest.is_empty() {
+            return Ok(true);
+        }
+        if rest[0] != ch(b'|') {
+            return Ok(false);
+        }
+        let word = strip(&rest[1..]);
+        const WORDS: [&str; 4] = ["metadata", "incoming", "milestoned", "incomingMilestoned"];
+        if WORDS.iter().any(|w| eq(word, w)) {
+            return Ok(true);
+        }
+        Err(AccessorStop::IllegalArgument(jcat!(
+            "'",
+            word,
+            "' is not what an ingest accessor reads of a dataset: it reads its rows, or one of ",
+            WORDS.join(", ").as_str()
+        )))
+    }
+
+    /// `AccessPointValues.list(brackets)`, as a check: the values between an access point's brackets each a literal,
+    /// a variable, an enumeration's value or a list of these; anything else main's `IllegalArgumentException`, by its
+    /// words. (The values themselves are not built: the accessor that would hold them is refused under the swap.)
+    fn access_point_values(&self, text: &[u16]) -> Result<(), AccessorStop> {
+        self.access_point_list(text, 0, false).map(|_| ())
+    }
+
+    /// `AccessPointValues.readList`: the values at `from`, separated by commas, to the text's end or, `inner` a list,
+    /// its `]`; where they end.
+    fn access_point_list(&self, text: &[u16], from: usize, inner: bool) -> Result<usize, AccessorStop> {
+        crate::stack::check();
+        let ends = |at: usize| -> Result<bool, AccessorStop> {
+            if inner && at == text.len() {
+                return Err(AccessorStop::IllegalArgument(JStr::from(
+                    "a list of values is not closed",
+                )));
+            }
+            Ok(at == text.len() || inner && text[at] == ch(b']'))
+        };
+        let skip_blanks = |from: usize| {
+            let mut at = from;
+            while at < text.len() && is_whitespace(text[at]) {
+                at += 1;
+            }
+            at
+        };
+        let mut at = skip_blanks(from);
+        while !ends(at)? {
+            let value = at;
+            at = skip_blanks(self.access_point_value(text, value, inner)?);
+            if ends(at)? {
+                break;
+            }
+            if text[at] != ch(b',') {
+                return Err(access_point_refused(text, value));
+            }
+            at = skip_blanks(at + 1);
+            if ends(at)? {
+                return Err(access_point_refused(text, at));
+            }
+        }
+        Ok(at)
+    }
+
+    /// `AccessPointValues.readValue`: the value at `from`; where it ends.
+    fn access_point_value(&self, text: &[u16], from: usize, inner: bool) -> Result<usize, AccessorStop> {
+        crate::stack::check();
+        if !inner && text[from] == ch(b'[') {
+            return Ok(self.access_point_list(text, from + 1, true)? + 1);
+        }
+        let negative = text[from] == ch(b'-');
+        let at = if negative { from + 1 } else { from };
+        if at == text.len() {
+            return Err(access_point_refused(text, from));
+        }
+        // `IslandScan.scanScalar`'s two IllegalArgumentExceptions, by their words (this crate's scanner places them
+        // at its parser instead: its callers' rule, items.tsv S5)
+        let limit = text.len() as isize;
+        if is_digit(text[at]) {
+            let mut k = at;
+            while k < text.len() && is_digit(text[k]) {
+                k += 1;
+            }
+            let lexeme = k < text.len() && (text[k] == ch(b'.') || is_graph_ident_char(text[k]));
+            if !lexeme && parse_long(&text[at..k]).is_err() {
+                return Err(AccessorStop::IllegalArgument(jcat!(
+                    "integer literal out of range: '",
+                    &text[at..k],
+                    "'"
+                )));
+            }
+        } else if text[at] == ch(b'\'') {
+            let close = closing_quote(text, at as isize + 1, limit);
+            if close >= 0
+                && let Err(m) = crate::escapes::unescape_java_like(&text[at + 1..close as usize])
+            {
+                return Err(AccessorStop::IllegalArgument(jcat!("malformed string literal: ", m)));
+            }
+        }
+        let mut s = self
+            .scan_scalar(text, at as isize, limit)
+            .map_err(AccessorStop::Thrown)?;
+        if s.kind == ScalarKind::Numericish {
+            // main e1ec68ff6f's scan takes an exponent's sign (`1.0E-4` is one number: IslandScan.java:73-74, items.tsv
+            // S8). This crate's scanner is still the pin's there (S8 is R3's, for the path literals it also serves),
+            // so the number is read on here as main's one loop reads it: the refusal fires where main builds
+            let mut k = s.next as usize;
+            while k < text.len()
+                && (text[k] == ch(b'.')
+                    || is_graph_ident_char(text[k])
+                    || ((text[k] == ch(b'+') || text[k] == ch(b'-'))
+                        && (text[k - 1] == ch(b'e') || text[k - 1] == ch(b'E'))))
+            {
+                k += 1;
+            }
+            s.a = text[at..k].to_vec();
+            s.next = k as isize;
+        }
+        if negative && s.kind != ScalarKind::Int && s.kind != ScalarKind::Numericish {
+            return Err(access_point_refused(text, from));
+        }
+        match s.kind {
+            ScalarKind::Int
+            | ScalarKind::String
+            | ScalarKind::Bool
+            | ScalarKind::Latest
+            | ScalarKind::Var
+            | ScalarKind::Enum => {}
+            ScalarKind::Numericish => {
+                // `number(text, from, digits)`: a Float, or with `D` a Decimal; a NumberFormatException is no value
+                let mut digits: Vec<u16> = if negative { vec![ch(b'-')] } else { Vec::new() };
+                digits.extend_from_slice(&s.a);
+                let decimal = matches!(digits.last(), Some(&c) if c == ch(b'D') || c == ch(b'd'));
+                let big = if decimal {
+                    &digits[..digits.len() - 1]
+                } else {
+                    &digits[..]
+                };
+                if BigDecimal::parse_units(big).is_err() || (!decimal && parse_double(&digits).is_err()) {
+                    return Err(access_point_refused(text, from));
+                }
+            }
+            ScalarKind::Date => {
+                let read = if s.a.contains(&ch(b':')) && !s.a.contains(&ch(b'-')) {
+                    parse_time(&s.a).map(|_| ())
+                } else {
+                    parse_date(&s.a, true).map(|_| ())
+                };
+                match read {
+                    Ok(()) => {}
+                    Err(TemporalError::IllegalArgument(m)) => return Err(AccessorStop::IllegalArgument(m)),
+                    Err(TemporalError::DateTime(m)) => {
+                        return Err(AccessorStop::Thrown(JavaError::java("java.time.DateTimeException", m)));
+                    }
+                    Err(TemporalError::IllegalState(m)) => {
+                        return Err(AccessorStop::Thrown(JavaError::java(
+                            "java.lang.IllegalStateException",
+                            m,
+                        )));
+                    }
+                }
+            }
+            ScalarKind::Skip | ScalarKind::Other => return Err(access_point_refused(text, from)),
+        }
+        Ok(s.next as usize)
     }
 
     /// A query-text island (`#SQL{...}#`, `#IQ{...}#`, `#IQ:<profile>{...}#`, `#Cypher{...}#`, `#TS{...}#`): its

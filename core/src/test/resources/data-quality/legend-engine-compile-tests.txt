@@ -1,0 +1,615 @@
+The cases of legend-engine 4.145.0's own test of its data quality compiler, TestDataQualityCompilationFromGrammar
+(legend-engine-xt-dataquality-compiler; Copyright 2020 Goldman Sachs, Apache License 2.0), as its source states them:
+each model, and after "refused:" the sentence its compile is asserted to be refused with, its position left out. A model
+that starts with "..." stands on the shared one.
+
+=== shared
+###Connection
+RelationalDatabaseConnection meta::dataquality::H2
+{
+  store: meta::dataquality::db;
+  type: H2;
+  specification: LocalH2
+  { 
+    testDataSetupSqls: [];
+  };
+  auth: DefaultH2;
+}
+
+###Relational
+Database meta::dataquality::db
+(
+   Table personTable (ID INT PRIMARY KEY, FIRSTNAME VARCHAR(200), LASTNAME VARCHAR(200), AGE INT, ADDRESSID INT, FIRMID INT, SALARY DOUBLE, SCORE FLOAT, BONUS DECIMAL(18,4))
+   Table addressTable (ID INT PRIMARY KEY, LOCATIONID INT, TYPE INT)
+   Table locationTable (ID INT PRIMARY KEY, STREET VARCHAR(200), LOCALITY VARCHAR(200))
+
+   Join Address_Person(addressTable.ID = personTable.ADDRESSID)
+   Join Address_Location(addressTable.LOCATIONID = locationTable.ID)
+)
+
+
+###Mapping
+Mapping meta::dataquality::dataquality::Mapping
+(
+
+   meta::dataquality::Person : Relational
+   {
+      name : [meta::dataquality::db]personTable.FIRSTNAME,
+      age : [meta::dataquality::db]personTable.AGE,
+      addresses : [meta::dataquality::db]@Address_Person
+   }
+
+   meta::dataquality::Address : Relational
+   {
+      addressId : [meta::dataquality::db]addressTable.ID,
+      location : [meta::dataquality::db]@Address_Location
+   }
+
+   meta::dataquality::Location : Relational
+   {
+      street : [meta::dataquality::db]locationTable.STREET,
+      locality : [meta::dataquality::db]locationTable.LOCALITY
+   }
+)
+
+###Runtime
+Runtime meta::dataquality::DataQualityRuntime
+{
+  mappings:
+  [
+    meta::dataquality::dataquality::Mapping
+  ];
+  connections:
+  [
+    meta::dataquality::db:
+    [
+      connection_1: meta::dataquality::H2
+    ]
+  ];
+}
+
+
+
+###Pure
+Class meta::dataquality::Person
+[
+  mustBeOfLegalAge: $this.age >= 18
+]
+{
+   name : String[1];
+   age : Integer[1];
+   addresses : meta::dataquality::Address[*];
+}
+
+Class meta::dataquality::Address
+{
+   location: meta::dataquality::Location[1];
+   locationStreet: String[1];
+   addressId: String[1];
+}
+
+Class meta::dataquality::Location
+{
+   street: String[1];
+   locality: String[1];
+}
+###DataSpace
+DataSpace meta::dataquality::PersonDataspace
+{
+  executionContexts:
+  [
+    {
+      name: 'default';
+      mapping: meta::dataquality::dataquality::Mapping;
+      defaultRuntime: meta::dataquality::DataQualityRuntime;
+    }
+  ];
+  defaultExecutionContext: 'default';
+}
+=== getDuplicatedElementTestCode
+refused: Duplicated element 'meta::dataquality::Person'
+...
+###DataQualityValidation
+DataQualityValidation meta::dataquality::Person
+{
+    context: fromMappingAndRuntime(meta::dataquality::dataquality::Mapping, meta::dataquality::DataQualityRuntime);
+    filter: p:meta::dataquality::Person[1] | $p.name=='John';
+    validationTree: $[
+      meta::dataquality::Person<mustBeOfLegalAge>{
+        name
+      }
+    ]$;
+}
+=== testHappyPath
+...
+###DataQualityValidation
+DataQualityValidation meta::dataquality::PersonDataQualityValidation
+{
+    context: fromMappingAndRuntime(meta::dataquality::dataquality::Mapping, meta::dataquality::DataQualityRuntime);
+    filter: p:meta::dataquality::Person[1] | $p.name=='John';
+    validationTree: $[
+      meta::dataquality::Person<mustBeOfLegalAge>{
+        name
+      }
+    ]$;
+}
+=== testHappyPath_withDataspace
+...
+###DataQualityValidation
+DataQualityValidation meta::dataquality::PersonDataQualityValidation
+{
+    context: fromDataSpace(meta::dataquality::PersonDataspace, 'default');
+    filter: p:meta::dataquality::Person[1] | $p.name=='John';
+    validationTree: $[
+      meta::dataquality::Person<mustBeOfLegalAge>{
+        name
+      }
+    ]$;
+}
+=== testRootClassNoModelConstraints
+...
+###DataQualityValidation
+DataQualityValidation meta::dataquality::PersonDataQualityValidation
+{
+    context: fromMappingAndRuntime(meta::dataquality::dataquality::Mapping, meta::dataquality::DataQualityRuntime);
+    filter: p:meta::dataquality::Person[1] | $p.name=='John';
+    validationTree: $[
+      meta::dataquality::Person{
+        name
+      }
+    ]$;
+}
+=== testRootClassNoStructuralConstraints
+...
+###DataQualityValidation
+DataQualityValidation meta::dataquality::PersonDataQualityValidation
+{
+    context: fromMappingAndRuntime(meta::dataquality::dataquality::Mapping, meta::dataquality::DataQualityRuntime);
+    filter: p:meta::dataquality::Person[1] | $p.name=='John';
+    validationTree: $[
+      meta::dataquality::Person<mustBeOfLegalAge>{
+      }
+    ]$;
+}
+=== testRootClassEmptyTree
+refused: Constraint :[mustHaveAtLeastOnePropertyOrConstraint] violated in the Class DataQualityRootGraphFetchTree
+...
+###DataQualityValidation
+DataQualityValidation meta::dataquality::PersonDataQualityValidation
+{
+    context: fromMappingAndRuntime(meta::dataquality::dataquality::Mapping, meta::dataquality::DataQualityRuntime);
+    filter: p:meta::dataquality::Person[1] | $p.name=='John';
+    validationTree: $[
+      meta::dataquality::Person{
+      }
+    ]$;
+}
+=== testRelationValidation_row_level
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->from(meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'validFirstName';
+         description: 'First name cannot be empty';
+         assertion: row|$row.FIRSTNAME->isNotEmpty();
+         type: ROW_LEVEL;
+      }
+    ];
+}
+=== testRelationValidation_forClass_fromMappingRuntime
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: meta::dataquality::Person.all()->project(~[theName: x|$x.name])       ->from(meta::dataquality::dataquality::Mapping, meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'validTheName';
+         description: 'theName cannot be empty';
+         assertion: row|$row.theName->isNotEmpty();
+         type: ROW_LEVEL;
+      }
+    ];
+}
+=== testRelationValidation 1
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->from(meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: rel|$rel->assertRelationNotEmpty();
+      }
+    ];
+}
+=== testRelationValidation 2
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->from(meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: rel|$rel->assertRelationNotEmpty();
+      }
+    ];
+}
+=== testRelationValidation 3
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->from(meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: rel|$rel->assertRelationNotEmpty();
+         type: AGGREGATE;
+      }
+    ];
+}
+=== testRelationValidation 4
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {firstName:String[1]| #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->filter(r| $r.FIRSTNAME == $firstName)->from(meta::dataquality::DataQualityRuntime)};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: {firstName:String[1], rel| $rel->assertRelationNotEmpty()};
+         type: AGGREGATE;
+      }
+    ];
+}
+=== testRelationValidation 5
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#;
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: rel|$rel->assertRelationNotEmpty();
+      }
+    ];
+}
+=== testRelationValidation_MultilineQuery
+refused: Multiline lambda is not supported.
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {|let l = #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime); $l->select(~FIRSTNAME);};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: rel|$rel->assertRelationNotEmpty();
+      }
+    ];
+}
+=== testRelationValidation_MultilineAssertion
+refused: Multiline lambda is not supported.
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {|let l = #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime); $l->select(~FIRSTNAME);};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: {rel|let isEmpty = $rel->assertRelationNotEmpty(); isEmpty;};
+      }
+    ];
+}
+=== testRelationValidation_query_params 1
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {firstName:String[1]| #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->filter(r| $r.FIRSTNAME == $firstName)->from(meta::dataquality::DataQualityRuntime)};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: {firstName:String[1], rel| $rel->assertRelationNotEmpty()};
+         type: AGGREGATE;
+      }
+    ];
+}
+=== testRelationValidation_query_params 2
+refused: Invalid parameter specified on assertion - firstName. Please validate that it is exactly the same as query parameters(name/type/multiplicity)
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {firstName:String[1], businessDate:String[1]| #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->filter(r| $r.FIRSTNAME == $firstName)->from(meta::dataquality::DataQualityRuntime)};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: {firstName, rel| $rel->assertRelationNotEmpty()};
+      }
+    ];
+}
+=== testRelationValidation_query_params 3
+refused: Invalid parameter specified on assertion - lastName. Please validate that it is exactly the same as query parameters(name/type/multiplicity)
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {firstName:String[1], businessDate:String[1]| #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->filter(r| $r.FIRSTNAME == $firstName)->from(meta::dataquality::DataQualityRuntime)};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: {lastName:String[1], rel| $rel->assertRelationNotEmpty()};
+      }
+    ];
+}
+=== testRelationValidation_query_params 4
+refused: Assertion param 'rel' is missing!
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: {firstName:String[1], businessDate:String[1]| #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->filter(r| $r.FIRSTNAME == $firstName)->from(meta::dataquality::DataQualityRuntime)};
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: {firstName:String[1] | $rel->assertRelationNotEmpty()};
+      }
+    ];
+}
+=== testRelationValidation_assertionValidation 1
+refused: Assertion should return Boolean
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->from(meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'idLength';
+         description: 'id length';
+         assertion: row|$row.FIRSTNAME->toOne()->length();
+         type: ROW_LEVEL;
+      }
+    ];
+}
+=== testRelationValidation_assertionValidation 2
+refused: Assertion should end in either assertRelationEmpty or assertRelationNotEmpty functions
+...
+###DataQualityValidation
+DataQualityRelationValidation meta::external::dataquality::testvalidation
+{
+    query: #>{meta::dataquality::db.personTable}#->select(~FIRSTNAME)->from(meta::dataquality::DataQualityRuntime);
+    validations: [
+      {
+         name: 'nonEmptyDataset';
+         description: 'dataset cannot be empty';
+         assertion: rel|$rel->filter(r|$r.FIRSTNAME->isNotEmpty());
+      }
+    ];
+}
+=== testRowsWithNegativeValueWhenColumnNotFound
+refused: The column 'ied' can't be found in the relation (id:Int, other:Varchar(200))
+###Relational
+Database a::A (   Table tb(id Integer, other VARCHAR(200)))
+
+###Pure
+function test::f():Any[*]
+{
+   #>{a::A.tb}#->rowsWithNegativeValue(~ied)
+}
+=== testRowsWithNegativeValueWhenColumnNotNumber
+refused: The column 'other' must be of type Number, found: Varchar
+###Relational
+Database a::A (   Table tb(id Integer, other VARCHAR(200)))
+
+###Pure
+function test::f():Any[*]
+{
+   #>{a::A.tb}#->rowsWithNegativeValue(~other)
+}
+=== testRowsWithNegativeValueForRelationStoreAccessor
+###Relational
+Database a::A (   Table tb(id Integer, other VARCHAR(200)))
+
+###Pure
+function test::f():Any[*]
+{
+   #>{a::A.tb}#->rowsWithNegativeValue(~id)
+}
+=== testRowsWithColumnLongerThanWhenColumnNotString
+refused: The column 'id' must be of type String, found: Int
+###Relational
+Database a::A (   Table tb(id Integer, other VARCHAR(200)))
+
+###Pure
+function test::f():Any[*]
+{
+   #>{a::A.tb}#->rowsWithColumnLongerThan(~id, 40)
+}
+=== testRelationComparison_happyPath
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+   source: |#>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME, AGE]);
+   target: |#>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME, AGE])->from(meta::dataquality::DataQualityRuntime);
+   keys: [FIRSTNAME, LASTNAME];
+   strategy: MD5Hash;
+}
+=== testRelationComparison_withAllOptions
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+   source: |#>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME, AGE])->from(meta::dataquality::DataQualityRuntime);
+   target: |#>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME, AGE])->from(meta::dataquality::DataQualityRuntime);
+   keys: [FIRSTNAME];
+   columnsToCompare: [LASTNAME, AGE];
+   strategy: MD5Hash
+   {
+     sourceHashColumn: FIRSTNAME;
+     targetHashColumn: LASTNAME;
+     aggregatedHash: true;
+   };
+   expectedMatch: 0.95;
+}
+=== testRelationComparison_invalidKey_notInSource
+refused: keys column(s) [NONEXISTENT] not found in the source relation
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['NONEXISTENT'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_invalidKey_notInTarget
+refused: keys column(s) [LASTNAME] not found in the target relation
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['LASTNAME'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_invalidColumnsToCompare_notInSource
+refused: columnsToCompare column(s) [LASTNAME] not found in the source relation
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    columnsToCompare: ['LASTNAME'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_invalidColumnsToCompare_notInTarget
+refused: columnsToCompare column(s) [LASTNAME] not found in the target relation
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    columnsToCompare: ['LASTNAME'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_invalidSourceHashColumn
+refused: sourceHashColumn 'MISSING_SRC_HASH' is not present in the source relation
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    strategy: MD5Hash
+    {
+       sourceHashColumn: 'MISSING_SRC_HASH';
+       targetHashColumn: 'LASTNAME';
+    };
+}
+=== testRelationComparison_invalidTargetHashColumn
+refused: targetHashColumn 'MISSING_TGT_HASH' is not present in the target relation
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, LASTNAME])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    strategy: MD5Hash
+    {
+       sourceHashColumn: 'LASTNAME';
+       targetHashColumn: 'MISSING_TGT_HASH';
+    };
+}
+=== testRelationComparison_warnsWhenColumnsToCompareContainsFloatAndDouble
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, SCORE])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, SCORE])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    columnsToCompare: ['SALARY', 'SCORE'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_noWarningWhenAllReconColumnsAreNonFloating
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, AGE])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, AGE])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    columnsToCompare: ['AGE'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_noWarningForDecimalColumn
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, AGE, BONUS])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, AGE, BONUS])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME', 'BONUS'];
+    columnsToCompare: ['AGE', 'BONUS'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_warnsForAllFloatingPointColumnsWhenColumnsToCompareIsEmpty
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, SCORE, BONUS])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, SCORE, BONUS])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['FIRSTNAME'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_warnsOnlyForColumnsToCompareFloatsWhenKeysOmitted
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, SCORE, AGE])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, SCORE, AGE])->from(meta::dataquality::DataQualityRuntime);
+    columnsToCompare: ['SALARY', 'AGE'];
+    strategy: MD5Hash;
+}
+=== testRelationComparison_warnsForKeyFloatEvenWhenColumnsToCompareExcludesIt
+...
+###DataQualityValidation
+DataQualityRelationComparison meta::dataquality::TestRelationComparison
+{
+    source: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, AGE])->from(meta::dataquality::DataQualityRuntime);
+    target: #>{meta::dataquality::db.personTable}#->select(~[FIRSTNAME, SALARY, AGE])->from(meta::dataquality::DataQualityRuntime);
+    keys: ['SALARY'];
+    columnsToCompare: ['AGE'];
+    strategy: MD5Hash;
+}

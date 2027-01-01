@@ -72,6 +72,9 @@ class OlderShapesReadTest {
         "two values | {\"_type\":\"integer\",\"values\":[1,2],\"multiplicity\":{\"lowerBound\":2,\"upperBound\":2}} | `|[1, 2]`",
         "no value | {\"_type\":\"boolean\",\"values\":[]} | `|[]`",
         "the empty-set fix | {\"_type\":\"string\",\"values\":[],\"multiplicity\":{\"lowerBound\":0,\"upperBound\":1}} | `|''`",
+        // the engine reads the upper bound alone, as main did (PR #322's second audit, nit 3)
+        "the empty-set fix, no lower bound | {\"_type\":\"string\",\"values\":[],\"multiplicity\":{\"upperBound\":1}}"
+                + " | `|''`",
         // a qualified property is a property access with arguments
         "qualifiedProperty | {\"_type\":\"qualifiedProperty\",\"qualifiedProperty\":\"orgs\","
                 + "\"parameters\":[{\"_type\":\"packageableElementPtr\",\"fullPath\":\"my::P\"},{\"_type\":\"string\","
@@ -185,6 +188,10 @@ class OlderShapesReadTest {
         "value and values | {\"_type\":\"string\",\"value\":\"a\",\"values\":[\"b\"]} | both 'value' and 'values'",
         "a list of the wrong size | {\"_type\":\"integer\",\"values\":[1,2],\"multiplicity\":{\"lowerBound\":1,"
                 + "\"upperBound\":1}} | multiplicity",
+        "a list's multiplicity with no lower bound | {\"_type\":\"integer\",\"values\":[],\"multiplicity\":"
+                + "{\"upperBound\":0}} | multiplicity has no 'lowerBound'",
+        "a value's multiplicity with no lower bound | {\"_type\":\"string\",\"value\":\"a\",\"multiplicity\":"
+                + "{\"upperBound\":1}} | multiplicity has no 'lowerBound'",
         "a sort direction | {\"_type\":\"tdsSortInformation\",\"column\":\"c\",\"direction\":\"UP\"} | direction 'UP'",
         "a reference's type alone | {\"_type\":\"var\",\"name\":\"x\",\"class\":\"String\"} | no multiplicity",
         "no kind | {\"_type\":\"pair\",\"somethingElse\":1} | NOT SUPPORTED",

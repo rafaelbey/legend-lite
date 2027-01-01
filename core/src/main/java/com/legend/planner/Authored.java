@@ -22,7 +22,8 @@ public final class Authored {
     }
 
     /** {@code text}, the person's one statement, as a plan on {@code type}'s database as {@code dialect} writes its
-     *  target. A blank text is refused by name: there is no statement to carry. */
+     *  target. A blank text is refused by name: there is no statement to carry; so is a database sent requests, which
+     *  reads no text ({@code PlanMaker.text}). */
     public static ExecutionPlan plan(com.legend.sql.dialect.SqlDialect dialect, com.legend.executionplan.DatabaseType type,
             String text) {
         if (text == null || text.strip().isEmpty()) {
@@ -30,6 +31,6 @@ public final class Authored {
         }
         ExecutionPlan.Target target = Targets.of(new ExecutionPlan.Database.Platform(type, null), dialect);
         return ExecutionPlan.writing(List.of(), new ExecutionPlan.TdsResult(ExecutionPlan.TdsResult.Shape.RELATION,
-                List.of(), ExecutionPlan.Sql.of(text, target)));
+                List.of(), PlanMaker.text("an authored statement", text, target)));
     }
 }

@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 /**
  * Values HELD by their users, keyed by content {@link Hash} -- Invariant 3's home for a store whose entries live exactly
  * as long as someone holds them (a compiled model while a planner over it lives: docs/DATACUBE_MODEL_DESIGN_2026_10_10.md
- * §9). Content-keyed like {@link ContentStore} and the kept databases' keeper ({@code exec.Keeper}) (the caller hashes the value's DEFINITION, so an
+ * §9). Content-keyed like {@link ContentStore} and the kept databases' pool ({@code exec.ConnectionPool}) (the caller hashes the value's DEFINITION, so an
  * edited definition is another entry and never a stale one), with what holding needs and they must not grow:
  *
  * <ul>
@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  *       released finishes on the value it began with.</li>
  * </ul>
  *
- * <p>GENERIC on purpose, as {@code exec.Keeper}'s kinds are: the value's type stays with its owner, never in this package. An
+ * <p>GENERIC on purpose, as {@code exec.ConnectionPool}'s kinds are: the value's type stays with its owner, never in this package. An
  * instance is its owner's -- a host that holds models makes one; a host that holds nothing (the server) makes none.
  */
 public final class HeldStore<T> {

@@ -1,5 +1,5 @@
 {
-  "about": "THE KEYED EXPANSION, ONE FIXTURE FOR EVERY RUNNER (the total wall's C final audit, H8, 2026-11-12): the one text a runner writes at run (the charter's A3(a)) -- a keyed body's text outside its regions as it is, each region once per key (its lead before the first copy, its separator between copies, the key's position at each counter), its empty form for no key -- written by Java's PlanRunner.expand, the tab's expandKeyed and Python's _keyed_text alike, each reading these cases. A case's params are each key's cells in its region's slots' order; Python's reader checks the text alone.",
+  "about": "THE KEYED EXPANSION, ONE FIXTURE FOR EVERY RUNNER (the total wall's C final audit, H8, 2026-11-12): the one text a runner writes at run (the charter's A3(a)) -- a keyed body's text outside its regions as it is, each region once per key (its lead before the first copy, its separator between copies, the key's position at each counter), its empty form for no key -- written by Java's PlanRunner.expand, the tab's expandKeyed and Python's keyed_text alike, each reading these cases. A case's params are what its slots bind in the text's order, a key's cells and what the query is `given`; Python's reader checks the text alone.",
   "cases": [
     {
       "name": "one region, a key per copy, its position written at the copy's end",
@@ -177,6 +177,77 @@
       },
       "keys": [],
       "refused": "a dynamic pivot with no fixed column found no key: its relation has no column"
+    },
+    {
+      "name": "a value of the query's own before, inside and after the region, and a text of characters that are two places each",
+      "body": {
+        "statement": "SELECT '😀' AS e, ? AS pmax(CASE WHEN k = ? THEN v + ? END) AS c_ FROM t WHERE v > ?",
+        "slots": [
+          {
+            "parameter": "n",
+            "binding": {
+              "_type": "one",
+              "nullType": "VARCHAR"
+            }
+          },
+          {
+            "parameter": "",
+            "binding": {
+              "_type": "key",
+              "cell": 0
+            }
+          },
+          {
+            "parameter": "n",
+            "binding": {
+              "_type": "one",
+              "nullType": "VARCHAR"
+            }
+          },
+          {
+            "parameter": "m",
+            "binding": {
+              "_type": "one",
+              "nullType": "VARCHAR"
+            }
+          }
+        ],
+        "regions": [
+          {
+            "start": 24,
+            "end": 65,
+            "lead": ", ",
+            "separator": ", ",
+            "empty": "",
+            "firstSlot": 1,
+            "slotCount": 2,
+            "counters": [
+              65
+            ]
+          }
+        ]
+      },
+      "keys": [
+        [
+          "A"
+        ],
+        [
+          "é😀"
+        ]
+      ],
+      "given": {
+        "n": "n's",
+        "m": "m's"
+      },
+      "statement": "SELECT '😀' AS e, ? AS p, max(CASE WHEN k = ? THEN v + ? END) AS c_0, max(CASE WHEN k = ? THEN v + ? END) AS c_1 FROM t WHERE v > ?",
+      "params": [
+        "n's",
+        "A",
+        "n's",
+        "é😀",
+        "n's",
+        "m's"
+      ]
     }
   ]
 }

@@ -24,6 +24,15 @@ import org.junit.jupiter.api.Test;
  */
 class CoreClosureTest {
 
+    /**
+     * THE POOL EXEC KEEPS THINGS IN (2026-12-20, docs/designs/2026-12-20-commons-pool.md, departure (a), the owner's
+     * ruling of 2026-12-23): Apache Commons Pool 2.13.1, one jar with no required dependency, reached by
+     * {@code //core:exec} alone, so by every JVM that runs exec (the server, the library, the test runner) and by no
+     * planner ({@link #noPlannerReachesTheServersJars}): no WASM or native build reaches exec (the planners' closures
+     * below). Until this, core reached no jar at all.
+     */
+    private static final List<String> EXEC_JARS = List.of("commons_pool2");
+
     /** The drivers a running core is given — the product's whole external
      *  surface, and none of it needed to compile or to plan. */
     private static final List<String> DRIVER_JARS = List.of(
@@ -50,7 +59,7 @@ class CoreClosureTest {
      * 2026-12-12; "Jetty yes", the same day): Jetty's core, four jars, and the one thing they need, slf4j's API. They
      * are the shipped server's ({@code //core:server}) and no other artifact's: one library names them
      * ({@code //core:jetty_transport}, their one user in tools/deps/jars_table.bzl), core reaches none
-     * ({@link #coreReachesNoJarAtAll}), and no planner does ({@link #noPlannerReachesTheServersJars}). A sixth jar
+     * ({@link #coreReachesNoJarButThePool}), and no planner does ({@link #noPlannerReachesTheServersJars}). A sixth jar
      * here is a design change: it is the user's word, not an edit.
      */
     private static final List<String> SERVER_JARS = List.of(
@@ -69,10 +78,10 @@ class CoreClosureTest {
     private static final String PRODUCT_JAR = "@@+product_jars+";
 
     @Test
-    void coreReachesNoJarAtAll() throws IOException {
-        assertEquals(List.of(), jars("core_closure"),
-                "core reaches an external jar — core compiles against the JDK alone;"
-                        + " a runtime jar belongs on //core:drivers or the target that runs core");
+    void coreReachesNoJarButThePool() throws IOException {
+        assertEquals(EXEC_JARS.stream().map(j -> PRODUCT_JAR + j + "//jar:jar").toList(), jars("core_closure"),
+                "core reaches an external jar other than the pool's (EXEC_JARS) — core compiles against the JDK and"
+                        + " the pool alone; a runtime jar belongs on //core:drivers or the target that runs core");
     }
 
     @Test
@@ -82,7 +91,10 @@ class CoreClosureTest {
             assertTrue(jar.startsWith(PRODUCT_JAR) && jar.endsWith("//jar:jar"),
                     () -> "a driver is not a product jar (tools/deps/jars_table.bzl): " + jar);
         }
-        assertEquals(DRIVER_JARS,
+        List<String> allowed = new java.util.ArrayList<>(DRIVER_JARS);
+        allowed.addAll(EXEC_JARS);   // the drivers' connectors are exec's, which reaches the pool
+        java.util.Collections.sort(allowed);
+        assertEquals(allowed,
                 jars.stream().map(j -> j.substring(PRODUCT_JAR.length(), j.indexOf("//"))).toList(),
                 "the drivers changed — edit DRIVER_JARS in the same change, with the reason");
     }
@@ -97,6 +109,7 @@ class CoreClosureTest {
                     () -> "a jar of the shipped server is not a product jar (tools/deps/jars_table.bzl): " + jar);
         }
         List<String> allowed = new java.util.ArrayList<>(DRIVER_JARS);
+        allowed.addAll(EXEC_JARS);
         allowed.addAll(SERVER_JARS);
         java.util.Collections.sort(allowed);
         assertEquals(allowed,
@@ -106,7 +119,7 @@ class CoreClosureTest {
     }
 
     /** No planner reaches a jar of the server's: a tab, a native library or a plan-only consumer carries no network
-     *  server. (Core's own closure holds no jar at all, the first test.) */
+     *  server, nor the pool exec keeps things in. (Core's own closure holds the pool's jar alone, the first test.) */
     @Test
     void noPlannerReachesTheServersJars() throws IOException {
         for (String closure : PLANNER_CLOSURES) {
@@ -117,6 +130,10 @@ class CoreClosureTest {
                 assertTrue(labels.stream().noneMatch(l -> l.startsWith(PRODUCT_JAR + server + "//")),
                         () -> closure + " reaches " + server + ", a jar of the server's: only //core:server does"
                                 + " (through //core:jetty_transport)");
+            }
+            for (String pool : EXEC_JARS) {
+                assertTrue(labels.stream().noneMatch(l -> l.startsWith(PRODUCT_JAR + pool + "//")),
+                        () -> closure + " reaches " + pool + ", the pool exec keeps things in: a planner runs nothing");
             }
             assertTrue(labels.stream().noneMatch(l -> l.equals("//core:jetty_transport")),
                     () -> closure + " reaches //core:jetty_transport, the server's transport");

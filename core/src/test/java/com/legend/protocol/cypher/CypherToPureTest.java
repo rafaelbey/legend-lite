@@ -1789,7 +1789,9 @@ class CypherToPureTest {
         String pure = edges("MATCH (p:Person)-[r:ACTED_IN]->(f:Firm) RETURN r.role AS role, f.legalName AS firm");
         assertTrue(pure.contains("$p.actings.role"), pure);
         assertTrue(pure.contains("$p.actings.firm.legalName"), pure);
-        assertTrue(pure.contains("$p.actings.firm->isNotEmpty()"), pure);
+        // one row an edge: the node it ends at is there on a row where its identity is
+        assertTrue(pure.contains("_cypher_12:p|$p.actings.firm->meta::legend::lite::elementId()"), pure);
+        assertTrue(pure.contains("->filter(r|$r._cypher_12->isNotEmpty())"), pure);
     }
 
     @Test
@@ -1825,13 +1827,13 @@ class CypherToPureTest {
         // types the null navigated to one as text and refuses it against an integer)
         String pure = edges("MATCH (p:Person)-[:LINK {w: 1}]->(x) RETURN p.name AS name");
         assertTrue(pure.contains("$p.cityLinks.w"), pure);
-        assertTrue(pure.contains("->filter(r|false)"), pure);
+        assertTrue(pure.contains("->isNotEmpty() && false)"), pure);
         String where = edges("MATCH (p:Person)-[l:LINK]->(x) WHERE l.w IS NULL RETURN p.name AS name");
-        assertTrue(where.contains("->filter(r|true)"), where);
+        assertTrue(where.contains("->isNotEmpty() && true)"), where);
         // a far node's property map in the arm whose class lacks it (Firm has no name): false there, not C4's
         // refusal (lenient across every class the arms read, as the WHERE is), whichever root the arm tries
         String node = edges("MATCH (p:Person)-[:LINK]->(x {name: 'Paris'}) RETURN p.name AS name");
-        assertTrue(node.contains("->filter(r|false)"), node);
+        assertTrue(node.contains("->isNotEmpty() && false)"), node);
         assertTrue(node.contains("$p.cityLinks.city.name"), node);
         // after the arms' union the column holds the other arm's values: read as the column, never the constant
         String read = edges("MATCH (p:Person)-[l:LINK]->(x) WITH p, l RETURN p.name AS name, l.w AS w, l.v AS v");

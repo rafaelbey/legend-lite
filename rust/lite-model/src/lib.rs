@@ -60,6 +60,7 @@ pub mod model_from_protocol;
 pub mod mongo_declarations;
 pub mod names;
 pub mod normalizer_methods;
+pub mod open;
 pub mod parsed_model;
 #[rustfmt::skip] // generated, and held byte for byte to its generator: //rust/lite-model:update_generated_test
 pub mod records;
@@ -70,6 +71,7 @@ pub mod subtyping;
 pub mod text;
 
 pub use error::{ModelError, Thrown, Unrepresentable};
+pub use open::{FunctionBodyGenerated, MappingExpansion};
 pub use records::*;
 
 /// The lossless codec's writer the records implement.

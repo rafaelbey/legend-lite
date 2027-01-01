@@ -1,0 +1,61 @@
+crossOriginIsolated=true | 1	24.045	door (Parse.model)
+2	29.539	NR whole (resolveAlongside)
+4	0.055	adopt (KnowledgeLayer.adopt...)
+5	1.585	index (ModelBuilder.from)
+6	0.005	refuseDuplicates (before E) + library add
+7	1.290	E: store views (LiftedViews)
+8	0.000	E: SynthesizedNames (E.6 scope)
+9	0.370	E: stores (resolveAllStores)
+10	1.145	E pre: include surface (MappingClosures.surface)
+11	1.120	E pre: M2M cycles + declared keys
+12	2.885	E pre: new ResolvedMapping (+ closure)
+13	4.735	E pre: extends flattening
+14	2.185	E pre: implicit inheritance (apply)
+15	0.445	E pre: store qualification
+16	4.539	E pre: implicit ops (routed targets)
+17	7.890	E val: MappingValidation.run (incl. lineNames)
+18	6.165	E val: of which the sets' checks (validatePmNames/lineNames, M2M, unions)
+19	7.294	E rec: expansion view (multi-hop association injection)
+20	0.685	E rec: mappedInClosure
+21	9.419	E rec: checkSet
+22	0.894	E rec: checkAssociation
+23	6.904	E rec: checkColumns
+24	0.534	E rec: withInvalid (+ reasons)
+25	0.140	E: after the pre-pass (expansions made waiting, elements)
+27	2.205	E: lifts (derived properties, constraints, defaults, services)
+28	1.680	E: the views' functions resolved (E.6)
+29	0.160	E: adoption check + assembly
+30	0.524	the system merge (after the layer)
+31	3.280	gate: index.add (E's products + boot layer) + expansions + records
+32	0.000	F: the context's own setup (classifier, compilers)
+33	0.005	F: refuseDuplicates + ingest errors
+39	0.455	F: inheritance acyclic
+40	2.400	F: functions (checkFunction)
+41	0.320	F: waiting expansions' classes classified
+42	1.649	F: duplicate signatures
+43	0.930	F: associations
+44	3.885	F: graph edges
+45	0.190	F: enums
+46	4.465	F: databases
+47	0.130	F: mappings so far (checkMapping)
+48	0.179	F: waiting mappings (checkWaitingMapping)
+49	0.370	F: runtimes, services, data spaces
+50	155.500	compileModel(records) whole
+51	67.584	E whole (ModelNormalizer.normalize)
+52	58.765	E: MappingPrePass.run whole
+53	37.915	F whole (PureModelContext.from: gate + ctor + integrity)
+54	34.670	F: ModelIntegrity.check whole
+55	70.945	normalizeWithSystem whole
+56	0.380	before the layer (prelude shadows, redefinitions, platform adoption)
+57	59.315	E: MappingNormalizer.normalize whole
+58	19.320	F: classes whole (checkClass)
+60	0.000	NR: of which bodies (resolveVs under NR)
+propertyType: swapped 0, walked 0, mismatched 0
+propertyDef: swapped 0, walked 0, mismatched 0
+derivedInline: swapped 0, walked 0, mismatched 0
+table: swapped 0, walked 0, mismatched 0
+column: swapped 0, walked 0, mismatched 0
+findProperty: swapped 0, walked 0, mismatched 0
+MappingReferences.findView: swapped 0, walked 1597739, mismatched 0
+MappingReferences.column: swapped 0, walked 0, mismatched 0
+

@@ -153,7 +153,7 @@ class PlanRunnerH2Test {
 
     /** Runs of one target that start together set it up once: its two setup statements sent once, every run answered
      *  from that database (that a run waits for a setup in progress, and that another target's is not held up, is
-     *  KeeperTest's, deterministically). */
+     *  CommonsConnectionPoolTest's, deterministically: KeeperTest's until 2026-12-20). */
     @Test
     void runsOfOneTargetThatStartTogetherSetItUpOnce() throws Exception {
         ExecutionPlan p = plan("SELECT CAST(COUNT(*) AS VARCHAR) FROM TOGETHER_T",

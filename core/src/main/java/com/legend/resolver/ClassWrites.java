@@ -97,7 +97,7 @@ final class ClassWrites {
                 : association.property2()).targetClassFqn();
         ClassSource ts = sourceOf.apply(target);
         AssociationJoins.ParentSide side = associations.associationParentSide(cs, end);
-        String[] columns = side == null ? null : equated(side);
+        String[] columns = side == null ? null : equated(side, cs, ts);
         if (columns == null) {
             throw new com.legend.error.NotImplementedException(form.fqn() + ": the association end " + end + " of "
                     + cs.classFqn() + " is no one foreign key's (a junction table, or a join of another shape):"
@@ -120,9 +120,10 @@ final class ClassWrites {
                 + " table's key: writing it is not supported yet");
     }
 
-    /** The parent's and the target's column the association's condition equates (its one {@code ==} of a column of
-     *  each row); null for a condition of any other shape. */
-    private static String @com.legend.base.Nullable [] equated(AssociationJoins.ParentSide side) {
+    /** The parent's and the target's column the association's condition equates (its one {@code ==} of a column, or of
+     *  a property a column is mapped to, of each); null for a condition of any other shape. */
+    private static String @com.legend.base.Nullable [] equated(AssociationJoins.ParentSide side, ClassSource cs,
+            ClassSource ts) {
         TypedLambda cond = side.cond();
         if (cond.parameters().size() != 2 || cond.body().size() != 1
                 || !(cond.body().get(0) instanceof TypedNativeCall eq) || eq.args().size() != 2
@@ -147,6 +148,10 @@ final class ClassWrites {
             } else if (v.name().equals(target)) {
                 targetColumn = pa.property();
             }
+        }
+        if (side.properties()) {
+            parentColumn = parentColumn == null ? null : plainColumn(cs.bindings().get(parentColumn), cs);
+            targetColumn = targetColumn == null ? null : plainColumn(ts.bindings().get(targetColumn), ts);
         }
         return parentColumn == null || targetColumn == null ? null : new String[] {parentColumn, targetColumn};
     }
@@ -276,8 +281,11 @@ final class ClassWrites {
                     + " reads its instances through " + p.getClass().getSimpleName() + ", not one table's rows (a"
                     + " write needs a direct mapping, docs/WRITES_DESIGN_2026_10_18.md §4, L2)", cs.classFqn());
         }
-        return new TypedTableReference(t.store(), t.table(), t.info(), true, null, t.quotedColumns(), false,
-                t.storedTypes(), t.quotedTable(), t.quotedSchema());
+        TypedTableReference written = new TypedTableReference(t.store(), t.table(), t.info(), true, null,
+                t.quotedColumns(), false, t.storedTypes(), t.quotedTable(), t.quotedSchema())
+                .onConnectionOf(t.connectedStore());
+        // a read of the batches a materialized view has not read yet keeps its mark, which no statement may hold
+        return t.incoming() == null ? written : written.readingIncoming(t.info(), t.incoming());
     }
 
     /** The class's one key column: its primary-key pseudo-binding (the mapping's {@code ~primaryKey}, else the main
@@ -314,18 +322,29 @@ final class ClassWrites {
     /** The column of the class's row a binding reads as it is ({@code $row.col}, through a {@code toOne}); refused by
      *  name when it computes its value. */
     private static String column(TypedSpec binding, ClassSource cs, String what) {
+        String column = plainColumn(binding, cs);
+        if (column != null) {
+            return column;
+        }
+        throw new MappingResolutionException(cs.classFqn() + " is not writable: its mapping " + cs.mappingFqn()
+                + " computes " + what + " (" + unwrapped(binding).getClass().getSimpleName() + "), not one column's value (a write"
+                + " needs a direct mapping)", cs.classFqn());
+    }
+
+    /** The column of the row of {@code cs} that {@code binding} reads as it is; null where it reads none so. */
+    private static @com.legend.base.Nullable String plainColumn(@com.legend.base.Nullable TypedSpec binding,
+            ClassSource cs) {
+        return binding != null && unwrapped(binding) instanceof TypedPropertyAccess read
+                && read.source() instanceof TypedVariable row && row.name().equals(cs.rowVar()) ? read.property() : null;
+    }
+
+    private static TypedSpec unwrapped(TypedSpec binding) {
         TypedSpec b = binding;
         while (b instanceof TypedNativeCall c && c.args().size() == 1
                 && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
             b = c.args().get(0);
         }
-        if (b instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v
-                && v.name().equals(cs.rowVar())) {
-            return pa.property();
-        }
-        throw new MappingResolutionException(cs.classFqn() + " is not writable: its mapping " + cs.mappingFqn()
-                + " computes " + what + " (" + b.getClass().getSimpleName() + "), not one column's value (a write"
-                + " needs a direct mapping)", cs.classFqn());
+        return b;
     }
 
     private static String colSpec(TypedSpec arg, NativeFn.ResolverForm form) {

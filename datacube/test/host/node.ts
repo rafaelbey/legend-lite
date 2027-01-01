@@ -5,8 +5,8 @@
 // (docs/DATACUBE_HEADLESS_PYTHON_DESIGN_2026_10_11.md §6).
 
 import type { ArrowishConnection } from '../../../engine-client/src/duckdb.ts';
-import { startNodeDuckDb } from '../../../engine-client/src/node-require.ts';
-import type { LitePlannerOptions } from '../../src/lite-planner.ts';
+import { startNodeDuckDb } from '../../../engine-client/test/node-database.ts';
+import { LitePlanner, type LitePlannerOptions } from '../../src/lite-planner.ts';
 import type { DuckDbFiles } from '../../src/upload.ts';
 import { runfileDirUrl, runfilesFromEnv } from '../../../tools/js/runfiles.mts';
 
@@ -24,14 +24,19 @@ export function plannerOptions(): Pick<LitePlannerOptions, 'assetBaseUrl' | 'wor
   return { assetBaseUrl: runfileDirUrl('WASM_PLANNER') };
 }
 
-/** A database of its own: DuckDB-WASM's blocking build, from engine-client's package. */
+/** What sets up each test's database, as the tab's door sets up its own (startNodeDuckDb): a planner of no model, made
+ *  when first asked, beside the test's own. */
+let setUp: LitePlanner | undefined;
+
+/** A database of its own: DuckDB-WASM's blocking build, from engine-client's package, set up as the tab's. */
 export async function openDatabase(): Promise<TestDatabase> {
   // node_test names the pinned extensions for a test that takes DuckDB-WASM: one of datacube/BUILD.bazel's _DUCKDB_USERS
   if (!process.env['DUCKDB_EXTENSIONS']) {
     throw new Error('DUCKDB_EXTENSIONS is not set: add this test to _DUCKDB_USERS in datacube/BUILD.bazel (it then takes '
       + 'DuckDB-WASM, and node_test gives it the pinned extensions)');
   }
-  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  setUp ??= new LitePlanner({ model: '', runtime: '', ...plannerOptions() });
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), setUp);
   return {
     connection: db.connect() as ArrowishConnection,
     // the blocking bindings register at once; DataCube's page takes the async form

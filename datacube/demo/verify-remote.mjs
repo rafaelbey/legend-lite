@@ -14,7 +14,7 @@
 // Run: bazel run //datacube:verify_remote
 // first: points Playwright at the Chromium Bazel fetched (as a browser_test; a no-op under bazel run)
 import '../../tools/browser/pinned-chromium.mjs';
-import { startNodeDuckDb } from '../../engine-client/src/node-require.ts';
+import { startPlainNodeDuckDb } from '../../engine-client/src/node-require.ts';
 import { runfilesFromEnv } from '../../tools/js/runfiles.mts';
 import { readFile, rm } from 'node:fs/promises';
 import { extname } from 'node:path';
@@ -32,7 +32,8 @@ const check = (name, ok, detail = '') => {
 };
 
 // ---- build a Parquet file with node's duckdb ------------------------
-const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+// DuckDB writes the file: no lite SQL runs on this database
+const db = await startPlainNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
 const conn = db.connect();
 // The fixture carries the SCHEMA THE DEMO'S CUBE IS DEFINED OVER,
 // not just the two columns the connection test needs. A narrower

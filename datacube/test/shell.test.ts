@@ -128,6 +128,22 @@ describe('alerts that carry a query', () => {
     assert.equal(password.value, '', 'the password is not left in the page');
   });
 
+  it('a sign-in that asks for what it needs by itself is a button alone', async () => {
+    let closed = 0;
+    const answers = [Promise.reject(new Error('You are not signed in to Snowflake.')), Promise.resolve()];
+    buildExecutionErrorAlert(root, { message: "Data Fetch Failure: Can't execute query.", signIn: { where: 'Snowflake', submit: () => answers.shift()! } }, () => { closed += 1; });
+    const form = root.querySelector('.dc-alert-signin') as HTMLFormElement;
+    assert.deepEqual([...form.children].map((e) => [e.tagName, e.textContent]), [['BUTTON', 'Sign in to Snowflake'], ['DIV', '']]);
+    const press = async (): Promise<void> => {
+      form.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    await press();
+    assert.deepEqual([form.textContent, closed], ['Sign in to SnowflakeYou are not signed in to Snowflake.', 0]);
+    await press();
+    assert.equal(closed, 1);
+  });
+
   it('an error that is not an expired sign-in offers none', () => {
     buildExecutionErrorAlert(root, { message: 'x', text: 'Error: boom' }, () => {});
     assert.equal(root.querySelector('.dc-alert-signin'), null);
@@ -327,6 +343,21 @@ describe('the app', () => {
     release();
     await flush();
     assert.equal(root.querySelector('.dc-status-progress')?.classList.contains('dc-busy'), false);
+  });
+
+  it('run again as it is, the cube says the same failure in a window once, and again once it has read well', async () => {
+    const { app: cube, engine } = app();
+    await cube.open();
+    const execute = engine.execute.bind(engine);
+    const alerts = async (fails: boolean): Promise<number> => {
+      engine.execute = fails ? async () => { throw new Error('signed out'); } : execute;
+      await cube.refresh();
+      await flush();
+      const shown = root.querySelectorAll('.dc-alert').length;
+      for (const ok of root.querySelectorAll<HTMLElement>('.dc-alert button')) if (ok.textContent === 'OK') click(ok);
+      return shown;
+    };
+    assert.deepEqual([await alerts(true), await alerts(true), await alerts(false), await alerts(true)], [1, 0, 0, 1]);
   });
 
   it('a failed query opens the execution-error alert, with the query behind it', async () => {

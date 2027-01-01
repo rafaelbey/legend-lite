@@ -35,10 +35,11 @@ public final class SeedableLets {
             var let = new TypedLet(qe.getKey(), qe.getValue(),
                     qe.getValue().info());
             try {
-                // a probe whose tree is discarded: a Float literal's kind changes no answer to "can it seed?"
+                // a probe whose tree is discarded: which database it is written for changes no answer to "can it seed?"
                 new Lowerer(t -> ClassLayouts.layoutOf(ctx, t),
                         f -> ctx.findClass(f).isPresent(), ctx.implementations())
-                        .withFloatLiteralKind(() -> com.legend.sql.SqlExpr.FloatLit.Kind.DOUBLE)
+                        .withTarget(() -> new com.legend.sql.TargetFacts(com.legend.sql.SqlExpr.FloatLit.Kind.DOUBLE,
+                                true))
                         .lower(List.of(let, qe.getValue()));
                 out.add(let);
             } catch (RuntimeException notScalar) {

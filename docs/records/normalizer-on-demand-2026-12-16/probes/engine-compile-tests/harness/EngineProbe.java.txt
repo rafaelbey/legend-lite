@@ -1,0 +1,26 @@
+// SCRATCH (never committed): the real engine's compile verdict for each .pure file of a directory.
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.finos.legend.engine.language.pure.compiler.test.TestCompilationFromGrammar;
+
+public class EngineProbe {
+    public static void main(String[] a) throws Exception {
+        Path dir = Path.of(a[0]);
+        Path out = Path.of(a[1]);
+        Files.createDirectories(out);
+        TestCompilationFromGrammar.OUT = out;
+        List<Path> cases;
+        try (Stream<Path> s = Files.list(dir)) {
+            cases = s.filter(p -> p.getFileName().toString().endsWith(".pure")).sorted().collect(Collectors.toList());
+        }
+        for (Path p : cases) {
+            TestCompilationFromGrammar.CURRENT = "probe\t" + p.getFileName();
+            TestCompilationFromGrammar.IDX = 0;
+            TestCompilationFromGrammar.TestCompilationFromGrammarTestSuite.test(Files.readString(p));
+            System.out.println(p.getFileName() + " -> " + Files.readString(out.resolve(String.format("%04d.engine", TestCompilationFromGrammar.N))).replace('\n', ' '));
+        }
+    }
+}

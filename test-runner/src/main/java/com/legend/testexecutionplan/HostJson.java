@@ -585,13 +585,20 @@ final class HostJson {
 
     static Map<String, Object> wHjJson(HostJudgment.Json x) {
         Map<String, Object> o = new LinkedHashMap<>();
-        o.put("incidentalRoot", x.incidentalRoot());
+        o.put("order", wJsonOrder(x.order()));
         return o;
     }
 
     static HostJudgment.Json rHjJson(Json.Obj o) {
-        boolean v_incidentalRoot = bool(field(o, "incidentalRoot", "Json"));
-        return new HostJudgment.Json(v_incidentalRoot);
+        return new HostJudgment.Json(rJsonOrder(field(o, "order", "Json")));
+    }
+
+    private static List<Object> wJsonOrder(JsonOrder x) {
+        return list(x.arrays(), path -> path);
+    }
+
+    private static JsonOrder rJsonOrder(Json.Node n) {
+        return new JsonOrder(readList(n, HostJson::strings));
     }
 
     static Map<String, Object> wHjRaise(HostJudgment.Raise x) {
@@ -880,6 +887,9 @@ final class HostJson {
         if (x.keys() != null) {
             o.put("keys", wKeys(x.keys()));
         }
+        if (x.json() != null) {
+            o.put("json", wJsonOrder(x.json()));
+        }
         return o;
     }
 
@@ -894,7 +904,9 @@ final class HostJson {
         // (written only where held, wRsReport: read as absent where it is not there)
         HostJudgment.@Nullable Keys v_keys = !o.has("keys") || o.get("keys") instanceof Json.Null ? null
                 : rKeys(obj(o.get("keys")));
-        return new RootLoop.Report(v_family, v_want, v_e, v_a, v_fixed, v_index, v_keys);
+        @Nullable JsonOrder v_json = !o.has("json") || o.get("json") instanceof Json.Null ? null
+                : rJsonOrder(o.get("json"));
+        return new RootLoop.Report(v_family, v_want, v_e, v_a, v_fixed, v_index, v_keys, v_json);
     }
 
     static Map<String, Object> wRsDecided(RootLoop.Decided x) {

@@ -461,7 +461,12 @@ class SystemArchitectureTest {
             java.util.Map.entry("mongodb_connector", "com.legend.exec.MongoDbConnector"),
             // Postgres's JSON cells, beside its driver (the plan path program's step 9, 2026-10-19): on the product
             // jars since 2026-10-30 (D69, the audit's finding: a registered JDBC class no rule here had judged)
-            java.util.Map.entry("postgres_cells", "com.legend.exec.PostgresCells"));
+            java.util.Map.entry("postgres_cells", "com.legend.exec.PostgresCells"),
+            // 2026-12-24: BigQuery's upload of a file, beside the drivers (the history loads on BigQuery,
+            // docs/designs/2026-12-22-lakehouse-end-to-end.md)
+            java.util.Map.entry("bigquery_cells", "com.legend.exec.BigQueryCells"),
+            // 2026-12-23: Snowflake's upload of a file, beside the drivers (docs/designs/2026-12-22-lakehouse-end-to-end.md)
+            java.util.Map.entry("snowflake_cells", "com.legend.exec.SnowflakeCells"));
 
     /**
      * Every rule here judges {@link #CORE_PROD_CLASSES}; a product library missing from it is a library
@@ -1458,6 +1463,11 @@ class SystemArchitectureTest {
     static final java.util.Set<String> DOOR_PLANNING_CALLS = java.util.Set.of(
             "com.legend.Compiler#compileModel", "com.legend.Compiler#query", "com.legend.TypedQuery#executionPlan",
             "com.legend.TypedQuery#projectPlan",
+            // a command on a deployment planned, a delivery's files landed or its access points deployed as views: the
+            // command door's one planning call (2026-12-24, docs/designs/2026-12-23-access-points-as-views.md, step 3
+            // of docs/designs/2026-12-22-lakehouse-end-to-end.md; the load door's call was
+            // com.legend.planner.HistoryPlanner#load from 2026-12-22, step 2, until the two commands shared one door)
+            "com.legend.planner.DeploymentCommand#plan",
             "com.legend.testplan.TestPlanner#plan",
             // a test body's facts, data (C5-J item 2, 2026-11-15): the test door's facts method is one planning call
             // and no run
@@ -2079,34 +2089,29 @@ class SystemArchitectureTest {
             // (the exec-id item, C4): it now holds the id the run's DOOR minted and passed in (RunScope.enter(id)), read
             // three calls deep by the statements' stamps and the trace; it mints none (execMakesNoValueOfItsOwn)
             java.util.Map.entry("com.legend.base.RunScope.EXECUTION", StaticKind.RUN_GUARD),
-            // the databases the process keeps: the server's project databases, the plans' own and named ones
-            java.util.Map.entry("com.legend.exec.PlanSessions.SHARED", StaticKind.RESOURCE),
-            java.util.Map.entry("com.legend.exec.PlanSessions.NAMED", StaticKind.RESOURCE),
-            java.util.Map.entry("com.legend.exec.PlanSessions.PROJECTS", StaticKind.RESOURCE),
+            // the plans' named databases' numbering, each made under a name of its own (the databases the process
+            // keeps, the server's project databases, the plans' own and their named ones, left 2026-12-20,
+            // docs/designs/2026-12-20-commons-pool.md: each is a kind now, a constant, kept by the process's pool,
+            // ConnectionPool.PROCESS below)
             java.util.Map.entry("com.legend.exec.PlanSessions.ATTEMPTS", StaticKind.RESOURCE),
             // the current system database of each engine, leased per run (hole 2)
             java.util.Map.entry("com.legend.exec.SystemDatabase.CURRENT", StaticKind.RESOURCE),
             // a private in-memory database's unique name
             java.util.Map.entry("com.legend.exec.H2Connector.PRIVATE_IDS", StaticKind.RESOURCE),
-            // 2026-12-13, the serving path's D27 (ruled that day, PR #276): the database files the process keeps open
-            // across requests, each with its holder and its sessions, and whether the sweep that closes an idle one runs
-            // renamed 2026-12-13 to the one keeper (PR #276, step 6; D35 ruled "3 - okay": one keeper for files and
-            // in-memory databases), which also holds every kind of kept in-memory database (it has no lock of its own
-            // since the one wait, layer 3 of the serving path: each kind waits on an exec.Wait it holds, no static), and
-            // the limits in force: how long a thing kept may idle, how many are kept, the wait before busy
-            java.util.Map.entry("com.legend.exec.Keeper.FILES", StaticKind.RESOURCE),
-            java.util.Map.entry("com.legend.exec.Keeper.SWEEPING", StaticKind.RESOURCE),
-            java.util.Map.entry("com.legend.exec.Keeper.KINDS", StaticKind.RESOURCE),
-            java.util.Map.entry("com.legend.exec.Keeper.LIMITS", StaticKind.RESOURCE),
+            // (Keeper.FILES, SWEEPING, KINDS and LIMITS, the one keeper's, D27 and D35, PR #276: left 2026-12-20 with the
+            // keeper, docs/designs/2026-12-20-commons-pool.md; its files, in-memory
+            // databases, sweep and limits are the process's one pool's, ConnectionPool.PROCESS below)
             // 2026-12-13, PR #276's step 6 (a budget per engine): each in-process database's spill folder numbered, and
             // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test);
-            // the keeper numbers them (Keeper.spillFolder), for the one in-process database that spills (the row named
-            // DuckDB's connector while the counter stood there, PR #276's step 8; the serving path's phase 6,
-            // 2026-12-15, reads it from the keeper, so the row names where the field is)
-            java.util.Map.entry("com.legend.exec.Keeper.SPILLS", StaticKind.RESOURCE),
-            // 2026-12-13, PR #276's step 6 (the pool for server databases): each server database's pool of connections,
-            // by its URL, its idle ones and how many are open
-            java.util.Map.entry("com.legend.exec.Keeper.POOLS", StaticKind.RESOURCE),
+            // DuckDB's connector numbers them (DuckDbConnector.spillFolder), the one in-process database that spills
+            // (the row named the connector while the counter stood there, PR #276's step 8; the keeper from the serving
+            // path's phase 6, 2026-12-15; the connector again since 2026-12-20, the keeper gone:
+            // docs/designs/2026-12-20-commons-pool.md)
+            java.util.Map.entry("com.legend.exec.DuckDbConnector.SPILLS", StaticKind.RESOURCE),
+            // (Keeper.POOLS, PR #276's step 6, left 2026-12-20, docs/designs/2026-12-20-commons-pool.md)
+            // what exec keeps open across requests: the process's one pool, Commons Pool's keyed
+            // pool, for every process that runs exec (a test swaps its own in and closes it)
+            java.util.Map.entry("com.legend.exec.ConnectionPool.PROCESS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
@@ -2577,6 +2582,69 @@ class SystemArchitectureTest {
                 + " means a desugaring site went home — ratchet the row down in the same"
                 + " commit");
     }
+
+    /**
+     * <strong>THE NORMALIZER BUILDS NO PURE.</strong> A set, an association's predicate and a check program it
+     * writes with the type-checker's operations ({@code com.legend.compiler.spec.BodyBuilder}) and data, a
+     * person's expression handed to them as it was written and never re-written: a variable of it that stands for
+     * a set's row is stated beside it ({@code RowView}). The Pure ({@code com.legend.protocol.spec..}) it
+     * BUILDS is counted here, every way of building one: a constructor call, a call of the type-checker's call
+     * builder ({@code compiler.spec.Calls}), and a changed copy of a node a person wrote ({@code with...},
+     * {@code mapChildren}), which is how an expression is re-written. The map is empty and stays empty
+     * ({@code docs/designs/2026-12-23-mapping-compile.md}, step 2: "The normalizer builds typed nodes, not Pure").
+     * Counted from bytecode, as {@link #PROTOCOL_DESUGAR_DEBT} is.
+     */
+    static final java.util.Map<String, Integer> NORMALIZER_PURE_DEBT =
+            // MEASURED 2026-12-25 (the mapping compile's step 2, PR 601), the day a relational set's Pure went
+            // and the writer that printed it: 6 classes / 44 constructor calls, the builder's calls and the
+            // changed copies not yet counted.
+            // 2026-12-25, PR 601, the same day: the check programs of a model-to-model mapping, a model join, an
+            // aggregation-aware view and a relation function are stated as data (MappingExpansion.Program, typed
+            // by SpecCompiler.typeProgram), a relation function's line reads its row by the name its expression
+            // gives it, and a variant read's coercion, a Boolean property's literals and a local property's
+            // binding are nodes around the person's expression: 44 -> 22 constructor calls. The count then
+            // widened to every way of building Pure (the builder's calls and the changed copies): 31 in five
+            // classes (M2mTypings 2, MappingNormalizer 7, ModelJoinNesting 2, RelationReads 10,
+            // XStorePureEnds 10).
+            // 2026-12-25, PR 601, the same day: 31 -> 0. A value a model-to-model line hands to another set is a
+            // node (SetNode.Handed), no cast (2). A cross-store association's and a model join's condition stays
+            // as the person wrote it, each of its variables a view of a set's row (SetNode.View, bound in the
+            // type-checker's environment), where it was re-written from the two classes' properties to the two
+            // sets' rows; the two direction lines of a cross-store association are compared as written, through
+            // their views, where each was re-written to an orientation-normal copy (29).
+            new java.util.TreeMap<>();
+
+    @Test
+    void theNormalizerBuildsNoPure() {
+        java.util.Map<String, Integer> actual = new java.util.TreeMap<>();
+        for (com.tngtech.archunit.core.domain.JavaClass c : CORE_PROD_CLASSES) {
+            String pkg = c.getPackageName();
+            if (!pkg.equals("com.legend.normalizer") && !pkg.startsWith("com.legend.normalizer.")) {
+                continue;
+            }
+            int n = 0;
+            for (com.tngtech.archunit.core.domain.JavaAccess<?> access : c.getAccessesFromSelf()) {
+                com.tngtech.archunit.core.domain.JavaClass owner = access.getTargetOwner();
+                boolean pure = owner.getPackageName().equals("com.legend.protocol.spec");
+                boolean called = access instanceof com.tngtech.archunit.core.domain.JavaMethodCall
+                        || access instanceof com.tngtech.archunit.core.domain.JavaMethodReference;
+                if (pure && constructs(".*").test(access)
+                        || called && owner.getName().equals("com.legend.compiler.spec.Calls")
+                        || called && pure && (access.getName().startsWith("with")
+                                || access.getName().equals("mapChildren"))) {
+                    n++;
+                }
+            }
+            if (n > 0) {
+                actual.merge(c.getName().split("\\$")[0], n, Integer::sum);
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(NORMALIZER_PURE_DEBT, actual,
+                "the normalizer builds Pure: generated code written as Pure, or a person's expression"
+                + " re-written, where it is handed as it was written to an operation"
+                + " (com.legend.compiler.spec.BodyBuilder) and its variables are stated as views (RowView)");
+    }
+
 
     /**
      * ONE HOOK, ITS UPSTREAM SIDE THE EDGE'S (D's hook fold, 2026-11-16, agreed by D and E-Java: CompatForms, a second

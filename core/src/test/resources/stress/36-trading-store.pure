@@ -9,14 +9,6 @@ Mapping trading::TradingMapping
         ~mainTable [store::DB] TRADE
         tradeId: [store::DB] TRADE.TRADE_ID, tradeDate: [store::DB] TRADE.TRADE_DATE, settlementDate: [store::DB] TRADE.SETTLEMENT_DATE, quantity: [store::DB] TRADE.QUANTITY, price: [store::DB] TRADE.PRICE, notional: [store::DB] TRADE.NOTIONAL, side: EnumerationMapping SideMapping: [store::DB] TRADE.SIDE, status: [store::DB] TRADE.STATUS, tradeType: [store::DB] TRADE.TRADE_TYPE, currency: [store::DB] TRADE.CURRENCY, commission: [store::DB] TRADE.COMMISSION, fees: [store::DB] TRADE.FEES, executionVenue: [store::DB] TRADE.EXECUTION_VENUE, isBlock: [store::DB] TRADE.IS_BLOCK, createdTime: [store::DB] TRADE.CREATED_TIME, lastModifiedTime: [store::DB] TRADE.LAST_MODIFIED_TIME
     }
-    trading::Order: Relational {
-        ~mainTable [store::DB] TRADE_ORDER
-        orderId: [store::DB] TRADE_ORDER.ORDER_ID, orderDate: [store::DB] TRADE_ORDER.ORDER_DATE, side: [store::DB] TRADE_ORDER.SIDE, quantity: [store::DB] TRADE_ORDER.QUANTITY, filledQuantity: [store::DB] TRADE_ORDER.FILLED_QUANTITY, remainingQuantity: [store::DB] TRADE_ORDER.REMAINING_QUANTITY, limitPrice: [store::DB] TRADE_ORDER.LIMIT_PRICE, stopPrice: [store::DB] TRADE_ORDER.STOP_PRICE, timeInForce: [store::DB] TRADE_ORDER.TIME_IN_FORCE, status: [store::DB] TRADE_ORDER.STATUS, priority: [store::DB] TRADE_ORDER.PRIORITY, createdTime: [store::DB] TRADE_ORDER.CREATED_TIME, lastModifiedTime: [store::DB] TRADE_ORDER.LAST_MODIFIED_TIME, expiryDate: [store::DB] TRADE_ORDER.EXPIRY_DATE, isAlgoOrder: [store::DB] TRADE_ORDER.IS_ALGO_ORDER, algoStrategy: [store::DB] TRADE_ORDER.ALGO_STRATEGY
-    }
-    trading::Execution: Relational {
-        ~mainTable [store::DB] EXECUTION
-        executionId: [store::DB] EXECUTION.EXECUTION_ID, executionTime: [store::DB] EXECUTION.EXECUTION_TIME, filledQuantity: [store::DB] EXECUTION.FILLED_QUANTITY, fillPrice: [store::DB] EXECUTION.FILL_PRICE, venue: [store::DB] EXECUTION.VENUE, broker: [store::DB] EXECUTION.BROKER, commission: [store::DB] EXECUTION.COMMISSION, fillType: [store::DB] EXECUTION.FILL_TYPE, executionAlgo: [store::DB] EXECUTION.EXECUTION_ALGO, arrivalPrice: [store::DB] EXECUTION.ARRIVAL_PRICE, slippage: [store::DB] EXECUTION.SLIPPAGE, marketImpact: [store::DB] EXECUTION.MARKET_IMPACT, isPartialFill: [store::DB] EXECUTION.IS_PARTIAL_FILL, sequenceNumber: [store::DB] EXECUTION.SEQUENCE_NUMBER, lastMarket: [store::DB] EXECUTION.LAST_MARKET
-    }
     trading::Allocation: Relational {
         ~mainTable [store::DB] ALLOCATION
         allocationId: [store::DB] ALLOCATION.ALLOCATION_ID, quantity: [store::DB] ALLOCATION.QUANTITY, price: [store::DB] ALLOCATION.PRICE, notional: [store::DB] ALLOCATION.NOTIONAL, account: [store::DB] ALLOCATION.ACCOUNT, allocationDate: [store::DB] ALLOCATION.ALLOCATION_DATE, status: [store::DB] ALLOCATION.STATUS, commission: [store::DB] ALLOCATION.COMMISSION, fees: [store::DB] ALLOCATION.FEES, settlementDate: [store::DB] ALLOCATION.SETTLEMENT_DATE, currency: [store::DB] ALLOCATION.CURRENCY, isConfirmed: [store::DB] ALLOCATION.IS_CONFIRMED
@@ -29,10 +21,6 @@ Mapping trading::TradingMapping
         ~mainTable [store::DB] BLOCK
         blockId: [store::DB] BLOCK.BLOCK_ID, blockDate: [store::DB] BLOCK.BLOCK_DATE, totalQuantity: [store::DB] BLOCK.TOTAL_QUANTITY, averagePrice: [store::DB] BLOCK.AVERAGE_PRICE, totalNotional: [store::DB] BLOCK.TOTAL_NOTIONAL, numberOfAllocations: [store::DB] BLOCK.NUMBER_OF_ALLOCATIONS, status: [store::DB] BLOCK.STATUS, side: [store::DB] BLOCK.SIDE, currency: [store::DB] BLOCK.CURRENCY, broker: [store::DB] BLOCK.BROKER, isComplete: [store::DB] BLOCK.IS_COMPLETE, completedTime: [store::DB] BLOCK.COMPLETED_TIME
     }
-    trading::OrderRoute: Relational {
-        ~mainTable [store::DB] ORDER_ROUTE
-        routeId: [store::DB] ORDER_ROUTE.ROUTE_ID, routeDate: [store::DB] ORDER_ROUTE.ROUTE_DATE, destination: [store::DB] ORDER_ROUTE.DESTINATION, routeQuantity: [store::DB] ORDER_ROUTE.ROUTE_QUANTITY, routedPrice: [store::DB] ORDER_ROUTE.ROUTED_PRICE, status: [store::DB] ORDER_ROUTE.STATUS, routeType: [store::DB] ORDER_ROUTE.ROUTE_TYPE, priority: [store::DB] ORDER_ROUTE.PRIORITY, latencyMs: [store::DB] ORDER_ROUTE.LATENCY_MS, isSmartRouted: [store::DB] ORDER_ROUTE.IS_SMART_ROUTED, rejectReason: [store::DB] ORDER_ROUTE.REJECT_REASON, broker: [store::DB] ORDER_ROUTE.BROKER
-    }
     trading::FillDetail: Relational {
         ~mainTable [store::DB] FILL_DETAIL
         fillId: [store::DB] FILL_DETAIL.FILL_ID, fillTime: [store::DB] FILL_DETAIL.FILL_TIME, fillQuantity: [store::DB] FILL_DETAIL.FILL_QUANTITY, fillPrice: [store::DB] FILL_DETAIL.FILL_PRICE, venue: [store::DB] FILL_DETAIL.VENUE, counterpartyId: [store::DB] FILL_DETAIL.COUNTERPARTY_ID, liquidityType: [store::DB] FILL_DETAIL.LIQUIDITY_TYPE, isMidpoint: [store::DB] FILL_DETAIL.IS_MIDPOINT, isDarkPool: [store::DB] FILL_DETAIL.IS_DARK_POOL, sequenceNumber: [store::DB] FILL_DETAIL.SEQUENCE_NUMBER, fees: [store::DB] FILL_DETAIL.FEES, rebate: [store::DB] FILL_DETAIL.REBATE
@@ -44,30 +32,6 @@ Mapping trading::TradingMapping
     trading::AveragePriceTrade: Relational {
         ~mainTable [store::DB] AVERAGE_PRICE_TRADE
         avgTradeId: [store::DB] AVERAGE_PRICE_TRADE.AVG_TRADE_ID, avgPrice: [store::DB] AVERAGE_PRICE_TRADE.AVG_PRICE, totalQuantity: [store::DB] AVERAGE_PRICE_TRADE.TOTAL_QUANTITY, totalNotional: [store::DB] AVERAGE_PRICE_TRADE.TOTAL_NOTIONAL, numberOfFills: [store::DB] AVERAGE_PRICE_TRADE.NUMBER_OF_FILLS, vwapPrice: [store::DB] AVERAGE_PRICE_TRADE.VWAP_PRICE, twapPrice: [store::DB] AVERAGE_PRICE_TRADE.TWAP_PRICE, arrivalPrice: [store::DB] AVERAGE_PRICE_TRADE.ARRIVAL_PRICE, closePrice: [store::DB] AVERAGE_PRICE_TRADE.CLOSE_PRICE, tradeDate: [store::DB] AVERAGE_PRICE_TRADE.TRADE_DATE, side: [store::DB] AVERAGE_PRICE_TRADE.SIDE, currency: [store::DB] AVERAGE_PRICE_TRADE.CURRENCY
-    }
-    trading::Execution_FillDetail: Relational {
-        AssociationMapping (
-            execution: [store::DB] @Execution_FillDetail,
-            fillDetails: [store::DB] @Execution_FillDetail
-        )
-    }
-    trading::Order_Execution: Relational {
-        AssociationMapping (
-            order: [store::DB] @Order_Execution,
-            executions: [store::DB] @Order_Execution
-        )
-    }
-    trading::Order_OrderRoute: Relational {
-        AssociationMapping (
-            order: [store::DB] @Order_OrderRoute,
-            routes: [store::DB] @Order_OrderRoute
-        )
-    }
-    trading::Order_Trade: Relational {
-        AssociationMapping (
-            order: [store::DB] @Order_Trade,
-            trades: [store::DB] @Order_Trade
-        )
     }
     trading::Trade_Allocation: Relational {
         AssociationMapping (
@@ -97,6 +61,45 @@ Mapping trading::TradingMapping
         AssociationMapping (
             trade: [store::DB] @Trade_TradeCorrection,
             corrections: [store::DB] @Trade_TradeCorrection
+        )
+    }
+)
+
+
+###Mapping
+// The trading area's desk classes and the links among them, mapped once: stress::AllMapping includes this beside
+// trading::TradingMapping, and the trading desk publishes it as the area's data product trading::product::Trading
+// (datacube/demo/deephaven/market/market.pure).
+Mapping trading::mapping::Trading
+(
+    trading::Order: Relational {
+        ~filter [store::DB] TradeOrder_Latest
+        ~mainTable [store::DB] TRADE_ORDER
+        orderId: [store::DB] TRADE_ORDER.ORDER_ID, orderDate: [store::DB] TRADE_ORDER.ORDER_DATE, side: [store::DB] TRADE_ORDER.SIDE, quantity: [store::DB] TRADE_ORDER.QUANTITY, filledQuantity: [store::DB] TRADE_ORDER.FILLED_QUANTITY, remainingQuantity: [store::DB] TRADE_ORDER.REMAINING_QUANTITY, limitPrice: [store::DB] TRADE_ORDER.LIMIT_PRICE, stopPrice: [store::DB] TRADE_ORDER.STOP_PRICE, timeInForce: [store::DB] TRADE_ORDER.TIME_IN_FORCE, status: [store::DB] TRADE_ORDER.STATUS, priority: [store::DB] TRADE_ORDER.PRIORITY, createdTime: [store::DB] TRADE_ORDER.CREATED_TIME, lastModifiedTime: [store::DB] TRADE_ORDER.LAST_MODIFIED_TIME, expiryDate: [store::DB] TRADE_ORDER.EXPIRY_DATE, isAlgoOrder: [store::DB] TRADE_ORDER.IS_ALGO_ORDER, algoStrategy: [store::DB] TRADE_ORDER.ALGO_STRATEGY, instrumentId: [store::DB] TRADE_ORDER.INSTRUMENT_ID, traderId: [store::DB] TRADE_ORDER.TRADER_ID, bookId: [store::DB] TRADE_ORDER.BOOK_ID
+    }
+    trading::Execution: Relational {
+        ~mainTable [store::DB] EXECUTION
+        executionId: [store::DB] EXECUTION.EXECUTION_ID, executionTime: [store::DB] EXECUTION.EXECUTION_TIME, filledQuantity: [store::DB] EXECUTION.FILLED_QUANTITY, fillPrice: [store::DB] EXECUTION.FILL_PRICE, venue: [store::DB] EXECUTION.VENUE, broker: [store::DB] EXECUTION.BROKER, commission: [store::DB] EXECUTION.COMMISSION, fillType: [store::DB] EXECUTION.FILL_TYPE, executionAlgo: [store::DB] EXECUTION.EXECUTION_ALGO, arrivalPrice: [store::DB] EXECUTION.ARRIVAL_PRICE, slippage: [store::DB] EXECUTION.SLIPPAGE, marketImpact: [store::DB] EXECUTION.MARKET_IMPACT, isPartialFill: [store::DB] EXECUTION.IS_PARTIAL_FILL, sequenceNumber: [store::DB] EXECUTION.SEQUENCE_NUMBER, lastMarket: [store::DB] EXECUTION.LAST_MARKET
+    }
+    trading::OrderRoute: Relational {
+        ~mainTable [store::DB] ORDER_ROUTE
+        routeId: [store::DB] ORDER_ROUTE.ROUTE_ID, routeDate: [store::DB] ORDER_ROUTE.ROUTE_DATE, destination: [store::DB] ORDER_ROUTE.DESTINATION, routeQuantity: [store::DB] ORDER_ROUTE.ROUTE_QUANTITY, routedPrice: [store::DB] ORDER_ROUTE.ROUTED_PRICE, status: [store::DB] ORDER_ROUTE.STATUS, routeType: [store::DB] ORDER_ROUTE.ROUTE_TYPE, priority: [store::DB] ORDER_ROUTE.PRIORITY, latencyMs: [store::DB] ORDER_ROUTE.LATENCY_MS, isSmartRouted: [store::DB] ORDER_ROUTE.IS_SMART_ROUTED, rejectReason: [store::DB] ORDER_ROUTE.REJECT_REASON, broker: [store::DB] ORDER_ROUTE.BROKER
+    }
+    trading::Rfq: Relational {
+        ~filter [store::DB] Rfq_Latest
+        ~mainTable [store::DB] RFQ
+        rfqId: [store::DB] RFQ.RFQ_ID, requestTime: [store::DB] RFQ.REQUEST_TIME, currencyPair: [store::DB] RFQ.CURRENCY_PAIR, side: [store::DB] RFQ.SIDE, notional: [store::DB] RFQ.NOTIONAL, tenor: [store::DB] RFQ.TENOR, quotedRate: [store::DB] RFQ.QUOTED_RATE, spreadBps: [store::DB] RFQ.SPREAD_BPS, status: [store::DB] RFQ.STATUS, responseTimeMs: [store::DB] RFQ.RESPONSE_TIME_MS, isHit: [store::DB] RFQ.IS_HIT, counterpartyId: [store::DB] RFQ.COUNTERPARTY_ID, traderId: [store::DB] RFQ.TRADER_ID
+    }
+    trading::Order_Execution: Relational {
+        AssociationMapping (
+            order: [store::DB] @Order_Execution,
+            executions: [store::DB] @Order_Execution
+        )
+    }
+    trading::Order_OrderRoute: Relational {
+        AssociationMapping (
+            order: [store::DB] @Order_OrderRoute,
+            routes: [store::DB] @Order_OrderRoute
         )
     }
 )

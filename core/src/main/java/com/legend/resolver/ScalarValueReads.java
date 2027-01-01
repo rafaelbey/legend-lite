@@ -56,7 +56,7 @@ final class ScalarValueReads {
         // as the engine does. map(p|$p.nick->toOne()) hit the egress
         // WALL before this.
         if (cellMult instanceof Multiplicity.Bounded cb && cb.lower() == 1
-                && cellCanBeEmpty(body)) {
+                && (cellCanBeEmpty(body) || ledTo(source))) {
             cellMult = Multiplicity.Bounded.ZERO_ONE;
         }
         Type.RelationType row =
@@ -65,6 +65,17 @@ final class ScalarValueReads {
         return new TypedProject(source,
                 List.of(new TypedFuncCol(name, mapper)),
                 new ExprType(Type.relation(row), valueMult));
+    }
+
+    /** Whether {@code objects} are those others lead to, a row of which may lead to none. */
+    private static boolean ledTo(TypedSpec objects) {
+        for (TypedSpec cur = objects; cur != null; cur = Questions.stepFrom(cur)) {
+            if ((Questions.isRead(cur) || cur instanceof com.legend.compiler.spec.typed.TypedMap)
+                    && Type.asClassType(cur.info().type()) instanceof Type.ClassType) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The cell UNDER any flow-adjudicated toOne-family wraps can be

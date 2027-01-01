@@ -58,18 +58,38 @@ public final class SqlWriter {
      *  (2026-10-17, the Cypher island's range of a bound that may be null, docs/CYPHER_STUDY_2026_10_15.md §12.73). */
     private int planned;
 
+    /** The names that the statement has for its values; null where each place of one is a {@code ?}. */
+    private final @com.legend.base.Nullable NamedValues names;
+
+    /** How a text stands within one that the database reads as SQL: none, or the one's being written ({@link #within}). */
+    private final java.util.ArrayDeque<java.util.function.UnaryOperator<String>> quoting = new java.util.ArrayDeque<>();
+
     SqlWriter(Expressions expressions) {
+        this(expressions, null);
+    }
+
+    SqlWriter(Expressions expressions, @com.legend.base.Nullable NamedValues names) {
         this.expressions = java.util.Objects.requireNonNull(expressions, "expressions");
+        this.names = names;
     }
 
     public SqlWriter append(String text) {
-        sql.append(text);
+        sql.append(here(text));
         return this;
     }
 
     public SqlWriter append(char c) {
+        if (!quoting.isEmpty()) {
+            return append(String.valueOf(c));
+        }
         sql.append(c);
         return this;
+    }
+
+    /** {@code text} as it is written where the writer is. */
+    private String here(String text) {
+        java.util.function.UnaryOperator<String> within = quoting.peek();
+        return within == null ? text : within.apply(text);
     }
 
     public SqlWriter append(long n) {
@@ -87,7 +107,7 @@ public final class SqlWriter {
     public SqlWriter join(List<com.legend.sql.SqlExpr> es, String separator, int parentPrec) {
         for (int i = 0; i < es.size(); i++) {
             if (i > 0) {
-                sql.append(separator);
+                append(separator);
             }
             expr(es.get(i), parentPrec);
         }
@@ -108,7 +128,7 @@ public final class SqlWriter {
     public <T> SqlWriter join(List<T> items, String separator, java.util.function.BiConsumer<SqlWriter, T> each) {
         for (int i = 0; i < items.size(); i++) {
             if (i > 0) {
-                sql.append(separator);
+                append(separator);
             }
             each.accept(this, items.get(i));
         }
@@ -138,11 +158,22 @@ public final class SqlWriter {
         return planned > 0;
     }
 
-    /** Writes a placeholder and records the parameter it binds, at this place in the statement. */
-    SqlWriter bind(RenderedStatement.Bind bind) {
-        sql.append('?');
-        binds.add(bind);
+    /** Writes {@code piece} within a text that the database reads as SQL, each text of it as {@code quoting} writes one there. */
+    SqlWriter within(java.util.function.UnaryOperator<String> quoting, Piece piece) {
+        this.quoting.push(quoting);
+        piece.writeTo(this);
+        this.quoting.pop();
         return this;
+    }
+
+    /** Writes a placeholder and records the parameter it binds, at this place in the statement; or its value's name, where the
+     *  statement names them. */
+    SqlWriter bind(RenderedStatement.Bind bind) {
+        if (names != null) {
+            names.write(this, bind);
+            return this;
+        }
+        return bind("?", bind);
     }
 
     /** Writes {@code placeholder} as this parameter's place and records the bind, as {@link #bind} does with {@code ?}:
@@ -150,7 +181,7 @@ public final class SqlWriter {
      *  {@code "$$lpN"}, bound by the aggregate command's {@code let}: the C checkpoint's NOTE, 2026-11-12; until then
      *  a marker document the session replaced, docs/MONGODB_PLAN_2026_10_16.md D5), in placeholder order. */
     SqlWriter bind(String placeholder, RenderedStatement.Bind bind) {
-        sql.append(placeholder);
+        append(placeholder);
         binds.add(bind);
         return this;
     }
@@ -185,8 +216,8 @@ public final class SqlWriter {
         open.push(r);
         body.writeTo(this);
         open.pop();
-        regions.add(new RenderedStatement.Region(r.start(), sql.length(), lead, separator, empty, r.firstBind(),
-                binds.size() - r.firstBind(), r.counters()));
+        regions.add(new RenderedStatement.Region(r.start(), sql.length(), here(lead), here(separator),
+                empty == null ? null : here(empty), r.firstBind(), binds.size() - r.firstBind(), r.counters()));
         return this;
     }
 
@@ -203,18 +234,20 @@ public final class SqlWriter {
 
     /** A placeholder binding the probe row's {@code cell} of each copy's key; refused outside a per-key region. */
     SqlWriter bindKey(int cell) {
-        return bindKey("?", cell);
+        return bind(key(cell));
     }
 
     /** {@link #bindKey(int)} with the placeholder spelled in the target's own language, as {@link #bind(String,
      *  RenderedStatement.Bind)} (MongoDb's key marker document, which its session replaces by the copy's key). */
     SqlWriter bindKey(String placeholder, int cell) {
+        return bind(placeholder, key(cell));
+    }
+
+    private RenderedStatement.Bind key(int cell) {
         if (open.isEmpty()) {
             throw new IllegalStateException("a key's cell outside a per-key region: no key to bind");
         }
-        sql.append(placeholder);
-        binds.add(new RenderedStatement.Bind("", new RenderedStatement.Binding.Key(cell)));
-        return this;
+        return new RenderedStatement.Bind("", new RenderedStatement.Binding.Key(cell));
     }
 
     /** The statement written, with its parameters in placeholder order. */

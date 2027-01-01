@@ -60,17 +60,19 @@ final class Fold {
      * the union and order the aggregate by it
      * ({@code string_agg(x, sep ORDER BY u_ord)}). H2 satisfies the
      * obligation by insertion order; a parallel backend must carry it
-     * explicitly. Null when not applicable. */
+     * explicitly. Null when not applicable, the unions of a mapping's sets
+     * among them ({@code setUnions}, their aliases): nothing wrote those
+     * in an order. */
     record OrderedAgg(com.legend.sql.SqlSelect base,
             com.legend.sql.SqlAgg.Reducer reducer) {
     }
 
     static @com.legend.base.Nullable OrderedAgg orderUnionAggregate(com.legend.sql.SqlSelect base,
-            com.legend.sql.SqlAgg.Reducer red) {
+            com.legend.sql.SqlAgg.Reducer red, java.util.Set<String> setUnions) {
         if (red.fn() != com.legend.sql.SqlAgg.Fn.STRING_AGG || !red.orderBy().isEmpty()) {
             return null;
         }
-        com.legend.sql.SqlSource.Subselect sub = findUnionSub(base.from());
+        com.legend.sql.SqlSource.Subselect sub = findUnionSub(base.from(), setUnions);
         if (sub == null || !readsAlias(red.args(), sub.alias())) {
             return null;
         }
@@ -80,22 +82,10 @@ final class Fold {
         for (com.legend.sql.SqlQuery b : u.branches()) {
             if (!(b instanceof com.legend.sql.SqlSelect s)
                     || s.projections().stream().anyMatch(p ->
-                            "u_ord".equals(p.outputName()))) {
+                            BRANCH.equals(p.outputName()))) {
                 return null;
             }
-            var ps = new java.util.ArrayList<>(s.projections());
-            if (ps.isEmpty()) {
-                // a star branch keeps its star AND gains the ordinal
-                ps.add(new com.legend.sql.SqlSelect.Projection(
-                        new com.legend.sql.SqlExpr.Star(null), null, null));
-            }
-            // label = wire truth (typed-IR census witness): the ordinal IS
-            // a BIGINT
-            ps.add(new com.legend.sql.SqlSelect.Projection(
-                    new com.legend.sql.SqlExpr.IntLit(i++), "u_ord",
-                    new com.legend.sql.OutputCol("u_ord",
-                            com.legend.sql.SqlType.Scalar.BIGINT, false)));
-            bs.add(s.withProjections(ps));
+            bs.add(showing(s, List.of(number(BRANCH, new SqlExpr.IntLit(i++)))));
         }
         var nu = new com.legend.sql.SqlUnion(bs, true, widen(u.outputs()));
         var repl = new com.legend.sql.SqlSource.Subselect(nu, sub.alias(),
@@ -104,7 +94,7 @@ final class Fold {
                 red.distinct(), java.util.List.of(
                         new com.legend.sql.SqlSelect.SortKey(
                                 com.legend.sql.SqlExpr.Column.derived(
-                                        sub.alias(), "u_ord"), true, null, null)));
+                                        sub.alias(), BRANCH), true, null, null)));
         return new OrderedAgg(
                 base.withFrom(replaceSub(base.from(), sub, repl)), red2);
     }
@@ -121,15 +111,15 @@ final class Fold {
     }
 
     static @com.legend.base.Nullable OrderedAggExpr orderUnionAggregateExpr(
-            com.legend.sql.SqlSelect base, com.legend.sql.SqlExpr av) {
+            com.legend.sql.SqlSelect base, com.legend.sql.SqlExpr av, java.util.Set<String> setUnions) {
         if (av instanceof com.legend.sql.SqlAgg.Reducer red) {
-            OrderedAgg oa = orderUnionAggregate(base, red);
+            OrderedAgg oa = orderUnionAggregate(base, red, setUnions);
             return oa == null ? null
                     : new OrderedAggExpr(oa.base(), oa.reducer());
         }
         java.util.List<com.legend.sql.SqlExpr> kids = av.children();
         for (int i = 0; i < kids.size(); i++) {
-            OrderedAggExpr k = orderUnionAggregateExpr(base, kids.get(i));
+            OrderedAggExpr k = orderUnionAggregateExpr(base, kids.get(i), setUnions);
             if (k != null) {
                 var nk = new java.util.ArrayList<>(kids);
                 nk.set(i, k.expr());
@@ -139,17 +129,52 @@ final class Fold {
         return null;
     }
 
+    /** {@code e}, a value reduced from rows read in {@code order}: each list and each joined text in it made in that
+     *  order. */
+    static SqlExpr readInOrder(SqlExpr e, java.util.List<SqlSelect.SortKey> order) {
+        if (order.isEmpty()) {
+            return e;
+        }
+        if (e instanceof com.legend.sql.SqlAgg.Reducer r) {
+            return r.orderBy().isEmpty() && (r.fn() == com.legend.sql.SqlAgg.Fn.STRING_AGG
+                    || r.fn() == com.legend.sql.SqlAgg.Fn.LIST)
+                    ? new com.legend.sql.SqlAgg.Reducer(r.fn(), r.args(), r.distinct(), order.stream().map(k ->
+                            new SqlSelect.SortKey(k.expr(), k.ascending(), k.nullOrder(), null)).toList()) : r;
+        }
+        java.util.List<SqlExpr> read = e.children().stream().map(c -> readInOrder(c, order)).toList();
+        return read.equals(e.children()) ? e : e.withChildren(read);
+    }
+
     private static java.util.List<com.legend.sql.OutputCol> widen(
             java.util.List<com.legend.sql.OutputCol> outs) {
         if (outs == null || outs.isEmpty()) {
             return outs;
         }
         var w = new java.util.ArrayList<>(outs);
-        // label = wire truth (typed-IR census witness u_ord := IntLit):
-        // the ordinal literal IS a BIGINT
-        w.add(new com.legend.sql.OutputCol("u_ord",
-                com.legend.sql.SqlType.Scalar.BIGINT, false));
+        w.add(numbered(BRANCH));
         return w;
+    }
+
+    /** The column that numbers a union's branches in the order they were written. */
+    static final String BRANCH = "u_ord";
+
+    /** {@code value}, a number, shown as {@code name}. */
+    static SqlSelect.Projection number(String name, SqlExpr value) {
+        return new SqlSelect.Projection(value, name, numbered(name));
+    }
+
+    static OutputCol numbered(String name) {
+        return new OutputCol(name, com.legend.sql.SqlType.Scalar.BIGINT, false);
+    }
+
+    /** {@code s} showing {@code more} beside what it shows. */
+    static SqlSelect showing(SqlSelect s, List<SqlSelect.Projection> more) {
+        List<SqlSelect.Projection> all = new ArrayList<>(s.projections());
+        if (all.isEmpty()) {
+            all.add(new SqlSelect.Projection(new SqlExpr.Star(null), null, null));
+        }
+        all.addAll(more);
+        return s.withProjections(all);
     }
 
     /** The aggregate's VALUE must actually read the union it is ordered
@@ -180,17 +205,24 @@ final class Fold {
     }
 
     private static com.legend.sql.SqlSource.@com.legend.base.Nullable Subselect findUnionSub(
-            com.legend.sql.SqlSource src) {
+            com.legend.sql.SqlSource src, java.util.Set<String> setUnions) {
         return switch (src) {
             case com.legend.sql.SqlSource.Subselect s
                     when s.inner() instanceof com.legend.sql.SqlUnion u
-                            && u.all() -> s;
+                            && u.all() && !setUnions.contains(s.alias()) -> s;
             case com.legend.sql.SqlSource.Join j -> {
-                var l = findUnionSub(j.left());
-                yield l != null ? l : findUnionSub(j.right());
+                var l = findUnionSub(j.left(), setUnions);
+                yield l != null ? l : findUnionSub(j.right(), setUnions);
             }
             case null, default -> null;
         };
+    }
+
+    /** Whether {@code s} is a union's rows as they come, one whose members a text joined over it keeps in order
+     *  ({@link #orderUnionAggregate}). */
+    static boolean orderedUnion(SqlSelect s, java.util.Set<String> setUnions) {
+        return s.projections().isEmpty() && s.groupBy().isEmpty() && !s.distinct()
+                && s.from() instanceof SqlSource.Subselect && findUnionSub(s.from(), setUnions) != null;
     }
 
     private static com.legend.sql.SqlSource replaceSub(
@@ -318,7 +350,9 @@ final class Fold {
      */
     static boolean distinctNarrowFolds(SqlSelect s, List<String> keptColumns) {
         for (SqlSelect.SortKey k : s.orderBy()) {
-            if (k.expr() instanceof SqlExpr.Column c && keptColumns.contains(c.name())) {
+            if (k.expr() instanceof SqlExpr.Column c && keptColumns.contains(c.name())
+                    && resolveInto(s, c.name()) instanceof SqlExpr.Column shown
+                    && java.util.Objects.equals(shown.table(), c.table()) && shown.name().equals(c.name())) {
                 continue;
             }
             // a key the sort resolved to a kept projection's OWN expression
@@ -784,35 +818,6 @@ final class Fold {
      * disjoint by Phase-G typing (duplicate columns are a type error; prefix
      * joins rename). Null when no side claims the column.
      */
-    /** {@link #sourceColumn} pinned to the DRIVING table (the join tree's
-     * leftmost leaf — where the serialized class's own columns live): pk
-     * spellings collide across joined tables, and the graph determinism
-     * keys must never bind a navigation target's same-named column. */
-    /** Whether a resolved column reference is PHYSICALLY renderable from
-     * this source tree: its alias exists, and a VALUES source actually
-     * carries the column (stamped outputs can be wider than the rendered
-     * list — the pruned-demand seed shape). Best-effort consumers (the
-     * graph pk determinism keys) drop references that fail this. */
-    static boolean physicallyRenderable(SqlSource src, SqlExpr.Column c) {
-        return switch (src) {
-            case SqlSource.Dual d -> false;
-            case SqlSource.Join j -> physicallyRenderable(j.left(), c)
-                    || physicallyRenderable(j.right(), c);
-            case SqlSource.RawSql raw -> false;
-            case SqlSource.GridReport g -> false;
-            case SqlSource.Catalog cat -> false;
-            case SqlSource.Values v -> v.alias().equals(c.table())
-                    && v.columns().contains(c.name());
-            case SqlSource.ListElements le -> le.alias().equals(c.table())
-                    && le.outputs().stream().anyMatch(o -> o.name().equals(c.name()));
-            case SqlSource.Table t -> t.alias().equals(c.table());
-            case SqlSource.Cte ct -> ct.alias().equals(c.table());
-            case SqlSource.Subselect sub -> sub.alias().equals(c.table());
-            case SqlSource.SourceUrl u -> u.alias().equals(c.table());
-            case SqlSource.Pivot p -> p.alias().equals(c.table());
-        };
-    }
-
     /** §E3 M-N2 — JOIN-PAD FRAME AUTHORITY: a joined frame's born
      * outputs weaken the pad side's columns to nullable. The CHECKER
      * cannot do this — {@code join<T,Z>}'s result type is kind-blind
@@ -881,20 +886,6 @@ final class Fold {
     // stamped at the source — SqlSource.Join.outputs() weakens its
     // padded sides — so no frame runs a name-keyed repair pass over
     // schema-asserted outputs.
-
-    static SqlExpr.@com.legend.base.Nullable Column sourceColumnDriving(SqlSource src, String column) {
-        if (src instanceof SqlSource.Join j) {
-            SqlExpr.Column c = sourceColumnDriving(j.left(), column);
-            // §E3 M-N2: a RIGHT/FULL join pads even the driving side
-            return c != null && j.kind().padsLeft() ? c.asNullable() : c;
-        }
-        // a VALUES source renders exactly its column list — outputs can be
-        // stamped wider (the pruned-demand seed shape); trust the physical
-        if (src instanceof SqlSource.Values v && !v.columns().contains(column)) {
-            return null;
-        }
-        return sourceColumn(src, column);
-    }
 
     /** The row-wise-egress NULL-DROP (COMPILER_SHORTCUT_AUDIT §5): an
      * optional scalar cell landing NULL is a pure EMPTY and the value
@@ -1047,8 +1038,9 @@ final class Fold {
     }
 
     /** A funcCol whose body is a SCALAR-STREAM COMBINATION (a
-     * concatenate-rooted many-valued lambda) — the one project shape
-     * that lowers to a LIST slot (CSV_DIFFERENTIAL mechanism 3).
+     * concatenate-rooted many-valued lambda) or a list read out of a JSON
+     * document — the project shapes that lower to a LIST slot
+     * (CSV_DIFFERENTIAL mechanism 3).
      * Association to-many NAVIGATIONS type many too but route through
      * the join machinery and already explode as rows — the first draft
      * keyed on the typed multiplicity alone and broke 28 of them. */
@@ -1058,10 +1050,11 @@ final class Fold {
         Type.FunctionType ft = c.fn().functionType();
         return ft.result().multiplicity().isMany()
                 && Type.schemaView(ft.result().type()) == null
-                && body.get(body.size() - 1)
-                        instanceof com.legend.compiler.spec.typed.TypedNativeCall nc
-                && "meta::pure::functions::collection::concatenate"
-                        .equals(nc.callee().qualifiedName());
+                && (VariantShapes.listOfADocument(body.get(body.size() - 1))
+                        || body.get(body.size() - 1)
+                                instanceof com.legend.compiler.spec.typed.TypedNativeCall nc
+                        && "meta::pure::functions::collection::concatenate"
+                                .equals(nc.callee().qualifiedName()));
     }
 
     /** The column-collect fold over relation rows as the MAP it is
@@ -1142,6 +1135,8 @@ final class Fold {
             case SqlSource.Dual d -> null;
             case SqlSource.Table t -> stamped(t.alias(), t.outputs(), column);
             case SqlSource.Cte ct -> stamped(ct.alias(), ct.outputs(), column);
+            case SqlSource.Held h -> stamped(h.alias(), h.outputs(), column);
+            case SqlSource.Deployed d -> stamped(d.alias(), d.outputs(), column);
             // LATE-BOUND grid (P3-2 single-query): an undemanded raw
             // grid skipped the schema probe, so its outputs are empty
             // BY DESIGN — the trust-name rule applies (pivot's
@@ -1156,6 +1151,7 @@ final class Fold {
             case SqlSource.Subselect sub -> lateBoundGrid(sub)
                     ? SqlExpr.Column.derived(sub.alias(), column)
                     : stamped(sub.alias(), sub.outputs(), column);
+            case SqlSource.Unpivot up -> stamped(up.alias(), up.outputs(), column);
             case SqlSource.Values v -> stamped(v.alias(), v.outputs(), column);
             case SqlSource.ListElements le -> stamped(le.alias(), le.outputs(), column);
             case SqlSource.SourceUrl u ->
@@ -1398,7 +1394,7 @@ final class Fold {
                             com.legend.sql.SqlType.Scalar.DOUBLE, col.nullable(),
                             col.origin())));
         }
-        return out == null ? s : s.withProjections(out);
+        return out == null ? s : s.withColumnsAs(out);
     }
 
     /** A root cell converted to DOUBLE — a LITERAL COLLECTION element-wise
@@ -1437,8 +1433,8 @@ final class Fold {
      * DECLARES Float converts to DOUBLE once, keyed by the declared column
      * type — on the select's OWN projections, never by rewriting its shape
      * (a wrap changed the plan text and did nothing for a wire already
-     * DOUBLE, 2026-09-17). A star projection carries no cell to convert
-     * and rides through unchanged. */
+     * DOUBLE, 2026-09-17). A star over a subselect names its columns where
+     * one of them converts. */
     static SqlSelect declaredKindEnvelope(SqlSelect rel,
             com.legend.compiler.element.type.Type.RelationType rt,
             java.util.function.Supplier<String> alias) {
@@ -1451,9 +1447,13 @@ final class Fold {
         if (floatCols.isEmpty()) {
             return rel;
         }
+        java.util.List<SqlSelect.Projection> shown = rel.projections().isEmpty()
+                && rel.from() instanceof SqlSource.Subselect sub ? sub.outputs().stream().map(oc ->
+                        new SqlSelect.Projection(SqlExpr.Column.of(sub.alias(), oc), null, oc)).toList()
+                : rel.projections();
         java.util.List<SqlSelect.Projection> out = null;
-        for (int i = 0; i < rel.projections().size(); i++) {
-            SqlSelect.Projection p = rel.projections().get(i);
+        for (int i = 0; i < shown.size(); i++) {
+            SqlSelect.Projection p = shown.get(i);
             OutputCol col = p.out();
             if (col == null || !floatCols.contains(col.name())) {
                 continue;
@@ -1463,13 +1463,13 @@ final class Fold {
                 continue;
             }
             if (out == null) {
-                out = new java.util.ArrayList<>(rel.projections());
+                out = new java.util.ArrayList<>(shown);
             }
             out.set(i, new SqlSelect.Projection(converted, p.outputName(),
                     new OutputCol(col.name(), com.legend.sql.SqlType.Scalar.DOUBLE,
                             col.nullable(), col.origin())));
         }
-        return out == null ? rel : rel.withProjections(out);
+        return out == null ? rel : rel.withColumnsAs(out);
     }
 
     /** Per-lane scope: {@link LiteralSpelling.ValueLane}. */
@@ -1508,8 +1508,31 @@ final class Fold {
         return out == null ? s : s.withProjections(out);
     }
 
-    static SqlExpr jsonDateWrap(SqlExpr e,
+    /** A fetched {@code leaf} as its object writes {@code e}; the one value a mapping gives a property declared a list
+     *  is the list of it, and no value the empty list. */
+    static SqlExpr jsonLeaf(SqlExpr e, com.legend.compiler.spec.typed.TypedFuncCol leaf) {
+        com.legend.compiler.element.type.Type.Param declared = leaf.fn().functionType().result();
+        if (e instanceof SqlExpr.NullLit && declared.multiplicity().isMany()) {
+            return new SqlExpr.JsonArray(List.of());
+        }
+        SqlExpr written = jsonDateWrap(e, declared.type());
+        com.legend.sql.SqlType held = e.type() instanceof com.legend.sql.TypeFact.Typed known ? known.type() : null;
+        boolean oneValue = held != null && !(held instanceof com.legend.sql.SqlType.Array)
+                && held != com.legend.sql.SqlType.Scalar.JSON;
+        return oneValue && declared.multiplicity().isMany() ? ListEncodings.concatSide(true, written) : written;
+    }
+
+    private static SqlExpr jsonDateWrap(SqlExpr e,
             com.legend.compiler.element.type.Type t) {
+        if (e.type() instanceof com.legend.sql.TypeFact.Typed held
+                && held.type() instanceof com.legend.sql.SqlType.Array) {
+            // a list: each element written as one value is, and an absent list an empty one
+            SqlExpr element = SqlExpr.Column.param("_leaf", e);
+            SqlExpr each = jsonDateWrap(element, t);
+            SqlExpr list = each == element ? e
+                    : ListEncodings.map(e, new SqlExpr.Lambda(List.of("_leaf"), each), false, false, true, false);
+            return SqlExpr.Call.of(SqlFn.COALESCE, list, CanonicalRenderSql.emptyLike(list));
+        }
         if (t == com.legend.compiler.element.type.Type.Primitive.FLOAT) {
             // JUDGING_TWO_MODES §1: a Float-DECLARED JSON leaf converts to
             // DOUBLE once here, keyed by the declared type — the same rule
@@ -1543,17 +1566,6 @@ final class Fold {
         }
         return new SqlExpr.Case(arms, iso, SqlExpr.Reason.OPERATOR);
     }
-
-
-    /** The serialize leaf's DECLARED result type (the lambda's
-     * FunctionType result — the resolver stamps the MODEL property type
-     * there; the body's own info is column-typed). */
-    static com.legend.compiler.element.type.Type leafResultType(
-            com.legend.compiler.spec.typed.TypedFuncCol leaf) {
-        return leaf.fn().functionType().result().type();
-    }
-
-
 
     /** A TDS cell's print text (the Lowerer's makeString-over-row-cells
      * arm): booleans ride the semantic node — the reference prints

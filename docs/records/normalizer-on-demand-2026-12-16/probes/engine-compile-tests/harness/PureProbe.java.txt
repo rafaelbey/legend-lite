@@ -1,0 +1,42 @@
+import org.finos.legend.pure.m3.serialization.filesystem.repository.CodeRepositoryProviderHelper;
+import org.finos.legend.pure.m3.serialization.filesystem.usercodestorage.classpath.ClassLoaderCodeStorage;
+import org.finos.legend.pure.m3.serialization.filesystem.usercodestorage.composite.CompositeCodeStorage;
+import org.finos.legend.pure.m3.serialization.runtime.PureRuntime;
+import org.finos.legend.pure.m3.serialization.runtime.PureRuntimeBuilder;
+import org.finos.legend.pure.m4.exception.PureException;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** SCRATCH (never committed): legend-pure's own compiler over each probe file, one at a time. */
+public final class PureProbe {
+    public static void main(String[] args) throws Exception {
+        PureRuntime runtime = new PureRuntimeBuilder(new CompositeCodeStorage(
+                new ClassLoaderCodeStorage(CodeRepositoryProviderHelper.findCodeRepositories()))).build();
+        runtime.loadAndCompileCore();
+        runtime.loadAndCompileSystem();
+        int n = 0;
+        for (String a : args) {
+            Path p = Path.of(a);
+            String id = "probe" + (n++) + ".pure";
+            String verdict;
+            try {
+                runtime.createInMemorySource(id, Files.readString(p));
+                runtime.compile();
+                verdict = "COMPILES";
+            } catch (PureException e) {
+                verdict = "REFUSED " + e.getClass().getSimpleName() + ": " + String.valueOf(e.getInfo()).replace('\n', ' ');
+            } catch (RuntimeException e) {
+                verdict = "REFUSED " + e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).replace('\n', ' ');
+            }
+            System.out.println("PURE\t" + p.getFileName() + "\t" + verdict);
+            try {
+                runtime.delete(id);
+                runtime.compile();
+            } catch (RuntimeException e) {
+                System.out.println("PURE\t" + p.getFileName() + "\tCLEANUP FAILED " + e.getMessage());
+                return;
+            }
+        }
+    }
+}

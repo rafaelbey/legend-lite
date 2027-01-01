@@ -20,9 +20,12 @@ genquery(
 # NullAway subtracted as for core: //core:duckdb_cells (the drivers' DuckDB cell types)
 # compiles with it, and a compiler plugin is on javac's processor path, never on a
 # running core's classpath (2026-09-23: its jsr305 read as a driver)
+# //core:bigquery_driver and //core:snowflake_driver subtracted: //core:bigquery_cells and //core:snowflake_cells are
+# compiled against them, and they are on no class path (neverlink)
 genquery(
     name = "drivers_closure",
-    expression = "kind(\"jvm_import|java_import\", deps(//core:drivers) except deps(//tools/nullaway:nullaway))",
+    expression = "kind(\"jvm_import|java_import\", deps(//core:drivers) except deps(//tools/nullaway:nullaway)"
+                 + " except deps(//core:bigquery_driver) except deps(//core:snowflake_driver))",
     opts = ["--noimplicit_deps"],
     scope = ["//core:drivers"],
 )
@@ -36,7 +39,7 @@ genquery(
 genquery(
     name = "server_closure",
     expression = "kind(\"jvm_import|java_import\", deps(//core:server) except deps(//tools/nullaway:nullaway)"
-                 + " except deps(//duckdb:library))",
+                 + " except deps(//duckdb:library) except deps(//core:bigquery_driver) except deps(//core:snowflake_driver))",
     opts = ["--noimplicit_deps"],
     scope = ["//core:server"],
 )
@@ -501,12 +504,16 @@ node_test(
         "//studio:src",
     ],
     entry_point = "app-runs.test.ts",
+    # 2026-12-18 (phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its unit 2, PR #357; on
+    # claude/deephaven-3-browser since 2026-11-17): SOURCES holds the runfiles helper too (every node_test carries it),
+    # which a Node page imports (the market feed's process, datacube/demo/market-sim/door/feed-main.ts): the re-export
+    # walk reads it rather than naming it unread
     env = {
         "EDGE_SRCS": "$(rlocationpath :edge_layer_srcs)",
         "LAYERED_SRCS": "$(rlocationpath :app_runs_layered)",
         "PLANNER_SRCS": "$(rlocationpath :planner_layer_srcs)",
         "RUN_SRCS": "$(rlocationpath :run_layer_srcs)",
-        "SOURCES": "$(rlocationpaths //datacube:sources) $(rlocationpaths //engine-client:sources) $(rlocationpaths //query:src) $(rlocationpaths //studio:src) $(rlocationpaths //datacube:pages) $(rlocationpaths //query:pages) $(rlocationpaths //studio:pages) $(rlocationpaths //depot-client:depot_client) $(rlocationpaths //legend-art:legend_art) $(rlocationpaths //model-changes:model_changes) $(rlocationpaths //model-changes:records) $(rlocationpaths //pure-protocol:pure_protocol) $(rlocationpaths //query-store:query_store) $(rlocationpaths //sdlc-client:records) $(rlocationpaths //sdlc-client:sdlc_client)",
+        "SOURCES": "$(rlocationpaths //datacube:sources) $(rlocationpaths //engine-client:sources) $(rlocationpaths //query:src) $(rlocationpaths //studio:src) $(rlocationpaths //datacube:pages) $(rlocationpaths //query:pages) $(rlocationpaths //studio:pages) $(rlocationpaths //depot-client:depot_client) $(rlocationpaths //legend-art:legend_art) $(rlocationpaths //model-changes:model_changes) $(rlocationpaths //model-changes:records) $(rlocationpaths //pure-protocol:pure_protocol) $(rlocationpaths //query-store:query_store) $(rlocationpaths //sdlc-client:records) $(rlocationpaths //sdlc-client:sdlc_client) $(rlocationpaths //tools/js:runfiles)",
     },
 )
 
@@ -639,6 +646,46 @@ genquery(
     expression = "deps(//wasm:planner)",
     opts = ["--noimplicit_deps"],
     scope = ["//wasm:planner"],
+)
+
+# KERBEROS STAYS WHERE A QUERY RUNS (docs/designs/2026-12-24-server-auth-delegation.md): every form the compiler ships in, the
+# browser's two modules and Python's two libraries, reaches neither //core:caller, a person's ticket, nor exec, which opens
+# a session with it; and the shipped server, which reaches both, carries no jar of Apache Kerby, the tests' login server.
+# (ArchitectureTest names the classes that may name Kerberos.)
+_COMPILERS = ["//native:compiler", "//native:engine", "//wasm:engine_planner", "//wasm:planner"]
+
+genquery(
+    name = "compilers_closure",
+    expression = "deps(set(" + " ".join(_COMPILERS) + "))",
+    opts = ["--noimplicit_deps"],
+    scope = _COMPILERS,
+)
+
+genquery(
+    name = "shipped_server_closure",
+    expression = "deps(//core:server)",
+    opts = ["--noimplicit_deps"],
+    scope = ["//core:server"],
+)
+
+junit_test(
+    name = "kerberos_closure_test",
+    memory_mb = 768,
+    size = "small",
+    srcs = ["KerberosClosureTest.java"],
+    data = [
+        ":compilers_closure",
+        ":shipped_server_closure",
+    ],
+    jvm_flags = [
+        "-Dclosure.compilers=$(rlocationpath :compilers_closure)",
+        "-Dclosure.server=$(rlocationpath :shipped_server_closure)",
+    ],
+    select = ["--select-class=com.legend.tools.deps.KerberosClosureTest"],
+    deps = [
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
 )
 
 junit_test(

@@ -56,7 +56,8 @@ class LeanSqlCorpusTest {
             List<String> productSql = new ArrayList<>();
             List<ExecutionPlan.Node> productNodes = new ArrayList<>();
             try {
-                var resolved = Compiler.resolveQuery(List.copyOf(t.fn().body()), t.imports(), corpus.context());
+                var resolved = Compiler.resolveQuery(com.legend.test.PureTests.body(corpus.context(), t),
+                        t.imports(), corpus.context());
                 // admitted by the edge's test-body door, as the corpus's runner admits it (B3 step 2, 2026-11-24), and
                 // each print that is an assert's argument taken off by the print door, as the runner takes it off
                 // (step 8's G11, part B's B8, 2026-11-30: until then the measure planned the bodies without the print

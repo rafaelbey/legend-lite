@@ -753,6 +753,9 @@ fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)>
         | VS::TypeAnnotation(_)
         | VS::SqlIsland(_)
         | VS::GqlIsland(_) => (v.clone(), false),
+        // main e1ec68ff6f's accessors: never built here (the island is refused, ruling 71), and main's own fold is
+        // gone at that commit (items.tsv V1, R3's): kept as they are, as every node this fold does not know
+        VS::DataProductAccessor(_) | VS::IngestAccessor(_) => (v.clone(), false),
     })
 }
 

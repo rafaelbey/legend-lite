@@ -330,6 +330,21 @@ class PostgresArmTest {
         }
     }
 
+    @Test
+    void erfRunsNativelyOnPostgres() throws Exception {
+        var ctx = com.legend.Compiler.compileModel(ARM_MODEL.formatted(POSTGRES.connectionBody()));
+        for (String q : java.util.List.of("|erf(0.5)", "|erf(0.5d)")) {
+            String sql = com.legend.Compiler.query(ctx, q).executionPlan("test::PgRuntime")
+                    .answerSql().statement();
+            assertTrue(sql.contains("erf("), "Expected native erf() in Postgres plan: " + sql);
+            try (com.legend.exec.Sessions.Session c = POSTGRES.openSession()) {
+                var rows = column(c, sql);
+                assertEquals(1, rows.size());
+                assertEquals(0.5204998778130465, Double.parseDouble(rows.get(0)), 1e-14);
+            }
+        }
+    }
+
     /** {@code sql}'s first column, each row's text. */
     private static java.util.List<String> column(com.legend.exec.Sessions.Session c, String sql) throws Exception {
         java.util.List<String> out = new java.util.ArrayList<>();

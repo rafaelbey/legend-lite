@@ -90,7 +90,9 @@ class RaiseTextTest {
     void aRaisesMessageIsOnlyItsKindAndOperands() {
         // its kind and its operands -- never a value (the D part 1 audit's S3 and its nit, 2026-11-15: the type the
         // constructor discarded went; its words as data went with B2b's S7a, 2026-11-25)
-        assertEquals(List.of("kind", "operands"), Arrays.stream(SqlExpr.RaiseText.class.getRecordComponents())
+        // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 2): and which of its operands is one of a delivery's
+        // files, whose names the plan holds, so that a statement sends the file's place among them and never its name
+        assertEquals(List.of("kind", "operands", "among"), Arrays.stream(SqlExpr.RaiseText.class.getRecordComponents())
                 .map(java.lang.reflect.RecordComponent::getName).toList());
     }
 
@@ -237,6 +239,9 @@ class RaiseTextTest {
                 + " than ClickHouse keeps (6): refused, never cut (S181)"));
         moved.put(new SqlExpr.RaiseText(RaiseKind.SECOND_FRACTION_NOT_KEPT, List.of(a, new SqlExpr.IntLit(6))),
                 cat(lit("the second "), str(a), lit(" has more than 6 fraction digits")));
+        moved.put(new SqlExpr.RaiseText(RaiseKind.TEXT_FRACTION_NOT_KEPT, List.of(lit("2020-01-02T03:04:05.1234567"),
+                lit("DuckDB"), new SqlExpr.IntLit(6))), lit("the date '2020-01-02T03:04:05.1234567' has more fraction"
+                + " digits than DuckDB keeps (6): refused, never cut (S181)"));
         moved.put(new SqlExpr.RaiseText(RaiseKind.CSV_TOO_WIDE, List.of(new SqlExpr.IntLit(3))),
                 lit("a record of the CSV file has more cells than its table's 3 column(s)"));
         moved.put(new SqlExpr.RaiseText(RaiseKind.LIST_LENGTHS_DIFFER, List.of(lit("zip"))),

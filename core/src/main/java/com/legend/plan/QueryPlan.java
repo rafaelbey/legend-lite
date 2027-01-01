@@ -55,7 +55,8 @@ public record QueryPlan(com.legend.executionplan.ExecutionPlan plan, ExprType ro
 
     /**
      * What of this plan a host that runs its TEXT itself (the tab's DuckDB, Python's) cannot run, or null where nothing:
-     * a pivot whose keys are read first, or a statement binding a {@code file:} source's path. Such a plan is refused
+     * a pivot whose keys are read first, a statement sent as its request (Deephaven's), or a statement binding a
+     * {@code file:} source's path. Such a plan is refused
      * by name there, never sent to fail (docs/DATA_DELIVERY_DESIGN_2026_11_10.md §3 rule 5). A {@code data:} payload its
      * statement binds is no longer one (the B checkpoint's tenets audit, M3, 2026-11-11, the orchestrator's go): the host
      * reads it from the plan it is given beside the text, by digest, verified once ({@link #bindsPayload}).
@@ -69,6 +70,10 @@ public record QueryPlan(com.legend.executionplan.ExecutionPlan plan, ExprType ro
         }
         if (plan.root() instanceof com.legend.executionplan.ExecutionPlan.Keyed) {
             return "a pivot whose columns the data names reads its keys first, then its body per key";
+        }
+        if (statement().request() != null) {
+            // its text is the readable form, which no session sends (plan JSON v63; the statement-request design)
+            return "its statement is sent as its request, by a session of its database, which reads a binary protocol";
         }
         for (com.legend.executionplan.ExecutionPlan.Slot slot : statement().slots()) {
             if (slot.binding() instanceof com.legend.executionplan.ExecutionPlan.Binding.Source) {
@@ -89,9 +94,11 @@ public record QueryPlan(com.legend.executionplan.ExecutionPlan plan, ExprType ro
     }
 
     /** Whether the text runs as it is: the plan is its one statement, which binds no value and whose target loads
-     *  nothing first (no parameter, no {@code file:} source's path, no test data, no {@code data:} table). */
+     *  nothing first (no parameter, no {@code file:} source's path, no test data, no {@code data:} table), and which
+     *  its database reads as text (no request). */
     public boolean textAlone() {
         return plan.root() instanceof com.legend.executionplan.ExecutionPlan.TdsResult && plan.parameters().isEmpty()
-                && statement().slots().isEmpty() && statement().stamp() == null && target().loads().isEmpty();
+                && statement().slots().isEmpty() && statement().stamp() == null && target().loads().isEmpty()
+                && statement().request() == null;
     }
 }

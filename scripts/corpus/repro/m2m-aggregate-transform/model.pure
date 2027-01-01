@@ -1,0 +1,716 @@
+// A model-to-model transform that counts or sums over a link of its source, used past a plain projection.
+//
+// Deal T1 has slices S1 and S2 (10 and 5), T2 has S3 (7), T3 has none: their counts are 2, 1 and 0, their sums
+// 15, 7 and 0. The same class is read as itself, through a to-one link (Ticket.view) and through a to-many one
+// (DeskView.views).
+//
+// legend-engine 4.145.0 (F162): only ViewTotalFilter passes. ViewTotal, ViewTotalGroup and ViewTotalSort answer null
+// for T3's 0 (F82); TicketCountAlone and TicketTotalAlone answer one row, 4 and 22; every other service errors.
+Class demo::src::Desk
+{
+  name: String[1];
+}
+
+Class demo::src::Deal
+{
+  id: String[1];
+  px: Float[1];
+}
+
+Class demo::src::Slice
+{
+  id: String[1];
+  qty: Float[1];
+}
+
+Association demo::src::Deal_Desk
+{
+  desk: demo::src::Desk[0..1];
+  deals: demo::src::Deal[*];
+}
+
+Association demo::src::Slice_Deal
+{
+  deal: demo::src::Deal[0..1];
+  slices: demo::src::Slice[*];
+}
+
+Class demo::View
+{
+  id: String[1];
+  count: Integer[1];
+  total: Float[1];
+}
+
+Class demo::Ticket
+{
+  id: String[1];
+  view: demo::View[0..1];
+}
+
+Class demo::DeskView
+{
+  name: String[1];
+  views: demo::View[*];
+}
+
+###Relational
+Database demo::DB
+(
+  Table DESK (NAME VARCHAR(8) PRIMARY KEY)
+  Table DEAL (ID VARCHAR(8) PRIMARY KEY, PX DOUBLE, DESK VARCHAR(8))
+  Table SLICE (ID VARCHAR(8) PRIMARY KEY, DEAL VARCHAR(8), QTY DOUBLE)
+  Join Deal_Desk (DEAL.DESK = DESK.NAME)
+  Join Slice_Deal (SLICE.DEAL = DEAL.ID)
+)
+
+###Mapping
+Mapping demo::Source
+(
+  demo::src::Desk: Relational
+  {
+    ~mainTable [demo::DB]DESK
+    name: [demo::DB]DESK.NAME
+  }
+
+  demo::src::Deal: Relational
+  {
+    ~mainTable [demo::DB]DEAL
+    id: [demo::DB]DEAL.ID,
+    px: [demo::DB]DEAL.PX
+  }
+
+  demo::src::Slice: Relational
+  {
+    ~mainTable [demo::DB]SLICE
+    id: [demo::DB]SLICE.ID,
+    qty: [demo::DB]SLICE.QTY
+  }
+
+  demo::src::Deal_Desk: Relational
+  {
+    AssociationMapping
+    (
+      desk: [demo::DB]@Deal_Desk,
+      deals: [demo::DB]@Deal_Desk
+    )
+  }
+
+  demo::src::Slice_Deal: Relational
+  {
+    AssociationMapping
+    (
+      deal: [demo::DB]@Slice_Deal,
+      slices: [demo::DB]@Slice_Deal
+    )
+  }
+)
+
+Mapping demo::M
+(
+  demo::View: Pure
+  {
+    ~src demo::src::Deal
+    id: $src.id,
+    count: $src.slices->size(),
+    total: $src.slices.qty->sum()
+  }
+
+  demo::Ticket: Pure
+  {
+    ~src demo::src::Deal
+    id: $src.id,
+    view: $src
+  }
+
+  demo::DeskView: Pure
+  {
+    ~src demo::src::Desk
+    name: $src.name,
+    views: $src.deals
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{
+  store: demo::DB;
+  type: H2;
+  specification: LocalH2 { };
+  auth: DefaultH2;
+}
+
+ModelChainConnection demo::Chain
+{
+  mappings: [ demo::Source ];
+}
+
+###Runtime
+Runtime demo::RT
+{
+  mappings: [ demo::M ];
+  connections: [ ModelStore: [ chain: demo::Chain ], demo::DB: [ env: demo::Conn ] ];
+}
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.DESK:
+      'NAME\n' +
+      'NY\n' +
+      'LN\n';
+    default.DEAL:
+      'ID,PX,DESK\n' +
+      'T1,2,NY\n' +
+      'T2,3,NY\n' +
+      'T3,4,LN\n';
+    default.SLICE:
+      'ID,DEAL,QTY\n' +
+      'S1,T1,10\n' +
+      'S2,T1,5\n' +
+      'S3,T2,7\n';
+  }#
+}
+
+###Service
+Service demo::ViewCount
+{
+  pattern: '/viewCount';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.count], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":2},{"id":"T2","v":1},{"id":"T3","v":0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewCountFilter
+{
+  pattern: '/viewCountFilter';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|$x.count > 1)->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewCountGroup
+{
+  pattern: '/viewCountGroup';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->groupBy([x|$x.count], [agg(x|$x.id, y|$y->count())], ['v', 'n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"v":0,"n":1},{"v":1,"n":1},{"v":2,"n":1}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewCountSort
+{
+  pattern: '/viewCountSort';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.count], ['id', 'v'])->sort(desc('v'))->take(1);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":2}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TicketCount
+{
+  pattern: '/ticketCount';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->project([x|$x.id, x|$x.view.count], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":2},{"id":"T2","v":1},{"id":"T3","v":0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TicketCountAlone
+{
+  pattern: '/ticketCountAlone';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->project([x|$x.view.count], ['v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"v":2},{"v":1},{"v":0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TicketCountFilter
+{
+  pattern: '/ticketCountFilter';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->filter(x|$x.view.count > 1)->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::DeskCount
+{
+  pattern: '/deskCount';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->project([x|$x.name, x|$x.views.count], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"NY","v":2},{"id":"NY","v":1},{"id":"LN","v":0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::DeskCountExists
+{
+  pattern: '/deskCountExists';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->filter(x|$x.views->exists(y|$y.count > 1))->project([x|$x.name], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"NY"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewTotal
+{
+  pattern: '/viewTotal';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.total], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":15.0},{"id":"T2","v":7.0},{"id":"T3","v":0.0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewTotalFilter
+{
+  pattern: '/viewTotalFilter';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->filter(x|$x.total > 1)->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"},{"id":"T2"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewTotalGroup
+{
+  pattern: '/viewTotalGroup';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->groupBy([x|$x.total], [agg(x|$x.id, y|$y->count())], ['v', 'n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"v":0.0,"n":1},{"v":7.0,"n":1},{"v":15.0,"n":1}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::ViewTotalSort
+{
+  pattern: '/viewTotalSort';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id, x|$x.total], ['id', 'v'])->sort(desc('v'))->take(1);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":15.0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TicketTotal
+{
+  pattern: '/ticketTotal';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->project([x|$x.id, x|$x.view.total], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":15.0},{"id":"T2","v":7.0},{"id":"T3","v":0.0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TicketTotalAlone
+{
+  pattern: '/ticketTotalAlone';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->project([x|$x.view.total], ['v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"v":15.0},{"v":7.0},{"v":0.0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::TicketTotalFilter
+{
+  pattern: '/ticketTotalFilter';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->filter(x|$x.view.total > 1)->project([x|$x.id], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"},{"id":"T2"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::DeskTotal
+{
+  pattern: '/deskTotal';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->project([x|$x.name, x|$x.views.total], ['id', 'v']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"NY","v":15.0},{"id":"NY","v":7.0},{"id":"LN","v":0.0}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::DeskTotalExists
+{
+  pattern: '/deskTotalExists';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->filter(x|$x.views->exists(y|$y.total > 1))->project([x|$x.name], ['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"NY"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}

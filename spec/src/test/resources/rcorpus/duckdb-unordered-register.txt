@@ -870,7 +870,6 @@ unordered-chain meta::relational::tests::projection::exists::testExistsAsQualifi
 unordered-chain meta::relational::tests::projection::exists::testExistsAsQualifierWithFilter
 unordered-chain meta::relational::tests::projection::exists::testExistsAsQualifierWithFilterAndWrongJoin
 unordered-chain meta::relational::tests::projection::exists::testExistsEmbeddedOnSameTable
-unordered-chain meta::relational::tests::projection::exists::testSimpleExists
 unordered-chain meta::relational::tests::projection::filter::dates::adjust::testAdjust
 unordered-chain meta::relational::tests::projection::filter::dates::adjust::testAdjustWithMicroseconds
 unordered-chain meta::relational::tests::projection::filter::dates::firstDay::testFirstDayOfMonth
@@ -990,7 +989,6 @@ unordered-chain meta::relational::tests::projection::simple::testRoutingWithSubt
 unordered-chain meta::relational::tests::projection::testGroupByWithWindowSubset
 unordered-chain meta::relational::tests::projection::union::testSimpleRelationalUnion
 unordered-chain meta::relational::tests::projection::view::testAssnToViewWithGroupBy
-unordered-chain meta::relational::tests::projection::view::testJoinThroughView
 unordered-chain meta::relational::tests::projection::view::testJoinToView
 unordered-chain meta::relational::tests::projection::view::testProjectionOfPropertyJoinedToViewWithGroupByAndFilter
 unordered-chain meta::relational::tests::projection::view::testUnionOnViewsMapping
@@ -1038,7 +1036,6 @@ unordered-chain meta::relational::tests::query::filter::exists::testExistsToMany
 unordered-chain meta::relational::tests::query::filter::exists::testExistsToManyPropertySwapped
 unordered-chain meta::relational::tests::query::filter::exists::testExistsToManyPropertyWithAndFilter
 unordered-chain meta::relational::tests::query::filter::exists::testExistsToManyPropertyWithAndFilterAndLiteralConditions
-unordered-chain meta::relational::tests::query::filter::exists::testExistsToManyPropertyWithAndFilterAndLiteralConditionsDeep
 unordered-chain meta::relational::tests::query::filter::exists::testExistsWithAttributesFromLeftInAndCondition
 unordered-chain meta::relational::tests::query::filter::exists::testExistsWithAttributesFromLeftInOrCondition
 unordered-chain meta::relational::tests::query::filter::exists::testExistsWithOrCondition
@@ -1048,7 +1045,6 @@ unordered-chain meta::relational::tests::query::filter::exists::testFilterFuncti
 unordered-chain meta::relational::tests::query::filter::exists::testIn
 unordered-chain meta::relational::tests::query::filter::exists::testInNegated
 unordered-chain meta::relational::tests::query::filter::exists::testIsEmpty
-unordered-chain meta::relational::tests::query::filter::exists::testIsEmptyNested
 unordered-chain meta::relational::tests::query::filter::exists::testIsNotEmpty
 unordered-chain meta::relational::tests::query::filter::exists::testNestedExistsWithExistsInAbstractProperty
 unordered-chain meta::relational::tests::query::filter::exists::testNotExists
@@ -1184,7 +1180,6 @@ unordered-chain meta::relational::tests::query::qualifier::testWithParameterToCl
 unordered-chain meta::relational::tests::query::qualifier::testWithParameterUsedWithinExists
 unordered-chain meta::relational::tests::query::routing::testCompositionInExtend
 unordered-chain meta::relational::tests::query::routing::testCompositionInFilterCondition
-unordered-chain meta::relational::tests::query::routing::testCompositionInGetAll
 unordered-chain meta::relational::tests::query::routing::testCompositionInGetAllAndColSpecs
 unordered-chain meta::relational::tests::query::routing::testCompositionInGroupBy
 unordered-chain meta::relational::tests::query::routing::testCompositionInInClause

@@ -81,10 +81,12 @@ public final class EngineEnvelope {
         return error(500, null, message);
     }
 
-    /** The text does not parse or compile, or a construct is not implemented: answered with an errorType. */
+    /** The text does not parse or compile, or a construct is not implemented, a database opened
+     *  as the person asking among them, which this route has no way to do: answered with an errorType. */
     private static boolean refusesTheText(Throwable e) {
         return e instanceof com.legend.error.LegendCompileException
                 || e instanceof com.legend.error.NotImplementedException
+                || e instanceof com.legend.error.NotSignedIn
                 || e instanceof com.legend.sql.DialectCapability;
     }
 

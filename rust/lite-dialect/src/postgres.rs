@@ -4132,6 +4132,17 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Postgres {
+    /// Java's `hasErf` (main's `Postgres.java:110` at `e1ec68ff6f`): Postgres writes `erf` itself.
+    fn has_erf(&self) -> bool {
+        true
+    }
+
+    /// Java's `landingSessionSetup` (main's `Postgres.java:240` at `e1ec68ff6f`): a date as ISO writes it, and a double
+    /// in every digit it has.
+    fn landing_session_setup(&self) -> Vec<String> {
+        vec!["SET DateStyle='ISO'".to_owned(), "SET extra_float_digits=3".to_owned()]
+    }
+
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
     }

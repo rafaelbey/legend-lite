@@ -608,10 +608,11 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
                 // viewFilterMappingJoin: databasePointer joinSequence PIPE
                 //                        databasePointer
                 // so a leading [db] is EITHER the filter's own database or the
-                // start of a join chain — the '@' after it decides (grammar
+                // start of a join chain — the '@' after it, or the '(' of the
+                // first join's type, decides (grammar
                 // RelationalParserGrammar.g4:141-143, probe ZViewFilterProbe)
                 String fdb = null;
-                List<Protocol.PJoinPtr> fjoins = new ArrayList<>();
+                List<Protocol.PJoinPtr> fjoins = List.of();
                 if (peek() == TokenType.AT) {
                     throw error("join-mediated ~filter needs a source [DB]"
                             + " pointer before the join sequence"
@@ -621,19 +622,10 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
                     advance();
                     String firstDb = Protocol.unquotePath(parseQualifiedName());
                     expect(TokenType.BRACKET_CLOSE);
-                    if (peek() == TokenType.AT) {
-                        // join-mediated: the joins carry the FIRST db, and the
+                    if (peek() == TokenType.AT || peek() == TokenType.PAREN_OPEN) {
+                        // join-mediated: the joins start in the FIRST db, and the
                         // filter's own db comes from the pointer after the pipe
-                        while (peek() == TokenType.AT) {
-                            int jS = pos;
-                            advance();
-                            String jn = parseIdentifier();
-                            fjoins.add(new Protocol.PJoinPtr(firstDb, null, jn,
-                                    spanOf(jS, pos - 1)));
-                            if (peek() == TokenType.GREATER_THAN) {
-                                advance();          // chain separator '>'
-                            }
-                        }
+                        fjoins = parseJoinSequence(firstDb);
                         expect(TokenType.PIPE);
                         if (peek() != TokenType.BRACKET_OPEN) {
                             // viewFilterMappingJoin ENDS in a databasePointer:
@@ -824,52 +816,23 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             }
             i++;
         }
-        if (i + 3 < tokens.count() && tokens.type(i) == TokenType.PAREN_OPEN
-                && tokens.type(i + 2) == TokenType.PAREN_CLOSE
-                && tokens.type(i + 3) == TokenType.AT) {
-            // [db] (INNER) @Join — the FIRST pointer may carry a type
-            // (harvest testInnerJoinReferenceInRelationalMapping)
-            return true;
-        }
-        return i < tokens.count() && tokens.type(i) == TokenType.AT;
+        return joinsAt(i);
+    }
+
+    /** Whether a join sequence starts at token {@code i}: {@code @J}, or its first join typed, {@code (INNER) @J}. */
+    private boolean joinsAt(int i) {
+        return i < tokens.count() && tokens.type(i) == TokenType.AT
+                || i + 3 < tokens.count() && tokens.type(i) == TokenType.PAREN_OPEN
+                        && tokens.type(i + 2) == TokenType.PAREN_CLOSE && tokens.type(i + 3) == TokenType.AT;
     }
 
     /** {@code @J [> (TYPE) @K]* [| element]} — a join-only nav
-     *  (association sides) has NO element. {@code firstType} is a
-     *  {@code (INNER)}/{@code (OUTER)} spelled BEFORE the first '@'. */
-    private Protocol.PRelOp parseJoinNav(String db, String schemaCtx,
-            int s, @com.legend.base.Nullable String firstType) {
-        List<Protocol.PJoinPtr> joinPtrs = new ArrayList<>();
-        String curDb = db;
-        String pendingType = firstType;
-        while (peek() == TokenType.AT) {
-            int jS = pos;                           // span INCLUDES the '@'
-            advance();
-            String jn = parseIdentifier();
-            joinPtrs.add(new Protocol.PJoinPtr(
-                    curDb.isEmpty() ? null : curDb, pendingType, jn,
-                    spanOf(jS, pos - 1)));
-            pendingType = null;
-            if (peek() == TokenType.GREATER_THAN) {
-                advance();
-                if (peek() == TokenType.PAREN_OPEN) {
-                    // > (INNER) @Next — the TYPE rides the NEXT pointer
-                    advance();
-                    pendingType = parseIdentifier();
-                    validateJoinType(pendingType);
-                    expect(TokenType.PAREN_CLOSE);
-                }
-                if (peek() == TokenType.BRACKET_OPEN) {
-                    // > [db2] @Next — re-anchors the NEXT pointer's db;
-                    // spans stay AT the '@' (probe nav-chain-db-each-step)
-                    advance();
-                    curDb = Protocol.unquotePath(parseQualifiedName());
-                    expect(TokenType.BRACKET_CLOSE);
-                }
-            } else {
-                break;
-            }
-        }
+     *  (association sides) has NO element; {@code (INNER)}/{@code (OUTER)}
+     *  may stand before the first '@' too. */
+    private Protocol.PRelOp parseJoinNav(String db, String schemaCtx, int s) {
+        List<Protocol.PJoinPtr> joinPtrs = parseJoinSequence(db.isEmpty() ? null : db);
+        String lastDb = joinPtrs.get(joinPtrs.size() - 1).db();
+        String curDb = lastDb == null ? "" : lastDb;
         Protocol.PRelOp elem = null;
         if (peek() == TokenType.PIPE) {
             advance();
@@ -987,7 +950,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
 
     private Protocol.PRelOp parseAtom(String schemaCtx) {
         int s = pos;
-        if (peek() == TokenType.PAREN_OPEN) {
+        if (peek() == TokenType.PAREN_OPEN && !joinsAt(pos)) {
             int gS = pos;
             advance();
             Protocol.PRelOp inner = parseOperation(schemaCtx);
@@ -1050,14 +1013,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             advance();
             String db = Protocol.unquotePath(parseQualifiedName());
             expect(TokenType.BRACKET_CLOSE);
-            String firstType = null;
-            if (peek() == TokenType.PAREN_OPEN) {
-                advance();
-                firstType = parseIdentifier();
-                validateJoinType(firstType);
-                expect(TokenType.PAREN_CLOSE);
-            }
-            return parseJoinNav(db, schemaCtx, bS, firstType);
+            return parseJoinNav(db, schemaCtx, bS);
         }
         if (peek() == TokenType.BRACKET_OPEN && looksLikeDbPointer()) {
             // [db]table.col — bracket-qualified ref: the bracket db becomes
@@ -1126,8 +1082,8 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             expect(TokenType.BRACKET_CLOSE);
             return new Protocol.PRelLiteralList(items, spanOf(lS, pos - 1));
         }
-        if (peek() == TokenType.AT) {
-            return parseJoinNav(dbFqn, schemaCtx, pos, null);
+        if (joinsAt(pos)) {
+            return parseJoinNav(dbFqn, schemaCtx, pos);
         }
         // identifier: function call, or dotted column ref
         String first = parseIdentifier();

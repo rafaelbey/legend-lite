@@ -1,0 +1,146 @@
+The first of a list of its source's objects, in a line of a mapping in Pure, read on, over a JSON document (doc), a JSON
+column of a table (col) and tables (tab, whose rows have no first: the two that match hold the same). With a toOne()
+around it, a value that each object has is the first of the list's values, one for each source object, and none where
+the list holds none. A value of an object that the first holds is refused by name: it would be taken of an object
+chosen apart from the first's own.
+
+@@model doc
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; made: s::Made[1]; }
+Class s::Made { by: String[1]; }
+Class t::T { k: Integer[1]; v: String[0..1]; }
+Class t::B { k: Integer[1]; v: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::T: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->first()->toOne().item }
+  *t::B: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->first().made.by }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Person; url: 'data:application/json,[{"id":1,"first":"Ann","orders":[{"item":"pen","qty":2,"made":{"by":"Kit"}},{"item":"pad","qty":3,"made":{"by":"Lu"}},{"item":"ink","qty":1,"made":{"by":"Mo"}}]},{"id":2,"first":"Bob","orders":[]},{"id":3,"first":"Cy","orders":[{"item":"cup","qty":1,"made":{"by":"Nat"}}]}]'; } }# ] ]; }
+@@q doc first_to_one_column t::RT
+t::T.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q doc first_to_one_fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,v}}#)->serialize(#{t::T{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q doc first_object_value_column t::RT
+t::B.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: property 'v' of 't::B' is not supported: its transform in 't::M' reads 'made' of the first of a list of objects
+@@q doc first_object_value_fetch t::RT
+t::B.all()->graphFetch(#{t::B{k,v}}#)->serialize(#{t::B{k,v}}#)
+@@a
+!! NotImplementedException: property 'v' of 't::B' is not supported: its transform in 't::M' reads 'made' of the first of a list of objects
+@@seed col
+D|1|{"id":1,"first":"Ann","orders":[{"item":"pen","qty":2,"made":{"by":"Kit"}},{"item":"pad","qty":3,"made":{"by":"Lu"}},{"item":"ink","qty":1,"made":{"by":"Mo"}}]}
+D|2|{"id":2,"first":"Bob","orders":[]}
+D|3|{"id":3,"first":"Cy","orders":[{"item":"cup","qty":1,"made":{"by":"Nat"}}]}
+@@model col
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; made: s::Made[1]; }
+Class s::Made { by: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::T { k: Integer[1]; v: String[0..1]; }
+Class t::B { k: Integer[1]; v: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+  *t::T: Pure { ~src s::Row k: $src.id, v: $src.doc.orders->filter(o|$o.item->startsWith('p'))->first()->toOne().item }
+  *t::B: Pure { ~src s::Row k: $src.id, v: $src.doc.orders->filter(o|$o.item->startsWith('p'))->first().made.by }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q col first_to_one_column t::RT
+t::T.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q col first_to_one_fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,v}}#)->serialize(#{t::T{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q col first_object_value_column t::RT
+t::B.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: property 'v' of 't::B' is not supported: its transform in 't::M' reads 'made' of the first of a list of objects
+@@q col first_object_value_fetch t::RT
+t::B.all()->graphFetch(#{t::B{k,v}}#)->serialize(#{t::B{k,v}}#)
+@@a
+!! NotImplementedException: property 'v' of 't::B' is not supported: its transform in 't::M' reads 'made' of the first of a list of objects
+@@seed tab
+P|1|Ann
+P|2|Bob
+P|3|Cy
+O|11|1|pen|2|1
+O|12|1|pen|3|1
+O|13|1|ink|1|2
+O|14|3|cup|1|2
+K|1|Kit
+K|2|Mo
+@@model tab
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; }
+Class s::Order { oid: Integer[1]; item: String[1]; qty: Integer[1]; made: s::Made[1]; }
+Class s::Made { by: String[1]; }
+Association s::PO { person: s::Person[1]; orders: s::Order[*]; }
+Class t::T { k: Integer[1]; v: String[0..1]; }
+Class t::B { k: Integer[1]; v: String[0..1]; }
+###Relational
+Database t::DB ( Table P (ID INTEGER PRIMARY KEY, FIRST VARCHAR(20)) Table O (OID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, KID INTEGER) Table K (ID INTEGER PRIMARY KEY, BY VARCHAR(20)) Join PO (P.ID = O.PID) Join OK (O.KID = K.ID) )
+###Mapping
+Mapping t::M
+(
+  *s::Person: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, first: [t::DB]P.FIRST }
+  *s::Order: Relational { ~mainTable [t::DB]O oid: [t::DB]O.OID, item: [t::DB]O.ITEM, qty: [t::DB]O.QTY, made: [t::DB]@OK }
+  *s::Made: Relational { ~mainTable [t::DB]K by: [t::DB]K.BY }
+  s::PO: Relational { AssociationMapping ( person: [t::DB]@PO, orders: [t::DB]@PO ) }
+  *t::T: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->first()->toOne().item }
+  *t::B: Pure { ~src s::Person k: $src.id, v: $src.orders->filter(o|$o.item->startsWith('p'))->first().made.by }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q tab first_to_one_column t::RT
+t::T.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+@@q tab first_to_one_fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,v}}#)->serialize(#{t::T{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+@@q tab first_object_value_column t::RT
+t::B.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: property 'v' of 't::B' is not supported: its transform in 't::M' reads 'made' of the first of a list of objects
+@@q tab first_object_value_fetch t::RT
+t::B.all()->graphFetch(#{t::B{k,v}}#)->serialize(#{t::B{k,v}}#)
+@@a
+!! NotImplementedException: property 'v' of 't::B' is not supported: its transform in 't::M' reads 'made' of the first of a list of objects

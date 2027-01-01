@@ -1,0 +1,33 @@
+# The door through phase F on main at cd91f220 (the scratch NormBench jar main6), BindSpike's "today" mode, one process
+# each, 20 warm-up runs then the median of 40, with the JVM's escape analysis on and then off (-XX:-DoEscapeAnalysis),
+# 2026-12-20. Time per phase and the bytes the thread allocated (ThreadMXBean).
+=== EA on
+today: 20 warm-up runs, median of 40
+  today: door Parse.model                                  6.57 ms     6.14 MB
+  today: NameResolver                                      8.03 ms     5.84 MB
+  today: KnowledgeLayer.adopt                              0.03 ms     0.00 MB
+  today: ModelBuilder.from (index)                         1.31 ms     0.92 MB
+  today: E whole (ModelNormalizer.normalize)              25.19 ms    26.19 MB
+  today: E.views (LiftedViews)                             0.56 ms     0.59 MB
+  today: E.stores (resolveAllStores)                       0.10 ms     0.05 MB
+  today: E.prepass (MappingPrePass.run)                   20.46 ms    23.84 MB
+  today: compileModel(records) door..F whole              57.68 ms    51.80 MB
+  today: E rest (whole - views - stores - prepass)         4.08 ms
+  today: F and the gate (whole - door..E)                 16.53 ms
+  today: NR + adopt + index + E (sum of medians)          34.58 ms    32.95 MB
+  today: after the door to F (whole - door)               51.11 ms    45.66 MB
+=== EA off
+today: 20 warm-up runs, median of 40
+  today: door Parse.model                                  6.73 ms     6.79 MB
+  today: NameResolver                                      8.40 ms     6.36 MB
+  today: KnowledgeLayer.adopt                              0.03 ms     0.00 MB
+  today: ModelBuilder.from (index)                         1.36 ms     0.94 MB
+  today: E whole (ModelNormalizer.normalize)              24.89 ms    28.28 MB
+  today: E.views (LiftedViews)                             0.53 ms     0.69 MB
+  today: E.stores (resolveAllStores)                       0.10 ms     0.06 MB
+  today: E.prepass (MappingPrePass.run)                   20.58 ms    25.80 MB
+  today: compileModel(records) door..F whole              55.80 ms    58.84 MB
+  today: E rest (whole - views - stores - prepass)         3.67 ms
+  today: F and the gate (whole - door..E)                 14.40 ms
+  today: NR + adopt + index + E (sum of medians)          34.67 ms    35.57 MB
+  today: after the door to F (whole - door)               49.07 ms    52.05 MB

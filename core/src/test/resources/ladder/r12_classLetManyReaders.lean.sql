@@ -14,7 +14,7 @@ WITH frame_r AS MATERIALIZED (SELECT frame_r__t0.*
     ) AS side ON TRUE
   ) AS n), __e_1 AS (SELECT CAST(value AS VARCHAR) AS __c, ROW_NUMBER() OVER () AS __rn
   FROM (
-    SELECT UNNEST(list_filter(['a', 'b', 'c'], x -> x IS NOT NULL)) AS value
+    SELECT UNNEST(list_filter(['a', 'b', 'c'], lambda x: x IS NOT NULL)) AS value
   ) AS side
   WHERE value IS NOT NULL), __a_1 AS (SELECT CAST(u_map__name AS VARCHAR) AS __c, ROW_NUMBER() OVER () AS __rn
   FROM (

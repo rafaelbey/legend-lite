@@ -1,7 +1,7 @@
 ###Pure
 
 // risk-dashboard -- what a chief risk officer actually looks at before nine o'clock, and the
-// widest fan-in in this graph. Layer 3: it depends on margin-calc, credit-limits and
+// widest fan-in in this graph. Layer 4: it depends on margin-calc, credit-limits and
 // pnl-attribution, and on nothing else.
 //
 // THREE CLOSURES MEET HERE. margin-calc brings position-keeping and risk-core (and through
@@ -867,7 +867,7 @@ Class risk_dashboard::RdbConcentrationRow
 // lost on it. No dependency of this project can hold this row: margin-calc has never heard of
 // a credit limit, credit-limits has never heard of a margin call, and pnl-attribution has
 // never heard of a counterparty. It exists only where all three closures overlap, which is
-// here, and it is the reason this project is at layer 3.
+// here, and it is the reason this project is at layer 4.
 Class risk_dashboard::RdbCounterpartyRollUp
 [
    limitCountNotNegative: ($this.limitCount >= 0),

@@ -1,0 +1,13 @@
+###Pure
+Class p::Tgt
+{
+  n: String[1];
+}
+###Mapping
+Mapping p::M
+(
+  p::Tgt: Pure
+  {
+    n: 'x'
+  }
+)

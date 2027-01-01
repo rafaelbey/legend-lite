@@ -41,11 +41,20 @@ final class FrontRead {
         private final String text;
         private int pos;
         private int depth;
+        /** The text the door was asked (the model door's source), for what the reader computes from it and the
+         *  codec does not carry ({@link FrontRead#lineStart}); null at a door that computes nothing. */
+        private final @Nullable String source;
 
         /** The answer that starts at {@code start} of {@code text}: the shim's answer is read where it lies, no copy. */
         Cursor(String text, int start) {
+            this(text, start, null);
+        }
+
+        /** {@link #Cursor(String, int)}, the answer to the question {@code source}. */
+        Cursor(String text, int start, @Nullable String source) {
             this.text = text;
             this.pos = start;
+            this.source = source;
         }
 
         /** The answer read whole: nothing after its value. */
@@ -124,6 +133,56 @@ final class FrontRead {
         }
         r.leave();
         return value;
+    }
+
+    /**
+     * {@code PmcdParser.Parsed.lineStart} (main e1ec68ff6f, stage R): where each line of the text the model door was
+     * asked starts -- a pure function of that text, so the codec does not carry it (the generator's derived
+     * component, {@code RecordCodec.derived}) and nothing of the answer is read here. Main's own answer is
+     * {@code TokenStream::lineStart} of the whole text's lex (no line shift): {@link LineStarts}. A cursor opened
+     * without the text cannot answer it: refused here, at the read, never a function that answers wrongly later.
+     */
+    static java.util.function.IntUnaryOperator lineStart(Cursor r) {
+        if (r.source == null) {
+            throw new IllegalStateException("PmcdParser.Parsed.lineStart is computed from the text the model door was"
+                    + " asked, and this answer is read without it (FrontReader.pmcd takes the text)");
+        }
+        return new LineStarts(r.source);
+    }
+
+    /**
+     * Main's {@code TokenStream.lineStart(int)} over a whole text (its {@code linesUp} 0), to the letter: the offset
+     * (in chars) the 1-based {@code line} starts at -- 0 for line 1, one past each {@code '\n'} after it (a
+     * {@code '\r'} ends no line) -- or -1 for a line the text has not. The table is built on the first call, as
+     * main's, and never changed after (a benign race: two threads build the same table).
+     */
+    static final class LineStarts implements java.util.function.IntUnaryOperator {
+
+        private final String source;
+        private volatile int @Nullable [] starts;
+
+        LineStarts(String source) {
+            this.source = source;
+        }
+
+        @Override
+        public int applyAsInt(int line) {
+            int[] ls = starts;
+            if (ls == null) {
+                int[] at = new int[Math.max(16, source.length() / 32)];
+                int n = 1;   // at[0] == 0: the first line starts at the text's start
+                for (int nl = source.indexOf('\n'); nl >= 0; nl = source.indexOf('\n', nl + 1)) {
+                    if (n == at.length) {
+                        at = java.util.Arrays.copyOf(at, n * 2);
+                    }
+                    at[n++] = nl + 1;
+                }
+                ls = n == at.length ? at : java.util.Arrays.copyOf(at, n);
+                starts = ls;
+            }
+            int index = line - 1;
+            return index >= 0 && index < ls.length ? ls[index] : -1;
+        }
     }
 
     /** A record's component, its key ({@code "name":}, after a comma unless it is the object's first) next: read

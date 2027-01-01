@@ -49,7 +49,7 @@ public final class StressTool {
             System.out.println("[stress_tool] data overridden: no verdict is judged; the rows are the output");
         }
         System.out.println("[stress_tool] pass=" + r.pass().size() + " fail=" + r.fail().size() + " skipped="
-                + r.skipped().size() + "; ledgers in " + outDir);
+                + r.skipped().size() + " not run=" + r.notRun().size() + "; ledgers in " + outDir);
     }
 
     private static String option(String[] args, String name, String fallback) {

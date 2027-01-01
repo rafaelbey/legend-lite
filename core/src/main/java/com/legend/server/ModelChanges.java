@@ -220,7 +220,7 @@ public final class ModelChanges {
         }
         List<int[]> cuts = new ArrayList<>();
         int[] lineStarts = lineStarts(project);
-        for (Json.Node n : Json.parseObject(com.legend.door.Parse.documentJson(project, true)).getArr("elements").items()) {
+        for (Json.Node n : documentOf(project, true).getArr("elements").items()) {
             Json.Obj e = (Json.Obj) n;
             if (!"sectionIndex".equals(e.getStringOr("_type", "")) && replaced.contains(pathOf(e))) {
                 Json.Obj at = e.getObj("sourceInformation");
@@ -445,10 +445,18 @@ public final class ModelChanges {
      */
     static final Set<String> LITERAL_WORDS = Set.of("true", "false");
 
+    /** A model's own text is as deep as its functions nest: a request's depth limit does not hold it. */
+    private static final Json.Config DEEP = new Json.Config(4096);
+
+    /** A model as its protocol document. */
+    static Json.Obj documentOf(String model, boolean sourceInformation) {
+        return (Json.Obj) Json.parse(com.legend.door.Parse.documentJson(model, sourceInformation), DEEP);
+    }
+
     /** The model's elements, by path, as protocol (no source information). */
     static Map<String, Json.Obj> elementsOf(String model) {
         Map<String, Json.Obj> out = new LinkedHashMap<>();
-        for (Json.Node n : Json.parseObject(com.legend.door.Parse.documentJson(model, false)).getArr("elements").items()) {
+        for (Json.Node n : documentOf(model, false).getArr("elements").items()) {
             Json.Obj e = (Json.Obj) n;
             if (!"sectionIndex".equals(e.getStringOr("_type", ""))) {
                 out.put(pathOf(e), e);
@@ -478,7 +486,7 @@ public final class ModelChanges {
 
     /** The one element a text holds, as protocol. */
     static Json.Obj element(String text) {
-        for (Json.Node n : Json.parseObject(com.legend.door.Parse.documentJson(text, false)).getArr("elements").items()) {
+        for (Json.Node n : documentOf(text, false).getArr("elements").items()) {
             Json.Obj e = (Json.Obj) n;
             if (!"sectionIndex".equals(e.getStringOr("_type", ""))) {
                 return e;

@@ -40,10 +40,11 @@ const EXPECT = fixture ? fixture.expect : JSON.parse(process.env.EXPECT ?? '{}')
 
 /** A Parquet file of the demo's eight columns, and DuckDB's per-region total of notional. */
 async function buildFixture() {
-  const { startNodeDuckDb } = await import('../../engine-client/src/node-require.ts');
+  const { startPlainNodeDuckDb } = await import('../../engine-client/src/node-require.ts');
   const { runfilesFromEnv } = await import('../../tools/js/runfiles.mts');
   const path = await import('node:path');
-  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  // DuckDB writes the file: no lite SQL runs on this database
+  const db = await startPlainNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
   const conn = db.connect();
   // regions the demo never generates, so the grid cannot pass by showing the demo's own rows
   conn.query(`CREATE TABLE t AS SELECT

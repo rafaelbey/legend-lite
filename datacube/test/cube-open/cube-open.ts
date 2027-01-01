@@ -5,7 +5,7 @@
 // the second app shows must be what the first showed -- typed values, not rendered text.
 
 import assert from 'node:assert/strict';
-import { startNodeDuckDb } from '../../../engine-client/src/node-require.ts';
+import { startNodeDuckDb } from '../../../engine-client/test/node-database.ts';
 import { before, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
@@ -64,13 +64,13 @@ let files: DuckDbFiles;
 let planner: LitePlanner;
 
 before(async () => {
-  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  planner = new LitePlanner({ model: START, runtime: 's::RT', assetBaseUrl: MODULE_DIR, cache: false });
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner);
   engine = new DuckDbEngine(db.connect() as ArrowishConnection);
   files = {
     registerFileText: async (name, text) => db.registerFileText(name, text),
     registerFileBuffer: async (name, buffer) => db.registerFileBuffer(name, buffer),
   };
-  planner = new LitePlanner({ model: START, runtime: 's::RT', assetBaseUrl: MODULE_DIR, cache: false });
 });
 
 /** Read a file the way the page does, and describe it as a saved cube names it. */

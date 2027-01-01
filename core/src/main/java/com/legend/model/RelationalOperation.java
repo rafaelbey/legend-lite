@@ -126,8 +126,9 @@ public sealed interface RelationalOperation
 
     private static void addDescendants(RelationalOperation op, List<RelationalOperation> out) {
         out.add(op);
-        for (RelationalOperation child : op.children()) {
-            addDescendants(child, out);
+        List<RelationalOperation> children = op.children();     // by its index: an iterator for each node is a cost
+        for (int i = 0, n = children.size(); i < n; i++) {
+            addDescendants(children.get(i), out);
         }
     }
 

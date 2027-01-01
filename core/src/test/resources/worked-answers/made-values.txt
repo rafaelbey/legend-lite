@@ -1,0 +1,927 @@
+What the values of an object made for each item of a list may hold. Over a list of rows (NqT a table's, NqJ a JSON
+list of objects) a value holds the item, lists of the item's own, one value of the list's owner, a list of the owner's
+inside a question about it and a list written in place inside one; every other list in a value is refused by name (the
+owner's list as it is, through a filter, a function, a longer path or a map, and a written list as a value). Objects
+made of plain values in one list, a record's or a written one, are worked out on the list where it is. A question
+about a list of plain values that a made object holds from a JSON record answers (its size, its joined text, a filter
+on it). How many values a made object's list holds, where each is a question about the owner's list, answers (c8,
+and of a query's own list p1 to p3). A grouping by that count answers over tables (s1c); from JSON it fails inside
+the database, as a grouping by a count of a list's values does with no made object: the use-case suite holds both.
+A question about values that read only the list's owner answers on every database (c4, x5, t1 to t13): the value is
+the list's own key where a whole number joins the two, and else a column of the list's rows before it is aggregated.
+It answers under a grouping too, in its filter, in a key it groups by and among an aggregate's values (s1a to s1e, p5,
+p6, x6).
+@@seed NqT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+MK|Bic
+MK|Pel
+MK|Ikea
+FI|Acme|Rome
+ORD|11|1|pen|2|Bic
+ORD|12|1|ink|1|Pel
+FI|Bolt|Oslo
+ORD|31|3|cup|30|Ikea
+@@model NqT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; lo: ask::E[*]; l1: ask::E[*]; l2: ask::E[*]; l4: ask::E[*]; l6: ask::E[*]; l7: ask::E[*]; l8: ask::E[*]; h1: ask::O[*]; h3: ask::O[*]; h6: ask::O[*]; l9: ask::E[*]; la: ask::E[*]; lb: ask::E[*]; lc: ask::E[*]; ld: ask::E[*]; le: ask::E[*]; lf: ask::E[*]; lg: ask::E[*]; lh: ask::E[*]; lz: ask::E[*]; li: ask::E[*]; ly: ask::E[*]; lx: ask::E[*]; lw: ask::E[*]; lv: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; } Class ask::O { all: String[*]; more: String[*]; item: String[0..1]; } Class ask::A { s: ask::S[0..1]; o: ask::SO[0..1]; os: ask::SO[*]; i: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, lo: $src.orders->map(x|^ask::E(all=$src.first,item=$x.item,m=$src.id)), l1: $src.orders->filter(z|$z.qty>0)->map(o|^ask::E(all=$src.orders.item,item=$o.item,m=$o.qty)), l2: $src.orders->map(o|^ask::E(all=$src.orders->filter(z|$z.qty>1).item,item=$o.item,m=$o.qty)), l4: $src.orders->map(o|^ask::E(all=$src.orders.item->joinStrings(','),item=$o.item,m=$src.orders.qty->sum())), l6: $src.orders.item->map(i|^ask::E(all=$src.orders.id->map(q|$q->toString()),item=$i,m=1)), l7: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>$o.qty)->size())), l8: $src.orders->map(o|if($src.orders.item->toOne() == $o.item,|^ask::E(item=$o.item),|[])), h1: $src.orders->map(o|^ask::A(s=$src,o=$o)), h3: $src.orders->map(o|^ask::A(os=$src.orders,o=$o)), h6: $src.orders.maker->map(m|^ask::A(os=$src.orders,i=$m.name)), l9: $src.orders->map(o|if($src.orders->filter(z|$z.qty>1).item->toOne() == $o.item,|^ask::E(item=$o.item),|[])), la: $src.orders->map(o|^ask::E(item=$src.orders.item->toOne())), lb: $src.orders->map(o|^ask::E(item=$src.orders->filter(z|$z.qty>1).item->toOne(), m=$o.qty)), lc: $src.orders->map(o|^ask::E(item=$src.orders.item->first(), m=$o.qty)), ld: $src.orders->map(o|^ask::E(all=[$src.first,$src.last], item=$o.item)), le: $src.orders->map(o|^ask::E(all=[$o.item,$src.first], item=$o.item)), lf: $src.orders->map(o|^ask::E(all=$o.maker.name, item=$src.firm.name)), lg: $src.orders->map(o|^ask::E(item=[$o.item,$src.first]->joinStrings('-'), m=[$o.qty,$src.id]->sum())), lh: $src.orders->map(o|^ask::E(item=$o.item+'/'+$src.first, m=[1,2]->map(x|$x*$o.qty)->sum())), lz: [1,2]->map(i|^ask::E(m=$i, item=$src.first, all=$src.orders.item)), ly: [1,2]->map(i|^ask::E(all=[$src.first,$src.last], m=$i+$src.id)), lx: [1,2]->map(i|^ask::E(m=$src.orders.qty->sum()+$i, item=$src.orders.item->joinStrings(','))), lw: ['a','b']->map(i|^ask::E(item=$i, m=$src.id)), lv: $src.first->split('n')->map(i|^ask::E(item=$i, m=$src.id)), li: $src.orders->map(o|^ask::E(all=if($o.qty>1,|$o.item,|[]), item=$o.item)) }
+  *ask::O: Pure { ~src ask::A all: $src.s.orders.item, more: $src.os.item, item: if($src.i->isEmpty(),|$src.o.item,|$src.i) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join OM (ORD.MK = MK.NAME) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q NqT m1a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.item,t|$t.h6.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqT m1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT m2a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT m2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->contains('11')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT m2c ask::RT
+ask::T.all()->filter(t|$t.l6.all->size()==4)->project([t|$t.k],['k'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT m2d ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT m2e ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqT m3a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqT m3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q NqT m3c ask::RT
+ask::T.all()->filter(t|$t.l6.item->size()==2)->project([t|$t.k],['k'])
+@@a
+[1]
+@@q NqT m3d ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 1]
+@@q NqT m3e ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->max()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 1]
+@@q NqT d1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT d2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT d3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT d4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.all],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqT d5 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqT d6 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l8.item],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT c1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item,t|$t.l1.m],['k','i','m'])
+@@a
+[1, ink, 1]
+[1, pen, 2]
+[2, null, null]
+[3, cup, 30]
+@@q NqT c2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q NqT c3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->contains('Ann')],['k','v'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+@@q NqT c4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q NqT c5 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m],['k','v'])
+@@a
+[1, 3]
+[1, 3]
+[2, null]
+[3, 30]
+@@q NqT c6 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m->sum()],['k','v'])
+@@a
+[1, 6]
+[2, null]
+[3, 30]
+@@q NqT c7 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->joinStrings(';')],['k','v'])
+@@a
+[1, pen,ink;pen,ink]
+[2, null]
+[3, cup]
+@@q NqT c9 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l7.item,t|$t.l7.m],['k','i','v'])
+@@a
+[1, ink, 1]
+[1, pen, 0]
+[2, null, null]
+[3, cup, 0]
+@@q NqT c10 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l7.m->sum()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 0]
+@@q NqT c11 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.item],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@q NqT p4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())],['k','v'])
+@@a
+[1, 0]
+[1, 1]
+[2, null]
+[3, 0]
+@@q NqT d7 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.ld.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT d8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.le.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT d9 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lb.item,t|$t.lb.m],['k','v','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT d10 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.la.item],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT i1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.m],['k','m'])
+@@a
+[1, [1, 2]]
+[2, [1, 2]]
+[3, [1, 2]]
+@@q NqT i2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.m->sum()],['k','m'])
+@@a
+[1, 3]
+[2, 3]
+[3, 3]
+@@q NqT i3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.all],['k','m'])
+@@a
+[1, [ink, ink]]
+[1, [pen, pen]]
+[2, [null, null]]
+[3, [cup, cup]]
+@@q NqT i4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.all->size()],['k','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q NqT i5 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.ly.all->size()],['k','m'])
+@@a
+[1, 4]
+[2, 4]
+[3, 4]
+@@q NqT i6 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.ly.m->sum()],['k','m'])
+@@a
+[1, 5]
+[2, 7]
+[3, 9]
+@@q NqT i7 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lx.m->sum()],['k','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many navigation is not supported yet
+@@q NqT i8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lx.item->joinStrings(';')],['k','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+@@q NqT i9 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lw.item->joinStrings(','),t|$t.lw.m->sum()],['k','v','m'])
+@@a
+[1, a,b, 2]
+[2, a,b, 4]
+[3, a,b, 6]
+@@q NqT i10 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lv.item->joinStrings(','),t|$t.lv.m->sum()],['k','v','m'])
+@@a
+[1, A,,, 3]
+[2, Bob, 2]
+[3, Cy, 3]
+@@q NqT i11 ask::RT
+ask::T.all()->filter(t|$t.lz.m->sum() == 3)->project([t|$t.k],['k'])
+@@a
+[1]
+[2]
+[3]
+@@q NqT i12 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.m->size()],['k','m'])
+@@a
+[1, 2]
+[2, 2]
+[3, 2]
+@@q NqT c13 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lg.m->sum(),t|$t.lg.item->joinStrings(',')],['k','m','v'])
+@@a
+[1, 5, pen-Ann,ink-Ann]
+[2, null, null]
+[3, 33, cup-Cy]
+@@q NqT c14 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lh.m->sum()],['k','m'])
+@@a
+[1, 9]
+[2, null]
+[3, 90]
+@@q NqT c15 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.li.all,t|$t.li.item],['k','v','i'])
+@@a
+[1, null, ink]
+[1, pen, pen]
+[2, null, null]
+[3, cup, cup]
+@@q NqT c16 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.li.all->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+@@q NqT c17 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lf.all,t|$t.lf.item],['k','v','i'])
+@@a
+[1, Bic, Acme]
+[1, Pel, Acme]
+[2, null, null]
+[3, Ikea, Bolt]
+@@q NqT c18 ask::RT
+ask::T.all()->filter(t|$t.k != 1)->project([t|$t.k,t|$t.la.item],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqT x1 ask::RT
+ask::S.all()->project([t|$t.id, t|[1,2,3]->map(x|$x*$t.id)->sum()],['k','v'])
+@@a
+[1, 6]
+[2, 12]
+[3, 18]
+@@q NqT x2 ask::RT
+ask::S.all()->project([t|$t.id, t|['a','b']->map(x|$x+$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, aAnn,bAnn]
+[2, aBob,bBob]
+[3, aCy,bCy]
+@@q NqT x3 ask::RT
+ask::S.all()->project([t|$t.id, t|[1,2,3]->map(x|$t.id)->sum()],['k','v'])
+@@a
+[1, 3]
+[2, 6]
+[3, 9]
+@@q NqT x4 ask::RT
+ask::S.all()->filter(t|[1,2]->map(x|$x*$t.id)->max() > 3)->project([t|$t.id],['k'])
+@@a
+[2]
+[3]
+@@q NqT x5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
+@@q NqT s1c ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[0, 1]
+[1, 1]
+[2, 1]
+@@q NqT c8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqT p1 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqT p2 ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q NqT p3 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+@@q NqT t1 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.id)->sum()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q NqT t2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q NqT t8 ask::RT
+ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
+@@a
+[2, 1]
+[3, 3]
+[null, 2]
+@@q NqT t9 ask::RT
+ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
+@@a
+[5]
+@@q NqT t10 ask::RT
+ask::S.all()->filter(t|$t.orders->map(x|$t.id)->sum() > 2)->project([t|$t.id],['k'])
+@@a
+[3]
+@@q NqT t11 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.id * 2)->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 6]
+@@q NqT t4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
+@@q NqT t13 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.age)->sum()],['k','v'])
+@@a
+[1, 60]
+[2, null]
+[3, 12]
+@@q NqT s1a ask::RT
+ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q NqT s1b ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->sum()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[2, 1]
+[3, 1]
+[null, 1]
+@@q NqT s1d ask::RT
+ask::T.all()->groupBy([t|$t.lo.all->joinStrings(',')],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[Ann,Ann, 1]
+[Cy, 1]
+[null, 1]
+@@q NqT s1e ask::RT
+ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[3, 1]
+@@q NqT p5 ask::RT
+ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['l','v'])
+@@a
+[Fox, 3]
+[Lee, 2]
+[Ray, null]
+@@q NqT p6 ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t.id, y|$y->count())],['l','v'])
+@@a
+[2, 1]
+[3, 1]
+[null, 1]
+@@q NqT x6 ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(x|$t.first)->joinStrings(',')],[agg(t|$t.id, y|$y->count())],['l','v'])
+@@a
+[Ann,Ann, 1]
+[Cy, 1]
+[null, 1]
+@@model NqJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; lo: ask::E[*]; l1: ask::E[*]; l2: ask::E[*]; l4: ask::E[*]; l6: ask::E[*]; l7: ask::E[*]; l8: ask::E[*]; h1: ask::O[*]; h3: ask::O[*]; h6: ask::O[*]; l9: ask::E[*]; la: ask::E[*]; lb: ask::E[*]; lc: ask::E[*]; ld: ask::E[*]; le: ask::E[*]; lf: ask::E[*]; lg: ask::E[*]; lh: ask::E[*]; lz: ask::E[*]; li: ask::E[*]; ly: ask::E[*]; lx: ask::E[*]; lw: ask::E[*]; lv: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; } Class ask::O { all: String[*]; more: String[*]; item: String[0..1]; } Class ask::A { s: ask::S[0..1]; o: ask::SO[0..1]; os: ask::SO[*]; i: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, lo: $src.orders->map(x|^ask::E(all=$src.first,item=$x.item,m=$src.id)), l1: $src.orders->filter(z|$z.qty>0)->map(o|^ask::E(all=$src.orders.item,item=$o.item,m=$o.qty)), l2: $src.orders->map(o|^ask::E(all=$src.orders->filter(z|$z.qty>1).item,item=$o.item,m=$o.qty)), l4: $src.orders->map(o|^ask::E(all=$src.orders.item->joinStrings(','),item=$o.item,m=$src.orders.qty->sum())), l6: $src.orders.item->map(i|^ask::E(all=$src.orders.id->map(q|$q->toString()),item=$i,m=1)), l7: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>$o.qty)->size())), l8: $src.orders->map(o|if($src.orders.item->toOne() == $o.item,|^ask::E(item=$o.item),|[])), h1: $src.orders->map(o|^ask::A(s=$src,o=$o)), h3: $src.orders->map(o|^ask::A(os=$src.orders,o=$o)), h6: $src.orders.maker->map(m|^ask::A(os=$src.orders,i=$m.name)), l9: $src.orders->map(o|if($src.orders->filter(z|$z.qty>1).item->toOne() == $o.item,|^ask::E(item=$o.item),|[])), la: $src.orders->map(o|^ask::E(item=$src.orders.item->toOne())), lb: $src.orders->map(o|^ask::E(item=$src.orders->filter(z|$z.qty>1).item->toOne(), m=$o.qty)), lc: $src.orders->map(o|^ask::E(item=$src.orders.item->first(), m=$o.qty)), ld: $src.orders->map(o|^ask::E(all=[$src.first,$src.last], item=$o.item)), le: $src.orders->map(o|^ask::E(all=[$o.item,$src.first], item=$o.item)), lf: $src.orders->map(o|^ask::E(all=$o.maker.name, item=$src.firm.name)), lg: $src.orders->map(o|^ask::E(item=[$o.item,$src.first]->joinStrings('-'), m=[$o.qty,$src.id]->sum())), lh: $src.orders->map(o|^ask::E(item=$o.item+'/'+$src.first, m=[1,2]->map(x|$x*$o.qty)->sum())), lz: [1,2]->map(i|^ask::E(m=$i, item=$src.first, all=$src.orders.item)), ly: [1,2]->map(i|^ask::E(all=[$src.first,$src.last], m=$i+$src.id)), lx: [1,2]->map(i|^ask::E(m=$src.orders.qty->sum()+$i, item=$src.orders.item->joinStrings(','))), lw: ['a','b']->map(i|^ask::E(item=$i, m=$src.id)), lv: $src.first->split('n')->map(i|^ask::E(item=$i, m=$src.id)), li: $src.orders->map(o|^ask::E(all=if($o.qty>1,|$o.item,|[]), item=$o.item)) }
+  *ask::O: Pure { ~src ask::A all: $src.s.orders.item, more: $src.os.item, item: if($src.i->isEmpty(),|$src.o.item,|$src.i) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"maker":{"name":"Bic"}},{"id":12,"item":"ink","qty":1,"maker":{"name":"Pel"}}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]}]'; } }# ] ]; }
+@@q NqJ m1a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.item,t|$t.h6.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqJ m1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
+@@a
+[1, 11]
+[1, 11]
+[1, 12]
+[1, 12]
+[2, null]
+[3, 31]
+@@q NqJ m2a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->size()],['k','v'])
+@@a
+[1, 4]
+[2, 0]
+[3, 1]
+@@q NqJ m2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->contains('11')],['k','v'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+@@q NqJ m2c ask::RT
+ask::T.all()->filter(t|$t.l6.all->size()==4)->project([t|$t.k],['k'])
+@@a
+[1]
+@@q NqJ m2d ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->joinStrings(',')],['k','v'])
+@@a
+[1, 11,12,11,12]
+[2, ]
+[3, 31]
+@@q NqJ m2e ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqJ m3a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqJ m3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@q NqJ m3c ask::RT
+ask::T.all()->filter(t|$t.l6.item->size()==2)->project([t|$t.k],['k'])
+@@a
+[1]
+@@q NqJ m3d ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqJ m3e ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->max()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 1]
+@@q NqJ d1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqJ d2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqJ d3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqJ d4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.all],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqJ d5 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q NqJ d6 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l8.item],['k','v'])
+@@a
+!! DataError: Cannot cast a collection of size <computed> to multiplicity [1]
+@@q NqJ c1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item,t|$t.l1.m],['k','i','m'])
+@@a
+[1, ink, 1]
+[1, pen, 2]
+[2, null, null]
+[3, cup, 30]
+@@q NqJ c2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@q NqJ c3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->contains('Ann')],['k','v'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+@@q NqJ c4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 3]
+@@q NqJ c5 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m],['k','v'])
+@@a
+[1, 3]
+[1, 3]
+[2, null]
+[3, 30]
+@@q NqJ c6 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m->sum()],['k','v'])
+@@a
+[1, 6]
+[2, 0]
+[3, 30]
+@@q NqJ c7 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->joinStrings(';')],['k','v'])
+@@a
+[1, pen,ink;pen,ink]
+[2, ]
+[3, cup]
+@@q NqJ c8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqJ c9 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l7.item,t|$t.l7.m],['k','i','v'])
+@@a
+[1, ink, 1]
+[1, pen, 0]
+[2, null, null]
+[3, cup, 0]
+@@q NqJ c10 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l7.m->sum()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+@@q NqJ c11 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.item],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@q NqJ p4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())],['k','v'])
+@@a
+[1, 0]
+[1, 1]
+[2, null]
+[3, 0]
+@@q NqJ d7 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.ld.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqJ d8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.le.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqJ d9 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lb.item,t|$t.lb.m],['k','v','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q NqJ d10 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.la.item],['k','v'])
+@@a
+!! DataError: Cannot cast a collection of size <computed> to multiplicity [1]
+@@q NqJ i1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.m],['k','m'])
+@@a
+[1, [1, 2]]
+[2, [1, 2]]
+[3, [1, 2]]
+@@q NqJ i2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.m->sum()],['k','m'])
+@@a
+[1, 3]
+[2, 3]
+[3, 3]
+@@q NqJ i3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.all],['k','m'])
+@@a
+[1, [pen, ink, pen, ink]]
+[2, []]
+[3, [cup, cup]]
+@@q NqJ i4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.all->size()],['k','m'])
+@@a
+[1, 4]
+[2, 0]
+[3, 2]
+@@q NqJ i5 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.ly.all->size()],['k','m'])
+@@a
+[1, 4]
+[2, 4]
+[3, 4]
+@@q NqJ i6 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.ly.m->sum()],['k','m'])
+@@a
+[1, 5]
+[2, 7]
+[3, 9]
+@@q NqJ i7 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lx.m->sum()],['k','m'])
+@@a
+[1, 9]
+[2, 3]
+[3, 63]
+@@q NqJ i8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lx.item->joinStrings(';')],['k','m'])
+@@a
+[1, pen,ink;pen,ink]
+[2, ;]
+[3, cup;cup]
+@@q NqJ i9 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lw.item->joinStrings(','),t|$t.lw.m->sum()],['k','v','m'])
+@@a
+[1, a,b, 2]
+[2, a,b, 4]
+[3, a,b, 6]
+@@q NqJ i10 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lv.item->joinStrings(','),t|$t.lv.m->sum()],['k','v','m'])
+@@a
+[1, A,,, 3]
+[2, Bob, 2]
+[3, Cy, 3]
+@@q NqJ i11 ask::RT
+ask::T.all()->filter(t|$t.lz.m->sum() == 3)->project([t|$t.k],['k'])
+@@a
+[1]
+[2]
+[3]
+@@q NqJ i12 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lz.m->size()],['k','m'])
+@@a
+[1, 2]
+[2, 2]
+[3, 2]
+@@q NqJ c12 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lc.item,t|$t.lc.m],['k','v','m'])
+@@a
+[1, pen, 1]
+[1, pen, 2]
+[2, null, null]
+[3, cup, 30]
+@@q NqJ c13 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lg.m->sum(),t|$t.lg.item->joinStrings(',')],['k','m','v'])
+@@a
+[1, 5, pen-Ann,ink-Ann]
+[2, 0, ]
+[3, 33, cup-Cy]
+@@q NqJ c14 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lh.m->sum()],['k','m'])
+@@a
+[1, 9]
+[2, 0]
+[3, 90]
+@@q NqJ c15 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.li.all,t|$t.li.item],['k','v','i'])
+@@a
+[1, null, ink]
+[1, pen, pen]
+[2, null, null]
+[3, cup, cup]
+@@q NqJ c16 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.li.all->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+@@q NqJ c17 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lf.all,t|$t.lf.item],['k','v','i'])
+@@a
+[1, Bic, Acme]
+[1, Pel, Acme]
+[2, null, null]
+[3, Ikea, Bolt]
+@@q NqJ c18 ask::RT
+ask::T.all()->filter(t|$t.k != 1)->project([t|$t.k,t|$t.la.item],['k','v'])
+@@a
+[2, null]
+[3, cup]
+@@q NqJ x1 ask::RT
+ask::S.all()->project([t|$t.id, t|[1,2,3]->map(x|$x*$t.id)->sum()],['k','v'])
+@@a
+[1, 6]
+[2, 12]
+[3, 18]
+@@q NqJ x2 ask::RT
+ask::S.all()->project([t|$t.id, t|['a','b']->map(x|$x+$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, aAnn,bAnn]
+[2, aBob,bBob]
+[3, aCy,bCy]
+@@q NqJ x3 ask::RT
+ask::S.all()->project([t|$t.id, t|[1,2,3]->map(x|$t.id)->sum()],['k','v'])
+@@a
+[1, 3]
+[2, 6]
+[3, 9]
+@@q NqJ x4 ask::RT
+ask::S.all()->filter(t|[1,2]->map(x|$x*$t.id)->max() > 3)->project([t|$t.id],['k'])
+@@a
+[2]
+[3]
+@@q NqJ x5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, ]
+[3, Cy]
+@@model NqP
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::E[*]; g: ask::E[*]; }  Class ask::E { item: String[0..1]; m: Number[0..1]; all: String[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.tags->map(i|^ask::E(item=$i, m=1, all=$src.orders.item)), g: $src.nums->filter(n|$n > 1)->map(n|^ask::E(m=$n, item=$src.first)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","tags":["a","b"],"nums":[1,2,3],"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","tags":[],"nums":[],"orders":[]},{"id":3,"first":"Cy","tags":["c"],"nums":[5],"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q NqP n1 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqP n2 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqP n3 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.all->size()],['k','v'])
+@@a
+[1, 4]
+[2, 0]
+[3, 1]
+@@q NqP n4 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.all],['k','v'])
+@@a
+[1, ink]
+[1, ink]
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@q NqP n5 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.l.item],['k','v'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, c]
+@@q NqP n6 ask::RT
+ask::T.all()->project([t|$t.k, t|$t.g.m->sum()],['k','v'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q NqP x7 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.tags->map(x|$x+'!')->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqP x8 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.tags->map(x|$x+'!')->joinStrings(',')],['k','v'])
+@@a
+[1, a!,b!]
+[2, ]
+[3, c!]
+@@q NqP x9 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.nums->map(x|1)->sum()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+@@q NqP x10 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.nums->map(x|$x*2)->sum()],['k','v'])
+@@a
+[1, 12]
+[2, 0]
+[3, 10]
+@@q NqP x11 ask::RT
+ask::S.all()->filter(t|$t.nums->map(x|$x*2)->max() > 5)->project([t|$t.id],['k'])
+@@a
+[1]
+[3]
+@@q NqP x12 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.tags->map(x|$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, ]
+[3, Cy]
+@@q NqJ p1 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqJ p2 ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q NqJ p3 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+@@q NqJ s1a ask::RT
+ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 3]
+@@q NqJ s1e ask::RT
+ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[3, 1]
+@@q NqJ p5 ask::RT
+ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['l','v'])
+@@a
+[Fox, 3]
+[Lee, 2]
+[Ray, 0]
+

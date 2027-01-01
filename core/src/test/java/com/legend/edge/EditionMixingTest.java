@@ -87,6 +87,19 @@ class EditionMixingTest {
         assertDoesNotThrow(() -> litesDoor.compile(CTX.findFunction("app::loose").get(0)));
     }
 
+    @Test
+    @DisplayName("a generic function's body reads a platform function's path as its own edition does: legend-engine's by"
+            + " its last name, lite's as written")
+    void aGenericBodyReadsAPathByItsOwnEdition() {
+        ModelContext elsewhere = Compiler.compileModel(MODEL.replace("$s->trim()", "$s->meta::pure::functions::math::trim()"));
+        String query = "|" + EngineTablePlacementTest.TABLE + "->app::withText('a')->from(t::RT)";
+        assertEquals(planned(query, Editions.all(Edition.ENGINE)), Compiler.query(elsewhere, query)
+                .inEdition(Edition.ENGINE).withConnectionData(PureText.ENGINE_CONNECTION_DATA).plan("t::RT").sql());
+        RuntimeException refused = assertThrows(RuntimeException.class, () -> Compiler.query(elsewhere, query)
+                .inEditions(new Editions(Edition.ENGINE, Map.of("app", Edition.LITE))).plan("t::RT"));
+        assertTrue(refused.getMessage().contains("'meta::pure::functions::math::trim'"), refused.getMessage());
+    }
+
     /** P10: lite's query, a legend-engine library ({@code lib}), planned at lite's own door. */
     private static String litesDoor(String query, Edition lib) {
         return Compiler.query(CTX, query).inEditions(new Editions(Edition.LITE, Map.of("lib", lib))).plan("t::RT").sql();

@@ -395,7 +395,7 @@ class Label(unittest.TestCase):
             "the wheel alone requires nothing",
         )
         for extra in ("datacube", "notebook"):
-            for requirement in ("duckdb>=1.5.5", "mini-racer>=0.14.1", "pyarrow>=23.0.1"):
+            for requirement in ("duckdb>=2.0.1", "mini-racer>=0.14.1", "pyarrow>=23.0.1"):
                 self.assertIn(f"Requires-Dist: {requirement}; extra == '{extra}'", metadata)
         self.assertIn("Requires-Dist: anywidget>=0.11.0; extra == 'notebook'", metadata)
 

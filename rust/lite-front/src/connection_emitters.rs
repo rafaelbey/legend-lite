@@ -15,6 +15,14 @@ use crate::records::*;
 /// `ConnectionEmitters.authStrategy`.
 pub fn auth_strategy(b: &mut Buf, a: &PAuthStrategy) -> Em {
     match a {
+        // main e1ec68ff6f's `PreSharedKey`: this crate's connection parser refuses the kind (ruling 72), so none
+        // reaches here: loud, never a guessed JSON
+        PAuthStrategy::PPreSharedKey(_) => {
+            return Err(crate::swap_refusal::never_built(
+                "PPreSharedKey",
+                crate::swap_refusal::Area::ConnectionKind,
+            ));
+        }
         PAuthStrategy::PH2Default(h) => {
             b.a("{\"_type\":\"h2Default\",\"sourceInformation\":");
             src_info(b, h.source_information.as_deref());
@@ -154,6 +162,18 @@ pub fn mapper(b: &mut Buf, m: &PMapper) -> Em {
 /// `ConnectionEmitters.datasourceSpec`.
 pub fn datasource_spec(b: &mut Buf, d: &PDatasourceSpec) -> Em {
     match d {
+        // main e1ec68ff6f's five specs: this crate's connection parser refuses each kind (ruling 72), so none reaches
+        // here: loud, never a guessed JSON
+        PDatasourceSpec::PDeephavenSpec(_)
+        | PDatasourceSpec::PKafkaSpec(_)
+        | PDatasourceSpec::PFilesSpec(_)
+        | PDatasourceSpec::PSimulatedSpec(_)
+        | PDatasourceSpec::PIcebergSpec(_) => {
+            return Err(crate::swap_refusal::never_built(
+                datasource_simple_name(d),
+                crate::swap_refusal::Area::ConnectionKind,
+            ));
+        }
         PDatasourceSpec::PH2Local(h) => {
             b.a("{\"_type\":\"h2Local\",\"sourceInformation\":");
             src_info(b, h.source_information.as_deref());
@@ -398,6 +418,11 @@ fn datasource_simple_name(d: &PDatasourceSpec) -> &'static str {
         PDatasourceSpec::PGlobalAuroraSpec(_) => "PGlobalAuroraSpec",
         PDatasourceSpec::PMemSqlSpec(_) => "PMemSqlSpec",
         PDatasourceSpec::POracleSpec(_) => "POracleSpec",
+        PDatasourceSpec::PDeephavenSpec(_) => "PDeephavenSpec",
+        PDatasourceSpec::PKafkaSpec(_) => "PKafkaSpec",
+        PDatasourceSpec::PFilesSpec(_) => "PFilesSpec",
+        PDatasourceSpec::PSimulatedSpec(_) => "PSimulatedSpec",
+        PDatasourceSpec::PIcebergSpec(_) => "PIcebergSpec",
     }
 }
 

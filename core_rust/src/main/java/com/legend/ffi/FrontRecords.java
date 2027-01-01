@@ -23,7 +23,8 @@ final class FrontRecords {
         }
         return FrontRead.close(r, "PmcdParserParsed", new com.legend.parser.PmcdParser.Parsed(
                 FrontRead.component(r, "PmcdParserParsed.model", tagged ? ",\"model\":" : "\"model\":", c -> readPureModelContextData(c, false)),
-                FrontRead.component(r, "PmcdParserParsed.unclaimed", ",\"unclaimed\":", c -> FrontRead.list(c, x0 -> readPmcdParserUnclaimedSection(x0, false)))));
+                FrontRead.component(r, "PmcdParserParsed.unclaimed", ",\"unclaimed\":", c -> FrontRead.list(c, x0 -> readPmcdParserUnclaimedSection(x0, false))),
+                FrontRead.lineStart(r)));
     }
 
     static com.legend.parser.PmcdParser.UnclaimedSection readPmcdParserUnclaimedSection(FrontRead.Cursor r, boolean tagged) {
@@ -93,6 +94,18 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "ParameterDefinition.pos", ",\"pos\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PAccessPointGroup readPAccessPointGroup(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PAccessPointGroup", new com.legend.protocol.Protocol.PAccessPointGroup(
+                FrontRead.component(r, "PAccessPointGroup.id", tagged ? ",\"id\":" : "\"id\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PAccessPointGroup.description", ",\"description\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PAccessPointGroup.stereotypes", ",\"stereotypes\":", c -> FrontRead.list(c, x0 -> readPStereotype(x0, false))),
+                FrontRead.nullableComponent(r, "PAccessPointGroup.mapping", ",\"mapping\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PAccessPointGroup.accessPoints", ",\"accessPoints\":", c -> FrontRead.list(c, x0 -> readPLakehouseAccessPoint(x0, false)))));
+    }
+
     static com.legend.protocol.Protocol.PAggregateSetImplementation readPAggregateSetImplementation(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -132,33 +145,6 @@ final class FrontRecords {
         return FrontRead.close(r, "PApiToken", new com.legend.protocol.Protocol.PApiToken(
                 FrontRead.component(r, "PApiToken.apiToken", tagged ? ",\"apiToken\":" : "\"apiToken\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PApiToken.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PAssertion.EqualTo readPAssertionEqualTo(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PAssertionEqualTo", new com.legend.protocol.Protocol.PAssertion.EqualTo(
-                FrontRead.component(r, "PAssertionEqualTo.expected", tagged ? ",\"expected\":" : "\"expected\":", c -> readValueSpecification(c)),
-                FrontRead.nullableComponent(r, "PAssertionEqualTo.span", ",\"span\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PAssertion.EqualToJson readPAssertionEqualToJson(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PAssertionEqualToJson", new com.legend.protocol.Protocol.PAssertion.EqualToJson(
-                FrontRead.component(r, "PAssertionEqualToJson.expected", tagged ? ",\"expected\":" : "\"expected\":", c -> readPTestPayloadExternalFormat(c, false)),
-                FrontRead.nullableComponent(r, "PAssertionEqualToJson.span", ",\"span\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PAssertion.EqualToRelation readPAssertionEqualToRelation(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PAssertionEqualToRelation", new com.legend.protocol.Protocol.PAssertion.EqualToRelation(
-                FrontRead.component(r, "PAssertionEqualToRelation.expected", tagged ? ",\"expected\":" : "\"expected\":", c -> readPTestPayloadRelationElement(c, false)),
-                FrontRead.nullableComponent(r, "PAssertionEqualToRelation.span", ",\"span\":", c -> readSourceInfo(c, false))));
     }
 
     static com.legend.protocol.Protocol.PAssociation readPAssociation(FrontRead.Cursor r, boolean tagged) {
@@ -649,6 +635,21 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PDataElement.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PDataProduct readPDataProduct(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PDataProduct", new com.legend.protocol.Protocol.PDataProduct(
+                FrontRead.component(r, "PDataProduct.pkg", tagged ? ",\"pkg\":" : "\"pkg\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDataProduct.name", ",\"name\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDataProduct.stereotypes", ",\"stereotypes\":", c -> FrontRead.list(c, x0 -> readPStereotype(x0, false))),
+                FrontRead.component(r, "PDataProduct.taggedValues", ",\"taggedValues\":", c -> FrontRead.list(c, x0 -> readPTaggedValue(x0, false))),
+                FrontRead.nullableComponent(r, "PDataProduct.title", ",\"title\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PDataProduct.description", ",\"description\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDataProduct.accessPointGroups", ",\"accessPointGroups\":", c -> FrontRead.list(c, x0 -> readPAccessPointGroup(x0, false))),
+                FrontRead.nullableComponent(r, "PDataProduct.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.Protocol.PDataQualityRelationComparison readPDataQualityRelationComparison(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -656,8 +657,8 @@ final class FrontRecords {
         return FrontRead.close(r, "PDataQualityRelationComparison", new com.legend.protocol.Protocol.PDataQualityRelationComparison(
                 FrontRead.component(r, "PDataQualityRelationComparison.pkg", tagged ? ",\"pkg\":" : "\"pkg\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "PDataQualityRelationComparison.name", ",\"name\":", c -> FrontRead.string(c)),
-                FrontRead.component(r, "PDataQualityRelationComparison.source", ",\"source\":", c -> readValueSpecification(c)),
-                FrontRead.component(r, "PDataQualityRelationComparison.target", ",\"target\":", c -> readValueSpecification(c)),
+                FrontRead.component(r, "PDataQualityRelationComparison.source", ",\"source\":", c -> readLambdaFunction(c, false)),
+                FrontRead.component(r, "PDataQualityRelationComparison.target", ",\"target\":", c -> readLambdaFunction(c, false)),
                 FrontRead.component(r, "PDataQualityRelationComparison.keys", ",\"keys\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
                 FrontRead.component(r, "PDataQualityRelationComparison.columnsToCompare", ",\"columnsToCompare\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
                 FrontRead.nullableComponent(r, "PDataQualityRelationComparison.expectedMatch", ",\"expectedMatch\":", c -> FrontRead.doubleValue(c)),
@@ -675,7 +676,7 @@ final class FrontRecords {
                 FrontRead.component(r, "PDataQualityRelationValidation.name", ",\"name\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "PDataQualityRelationValidation.stereotypes", ",\"stereotypes\":", c -> FrontRead.list(c, x0 -> readPStereotype(x0, false))),
                 FrontRead.component(r, "PDataQualityRelationValidation.taggedValues", ",\"taggedValues\":", c -> FrontRead.list(c, x0 -> readPTaggedValue(x0, false))),
-                FrontRead.component(r, "PDataQualityRelationValidation.query", ",\"query\":", c -> readValueSpecification(c)),
+                FrontRead.component(r, "PDataQualityRelationValidation.query", ",\"query\":", c -> readLambdaFunction(c, false)),
                 FrontRead.component(r, "PDataQualityRelationValidation.validations", ",\"validations\":", c -> FrontRead.list(c, x0 -> readPDqRelationCheck(x0, false))),
                 FrontRead.nullableComponent(r, "PDataQualityRelationValidation.testSuites", ",\"testSuites\":", c -> FrontRead.list(c, x0 -> readPDqTestSuite(x0, false))),
                 FrontRead.nullableComponent(r, "PDataQualityRelationValidation.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
@@ -693,10 +694,10 @@ final class FrontRecords {
                 FrontRead.component(r, "PDataQualityValidation.contextKind", ",\"contextKind\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "PDataQualityValidation.contextPath", ",\"contextPath\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PDataQualityValidation.contextPathSpan", ",\"contextPathSpan\":", c -> readSourceInfo(c, false)),
-                FrontRead.nullableComponent(r, "PDataQualityValidation.contextSecond", ",\"contextSecond\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDataQualityValidation.contextSecond", ",\"contextSecond\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PDataQualityValidation.contextSecondSpan", ",\"contextSecondSpan\":", c -> readSourceInfo(c, false)),
                 FrontRead.component(r, "PDataQualityValidation.validationTree", ",\"validationTree\":", c -> readPDqTreeNode(c, false)),
-                FrontRead.nullableComponent(r, "PDataQualityValidation.filter", ",\"filter\":", c -> readValueSpecification(c)),
+                FrontRead.nullableComponent(r, "PDataQualityValidation.filter", ",\"filter\":", c -> readLambdaFunction(c, false)),
                 FrontRead.nullableComponent(r, "PDataQualityValidation.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
@@ -1072,6 +1073,17 @@ final class FrontRecords {
                 FrontRead.component(r, "PDeephavenDatabasePDeephavenTable.columns", ",\"columns\":", c -> FrontRead.list(c, x0 -> readPDeephavenColumn(x0, false)))));
     }
 
+    static com.legend.protocol.Protocol.PDeephavenSpec readPDeephavenSpec(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PDeephavenSpec", new com.legend.protocol.Protocol.PDeephavenSpec(
+                FrontRead.component(r, "PDeephavenSpec.host", tagged ? ",\"host\":" : "\"host\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDeephavenSpec.port", ",\"port\":", c -> FrontRead.longValue(c)),
+                FrontRead.component(r, "PDeephavenSpec.useTls", ",\"useTls\":", c -> FrontRead.bool(c)),
+                FrontRead.nullableComponent(r, "PDeephavenSpec.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.Protocol.PDefaultValue readPDefaultValue(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -1088,6 +1100,42 @@ final class FrontRecords {
         return FrontRead.close(r, "PDelegatedKerberos", new com.legend.protocol.Protocol.PDelegatedKerberos(
                 FrontRead.nullableComponent(r, "PDelegatedKerberos.serverPrincipal", tagged ? ",\"serverPrincipal\":" : "\"serverPrincipal\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PDelegatedKerberos.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PDeployment readPDeployment(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PDeployment", new com.legend.protocol.Protocol.PDeployment(
+                FrontRead.component(r, "PDeployment.pkg", tagged ? ",\"pkg\":" : "\"pkg\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDeployment.name", ",\"name\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDeployment.stereotypes", ",\"stereotypes\":", c -> FrontRead.list(c, x0 -> readPStereotype(x0, false))),
+                FrontRead.component(r, "PDeployment.taggedValues", ",\"taggedValues\":", c -> FrontRead.list(c, x0 -> readPTaggedValue(x0, false))),
+                FrontRead.component(r, "PDeployment.deploys", ",\"deploys\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
+                FrontRead.component(r, "PDeployment.sources", ",\"sources\":", c -> FrontRead.list(c, x0 -> readPDeploymentSource(x0, false))),
+                FrontRead.nullableComponent(r, "PDeployment.live", ",\"live\":", c -> readPDeploymentTarget(c, false)),
+                FrontRead.nullableComponent(r, "PDeployment.history", ",\"history\":", c -> readPDeploymentTarget(c, false)),
+                FrontRead.nullableComponent(r, "PDeployment.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PDeploymentSource readPDeploymentSource(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PDeploymentSource", new com.legend.protocol.Protocol.PDeploymentSource(
+                FrontRead.component(r, "PDeploymentSource.connection", tagged ? ",\"connection\":" : "\"connection\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PDeploymentSource.stores", ",\"stores\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0)))));
+    }
+
+    static com.legend.protocol.Protocol.PDeploymentTarget readPDeploymentTarget(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PDeploymentTarget", new com.legend.protocol.Protocol.PDeploymentTarget(
+                FrontRead.component(r, "PDeploymentTarget.connection", tagged ? ",\"connection\":" : "\"connection\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PDeploymentTarget.format", ",\"format\":", c -> com.legend.protocol.Protocol.PTableFormat.valueOf(FrontRead.string(c))),
+                FrontRead.nullableComponent(r, "PDeploymentTarget.catalog", ",\"catalog\":", c -> readPTableCatalog(c, false)),
+                FrontRead.component(r, "PDeploymentTarget.keep", ",\"keep\":", c -> FrontRead.list(c, x0 -> readPKeep(x0, false)))));
     }
 
     static com.legend.protocol.Protocol.PDiagram readPDiagram(FrontRead.Cursor r, boolean tagged) {
@@ -1119,7 +1167,7 @@ final class FrontRecords {
         return FrontRead.close(r, "PDqRelationCheck", new com.legend.protocol.Protocol.PDqRelationCheck(
                 FrontRead.component(r, "PDqRelationCheck.name", tagged ? ",\"name\":" : "\"name\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PDqRelationCheck.description", ",\"description\":", c -> FrontRead.string(c)),
-                FrontRead.component(r, "PDqRelationCheck.assertion", ",\"assertion\":", c -> readValueSpecification(c)),
+                FrontRead.component(r, "PDqRelationCheck.assertion", ",\"assertion\":", c -> readLambdaFunction(c, false)),
                 FrontRead.nullableComponent(r, "PDqRelationCheck.type", ",\"type\":", c -> FrontRead.string(c))));
     }
 
@@ -1403,6 +1451,15 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PFileGeneration.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PFilesSpec readPFilesSpec(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PFilesSpec", new com.legend.protocol.Protocol.PFilesSpec(
+                FrontRead.component(r, "PFilesSpec.location", tagged ? ",\"location\":" : "\"location\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PFilesSpec.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.Protocol.PFilterMapping readPFilterMapping(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -1475,7 +1532,7 @@ final class FrontRecords {
                 FrontRead.component(r, "PFunctionTest.id", tagged ? ",\"id\":" : "\"id\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PFunctionTest.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false)),
                 FrontRead.component(r, "PFunctionTest.parameters", ",\"parameters\":", c -> FrontRead.list(c, x0 -> readPTestParam(x0, false))),
-                FrontRead.nullableComponent(r, "PFunctionTest.assertion", ",\"assertion\":", c -> readPAssertion(c)),
+                FrontRead.nullableComponent(r, "PFunctionTest.assertion", ",\"assertion\":", c -> readPTestAssertion(c, false)),
                 FrontRead.nullableComponent(r, "PFunctionTest.doc", ",\"doc\":", c -> FrontRead.string(c))));
     }
 
@@ -1600,6 +1657,16 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PH2Local.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PIcebergSpec readPIcebergSpec(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIcebergSpec", new com.legend.protocol.Protocol.PIcebergSpec(
+                FrontRead.component(r, "PIcebergSpec.uri", tagged ? ",\"uri\":" : "\"uri\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIcebergSpec.warehouse", ",\"warehouse\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIcebergSpec.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.Protocol.PIdentifiedConnection readPIdentifiedConnection(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -1618,6 +1685,237 @@ final class FrontRecords {
                 FrontRead.component(r, "PIncludedStoreSpec.path", tagged ? ",\"path\":" : "\"path\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "PIncludedStoreSpec.storeType", ",\"storeType\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PIncludedStoreSpec.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngest readPIngest(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngest", new com.legend.protocol.Protocol.PIngest(
+                FrontRead.component(r, "PIngest.pkg", tagged ? ",\"pkg\":" : "\"pkg\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngest.name", ",\"name\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngest.stereotypes", ",\"stereotypes\":", c -> FrontRead.list(c, x0 -> readPStereotype(x0, false))),
+                FrontRead.component(r, "PIngest.taggedValues", ",\"taggedValues\":", c -> FrontRead.list(c, x0 -> readPTaggedValue(x0, false))),
+                FrontRead.nullableComponent(r, "PIngest.readMode", ",\"readMode\":", c -> readPIngestReadMode(c, false)),
+                FrontRead.nullableComponent(r, "PIngest.schedule", ",\"schedule\":", c -> readPIngestSchedule(c)),
+                FrontRead.nullableComponent(r, "PIngest.owner", ",\"owner\":", c -> readPIngestOwner(c, false)),
+                FrontRead.nullableComponent(r, "PIngest.datasetGroup", ",\"datasetGroup\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngest.writeMode", ",\"writeMode\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngest.businessTime", ",\"businessTime\":", c -> readPIngestBusinessTime(c, false)),
+                FrontRead.nullableComponent(r, "PIngest.autoTrigger", ",\"autoTrigger\":", c -> FrontRead.bool(c)),
+                FrontRead.nullableComponent(r, "PIngest.barrier", ",\"barrier\":", c -> readLambdaFunction(c, false)),
+                FrontRead.nullableComponent(r, "PIngest.batchAttributesType", ",\"batchAttributesType\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngest.datasets", ",\"datasets\":", c -> FrontRead.list(c, x0 -> readPIngestDataset(x0, false))),
+                FrontRead.nullableComponent(r, "PIngest.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestBusinessTime readPIngestBusinessTime(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestBusinessTime", new com.legend.protocol.Protocol.PIngestBusinessTime(
+                FrontRead.nullableComponent(r, "PIngestBusinessTime.field", tagged ? ",\"field\":" : "\"field\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestBusinessTime.passThrough", ",\"passThrough\":", c -> readPIngestPassThrough(c, false)),
+                FrontRead.nullableComponent(r, "PIngestBusinessTime.coalesceTimelineMode", ",\"coalesceTimelineMode\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestColumnOverride readPIngestColumnOverride(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestColumnOverride", new com.legend.protocol.Protocol.PIngestColumnOverride(
+                FrontRead.component(r, "PIngestColumnOverride.column", tagged ? ",\"column\":" : "\"column\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestColumnOverride.times", ",\"times\":", c -> readPIngestTimes(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestColumns readPIngestColumns(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestColumns", new com.legend.protocol.Protocol.PIngestColumns(
+                FrontRead.component(r, "PIngestColumns.columns", tagged ? ",\"columns\":" : "\"columns\":", c -> FrontRead.list(c, x0 -> readTypeExpressionColumn(x0, false)))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestDaily readPIngestDaily(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestDaily", new com.legend.protocol.Protocol.PIngestDaily(
+                FrontRead.component(r, "PIngestDaily.time", tagged ? ",\"time\":" : "\"time\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestDaily.zone", ",\"zone\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestDataset readPIngestDataset(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestDataset", new com.legend.protocol.Protocol.PIngestDataset(
+                FrontRead.component(r, "PIngestDataset.name", tagged ? ",\"name\":" : "\"name\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestDataset.primaryKey", ",\"primaryKey\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
+                FrontRead.component(r, "PIngestDataset.source", ",\"source\":", c -> readPIngestSource(c)),
+                FrontRead.nullableComponent(r, "PIngestDataset.writeMode", ",\"writeMode\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestDataset.businessTime", ",\"businessTime\":", c -> readPIngestBusinessTime(c, false)),
+                FrontRead.nullableComponent(r, "PIngestDataset.retention", ",\"retention\":", c -> readPIngestRetention(c)),
+                FrontRead.nullableComponent(r, "PIngestDataset.privacyClassification", ",\"privacyClassification\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestDataset.ingestPartitionColumns", ",\"ingestPartitionColumns\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
+                FrontRead.component(r, "PIngestDataset.storageLayoutPartitionColumns", ",\"storageLayoutPartitionColumns\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
+                FrontRead.component(r, "PIngestDataset.storageLayoutClusterColumns", ",\"storageLayoutClusterColumns\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
+                FrontRead.component(r, "PIngestDataset.preprocessors", ",\"preprocessors\":", c -> FrontRead.list(c, x0 -> readPIngestPreprocessor(x0))),
+                FrontRead.nullableComponent(r, "PIngestDataset.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestDeleteIndicator readPIngestDeleteIndicator(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestDeleteIndicator", new com.legend.protocol.Protocol.PIngestDeleteIndicator(
+                FrontRead.component(r, "PIngestDeleteIndicator.deleteField", tagged ? ",\"deleteField\":" : "\"deleteField\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestDeleteIndicator.deleteValues", ",\"deleteValues\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0)))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestEvery readPIngestEvery(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestEvery", new com.legend.protocol.Protocol.PIngestEvery(
+                FrontRead.component(r, "PIngestEvery.period", tagged ? ",\"period\":" : "\"period\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestFilterOutExactDuplicateRecords readPIngestFilterOutExactDuplicateRecords(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestFilterOutExactDuplicateRecords", new com.legend.protocol.Protocol.PIngestFilterOutExactDuplicateRecords());
+    }
+
+    static com.legend.protocol.Protocol.PIngestFormat readPIngestFormat(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestFormat", new com.legend.protocol.Protocol.PIngestFormat(
+                FrontRead.component(r, "PIngestFormat.type", tagged ? ",\"type\":" : "\"type\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestFormat.layout", ",\"layout\":", c -> readPIngestLayout(c, false)),
+                FrontRead.component(r, "PIngestFormat.times", ",\"times\":", c -> readPIngestTimes(c, false)),
+                FrontRead.component(r, "PIngestFormat.columnOverrides", ",\"columnOverrides\":", c -> FrontRead.list(c, x0 -> readPIngestColumnOverride(x0, false))),
+                FrontRead.component(r, "PIngestFormat.scanned", ",\"scanned\":", c -> readPIngestScan(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestFunction readPIngestFunction(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestFunction", new com.legend.protocol.Protocol.PIngestFunction(
+                FrontRead.component(r, "PIngestFunction.function", tagged ? ",\"function\":" : "\"function\":", c -> readLambdaFunction(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestLast readPIngestLast(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestLast", new com.legend.protocol.Protocol.PIngestLast(
+                FrontRead.component(r, "PIngestLast.duration", tagged ? ",\"duration\":" : "\"duration\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestLastRows readPIngestLastRows(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestLastRows", new com.legend.protocol.Protocol.PIngestLastRows(
+                FrontRead.component(r, "PIngestLastRows.rows", tagged ? ",\"rows\":" : "\"rows\":", c -> FrontRead.longValue(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestLayout readPIngestLayout(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestLayout", new com.legend.protocol.Protocol.PIngestLayout(
+                FrontRead.nullableComponent(r, "PIngestLayout.fieldDelimiter", tagged ? ",\"fieldDelimiter\":" : "\"fieldDelimiter\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestLayout.recordDelimiter", ",\"recordDelimiter\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestLayout.headerRowsToSkipCount", ",\"headerRowsToSkipCount\":", c -> FrontRead.longValue(c)),
+                FrontRead.nullableComponent(r, "PIngestLayout.parseHeader", ",\"parseHeader\":", c -> FrontRead.bool(c)),
+                FrontRead.nullableComponent(r, "PIngestLayout.quoteCharacter", ",\"quoteCharacter\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestLayout.escapeCharacter", ",\"escapeCharacter\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestLayout.replaceInvalidCharacters", ",\"replaceInvalidCharacters\":", c -> FrontRead.bool(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestOverwriteOnSnapshot readPIngestOverwriteOnSnapshot(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestOverwriteOnSnapshot", new com.legend.protocol.Protocol.PIngestOverwriteOnSnapshot());
+    }
+
+    static com.legend.protocol.Protocol.PIngestOwner readPIngestOwner(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestOwner", new com.legend.protocol.Protocol.PIngestOwner(
+                FrontRead.component(r, "PIngestOwner.production", tagged ? ",\"production\":" : "\"production\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestOwner.prodParallel", ",\"prodParallel\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestPassThrough readPIngestPassThrough(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestPassThrough", new com.legend.protocol.Protocol.PIngestPassThrough(
+                FrontRead.component(r, "PIngestPassThrough.lakeFrom", tagged ? ",\"lakeFrom\":" : "\"lakeFrom\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestPassThrough.lakeThru", ",\"lakeThru\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestPassThrough.disableBusinessTimelineValidation", ",\"disableBusinessTimelineValidation\":", c -> FrontRead.bool(c)),
+                FrontRead.nullableComponent(r, "PIngestPassThrough.infinityDate", ",\"infinityDate\":", c -> readValueSpecification(c)),
+                FrontRead.nullableComponent(r, "PIngestPassThrough.lakeThruInfinityCutoff", ",\"lakeThruInfinityCutoff\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestReadMode readPIngestReadMode(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestReadMode", new com.legend.protocol.Protocol.PIngestReadMode(
+                FrontRead.component(r, "PIngestReadMode.kind", tagged ? ",\"kind\":" : "\"kind\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestReadMode.format", ",\"format\":", c -> readPIngestFormat(c, false)),
+                FrontRead.nullableComponent(r, "PIngestReadMode.deleteIndicator", ",\"deleteIndicator\":", c -> readPIngestDeleteIndicator(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestScan readPIngestScan(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestScan", new com.legend.protocol.Protocol.PIngestScan(
+                FrontRead.nullableComponent(r, "PIngestScan.useVectorizedScanner", tagged ? ",\"useVectorizedScanner\":" : "\"useVectorizedScanner\":", c -> FrontRead.bool(c)),
+                FrontRead.nullableComponent(r, "PIngestScan.replaceInvalidCharacters", ",\"replaceInvalidCharacters\":", c -> FrontRead.bool(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestTakeMaxVersionFieldRecord readPIngestTakeMaxVersionFieldRecord(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestTakeMaxVersionFieldRecord", new com.legend.protocol.Protocol.PIngestTakeMaxVersionFieldRecord(
+                FrontRead.nullableComponent(r, "PIngestTakeMaxVersionFieldRecord.versionField", tagged ? ",\"versionField\":" : "\"versionField\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PIngestTakeMaxVersionFieldRecord.requireIncreasingVersion", ",\"requireIncreasingVersion\":", c -> FrontRead.bool(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestTimes readPIngestTimes(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestTimes", new com.legend.protocol.Protocol.PIngestTimes(
+                FrontRead.nullableComponent(r, "PIngestTimes.dateFormat", tagged ? ",\"dateFormat\":" : "\"dateFormat\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestTimes.timestampFormat", ",\"timestampFormat\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PIngestTimes.timeZone", ",\"timeZone\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PIngestTrimLeadingWhitespace readPIngestTrimLeadingWhitespace(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestTrimLeadingWhitespace", new com.legend.protocol.Protocol.PIngestTrimLeadingWhitespace());
+    }
+
+    static com.legend.protocol.Protocol.PIngestTrimTrailingWhitespace readPIngestTrimTrailingWhitespace(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PIngestTrimTrailingWhitespace", new com.legend.protocol.Protocol.PIngestTrimTrailingWhitespace());
     }
 
     static com.legend.protocol.Protocol.PInlineEmbeddedPropertyMapping readPInlineEmbeddedPropertyMapping(FrontRead.Cursor r, boolean tagged) {
@@ -1656,6 +1954,62 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PJsonModelConnection.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PKafkaSpec readPKafkaSpec(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKafkaSpec", new com.legend.protocol.Protocol.PKafkaSpec(
+                FrontRead.component(r, "PKafkaSpec.bootstrapServers", tagged ? ",\"bootstrapServers\":" : "\"bootstrapServers\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PKafkaSpec.schemaRegistry", ",\"schemaRegistry\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PKafkaSpec.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PKeep readPKeep(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKeep", new com.legend.protocol.Protocol.PKeep(
+                FrontRead.component(r, "PKeep.scope", tagged ? ",\"scope\":" : "\"scope\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PKeep.rule", ",\"rule\":", c -> readPKeepRule(c))));
+    }
+
+    static com.legend.protocol.Protocol.PKeepAll readPKeepAll(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKeepAll", new com.legend.protocol.Protocol.PKeepAll());
+    }
+
+    static com.legend.protocol.Protocol.PKeepCurrent readPKeepCurrent(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKeepCurrent", new com.legend.protocol.Protocol.PKeepCurrent());
+    }
+
+    static com.legend.protocol.Protocol.PKeepFor readPKeepFor(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKeepFor", new com.legend.protocol.Protocol.PKeepFor(
+                FrontRead.component(r, "PKeepFor.duration", tagged ? ",\"duration\":" : "\"duration\":", c -> FrontRead.string(c))));
+    }
+
+    static com.legend.protocol.Protocol.PKeepRows readPKeepRows(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKeepRows", new com.legend.protocol.Protocol.PKeepRows(
+                FrontRead.component(r, "PKeepRows.rows", tagged ? ",\"rows\":" : "\"rows\":", c -> FrontRead.longValue(c))));
+    }
+
+    static com.legend.protocol.Protocol.PKeepVersions readPKeepVersions(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PKeepVersions", new com.legend.protocol.Protocol.PKeepVersions());
+    }
+
     static com.legend.protocol.Protocol.PKerberosAuth readPKerberosAuth(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -1677,6 +2031,19 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PKeyedExecution.embeddedRuntime", ",\"embeddedRuntime\":", c -> readPEmbeddedRuntime(c, false)),
                 FrontRead.nullableComponent(r, "PKeyedExecution.runtimeComponents", ",\"runtimeComponents\":", c -> readPRuntimeComponents(c, false)),
                 FrontRead.nullableComponent(r, "PKeyedExecution.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PLakehouseAccessPoint readPLakehouseAccessPoint(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PLakehouseAccessPoint", new com.legend.protocol.Protocol.PLakehouseAccessPoint(
+                FrontRead.component(r, "PLakehouseAccessPoint.id", tagged ? ",\"id\":" : "\"id\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PLakehouseAccessPoint.description", ",\"description\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PLakehouseAccessPoint.targetEnvironment", ",\"targetEnvironment\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PLakehouseAccessPoint.classification", ",\"classification\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PLakehouseAccessPoint.func", ",\"func\":", c -> readLambdaFunction(c, false)),
+                FrontRead.component(r, "PLakehouseAccessPoint.reproducible", ",\"reproducible\":", c -> FrontRead.bool(c))));
     }
 
     static com.legend.protocol.Protocol.PLambdaParam readPLambdaParam(FrontRead.Cursor r, boolean tagged) {
@@ -2268,6 +2635,15 @@ final class FrontRecords {
                 FrontRead.component(r, "PPostValidationAssertion.id", tagged ? ",\"id\":" : "\"id\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "PPostValidationAssertion.assertion", ",\"assertion\":", c -> readValueSpecification(c)),
                 FrontRead.nullableComponent(r, "PPostValidationAssertion.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
+    static com.legend.protocol.Protocol.PPreSharedKey readPPreSharedKey(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PPreSharedKey", new com.legend.protocol.Protocol.PPreSharedKey(
+                FrontRead.component(r, "PPreSharedKey.keyVaultReference", tagged ? ",\"keyVaultReference\":" : "\"keyVaultReference\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PPreSharedKey.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
     static com.legend.protocol.Protocol.PPrimitive readPPrimitive(FrontRead.Cursor r, boolean tagged) {
@@ -2935,6 +3311,15 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PServiceTestSuitePSuiteTest.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PSimulatedSpec readPSimulatedSpec(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PSimulatedSpec", new com.legend.protocol.Protocol.PSimulatedSpec(
+                FrontRead.component(r, "PSimulatedSpec.world", tagged ? ",\"world\":" : "\"world\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "PSimulatedSpec.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.Protocol.PSingleExecution readPSingleExecution(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -3145,6 +3530,15 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PSuperType.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.Protocol.PTableCatalog readPTableCatalog(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "PTableCatalog", new com.legend.protocol.Protocol.PTableCatalog(
+                FrontRead.component(r, "PTableCatalog.connection", tagged ? ",\"connection\":" : "\"connection\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "PTableCatalog.namespace", ",\"namespace\":", c -> FrontRead.string(c))));
+    }
+
     static com.legend.protocol.Protocol.PTableMapper readPTableMapper(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -3236,7 +3630,7 @@ final class FrontRecords {
         return FrontRead.close(r, "PTestData", new com.legend.protocol.Protocol.PTestData(
                 FrontRead.component(r, "PTestData.storePath", tagged ? ",\"storePath\":" : "\"storePath\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PTestData.storeSpan", ",\"storeSpan\":", c -> readSourceInfo(c, false)),
-                FrontRead.component(r, "PTestData.data", ",\"data\":", c -> readPTestPayload(c)),
+                FrontRead.component(r, "PTestData.data", ",\"data\":", c -> readPEmbeddedDataValue(c)),
                 FrontRead.nullableComponent(r, "PTestData.pointerType", ",\"pointerType\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "PTestData.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
@@ -3249,85 +3643,6 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "PTestParam.name", tagged ? ",\"name\":" : "\"name\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "PTestParam.value", ",\"value\":", c -> readValueSpecification(c)),
                 FrontRead.nullableComponent(r, "PTestParam.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.CsvTable readPTestPayloadCsvTable(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadCsvTable", new com.legend.protocol.Protocol.PTestPayload.CsvTable(
-                FrontRead.component(r, "PTestPayloadCsvTable.schema", tagged ? ",\"schema\":" : "\"schema\":", c -> FrontRead.string(c)),
-                FrontRead.component(r, "PTestPayloadCsvTable.table", ",\"table\":", c -> FrontRead.string(c)),
-                FrontRead.nullableComponent(r, "PTestPayloadCsvTable.values", ",\"values\":", c -> FrontRead.string(c)),
-                FrontRead.nullableComponent(r, "PTestPayloadCsvTable.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.ExternalFormat readPTestPayloadExternalFormat(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadExternalFormat", new com.legend.protocol.Protocol.PTestPayload.ExternalFormat(
-                FrontRead.component(r, "PTestPayloadExternalFormat.contentType", tagged ? ",\"contentType\":" : "\"contentType\":", c -> FrontRead.string(c)),
-                FrontRead.component(r, "PTestPayloadExternalFormat.data", ",\"data\":", c -> FrontRead.string(c)),
-                FrontRead.nullableComponent(r, "PTestPayloadExternalFormat.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.ModelEmbedded readPTestPayloadModelEmbedded(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadModelEmbedded", new com.legend.protocol.Protocol.PTestPayload.ModelEmbedded(
-                FrontRead.component(r, "PTestPayloadModelEmbedded.model", tagged ? ",\"model\":" : "\"model\":", c -> FrontRead.string(c)),
-                FrontRead.component(r, "PTestPayloadModelEmbedded.data", ",\"data\":", c -> readPTestPayloadExternalFormat(c, false)),
-                FrontRead.nullableComponent(r, "PTestPayloadModelEmbedded.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.ModelStoreData readPTestPayloadModelStoreData(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadModelStoreData", new com.legend.protocol.Protocol.PTestPayload.ModelStoreData(
-                FrontRead.component(r, "PTestPayloadModelStoreData.modelData", tagged ? ",\"modelData\":" : "\"modelData\":", c -> FrontRead.list(c, x0 -> readPTestPayloadModelEmbedded(x0, false))),
-                FrontRead.nullableComponent(r, "PTestPayloadModelStoreData.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.Reference readPTestPayloadReference(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadReference", new com.legend.protocol.Protocol.PTestPayload.Reference(
-                FrontRead.component(r, "PTestPayloadReference.path", tagged ? ",\"path\":" : "\"path\":", c -> FrontRead.string(c)),
-                FrontRead.nullableComponent(r, "PTestPayloadReference.refType", ",\"refType\":", c -> FrontRead.string(c)),
-                FrontRead.nullableComponent(r, "PTestPayloadReference.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.RelationElement readPTestPayloadRelationElement(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadRelationElement", new com.legend.protocol.Protocol.PTestPayload.RelationElement(
-                FrontRead.component(r, "PTestPayloadRelationElement.columns", tagged ? ",\"columns\":" : "\"columns\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
-                FrontRead.component(r, "PTestPayloadRelationElement.paths", ",\"paths\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
-                FrontRead.component(r, "PTestPayloadRelationElement.rows", ",\"rows\":", c -> FrontRead.list(c, x0 -> FrontRead.list(x0, x1 -> FrontRead.string(x1)))),
-                FrontRead.nullableComponent(r, "PTestPayloadRelationElement.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.RelationElements readPTestPayloadRelationElements(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadRelationElements", new com.legend.protocol.Protocol.PTestPayload.RelationElements(
-                FrontRead.component(r, "PTestPayloadRelationElements.elements", tagged ? ",\"elements\":" : "\"elements\":", c -> FrontRead.list(c, x0 -> readPTestPayloadRelationElement(x0, false))),
-                FrontRead.nullableComponent(r, "PTestPayloadRelationElements.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload.RelationalCsv readPTestPayloadRelationalCsv(FrontRead.Cursor r, boolean tagged) {
-        if (!tagged) {
-            FrontRead.open(r);
-        }
-        return FrontRead.close(r, "PTestPayloadRelationalCsv", new com.legend.protocol.Protocol.PTestPayload.RelationalCsv(
-                FrontRead.component(r, "PTestPayloadRelationalCsv.tables", tagged ? ",\"tables\":" : "\"tables\":", c -> FrontRead.list(c, x0 -> readPTestPayloadCsvTable(x0, false))),
-                FrontRead.nullableComponent(r, "PTestPayloadRelationalCsv.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }
 
     static com.legend.protocol.Protocol.PTestSuite readPTestSuite(FrontRead.Cursor r, boolean tagged) {
@@ -3715,6 +4030,17 @@ final class FrontRecords {
                 FrontRead.nullableComponent(r, "ColSpecArray.pos", ",\"pos\":", c -> readSourceInfo(c, false))));
     }
 
+    static com.legend.protocol.spec.DataProductAccessor readDataProductAccessor(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "DataProductAccessor", new com.legend.protocol.spec.DataProductAccessor(
+                FrontRead.component(r, "DataProductAccessor.product", tagged ? ",\"product\":" : "\"product\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "DataProductAccessor.accessPoint", ",\"accessPoint\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "DataProductAccessor.values", ",\"values\":", c -> FrontRead.list(c, x0 -> readValueSpecification(x0))),
+                FrontRead.nullableComponent(r, "DataProductAccessor.pos", ",\"pos\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.spec.EnumValue readEnumValue(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -4059,6 +4385,17 @@ final class FrontRecords {
                 FrontRead.component(r, "GraphFetchLiteralSubTypeNode.subTrees", ",\"subTrees\":", c -> FrontRead.list(c, x0 -> readGraphFetchLiteralNode(x0, false)))));
     }
 
+    static com.legend.protocol.spec.IngestAccessor readIngestAccessor(FrontRead.Cursor r, boolean tagged) {
+        if (!tagged) {
+            FrontRead.open(r);
+        }
+        return FrontRead.close(r, "IngestAccessor", new com.legend.protocol.spec.IngestAccessor(
+                FrontRead.component(r, "IngestAccessor.ingest", tagged ? ",\"ingest\":" : "\"ingest\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "IngestAccessor.dataset", ",\"dataset\":", c -> FrontRead.string(c)),
+                FrontRead.nullableComponent(r, "IngestAccessor.qualifier", ",\"qualifier\":", c -> com.legend.protocol.spec.IngestAccessor.Qualifier.valueOf(FrontRead.string(c))),
+                FrontRead.nullableComponent(r, "IngestAccessor.pos", ",\"pos\":", c -> readSourceInfo(c, false))));
+    }
+
     static com.legend.protocol.spec.KeyExpression readKeyExpression(FrontRead.Cursor r, boolean tagged) {
         if (!tagged) {
             FrontRead.open(r);
@@ -4106,8 +4443,7 @@ final class FrontRecords {
         return FrontRead.close(r, "NewInstanceCast", new com.legend.protocol.spec.NewInstanceCast(
                 FrontRead.component(r, "NewInstanceCast.className", tagged ? ",\"className\":" : "\"className\":", c -> FrontRead.string(c)),
                 FrontRead.component(r, "NewInstanceCast.typeArguments", ",\"typeArguments\":", c -> FrontRead.list(c, x0 -> readTypeExpression(x0))),
-                FrontRead.component(r, "NewInstanceCast.src", ",\"src\":", c -> readValueSpecification(c)),
-                FrontRead.nullableComponent(r, "NewInstanceCast.targetSetId", ",\"targetSetId\":", c -> FrontRead.string(c))));
+                FrontRead.component(r, "NewInstanceCast.src", ",\"src\":", c -> readValueSpecification(c))));
     }
 
     static com.legend.protocol.spec.PackageableElementPtr readPackageableElementPtr(FrontRead.Cursor r, boolean tagged) {
@@ -4435,12 +4771,14 @@ final class FrontRecords {
             case "protocol.Protocol$PClass" -> readPClass(r, true);
             case "protocol.Protocol$PConnection" -> readPConnection(r, true);
             case "protocol.Protocol$PDataElement" -> readPDataElement(r, true);
+            case "protocol.Protocol$PDataProduct" -> readPDataProduct(r, true);
             case "protocol.Protocol$PDataQualityRelationComparison" -> readPDataQualityRelationComparison(r, true);
             case "protocol.Protocol$PDataQualityRelationValidation" -> readPDataQualityRelationValidation(r, true);
             case "protocol.Protocol$PDataQualityValidation" -> readPDataQualityValidation(r, true);
             case "protocol.Protocol$PDataSpace" -> readPDataSpace(r, true);
             case "protocol.Protocol$PDatabase" -> readPDatabase(r, true);
             case "protocol.Protocol$PDeephavenDatabase" -> readPDeephavenDatabase(r, true);
+            case "protocol.Protocol$PDeployment" -> readPDeployment(r, true);
             case "protocol.Protocol$PDiagram" -> readPDiagram(r, true);
             case "protocol.Protocol$PElasticsearch7Cluster" -> readPElasticsearch7Cluster(r, true);
             case "protocol.Protocol$PEnumeration" -> readPEnumeration(r, true);
@@ -4449,6 +4787,7 @@ final class FrontRecords {
             case "protocol.Protocol$PFunction" -> readPFunction(r, true);
             case "protocol.Protocol$PFunctionActivator" -> readPFunctionActivator(r, true);
             case "protocol.Protocol$PGenerationSpecification" -> readPGenerationSpecification(r, true);
+            case "protocol.Protocol$PIngest" -> readPIngest(r, true);
             case "protocol.Protocol$PMapping" -> readPMapping(r, true);
             case "protocol.Protocol$PMeasure" -> readPMeasure(r, true);
             case "protocol.Protocol$PMongoDatabase" -> readPMongoDatabase(r, true);
@@ -4465,16 +4804,6 @@ final class FrontRecords {
             case "protocol.Protocol$PServiceStoreDefinition" -> readPServiceStoreDefinition(r, true);
             case "protocol.Protocol$PText" -> readPText(r, true);
             default -> throw new IllegalArgumentException("no protocol.Protocol$Element is tagged " + tag);
-        };
-    }
-
-    static com.legend.protocol.Protocol.PAssertion readPAssertion(FrontRead.Cursor r) {
-        String tag = FrontRead.tag(r);
-        return switch (tag) {
-            case "protocol.Protocol$PAssertion$EqualTo" -> readPAssertionEqualTo(r, true);
-            case "protocol.Protocol$PAssertion$EqualToJson" -> readPAssertionEqualToJson(r, true);
-            case "protocol.Protocol$PAssertion$EqualToRelation" -> readPAssertionEqualToRelation(r, true);
-            default -> throw new IllegalArgumentException("no protocol.Protocol$PAssertion is tagged " + tag);
         };
     }
 
@@ -4522,6 +4851,7 @@ final class FrontRecords {
             case "protocol.Protocol$PH2Default" -> readPH2Default(r, true);
             case "protocol.Protocol$PMiddleTierUserNamePassword" -> readPMiddleTierUserNamePassword(r, true);
             case "protocol.Protocol$POAuth" -> readPOAuth(r, true);
+            case "protocol.Protocol$PPreSharedKey" -> readPPreSharedKey(r, true);
             case "protocol.Protocol$PSnowflakePublic" -> readPSnowflakePublic(r, true);
             case "protocol.Protocol$PTestAuth" -> readPTestAuth(r, true);
             case "protocol.Protocol$PTrinoKerberosAuth" -> readPTrinoKerberosAuth(r, true);
@@ -4595,6 +4925,16 @@ final class FrontRecords {
         };
     }
 
+    static com.legend.protocol.Protocol.PDataQuality readPDataQuality(FrontRead.Cursor r) {
+        String tag = FrontRead.tag(r);
+        return switch (tag) {
+            case "protocol.Protocol$PDataQualityRelationComparison" -> readPDataQualityRelationComparison(r, true);
+            case "protocol.Protocol$PDataQualityRelationValidation" -> readPDataQualityRelationValidation(r, true);
+            case "protocol.Protocol$PDataQualityValidation" -> readPDataQualityValidation(r, true);
+            default -> throw new IllegalArgumentException("no protocol.Protocol$PDataQuality is tagged " + tag);
+        };
+    }
+
     static com.legend.protocol.Protocol.PDataSpaceSupport readPDataSpaceSupport(FrontRead.Cursor r) {
         String tag = FrontRead.tag(r);
         return switch (tag) {
@@ -4612,14 +4952,19 @@ final class FrontRecords {
             case "protocol.Protocol$PAuroraSpec" -> readPAuroraSpec(r, true);
             case "protocol.Protocol$PBigQuerySpec" -> readPBigQuerySpec(r, true);
             case "protocol.Protocol$PDatabricksSpec" -> readPDatabricksSpec(r, true);
+            case "protocol.Protocol$PDeephavenSpec" -> readPDeephavenSpec(r, true);
             case "protocol.Protocol$PDuckDBSpec" -> readPDuckDBSpec(r, true);
+            case "protocol.Protocol$PFilesSpec" -> readPFilesSpec(r, true);
             case "protocol.Protocol$PGlobalAuroraSpec" -> readPGlobalAuroraSpec(r, true);
             case "protocol.Protocol$PH2EmbeddedSpec" -> readPH2EmbeddedSpec(r, true);
             case "protocol.Protocol$PH2Local" -> readPH2Local(r, true);
+            case "protocol.Protocol$PIcebergSpec" -> readPIcebergSpec(r, true);
+            case "protocol.Protocol$PKafkaSpec" -> readPKafkaSpec(r, true);
             case "protocol.Protocol$PMemSqlSpec" -> readPMemSqlSpec(r, true);
             case "protocol.Protocol$POracleSpec" -> readPOracleSpec(r, true);
             case "protocol.Protocol$PRedshiftSpec" -> readPRedshiftSpec(r, true);
             case "protocol.Protocol$PSQLiteSpec" -> readPSQLiteSpec(r, true);
+            case "protocol.Protocol$PSimulatedSpec" -> readPSimulatedSpec(r, true);
             case "protocol.Protocol$PSnowflakeSpec" -> readPSnowflakeSpec(r, true);
             case "protocol.Protocol$PSpannerSpec" -> readPSpannerSpec(r, true);
             case "protocol.Protocol$PStaticSpec" -> readPStaticSpec(r, true);
@@ -4647,6 +4992,57 @@ final class FrontRecords {
             case "protocol.Protocol$PKeyedExecution" -> readPKeyedExecution(r, true);
             case "protocol.Protocol$PMultiKeyedExecution" -> readPMultiKeyedExecution(r, true);
             default -> throw new IllegalArgumentException("no protocol.Protocol$PExecutionParameters is tagged " + tag);
+        };
+    }
+
+    static com.legend.protocol.Protocol.PIngestPreprocessor readPIngestPreprocessor(FrontRead.Cursor r) {
+        String tag = FrontRead.tag(r);
+        return switch (tag) {
+            case "protocol.Protocol$PIngestFilterOutExactDuplicateRecords" -> readPIngestFilterOutExactDuplicateRecords(r, true);
+            case "protocol.Protocol$PIngestOverwriteOnSnapshot" -> readPIngestOverwriteOnSnapshot(r, true);
+            case "protocol.Protocol$PIngestTakeMaxVersionFieldRecord" -> readPIngestTakeMaxVersionFieldRecord(r, true);
+            case "protocol.Protocol$PIngestTrimLeadingWhitespace" -> readPIngestTrimLeadingWhitespace(r, true);
+            case "protocol.Protocol$PIngestTrimTrailingWhitespace" -> readPIngestTrimTrailingWhitespace(r, true);
+            default -> throw new IllegalArgumentException("no protocol.Protocol$PIngestPreprocessor is tagged " + tag);
+        };
+    }
+
+    static com.legend.protocol.Protocol.PIngestRetention readPIngestRetention(FrontRead.Cursor r) {
+        String tag = FrontRead.tag(r);
+        return switch (tag) {
+            case "protocol.Protocol$PIngestLast" -> readPIngestLast(r, true);
+            case "protocol.Protocol$PIngestLastRows" -> readPIngestLastRows(r, true);
+            default -> throw new IllegalArgumentException("no protocol.Protocol$PIngestRetention is tagged " + tag);
+        };
+    }
+
+    static com.legend.protocol.Protocol.PIngestSchedule readPIngestSchedule(FrontRead.Cursor r) {
+        String tag = FrontRead.tag(r);
+        return switch (tag) {
+            case "protocol.Protocol$PIngestDaily" -> readPIngestDaily(r, true);
+            case "protocol.Protocol$PIngestEvery" -> readPIngestEvery(r, true);
+            default -> throw new IllegalArgumentException("no protocol.Protocol$PIngestSchedule is tagged " + tag);
+        };
+    }
+
+    static com.legend.protocol.Protocol.PIngestSource readPIngestSource(FrontRead.Cursor r) {
+        String tag = FrontRead.tag(r);
+        return switch (tag) {
+            case "protocol.Protocol$PIngestColumns" -> readPIngestColumns(r, true);
+            case "protocol.Protocol$PIngestFunction" -> readPIngestFunction(r, true);
+            default -> throw new IllegalArgumentException("no protocol.Protocol$PIngestSource is tagged " + tag);
+        };
+    }
+
+    static com.legend.protocol.Protocol.PKeepRule readPKeepRule(FrontRead.Cursor r) {
+        String tag = FrontRead.tag(r);
+        return switch (tag) {
+            case "protocol.Protocol$PKeepAll" -> readPKeepAll(r, true);
+            case "protocol.Protocol$PKeepCurrent" -> readPKeepCurrent(r, true);
+            case "protocol.Protocol$PKeepFor" -> readPKeepFor(r, true);
+            case "protocol.Protocol$PKeepRows" -> readPKeepRows(r, true);
+            case "protocol.Protocol$PKeepVersions" -> readPKeepVersions(r, true);
+            default -> throw new IllegalArgumentException("no protocol.Protocol$PKeepRule is tagged " + tag);
         };
     }
 
@@ -4743,18 +5139,6 @@ final class FrontRecords {
             case "protocol.Protocol$PSsService" -> readPSsService(r, true);
             case "protocol.Protocol$PSsServiceGroup" -> readPSsServiceGroup(r, true);
             default -> throw new IllegalArgumentException("no protocol.Protocol$PServiceStoreElement is tagged " + tag);
-        };
-    }
-
-    static com.legend.protocol.Protocol.PTestPayload readPTestPayload(FrontRead.Cursor r) {
-        String tag = FrontRead.tag(r);
-        return switch (tag) {
-            case "protocol.Protocol$PTestPayload$ExternalFormat" -> readPTestPayloadExternalFormat(r, true);
-            case "protocol.Protocol$PTestPayload$ModelStoreData" -> readPTestPayloadModelStoreData(r, true);
-            case "protocol.Protocol$PTestPayload$Reference" -> readPTestPayloadReference(r, true);
-            case "protocol.Protocol$PTestPayload$RelationElements" -> readPTestPayloadRelationElements(r, true);
-            case "protocol.Protocol$PTestPayload$RelationalCsv" -> readPTestPayloadRelationalCsv(r, true);
-            default -> throw new IllegalArgumentException("no protocol.Protocol$PTestPayload is tagged " + tag);
         };
     }
 
@@ -4888,9 +5272,11 @@ final class FrontRecords {
             case "protocol.spec.CTime" -> readCTime(r, true);
             case "protocol.spec.ColSpec" -> readColSpec(r, true);
             case "protocol.spec.ColSpecArray" -> readColSpecArray(r, true);
+            case "protocol.spec.DataProductAccessor" -> readDataProductAccessor(r, true);
             case "protocol.spec.EnumValue" -> readEnumValue(r, true);
             case "protocol.spec.GqlIsland" -> readGqlIsland(r, true);
             case "protocol.spec.GraphFetchLiteral" -> readGraphFetchLiteral(r, true);
+            case "protocol.spec.IngestAccessor" -> readIngestAccessor(r, true);
             case "protocol.spec.LambdaFunction" -> readLambdaFunction(r, true);
             case "protocol.spec.NewInstance" -> readNewInstance(r, true);
             case "protocol.spec.NewInstanceCast" -> readNewInstanceCast(r, true);

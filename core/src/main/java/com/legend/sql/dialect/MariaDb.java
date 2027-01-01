@@ -336,6 +336,11 @@ public class MariaDb extends AnsiSqlRenderer {
         return true;
     }
 
+    @Override
+    protected boolean takesNamesInAnyCase() {
+        return true;
+    }
+
     /** The portable carrier strategies, star exclusions spelled out, the substring start clamp, explosions placed as
      *  markers in FROM (a JSON_TABLE), QUALIFY as a wrapping subselect, and a constant GROUP BY or ORDER BY key as an
      *  expression (an integer one is a position). A repeated subexpression is NOT bound once here (CommonSubexpressions,
@@ -347,7 +352,7 @@ public class MariaDb extends AnsiSqlRenderer {
                 new SubstringClamp(), new ExplosionMarkers.LateralUnnestAsMarker(),
                 new ExplosionMarkers.SelectListUnnestAsLateral(), new ExplosionMarkers.StarOverExplosionUnwrapped(),
                 new QualifyToSubselect(true), new WindowAggregatesAsCorrelated(Set.of(SqlAgg.Fn.STRING_AGG)),
-                new ConstantKeysAsExpressions());
+                new ConstantKeysAsExpressions(), new KeysWrittenOnce());
     }
 
     @Override
@@ -408,8 +413,10 @@ public class MariaDb extends AnsiSqlRenderer {
     /** The explosion markers in scope of the select being written: alias, then each exploded column's list. */
     private final Deque<Map<String, Map<String, SqlExpr>>> laterals = new ArrayDeque<>();
 
-    /** Root values written as their text ({@link #jsonIsBinary}), by identity. */
-    private final java.util.Set<SqlExpr> asText = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The root columns written as their text ({@link #jsonIsBinary}): each a projection {@link #delivered} made for
+     *  its place in the list, so a value listed twice is two of them. */
+    private final java.util.Set<SqlSelect.Projection> asText =
+            java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** The labels of the statement being rendered, as planned (its root's outputs before this dialect's passes). */
     private final Deque<List<com.legend.sql.OutputCol>> roots = new ArrayDeque<>();
@@ -681,20 +688,25 @@ public class MariaDb extends AnsiSqlRenderer {
         }
         List<SqlSelect.Projection> ps = new ArrayList<>();
         Map<String, SqlExpr> moved = new LinkedHashMap<>();
+        boolean texts = false;
         for (int i = 0; i < s.projections().size(); i++) {
             SqlSelect.Projection p = s.projections().get(i);
             SqlExpr value = deliveredValue(p.expr(), labels.get(i).type());
             SqlType label = labels.get(i).type();
-            if (jsonIsBinary() && (nested(label)) && !(value instanceof SqlExpr.Star)
-                    && !(value instanceof SqlExpr.StarExcept) && !(value instanceof SqlExpr.NullLit)) {
-                asText.add(value);
-            }
+            boolean text = jsonIsBinary() && (nested(label)) && !(value instanceof SqlExpr.Star)
+                    && !(value instanceof SqlExpr.StarExcept) && !(value instanceof SqlExpr.NullLit);
             if (value != p.expr() && p.outputName() != null) {
                 moved.put(p.outputName(), p.expr());
             }
-            ps.add(value == p.expr() ? p : new SqlSelect.Projection(value, p.outputName(), p.out()));
+            SqlSelect.Projection out = value != p.expr() ? new SqlSelect.Projection(value, p.outputName(), p.out())
+                    : text ? new SqlSelect.Projection(value, p.alias(), p.out()) : p;
+            if (text) {
+                asText.add(out);
+                texts = true;
+            }
+            ps.add(out);
         }
-        if (moved.isEmpty()) {
+        if (moved.isEmpty() && !texts) {
             return s;
         }
         List<SqlSelect.SortKey> order = new ArrayList<>();
@@ -1098,12 +1110,17 @@ public class MariaDb extends AnsiSqlRenderer {
     }
 
     @Override
-    protected SqlWriter expr(SqlWriter writer, SqlExpr e, int parentPrec) {
-        if (!asText.isEmpty() && asText.remove(e)) {
+    protected SqlWriter projectionValue(SqlWriter writer, SqlSelect.Projection p) {
+        if (!asText.isEmpty() && asText.remove(p)) {
             writer.append("CAST(");
-            expr(writer, e, 0);
+            super.projectionValue(writer, p);
             return writer.append(" AS CHAR)");
         }
+        return super.projectionValue(writer, p);
+    }
+
+    @Override
+    protected SqlWriter expr(SqlWriter writer, SqlExpr e, int parentPrec) {
         return switch (e) {
             case SqlExpr.ArrayLit a -> writer.append("JSON_ARRAY(").join(a.elements(), ", ", (w, x) -> w.piece(json(x)))
                     .append(")");
@@ -1953,6 +1970,7 @@ public class MariaDb extends AnsiSqlRenderer {
             case PURE_SPLIT_PART -> splitPartCall(writer, c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -2037,7 +2055,7 @@ public class MariaDb extends AnsiSqlRenderer {
             case FLOAT_TO_TEXT -> floatToText(writer, c.args().get(0));
             // a Float's full-precision text: the database's own CAST AS CHAR (its shortest digits), never laid out
             case FLOAT_FULL_TEXT -> castAs(writer, c.args().get(0), "CHAR");
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF ->
                     throw expandedFirst(c);
             // NULL-skipping, as DuckDB's (MariaDB's GREATEST/LEAST are NULL for any NULL argument)
             case GREATEST -> writer.piece(nullSkipping("GREATEST", a));
@@ -2085,8 +2103,8 @@ public class MariaDb extends AnsiSqlRenderer {
             // TO_BASE64 breaks its lines every 76 characters (measured); FROM_BASE64 wants the padding
             case ENCODE_BASE64 -> writer.append("REPLACE(TO_BASE64(").expr(a.get(0), 0)
                     .append("), CHAR(10 USING utf8mb4), '')");
-            case DECODE_BASE64 -> writer.append("CONVERT(FROM_BASE64(CONCAT(").expr(a.get(0), 0)
-                    .append(", REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(").expr(a.get(0), 0)
+            case DECODE_BASE64 -> writer.append("CONVERT(FROM_BASE64(CONCAT(").expr(unpaddedBase64(a.get(0)), 0)
+                    .append(", REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(").expr(unpaddedBase64(a.get(0)), 0)
                     .append("), 4), 4)))) USING utf8mb4)");
             case MD5 -> writer.append("MD5(").expr(a.get(0), 0).append(")");
             case SHA1 -> writer.append("SHA1(").expr(a.get(0), 0).append(")");
@@ -2097,11 +2115,12 @@ public class MariaDb extends AnsiSqlRenderer {
             case GUID -> writer.append("CAST(UUID() AS CHAR)");
             case RANDOM -> writer.append("RAND()");
             case FORMAT -> format(writer, a);
+            case ASKED_BEFORE -> throw askedNothingBefore();
             case CURRENT_USER_FN -> writer.append("SUBSTRING_INDEX(CURRENT_USER(), '@', 1)");
 
             // ---- temporal
             case TODAY -> writer.append("UTC_DATE()");
-            case NOW -> writer.append("UTC_TIMESTAMP(6)");
+            case NOW, CLOCK -> writer.append("UTC_TIMESTAMP(6)");
             case DATE_TRUNC_DAY -> writer.append("DATE(").expr(a.get(0), 0).append(")");
             case PARSE_DATE -> writer.piece(parsedDate(a.get(0)));
             case EXTRACT -> writer.piece(extract(a));
@@ -3169,6 +3188,8 @@ public class MariaDb extends AnsiSqlRenderer {
             case ARG_MAX -> argExtreme(writer, r, false);
             case ARG_MIN -> argExtreme(writer, r, true);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            // lite's ema, an ordered window's: no spelling here yet
+            case EMA -> throw unspelled(r);
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
@@ -3577,8 +3598,7 @@ public class MariaDb extends AnsiSqlRenderer {
      *  NULL, measured). */
     @Override
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
-        SqlWriter.Piece order = j.orderKeys().isEmpty() ? null : v -> v.join(j.orderKeys(), ", ",
-                (w, k) -> w.piece(elementSortOf(x -> x.expr(k.expr(), 0), !k.desc())));
+        SqlWriter.Piece order = j.orderKeys().isEmpty() ? null : v -> v.join(j.orderKeys(), ", ", this::orderKey);
         return writer.append("coalesce(").piece(arrayAgg(false, json(j.value()), order, false))
                 .append(", JSON_ARRAY())");
     }

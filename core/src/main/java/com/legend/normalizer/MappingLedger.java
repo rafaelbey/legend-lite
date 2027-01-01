@@ -6,6 +6,7 @@ package com.legend.normalizer;
 import com.legend.model.KeyThread;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.MappingDefinition;
+import com.legend.model.Withheld;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,25 +33,35 @@ final class MappingLedger {
      * reason is kept (a second reason for one key appends), never
      * first-wins or last-wins (audit 2026-09-15 P1-1: three policies on
      * one map masked real causes behind the generic multi-set text). */
-    final Map<com.legend.model.PoisonKey, String> poisons = new LinkedHashMap<>();
+    final Map<com.legend.model.PoisonKey, Withheld> poisons = new LinkedHashMap<>();
 
     /** Record {@code reason} against {@code key}; a prior reason is kept
      * and this one appended. */
     void poison(com.legend.model.PoisonKey key, String reason) {
-        poisons.merge(key, reason, (a, b) -> a.equals(b) ? a : a + "; " + b);
+        poison(key, new Withheld(reason, null));
     }
-    /** The per-element errors a STRICT build surfaces (B4: the translator
-     * records, the driver alone decides): a USER-model error the engine's
-     * compiler rejects (a {@code ModelException}), or an association on
-     * roadmap machinery — in element order; a MODULE build keeps them as
-     * poisons only. */
-    final List<RuntimeException> strictErrors = new java.util.ArrayList<>();
+
+    /** As {@link #poison(com.legend.model.PoisonKey, String)}, with the feature {@code withheld} names; of two, the
+     *  first. */
+    void poison(com.legend.model.PoisonKey key, Withheld withheld) {
+        poisons.merge(key, withheld, Withheld::and);
+    }
+
+    /** The classes {@link #withhold} was told of. */
+    private final Set<String> withheld = new java.util.HashSet<>();
+
+    /** {@code set}, the one its class is read through (its root or its only one), has no binding, for {@code why}. A
+     *  union of mixed kinds by its own id is still a set: the resolver makes its rows of its members'. */
+    void withhold(com.legend.model.ClassMapping set, Withheld why) {
+        poison(new com.legend.model.PoisonKey.ForClass(set.className()), why);
+        withheld.add(set.className());
+        if (!mixedUnions.containsKey(set.className())) {
+            poison(new com.legend.model.PoisonKey.ForSet(set.className(), ResolvedMapping.idOf(set)), why);
+        }
+    }
+
     /** class &rarr; member set ids of a MIXED-KIND Operation union. */
     final Map<String, List<String>> mixedUnions = new LinkedHashMap<>();
-    /** operation set id &rarr; the member set ids its function's body
-     * concatenates, in member order (the stack's arms as a FACT on the
-     * binding — {@code ClassBinding.Operation.memberSetIds}). */
-    final Map<String, List<String>> operationMembers = new LinkedHashMap<>();
     /** class &rarr; the primary-key threads of an Operation union's row. */
     final Map<String, List<KeyThread>> unionKeyThreads = new LinkedHashMap<>();
     /** The classes MAPPED for this mapping (engine R1: a set in the queried
@@ -64,9 +75,9 @@ final class MappingLedger {
         this.mappedInClosure = mappedInClosure;
     }
 
-    /** Whether {@code classFqn} has a set in this mapping's closure. */
-    boolean isMapped(String classFqn) {
-        return mappedInClosure.contains(classFqn);
+    /** The classes with a set in this mapping's closure. */
+    Set<String> mapped() {
+        return mappedInClosure;
     }
 
     /** The mapped classes of {@code md}'s pre-passed closure. */
@@ -77,14 +88,14 @@ final class MappingLedger {
                 out.add(cm.className());
             }
         }
-        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out));
+        return java.util.Collections.unmodifiableSet(out);
     }
 
     /** The compiled mapping's facts: what this synthesis recorded, plus
      * the SURFACE facts Phase F reads off the artifact (T4.1 step 4b). */
     MappingDefinition.NormalizationFacts facts(LegacyMappingDefinition surface) {
         return new MappingDefinition.NormalizationFacts(
-                poisons, mixedUnions, unionKeyThreads,
+                poisons, withheld, mixedUnions, unionKeyThreads,
                 MappingFacts.unionMembers(surface), MappingFacts.routedTargetClasses(surface));
     }
 }

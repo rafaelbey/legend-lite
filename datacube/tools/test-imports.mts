@@ -5,9 +5,14 @@
 // package that the generator cannot resolve to a declared file fails it (the sandbox alone would not catch a missed
 // TRANSITIVE import: Node resolves a source's own imports from where Bazel copied it, beside every other source).
 //
+// A package import (`#test-host`) is followed as Node follows it in a test: through package.json's "imports", to the
+// path it names or its "default" (the headless suite's host, its "headless", is that suite's build's, its data declared
+// there). Until 2026-12-20 none was followed: the Node host imported src/ for its types alone, which a run strips, until
+// it set up each test's database with a planner (#405).
+//
 // Usage: test-imports <out.bzl> <package> <file>... (files by their repository paths, as $(rootpaths) gives them; an
 // `@<list>` argument is a file of such paths, how BUILD.bazel hands them over: on a command line they pass Windows'
-// limit)
+// limit). The package's package.json is read from <package>/package.json, beside the files.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
@@ -17,8 +22,23 @@ const files = new Set(rest
   .flatMap((a) => (a.startsWith('@') ? readFileSync(a.slice(1), 'utf8').split(/\s+/) : a.split(' ')))
   .filter((f) => f.length > 0));
 
-// a static import, export-from or import(): a type-only import is counted too (it costs a file, never a miss)
-const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.{1,2}\/[^'"]+)\1/g;
+// a static import, export-from or import(): a type-only import is counted too (it costs a file, never a miss); its
+// specifier relative, or one of the package's own imports (#name)
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.{1,2}\/[^'"]+|#[^'"]+)\1/g;
+
+const packageImports: unknown = JSON.parse(readFileSync(`${pkg}/package.json`, 'utf8')).imports;
+
+/** The file a package import names in a Node test: its path, or its "default"; anything else is refused. */
+function packageImport(file: string, specifier: string): string {
+  const entry = typeof packageImports === 'object' && packageImports !== null
+    ? (packageImports as Record<string, unknown>)[specifier] : undefined;
+  const path = typeof entry === 'string' ? entry
+    : typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>)['default'] : undefined;
+  if (typeof path !== 'string') {
+    throw new Error(`${file} imports ${specifier}, which ${pkg}/package.json's "imports" names no path or "default" for`);
+  }
+  return posix.normalize(posix.join(pkg, path));
+}
 
 function imports(file: string): string[] {
   const found: string[] = [];
@@ -26,7 +46,8 @@ function imports(file: string): string[] {
   const code = readFileSync(file, 'utf8').split('\n')
     .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line)).join('\n');
   for (const m of code.matchAll(IMPORT)) {
-    const target = posix.normalize(posix.join(posix.dirname(file), m[2]!));
+    const target = m[2]!.startsWith('#') ? packageImport(file, m[2]!)
+      : posix.normalize(posix.join(posix.dirname(file), m[2]!));
     if (files.has(target)) {
       found.push(target);
     } else if (target.startsWith(`${pkg}/src/`) || target.startsWith(`${pkg}/test/`)) {

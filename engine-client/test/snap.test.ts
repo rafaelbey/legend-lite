@@ -2,7 +2,7 @@
 // behaviour is what actually materialises.
 
 import assert from 'node:assert/strict';
-import { startNodeDuckDb } from '../src/node-require.ts';
+import { startNodeDuckDb } from './node-database.ts';
 import { runfilesFromEnv } from '../../tools/js/runfiles.mts';
 import { after, before, describe, it } from 'node:test';
 
@@ -71,7 +71,7 @@ let planner: WasmGrammar;
 
 before(async () => {
   planner = await loadPlanner();
-  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner);
   engine = new DuckDbEngine(db.connect() as ArrowishConnection);
   await inRun('a test', () => engine.run(
     unplanned(`CREATE TABLE trades AS

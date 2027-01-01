@@ -62,6 +62,42 @@ public enum TdsLegacy {
         return fqn;
     }
 
+    private static final java.util.Set<String> FQNS;
+    private static final java.util.Set<String> BARES;
+
+    static {
+        java.util.Set<String> fqns = new java.util.LinkedHashSet<>();
+        java.util.Set<String> bares = new java.util.LinkedHashSet<>();
+        for (TdsLegacy each : values()) {
+            fqns.add(each.fqn);
+            bares.add(each.bare);
+        }
+        FQNS = java.util.Collections.unmodifiableSet(fqns);
+        BARES = java.util.Collections.unmodifiableSet(bares);
+    }
+
+    /** Whether a call names any of these functions: what {@link #matches} asks of one, asked of them all at once,
+     *  so that a call that names none is asked once and not of each. */
+    public static boolean names(com.legend.protocol.spec.AppliedFunction af) {
+        return names(af.function(), af.referents());
+    }
+
+    /** {@link #names(com.legend.protocol.spec.AppliedFunction)} of a call known by its names alone. */
+    public static boolean names(String name, java.util.List<String> referents) {
+        if (FQNS.contains(name)) {
+            return true;
+        }
+        if (referents.isEmpty()) {
+            return BARES.contains(name);
+        }
+        for (String referent : referents) {
+            if (FQNS.contains(referent)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether a call names this function (build rebuild Phase 3): its exact FQN, or among the candidates the
      *  resolver left on a bare name; a bare name the resolver found nothing for is read by its spelling. */
     public boolean matches(com.legend.protocol.spec.AppliedFunction af) {

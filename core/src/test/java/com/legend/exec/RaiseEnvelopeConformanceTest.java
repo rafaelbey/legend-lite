@@ -40,24 +40,25 @@ class RaiseEnvelopeConformanceTest {
                 }
             }
             sites.add(new com.legend.executionplan.ExecutionPlan.Site(so.getInt("n"),
-                    com.legend.sql.RaiseKind.valueOf(so.getString("kind")), operands));
+                    com.legend.sql.RaiseKind.valueOf(so.getString("kind")), operands, !so.has("codes") ? List.of()
+                    : so.getArr("codes").items().stream().map(code -> ((Json.Str) code).value()).toList()));
         }
         List<Json.Node> cases = fixture.getArr("cases").items();
         assertTrue(cases.size() > 5, "the fixture holds too few cases to prove anything: " + cases.size());
         for (Json.Node node : cases) {
             Json.Obj c = (Json.Obj) node;
             String name = c.getString("name");
-            java.sql.SQLException failed = new java.sql.SQLException(c.getString("message"));
+            java.sql.SQLException failed = new java.sql.SQLException(c.getString("message"),
+                    c.getStringOr("sqlstate", null), c.has("number") ? c.getInt("number") : 0);
             if (c.getBoolOr("refused", false)) {
                 var refused = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
                         () -> RaisedErrors.unwrapped(failed, sites), name);
                 assertTrue(refused.getMessage().contains("does not declare"), refused.getMessage());
                 continue;
             }
-            assertEquals(c.getString("words"), RaisedErrors.dataErrorOf(RaisedErrors.unwrapped(failed, sites))
-                    .getMessage(), name);
-            java.sql.SQLException read = RaisedErrors.unwrapped(failed, sites);
-            com.legend.error.ErrorKind told = RaisedErrors.dataErrorOf(read).kind();
+            com.legend.error.DataError read = RaisedErrors.dataError(failed, sites, () -> null);
+            assertEquals(c.getString("words"), read.getMessage(), name);
+            com.legend.error.ErrorKind told = read.kind();
             String kind = told == null ? null : told.name();
             assertEquals(c.getStringOr("kind", null), kind, name + ": its kind");
             // a site carries no where since v60 (stage B's BE, 2026-11-21): its facts are its operands
@@ -81,6 +82,10 @@ class RaiseEnvelopeConformanceTest {
         }
         if (o.getOr("float", null) != null) {
             return new com.legend.executionplan.Operand.Flt(o.getDouble("float"));
+        }
+        if (o.getOr("oneOf", null) instanceof Json.Arr names) {
+            return new com.legend.executionplan.Operand.OneOf(names.items().stream().map(name -> ((Json.Str) name).value())
+                    .toList());
         }
         if (o.getOr("computed", null) != null) {
             return com.legend.executionplan.Operand.Computed.IT;

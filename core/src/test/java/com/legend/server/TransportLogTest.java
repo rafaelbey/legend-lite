@@ -26,6 +26,74 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 final class TransportLogTest {
 
+    /** {@code /test/cut}: an answer past the held bytes whose run then fails, its error's words quoting a value. */
+    private static final LegendHttpServer.Routes CUT = new LegendHttpServer.Routes() {
+        @Override
+        public String prefix() {
+            return "/test/cut";
+        }
+
+        @Override
+        public LiteV1Api.Answer answer(String method, String path, String rawQuery, String body,
+                LiteV1Api.Response response) throws java.io.IOException {
+            response.open("text/plain", java.util.Map.of()).write(new byte[2 * LegendHttpServer.Streamed.HELD]);
+            return LiteV1Api.refuse(LiteV1Api.Kind.DATA, "no number: 'a value'");
+        }
+    };
+
+    @Test
+    @DisplayName("an answer cut short has a warning beside its request's line, whose status is the one that went; the"
+            + " error's words, which can quote data, are said only at DEBUG")
+    void anAnswerCutShortIsWarnedOf() throws Exception {
+        for (java.util.logging.Level level : List.of(java.util.logging.Level.INFO, java.util.logging.Level.FINE)) {
+            List<String> seen = new CopyOnWriteArrayList<>();
+            Handler handler = new Handler() {
+                @Override
+                public void publish(LogRecord line) {
+                    seen.add(line.getLevel() + " " + line.getMessage());
+                }
+
+                @Override
+                public void flush() {
+                    // nothing is held back
+                }
+
+                @Override
+                public void close() {
+                    // nothing to close
+                }
+            };
+            Logger requests = Logger.getLogger(Transport.REQUESTS);
+            requests.addHandler(handler);
+            requests.setLevel(level);
+            try {
+                LegendHttpServer server = Served.on(0, InetAddress.getLoopbackAddress(),
+                        LegendHttpServer.Origins.LOOPBACK, null, LegendHttpServer.NO_SOURCES,
+                        context -> new LegendHttpServer.Mounted(List.of(CUT), List.of()));
+                server.start();
+                try {
+                    Http.Response cut = Http.post(server.getPort(), "/test/cut?secret=in-a-query", "", null);
+                    assertEquals(200, cut.status(), cut.text());
+                    long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                    while (seen.stream().noneMatch(l -> l.startsWith("INFO ")) && System.nanoTime() < until) {
+                        Thread.sleep(10);
+                    }
+                } finally {
+                    server.stop();
+                }
+            } finally {
+                requests.removeHandler(handler);
+                requests.setLevel(null);
+            }
+            assertEquals("WARNING POST /test/cut cut short: its answer failed (422) after its first bytes were sent",
+                    seen.get(0), seen.toString());
+            assertTrue(seen.get(seen.size() - 1).startsWith("INFO POST /test/cut 200 "), seen.toString());
+            assertEquals(level == java.util.logging.Level.FINE
+                    ? List.of("FINE {\"kind\":\"data\",\"message\":\"no number: 'a value'\"}") : List.of(),
+                    seen.subList(1, seen.size() - 1), seen.toString());
+        }
+    }
+
     @Test
     @DisplayName("Jetty's own lines and a request's one line (method, path, status, bytes in and out, milliseconds)"
             + " arrive at the JDK's loggers of their names")

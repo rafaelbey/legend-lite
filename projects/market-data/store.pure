@@ -1,0 +1,92 @@
+###Relational
+// Market data: what a market holds, and how a curve model reads it.
+//
+// Every key and join column is NOT NULL or part of the primary key, so a join on it is a plain equality.
+// Rates and factors are DOUBLE: DuckDB stores a FLOAT in four bytes.
+Database market_data::Store
+(
+   include core_calendar::Store
+
+   // A rate index's conventions, as its administrator publishes them. A term rate has a tenor; an overnight rate has
+   // none, so its two tenor columns are null.
+   Table MD_RATE_INDEX
+   (
+      RATE_INDEX VARCHAR(32) PRIMARY KEY,
+      CCY CHAR(3) NOT NULL,
+      INDEX_KIND VARCHAR(16) NOT NULL,
+      TENOR_LENGTH INTEGER,
+      TENOR_UNIT VARCHAR(8),
+      DAY_COUNT VARCHAR(24) NOT NULL,
+      BUSINESS_DAY_CONVENTION VARCHAR(24) NOT NULL,
+      IS_END_OF_MONTH BIT NOT NULL,
+      FIXING_CALENDAR_ID VARCHAR(40) NOT NULL,
+      // business days from the fixing to the start of the period it covers
+      FIXING_OFFSET_DAYS INTEGER NOT NULL
+   )
+
+   // One day's snapshot. Its curves' rates and discount factors are measured from that day.
+   Table MD_MARKET
+   (
+      MARKET_ID VARCHAR(40) PRIMARY KEY,
+      MARKET_DATE DATE NOT NULL
+   )
+
+   // A correction is a later row for the same day, never an update, so a past valuation reruns to the same answer.
+   // RECEIVED_AT is when it reached us, not when its administrator published it: a valuation read what had arrived.
+   Table MD_FIXING
+   (
+      RATE_INDEX VARCHAR(32) PRIMARY KEY,
+      FIXING_DATE DATE PRIMARY KEY,
+      RECEIVED_AT TIMESTAMP PRIMARY KEY,
+      FIXING_RATE DOUBLE NOT NULL
+   )
+
+   // A curve in one model. The method is here and not on the knots, so one curve cannot mix two.
+   Table MD_CURVE
+   (
+      MODEL_ID VARCHAR(40) PRIMARY KEY,
+      CURVE_ID VARCHAR(48) PRIMARY KEY,
+      CCY CHAR(3) NOT NULL,
+      KNOT_VALUE_KIND VARCHAR(16) NOT NULL,
+      INTERP_METHOD VARCHAR(24) NOT NULL,
+      EXTRAP_METHOD VARCHAR(16) NOT NULL
+   )
+
+   // PILLAR is the knot's stable name (5Y); KNOT_DATE is where it falls in this market.
+   Table MD_CURVE_KNOT
+   (
+      MODEL_ID VARCHAR(40) PRIMARY KEY,
+      MARKET_ID VARCHAR(40) PRIMARY KEY,
+      CURVE_ID VARCHAR(48) PRIMARY KEY,
+      LAYER_ID VARCHAR(32) PRIMARY KEY,
+      PILLAR VARCHAR(24) PRIMARY KEY,
+      KNOT_DATE DATE NOT NULL,
+      KNOT_VALUE DOUBLE NOT NULL
+   )
+
+   Table MD_DISCOUNT_BINDING
+   (
+      MODEL_ID VARCHAR(40) PRIMARY KEY,
+      CCY CHAR(3) PRIMARY KEY,
+      CSA VARCHAR(40) PRIMARY KEY,
+      DISCOUNT_CURVE_ID VARCHAR(48) NOT NULL
+   )
+
+   // By the CSA too, because one index has a different swap rate at each clearing house.
+   Table MD_INDEX_BINDING
+   (
+      MODEL_ID VARCHAR(40) PRIMARY KEY,
+      CSA VARCHAR(40) PRIMARY KEY,
+      RATE_INDEX VARCHAR(32) PRIMARY KEY,
+      PROJ_CURVE_ID VARCHAR(48) NOT NULL
+   )
+
+   Join Md_FixingIndex(MD_FIXING.RATE_INDEX = MD_RATE_INDEX.RATE_INDEX)
+   Join Md_KnotMarket(MD_CURVE_KNOT.MARKET_ID = MD_MARKET.MARKET_ID)
+   Join Md_KnotCurve(MD_CURVE_KNOT.MODEL_ID = MD_CURVE.MODEL_ID and MD_CURVE_KNOT.CURVE_ID = MD_CURVE.CURVE_ID)
+   Join Md_DiscountCurve(MD_DISCOUNT_BINDING.MODEL_ID = MD_CURVE.MODEL_ID and MD_DISCOUNT_BINDING.DISCOUNT_CURVE_ID = MD_CURVE.CURVE_ID)
+   Join Md_ProjectionCurve(MD_INDEX_BINDING.MODEL_ID = MD_CURVE.MODEL_ID and MD_INDEX_BINDING.PROJ_CURVE_ID = MD_CURVE.CURVE_ID)
+   Join Md_BindingIndex(MD_INDEX_BINDING.RATE_INDEX = MD_RATE_INDEX.RATE_INDEX)
+   // no row for a joint calendar: core-calendar holds single ones
+   Join Md_IndexCalendar(MD_RATE_INDEX.FIXING_CALENDAR_ID = CC_CALENDAR.CALENDAR_ID)
+)

@@ -3329,7 +3329,7 @@ Errors: upstream's shape `{"code":-1,"errorType":"PARSER"|"COMPILATION","message
 | `ProtocolEmitter.java` | 3,506 | records → engine JSON bytes |
 | `ProtocolReader.java` | 418 | **lambda/value-spec JSON → records only** (`:57-86`); unknown `_type` refused (`:46-50`). No element/PMCD reading |
 | `PureComposer.java` | 875 | lambda JSON → Pure text |
-| `ProtocolUpgrade.java` | — | older protocol shapes brought current (`PureV1ApiTest.java:468`) |
+| `ProtocolUpgrade.java` | — | older protocol shapes brought current (`PureV1ApiTest.java:468`); deleted 2026-12-16, the readers bring them current where they meet them (the one-pass reader) |
 | `SourceInfo` / `SourceInformation` | — | engine convention (1-based, inclusive end) on protocol nodes; `strip()` for `returnSourceInformation=false` |
 | `model/FromProtocol.java` | 827 | records → compiler model; **drops positions on purpose** (`:24-27`) |
 

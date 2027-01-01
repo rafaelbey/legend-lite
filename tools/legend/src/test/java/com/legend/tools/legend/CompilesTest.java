@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,8 @@ class CompilesTest {
         List<Path> files = Runfile.envList("LEGEND_LIBRARY_SRCS");
         assertFalse(files.isEmpty(), "LEGEND_LIBRARY_SRCS names no files");
         List<Compiler.ModelSource> sources = new ArrayList<>();
-        for (Path file : files) {
+        // a project that two of the libraries depend on is listed once for each
+        for (Path file : new LinkedHashSet<>(files)) {
             sources.add(new Compiler.ModelSource(file.toString(), Files.readString(file, StandardCharsets.UTF_8)));
         }
         String quarantine = System.getenv("LEGEND_LIBRARY_QUARANTINE");

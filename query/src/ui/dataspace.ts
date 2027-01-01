@@ -68,7 +68,7 @@ function contexts(ds: PDataSpace): Child {
       h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Mapping'), h('th', null, 'Runtime'), h('th', null, 'Description'))),
       h('tbody', null, ds.executionContexts.map((c) => h('tr', null,
         h('td', null, h('b', null, c.title ?? c.name), c.name === ds.defaultExecutionContext ? h('span', { class: 'q-chip accent', style: 'margin-left:6px' }, 'default') : null),
-        h('td', { class: 'mono' }, c.mapping?.path ?? ''),
+        h('td', { class: 'mono' }, c.mapping?.path ?? (c.mappingProvider ? [c.mappingProvider.element.path, ...c.mappingProvider.keys].join('.') : '')),
         h('td', { class: 'mono' }, c.defaultRuntime?.path ?? ''),
         h('td', { class: 'q-muted' }, c.description ?? ''))))));
 }

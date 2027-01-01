@@ -18,6 +18,7 @@ import { propertyAt } from '../app/actions.ts';
 import { dialog, h, icon, menuButton, mount, panelHeader, showMenu, toast } from './dom.ts';
 import { cellText, plural } from './format.ts';
 import { missingValues } from './params.ts';
+import { sortedRows } from './sort.ts';
 
 export class Results {
   readonly element = h('div', { class: 'q-results' });
@@ -185,15 +186,7 @@ export class Results {
     const types = new Map(t.columns.map((c) => [c.name, c.type]));
     let rows = t.rows.slice(0, limit ?? t.rows.length);
     const s = this.#sort;
-    if (s) {
-      rows = [...rows].sort((a, b) => {
-        const x = a[s.column], y = b[s.column];
-        if (x === y) return 0;
-        if (x === null || x === undefined) return 1;
-        if (y === null || y === undefined) return -1;
-        return (x < y ? -1 : 1) * s.dir;
-      });
-    }
+    if (s) rows = sortedRows(rows, s.column, t.columns[s.column]?.type, s.dir);
     const numeric = cols.map((c) => isNumericFamily(primitiveFamily(standardPrimitive(types.get(c) ?? ''))));
     const table = h('table', { class: 'q-grid', tabindex: 0,
       onkeydown: (e: KeyboardEvent) => {

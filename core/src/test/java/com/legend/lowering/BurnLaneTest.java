@@ -104,9 +104,11 @@ class BurnLaneTest {
         // the 3-arg joinStrings shape: CONCAT(prefix, agg, suffix)
         SqlExpr wrapped = SqlExpr.Call.of(SqlFn.CONCAT,
                 new SqlExpr.StringLit("["), agg, new SqlExpr.StringLit("]"));
-        Fold.OrderedAggExpr oa = Fold.orderUnionAggregateExpr(base, wrapped);
+        Fold.OrderedAggExpr oa = Fold.orderUnionAggregateExpr(base, wrapped, java.util.Set.of());
         assertTrue(oa != null,
                 "the obligation must fire through the CONCAT wrap");
+        assertTrue(Fold.orderUnionAggregateExpr(base, wrapped, java.util.Set.of("t0")) == null,
+                "the union of a mapping's sets was written in no order: nothing to keep");
         String sql = TestBackends.platform().dialect()
                 .render(oa.base().withProjections(List.of(
                         new SqlSelect.Projection(oa.expr(), "r",

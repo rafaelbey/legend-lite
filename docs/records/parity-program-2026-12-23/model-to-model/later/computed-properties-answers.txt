@@ -1,0 +1,352 @@
+@@seed D
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+O|1|5|p|1.5|3|a
+O|2|null|q|2.5|4|null
+O|5|9|r|3.5|5|b
+O|6|5|w|4.5|6|null
+L|1|1
+L|2|2
+L|3|null
+L|4|4
+C|1|5|c1|1
+C|2|5|c2|2
+C|3|1|c3|3
+@@model D
+###Pure
+Class s::L { l: Integer[1]; s: s::S[0..1]; }
+Class s::S { k: Integer[1]; name: String[1]; o: s::O[0..1]; os: s::O[*]; otag() {$this.o.tag}: String[0..1]; }
+Class s::O
+{
+  id: Integer[1]; n: Integer[1]; nm: String[1]; amt: Float[1]; optv: String[0..1]; kids: s::C[*];
+  tag() {$this.nm + '!'}: String[1];
+  kon() {'k'}: String[1];
+  pick() {if($this.id > 3, |'big', |'small')}: String[1];
+  non() {$this.optv->isEmpty()}: Boolean[1];
+  in2() {$this.nm->in(['r','p'])}: Boolean[1];
+  twice() {$this.tag + $this.tag}: String[1];
+  dbl() {$this.id * 2}: Integer[1];
+  big() {$this.id > 3}: Boolean[1];
+  opt() {$this.optv}: String[0..1];
+  pre(p: String[1]) {$p + $this.nm}: String[1];
+  cnt() {$this.kids->size()}: Integer[1];
+  has() {$this.kids->isNotEmpty()}: Boolean[1];
+  none() {$this.kids->isEmpty()}: Boolean[1];
+  join() {$this.kids.cn->joinStrings(',')}: String[1];
+  best() {$this.kids.v->max()}: Integer[0..1];
+  cns() {$this.kids.cn}: String[*];
+  big2() {$this.kids->filter(c|$c.v > 1)}: s::C[*];
+  one() {$this.kids->filter(c|$c.v == 1)->first()}: s::C[0..1];
+}
+Class s::C { cid: Integer[1]; cn: String[1]; v: Integer[1]; lab() {$this.cn + '?'}: String[1]; }
+###Relational
+Database t::DB (
+  Table L (ID INTEGER PRIMARY KEY, SK INTEGER)
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL, AMT DOUBLE NOT NULL, N INTEGER NOT NULL, OPT VARCHAR(20))
+  Table C (CID INTEGER PRIMARY KEY, OID INTEGER, CN VARCHAR(20) NOT NULL, V INTEGER NOT NULL)
+  Join LS (L.SK = S.K)
+  Join OS (O.REF = S.KY)
+  Join SO (O.ID = S.KY)
+  Join OC (C.OID = O.ID)
+)
+###Mapping
+Mapping t::M (
+  *s::L: Relational { ~mainTable [t::DB]L l: [t::DB]L.ID, s: [t::DB]@LS }
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, o: [t::DB]@SO, os: [t::DB]@OS }
+  *s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, n: [t::DB]O.N, nm: [t::DB]O.NM, amt: [t::DB]O.AMT, optv: [t::DB]O.OPT, kids: [t::DB]@OC }
+  *s::C: Relational { ~mainTable [t::DB]C cid: [t::DB]C.CID, cn: [t::DB]C.CN, v: [t::DB]C.V }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D o.values t::RT
+s::S.all()->project(~[k: x|$x.k, tag: x|$x.o.tag, kon: x|$x.o.kon, pick: x|$x.o.pick, non: x|$x.o.non, in2: x|$x.o.in2, twice: x|$x.o.twice, dbl: x|$x.o.dbl, big: x|$x.o.big, opt: x|$x.o.opt])
+@@a
+[1, r!, k, big, false, true, r!r!, 10, true, b]
+[2, null, null, null, null, null, null, null, null, null]
+[3, r!, k, big, false, true, r!r!, 10, true, b]
+[4, null, null, null, null, null, null, null, null, null]
+@@q D s.o.values t::RT
+s::L.all()->project(~[l: x|$x.l, tag: x|$x.s.o.tag, kon: x|$x.s.o.kon, pick: x|$x.s.o.pick, non: x|$x.s.o.non, in2: x|$x.s.o.in2, twice: x|$x.s.o.twice, dbl: x|$x.s.o.dbl, big: x|$x.s.o.big, opt: x|$x.s.o.opt])
+@@a
+[1, r!, k, big, false, true, r!r!, 10, true, b]
+[2, null, null, null, null, null, null, null, null, null]
+[3, null, null, null, null, null, null, null, null, null]
+[4, null, null, null, null, null, null, null, null, null]
+@@q D o.questions t::RT
+s::S.all()->project(~[k: x|$x.k, cnt: x|$x.o.cnt, has: x|$x.o.has, none: x|$x.o.none, join: x|$x.o.join, best: x|$x.o.best])
+@@a
+[1, 2, true, false, c1,c2, 2]
+[2, null, null, null, null, null]
+[3, 2, true, false, c1,c2, 2]
+[4, null, null, null, null, null]
+@@q D s.o.questions t::RT
+s::L.all()->project(~[l: x|$x.l, cnt: x|$x.s.o.cnt, has: x|$x.s.o.has, none: x|$x.s.o.none, join: x|$x.s.o.join, best: x|$x.s.o.best])
+@@a
+[1, 2, true, false, c1,c2, 2]
+[2, null, null, null, null, null]
+[3, null, null, null, null, null]
+[4, null, null, null, null, null]
+@@q D o.tag.empty t::RT
+s::S.all()->filter(x|$x.o.tag->isEmpty())->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q D o.tag.grouped t::RT
+s::S.all()->groupBy([x|$x.o.tag],[agg(x|$x.k,y|$y->count())],['v','c'])
+@@a
+[null, 2]
+[r!, 2]
+@@q D o.kon.empty t::RT
+s::S.all()->filter(x|$x.o.kon->isEmpty())->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q D o.kon.grouped t::RT
+s::S.all()->groupBy([x|$x.o.kon],[agg(x|$x.k,y|$y->count())],['v','c'])
+@@a
+[k, 2]
+[null, 2]
+@@q D o.cnt.empty t::RT
+s::S.all()->filter(x|$x.o.cnt->isEmpty())->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q D o.cnt.grouped t::RT
+s::S.all()->groupBy([x|$x.o.cnt],[agg(x|$x.k,y|$y->count())],['v','c'])
+@@a
+[2, 2]
+[null, 2]
+@@q D o.none.empty t::RT
+s::S.all()->filter(x|$x.o.none->isEmpty())->project(~[k: x|$x.k])
+@@a
+[2]
+[4]
+@@q D o.none.grouped t::RT
+s::S.all()->groupBy([x|$x.o.none],[agg(x|$x.k,y|$y->count())],['v','c'])
+@@a
+[false, 2]
+[null, 2]
+@@q D o.is.k t::RT
+s::S.all()->filter(x|$x.o.kon == 'k')->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q D o.is.small t::RT
+s::S.all()->filter(x|$x.o.pick == 'small')->project(~[k: x|$x.k])
+@@a
+
+@@q D o.is.bang t::RT
+s::S.all()->filter(x|$x.o.tag == '!')->project(~[k: x|$x.k])
+@@a
+
+@@q D o.is.r t::RT
+s::S.all()->filter(x|$x.o.tag == 'r!')->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q D o.is.either t::RT
+s::S.all()->filter(x|($x.name == 'y') || ($x.o.tag == 'r!'))->project(~[k: x|$x.k])
+@@a
+[1]
+[2]
+[3]
+@@q D o.is.own t::RT
+s::S.all()->filter(x|$x.o.pre('a') == 'ar')->project(~[k: x|$x.k])
+@@a
+[1]
+[3]
+@@q D o.given t::RT
+s::S.all()->project(~[k: x|$x.k, a: x|$x.o.pre('a'), n: x|$x.o.pre($x.name)])
+@@a
+[1, ar, xr]
+[2, null, null]
+[3, ar, zr]
+[4, null, null]
+@@q D otag t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.otag])
+@@a
+[1, r!]
+[2, null]
+[3, r!]
+[4, null]
+@@q D s.otag t::RT
+s::L.all()->project(~[l: x|$x.l, v: x|$x.s.otag])
+@@a
+[1, r!]
+[2, null]
+[3, null]
+[4, null]
+@@q D os.tag t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.os.tag])
+@@a
+[1, p!]
+[1, w!]
+[2, null]
+[3, p!]
+[3, w!]
+[4, r!]
+@@q D os.kon t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.os.kon])
+@@a
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+@@q D os.given t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.os.pre('a')])
+@@a
+[1, ap]
+[1, aw]
+[2, null]
+[3, ap]
+[3, aw]
+[4, ar]
+@@q D os.cnt.sum t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.os.cnt->sum()])
+@@a
+[1, 1]
+[2, null]
+[3, 1]
+[4, 2]
+@@q D os.tag.empty t::RT
+s::S.all()->filter(x|$x.os.tag->isEmpty())->project(~[k: x|$x.k])
+@@a
+[2]
+@@q D o.cns t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.o.cns])
+@@a
+[1, c1]
+[1, c2]
+[2, null]
+[3, c1]
+[3, c2]
+[4, null]
+@@q D o.cns.size t::RT
+s::S.all()->project(~[k: x|$x.k, n: x|$x.o.cns->size()])
+@@a
+[1, 2]
+[2, 0]
+[3, 2]
+[4, 0]
+@@q D o.big2.lab t::RT
+s::S.all()->project(~[k: x|$x.k, v: x|$x.o.big2.lab])
+@@a
+[1, c2?]
+[2, null]
+[3, c2?]
+[4, null]
+@@q D o.one t::RT
+s::S.all()->project(~[k: x|$x.k, n: x|$x.o.one.cn, v: x|$x.o.one.lab])
+@@a
+[1, c1, c1?]
+[2, null, null]
+[3, c1, c1?]
+[4, null, null]
+@@q D grouped.size t::RT
+s::S.all()->groupBy([x|$x.os->size()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|$r.getInteger('n') > 1)
+@@a
+[2, 2]
+@@q D grouped.max t::RT
+s::S.all()->groupBy([x|$x.os.n->max()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|$r.isNotNull('n'))
+@@a
+[5, 1]
+[6, 2]
+@@q D grouped.both t::RT
+s::S.all()->groupBy([x|$x.os->size()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|($r.getInteger('c') > 1) && ($r.getInteger('n') > 0))
+@@a
+[2, 2]
+@@q D grouped.empty t::RT
+s::S.all()->groupBy([x|$x.os->isEmpty()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|$r.getBoolean('n') == false)
+@@a
+[false, 3]
+@@seed N
+F|1|a
+F|2|b
+F|3|c
+P|1|1|p1|5
+P|2|1|p2|6
+P|3|2|p3|7
+G|1|5
+G|2|7
+G|3|null
+@@model N
+###Pure
+Class s::F { id: Integer[1]; name: String[1]; people: s::P[*]; ceo: s::P[0..1]; via: s::P[*]; }
+Class s::P { pid: Integer[1]; pn: String[1]; age: Integer[1]; title() {$this.pn + '!'}: String[1]; f: s::F[0..1]; }
+###Relational
+Database t::DX (
+  Table F (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table P ("P.ID" INTEGER PRIMARY KEY, "D.FIRM" INTEGER, "P.N" VARCHAR(20), "A..GE" INTEGER)
+  Table G ("G.F" INTEGER PRIMARY KEY, "G.AGE" INTEGER)
+  Join FP (F.ID = P."D.FIRM")
+  Join FG (F.ID = G."G.F")
+  Join GP (G."G.AGE" = P."A..GE")
+)
+###Mapping
+Mapping t::MX (
+  *s::F: Relational { ~mainTable [t::DX]F id: [t::DX]F.ID, name: [t::DX]F.NAME, people: [t::DX]@FP, via: [t::DX]@FG > [t::DX]@GP, ceo: [t::DX]@FG > [t::DX]@GP }
+  *s::P: Relational { ~mainTable [t::DX]P pid: [t::DX]P."P.ID", pn: [t::DX]P."P.N", age: [t::DX]P."A..GE", f: [t::DX]@FP }
+)
+###Connection
+RelationalDatabaseConnection t::CX { store: t::DX; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RX { mappings: [t::MX]; connections: [ t::DX: [ c: t::CX ] ]; }
+@@q N people.asked t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->size(), m: f|$f.people.age->max(), j: f|$f.people.pn->sort()->joinStrings(',')])
+@@a
+[1, 2, 6, p1,p2]
+[2, 1, 7, p3]
+[3, 0, null, null]
+@@q N people.any t::RX
+s::F.all()->filter(f|$f.people->exists(p|$p.age > 6))->project(~[i: f|$f.id])
+@@a
+[2]
+@@q N via.asked t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.via->size(), m: f|$f.via.age->max()])
+@@a
+[1, 1, 5]
+[2, 1, 7]
+[3, 0, null]
+@@q N ceo t::RX
+s::F.all()->project(~[i: f|$f.id, t: f|$f.ceo.title, q: f|$f.ceo->map(p|$p.pn + '?')])
+@@a
+[1, p1!, p1?]
+[2, p3!, p3?]
+[3, null, null]
+@@q N f.people.size t::RX
+s::P.all()->project(~[i: p|$p.pid, n: p|$p.f.people->size()])
+@@a
+[1, 2]
+[2, 2]
+[3, 1]
+@@q N joined.size t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->size()])
+@@a
+[1, 3]
+[2, 2]
+[3, 0]
+@@q N joined.ages t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people.age->concatenate($f.via.age)->distinct()->size()])
+@@a
+[1, 2]
+[2, 1]
+[3, 0]
+@@q N joined.distinct t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->distinct()->size()])
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet
+@@q N joined.sorted t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->sortBy(p|$p.age).pn->joinStrings(',')])
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet
+@@q N joined.cut t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->limit(1)->size()])
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet

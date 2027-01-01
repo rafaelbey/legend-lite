@@ -587,7 +587,9 @@ mod tests {
     #[test]
     fn known_sections_are_the_registry_s_built_in_half() {
         let known = known_sections();
-        assert_eq!(known.len(), 25, "{known:?}");
+        // 25 the walk reads itself, and main e1ec68ff6f's two registered grammars the walk refuses under the swap
+        // (###Lakehouse, ###DataProduct: model_parser.rs, SWAP_REFUSED_SECTIONS)
+        assert_eq!(known.len(), 27, "{known:?}");
         for s in [
             "Pure",
             "Mapping",
@@ -627,6 +629,9 @@ const REGISTRY_ORDER: &[&str] = &[
     "QueryPostProcessor",
     "DataSpace",
     "Persistence",
+    // main e1ec68ff6f: registered here, lexable; the walk refuses both under the swap (ruling 71)
+    "Lakehouse",
+    "DataProduct",
     "Snowflake",
     "MemSql",
     "BigQuery",

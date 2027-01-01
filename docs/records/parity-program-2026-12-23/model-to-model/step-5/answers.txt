@@ -1,0 +1,13 @@
+none: [{"zip": "1", "addr": "unknown"}, {"zip": "2", "addr": "st"}]
+road: {"zip": "1", "addr": "unknown"}
+lane: {"zip": "1", "addr": "st"}
+nothing: {"zip": "1", "addr": "unknown"}
+simple: !! java.lang.IllegalStateException: multiple class matches [simple::o::Street, simple::s::Street] for Street
+simplelane: {"zip": "1", "addr": "st"}
+nul: !! java.lang.NullPointerException: Cannot invoke "String.equals(Object)" because "<local3>" is null
+own: [{"zip": "1", "addr": "unknown"}, {"zip": "2", "addr": "unknown"}]
+laneasked: [{"zip": "1", "addr": "st", "more": "lane"}, {"zip": "2", "addr": "st", "more": "lane"}, {"zip": "3", "addr": "st", "more": "no"}]
+both: [{"zip": "1", "addr": "st", "more": "no"}, {"zip": "2", "addr": "unknown", "more": "other"}]
+bothsimple: !! java.lang.IllegalStateException: multiple class matches [bothsimple::o::Street, bothsimple::s::Street] for Street
+bothone: !! java.lang.IllegalStateException: multiple class matches [bothone::o::Street, bothone::s::Street] for Street
+cast: !! java.lang.RuntimeException: Error instantiating property 'addr' on Target class 'cast::t::T [cast_t_T]' on Mapping 'cast::t::M'. class _pure.plan.root.n1.localGraph.n1.cast_s_Loc_Impl cannot be cast to class _pure.app.cast.s.Street (_pure.plan.root.n1.localGraph.n1.cast_s_Loc_Impl and _pure.app.cast

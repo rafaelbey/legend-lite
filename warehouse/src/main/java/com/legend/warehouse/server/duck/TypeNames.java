@@ -1,6 +1,7 @@
 package com.legend.warehouse.server.duck;
 
 import com.legend.duckdb.Duck;
+import com.legend.warehouse.sqlapi.DuckType;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Locale;
@@ -78,6 +79,9 @@ final class TypeNames {
                     }
                     yield sb.append(')').toString();
                 }
+                // a bare NULL's type since DuckDB 2 (1.5 typed it INTEGER), as DuckDB's 2.0.1 driver names it, quoted
+                // (measured 2026-12-20): carried, every value null, as DuckDB's driver carries it
+                case Duck.SQLNULL -> DuckType.NULL;
                 default -> "TYPE" + id;
             };
         } catch (Throwable t) {

@@ -22,7 +22,7 @@ public final class Folded {
     /** {@code answer}, or the refusal it threw. */
     public static String of(java.util.function.Supplier<String> answer) {
         try {
-            return "OK\n" + answer.get();
+            return "OK\n".concat(answer.get());
         } catch (RuntimeException | StackOverflowError e) {
             return failure(e);
         }
@@ -41,7 +41,8 @@ public final class Folded {
                 return "OK\n" + a.status() + "\n" + a.contentType() + BASE64 + "\n"
                         + java.util.Base64.getEncoder().encodeToString(a.bytes());
             }
-            return "OK\n" + a.status() + "\n" + a.contentType() + "\n" + a.json();
+            // the body copied once: it can be a model's whole JSON
+            return ("OK\n" + a.status() + "\n" + a.contentType() + "\n").concat(a.json());
         } catch (RuntimeException | StackOverflowError e) {
             return failure(e);
         }

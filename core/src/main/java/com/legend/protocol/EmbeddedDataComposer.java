@@ -28,9 +28,8 @@ import static com.legend.protocol.Composing.tab;
 /**
  * Embedded data ({@code Kind #{ ... }#}) as upstream prints it ({@code HelperEmbeddedDataGrammarComposer}
  * with core's and the stores' embedded data composers: external format, reference, model store, relation
- * elements, relational CSV, service store), over the records -- a data element's, a test's or an assertion's value
- * ({@link Protocol.PEmbeddedDataValue}) and a function test's ({@link Protocol.PTestPayload}): one wire, two record
- * families, one printer (the protocol program's leg 2, step 3).
+ * elements, relational CSV, service store), over the records: a data element's, a test's or an assertion's value
+ * ({@link Protocol.PEmbeddedDataValue}).
  */
 final class EmbeddedDataComposer {
 
@@ -51,38 +50,6 @@ final class EmbeddedDataComposer {
             case Protocol.PRelationData r -> block("Relation", relationElements(r.relationElements(), inner), i);
             case Protocol.PRelationalCsvData c -> block("Relational", relationalCsv(c, inner), i);
             case Protocol.PServiceStoreData s -> block("ServiceStore", ServiceStoreComposer.embeddedData(s, inner), i);
-        };
-    }
-
-    /** A function test's data, the same printer over the function-test records. */
-    static String compose(Protocol.PTestPayload data, String i) {
-        String inner = i + TAB;
-        return switch (data) {
-            case Protocol.PTestPayload.Reference r -> block("DATASPACE".equals(r.refType()) ? "DataspaceTestData"
-                    : "Reference", inner + Composing.convertPath(r.path()), i);
-            case Protocol.PTestPayload.ExternalFormat e -> block("ExternalFormat",
-                    externalFormat(e.contentType(), e.data(), inner), i);
-            case Protocol.PTestPayload.ModelStoreData m -> {
-                List<String> out = new ArrayList<>();
-                for (Protocol.PTestPayload.ModelEmbedded me : m.modelData()) {
-                    out.add(inner + me.model() + ":\n" + compose(me.data(), inner + TAB));
-                }
-                yield block("ModelStore", String.join(",\n", out), i);
-            }
-            case Protocol.PTestPayload.RelationElements r -> {
-                List<Protocol.PRelationElement> elements = new ArrayList<>();
-                for (Protocol.PTestPayload.RelationElement e : r.elements()) {
-                    elements.add(new Protocol.PRelationElement(e.columns(), e.paths(), e.rows(), e.sourceInformation()));
-                }
-                yield block("Relation", relationElements(elements, inner), i);
-            }
-            case Protocol.PTestPayload.RelationalCsv c -> {
-                List<Protocol.PRelationalCsvTable> tables = new ArrayList<>();
-                for (Protocol.PTestPayload.CsvTable t : c.tables()) {
-                    tables.add(new Protocol.PRelationalCsvTable(t.schema(), t.table(), t.values(), t.sourceInformation()));
-                }
-                yield block("Relational", relationalCsv(new Protocol.PRelationalCsvData(tables, null), inner), i);
-            }
         };
     }
 

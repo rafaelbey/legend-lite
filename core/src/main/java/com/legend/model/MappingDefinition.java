@@ -56,7 +56,9 @@ public record MappingDefinition(
      * artifact (T4.1 step 2 — never written into a shared index): the
      * per-class poison ledger (a class, {@code class[setId]} set, or
      * association whose synthesis hit a roadmap/user-model wall &mdash;
-     * the binding is withheld and the reason raises at use), the
+     * the binding is withheld and the reason raises at use), the classes
+     * whose own set, the root or the only one, is so withheld (no other set
+     * of theirs answers for it), the
      * mixed-kind Operation unions (class &rarr; member set ids; the
      * resolver synthesizes their arms), the Operation unions' primary-key
      * threads (class &rarr; the engine's importDataFlow columns), and the
@@ -64,14 +66,15 @@ public record MappingDefinition(
      * contributes (bucket &rarr; witnesses).
      */
     public record NormalizationFacts(
-            java.util.Map<PoisonKey, String> poisons,
+            java.util.Map<PoisonKey, Withheld> poisons,
+            java.util.Set<String> withheld,
             java.util.Map<String, List<String>> mixedUnions,
             java.util.Map<String, List<KeyThread>> unionKeyThreads,
             java.util.Map<String, List<String>> unionMembers,
             java.util.Map<String, java.util.Map<String, String>> routedTargetClasses) {
 
         public static final NormalizationFacts NONE = new NormalizationFacts(
-                java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                java.util.Map.of(), java.util.Set.of(), java.util.Map.of(), java.util.Map.of(),
                 java.util.Map.of(), java.util.Map.of());
 
         public NormalizationFacts {
@@ -90,10 +93,22 @@ public record MappingDefinition(
                 routedTargetClasses.forEach((k, v) -> copy.put(k, java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(v))));
                 routedTargetClasses = java.util.Collections.unmodifiableMap(copy);
             }
+            withheld = withheld.isEmpty() ? java.util.Set.of()
+                    : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(withheld));
             poisons = poisons == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(poisons));
             mixedUnions = mixedUnions == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(mixedUnions));
             unionKeyThreads = unionKeyThreads == null
                     ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(unionKeyThreads));
+        }
+
+        /** Why the set {@code setId}, whichever its class, is withheld; null where it is not. */
+        public @com.legend.base.Nullable Withheld withheldSet(String setId) {
+            for (var poison : poisons.entrySet()) {
+                if (poison.getKey() instanceof PoisonKey.ForSet set && set.setId().equals(setId)) {
+                    return poison.getValue();
+                }
+            }
+            return null;
         }
     }
 
@@ -250,8 +265,14 @@ public record MappingDefinition(
         String functionFqn();
         List<String> primaryKeyColumns();
 
-        /** A relational class binding; {@code source} is never null.
-         * {@code primaryKeyColumns} is the extends-RESOLVED key (child's
+        /** Whether one of the set's lines, or of a set embedded in it, is read through a Binding, so that a column of
+         *  its rows may hold a document. */
+        default boolean throughBinding() {
+            return false;
+        }
+
+        /** A relational class binding. {@code source}: what its rows are made of; null where lite cannot infer the
+         * set's table, which the set's function says. {@code primaryKeyColumns} is the extends-RESOLVED key (child's
          * else parent's — user-space identity); {@code declared} is the
          * set's OWN key text, stamped at Phase E before the extends
          * pre-pass merges the parent in (the reach-back razor): the
@@ -265,13 +286,13 @@ public record MappingDefinition(
                 String functionFqn,
                 List<String> primaryKeyColumns,
                 DeclaredKeys declared,
-                RelationalSource source,
+                @com.legend.base.Nullable RelationalSource source,
                 List<AggregateViewFacts> aggregateViews,
-                java.util.Map<String, List<String>> propertyPins) implements ClassBinding {
+                java.util.Map<String, List<String>> propertyPins,
+                boolean throughBinding) implements ClassBinding {
             public Relational {
                 Objects.requireNonNull(classFqn, "classFqn");
                 Objects.requireNonNull(functionFqn, "functionFqn");
-                Objects.requireNonNull(source, "source");
                 Objects.requireNonNull(declared, "declared");
                 primaryKeyColumns = primaryKeyColumns == null ? List.of()
                         : List.copyOf(primaryKeyColumns);
@@ -286,6 +307,8 @@ public record MappingDefinition(
                 }
             }
         }
+        /* throughBinding: one of the set's lines, or of a set embedded in it, is read through a Binding, so a
+         * column of its rows may hold a document. */
         /* propertyPins: the set PINS the set's own property mappings
          * declare (property -> target set ids, {@code prop[setId]}; a set may
          * pin one property to several sets): a
@@ -358,13 +381,15 @@ public record MappingDefinition(
                 String functionFqn,
                 List<String> primaryKeyColumns,
                 boolean inheritance,
-                List<String> memberSetIds) implements ClassBinding {
+                List<String> memberSetIds,
+                boolean merge) implements ClassBinding {
             /** {@code memberSetIds}: the ARMS of the stack in member order —
              * the set ids the function's body concatenates (a set's own id,
              * or the class-derived id of a class-level set), recorded by
              * the synthesis that emitted the body so no reader walks the
              * body. An inheritance operation with ONE mapped member is
-             * that member's own synthesis (no stack): one id. */
+             * that member's own synthesis (no stack): one id. {@code merge}:
+             * a merge operation's ({@link ClassMapping.Union#merge}). */
             public Operation {
                 Objects.requireNonNull(classFqn, "classFqn");
                 Objects.requireNonNull(functionFqn, "functionFqn");
@@ -374,76 +399,38 @@ public record MappingDefinition(
             }
         }
 
-        /** A pure (m2m) class binding: no physical source exists. */
+        /** A pure (m2m) class binding: no physical source exists. {@code mappedAgain}: the properties its set maps by
+         *  more than one line, whose value is every line's and no one line's. {@code taken}: those it maps by none,
+         *  which are its source class's own of the same name, where the source has them. A set over a relation
+         *  function is one too, its source the function's rows, whose lines may be read {@code throughBinding}. */
         record Pure(
                 String classFqn,
                 @com.legend.base.Nullable String setId,
                 @com.legend.base.Nullable String extendsSetId,
                 boolean root,
                 String functionFqn,
-                List<String> primaryKeyColumns) implements ClassBinding {
+                List<String> primaryKeyColumns,
+                List<String> mappedAgain,
+                List<String> taken,
+                boolean throughBinding) implements ClassBinding {
             public Pure {
                 Objects.requireNonNull(classFqn, "classFqn");
                 Objects.requireNonNull(functionFqn, "functionFqn");
                 primaryKeyColumns = primaryKeyColumns == null ? List.of()
                         : List.copyOf(primaryKeyColumns);
+                mappedAgain = List.copyOf(mappedAgain);
+                taken = List.copyOf(taken);
             }
         }
     }
 
-    /**
-     * This mapping's class bindings PLUS its includes' (transitively,
-     * OWN-FIRST; cycle-safe; bare include paths resolve in the includer's
-     * package). An ENUMERATION for consumers that read binding METADATA
-     * verbatim &mdash; row semantics stay in the lifted functions. It is
-     * NOT the lookup rule: a first match here is own-first depth-first,
-     * while {@code ClassSources.findBinding} applies the engine's R1 (the
-     * root wins among a class's sets, a LATER include beats an earlier one,
-     * a rootless multi-set class has no class-level binding). This javadoc
-     * used to claim the two matched (audit 2026-09-15 P2-3).
-     */
-    public List<ClassBinding> classBindingsWithIncludes(
-            java.util.function.Function<String,
-                    java.util.Optional<MappingDefinition>> find) {
-        List<ClassBinding> out = new java.util.ArrayList<>();
-        for (MappingDefinition m : withIncludes(find)) {
-            out.addAll(m.classBindings());
-        }
-        return out;
-    }
-
-    /** {@code classFqn}'s bindings across {@link #withIncludes}, in its
-     * order — {@link #classBindingsWithIncludes} filtered to one class,
-     * asked of each mapping's keyed bindings. */
-    public List<ClassBinding> classBindingsWithIncludes(String classFqn,
-            java.util.function.Function<String,
-                    java.util.Optional<MappingDefinition>> find) {
-        List<ClassBinding> out = new java.util.ArrayList<>();
-        for (MappingDefinition m : withIncludes(find)) {
-            out.addAll(m.bindings().ofClass(classFqn));
-        }
-        return out;
-    }
-
-    /** The same over several classes (a subtree): each mapping's bindings
-     * of any of {@code classes}, in declaration order, mappings in
-     * {@link #withIncludes} order. */
-    public List<ClassBinding> classBindingsWithIncludes(java.util.Collection<String> classes,
-            java.util.function.Function<String,
-                    java.util.Optional<MappingDefinition>> find) {
-        List<ClassBinding> out = new java.util.ArrayList<>();
-        if (classes.isEmpty()) {
-            return out;
-        }
-        for (MappingDefinition m : withIncludes(find)) {
-            out.addAll(m.bindings().ofClasses(classes));
-        }
-        return out;
-    }
-
     /** This mapping then its includes, transitively: depth-first, own
      * first, each once (cycle-safe); a bare include path resolves in the
-     * includer's package when a mapping is there. */
+     * includer's package when a mapping is there. An enumeration for
+     * consumers that read binding metadata verbatim, never the rule that
+     * picks a class's set ({@code ClassSources.findBinding}: the root wins
+     * among a class's sets, a later include beats an earlier one). A model
+     * answers it once ({@code compiler.element.MappingIncludes}). */
     public List<MappingDefinition> withIncludes(
             java.util.function.Function<String,
                     java.util.Optional<MappingDefinition>> find) {
@@ -494,53 +481,38 @@ public record MappingDefinition(
      * every constructor/copy-helper caller is construction-time).
      * Null on non-relational and protocol-sourced bindings.
      *
-     * SEALED AND TOTAL: {@link Table} (physical main source) or
-     * {@link Json} (a JsonModelConnection-backed set &mdash; the source
-     * is a URL). There is NO unknown variant (user ruling 2026-08-30):
+     * TOTAL, there is NO unknown variant (user ruling 2026-08-30):
      * the pre-lift placeholder lives on the phase type
      * ({@link CleanSheetMappingDefinition}); a clean-sheet binding that
      * shares its source through chained user functions derives the
-     * Table the chain bottoms out at (the stamper FOLLOWS the chain at
+     * table the chain bottoms out at (the stamper FOLLOWS the chain at
      * Phase E, cycle-guarded); everything else &mdash; unknown ref
      * target, a root that never reaches a store access &mdash; THROWS,
      * riding the per-element wall sink in tolerant builds.
+     *
+     * @param database              main source's database FQN
+     * @param table                 resolved main table (explicit
+     *                              {@code ~mainTable} or the
+     *                              engine-parity inference &mdash; the
+     *                              SAME call the synthesis makes)
+     * @param aggregationAwareMain  dispatch flag: this set is the
+     *                              AggregationAware main (same species
+     *                              as {@code root})
+     * @param enumColumns           per-column enum-mapping id spellings
+     *                              (serialization metadata; the decode
+     *                              SEMANTICS live in the function body)
      */
-    public sealed interface RelationalSource
-            permits RelationalSource.Table, RelationalSource.Json {
-
-        /**
-         * @param database              main source's database FQN
-         * @param table                 resolved main table (explicit
-         *                              {@code ~mainTable} or the
-         *                              engine-parity inference &mdash; the
-         *                              SAME call the synthesis makes)
-         * @param aggregationAwareMain  dispatch flag: this set is the
-         *                              AggregationAware main (same species
-         *                              as {@code root})
-         * @param enumColumns           per-column enum-mapping id spellings
-         *                              (serialization metadata; the decode
-         *                              SEMANTICS live in the function body)
-         */
-        record Table(
-                String database,
-                String table,
-                boolean aggregationAwareMain,
-                List<EnumColumn> enumColumns) implements RelationalSource {
-            public Table {
-                Objects.requireNonNull(database, "database");
-                Objects.requireNonNull(table, "table");
-                enumColumns = enumColumns == null ? List.of()
-                        : List.copyOf(enumColumns);
-            }
+    public record RelationalSource(
+            String database,
+            String table,
+            boolean aggregationAwareMain,
+            List<EnumColumn> enumColumns) {
+        public RelationalSource {
+            Objects.requireNonNull(database, "database");
+            Objects.requireNonNull(table, "table");
+            enumColumns = enumColumns == null ? List.of()
+                    : List.copyOf(enumColumns);
         }
-
-        /** JsonModelConnection-backed set: the source is a URL. */
-        record Json(String url) implements RelationalSource {
-            public Json {
-                Objects.requireNonNull(url, "url");
-            }
-        }
-
     }
 
     /** A column's declared enum-mapping id ({@code prop: EnumerationMapping
@@ -559,13 +531,27 @@ public record MappingDefinition(
      * is a {@link Realization} (a predicate-function ref, or &mdash; B&rarr;E
      * only &mdash; an inline {@code (Source[1], Target[1]) -> Boolean[1]} lambda).
      *
-     * @param associationFqn the mapped association
-     * @param realization    how the predicate is realized
+     * @param associationFqn       the mapped association
+     * @param predicateFunctionFqn the function that realizes its predicate
+     * @param ends                 the sets its rows pair, two by two; none where it pairs the two classes' roots (a
+     *                             clean-sheet mapping's, a model join's)
      */
-    public record AssociationBinding(String associationFqn, String predicateFunctionFqn) {
+    public record AssociationBinding(String associationFqn, String predicateFunctionFqn, List<Ends> ends) {
         public AssociationBinding {
             Objects.requireNonNull(associationFqn, "associationFqn");
             Objects.requireNonNull(predicateFunctionFqn, "predicateFunctionFqn");
+            ends = List.copyOf(ends);
+        }
+
+        /** Two sets a legacy association mapping's line goes between, by id: {@code first} of the class the
+         *  association's first property is of, {@code second} of its second's. The line's own ids, or the classes'
+         *  default ids where it names none. A line of a union is one of each of its sets, and lines of every set of
+         *  a union are one of the union. */
+        public record Ends(String first, String second) {
+            public Ends {
+                Objects.requireNonNull(first, "first");
+                Objects.requireNonNull(second, "second");
+            }
         }
     }
 }

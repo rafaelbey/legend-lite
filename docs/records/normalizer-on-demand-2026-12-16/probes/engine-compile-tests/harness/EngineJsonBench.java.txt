@@ -1,0 +1,66 @@
+// RECORD (2026-12-19, docs/records/normalizer-on-demand-2026-12-16/probes/engine-compile-tests): legend-engine's own
+// compile of one model, timed the way Studio asks for it. Its RUN line's ok= and message are the engine's verdict the
+// before/after records quote (a message is cut at 200 characters). Run on the engine runner's classpath.
+//   usage: EngineJsonBench <model.pure> <runs> [--write-json <out.json>]
+// Per run: the PMCD JSON read into protocol objects (what the engine's compile endpoint does with Studio's request),
+// those objects compiled, and the grammar text parsed (the text route).
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public class EngineJsonBench {
+    public static void main(String[] a) throws Exception {
+        String text = Files.readString(Path.of(a[0]));
+        int runs = Integer.parseInt(a[1]);
+        com.fasterxml.jackson.databind.ObjectMapper om =
+                org.finos.legend.engine.protocol.pure.v1.PureProtocolObjectMapperFactory.getNewObjectMapper();
+        // the JSON a client sends: no source positions, no null fields (as the benchmark's own PMCD file is)
+        var parsed0 = org.finos.legend.engine.language.pure.grammar.from.PureGrammarParser.newInstance().parseModel(text, false);
+        String json;
+        if (a.length > 3 && a[2].equals("--read-json")) {
+            json = Files.readString(Path.of(a[3]));
+        } else {
+            json = om.copy().setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                    .writeValueAsString(parsed0);
+            if (a.length > 3 && a[2].equals("--write-json")) {
+                Files.writeString(Path.of(a[3]), json);
+            }
+        }
+        System.out.println("elements " + parsed0.getElements().size() + ", json " + json.length() + " chars, text " + text.length());
+        List<double[]> rows = new ArrayList<>();
+        for (int r = 1; r <= runs; r++) {
+            long t0 = System.nanoTime();
+            var pmcd = om.readValue(json, org.finos.legend.engine.protocol.pure.v1.model.context.PureModelContextData.class);
+            long t1 = System.nanoTime();
+            String error = "";
+            try {
+                org.finos.legend.engine.language.pure.compiler.Compiler.compile(pmcd,
+                        org.finos.legend.engine.shared.core.deployment.DeploymentMode.TEST, null);
+            } catch (RuntimeException e) {
+                error = String.valueOf(e.getMessage()).replace('\n', ' ');
+            }
+            long t2 = System.nanoTime();
+            var parsed = org.finos.legend.engine.language.pure.grammar.from.PureGrammarParser.newInstance().parseModel(text);
+            long t3 = System.nanoTime();
+            rows.add(new double[] {(t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6});
+            System.out.println(String.format(Locale.ROOT, "RUN %d json_read_ms=%.1f compile_ms=%.1f text_parse_ms=%.1f ok=%s %s",
+                    r, rows.get(r - 1)[0], rows.get(r - 1)[1], rows.get(r - 1)[2], error.isEmpty(),
+                    error.length() > 200 ? error.substring(0, 200) : error));
+        }
+        int warm = Math.min(7, runs / 2);
+        String[] names = {"json_read", "compile", "text_parse"};
+        StringBuilder out = new StringBuilder("MEDIANS after " + warm + " warm-up runs:");
+        double[] med = new double[3];
+        for (int c = 0; c < 3; c++) {
+            final int col = c;
+            double[] v = rows.subList(warm, rows.size()).stream().mapToDouble(x -> x[col]).sorted().toArray();
+            med[c] = v[v.length / 2];
+            out.append(String.format(Locale.ROOT, " %s=%.0f ms (min %.0f)", names[c], med[c], v[0]));
+        }
+        out.append(String.format(Locale.ROOT, " | from JSON (read+compile)=%.0f ms, from text (parse+compile)=%.0f ms",
+                med[0] + med[1], med[2] + med[1]));
+        System.out.println(out);
+    }
+}

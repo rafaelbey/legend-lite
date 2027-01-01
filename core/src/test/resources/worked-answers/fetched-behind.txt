@@ -1,0 +1,166 @@
+A list of the objects a fetch reaches through steps, which its own subquery reads: over tables, of the objects a query's
+step leads to (tables); over a JSON document, of an object that a line reads behind two, three and five others (behind), and
+with toOne() at each of two, four and five (behind-one).
+@@seed tables
+F|1|Acme
+F|2|Bolt
+F|3|Core
+P|1|Ann|1
+P|2|Bob|1
+P|3|Cy|2
+P|4|Di|null
+N|1|annie
+N|3|c
+N|4|d
+@@model tables
+###Pure
+Class s::Person { id: Integer[1]; name: String[1]; nicks: String[*]; }
+Class s::Firm { id: Integer[1]; name: String[1]; staff: s::Person[*]; }
+###Relational
+Database t::DB
+(
+  Table F (ID INTEGER PRIMARY KEY, NM VARCHAR(20) NOT NULL)
+  Table P (ID INTEGER PRIMARY KEY, NM VARCHAR(20) NOT NULL, FIRM INTEGER)
+  Table N (PID INTEGER, NICK VARCHAR(20) NOT NULL)
+  Join FP(P.FIRM = F.ID)
+  Join PN(P.ID = N.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Person[sp]: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, name: [t::DB]P.NM, nicks: [t::DB]@PN | N.NICK }
+  *s::Firm[sf]: Relational { ~mainTable [t::DB]F id: [t::DB]F.ID, name: [t::DB]F.NM, staff: [t::DB]@FP }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q tables step t::RT
+s::Firm.all().staff->graphFetch(#{s::Person{name,nicks}}#)->serialize(#{s::Person{name,nicks}}#)
+@@a
+[{"name":"Ann","nicks":["annie"]}]
+[{"name":"Bob","nicks":[]}]
+[{"name":"Cy","nicks":["c"]}]
+@@q tables stepList t::RT
+s::Firm.all().staff->graphFetch(#{s::Person{nicks}}#)->serialize(#{s::Person{nicks}}#)
+@@a
+[{"nicks":["annie"]}]
+[{"nicks":["c"]}]
+[{"nicks":[]}]
+@@model behind
+###Pure
+Class s::N { k: String[0..1]; tags: String[*]; n: s::N[0..1]; }
+Class t::T { k: String[0..1]; v2: t::I[0..1]; v3: t::I[0..1]; v5: t::I[0..1]; }
+Class t::I { k: String[0..1]; tags: String[*]; }
+###Mapping
+Mapping t::M ( *t::T: Pure { ~src s::N
+  k: $src.k,
+  v2: $src.n.n,
+  v3: $src.n.n.n,
+  v5: $src.n.n.n.n.n
+} *t::I: Pure { ~src s::N k: $src.k, tags: $src.tags } )
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"k":"h5","tags":["t5","u5"],"n":{"k":"h4","tags":["t4","u4"],"n":{"k":"h3","tags":["t3","u3"],"n":{"k":"h2","tags":["t2","u2"],"n":{"k":"h1","tags":["t1","u1"],"n":{"k":"h0","tags":["t0","u0"],"n":{"k":"deep","tags":["a","b"]}}}}}}},{"k":"none"}]'; } }# ] ]; }
+@@q behind v2k t::RT
+t::T.all()->graphFetch(#{t::T{k,v2{k}}}#)->serialize(#{t::T{k,v2{k}}}#)
+@@a
+[{"k":"h5","v2":{"k":"h3"}}]
+[{"k":"none","v2":null}]
+@@q behind v2tags t::RT
+t::T.all()->graphFetch(#{t::T{k,v2{tags}}}#)->serialize(#{t::T{k,v2{tags}}}#)
+@@a
+[{"k":"h5","v2":{"tags":["t3","u3"]}}]
+[{"k":"none","v2":null}]
+@@q behind v2both t::RT
+t::T.all()->graphFetch(#{t::T{k,v2{k,tags}}}#)->serialize(#{t::T{k,v2{k,tags}}}#)
+@@a
+[{"k":"h5","v2":{"k":"h3","tags":["t3","u3"]}}]
+[{"k":"none","v2":null}]
+@@q behind v3k t::RT
+t::T.all()->graphFetch(#{t::T{k,v3{k}}}#)->serialize(#{t::T{k,v3{k}}}#)
+@@a
+[{"k":"h5","v3":{"k":"h2"}}]
+[{"k":"none","v3":null}]
+@@q behind v3tags t::RT
+t::T.all()->graphFetch(#{t::T{k,v3{tags}}}#)->serialize(#{t::T{k,v3{tags}}}#)
+@@a
+[{"k":"h5","v3":{"tags":["t2","u2"]}}]
+[{"k":"none","v3":null}]
+@@q behind v3both t::RT
+t::T.all()->graphFetch(#{t::T{k,v3{k,tags}}}#)->serialize(#{t::T{k,v3{k,tags}}}#)
+@@a
+[{"k":"h5","v3":{"k":"h2","tags":["t2","u2"]}}]
+[{"k":"none","v3":null}]
+@@q behind v5k t::RT
+t::T.all()->graphFetch(#{t::T{k,v5{k}}}#)->serialize(#{t::T{k,v5{k}}}#)
+@@a
+[{"k":"h5","v5":{"k":"h0"}}]
+[{"k":"none","v5":null}]
+@@q behind v5tags t::RT
+t::T.all()->graphFetch(#{t::T{k,v5{tags}}}#)->serialize(#{t::T{k,v5{tags}}}#)
+@@a
+[{"k":"h5","v5":{"tags":["t0","u0"]}}]
+[{"k":"none","v5":null}]
+@@q behind v5both t::RT
+t::T.all()->graphFetch(#{t::T{k,v5{k,tags}}}#)->serialize(#{t::T{k,v5{k,tags}}}#)
+@@a
+[{"k":"h5","v5":{"k":"h0","tags":["t0","u0"]}}]
+[{"k":"none","v5":null}]
+@@model behind-one
+###Pure
+Class s::N { k: String[0..1]; tags: String[*]; n: s::N[0..1]; }
+Class t::T { k: String[0..1]; o2: t::I[0..1]; o4: t::I[0..1]; o5: t::I[0..1]; }
+Class t::I { k: String[0..1]; tags: String[*]; }
+###Mapping
+Mapping t::M ( *t::T: Pure { ~src s::N
+  k: $src.k,
+  o2: $src.n->toOne().n->toOne(),
+  o4: $src.n->toOne().n->toOne().n->toOne().n->toOne(),
+  o5: $src.n->toOne().n->toOne().n->toOne().n->toOne().n->toOne()
+} *t::I: Pure { ~src s::N k: $src.k, tags: $src.tags } )
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"k":"h5","tags":["t5","u5"],"n":{"k":"h4","tags":["t4","u4"],"n":{"k":"h3","tags":["t3","u3"],"n":{"k":"h2","tags":["t2","u2"],"n":{"k":"h1","tags":["t1","u1"],"n":{"k":"h0","tags":["t0","u0"],"n":{"k":"deep","tags":["a","b"]}}}}}}}]'; } }# ] ]; }
+@@q behind-one o2k t::RT
+t::T.all()->graphFetch(#{t::T{k,o2{k}}}#)->serialize(#{t::T{k,o2{k}}}#)
+@@a
+[{"k":"h5","o2":{"k":"h3"}}]
+@@q behind-one o2tags t::RT
+t::T.all()->graphFetch(#{t::T{k,o2{tags}}}#)->serialize(#{t::T{k,o2{tags}}}#)
+@@a
+[{"k":"h5","o2":{"tags":["t3","u3"]}}]
+@@q behind-one o2both t::RT
+t::T.all()->graphFetch(#{t::T{k,o2{k,tags}}}#)->serialize(#{t::T{k,o2{k,tags}}}#)
+@@a
+[{"k":"h5","o2":{"k":"h3","tags":["t3","u3"]}}]
+@@q behind-one o4k t::RT
+t::T.all()->graphFetch(#{t::T{k,o4{k}}}#)->serialize(#{t::T{k,o4{k}}}#)
+@@a
+[{"k":"h5","o4":{"k":"h1"}}]
+@@q behind-one o4tags t::RT
+t::T.all()->graphFetch(#{t::T{k,o4{tags}}}#)->serialize(#{t::T{k,o4{tags}}}#)
+@@a
+[{"k":"h5","o4":{"tags":["t1","u1"]}}]
+@@q behind-one o4both t::RT
+t::T.all()->graphFetch(#{t::T{k,o4{k,tags}}}#)->serialize(#{t::T{k,o4{k,tags}}}#)
+@@a
+[{"k":"h5","o4":{"k":"h1","tags":["t1","u1"]}}]
+@@q behind-one o5k t::RT
+t::T.all()->graphFetch(#{t::T{k,o5{k}}}#)->serialize(#{t::T{k,o5{k}}}#)
+@@a
+[{"k":"h5","o5":{"k":"h0"}}]
+@@q behind-one o5tags t::RT
+t::T.all()->graphFetch(#{t::T{k,o5{tags}}}#)->serialize(#{t::T{k,o5{tags}}}#)
+@@a
+[{"k":"h5","o5":{"tags":["t0","u0"]}}]
+@@q behind-one o5both t::RT
+t::T.all()->graphFetch(#{t::T{k,o5{k,tags}}}#)->serialize(#{t::T{k,o5{k,tags}}}#)
+@@a
+[{"k":"h5","o5":{"k":"h0","tags":["t0","u0"]}}]

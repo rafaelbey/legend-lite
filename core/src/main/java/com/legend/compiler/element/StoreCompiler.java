@@ -26,6 +26,29 @@ public final class StoreCompiler {
     private StoreCompiler() {
     }
 
+    /** {@code table} as a reference to it is typed. Declaration order throughout: a typed reference prints these
+     *  facts, and an id hashes the print. */
+    public static TypedTable table(DatabaseDefinition.TableDefinition table) {
+        Type.RelationType rows = tableSchema(table);
+        java.util.Set<String> quoted = new java.util.LinkedHashSet<>();
+        java.util.Map<String, com.legend.sql.SqlDdl.ColumnType> stored = new java.util.LinkedHashMap<>();
+        List<String> key = new ArrayList<>();
+        for (var col : table.columns()) {
+            if (col.quoted()) {
+                quoted.add(col.name());
+            }
+            if (stored.put(col.name(), declaredType(col.dataType())) != null) {
+                throw new IllegalStateException("duplicate column name");
+            }
+            if (col.primaryKey()) {
+                key.add(col.name());
+            }
+        }
+        return new TypedTable(rows, java.util.Collections.unmodifiableSet(quoted),
+                java.util.Collections.unmodifiableMap(stored), table.function(), table.quoted(), table.schemaQuoted(),
+                List.copyOf(key));
+    }
+
     /** A table's columns as a bare {@link Type.RelationType} row-struct (doc §G-α). */
     static Type.RelationType tableSchema(DatabaseDefinition.TableDefinition table) {
         List<Type.Column> columns = new ArrayList<>(table.columns().size());
@@ -74,6 +97,7 @@ public final class StoreCompiler {
             // nested values are Variant — the get()/to(@Type) navigation
             // surface (engine GetChecker's source shape)
             case RelationalDataType.SemiStructured s -> VARIANT;
+            case RelationalDataType.Json j -> VARIANT;
             case RelationalDataType.Array a -> VARIANT;
             case RelationalDataType.Object_ o -> VARIANT;
         };
@@ -101,11 +125,13 @@ public final class StoreCompiler {
             case RelationalDataType.Time ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.TIME);
             case RelationalDataType.TimestampNs ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.TIMESTAMP_NS);
             case RelationalDataType.SemiStructured ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.JSON);
+            case RelationalDataType.Json ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.JSON);
             case RelationalDataType.Other ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.OTHER);
             case RelationalDataType.Distinct ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.DISTINCT);
             case RelationalDataType.Array ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.ARRAY);
             case RelationalDataType.Object_ ignored -> plain(com.legend.sql.SqlDdl.ColumnType.Kind.OBJECT);
-            case RelationalDataType.Varchar v -> new com.legend.sql.SqlDdl.ColumnType.Sized("VARCHAR", v.size());
+            case RelationalDataType.Varchar v -> v.anyLength() ? plain(com.legend.sql.SqlDdl.ColumnType.Kind.VARCHAR)
+                    : new com.legend.sql.SqlDdl.ColumnType.Sized("VARCHAR", v.size());
             case RelationalDataType.Char_ c -> new com.legend.sql.SqlDdl.ColumnType.Sized("CHAR", c.size());
             case RelationalDataType.Binary b -> new com.legend.sql.SqlDdl.ColumnType.Sized("BINARY", b.size());
             case RelationalDataType.Varbinary v -> new com.legend.sql.SqlDdl.ColumnType.Sized("VARBINARY", v.size());

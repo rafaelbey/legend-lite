@@ -1419,6 +1419,11 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Trino {
+    /// Java's `hasErf` (main's `Trino.java:101` at `e1ec68ff6f`): Trino writes `erf` itself.
+    fn has_erf(&self) -> bool {
+        true
+    }
+
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
     }

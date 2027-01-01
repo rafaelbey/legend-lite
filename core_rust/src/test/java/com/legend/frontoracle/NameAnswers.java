@@ -121,12 +121,26 @@ public final class NameAnswers {
     }
 
     /** The boot layer's element names, as {@code Compiler.bootFqns()} unites them. */
-    private static final Set<String> BOOT_FQNS = bootFqns();
+    private static final com.legend.compiler.NameUniverse BOOT_FQNS = bootFqns();
 
-    private static Set<String> bootFqns() {
+    /** As {@code Compiler.BootFqns.union()} makes it at main e1ec68ff6f (stage R, 2027-01-01): the boot layer's names
+     *  indexed, with which of them are functions ({@code NameUniverse.isFunction}; a universe made of the names alone
+     *  refuses that question). Until then {@code resolveAlongside} took the set and made a probed universe of it. */
+    private static com.legend.compiler.NameUniverse bootFqns() {
         Set<String> out = new java.util.HashSet<>(SystemMetamodel.elementFqns());
         out.addAll(Prelude.elementFqns());
-        return out;
+        Set<String> functions = new java.util.HashSet<>();
+        for (java.util.List<com.legend.model.PackageableElement> layer : java.util.List.of(
+                SystemMetamodel.elements(), Prelude.elements())) {
+            for (com.legend.model.PackageableElement el : layer) {
+                if (el instanceof com.legend.model.Function) {
+                    functions.add(el.qualifiedName());
+                }
+            }
+        }
+        return com.legend.compiler.NameUniverse.indexed(
+                java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out)),
+                java.util.Collections.unmodifiableSet(functions));
     }
 
     public static void main(String[] args) throws Exception {
@@ -255,7 +269,7 @@ public final class NameAnswers {
             }
         }
         Map<String, Optional<ModelUniverse>> universes = new LinkedHashMap<>();
-        Map<String, Optional<Set<String>>> liveUniverses = new LinkedHashMap<>();
+        Map<String, Optional<com.legend.compiler.element.ModelContext>> liveUniverses = new LinkedHashMap<>();
         long[] liveCounts = new long[4];
         long n = 0;
         try (BufferedWriter w = Files.newBufferedWriter(queriesOut, StandardCharsets.UTF_8);
@@ -278,9 +292,9 @@ public final class NameAnswers {
                     tw.write(j.append("}\n").toString());
                 }
                 if (live && u.isPresent()) {
-                    Optional<Set<String>> lu = liveUniverses.computeIfAbsent(m, k -> {
+                    Optional<com.legend.compiler.element.ModelContext> lu = liveUniverses.computeIfAbsent(m, k -> {
                         try {
-                            return Optional.of(Compiler.compileModel(textBySha.get(k)).resolutionUniverse());
+                            return Optional.of(Compiler.compileModel(textBySha.get(k)));
                         } catch (RuntimeException e) {
                             return Optional.empty();
                         }
@@ -288,8 +302,9 @@ public final class NameAnswers {
                     if (lu.isEmpty()) {
                         liveCounts[3]++;
                     } else {
-                        String liveForm = queryForm(textBySha.get(q), Optional.of(new ModelUniverse(lu.get(),
-                                u.get().imports)), codec);
+                        // the compiled context's own universe and its own isFunction (Compiler.resolveNames)
+                        String liveForm = queryForm(textBySha.get(q), Optional.of(new ModelUniverse(
+                                lu.get().resolutionUniverse(), u.get().imports, lu.get()::isFunction)), codec);
                         liveCounts[liveForm.equals(form) ? 0 : 1]++;
                         if (!liveForm.equals(form) && liveCounts[1] <= 20) {
                             System.out.println("[name-answers] live universe differs: query " + q + " model " + m);
@@ -987,8 +1002,10 @@ public final class NameAnswers {
                 String vl = label(labels, view);
                 storeLine(f, "y");
                 f.append('\t').append(db).append('\t').append(vl).append('\t')
+                        // (main e1ec68ff6f: a Signature, the relation's type and each column's stored type; the
+                        // type is what it answered before, the stored types are not asked here yet: stage R, R3)
                         .append(attemptDeep(() -> signatureText(com.legend.compiler.element.ViewSignatures.of(ix,
-                                iv.lift().ownerDb(), view)))).append('\n');
+                                iv.lift().ownerDb(), view).type()))).append('\n');
                 List<DatabaseDefinition.ViewDefinition.ViewColumnMapping> cms = view.columnMappings();
                 for (int c = 0; c < cms.size(); c++) {
                     com.legend.model.RelationalOperation expr = cms.get(c).expression();
@@ -1134,7 +1151,7 @@ public final class NameAnswers {
         {"exact", com.legend.builtin.Pure.Lite.INLINE_VIEW, 1},
         {"exact", com.legend.builtin.Pure.Lite.JOIN_SLOT, 3},
         {"exact", com.legend.builtin.Pure.Lite.LEGACY_ASSOC_PREDICATE, 5},
-        {"exact", com.legend.builtin.Pure.Lite.LEGACY_LOCAL_PROPERTY, 2},
+        // (retired 2027-01-01, stage R: main e1ec68ff6f deleted Pure.Lite.LEGACY_LOCAL_PROPERTY with its native)
         {"exact", com.legend.builtin.Pure.Lite.LEGACY_NAVIGATE, 3},
         {"exact", com.legend.builtin.Pure.Lite.LEGACY_NAVIGATE, 4},
         {"exact", com.legend.builtin.Pure.Lite.OTHERWISE, 2},
@@ -1242,7 +1259,14 @@ public final class NameAnswers {
 
     /** A model's universe for a query (the index's membership, as {@code PureModelContext.resolutionUniverse} asks it)
      *  and its union imports. */
-    record ModelUniverse(Set<String> universe, ImportScope imports) {
+    record ModelUniverse(Set<String> universe, ImportScope imports,
+            java.util.function.Predicate<String> isFunction) {
+
+        /** The universe as {@code Compiler.resolveNames} hands it to the resolver at main e1ec68ff6f (stage R,
+         *  2027-01-01): the membership, and which of its names are functions ({@code ctx::isFunction}). */
+        com.legend.compiler.NameUniverse names() {
+            return com.legend.compiler.NameUniverse.of(universe, isFunction);
+        }
     }
 
     private static Optional<ModelUniverse> universe(String text) {
@@ -1277,7 +1301,9 @@ public final class NameAnswers {
                     throw new UnsupportedOperationException("the resolver asks contains alone");
                 }
             };
-            return Optional.of(new ModelUniverse(u, parsed.imports()));
+            // PureModelContext.isFunction at main e1ec68ff6f: the platform's, or a function the index holds
+            return Optional.of(new ModelUniverse(u, parsed.imports(),
+                    s -> NameResolver.platformUniverse().isFunction(s) || !ix.findFunction(s).isEmpty()));
         } catch (RuntimeException e) {
             return Optional.empty();
         }
@@ -1309,9 +1335,9 @@ public final class NameAnswers {
         if (u.isEmpty()) {
             return f.append("\nM\t-").toString();
         }
-        String mText = query(() -> NameResolver.resolveQueryIn(q, ImportScope.empty(), u.get().universe()), codec);
+        String mText = query(() -> NameResolver.resolveQueryIn(q, ImportScope.empty(), u.get().names()), codec);
         f.append("\nM\t").append(same(mText, "N", n));
-        String iText = query(() -> NameResolver.resolveQueryIn(q, u.get().imports(), u.get().universe()), codec);
+        String iText = query(() -> NameResolver.resolveQueryIn(q, u.get().imports(), u.get().names()), codec);
         f.append("\nI\t").append(same(iText, "M", mText));
         return f.toString();
     }

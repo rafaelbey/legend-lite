@@ -108,7 +108,7 @@ final class SqliteDigests {
     }
 
     /**
-     * The walks: {@code __in} the text, {@code __m} its padded bytes' hex, {@code __w}/{@code __c} each chunk's
+     * The walks: {@code __t} the text, {@code __m} its padded bytes' hex, {@code __w}/{@code __c} each chunk's
      * {@code words} words, {@code __r} the rounds ({@code rounds} per chunk; at the row after the last, the state is
      * the chunk's start state plus the round state), the digest {@code out} read off the row after the last chunk.
      */
@@ -138,7 +138,7 @@ final class SqliteDigests {
                 start.append(", ").append(v);
             }
         }
-        String n = "(length(hex(CAST(__in.v AS BLOB))) / 2)";
+        String n = "length(CAST(__t.v AS BLOB))";
         String bits = "(" + n + " * 8)";
         String length;
         if (bigEndian) {
@@ -150,10 +150,11 @@ final class SqliteDigests {
             }
             length = le.append(")").toString();
         }
-        String padded = "hex(CAST(__in.v AS BLOB)) || '80' || hex(zeroblob((((55 - " + n + ") % 64) + 64) % 64)) || "
+        String padded = "hex(CAST(__t.v AS BLOB)) || '80' || hex(zeroblob((((55 - " + n + ") % 64) + 64) % 64)) || "
                 + length;
-        return w -> w.append("(WITH RECURSIVE __in(v) AS (SELECT ").piece(text).append("), __m(h) AS (SELECT " + padded
-                + " FROM __in WHERE __in.v IS NOT NULL), __w(k, j, w) AS (SELECT 0, 0, '[]' UNION ALL SELECT CASE WHEN"
+        // the padded bytes are read at every step of the walk: worked out once
+        return w -> w.append("(WITH RECURSIVE __t(v) AS (SELECT ").piece(text).append("), __m(h) AS MATERIALIZED (SELECT " + padded
+                + " FROM __t WHERE __t.v IS NOT NULL), __w(k, j, w) AS (SELECT 0, 0, '[]' UNION ALL SELECT CASE WHEN"
                 + " __w.j = " + words + " THEN __w.k + 1 ELSE __w.k END, CASE WHEN __w.j = " + words + " THEN 0 ELSE"
                 + " __w.j + 1 END, CASE WHEN __w.j = " + words + " THEN '[]' ELSE json_insert(__w.w, '$[#]', " + more
                 + ") END FROM __w, __m WHERE __w.j < " + words + " OR (__w.k + 1) * 128 < length(__m.h)), __c(k, w) AS"

@@ -16,6 +16,8 @@ Database core_book::Store
       STRATEGY_ID VARCHAR(64),
       CLASSIFICATION_ID VARCHAR(64),
       BASE_CURRENCY VARCHAR(16) NOT NULL,
+      // everything in one book belongs to one legal entity
+      LEGAL_ENTITY_ID VARCHAR(40) NOT NULL,
       IS_ACTIVE BIT NOT NULL,
       OPEN_DATE DATE NOT NULL,
       CLOSE_DATE DATE,

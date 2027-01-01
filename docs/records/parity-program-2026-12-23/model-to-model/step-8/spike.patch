@@ -1,0 +1,159 @@
+--- a/core/src/main/java/com/legend/resolver/SourceQueries.java
++++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
+@@ -328,7 +328,7 @@
+     @com.legend.base.Nullable TypedSpec mapped(Mapped m, String property) {
+         ClassSources.PureSet set = m.set();
+         TypedSpec e = set.ctor().properties().get(property);
+-        String out = e == null ? null : sources.leftOut(set, m.rows(), e, context);
++        String out = e == null || made(m.base()) != null ? null : sources.leftOut(set, m.rows(), e, context);
+         if (out == null) {
+             return e;
+         }
+@@ -769,7 +769,24 @@
+         return mapping != null && sources.pureSet(mapping, extent.classFqn(), extent.setId()) != null;
+     }
+ 
++    /** The object {@code n} makes, where it is one made in place: a new one, or a copy. */
++    static @com.legend.base.Nullable TypedSpec made(TypedSpec n) {
++        TypedSpec of = Pipelines.unwrapToOne(n);
++        if (of instanceof TypedNewInstanceCast c) {
++            of = Pipelines.unwrapToOne(c.source());
++        }
++        return of instanceof TypedNewInstance || of instanceof com.legend.compiler.spec.typed.TypedCopyInstance ? of : null;
++    }
++
+     private Val read(Val of, TypedPropertyAccess pa) {
++        if (of instanceof Plain p && made(base(of)) instanceof TypedNewInstance made) {
++            TypedSpec given = made.properties().get(pa.property());
++            return given == null ? nothing(pa.info().type()) : new Plain(given);
++        }
++        if (of instanceof Plain p && made(base(of)) instanceof com.legend.compiler.spec.typed.TypedCopyInstance copy) {
++            TypedSpec given = copy.overrides().get(pa.property());
++            return given != null ? new Plain(given) : read(p.seen(copy.source()), pa);
++        }
+         if (of instanceof Mapped m && RowReads.heldAt(pa.property()) instanceof List<RowReads.Step> path) {
+             if (path.isEmpty()) {
+                 return m.seen(itself(m.base()));
+@@ -879,7 +896,12 @@
+     /** What the line {@code e} of their set gives of the objects {@code m}, a dated property's at {@code at}: read off
+      *  them as they are where it is a path from its object, else worked out of each. */
+     private Val read(Mapped m, TypedSpec e, List<TypedSpec> at) {
+-        if (!(m.base() instanceof TypedVariable) && !path(e, m.set().srcVar())) {
++        if (m.base() instanceof TypedMap one && one.mapper().body().size() == 1
++                && made(one.mapper().body().get(0)) != null) {
++            return each(one.source(), one.mapper().parameters().get(0),
++                    v -> line(e, m.seen(one.mapper().body().get(0)), at));
++        }
++        if (made(m.base()) == null && !(m.base() instanceof TypedVariable) && !path(e, m.set().srcVar())) {
+             return each(m.base(), unused(), v -> line(e, m.seen(v), at));
+         }
+         return line(e, m, at);
+@@ -890,10 +912,12 @@
+     private Val line(TypedSpec e, Mapped m, List<TypedSpec> at) {
+         ClassSources.PureSet set = m.set();
+         Env env = Env.MAPPING.with(set.srcVar(), new Plain(m.base()));
+-        if (!(Pipelines.unwrapToOne(e) instanceof TypedNewInstanceCast cast)
+-                || cast.source() instanceof TypedNewInstance) {
++        if (!(Pipelines.unwrapToOne(e) instanceof TypedNewInstanceCast cast)) {
+             return eval(e, env);
+         }
++        if (cast.source() instanceof TypedNewInstance made) {
++            return given(made.mapChildren(k -> plain(k, env)), null, cast, set.mappingFqn(), at);
++        }
+         Led led = inForce(plain(cast.source(), env), at, cast.classFqn());
+         return given(led.objects(), behind(cast.source(), m), cast, set.mappingFqn(), led.at());
+     }
+@@ -948,7 +972,7 @@
+ 
+     /** What holds the objects {@code m} are read from; null where that is not one set's, or a document's. */
+     private @com.legend.base.Nullable SourceRows rowsOf(Mapped m) {
+-        return m.rows() != null ? m.rows() : sources.rowsOf(m.set(), context);
++        return m.rows() != null ? m.rows() : made(m.base()) != null ? null : sources.rowsOf(m.set(), context);
+     }
+ 
+     /** What holds the objects that {@code line}, of the set of {@code m}, leads to from those; null where what holds
+--- a/core/src/main/java/com/legend/resolver/SourceTrees.java
++++ b/core/src/main/java/com/legend/resolver/SourceTrees.java
+@@ -17,6 +17,7 @@
+ import com.legend.compiler.spec.typed.TypedGraphTree;
+ import com.legend.compiler.spec.typed.TypedLambda;
+ import com.legend.compiler.spec.typed.TypedNativeCall;
++import com.legend.compiler.spec.typed.TypedMap;
+ import com.legend.compiler.spec.typed.TypedNewInstance;
+ import com.legend.compiler.spec.typed.TypedPropertyAccess;
+ import com.legend.compiler.spec.typed.TypedSerialize;
+@@ -261,15 +262,54 @@
+         // a property of many holds a list, whatever its line gives
+         Multiplicity as = !isStated(t) && property != null ? property.multiplicity()
+                 : SourceQueries.base(value).info().multiplicity();
++        if (value instanceof Mapped own && SourceQueries.made(own.base()) != null) {
++            return written(key, v, new Plain(v), t.valueClass() != null ? t.valueClass() : own.set().classFqn(),
++                    new Tree(made(t, v, own), null), t.defectsOnly(), as);
++        }
++        if (value instanceof Mapped own && own.base() instanceof com.legend.compiler.spec.typed.TypedIf i
++                && i.elseBranch().isPresent()) {
++            List<TypedSpec> branches = SourceQueries.branches(i);
++            int which = SourceQueries.made(branches.get(0)) != null && SourceQueries.empty(branches.get(1)) ? 0
++                    : SourceQueries.made(branches.get(1)) != null && SourceQueries.empty(branches.get(0)) ? 1 : -1;
++            if (which >= 0) {
++                TypedVariable x = new TypedVariable(queries.unused(), v.info());
++                ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
++                TypedSpec cond = com.legend.compiler.spec.typed.TypedSubst.apply(i.condition(), java.util.Map.of(v.name(), x));
++                TypedSpec keep = which == 0 ? cond : new com.legend.compiler.spec.typed.TypedIf(cond,
++                        new com.legend.compiler.spec.typed.TypedCBoolean(false, bool),
++                        Optional.of(new com.legend.compiler.spec.typed.TypedCBoolean(true, bool)), bool);
++                TypedSpec objects = queries.apart(new com.legend.compiler.spec.typed.TypedFilter(v, over(x, keep),
++                        new ExprType(v.info().type(), Multiplicity.Bounded.ZERO_ONE),
++                        com.legend.compiler.spec.typed.TypedFilter.Stamp.OF_A_SET));
++                queries.isOneOf(x, objects);
++                TypedSpec made = com.legend.compiler.spec.typed.TypedSubst.apply(branches.get(which), java.util.Map.of(v.name(), x));
++                return written(key, v, new Plain(objects), t.valueClass() != null ? t.valueClass() : own.set().classFqn(),
++                        new Tree(made(t, x, own.seen(made)), null), t.defectsOnly(), as);
++            }
++        }
++        if (value instanceof Mapped own && own.base() instanceof TypedMap each && each.mapper().body().size() == 1
++                && SourceQueries.made(each.mapper().body().get(0)) != null) {
++            TypedSpec objects = queries.apart(each.source());
++            TypedVariable x = new TypedVariable(each.mapper().parameters().get(0), ExprType.one(objects.info().type()));
++            queries.isOneOf(x, objects);
++            return written(key, v, new Plain(objects), t.valueClass() != null ? t.valueClass() : own.set().classFqn(),
++                    new Tree(made(t, x, own.seen(each.mapper().body().get(0))), null), t.defectsOnly(), as);
++        }
+         if (value instanceof Mapped own) {
+             Mapped m = own.seen(queries.apart(own.base()));
+             return written(key, v, m, t.valueClass() != null ? t.valueClass() : m.set().classFqn(),
+                     tree(t.children().isEmpty() ? values(m.set()) : t.children(), m, under, t.rules()), t.defectsOnly(), as);
+         }
+         TypedSpec n = SourceQueries.base(value);
+-        if (Pipelines.unwrapToOne(n) instanceof TypedNewInstance) {
+-            throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the object that the line of '" + t.property()
+-                    + "' builds");
++        if (SourceQueries.made(n) instanceof TypedNewInstance made) {
++            List<TypedGraphTree> kids = new ArrayList<>();
++            for (TypedGraphTree c : t.children()) {
++                TypedSpec given = made.properties().get(c.property());
++                Property declared = sources.ctx().findProperty(made.classFqn(), c.property()).orElseThrow();
++                kids.add(given == null ? nothing(declared, c.alias() != null ? c.alias() : c.property(), v)
++                        : held(c, v, new Plain(given), made.classFqn(), List.of(), null));
++            }
++            return written(key, v, new Plain(v), t.valueClass(), new Tree(kids, null), t.defectsOnly(), as);
+         }
+         if (Type.asClassType(n.info().type()) instanceof Type.ClassType) {
+             return written(key, v, value, t.valueClass(), tree(t.children(), value, null, t.rules()), t.defectsOnly(), as);
+@@ -280,6 +320,16 @@
+         return written(key, v, new Plain(ofNone(n)), t.valueClass(), new Tree(List.of(), t.rules()), t.defectsOnly(), as);
+     }
+ 
++    /** The nodes of {@code t}, of the object {@code own} that is made of {@code v}'s row. */
++    private List<TypedGraphTree> made(TypedGraphTree t, TypedVariable v, Mapped own) {
++        List<TypedGraphTree> kids = new ArrayList<>();
++        for (TypedGraphTree c : t.children().isEmpty() ? values(own.set()) : t.children()) {
++            List<TypedSpec> at = isStated(c) ? List.of() : queries.passed(own.set(), own.at(), c.property());
++            kids.add(held(c, v, property(c, own, at), own.set().classFqn(), at, null));
++        }
++        return kids;
++    }
++
+     /** What the node {@code t} holds, of {@code of}, one object of its set's; where it names no date, at {@code passed},
+      *  those handed down to it. */
+     private Val property(TypedGraphTree t, Mapped of, List<TypedSpec> passed) {

@@ -277,6 +277,21 @@ class PostgresDialectTest {
     }
 
     @Test
+    void aFullJoinOfKeysThatMayBeMissingIsOnAnEqualityPostgresCanHash() {
+        String other = "->join(#>{pg::DB.trades}#->select(~[sym, qty])->rename(~sym, ~sym2)->rename(~qty, ~qty2), JoinKind.";
+        String sql = plan(other + "FULL, {a,b|$a.sym == $b.sym2})->select(~[id, sym2])");
+        assertTrue(sql.contains("CAST(ARRAY[") && !sql.contains("IS NOT DISTINCT FROM"), sql);
+        assertTrue(plan(other + "LEFT, {a,b|$a.sym == $b.sym2})->select(~[id, sym2])").contains("IS NOT DISTINCT FROM"));
+        var refused = org.junit.jupiter.api.Assertions.assertThrows(com.legend.sql.DialectCapability.class,
+                () -> plan(other + "FULL, {a,b|$a.qty > $b.qty2})->select(~[id, sym2])"));
+        assertTrue(refused.getMessage().contains("a full join on no equality of its two sides reached Postgres"),
+                refused.getMessage());
+        assertTrue(plan(other + "FULL, {a,b|true})->select(~[id, sym2])").contains("ON TRUE"));
+        String beside = plan(other + "FULL, {a,b|($a.sym == $b.sym2) && ($b.qty2 == 3)})->select(~[id, sym2])");
+        assertTrue(beside.contains("CAST(ARRAY[") && !beside.contains("IS NOT DISTINCT FROM"), beside);
+    }
+
+    @Test
     void temporalFunctionsAvoidTheSessionZone() {
         // a DATE is cast to a naive TIMESTAMP before date_trunc/to_char (whose date
         // argument would otherwise resolve to timestamptz); date arithmetic is amount
@@ -320,6 +335,16 @@ class PostgresDialectTest {
     }
 
     @Test
+    void aRemainderOfADrawIsRefused() {
+        // its exact remainder writes each operand at every read, the draw of a query it reads too
+        for (String drawn : java.util.List.of("random()", "#>{pg::DB.trades}#->map(t|random())->sum()")) {
+            var refused = org.junit.jupiter.api.Assertions.assertThrows(com.legend.sql.DialectCapability.class,
+                    () -> plan("->extend(~m: r|rem(" + drawn + ", 0.25))->select(~[id, m])"), drawn);
+            assertTrue(refused.getMessage().contains("would draw it again"), refused.getMessage());
+        }
+    }
+
+    @Test
     void aRaiseInARangesArgumentIsNoPlannersToEvaluate() {
         // Postgres estimates generate_series's rows from its arguments when it plans, so a raise written as a constant
         // there fires before any row asks for it: within those arguments it carries a volatile piece, as a raise an
@@ -343,7 +368,7 @@ class PostgresDialectTest {
         assertTrue(plan("->extend(~[h: r|$r.sym->toOne()->hashCode()])->select(~[id, h])")
                 .contains("CAST(CAST('x' || left(md5(CAST(json_build_array("));
         // round(double precision, int) does not exist: a Float to a scale is scaled, rounded half-even
-        // (round(double precision) is rint) and scaled back, as DuckDB's ROUND_EVEN(x, s)
+        // (round(double precision) is rint) and scaled back, as H2's
         assertTrue(plan("->extend(~[r: r|$r.f8->toOne()->round(2)])->select(~[id, r])").contains(
                 "(round(CAST(\"t0\".f8 AS DOUBLE PRECISION) * power(CAST(10 AS DOUBLE PRECISION), CAST(2 AS INTEGER)))"
                         + " / power(CAST(10 AS DOUBLE PRECISION), CAST(2 AS INTEGER)))"));

@@ -33,8 +33,10 @@ public final class PureText {
      *  engine only mode for engine for everything", claude/compat-program 25ede64f §1). legend-engine sends those calls
      *  to the database as written, and the database's own functions decide, so its answer is checked per database:
      *  H2 and DuckDB, by the batteries (pct/batteries/agreement_engine_*.tsv, each answer legend-engine's but the
-     *  3-argument {@code indexOf}, which legend-engine refuses: E-R2). On any other database a query holding such a
-     *  call is refused by name until it is checked (the database lanes); the table's rows name no database. */
+     *  3-argument {@code indexOf}, which legend-engine refuses: E-R2; and on DuckDB, since 2.0.1, three {@code substr}
+     *  starts before a stored column's ASCII text: register duckdb-2-substr-start-before-the-text). On any other
+     *  database a query holding such a call is refused by name until it is checked (the database lanes); the table's
+     *  rows name no database. */
     private static final java.util.Set<DatabaseType> CHECKED = java.util.Set.of(DatabaseType.H2, DatabaseType.DuckDB);
 
     // ---- where each of legend-engine's functions answers (its database rows read these, EngineEditionRows; the rows

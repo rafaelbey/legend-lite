@@ -219,6 +219,15 @@ class PlannerSurfaceTest {
             door("queryPrint", p("request", REQUEST)),
             door("queryType", p("request", REQUEST)),
             door("queryPlan", p("request", REQUEST)),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step): a command on a
+            // deployment planned, its request closed by the one road's read and the command's own reader
+            door("deploymentPlan", p("request", REQUEST)),
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b): a data quality rule as a query, its request
+            // closed by the one road's read
+            door("ruleQuery", p("request", REQUEST)),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6): the rights that a deployment's
+            // accounts need, its request closed by the one road's read
+            door("deploymentRights", p("request", REQUEST)),
             door("modelCreateClass", p("request", REQUEST)),
             door("modelCreateAssociation", p("request", REQUEST)),
             door("modelCreateDataSpace", p("request", REQUEST)),
@@ -229,6 +238,18 @@ class PlannerSurfaceTest {
             door("fileLoad", p("request", REQUEST), fields("databaseType", NAME, "file", OBJECT, "name",
                     DATA_REFERENCE, "digest", DATA_REFERENCE, "size", VALUE, "format", OPTION, "into", OBJECT,
                     "table", NAME, "model", MODEL_TEXT, "database", NAME, "schema", NAME)),
+            // 2026-12-25 (step 7 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): a file's lines checked for the
+            // runner that is about to send it -- its name and format as the plan says them, and its bytes, which pass or
+            // refuse the file: nothing is planned of either, and nothing answered
+            new Door("fileLines", List.of(p("request", REQUEST), new Param("bytes", java.io.InputStream.class, VALUE)),
+                    new TreeMap<>(fields("databaseType", NAME, "name", DATA_REFERENCE, "format", OBJECT, "_type", OPTION,
+                            "delimiter", OPTION, "quote", OPTION, "escape", OPTION, "header", OPTION, "skipped",
+                            OPTION))),
+            // 2026-12-25 (the same page's step 9): where a large file is cut, for Python's runner to send its parts -- the
+            // file's format as the plan says it, and the file, by its path: nothing is planned of either
+            new Door("fileParts", List.of(p("request", REQUEST), new Param("file", java.nio.file.Path.class,
+                    DATA_REFERENCE)), new TreeMap<>(fields("format", OBJECT, "_type", OPTION, "delimiter", OPTION, "quote",
+                            OPTION, "escape", OPTION, "header", OPTION, "skipped", OPTION))),
             // a remote file mounted: names and fields only, an address with no token
             door("remoteMount", p("request", REQUEST), fields("databaseType", NAME, "view", NAME, "location", OBJECT,
                     "url", DATA_REFERENCE, "bearer", DATA_REFERENCE, "shown", DATA_REFERENCE, "format", OPTION,
@@ -250,6 +271,20 @@ class PlannerSurfaceTest {
                     VALUE, "scale", VALUE)),
             door("frameLoad", p("request", REQUEST), fields("databaseType", NAME, "held", DATA_REFERENCE, "as", NAME,
                     "live", OPTION, "schema", NAME, "relation", NAME)),
+            // 2026-11-16 (claude/deephaven-3-browser, the merge of main 4dfbb5b7; the desk roadmap's C0, the user's go of
+            // 2026-11-14): a dataset's three landing plans, its batch by the name the host holds it under -- never a row
+            // 2026-12-23 (the swaps desk, docs/designs/2026-12-23-swaps-desk.md): several datasets in one question, each by
+            // its database, schema and table, so the model is read once for all of them
+            door("ingestPlans", p("request", REQUEST), fields("databaseType", NAME, "model", MODEL_TEXT, "tables", OBJECT,
+                    "database", NAME, "schema", NAME, "table", NAME, "held", DATA_REFERENCE, "deployment", NAME)),
+            // 2026-11-17 on the Deephaven line (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8, the user's go of 2026-11-16);
+            // on main from phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md: a Deephaven server's planning
+            // alone -- its topics, a deployment's plan and validation, what a runtime's servers hold -- each operation
+            // closed by only(...); what a session sends is its runtime's, from the plans, never asked here
+            // 2026-12-22 (PR #430): which of a class's properties a mapping maps, asked of a query of its objects
+            new Door("deephaven", List.of(p("op", OPTION), p("argsJson", REQUEST)), new TreeMap<>(fields("model",
+                    MODEL_TEXT, "database", NAME, "deployment", NAME, "runtime", NAME, "lambda", LAMBDA, "mapping",
+                    NAME))),
             door("databaseFromCatalog", p("catalogJson", REQUEST), fields(with(CATALOG, "databaseType", NAME, "path",
                     DATA_REFERENCE, "body", INTERNAL))),
             door("tableModel", p("tableJson", REQUEST), fields(with(CATALOG, "databaseType", NAME, "tables",
@@ -705,12 +740,21 @@ class PlannerSurfaceTest {
             Map.entry("modelElementsOrError", "modelElements"), Map.entry("queryParseOrError", "queryParse"),
             Map.entry("queryPrintOrError", "queryPrint"), Map.entry("queryTypeOrError", "queryType"),
             Map.entry("queryPlanOrError", "queryPlan"), Map.entry("modelCreateClassOrError", "modelCreateClass"),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step)
+            Map.entry("deploymentPlanOrError", "deploymentPlan"),
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
+            Map.entry("ruleQueryOrError", "ruleQuery"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("deploymentRightsOrError", "deploymentRights"),
             Map.entry("modelCreateAssociationOrError", "modelCreateAssociation"),
             Map.entry("modelCreateDataSpaceOrError", "modelCreateDataSpace"), Map.entry("tsItemOrError", "tsItem"),
             Map.entry("tsStatementOrError", "tsStatement"), Map.entry("fileLoadOrError", "fileLoad"),
+            Map.entry("fileLinesOrError", "fileLines"), // 2026-12-25, step 7 of the same page as deploymentPlan's
             Map.entry("remoteMountOrError", "remoteMount"), Map.entry("snapStreamOrError", "snapStream"),
             Map.entry("snapCopyOrError", "snapCopy"), Map.entry("outputPlanOrError", "outputPlan"),
             Map.entry("authoredOrError", "authored"), Map.entry("synthesizeOrError", "synthesize"),
+            Map.entry("ingestPlansOrError", "ingestPlans"), // 2026-11-16, the merge of main 4dfbb5b7 (C0's ingest plans)
+            Map.entry("deephavenOrError", "deephaven"), // 2026-12-18, phase 4: a Deephaven server's planning alone
             Map.entry("databaseFromCatalogOrError", "databaseFromCatalog"),
             Map.entry("tableModelOrError", "tableModel"), Map.entry("catalogColumnsSqlOrError", "catalogColumnsSql"),
             Map.entry("sessionSetupOrError", "sessionSetup"), Map.entry("hostOperationsOrError", "hostOperations"),
@@ -732,9 +776,13 @@ class PlannerSurfaceTest {
             Map.entry("lite_hold_model", "holdModel"), Map.entry("lite_release_model", "releaseModel"),
             Map.entry("lite_hold_model_over", "holdModelOver"), // merged main 3a217086a (#81), 2026-11-14: the held model over a library
             Map.entry("lite_file_load", "fileLoad"),
+            // 2026-12-25 (step 7 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md)
+            Map.entry("lite_file_lines", "fileLines"), Map.entry("lite_file_parts", "fileParts"), // its step 9
             Map.entry("lite_remote_mount", "remoteMount"), Map.entry("lite_snap_stream", "snapStream"),
             Map.entry("lite_snap_copy", "snapCopy"), Map.entry("lite_output_plan", "outputPlan"),
             Map.entry("lite_synthesize", "synthesize"), Map.entry("lite_frame_load", "frameLoad"),
+            Map.entry("lite_ingest_plans", "ingestPlans"), // 2026-11-16, the merge of main 4dfbb5b7 (C0's ingest plans)
+            Map.entry("lite_deephaven", "deephaven"), // 2026-12-18, phase 4: a Deephaven server's planning alone
             Map.entry("lite_database_from_catalog", "databaseFromCatalog"),
             Map.entry("lite_table_model", "tableModel"), Map.entry("lite_catalog_columns_sql", "catalogColumnsSql"),
             Map.entry("lite_session_setup", "sessionSetup"), Map.entry("lite_host_operations", "hostOperations"),
@@ -745,6 +793,12 @@ class PlannerSurfaceTest {
             Map.entry("lite_model_check", "modelCheck"), Map.entry("lite_model_elements", "modelElements"),
             Map.entry("lite_query_parse", "queryParse"), Map.entry("lite_query_print", "queryPrint"),
             Map.entry("lite_query_type", "queryType"), Map.entry("lite_query_plan", "queryPlan"),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step)
+            Map.entry("lite_deployment_plan", "deploymentPlan"),
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b): a data quality rule as a query
+            Map.entry("lite_rule_query", "ruleQuery"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("lite_deployment_rights", "deploymentRights"),
             Map.entry("lite_model_create_class", "modelCreateClass"),
             Map.entry("lite_model_create_association", "modelCreateAssociation"),
             Map.entry("lite_model_create_data_space", "modelCreateDataSpace"),
@@ -810,8 +864,17 @@ class PlannerSurfaceTest {
             Map.entry("/api/lite/v1/query/parse", "a query's text"),
             Map.entry("/api/lite/v1/query/print", "a query's protocol JSON and a style"),
             Map.entry("/api/lite/v1/query/type", "a model's text and a query's protocol JSON"),
-            Map.entry("/api/lite/v1/query/plan", "a model's text, a query's protocol JSON and a runtime"),
-            Map.entry("/api/lite/v1/query/run", "a model's text, a query's protocol JSON, a runtime, its parameters'"
+            Map.entry("/api/lite/v1/query/plan", "a model's text, a query's protocol JSON and, where the caller says it, a runtime"),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step)
+            Map.entry("/api/lite/v1/deployment/plan", "a model's text, a deployment's name and a command on it: a load,"
+                    + " a refresh or a deploy"),
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
+            Map.entry("/api/lite/v1/rule/query", "a model's text, a data quality rule's name, a deployment's and how many"
+                    + " rows are asked for: answered with a query, planned and run as any other"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("/api/lite/v1/deployment/rights", "a model's text and a deployment's name: answered with the rights its"
+                    + " accounts need, as text for whoever gives them, which nothing of lite's runs"),
+            Map.entry("/api/lite/v1/query/run", "a model's text, a query's protocol JSON, a runtime where the caller says it, its parameters'"
                     + " values and a format"),
             // #TS's two lite operations (upstream has no #TS; merged main 3a217086a (#81), 2026-11-14)
             Map.entry("/api/lite/v1/ts/item", "one #TS item's text, read by core's parser"),
@@ -831,20 +894,51 @@ class PlannerSurfaceTest {
             // its variable `planned`): the planner's own, echoed into the answer, never sent
             // (body, fullPath, genericType, lowerBound, multiplicity, name, parameters, rawType, upperBound, value: read
             // by upstream's ExecuteInput binding, which moved to the edge with B7's split -- edge.ExecuteInputs, read as
-            // part of this surface by routeFiles(), 2026-11-17)
-            "LiteV1Api.java", new TreeMap<>(fields("_type", OPTION, "planned.activities", PLAN_DATA, "body", LAMBDA,
+            // part of this surface by routeFiles(), 2026-11-17; body, lowerBound, multiplicity and upperBound no longer
+            // read here, 2026-12-16, PR #322's audit, M4: the binding takes the lambda the reader read, its parameters'
+            // types and multiplicities from the records, and writes no JSON; fullPath, genericType, parameters and
+            // rawType, which query/run read of its query's JSON to check its params, no longer read here, 2026-12-16,
+            // the one-pass reader's follow-ups: it checks them against the parameters the reader read, the query read
+            // once, from its place)
+            "LiteV1Api.java", new TreeMap<>(fields("_type", OPTION, "planned.activities", PLAN_DATA,
                     "planned.builder", PLAN_DATA, "code", MODEL_TEXT, "planned.columns", PLAN_DATA, "connectionValue",
-                    OBJECT, "planned.execution", PLAN_DATA, "fullPath", NAME, "function", LAMBDA, "genericType", OBJECT,
-                    "lambda", LAMBDA, "lowerBound", VALUE, "model", MODEL_TEXT, "multiplicity", OBJECT, "name", NAME,
-                    "parameterValues", VALUE, "parameters", LAMBDA, "rawType", NAME, "renderStyle", OPTION,
+                    OBJECT, "planned.execution", PLAN_DATA, "function", LAMBDA,
+                    "lambda", LAMBDA, "model", MODEL_TEXT, "name", NAME,
+                    "parameterValues", VALUE, "renderStyle", OPTION,
                     "planned.resultColumns", PLAN_DATA, "runtime", NAME, "serializationFormat", OPTION,
-                    "planned.shape", PLAN_DATA, "planned.sql", PLAN_DATA, "upperBound", VALUE, "value", VALUE,
+                    "planned.shape", PLAN_DATA, "planned.sql", PLAN_DATA, "value", VALUE,
                     // merged main 3a217086a (#81), 2026-11-14: tsItem's one #TS item, a query's text core's parser reads
                     "text", LAMBDA,
                     // lite's API v1 (2026-11-17, the HOST stream): a query's tree, query/print's style, query/run's
-                    // parameters' values and its format; elements the parse door's document, read back, never the
-                    // request's
-                    "query", LAMBDA, "style", OPTION, "params", VALUE, "format", OPTION, "elements", INTERNAL)),
+                    // parameters' values and its format. 2026-12-23: kinds, the kinds of element model/elements is asked
+                    // for; elements, the parse door's document read back, no longer read: the door writes the answer
+                    // 2026-12-25: deployment/plan's deployment by its name, and the command on it (CommandRequest.java)
+                    // 2026-12-26: rule/query's data quality rule by its name, and how many rows that break it are shown
+                    "query", LAMBDA, "style", OPTION, "params", VALUE, "format", OPTION, "kinds", OPTION, "deployment",
+                    NAME, "command", OBJECT, "rule", NAME, "rows", OPTION)),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step): a command on a
+            // deployment -- an ingest and its datasets by name, each file by its name, size and SHA-256, a load's id
+            // 2026-12-25, step 5 of the same page: or a file by the address its database reads it at
+            // 2026-12-26, step 8 of the same page: and whether its caller sent it there for this load alone
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 2): or the name of the folder that one its
+            // caller sends as a statement's text is written into
+            "CommandRequest.java", new TreeMap<>(fields("load", OBJECT, "refresh", OBJECT, "deploy", OBJECT, "ingest",
+                    NAME, "files", OBJECT, "mayBeEmpty", NAME, "request", VALUE,
+                    // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): what a batch says
+                    // of itself, values of the class its ingest names
+                    // 2026-12-25, the same step: what a refresh does where its ingest's barrier does not hold
+                    "barrier", OPTION, "attributes", VALUE, "dataset", NAME, "name",
+                    DATA_REFERENCE, "size", DATA_REFERENCE, "digest", DATA_REFERENCE, "address", DATA_REFERENCE, "sent",
+                    OPTION, "folder", DATA_REFERENCE,
+                    // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4): how many rows a dataset's files
+                    // were sent with, the columns a file may lack, a file's first line, which names its columns, and whether
+                    // the files are read by row
+                    "rows", VALUE, "mayBeMissing", NAME, "firstLine", NAME, "byRow", OPTION)),
+            // 2026-12-26, step 10 of the same page: deployment/run's request, deployment/plan's own
+            "CommandRun.java", new TreeMap<>(fields("model", MODEL_TEXT, "deployment", NAME, "command", OBJECT)),
+            // 2026-12-26, the same step: a file by its name, its size and its SHA-256, which no plan holds
+            "UploadLinks.java", new TreeMap<>(fields("name", DATA_REFERENCE, "size", DATA_REFERENCE, "digest",
+                    DATA_REFERENCE)),
             "TestDataRoutes.java", new TreeMap<>(fields("_type", OPTION, "columnValuePairs", OBJECT, "function",
                     LAMBDA, "hashStrings", OPTION, "mapping", NAME, "model", MODEL_TEXT, "name", NAME,
                     "parameterValues", VALUE, "query", LAMBDA, "rowIdentifiers", OBJECT, "runtime", NAME, "schema",
@@ -883,19 +977,26 @@ class PlannerSurfaceTest {
 
     /** THE HTTP SERVER'S ROUTES ({@code LegendHttpServer}): each the pure/v1 dispatcher's (the routes above), or a
      *  service that plans nothing, with what it is instead. */
-    static final Map<String, String> HTTP_ROUTES = new TreeMap<>(Map.of(
-            "/api/pure/v1/", "the pure/v1 dispatcher (ROUTES)",
-            "/api/lite/v1/", "lite's operations, one POST each (ROUTES)",
-            "/api/pure/v1/query", "the saved queries' and saved cubes' store: no planner",
+    static final Map<String, String> HTTP_ROUTES = new TreeMap<>(Map.ofEntries(
+            Map.entry("/api/pure/v1/", "the pure/v1 dispatcher (ROUTES)"),
+            Map.entry("/api/lite/v1/", "lite's operations, one POST each (ROUTES)"),
+            // 2026-12-26 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): deployment/plan's command,
+            // run in the database as who asks, and the files they send for one
+            Map.entry("/api/lite/v1/deployment/run", "a command on a deployment, planned and run as its caller: its request"
+                    + " closed in CommandRun.java"),
+            Map.entry("/api/lite/v1/deployment/files/", "a load's file by the SHA-256 of its bytes, kept: no planner"),
+            Map.entry("/api/lite/v1/deployment/link", "a link to send a load's file to S3 by, its request closed in"
+                    + " UploadLinks.java: no planner"),
+            Map.entry("/api/pure/v1/query", "the saved queries' and saved cubes' store: no planner"),
             // lite's API v1 (2026-11-17): the store at queries/, and the user its own operation (until then the store
             // at /api/lite/v1/query, its user GET query/currentUser)
-            "/api/lite/v1/queries", "lite's own path to the same store: no planner",
-            "/api/lite/v1/user", "the current user's name, the store's: no planner",
-            "/api/server/v1/currentUser", "the current user's name: no planner",
-            "/engine/diagram", "a model's diagrams laid out: no planner",
-            "/health", "the server's health: no planner",
-            "/lsp", "the Pure language server: a model's diagnostics and completions, no plan",
-            "/", "CORS's preflight, any other path 404: no planner"));
+            Map.entry("/api/lite/v1/queries", "lite's own path to the same store: no planner"),
+            Map.entry("/api/lite/v1/user", "the current user's name, the store's: no planner"),
+            Map.entry("/api/server/v1/currentUser", "the current user's name: no planner"),
+            Map.entry("/engine/diagram", "a model's diagrams laid out: no planner"),
+            Map.entry("/health", "the server's health: no planner"),
+            Map.entry("/lsp", "the Pure language server: a model's diagnostics and completions, no plan"),
+            Map.entry("/", "CORS's preflight, any other path 404: no planner")));
 
     /** THE OPEN DOORS, BY ONE NAMED REASON: UPSTREAM_PROTOCOL (the orchestrator's ruling of 2026-11-13). A body that is
      *  upstream's own protocol -- pure/v1's {@code ExecuteInput}, the grammar and compilation inputs, the test-data
@@ -927,7 +1028,11 @@ class PlannerSurfaceTest {
      *  the project's elements as protocol JSON, never the request's); or a field of the class's relation, a lambda's
      *  protocol JSON ({@link Kind#LAMBDA}), which the protocol reader closes (register S29). */
     static final Set<String> CLOSED_ROUTE_FILES = Set.of("ModelChanges.java", "CreateClass.java",
-            "CreateAssociation.java", "CreateDataSpace.java");
+            "CreateAssociation.java", "CreateDataSpace.java",
+            // 2026-12-25: deployment/plan's command (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md)
+            "CommandRequest.java",
+            // 2026-12-26: deployment/run's request and deployment/link's, step 10 of the same page
+            "CommandRun.java", "UploadLinks.java");
 
     /** LITE'S OWN ROUTES, EACH BY ITS REASON (the final audit of 9af16fbe58's J4, 2026-11-14: #TS's two sat under the
      *  {@code LiteV1Api.java} row of {@link #UPSTREAM_PROTOCOL}, open, though upstream has no #TS): every
@@ -939,15 +1044,25 @@ class PlannerSurfaceTest {
      *  closed route to its {@code read}. */
     static final Map<String, String> LITE_ROUTES = new TreeMap<>(Map.ofEntries(
             Map.entry("/api/lite/v1/model/check", "CLOSED \"a model/check request\": model"),
-            Map.entry("/api/lite/v1/model/elements", "CLOSED \"a model/elements request\": model"),
+            // 2026-12-23 (opening a project reads only what it opens): kinds, the kinds of element asked for
+            Map.entry("/api/lite/v1/model/elements", "CLOSED \"a model/elements request\": model; optional kinds"),
             Map.entry("/api/lite/v1/query/parse", "CLOSED \"a query/parse request\": text"),
             Map.entry("/api/lite/v1/query/print", "CLOSED \"a query/print request\": query; optional style"),
             Map.entry("/api/lite/v1/query/type", "CLOSED \"a query/type request\": model, query"),
-            Map.entry("/api/lite/v1/query/plan", "CLOSED \"a query/plan request\": model, query, runtime"),
+            // 2026-12-30 (docs/designs/2026-12-29-teams-use-each-others-models.md, build order 4: whoever only asks writes
+            // nothing): runtime is optional, a query runs where it says itself or where its products are deployed
+            Map.entry("/api/lite/v1/query/plan", "CLOSED \"a query/plan request\": model, query; optional runtime"),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step); the command's own
+            // object is closed in CommandRequest.java
+            Map.entry("/api/lite/v1/deployment/plan", "CLOSED \"a deployment/plan request\": model, deployment, command"),
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
+            Map.entry("/api/lite/v1/rule/query", "CLOSED \"a rule/query request\": model, rule; optional deployment, rows"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("/api/lite/v1/deployment/rights", "CLOSED \"a deployment/rights request\": model, deployment"),
             // 2026-11-17 (the orchestrator's ruling on lite's API v1 §4: format is the caller's ask, never defaulted): format
-            // required
-            Map.entry("/api/lite/v1/query/run", "CLOSED \"a query/run request\": model, query, runtime, format; optional"
-                    + " params"),
+            // required; runtime optional as query/plan's (2026-12-30)
+            Map.entry("/api/lite/v1/query/run", "CLOSED \"a query/run request\": model, query, format; optional"
+                    + " params, runtime"),
             Map.entry("/api/lite/v1/ts/item", "CLOSED \"a ts/item request\": text"),
             Map.entry("/api/lite/v1/ts/statement", "CLOSED \"a ts/statement request\": model, query"),
             Map.entry("/api/lite/v1/model/createClass", "CLOSED FILE ModelChanges.java"),
@@ -1152,8 +1267,96 @@ class PlannerSurfaceTest {
             // the run's parameter values, bound at run (the edge program's H7, 24ac6394a8, 2026-11-17: lite's query/run;
             // this row added 2026-11-17 by the HOST stream, the overload having landed without it); the run's control
             // since 2026-12-12 (the serving path's step 3: the server's request's, which its transport stops)
-            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
-                    List.of(LAMBDA, NAME, OPTION, VALUE, OUTPUT, CONTROL)),
+            // and who the run is for since 2026-12-25 (docs/designs/2026-12-24-server-auth-delegation.md: a connection that
+            // says auth: DelegatedKerberos opens as them): exec's to open a session with, never planned
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b): or the environment's values, for a rule a
+            // command line checks, as Execution#command takes them
+            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, SignIn, Output, RunControl)",
+                    List.of(LAMBDA, NAME, OPTION, VALUE, SESSION, OUTPUT, CONTROL)),
+            // a command on a deployment, planned and run (2026-12-24, docs/designs/2026-12-23-access-points-as-views.md,
+            // step 3 of docs/designs/2026-12-22-lakehouse-end-to-end.md: the deploy command is the second, so the load's
+            // door of 2026-12-22, Execution#load, is this one): a deployment by name, the command an object whose fields
+            // are the rows below, where its files are by their digests; its environment is the user and the password
+            // the run signs in with, never planned
+            // 2026-12-26 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): the environment's values, or who
+            // asks the server for it, as one value
+            Map.entry("Execution#command(ModelContext, String, DeploymentCommand, DataStores, SignIn, Output, RunControl)",
+                    List.of(MODEL, NAME, OBJECT, DATA_REFERENCE, SESSION, OUTPUT, CONTROL)),
+            // DeploymentCommand, the command door's object (the same step): the entry that plans one, and each command
+            // as data -- a load's ingest by name, each file by its digest, the datasets whose snapshot may be empty by
+            // name, the delivery's id as a value; a deploy has no field
+            Map.entry("DeploymentCommand#plan(ModelContext, String, DeploymentCommand)", List.of(MODEL, NAME, OBJECT)),
+            // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): and what its batch says
+            // of itself, values of the class its ingest names
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4): several files of a dataset, how many rows
+            // they were sent with, the columns that a file may lack by name, and whether they are read by row, which a refused
+            // load is asked again for
+            Map.entry("DeploymentCommand.Load#new(String, Map<String, List<DeploymentCommand.DatasetFile>>, Map<String, Long>, Set<String>, String, Json.Obj)",
+                    List.of(NAME, DATA_REFERENCE, VALUE, NAME, VALUE, VALUE)),
+            Map.entry("DeploymentCommand.Load#new(String, Map<String, List<DeploymentCommand.DatasetFile>>, Map<String, Long>, Set<String>, Set<String>, String, Json.Obj)",
+                    List.of(NAME, DATA_REFERENCE, VALUE, NAME, NAME, VALUE, VALUE)),
+            Map.entry("DeploymentCommand.Load#new(String, Map<String, List<DeploymentCommand.DatasetFile>>, Map<String, Long>, Set<String>, Set<String>, String, Json.Obj, boolean)",
+                    List.of(NAME, DATA_REFERENCE, VALUE, NAME, NAME, VALUE, VALUE, OPTION)),
+            Map.entry("DeploymentCommand.Load#rows()", List.of()),
+            Map.entry("DeploymentCommand.Load#mayBeMissing()", List.of()),
+            Map.entry("DeploymentCommand.Load#byRow()", List.of()),
+            Map.entry("DeploymentCommand.Load#readByRow()", List.of()),
+            Map.entry("DeploymentCommand#toldByRow(ModelContext, String, DeploymentCommand)", List.of(MODEL, NAME, OBJECT)),
+            Map.entry("DeploymentCommand.Load#attributes()", List.of()),
+            // a load's file (2026-12-25, step 5 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): by its
+            // digest, or by the address its database reads it at, an address that carries no token
+            Map.entry("DeploymentCommand.DatasetFile.Handed#new(DataRef)", List.of(DATA_REFERENCE)),
+            // 2026-12-30, step 3 of the same page: and its first line, which names its columns, as of each file below
+            Map.entry("DeploymentCommand.DatasetFile#firstLine()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.Handed#new(DataRef, String)", List.of(DATA_REFERENCE, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.Handed#firstLine()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.Handed#ref()", List.of()),
+            // (2026-12-26, docs/designs/2026-12-26-query-from-anywhere.md, step 2: or by its digest and the name of the folder
+            // it is written into, where it is sent as a statement's text)
+            Map.entry("DeploymentCommand.DatasetFile.AsText#new(DataRef, String, String)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.AsText#firstLine()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.AsText#ref()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.AsText#folder()", List.of()),
+            // (2026-12-26, step 8 of the same page: and whether its caller sent it there for this load alone)
+            Map.entry("DeploymentCommand.DatasetFile.Located#new(LoadPlanner.PlainLocation, String, boolean, String)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.Located#of(String, String, boolean, String)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.Located#firstLine()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.Located#of(String, String, boolean)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION)),
+            Map.entry("DeploymentCommand.DatasetFile.Located#at()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.Located#digest()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.Located#sent()", List.of()),
+            Map.entry("DeploymentCommand.Load#ingest()", List.of()),
+            Map.entry("DeploymentCommand.Load#files()", List.of()),
+            Map.entry("DeploymentCommand.Load#mayBeEmpty()", List.of()),
+            Map.entry("DeploymentCommand.Load#request()", List.of()),
+            Map.entry("DeploymentCommand.Deploy#new()", List.of()),
+            // a refresh (2026-12-24, step 4 of the same page, docs/designs/2026-12-24-materialized-views-and-availability.md,
+            // step 2): the ingest whose views land by name, and the views whose snapshot may be empty by name
+            // 2026-12-25: and what its batch says of itself, as a load's
+            // 2026-12-25, the same step: and what it does where its ingest's barrier does not hold
+            Map.entry("DeploymentCommand.Refresh#new(String, Set<String>, Json.Obj, DeploymentCommand.AtItsBarrier)",
+                    List.of(NAME, NAME, VALUE, OPTION)),
+            Map.entry("DeploymentCommand.Refresh#barrier()", List.of()),
+            Map.entry("DeploymentCommand.AtItsBarrier#values()", List.of()),
+            Map.entry("DeploymentCommand.AtItsBarrier#valueOf(String)", List.of(OPTION)),
+            Map.entry("DeploymentCommand.Refresh#attributes()", List.of()),
+            Map.entry("DeploymentCommand.Refresh#ingest()", List.of()),
+            Map.entry("DeploymentCommand.Refresh#mayBeEmpty()", List.of()),
+            // what follows a command (2026-12-25, step 3 of the same page, the trigger): the refreshes a run goes on to,
+            // read from the model alone, or why it goes on to none; each its name, its command and the names it is after
+            Map.entry("DeploymentCommand#next(ModelContext, String, DeploymentCommand)", List.of(MODEL, NAME, OBJECT)),
+            Map.entry("DeploymentCommand.Next#new(List<DeploymentCommand.Follower>, String)", List.of(OBJECT, VALUE)),
+            Map.entry("DeploymentCommand.Next#commands()", List.of()),
+            Map.entry("DeploymentCommand.Next#refused()", List.of()),
+            Map.entry("DeploymentCommand.Follower#new(String, DeploymentCommand.Refresh, List<String>)",
+                    List.of(NAME, OBJECT, NAME)),
+            Map.entry("DeploymentCommand.Follower#name()", List.of()),
+            Map.entry("DeploymentCommand.Follower#command()", List.of()),
+            Map.entry("DeploymentCommand.Follower#after()", List.of()),
             // TestExecution: a test body planned, then run, its verdicts to the caller's listener and the referee
             Map.entry("TestExecution#planBody(TypedQuery, String, ExecuteOptions)", List.of(LAMBDA, NAME, OPTION)),
             // a test body's facts, data, before it is planned (C5-J item 2, 2026-11-15): the record its plan carries
@@ -1202,7 +1405,10 @@ class PlannerSurfaceTest {
 
     /** The root doors' classes. */
     private static final List<Class<?>> ROOT_CLASSES = List.of(Compiler.class, TypedQuery.class, HeldModels.class,
-            Execution.class, TestExecution.class, ExecuteOptions.class);
+            Execution.class, TestExecution.class, ExecuteOptions.class,
+            // 2026-12-24 (docs/designs/2026-12-23-access-points-as-views.md): the command door's parameter, read as
+            // ExecuteOptions is, so a command's every field is a row
+            com.legend.planner.DeploymentCommand.class);
 
     /** WHAT A ROOT DOOR DOES WITH A QUERY (the follow-up audit's G1, 2026-11-14: the census counted a
      *  {@link Kind#LAMBDA} as a value the planner reads, and a Pure query can hold an executeInDb's SQL text -- a
@@ -1279,7 +1485,7 @@ class PlannerSurfaceTest {
                     QueryRoad.REFUSES_RAW_SQL),
             // H7's values-taking overload (24ac6394a8; its row 2026-11-17, the HOST stream; the run's control since
             // 2026-12-12, the serving path's step 3)
-            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
+            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, SignIn, Output, RunControl)",
                     QueryRoad.REFUSES_RAW_SQL),
             Map.entry("TestExecution#planBody(TypedQuery, String, ExecuteOptions)", QueryRoad.TEST_ROAD),
             // it reads facts of the body and plans nothing (C5-J item 2, 2026-11-15)
@@ -1338,6 +1544,8 @@ class PlannerSurfaceTest {
             Map.entry("snapCopy", List.of("lite_snap_copy", "request")),
             Map.entry("outputPlan", List.of("lite_output_plan", "request")),
             Map.entry("synthesize", List.of("lite_synthesize", "request")),
+            Map.entry("ingestPlans", List.of("lite_ingest_plans", "request")), // 2026-11-16 (C0's ingest plans)
+            Map.entry("deephaven", List.of("lite_deephaven", "op", "args")), // 2026-12-18, phase 4
             Map.entry("sessionSetup", List.of("lite_session_setup", "databaseType")),
             Map.entry("projectData", List.of("lite_project_data", "model", "databaseType")),
             Map.entry("hostOperations", List.of("lite_host_operations", "databaseType", "operations")),
@@ -1350,6 +1558,12 @@ class PlannerSurfaceTest {
             Map.entry("queryPrint", List.of("lite_query_print", "request")),
             Map.entry("queryType", List.of("lite_query_type", "request")),
             Map.entry("queryPlan", List.of("lite_query_plan", "request")),
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its third step)
+            Map.entry("deploymentPlan", List.of("lite_deployment_plan", "request")),
+            // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
+            Map.entry("ruleQuery", List.of("lite_rule_query", "request")),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("deploymentRights", List.of("lite_deployment_rights", "request")),
             Map.entry("modelCreateClass", List.of("lite_model_create_class", "request")),
             Map.entry("modelCreateAssociation", List.of("lite_model_create_association", "request")),
             Map.entry("modelCreateDataSpace", List.of("lite_model_create_data_space", "request")),
@@ -1360,7 +1574,9 @@ class PlannerSurfaceTest {
 
 
     /** The kinds Python's planner refuses by name ({@code _planner.REFUSED}). */
-    static final Set<String> PY_REFUSED = Set.of("authored");
+    // fileLines (2026-12-25, step 7 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): the bytes of a page's
+    // file, which a page's own module checks; Python's runner asks the library by its file's path (lite_file_lines)
+    static final Set<String> PY_REFUSED = Set.of("authored", "fileLines");
 
     /** The native names Python spells by a pattern, each with what it expands to. */
     static final Map<String, Set<String>> PY_PATTERNS = Map.of("lite_{kind}_handle",
@@ -2262,7 +2478,10 @@ class PlannerSurfaceTest {
 
     private static final List<String> SERVER_FILES = List.of("LiteV1Api.java", "TestDataRoutes.java",
             "ModelChanges.java", "ModelInput.java", "CreateClass.java", "CreateAssociation.java",
-            "CreateDataSpace.java");
+            "CreateDataSpace.java", "CommandRequest.java",
+            // 2026-12-26: deployment/run's request (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10), and
+            // deployment/link's
+            "CommandRun.java", "UploadLinks.java");
 
     /** The server's route files by name. Phase D's D1.0b (2026-11-12) moved pure/v1's upstream routes and
      *  TestDataRoutes to the compatibility edge ({@code com.legend.edge}): a file is read where it lives, and pure/v1's
@@ -2452,8 +2671,8 @@ class PlannerSurfaceTest {
                         () -> Execution.runOnProjectDatabases(typed.get(), runtime, null)),
                 Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Output)",
                         () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, null)),
-                Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
-                        () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, Map.of(), null,
+                Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, SignIn, Output, RunControl)",
+                        () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, Map.of(), null, null,
                                 new com.legend.base.RunControl()))));
         Set<String> refusing = new TreeSet<>();
         QUERY_ROADS.forEach((sig, road) -> {
@@ -2516,7 +2735,12 @@ class PlannerSurfaceTest {
      *  by its reason. Shrink-only, each entry dated (the C4 audit's M3, 2026-11-13). */
     static final Map<String, String> PY_NOT_PLANNING_EXEMPT = Map.of(
             // 2026-11-13: a held model let go plans nothing, and a finalizer may let one go at any point, a run's included
-            "lite_release_model", "a held model let go: a finalizer's, at any point");
+            "lite_release_model", "a held model let go: a finalizer's, at any point",
+            // 2026-12-25 (step 7 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): a runner's own work, which
+            // Java's does in its run too (exec.DataLoads, by the same routine): it asks as it delivers the file
+            "lite_file_lines", "a file's lines checked as a runner delivers it: nothing is planned",
+            // 2026-12-25 (the same page's step 9): the same, as Java's runner cuts one in its run (exec.SnowflakeCells)
+            "lite_file_parts", "a large file cut as a runner delivers it: nothing is planned");
 
     /** The native exports Python's own library code calls past {@code Library.call} (its memory's), so never through
      *  the run frame's check. */

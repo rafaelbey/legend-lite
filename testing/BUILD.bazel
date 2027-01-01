@@ -1,5 +1,7 @@
-load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 load("//tools/guards:defs.bzl", "guards_package")
+load("//tools/platforms:defs.bzl", "compatible_with")
+load("@rules_python//python:defs.bzl", "py_binary")
 
 # the main sources, as files: core's database-name guards read them (the dialect program's Phase 7, 2026-10-18)
 filegroup(
@@ -15,7 +17,16 @@ legend_java_library(
     # not yet written to the null discipline (Bazel workplan P1-20: NullAway forced on everywhere, 2026-10-04, found 792 errors in the first wave)
     nullaway = False,
     testonly = True,
-    srcs = glob(["src/main/java/**/*.java"]),
+    srcs = glob(
+        ["src/main/java/**/*.java"],
+        # each in a target of its own, below
+        exclude = [
+            "src/main/java/com/legend/testing/EmbeddedKerberos.java",
+            "src/main/java/com/legend/testing/EmbeddedKerberosPostgres.java",
+            "src/main/java/com/legend/testing/MitLoginServer.java",
+            "src/main/java/com/legend/testing/SnowflakeExchange.java",
+        ],
+    ),
     visibility = ["//visibility:public"],
     deps = [
         "@rules_java//java/runfiles",
@@ -30,6 +41,97 @@ legend_java_library(
         # driver is the client, on every JVM that starts the server (the warehouse's live tests have no other)
         "@postgresql//jar",
     ],
+)
+
+# the embedded Polaris for a test in another language, which starts it and reads its address
+legend_java_binary(
+    name = "polaris",
+    testonly = True,
+    data = [
+        "@embedded_polaris//:polaris",
+        "@embedded_polaris//:polaris/POLARIS_ROOT",
+    ],
+    jvm_flags = [
+        "-Xmx64m",
+        "-Dembedded.polaris.root=$(rlocationpath @embedded_polaris//:polaris/POLARIS_ROOT)",
+    ],
+    main_class = "com.legend.testing.EmbeddedPolaris",
+    # Polaris is a download of 425 MB
+    tags = ["manual"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//python:__pkg__"],
+    runtime_deps = [":testing"],
+)
+
+# a person's Python script asking lite's server a question, signed in by Kerberos
+py_binary(
+    name = "kerberos_caller",
+    testonly = True,
+    srcs = ["src/main/python/kerberos_caller.py"],
+    main = "src/main/python/kerberos_caller.py",
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//core:__pkg__"],
+    deps = [
+        "@kerberos_postgres//:python",
+        "@pypi//requests",
+    ],
+)
+
+# A company's sign-in (docs/designs/2026-12-24-server-auth-delegation.md): Apache Kerby in the test's process, or MIT's own
+# server (tools/postgres/mit_kerberos.bzl). A target of its own: a few tests' jars.
+legend_java_library(
+    name = "kerberos",
+    nullaway = False,
+    testonly = True,
+    srcs = [
+        "src/main/java/com/legend/testing/EmbeddedKerberos.java",
+        "src/main/java/com/legend/testing/MitLoginServer.java",
+    ],
+    visibility = ["//core:__pkg__"],
+    deps = [
+        ":testing",
+        "@kerb_common//jar",
+        "@kerb_core//jar",
+        "@kerb_identity//jar",
+        "@kerb_server//jar",
+        "@kerb_simplekdc//jar",
+        "@kerby_asn1//jar",
+        "@kerby_config//jar",
+    ],
+    runtime_deps = [
+        "@kerb_admin//jar",
+        "@kerb_client//jar",
+        "@kerb_crypto//jar",
+        "@kerb_util//jar",
+        "@kerby_pkix//jar",
+        "@kerby_token_provider//jar",
+        "@kerby_util//jar",
+        "@kerby_xdr//jar",
+    ],
+)
+
+# and a Postgres that takes it (tools/postgres/kerberos.bzl)
+legend_java_library(
+    name = "kerberos_postgres",
+    nullaway = False,
+    testonly = True,
+    srcs = ["src/main/java/com/legend/testing/EmbeddedKerberosPostgres.java"],
+    visibility = ["//core:__pkg__"],
+    deps = [
+        ":kerberos",
+        ":testing",
+    ],
+    runtime_deps = ["@postgresql//jar"],
+)
+
+# A company's service that gives a page a Snowflake token for a Kerberos ticket (the same page's "Snowflake"), for tests
+# alone: it signs with the test user's key. //tools/deps:kerberos_closure_test keeps it out of all that ships
+legend_java_library(
+    name = "snowflake_exchange",
+    nullaway = False,
+    testonly = True,
+    srcs = ["src/main/java/com/legend/testing/SnowflakeExchange.java"],
+    visibility = ["//core:__pkg__"],
 )
 
 guards_package()

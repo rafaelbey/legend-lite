@@ -24,6 +24,8 @@ import {
 import * as driver from '../src/warehouse.ts';
 import { loadWarehouseBinding } from '../src/doors/warehouse.ts';
 import { unplanned } from './unplanned.ts';
+import type { PlanValue } from '../src/requests.ts';
+import type { Site } from '../src/declared-raises.ts';
 import { inRun } from '../src/run-frame.ts';
 
 interface Exchange {
@@ -108,8 +110,8 @@ async function act(s: Scenario): Promise<Record<string, unknown>> {
       case 'run': return await inRun("a test's own statement", async () => {
         const chunks: string[] = [];
         let receipt: { statementId?: string; serverRows?: number } = {};
-        // a statement's values, bound at run by the server (the API's parameters, the orchestrator's ruling (a))
-        const params = a.parameters ?? [];
+        // a statement's values as the API takes them, a number among them: a page hands over none (PlanValue)
+        const params = (a.parameters ?? []) as readonly PlanValue[];
         for await (const bytes of engine().arrowChunks(unplanned(String(a.sql)), undefined, (r) => { receipt = r; }, params)) {
           chunks.push(Buffer.from(bytes).toString('base64'));
         }
@@ -159,4 +161,44 @@ describe('the tab\'s warehouse driver makes the corpus\'s calls', () => {
       }
     });
   }
+});
+
+// each as DuckDB's postgres_query said it of a Postgres 16, some as it prepares the statement and some as it copies the rows
+describe('what a Postgres behind DuckDB refuses, whose code DuckDB does not keep', () => {
+  const site = (kind: string, ...codes: string[]): Site => ({ n: 1, kind, codes,
+    operands: [{ string: 'p::Desk.big (p__desk.big)' }, { string: 'p::On' }, { string: '' }] });
+  const SITES = [site('PRODUCT_NOT_DEPLOYED', '42P01', '42883', '3F000', '42703'), site('PRODUCT_NOT_ALLOWED', '42501')];
+  const refused = async (code: string, message: string, sites?: readonly Site[]): Promise<Error & { kind?: string }> => {
+    globalThis.fetch = (async () => new Response('{}')) as typeof fetch;
+    const failing = new WarehouseBinding({ exports: { call: () => JSON.stringify({ method: 'POST', path: '/', headers: {}, body: null }),
+      read: () => JSON.stringify({ step: 'failed', error: { code, message } }) } });
+    const engine = new WarehouseEngine(failing, session('t'), 'desk', 'Postgres', still);
+    return inRun("a test's own statement", () => engine.run(unplanned('SELECT 1'), 0, undefined, undefined, sites)).then(
+      () => assert.fail('answered'), (e: unknown) => e as Error);
+  };
+  const LINE = "\n\n\nLINE 1: SELECT * FROM postgres_query('attached', 'SELECT * FROM...\n                      ^^^^";
+  const gone = 'p::Desk.big (p__desk.big) is not there as this model has it: deploy p::On first. The database says: ';
+  const shut = 'this account may not read p::Desk.big (p__desk.big): ask for access to it. The database says: ';
+  for (const [says, code, before, words] of [
+    [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'relation "p__desk.big" does not exist'],
+    [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'function p__desk.big(bigint) does not exist'],
+    [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'schema "p__desk" does not exist'],
+    [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'column t0.venue does not exist'],
+    [shut, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'permission denied for schema p__desk'],
+    [shut, 'SQL_EXECUTE', 'Failed to prepare COPY', 'permission denied for view big'],
+    [shut, 'SQL_EXECUTE', 'Failed to prepare COPY', 'permission denied for function big'],
+  ] as const) {
+    it(`is said in lite's words by the statement's own sites: ${words}`, async () => {
+      const e = await refused(code, `${before}: ERROR:  ${words}${LINE}`, SITES);
+      assert.equal(e.message, says + words);
+    });
+    it(`keeps its own words where the statement tells nothing by it: ${words}`, async () => {
+      const e = await refused(code, `${before}: ERROR:  ${words}${LINE}`, []);
+      assert.equal(e.message, `${code}: ${before}: ERROR:  ${words}${LINE}`);
+    });
+  }
+  it('keeps its own words of anything else', async () => {
+    const said = 'Failed to prepare COPY: ERROR:  division by zero\n';
+    assert.equal((await refused('SQL_EXECUTE', said, SITES)).message, `SQL_EXECUTE: ${said}`);
+  });
 });

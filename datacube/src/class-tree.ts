@@ -23,6 +23,7 @@ export interface ClassElement {
   readonly name?: string;
   readonly superTypes?: readonly (string | { readonly fullPath?: string; readonly path?: string })[];
   readonly properties?: readonly ElementProperty[];
+  readonly stereotypes?: readonly { readonly profile: string; readonly value: string }[];
 }
 
 /** An element's path. */

@@ -2298,8 +2298,13 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
                 }
                 Object value = result.rows().get(0).get(0);
                 assertNotNull(value);
-                assertEquals(0, new java.math.BigDecimal("31.42")
-                                .compareTo(new java.math.BigDecimal(value.toString())));
+                // lite divides in doubles and rounds with the database's own ROUND: DuckDB 2.0.1 rounds the double's
+                // exact value, 31.414999..., to 31.41 where Pure's exact quotient rounds to 31.42 (register
+                // duckdb-2-round-of-a-double, PCT's testDecimalDivide: the known difference until the exact decimal
+                // division, the user's word of 2026-12-20)
+                String expected = backend().name().equals("duckdb") ? "31.41" : "31.42";
+                assertEquals(0, new java.math.BigDecimal(expected)
+                                .compareTo(new java.math.BigDecimal(value.toString())), value.toString());
         }
 
         @Test

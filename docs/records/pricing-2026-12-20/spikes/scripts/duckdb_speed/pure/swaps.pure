@@ -1,0 +1,130 @@
+// rates: the swaps; forwards, payments and overnight growth once a day, periods counted from the dates
+{|@CALENDARS@
+@CURVES@
+// each index, with its calendar's, its convention's and its curve's numbers
+let ixs = #>{e::DB.indices}#->join(#>{e::DB.cals}#->project(~[ixc:x|$x.cal, ici:x|$x.ci]), JoinKind.INNER, {a,b|$a.icl == $b.ixc})
+  ->join(#>{e::DB.curves}#->project(~[ixp:x|$x.curve, pcid:x|$x.cid]), JoinKind.INNER, {a,b|$a.pcurve == $b.ixp})
+  ->project(~[ix:x|$x.idx, xi:x|($x.pcid * 10) + $x.ici, tenor:x|$x.tenor, fixdays:x|$x.fixdays, ici:x|$x.ici, ibi:x|if($x.ibdc == 'F', |0, |if($x.ibdc == 'P', |1, |2)), ieom:x|$x.ieom, pcid:x|$x.pcid]);
+// each calendar's days: k days after 2026-12-01
+let days = $adj->extend(~ci:x|floor($x.akey->toFloat() / 100000.0))->extend(~k:x|$x.akey - ($x.ci * 100000));
+// each day's business day under each convention (bi: 0 F, 1 P, 2 MF), looked up by one whole number, ckey
+let adjd = $days->project(~[ci:x|$x.ci, bi:x|0, k:x|$x.k, ckey:x|($x.akey * 10) + 0, a:x|$x.fol, bk:x|$x.bk, biz:x|$x.biz, beom:x|$x.beom, eomb:x|$x.eomb])
+  ->concatenate($days->project(~[ci:x|$x.ci, bi:x|1, k:x|$x.k, ckey:x|($x.akey * 10) + 1, a:x|$x.pre, bk:x|$x.bk, biz:x|$x.biz, beom:x|$x.beom, eomb:x|$x.eomb]))
+  ->concatenate($days->project(~[ci:x|$x.ci, bi:x|2, k:x|$x.k, ckey:x|($x.akey * 10) + 2, a:x|$x.mf, bk:x|$x.bk, biz:x|$x.biz, beom:x|$x.beom, eomb:x|$x.eomb]));
+// the same by month and day of the month, so that a step back of n months is a subtraction; a day past the month's end is its last day
+let adjm = $adjd->extend(~d:x|adjust(%2026-12-01, $x.k, meta::pure::functions::date::DurationUnit.DAYS))->extend(~dd:x|dayOfMonth($x.d))
+  ->extend(~to:x|if(monthNumber(adjust($x.d, 1, meta::pure::functions::date::DurationUnit.DAYS)) == monthNumber($x.d), |$x.dd + 1, |32))
+  ->lateral(t|range($t.dd, $t.to)->flatten(~x))
+  ->project(~[mkey:x|((($x.ci * 10) + $x.bi) * 12800) + (((((year($x.d) * 12) + monthNumber($x.d)) - 24300) * 32) + $x.x->toOne()), ma:x|$x.a, mk:x|dateDiff(%2026-12-01, $x.a, meta::pure::functions::date::DurationUnit.DAYS)]);
+// each leg, its number of periods (np) counted from its two dates, and what its periods' lookups need
+let lg = #>{e::DB.legs}#->join(#>{e::DB.cals}#->project(~[lc1:x|$x.cal, ci:x|$x.ci]), JoinKind.INNER, {a,b|$a.cal == $b.lc1})
+  ->join(#>{e::DB.cals}#->project(~[lc2:x|$x.cal, pci:x|$x.ci]), JoinKind.INNER, {a,b|$a.paycal == $b.lc2})
+  ->join(#>{e::DB.curves}#->project(~[dcn:x|$x.curve, dcid:x|$x.cid]), JoinKind.INNER, {a,b|$b.dcn == if($a.ccy == 'EUR', |'EUR_D', |'USD_D')})
+  ->extend(~bi:x|if($x.bdc == 'F', |0, |if($x.bdc == 'P', |1, |2)))
+  ->extend(~ends:x|($x.eom == 1) && (monthNumber(adjust($x.end_d, 1, meta::pure::functions::date::DurationUnit.DAYS)) != monthNumber($x.end_d)))
+  ->extend(~k0:x|floor((((year($x.end_d) - year($x.start_d)) * 12) + (monthNumber($x.end_d) - monthNumber($x.start_d)))->toFloat() / $x.months->toFloat()))
+  ->extend(~r0:x|adjust($x.end_d, 0 - ($x.k0 * $x.months), meta::pure::functions::date::DurationUnit.MONTHS))
+  ->extend(~km:x|$x.k0 - if(if($x.ends, |adjust(adjust(firstDayOfMonth($x.r0), 1, meta::pure::functions::date::DurationUnit.MONTHS), -1, meta::pure::functions::date::DurationUnit.DAYS), |$x.r0) < $x.start_d, |1, |0))
+  ->extend(~r1:x|adjust($x.end_d, 0 - ($x.km * $x.months), meta::pure::functions::date::DurationUnit.MONTHS))
+  ->extend(~rm:x|if($x.ends, |adjust(adjust(firstDayOfMonth($x.r1), 1, meta::pure::functions::date::DurationUnit.MONTHS), -1, meta::pure::functions::date::DurationUnit.DAYS), |$x.r1))
+  ->extend(~s_key:x|((($x.ci * 100000) + dateDiff(%2026-12-01, $x.start_d, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + $x.bi)->join($adjd->project(~[s_k:x|$x.ckey, s_a:x|$x.a]), JoinKind.INNER, {a,b|$a.s_key == $b.s_k})
+  ->extend(~t_key:x|((($x.ci * 100000) + dateDiff(%2026-12-01, $x.end_d, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + $x.bi)->join($adjd->project(~[t_k:x|$x.ckey, t_beom:x|$x.beom]), JoinKind.INNER, {a,b|$a.t_key == $b.t_k})
+  ->extend(~r_key:x|((($x.ci * 100000) + dateDiff(%2026-12-01, $x.rm, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + $x.bi)->join($adjd->project(~[r_k:x|$x.ckey, r_a:x|$x.a]), JoinKind.INNER, {a,b|$a.r_key == $b.r_k})
+  ->extend(~base:x|(($x.ci * 10) + $x.bi) * 12800)
+  ->project(~[trade:x|$x.trade, kind:x|$x.kind, nd:x|$x.notional * $x.dir->toFloat(), rate:x|$x.rate, dc:x|$x.dc, idx:x|$x.idx, lookback:x|$x.lookback, lockout:x|$x.lockout,
+     pci:x|$x.pci, bi:x|$x.bi, paylag:x|$x.paylag, dcid:x|$x.dcid, rule:x|(((((($x.pci * 10) + $x.bi) * 10) + $x.paylag) * 10) + $x.dcid), ms:x|$x.months * 32,
+     mk:x|$x.base + (((((year($x.end_d) * 12) + monthNumber($x.end_d)) - 24300) * 32) + if($x.ends || (($x.eom == 1) && ($x.t_beom == 1)), |31, |dayOfMonth($x.end_d))), ek:x|$x.base + (((((year($x.end_d) * 12) + monthNumber($x.end_d)) - 24300) * 32) + dayOfMonth($x.end_d)), sk:x|$x.base + (((((year($x.start_d) * 12) + monthNumber($x.start_d)) - 24300) * 32) + dayOfMonth($x.start_d)),
+     np:x|if($x.km == 0, |1, |$x.km + if($x.r_a != $x.s_a, |1, |0))]);
+// the discount factor on the payment date of a period that ends on day k: once per payment rule and day, not once per coupon
+let pays = $lg->select(~[rule, pci, bi, paylag, dcid])->distinct()->join($adjd->project(~[aci:x|$x.ci, abi:x|$x.bi, k:x|$x.k, a:x|$x.a, bk:x|$x.bk]), JoinKind.INNER, {a,b|($a.pci == $b.aci) && ($a.bi == $b.abi)})
+  ->join($bd->project(~[lagged_n:x|$x.bkey, lagged:x|$x.bt]), JoinKind.INNER, {a,b|$b.lagged_n == ($a.bk + $a.paylag)})
+  ->extend(~pay:x|if($x.paylag == 0, |$x.a, |$x.lagged))->filter(x|$x.pay > $vd)
+  ->extend(~pd_key:x|($x.dcid * 100000) + dateDiff(%2026-12-21, $x.pay, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[pd_k:x|$x.gkey, pd:x|$x.df]), JoinKind.INNER, {a,b|$a.pd_key == $b.pd_k})
+  ->project(~[pkey:x|($x.rule * 100000) + $x.k, pd:x|$x.pd]);
+// each term rate's forward, once per start day
+let fwds = $ixs->filter(x|$x.tenor > 0)->join($adjd->filter(x|$x.bi == 0)->project(~[aci:x|$x.ci, k:x|$x.k, v:x|$x.a]), JoinKind.INNER, {a,b|$a.ici == $b.aci})
+  ->extend(~v3:x|adjust($x.v, $x.tenor, meta::pure::functions::date::DurationUnit.MONTHS))
+  ->extend(~j_key:x|((($x.ici * 100000) + dateDiff(%2026-12-01, $x.v, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + 0)->join($adjd->project(~[j_k:x|$x.ckey, j_beom:x|$x.beom]), JoinKind.INNER, {a,b|$a.j_key == $b.j_k})
+  ->extend(~m_key:x|((($x.ici * 100000) + dateDiff(%2026-12-01, $x.v3, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + $x.ibi)->join($adjd->project(~[m_k:x|$x.ckey, m_a:x|$x.a, m_eomb:x|$x.eomb]), JoinKind.INNER, {a,b|$a.m_key == $b.m_k})
+  ->extend(~mat:x|if(($x.ieom == 1) && ($x.j_beom == 1), |$x.m_eomb, |$x.m_a))
+  ->extend(~qv_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.v, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qv_k:x|$x.gkey, qv:x|$x.df]), JoinKind.INNER, {a,b|$a.qv_key == $b.qv_k})
+  ->extend(~qm_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.mat, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qm_k:x|$x.gkey, qm:x|$x.df]), JoinKind.INNER, {a,b|$a.qm_key == $b.qm_k})
+  ->project(~[fkey:x|($x.xi * 100000) + $x.k, fwd:x|(($x.qv / $x.qm) - 1.0) / (dateDiff($x.v, $x.mat, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0)]);
+// each overnight day's rate (f), its log growth (g) and the running total of it, once per index and lookback
+let nights = $lg->filter(x|$x.kind == 'OIS')->select(~[idx, lookback])->distinct()->join($ixs, JoinKind.INNER, {a,b|$a.idx == $b.ix})
+  ->join($adjd->filter(x|($x.bi == 0) && ($x.biz == 1))->project(~[aci:x|$x.ci, bk:x|$x.bk, dv:x|$x.a]), JoinKind.INNER, {a,b|$a.ici == $b.aci})
+  ->join($bd->project(~[dn_n:x|$x.bkey, dn:x|$x.bt]), JoinKind.INNER, {a,b|$b.dn_n == ($a.bk + 1)})
+  ->join($bd->project(~[fd_n:x|$x.bkey, fd:x|$x.bt]), JoinKind.INNER, {a,b|$b.fd_n == ($a.bk - $a.lookback)})
+  ->join($bd->project(~[fn_n:x|$x.bkey, fn:x|$x.bt]), JoinKind.INNER, {a,b|$b.fn_n == (($a.bk - $a.lookback) + 1)})
+  ->extend(~pfd_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.fd, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[pfd_k:x|$x.gkey, pfd:x|$x.df]), JoinKind.INNER, {a,b|$a.pfd_key == $b.pfd_k})
+  ->extend(~pfn_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.fn, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[pfn_k:x|$x.gkey, pfn:x|$x.df]), JoinKind.INNER, {a,b|$a.pfn_key == $b.pfn_k})
+  ->extend(~f:x|(($x.pfd / $x.pfn) - 1.0) / (dateDiff($x.fd, $x.fn, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))
+  ->extend(~g:x|log(1.0 + ($x.f * (dateDiff($x.dv, $x.dn, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))))
+  ->extend(over(~[xi, lookback], ~bk->ascending()), ~total:{p,w,r|$r.g}:y|$y->plus())
+  ->project(~[nkey:x|((($x.xi * 10) + $x.lookback) * 1000000) + $x.bk, dv:x|$x.dv, dn:x|$x.dn, f:x|$x.f, g:x|$x.g, total:x|$x.total->toOne()]);
+// the fixed coupons
+let fx = $lg->filter(x|$x.kind == 'FIXED')
+  ->lateral(t|range(0, $t.np)->flatten(~x))->extend(~j:x|$x.x->toOne())
+  ->extend(~ek1:x|if($x.j == 0, |$x.ek, |$x.mk - ($x.j * $x.ms)))->extend(~sk1:x|if($x.j == ($x.np - 1), |$x.sk, |$x.mk - (($x.j + 1) * $x.ms)))
+  ->join($adjm->project(~[e_k:x|$x.mkey, e:x|$x.ma, e_d:x|$x.mk]), JoinKind.INNER, {a,b|$b.e_k == $a.ek1})
+  ->join($adjm->project(~[s_k:x|$x.mkey, s:x|$x.ma, s_d:x|$x.mk]), JoinKind.INNER, {a,b|$b.s_k == $a.sk1})
+  ->join($pays, JoinKind.INNER, {a,b|$b.pkey == (($a.rule * 100000) + $a.e_d)})
+  ->extend(~nq:x|($x.nd * (if($x.dc == 'ACT_360', |dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0, |if($x.dc == 'ACT_365F', |dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 365.0, |if($x.dc == '30_360', |((((360 * (year($x.e) - year($x.s))) + (30 * (monthNumber($x.e) - monthNumber($x.s)))) + (if((dayOfMonth($x.e) == 31) && (if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s)) == 30), |30, |dayOfMonth($x.e)) - if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s))))->toFloat() / 360.0), |if($x.dc == '30E_360', |((((360 * (year($x.e) - year($x.s))) + (30 * (monthNumber($x.e) - monthNumber($x.s)))) + (if(dayOfMonth($x.e) == 31, |30, |dayOfMonth($x.e)) - if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s))))->toFloat() / 360.0), |((((year($x.e) - year($x.s)) - 1)->toFloat() + (dateDiff($x.s, date(year($x.s) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / dateDiff(date(year($x.s), 1, 1), date(year($x.s) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat())) + (dateDiff(date(year($x.e), 1, 1), $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / dateDiff(date(year($x.e), 1, 1), date(year($x.e) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat())))))))) * $x.pd)
+  ->project(~[trade:x|$x.trade, pv:x|$x.nq * $x.rate]);
+// the term-rate coupons
+let ib = $lg->filter(x|$x.kind == 'IBOR')
+  ->join($ixs, JoinKind.INNER, {a,b|$a.idx == $b.ix})
+  ->lateral(t|range(0, $t.np)->flatten(~x))->extend(~j:x|$x.x->toOne())
+  ->extend(~ek1:x|if($x.j == 0, |$x.ek, |$x.mk - ($x.j * $x.ms)))->extend(~sk1:x|if($x.j == ($x.np - 1), |$x.sk, |$x.mk - (($x.j + 1) * $x.ms)))
+  ->join($adjm->project(~[e_k:x|$x.mkey, e:x|$x.ma, e_d:x|$x.mk]), JoinKind.INNER, {a,b|$b.e_k == $a.ek1})
+  ->join($adjm->project(~[s_k:x|$x.mkey, s:x|$x.ma, s_d:x|$x.mk]), JoinKind.INNER, {a,b|$b.s_k == $a.sk1})
+  ->join($pays, JoinKind.INNER, {a,b|$b.pkey == (($a.rule * 100000) + $a.e_d)})
+  ->extend(~nq:x|($x.nd * (if($x.dc == 'ACT_360', |dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0, |if($x.dc == 'ACT_365F', |dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 365.0, |if($x.dc == '30_360', |((((360 * (year($x.e) - year($x.s))) + (30 * (monthNumber($x.e) - monthNumber($x.s)))) + (if((dayOfMonth($x.e) == 31) && (if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s)) == 30), |30, |dayOfMonth($x.e)) - if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s))))->toFloat() / 360.0), |if($x.dc == '30E_360', |((((360 * (year($x.e) - year($x.s))) + (30 * (monthNumber($x.e) - monthNumber($x.s)))) + (if(dayOfMonth($x.e) == 31, |30, |dayOfMonth($x.e)) - if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s))))->toFloat() / 360.0), |((((year($x.e) - year($x.s)) - 1)->toFloat() + (dateDiff($x.s, date(year($x.s) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / dateDiff(date(year($x.s), 1, 1), date(year($x.s) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat())) + (dateDiff(date(year($x.e), 1, 1), $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / dateDiff(date(year($x.e), 1, 1), date(year($x.e) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat())))))))) * $x.pd)
+  ->join($fwds, JoinKind.INNER, {a,b|$b.fkey == (($a.xi * 100000) + $a.s_d)})->project(~[trade:x|$x.trade, pv:x|$x.nq * ($x.fwd + $x.rate)]);
+// the overnight coupons: their first business day and their number of days (n)
+let oc = $lg->filter(x|$x.kind == 'OIS')
+  ->join($ixs, JoinKind.INNER, {a,b|$a.idx == $b.ix})
+  ->lateral(t|range(0, $t.np)->flatten(~x))->extend(~j:x|$x.x->toOne())
+  ->extend(~ek1:x|if($x.j == 0, |$x.ek, |$x.mk - ($x.j * $x.ms)))->extend(~sk1:x|if($x.j == ($x.np - 1), |$x.sk, |$x.mk - (($x.j + 1) * $x.ms)))
+  ->join($adjm->project(~[e_k:x|$x.mkey, e:x|$x.ma, e_d:x|$x.mk]), JoinKind.INNER, {a,b|$b.e_k == $a.ek1})
+  ->join($adjm->project(~[s_k:x|$x.mkey, s:x|$x.ma, s_d:x|$x.mk]), JoinKind.INNER, {a,b|$b.s_k == $a.sk1})
+  ->join($pays, JoinKind.INNER, {a,b|$b.pkey == (($a.rule * 100000) + $a.e_d)})
+  ->extend(~nq:x|($x.nd * (if($x.dc == 'ACT_360', |dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0, |if($x.dc == 'ACT_365F', |dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 365.0, |if($x.dc == '30_360', |((((360 * (year($x.e) - year($x.s))) + (30 * (monthNumber($x.e) - monthNumber($x.s)))) + (if((dayOfMonth($x.e) == 31) && (if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s)) == 30), |30, |dayOfMonth($x.e)) - if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s))))->toFloat() / 360.0), |if($x.dc == '30E_360', |((((360 * (year($x.e) - year($x.s))) + (30 * (monthNumber($x.e) - monthNumber($x.s)))) + (if(dayOfMonth($x.e) == 31, |30, |dayOfMonth($x.e)) - if(dayOfMonth($x.s) == 31, |30, |dayOfMonth($x.s))))->toFloat() / 360.0), |((((year($x.e) - year($x.s)) - 1)->toFloat() + (dateDiff($x.s, date(year($x.s) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / dateDiff(date(year($x.s), 1, 1), date(year($x.s) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat())) + (dateDiff(date(year($x.e), 1, 1), $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / dateDiff(date(year($x.e), 1, 1), date(year($x.e) + 1, 1, 1), meta::pure::functions::date::DurationUnit.DAYS)->toFloat())))))))) * $x.pd)
+  ->extend(~os_key:x|((($x.ici * 100000) + dateDiff(%2026-12-01, $x.s, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + 0)->join($adjd->project(~[os_k:x|$x.ckey, os_bk:x|$x.bk]), JoinKind.INNER, {a,b|$a.os_key == $b.os_k})
+  ->extend(~oe_key:x|((($x.ici * 100000) + dateDiff(%2026-12-01, $x.e, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + 0)->join($adjd->project(~[oe_k:x|$x.ckey, oe_bk:x|$x.bk, oe_biz:x|$x.biz]), JoinKind.INNER, {a,b|$a.oe_key == $b.oe_k})
+  ->extend(~n:x|(($x.oe_bk + 1) - $x.oe_biz) - $x.os_bk)
+  ->project(~[trade:x|$x.trade, s:x|$x.s, e:x|$x.e, nq:x|$x.nq, rate:x|$x.rate, lookback:x|$x.lookback, lockout:x|$x.lockout, n:x|$x.n, pcid:x|$x.pcid, os:x|$x.os_bk, night:x|((($x.xi * 10) + $x.lookback) * 1000000) + $x.os_bk]);
+// the growth over the days that keep their own rate: two running totals, their ends' own dates put right; without a lookback, two discount factors
+let own = $oc->filter(x|$x.lookback == 0)
+  ->join($bd->project(~[v0_n:x|$x.bkey, v0:x|$x.bt]), JoinKind.INNER, {a,b|$b.v0_n == $a.os})
+  ->join($bd->project(~[vt_n:x|$x.bkey, vt:x|$x.bt]), JoinKind.INNER, {a,b|$b.vt_n == ($a.os + ($a.n - $a.lockout))})
+  ->extend(~p0_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.v0, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[p0_k:x|$x.gkey, p0:x|$x.df]), JoinKind.INNER, {a,b|$a.p0_key == $b.p0_k})
+  ->extend(~pt_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.vt, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[pt_k:x|$x.gkey, pt:x|$x.df]), JoinKind.INNER, {a,b|$a.pt_key == $b.pt_k})
+  ->project(~[trade:x|$x.trade, s:x|$x.s, e:x|$x.e, nq:x|$x.nq, rate:x|$x.rate, g:x|log($x.p0 / $x.pt)])
+  ->concatenate($oc->filter(x|$x.lookback > 0)
+  ->join($nights->project(~[a_k:x|$x.nkey, a_dv:x|$x.dv, a_dn:x|$x.dn, a_f:x|$x.f, a_g:x|$x.g, a_t:x|$x.total]), JoinKind.INNER, {a,b|$b.a_k == $a.night})
+  ->join($nights->project(~[z_k:x|$x.nkey, z_dv:x|$x.dv, z_dn:x|$x.dn, z_f:x|$x.f, z_g:x|$x.g, z_t:x|$x.total]), JoinKind.INNER, {a,b|$b.z_k == ($a.night + (($a.n - 1) - $a.lockout))})
+  ->project(~[trade:x|$x.trade, s:x|$x.s, e:x|$x.e, nq:x|$x.nq, rate:x|$x.rate, g:x|if($x.n == 1, |log(1.0 + ($x.a_f * (dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))),
+     |((($x.z_t - $x.a_t) + $x.a_g) + if($x.s != $x.a_dv, |log(1.0 + ($x.a_f * (dateDiff($x.s, $x.a_dn, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))) - $x.a_g, |0.0)) + if(($x.lockout == 0) && ($x.e != $x.z_dn), |log(1.0 + ($x.z_f * (dateDiff($x.z_dv, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))) - $x.z_g, |0.0))]));
+// the lockout days, one by one: they repeat the last rate
+let locked = $oc->filter(x|$x.lockout > 0)->lateral(t|range(floor(($t.n - $t.lockout)->toFloat()), floor($t.n->toFloat()))->flatten(~x))->extend(~i:x|$x.x->toOne())
+  ->join($nights->project(~[d_k:x|$x.nkey, d_dv:x|$x.dv, d_dn:x|$x.dn, d_f:x|$x.f, d_g:x|$x.g, d_t:x|$x.total]), JoinKind.INNER, {a,b|$b.d_k == ($a.night + $a.i)})
+  ->join($nights->project(~[z_k:x|$x.nkey, z_dv:x|$x.dv, z_dn:x|$x.dn, z_f:x|$x.f, z_g:x|$x.g, z_t:x|$x.total]), JoinKind.INNER, {a,b|$b.z_k == ($a.night + (($a.n - 1) - $a.lockout))})
+  ->extend(~g:x|log(1.0 + ($x.z_f * (dateDiff($x.d_dv, if($x.i == ($x.n - 1), |$x.e, |$x.d_dn), meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))))->groupBy(~[trade, s], ~[g:x|$x.g:y|$y->plus()]);
+// the overnight coupons' values
+let os = $own->join($locked->project(~[lt:x|$x.trade, ls:x|$x.s, lg:x|$x.g]), JoinKind.LEFT, {a,b|($a.trade == $b.lt) && ($a.s == $b.ls)})
+  ->project(~[trade:x|$x.trade, pv:x|$x.nq * (((exp($x.g + if($x.lg->isEmpty(), |0.0, |$x.lg->toOne())) - 1.0) / (dateDiff($x.s, $x.e, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0)) + $x.rate)]);
+// the FRA
+let fra = #>{e::DB.fras}#->join($ixs, JoinKind.INNER, {a,b|$a.fidx == $b.ix})->extend(~dcid:x|1)
+  ->extend(~m_key:x|((($x.ici * 100000) + dateDiff(%2026-12-01, $x.fm, meta::pure::functions::date::DurationUnit.DAYS)) * 10) + $x.ibi)->join($adjd->project(~[m_k:x|$x.ckey, m_a:x|$x.a]), JoinKind.INNER, {a,b|$a.m_key == $b.m_k})
+  ->extend(~qv_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.fv, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qv_k:x|$x.gkey, qv:x|$x.df]), JoinKind.INNER, {a,b|$a.qv_key == $b.qv_k})
+  ->extend(~qm_key:x|($x.pcid * 100000) + dateDiff(%2026-12-21, $x.m_a, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qm_k:x|$x.gkey, qm:x|$x.df]), JoinKind.INNER, {a,b|$a.qm_key == $b.qm_k})
+  ->extend(~qd_key:x|($x.dcid * 100000) + dateDiff(%2026-12-21, $x.fv, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qd_k:x|$x.gkey, qd:x|$x.df]), JoinKind.INNER, {a,b|$a.qd_key == $b.qd_k})
+  ->extend(~tt:x|dateDiff($x.fv, $x.m_a, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0)->extend(~ff:x|(($x.qv / $x.qm) - 1.0) / $x.tt)
+  ->project(~[trade:x|$x.trade, pv:x|(((($x.notional * $x.dir->toFloat()) * ($x.ff - $x.k)) * $x.tt) / (1.0 + ($x.ff * $x.tt))) * $x.qd]);
+// the deposit
+let dep = #>{e::DB.deposits}#->extend(~dcid:x|if($x.ccy == 'EUR', |1, |3))
+  ->extend(~qs_key:x|($x.dcid * 100000) + dateDiff(%2026-12-21, $x.ds, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qs_k:x|$x.gkey, qs:x|$x.df]), JoinKind.INNER, {a,b|$a.qs_key == $b.qs_k})
+  ->extend(~qe_key:x|($x.dcid * 100000) + dateDiff(%2026-12-21, $x.de, meta::pure::functions::date::DurationUnit.DAYS))->join($grid->project(~[qe_k:x|$x.gkey, qe:x|$x.df]), JoinKind.INNER, {a,b|$a.qe_key == $b.qe_k})
+  ->project(~[trade:x|$x.trade, pv:x|($x.notional * ((1.0 + ($x.k * (dateDiff($x.ds, $x.de, meta::pure::functions::date::DurationUnit.DAYS)->toFloat() / 360.0))) * $x.qe)) - ($x.notional * $x.qs)]);
+$fx->concatenate($ib)->concatenate($os)->concatenate($fra)->concatenate($dep)->groupBy(~[trade], ~[npv:x|$x.pv:y|$y->plus()])->sort(~trade->ascending());}

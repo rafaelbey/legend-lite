@@ -53,7 +53,8 @@ class DoorParityCorpusTest {
             com.legend.TypedQuery admitted;
             com.legend.TypedQuery own;
             try {
-                var resolved = Compiler.resolveQuery(List.copyOf(t.fn().body()), t.imports(), corpus.context());
+                var resolved = Compiler.resolveQuery(com.legend.test.PureTests.body(corpus.context(), t),
+                        t.imports(), corpus.context());
                 // admitted by the corpus's door itself, its one entry (2026-12-04: a copy of the door's admission
                 // stood here and had drifted from it, as LeanSqlCorpusTest's had)
                 admitted = com.legend.compat.Harness.CORPUS.byDefault().admittedBody(

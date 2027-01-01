@@ -1,6 +1,6 @@
 package com.legend.edge;
 
-import com.legend.json.Json;
+import com.legend.json.JsonCursor;
 import com.legend.protocol.ModelReader;
 import com.legend.protocol.Protocol;
 import com.legend.server.LiteV1Api;
@@ -90,17 +90,57 @@ public sealed interface ModelInput {
      *  the words a door's since the one-edition program's L7, C38, 2026-12-03). */
     List<RuntimeException> compileFailures();
 
-    /** A request's {@code model}: text or data; any other context is refused, naming it. */
-    static ModelInput of(Json.Obj model) {
-        String type = model.getStringOr("_type", "");
+    /**
+     * A request's {@code model}, the object the request's cursor is at ({@link EngineRequest}): text or data, a data
+     * model's records read as the cursor meets them, the JSON never a tree (2026-12-16, the one-pass reader); any other
+     * context is refused, naming it. The cursor past it.
+     */
+    static ModelInput of(JsonCursor c) {
+        String type = string(c, "_type");
         if ("text".equals(type)) {
-            return new Text(model.getString("code"));
+            return new Text(code(c, "code"));
         }
         if ("data".equals(type)) {
-            return new Data(ModelReader.read(model));
+            return new Data(ModelReader.read(c));
         }
         throw new IllegalArgumentException("a model of _type '" + type + "': legend-lite reads "
                 + "PureModelContextText ({\"_type\":\"text\",\"code\":...}) and PureModelContextData "
                 + "({\"_type\":\"data\",\"elements\":[...]})");
+    }
+
+    /** The field {@code key} of the object the cursor is at, a string, the cursor back where it was: empty when the
+     *  object has none that is a string (its first, which legend-engine's clients write first). */
+    private static String string(JsonCursor c, String key) {
+        long here = c.mark();
+        String value = "";
+        c.enterObject();
+        for (String k; (k = c.nextKey()) != null; c.skip()) {
+            if (k.equals(key) && c.kind() == JsonCursor.STRING) {
+                value = c.string();
+                break;
+            }
+        }
+        c.reset(here);
+        return value;
+    }
+
+    /** A text model's {@code key}, its code: the object the cursor is at read, the cursor past it; refused when the
+     *  object has none or it is not a string (a key written twice, its last). */
+    private static String code(JsonCursor c, String key) {
+        String code = null;
+        c.enterObject();
+        for (String k; (k = c.nextKey()) != null; ) {
+            if (!k.equals(key)) {
+                c.skip();
+            } else if (c.kind() != JsonCursor.STRING) {
+                throw new IllegalArgumentException("a model's code is not a string");
+            } else {
+                code = c.string();
+            }
+        }
+        if (code == null) {
+            throw new IllegalArgumentException("Missing required field: " + key);
+        }
+        return code;
     }
 }

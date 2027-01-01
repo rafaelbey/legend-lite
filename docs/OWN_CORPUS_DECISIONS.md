@@ -226,7 +226,9 @@ fn-ref service query (`query: my::funcs::peopleQuery;`).
   the spec island is now `specification: SQLite { };` — spelled EXACTLY
   like the engine's DuckDB extension pattern (`SQLite { (path:'...')* }`,
   `PSQLiteSpec`), so a future engine SQLite extension finds our text
-  conformant. The emitter refuses it loudly (no engine wire shape).
+  conformant. Its JSON is lite's own since 2026-10-28 on the Deephaven branch, on `main` with the lakehouse's
+  connections (PR #339) (the user, docs/ONE_CONNECTION_DESK_2026_10_28.md D1; the emitter refused it until then):
+  `{"_type": "sqlite", "path"}`, on lite's surfaces; legend-engine's routes still refuse it.
 
 ## 10. PURE-DIALECT-diagram — 1 row (0 since 2026-11-06)
 
@@ -350,3 +352,63 @@ ordinary Relation expression. Upstream has the `#SQL{...}#` island and no other 
   `FixtureAdjudicationTest` pins the engine's refusal as a leniency kind (no parser for the island type `IQ`).
 - **DECISION:** DECIDED: **KEEP** (the user's ask, 2026-10-13: the island is the tenth line). A row is added only with a
   test that exercises the island in a model, and pinned in both census tests in the same change.
+
+## 15. LITE-DESIGN-deephaven-backend — declared 2026-10-22 (Deephaven)
+
+A Deephaven server as a database of lite's (docs/DEEPHAVEN_PLAN_2026_10_22.md §4; on `main` 2026-12-18, phase 2 of
+`docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`): `type: Deephaven` in a `RelationalDatabaseConnection`, with two words of
+its own, the `Deephaven { host; port; useTls; }` specification and `PreSharedKey { keyVaultReference; }`
+authentication. legend-engine's `DatabaseType` has no Deephaven, and its grammar has neither word (its Deephaven
+extension's `DeephavenConnection` and `###Deephaven` store are another construct, carried as they are).
+
+| # | row | construct |
+|---|---|---|
+| (per the census) | parser/DeephavenConnectionTest | `type: Deephaven` connections, the `Deephaven` specification, `PreSharedKey` authentication |
+| 1 | server/PureV1ApiTest | a Deephaven connection model read as lite's own JSON (D1) |
+| (per the census, 2026-12-18; phase 4's unit 1) | planner/BoundaryRequestsAreClosedTest | a Deephaven connection as a `Deployment`'s live target, in the model of the planner's `deephaven` door (§16) |
+
+- **Surfaces:** LEGEND_LITE reads all three (the product surface); LEGEND_ENGINE refuses each by name at its token,
+  `type: Deephaven` in the engine's own words ("Unknown database type 'Deephaven'"), as SQLite's.
+- **JSON:** lite's own (the user, 2026-10-28, docs/ONE_CONNECTION_DESK_2026_10_28.md D1):
+  `{"_type": "deephaven", "host", "port", "useTls"}` and `{"_type": "preSharedKey", "keyVaultReference"}`, written as
+  legend's extensions write theirs and read back the same, on lite's surfaces (lite's own `model/elements`; a model
+  given as JSON). Backward compatibility still refuses: legend-engine's `grammarToJson/model` parses at the engine's
+  dialect and refuses each in the engine's words, its `jsonToGrammar/model` has no rule to print either and says so by
+  name.
+- **DECISION:** DECIDED: **KEEP** (the user, 2026-10-22: Deephaven is just another backend, and its connection is
+  modelled as its own, as Snowflake's is). A row is added only with a test that exercises the construct, and pinned in
+  both census tests in the same change.
+
+## 16. LITE-DESIGN-lakehouse — declared 2026-10-29 (the desk's data products)
+
+Legend's `###Lakehouse` `Ingest` (docs/DEEPHAVEN_TABLES_AND_SOURCES_2026_10_29.md §3a; the roadmap,
+docs/DESK_DATA_ROADMAP_2026_10_29.md A1): where datasets land, how their rows arrive and how they land. Legend's grammar
+is closed: legend-engine's public history never held a parser for it, so lite's is its own, Studio's one written form
+kept exactly and every other field spelled by that form's conventions; the JSON is Legend's, held to legend-studio's
+round-trip fixtures (`core/src/test/resources/lakehouse/`). The read and write modes are upstream's; lite adds a pull's
+`schedule=` on a `Snapshot`, a function source's read of another store's table, a delivered ingest's records on a
+topic, and a dataset's `retention` (the register's rows lakehouse-ingest-grammar, ingest-read-modes,
+ingest-function-dataset, batch-milestoned-columns and ingest-column-types). Lite's earlier `Stream` and `Pull<...>`
+read modes and its `LatestByKey` write mode are retired, each refused by name with its replacement
+(`protocol/IngestWords.java`; rewritten 2026-11-15, docs/DEPLOYMENT_DESIGN_2026_11_14.md §5). A store's
+`include Ingest x::Y` includes the database the ingest makes, a table for each dataset.
+
+| # | row | construct |
+|---|---|---|
+| (per the census) | parser/LakehouseIngestTest | `###Lakehouse` `Ingest` elements, and `include Ingest` in `###Relational` |
+| (per the census, 2026-11-15; on main 2026-12-18) | planner/DeploymentPlannerTest (5: the tab's two, from phase 4's unit 1 the Deephaven server's, and from 2026-12-22 a query on a deployment's two), planner/IngestTopicsTest, planner/DuckDbIngestPlansTest (2: its stores, and from 2026-12-22 a query on a deployment of them) | ingests landing from topics and files, a `Deployment` (docs/DEPLOYMENT_DESIGN_2026_11_14.md), lite's own `Kafka`, `Files` and `Simulated` connections (deployment-element, drop-location-connection, simulated-source-connection), and `###DataProduct` (data-product-shape) |
+| (per the census, 2026-12-10; on main 2026-12-18) | server/PureV1ApiTest | lite's own `Kafka` connection read as lite's own JSON; the engine refuses it in its own words ("Unknown database type 'Kafka'") |
+| (per the census, 2026-12-18; phase 4's unit 1) | planner/BoundaryRequestsAreClosedTest | the model of the planner's `deephaven` door: a topic landed on a Deephaven server (§15) by a `Deployment`, lite's own `Kafka` connection beside it (deployment-element) |
+| (per the census, 2026-12-18) | planner/SourceConnectionsInARuntimeTest | a runtime that binds lite's own `Kafka` connection beside a database: which connection a query runs on, and the refusal of a query that reads the topic store |
+| (per the census, 2026-12-28) | planner/HistoryPlannerTest | lite's own `Iceberg` connection, the catalog a `Deployment`'s history keeps its tables in (history-target); the engine refuses it in its own words ("Unknown database type 'Iceberg'") |
+| (per the census, 2026-12-28) | server/LoadIntoACatalogDuckDbTest | an ingest and the `Deployment` that lands it in such a catalog |
+| (per the census, 2026-12-22) | parser/IngestAccessorTest | two ingests whose datasets are read by name, `#I{ingest.DATASET}#` (ingest-accessor) |
+
+- **Surfaces:** LEGEND_LITE and LEGEND_PLATFORM read the section (the registry's `LakehouseSectionGrammar`);
+  LEGEND_ENGINE refuses it as an unknown section, in the engine's own words ("'Lakehouse' is not a known section
+  parser").
+- **JSON:** `{"_type": "ingestDefinition", ...}`, Legend's fields as Studio's fixtures write them, lite's additions in
+  the same manner; an older `appDirDeployment` owner, test suites and every preprocessor but `OverwriteOnSnapshot` are refused by
+  name.
+- **DECISION:** DECIDED: **KEEP** (the user, 2026-10-29: the desk's tables declared by ingests, its API data products).
+  A row is added only with a test that exercises the construct, and pinned in both census tests in the same change.

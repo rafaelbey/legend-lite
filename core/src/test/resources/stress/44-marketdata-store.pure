@@ -3,14 +3,6 @@
 ###Mapping
 Mapping marketdata::MarketdataMapping
 (
-    marketdata::MarketQuote: Relational {
-        ~mainTable [store::DB] MARKET_QUOTE
-        quoteId: [store::DB] MARKET_QUOTE.QUOTE_ID, quoteTime: [store::DB] MARKET_QUOTE.QUOTE_TIME, bid: [store::DB] MARKET_QUOTE.BID, ask: [store::DB] MARKET_QUOTE.ASK, mid: [store::DB] MARKET_QUOTE.MID, last: [store::DB] MARKET_QUOTE.LAST, volume: [store::DB] MARKET_QUOTE.VOLUME, openPrice: [store::DB] MARKET_QUOTE.OPEN_PRICE, highPrice: [store::DB] MARKET_QUOTE.HIGH_PRICE, lowPrice: [store::DB] MARKET_QUOTE.LOW_PRICE, closePrice: [store::DB] MARKET_QUOTE.CLOSE_PRICE, source: [store::DB] MARKET_QUOTE.SOURCE, isDelayed: [store::DB] MARKET_QUOTE.IS_DELAYED
-    }
-    marketdata::FxRate: Relational {
-        ~mainTable [store::DB] FX_RATE
-        rateId: [store::DB] FX_RATE.RATE_ID, currencyPair: [store::DB] FX_RATE.CURRENCY_PAIR, spotRate: [store::DB] FX_RATE.SPOT_RATE, bidRate: [store::DB] FX_RATE.BID_RATE, askRate: [store::DB] FX_RATE.ASK_RATE, rateDate: [store::DB] FX_RATE.RATE_DATE, source: [store::DB] FX_RATE.SOURCE, midRate: [store::DB] FX_RATE.MID_RATE, dailyChange: [store::DB] FX_RATE.DAILY_CHANGE, dailyChangePct: [store::DB] FX_RATE.DAILY_CHANGE_PCT, isOfficial: [store::DB] FX_RATE.IS_OFFICIAL, fixingTime: [store::DB] FX_RATE.FIXING_TIME
-    }
     marketdata::VolatilitySurface: Relational {
         ~mainTable [store::DB] VOLATILITY_SURFACE
         surfaceId: [store::DB] VOLATILITY_SURFACE.SURFACE_ID, surfaceDate: [store::DB] VOLATILITY_SURFACE.SURFACE_DATE, underlying: [store::DB] VOLATILITY_SURFACE.UNDERLYING, surfaceType: [store::DB] VOLATILITY_SURFACE.SURFACE_TYPE, atmVol: [store::DB] VOLATILITY_SURFACE.ATM_VOL, skew25D: [store::DB] VOLATILITY_SURFACE.SKEW25_D, butterfly25D: [store::DB] VOLATILITY_SURFACE.BUTTERFLY25_D, riskReversal25D: [store::DB] VOLATILITY_SURFACE.RISK_REVERSAL25_D, source: [store::DB] VOLATILITY_SURFACE.SOURCE, model: [store::DB] VOLATILITY_SURFACE.MODEL, isEOD: [store::DB] VOLATILITY_SURFACE.IS_EOD, lastUpdated: [store::DB] VOLATILITY_SURFACE.LAST_UPDATED
@@ -43,18 +35,6 @@ Mapping marketdata::MarketdataMapping
         ~mainTable [store::DB] MARKET_DATA_SNAPSHOT
         snapshotId: [store::DB] MARKET_DATA_SNAPSHOT.SNAPSHOT_ID, snapshotTime: [store::DB] MARKET_DATA_SNAPSHOT.SNAPSHOT_TIME, snapshotType: [store::DB] MARKET_DATA_SNAPSHOT.SNAPSHOT_TYPE, source: [store::DB] MARKET_DATA_SNAPSHOT.SOURCE, itemCount: [store::DB] MARKET_DATA_SNAPSHOT.ITEM_COUNT, isComplete: [store::DB] MARKET_DATA_SNAPSHOT.IS_COMPLETE, isOfficial: [store::DB] MARKET_DATA_SNAPSHOT.IS_OFFICIAL, status: [store::DB] MARKET_DATA_SNAPSHOT.STATUS, processingTimeMs: [store::DB] MARKET_DATA_SNAPSHOT.PROCESSING_TIME_MS, version: [store::DB] MARKET_DATA_SNAPSHOT.VERSION, description: [store::DB] MARKET_DATA_SNAPSHOT.DESCRIPTION
     }
-    marketdata::MarketDataSnapshot_FxRate: Relational {
-        AssociationMapping (
-            snapshot: [store::DB] @MarketDataSnapshot_FxRate,
-            fxRates: [store::DB] @MarketDataSnapshot_FxRate
-        )
-    }
-    marketdata::MarketDataSnapshot_MarketQuote: Relational {
-        AssociationMapping (
-            snapshot: [store::DB] @MarketDataSnapshot_MarketQuote,
-            quotes: [store::DB] @MarketDataSnapshot_MarketQuote
-        )
-    }
     marketdata::VolatilitySurface_ImpliedVolPoint: Relational {
         AssociationMapping (
             surface: [store::DB] @VolatilitySurface_ImpliedVolPoint,
@@ -66,5 +46,32 @@ Mapping marketdata::MarketdataMapping
             yieldCurve: [store::DB] @YieldCurve_BenchmarkRate,
             benchmarkRates: [store::DB] @YieldCurve_BenchmarkRate
         )
+    }
+)
+
+
+###Mapping
+// The marketdata area's desk classes and the links among them, mapped once: stress::AllMapping includes this beside
+// marketdata::MarketdataMapping, and the trading desk publishes it as the area's data product marketdata::product::MarketData
+// (datacube/demo/deephaven/market/market.pure).
+Mapping marketdata::mapping::MarketData
+(
+    marketdata::MarketQuote: Relational {
+        ~filter [store::DB] MarketQuote_Latest
+        ~mainTable [store::DB] MARKET_QUOTE
+        quoteId: [store::DB] MARKET_QUOTE.QUOTE_ID, quoteTime: [store::DB] MARKET_QUOTE.QUOTE_TIME, bid: [store::DB] MARKET_QUOTE.BID, ask: [store::DB] MARKET_QUOTE.ASK, mid: [store::DB] MARKET_QUOTE.MID, last: [store::DB] MARKET_QUOTE.LAST, volume: [store::DB] MARKET_QUOTE.VOLUME, openPrice: [store::DB] MARKET_QUOTE.OPEN_PRICE, highPrice: [store::DB] MARKET_QUOTE.HIGH_PRICE, lowPrice: [store::DB] MARKET_QUOTE.LOW_PRICE, closePrice: [store::DB] MARKET_QUOTE.CLOSE_PRICE, source: [store::DB] MARKET_QUOTE.SOURCE, isDelayed: [store::DB] MARKET_QUOTE.IS_DELAYED, bidSize: [store::DB] MARKET_QUOTE.BID_SIZE, askSize: [store::DB] MARKET_QUOTE.ASK_SIZE, instrumentId: [store::DB] MARKET_QUOTE.INSTRUMENT_ID
+    }
+    marketdata::MarketTrade: Relational {
+        ~mainTable [store::DB] MARKET_TRADE
+        printId: [store::DB] MARKET_TRADE.PRINT_ID, sequenceNumber: [store::DB] MARKET_TRADE.SEQUENCE_NUMBER, printTime: [store::DB] MARKET_TRADE.PRINT_TIME, price: [store::DB] MARKET_TRADE.PRICE, quantity: [store::DB] MARKET_TRADE.QUANTITY, aggressorSide: [store::DB] MARKET_TRADE.AGGRESSOR_SIDE, venue: [store::DB] MARKET_TRADE.VENUE, tradeCondition: [store::DB] MARKET_TRADE.TRADE_CONDITION, isOffExchange: [store::DB] MARKET_TRADE.IS_OFF_EXCHANGE, instrumentId: [store::DB] MARKET_TRADE.INSTRUMENT_ID
+    }
+    marketdata::NewsStory: Relational {
+        ~mainTable [store::DB] NEWS_STORY
+        storyId: [store::DB] NEWS_STORY.STORY_ID, publishTime: [store::DB] NEWS_STORY.PUBLISH_TIME, headline: [store::DB] NEWS_STORY.HEADLINE, body: [store::DB] NEWS_STORY.BODY, source: [store::DB] NEWS_STORY.SOURCE, category: [store::DB] NEWS_STORY.CATEGORY, urgency: [store::DB] NEWS_STORY.URGENCY, sentiment: [store::DB] NEWS_STORY.SENTIMENT, tickers: [store::DB] NEWS_STORY.TICKERS, region: [store::DB] NEWS_STORY.REGION, instrumentId: [store::DB] NEWS_STORY.INSTRUMENT_ID, sectorId: [store::DB] NEWS_STORY.SECTOR_ID
+    }
+    marketdata::FxRate: Relational {
+        ~filter [store::DB] FxRate_Latest
+        ~mainTable [store::DB] FX_RATE
+        rateId: [store::DB] FX_RATE.RATE_ID, currencyPair: [store::DB] FX_RATE.CURRENCY_PAIR, spotRate: [store::DB] FX_RATE.SPOT_RATE, bidRate: [store::DB] FX_RATE.BID_RATE, askRate: [store::DB] FX_RATE.ASK_RATE, rateDate: [store::DB] FX_RATE.RATE_DATE, source: [store::DB] FX_RATE.SOURCE, midRate: [store::DB] FX_RATE.MID_RATE, dailyChange: [store::DB] FX_RATE.DAILY_CHANGE, dailyChangePct: [store::DB] FX_RATE.DAILY_CHANGE_PCT, isOfficial: [store::DB] FX_RATE.IS_OFFICIAL, fixingTime: [store::DB] FX_RATE.FIXING_TIME
     }
 )

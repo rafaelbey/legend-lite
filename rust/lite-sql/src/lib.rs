@@ -30,6 +30,7 @@ mod mir;
 mod names;
 mod read;
 mod stmt;
+pub mod swap_refusal;
 mod table;
 mod write;
 

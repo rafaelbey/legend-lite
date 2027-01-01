@@ -1,0 +1,949 @@
+// F160: over a ModelChainConnection, a nested Pure set's ~filter is applied to the wrong rows by a projection.
+//
+//   bazel run //tools/engine-runner:testable -- scripts/corpus/repro/m2m-nested-filter/model.pure
+//
+// Deals T1 (DONE, NY), T2 (OPEN, NY) and T3 (DONE, LN); NY trades in USD. Kept's filter keeps T1 and T3, KeptByDesk's
+// T1 and T2. A Ticket's view is its own source, a Slip's is its slice's deal, a DeskView's are its desk's deals.
+//
+// legend-engine 4.145.0: 16 of the 24 pass, every graph fetch among them. The others:
+//   KeptSameTds            drops T2, whose view should be null; KeptSameEmpty, which asks for T2, answers none
+//   KeptByDeskSameTds      gives T3 a view
+//   KeptByDeskManyKind     gives LN a view; KeptLinkKind and KeptByDeskLinkKind give every slip one (F8)
+//   KeptByDeskSameEmpty    "RootJoinTreeNode cannot be cast to JoinTreeNode"
+//   KeptByDeskLinkEmpty    Column "desk_0.CURRENCY" not found
+###Pure
+Class demo::src::Deal
+{
+  id: String[1];
+  status: String[1];
+}
+
+Class demo::src::Desk
+{
+  name: String[1];
+  currency: String[1];
+}
+
+Association demo::src::Deal_Desk
+{
+  desk: demo::src::Desk[1];
+  deals: demo::src::Deal[*];
+}
+
+Class demo::src::Slice
+{
+  id: String[1];
+}
+
+Association demo::src::Slice_Deal
+{
+  deal: demo::src::Deal[0..1];
+  slices: demo::src::Slice[*];
+}
+
+Class demo::View
+{
+  id: String[1];
+  kind: String[1];
+}
+
+Class demo::Ticket
+{
+  id: String[1];
+  view: demo::View[0..1];
+}
+
+Class demo::Slip
+{
+  id: String[1];
+  view: demo::View[0..1];
+}
+
+Class demo::DeskView
+{
+  name: String[1];
+  views: demo::View[*];
+}
+
+###Relational
+Database demo::DB
+(
+  Table DESK (NAME VARCHAR(8) PRIMARY KEY, CURRENCY VARCHAR(4))
+  Table DEAL (ID VARCHAR(8) PRIMARY KEY, STATUS VARCHAR(8), DESK VARCHAR(8))
+  Table SLICE (ID VARCHAR(8) PRIMARY KEY, DEAL VARCHAR(8))
+  Join Deal_Desk (DEAL.DESK = DESK.NAME)
+  Join Slice_Deal (SLICE.DEAL = DEAL.ID)
+)
+
+###Mapping
+Mapping demo::Source
+(
+  demo::src::Deal: Relational
+  {
+    ~mainTable [demo::DB]DEAL
+    id: [demo::DB]DEAL.ID,
+    status: [demo::DB]DEAL.STATUS
+  }
+
+  demo::src::Desk: Relational
+  {
+    ~mainTable [demo::DB]DESK
+    name: [demo::DB]DESK.NAME,
+    currency: [demo::DB]DESK.CURRENCY
+  }
+
+  demo::src::Slice: Relational
+  {
+    ~mainTable [demo::DB]SLICE
+    id: [demo::DB]SLICE.ID
+  }
+
+  demo::src::Slice_Deal: Relational
+  {
+    AssociationMapping
+    (
+      deal: [demo::DB]@Slice_Deal,
+      slices: [demo::DB]@Slice_Deal
+    )
+  }
+
+  demo::src::Deal_Desk: Relational
+  {
+    AssociationMapping
+    (
+      desk: [demo::DB]@Deal_Desk,
+      deals: [demo::DB]@Deal_Desk
+    )
+  }
+)
+
+Mapping demo::Kept
+(
+  demo::View: Pure
+  {
+    ~src demo::src::Deal
+    ~filter $src.status == 'DONE'
+    id: $src.id,
+    kind: 'deal'
+  }
+
+  demo::Ticket: Pure
+  {
+    ~src demo::src::Deal
+    id: $src.id,
+    view: $src
+  }
+
+  demo::Slip: Pure
+  {
+    ~src demo::src::Slice
+    id: $src.id,
+    view: $src.deal
+  }
+
+  demo::DeskView: Pure
+  {
+    ~src demo::src::Desk
+    name: $src.name,
+    views: $src.deals
+  }
+)
+
+Mapping demo::KeptByDesk
+(
+  demo::View: Pure
+  {
+    ~src demo::src::Deal
+    ~filter $src.desk.currency == 'USD'
+    id: $src.id,
+    kind: 'deal'
+  }
+
+  demo::Ticket: Pure
+  {
+    ~src demo::src::Deal
+    id: $src.id,
+    view: $src
+  }
+
+  demo::Slip: Pure
+  {
+    ~src demo::src::Slice
+    id: $src.id,
+    view: $src.deal
+  }
+
+  demo::DeskView: Pure
+  {
+    ~src demo::src::Desk
+    name: $src.name,
+    views: $src.deals
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{
+  store: demo::DB;
+  type: H2;
+  specification: LocalH2 { };
+  auth: DefaultH2;
+}
+
+ModelChainConnection demo::Chain
+{
+  mappings: [ demo::Source ];
+}
+
+###Runtime
+Runtime demo::KeptRT
+{
+  mappings: [ demo::Kept ];
+  connections: [ ModelStore: [ chain: demo::Chain ], demo::DB: [ env: demo::Conn ] ];
+}
+
+Runtime demo::KeptByDeskRT
+{
+  mappings: [ demo::KeptByDesk ];
+  connections: [ ModelStore: [ chain: demo::Chain ], demo::DB: [ env: demo::Conn ] ];
+}
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.DESK:
+      'NAME,CURRENCY\n' +
+      'NY,USD\n' +
+      'LN,GBP\n';
+    default.DEAL:
+      'ID,STATUS,DESK\n' +
+      'T1,DONE,NY\n' +
+      'T2,OPEN,NY\n' +
+      'T3,DONE,LN\n';
+    default.SLICE:
+      'ID,DEAL\n' +
+      'S1,T1\n' +
+      'S2,T2\n' +
+      'S3,T3\n' +
+      'S4,\n';
+  }#
+}
+
+###Service
+Service demo::KeptRoot
+{
+  pattern: '/keptRoot';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id], ['id']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"},{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptSameGraph
+{
+  pattern: '/keptSameGraph';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->graphFetch(#{demo::Ticket{id, view{id}}}#)->serialize(#{demo::Ticket{id, view{id}}}#);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '{"builder":{"_type":"json"},"values":[{"id":"T1","view":{"id":"T1"}},{"id":"T2","view":null},{"id":"T3","view":{"id":"T3"}}]}'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptSameTds
+{
+  pattern: '/keptSameTds';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->project([x|$x.id, x|$x.view.id], ['id', 'v']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"T1"},{"id":"T2","v":null},{"id":"T3","v":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptManyGraph
+{
+  pattern: '/keptManyGraph';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->graphFetch(#{demo::DeskView{name, views{id}}}#)->serialize(#{demo::DeskView{name, views{id}}}#);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '{"builder":{"_type":"json"},"values":[{"name":"NY","views":[{"id":"T1"}]},{"name":"LN","views":[{"id":"T3"}]}]}'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptManyTds
+{
+  pattern: '/keptManyTds';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->project([x|$x.name, x|$x.views.id], ['name', 'v']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"name":"NY","v":"T1"},{"name":"LN","v":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskRoot
+{
+  pattern: '/keptByDeskRoot';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::View.all()->project([x|$x.id], ['id']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"},{"id":"T2"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskSameGraph
+{
+  pattern: '/keptByDeskSameGraph';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->graphFetch(#{demo::Ticket{id, view{id}}}#)->serialize(#{demo::Ticket{id, view{id}}}#);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '{"builder":{"_type":"json"},"values":[{"id":"T1","view":{"id":"T1"}},{"id":"T2","view":{"id":"T2"}},{"id":"T3","view":null}]}'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskSameTds
+{
+  pattern: '/keptByDeskSameTds';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->project([x|$x.id, x|$x.view.id], ['id', 'v']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1","v":"T1"},{"id":"T2","v":"T2"},{"id":"T3","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskManyGraph
+{
+  pattern: '/keptByDeskManyGraph';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->graphFetch(#{demo::DeskView{name, views{id}}}#)->serialize(#{demo::DeskView{name, views{id}}}#);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '{"builder":{"_type":"json"},"values":[{"name":"NY","views":[{"id":"T1"},{"id":"T2"}]},{"name":"LN","views":[]}]}'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskManyTds
+{
+  pattern: '/keptByDeskManyTds';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->project([x|$x.name, x|$x.views.id], ['name', 'v']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"name":"NY","v":"T1"},{"name":"NY","v":"T2"},{"name":"LN","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptLinkTds
+{
+  pattern: '/keptLinkTds';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->project([x|$x.id, x|$x.view.id], ['id', 'v']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S1","v":"T1"},{"id":"S2","v":null},{"id":"S3","v":"T3"},{"id":"S4","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptSameEmpty
+{
+  pattern: '/keptSameEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->filter(x|$x.view.id->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T2"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptLinkEmpty
+{
+  pattern: '/keptLinkEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->filter(x|$x.view.id->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S2"},{"id":"S4"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptSameEquals
+{
+  pattern: '/keptSameEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->filter(x|$x.view.id == 'T1')->project([x|$x.id], ['id']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptLinkEquals
+{
+  pattern: '/keptLinkEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->filter(x|$x.view.id == 'T1')->project([x|$x.id], ['id']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S1"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskLinkTds
+{
+  pattern: '/keptByDeskLinkTds';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->project([x|$x.id, x|$x.view.id], ['id', 'v']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S1","v":"T1"},{"id":"S2","v":"T2"},{"id":"S3","v":null},{"id":"S4","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskSameEmpty
+{
+  pattern: '/keptByDeskSameEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->filter(x|$x.view.id->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T3"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskLinkEmpty
+{
+  pattern: '/keptByDeskLinkEmpty';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->filter(x|$x.view.id->isEmpty())->project([x|$x.id], ['id']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S3"},{"id":"S4"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskSameEquals
+{
+  pattern: '/keptByDeskSameEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Ticket.all()->filter(x|$x.view.id == 'T1')->project([x|$x.id], ['id']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"T1"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskLinkEquals
+{
+  pattern: '/keptByDeskLinkEquals';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->filter(x|$x.view.id == 'T1')->project([x|$x.id], ['id']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S1"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptManyKind
+{
+  pattern: '/keptManyKind';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->project([x|$x.name, x|$x.views.kind], ['id', 'v']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"NY","v":"deal"},{"id":"LN","v":"deal"}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptLinkKind
+{
+  pattern: '/keptLinkKind';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->project([x|$x.id, x|$x.view.kind], ['id', 'v']);
+    mapping: demo::Kept;
+    runtime: demo::KeptRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S1","v":"deal"},{"id":"S2","v":null},{"id":"S3","v":"deal"},{"id":"S4","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskManyKind
+{
+  pattern: '/keptByDeskManyKind';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::DeskView.all()->project([x|$x.name, x|$x.views.kind], ['id', 'v']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"NY","v":"deal"},{"id":"NY","v":"deal"},{"id":"LN","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Service demo::KeptByDeskLinkKind
+{
+  pattern: '/keptByDeskLinkKind';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Slip.all()->project([x|$x.id, x|$x.view.kind], ['id', 'v']);
+    mapping: demo::KeptByDesk;
+    runtime: demo::KeptByDeskRT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[{"id":"S1","v":"deal"},{"id":"S2","v":"deal"},{"id":"S3","v":null},{"id":"S4","v":null}]'; }#; }#
+          ]
+        }
+      ]
+    }
+  ]
+}

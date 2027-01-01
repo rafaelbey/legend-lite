@@ -29,9 +29,10 @@ lanes (`servers`, `pct_more`, `corpora`), so every PR runs them; the night's ext
 scale tests alone. And since 2026-12-11 what each platform runs is a suite (the plan's PR 5, "As built"; the user: "Yes
 keep heavy to Linux for now", then "What is the right expert bazel way to do this 'run everything on Linux x86, run
 subset on everything else'?"): Linux x86-64's night runs every lane (`//gates:lanes`), as a PR does; macOS's, Windows'
-and Linux arm64's run `//gates:lanes_every_platform`, every lane but those three and `browser` (the browser harnesses
+and Linux arm64's run `//gates:lanes_every_platform`, every lane but those three, `browser` (the browser harnesses
 and the workflows' linter, the same on every platform, which PR 3 had kept on Linux x86-64 by a constraint on each
-test); each platform's map holds its suite's lanes (`tools/ci/platform_suites.bzl`). Points 2, 3, 4, 5 and 6 below, "How
+test) and `deephaven` (a real Deephaven server driven from that browser, since 2026-12-18: phase 2's unit 5); each
+platform's map holds its suite's lanes (`tools/ci/platform_suites.bzl`). Points 2, 3, 4, 5 and 6 below, "How
 it works" and "The known reds" say what is true now.
 
 Why it was rebuilt: #174 put the nightly's decisions in untested bash inside the workflow files, and four review rounds
@@ -41,16 +42,19 @@ bash code that has no test". So the design was made smaller first, and what is l
 
 ## The goal
 
-Every night, on `main`: run each platform's tests fresh (every lane on Linux x86-64; the others all but the heavy and
-browser lanes, `tools/ci/platform_suites.bzl`, 2026-12-11), fill the cache so the next day's PRs are fast, and put
-each failure in front of the people who can fix it. Infrastructure trouble costs time, never coverage. Nothing a
-stranger can create (a fork's run, its title, its branch name, its files) can steer any of it.
+Every night, on `main`: run each platform's tests fresh (every lane on Linux x86-64; the others all but the heavy,
+browser and Deephaven lanes, `tools/ci/platform_suites.bzl`, 2026-12-11 and 2026-12-18), fill the cache so the next
+day's PRs are fast, and put each failure in front of the people who can fix it. Infrastructure trouble costs time,
+never coverage. Nothing a stranger can create (a fork's run, its title, its branch name, its files) can steer any of
+it.
 
 ## How it works
 
 **PRs** run Linux x86 from the cache, the heavy correctness tests among them (since 2026-12-10), plus what a label asks
-for: `run-platforms` (macOS's and Windows' `//gates:lanes_every_platform`, and four lanes on Linux ARM), `run-heavy`
-(the nightly's extra lanes: the measurements and the scale tests), `run-cloud` (the cloud databases; never a fork's PR).
+for: `run-platforms` (macOS's, Windows' and Linux arm64's `//gates:lanes_every_platform`, since 2026-12-21 in the
+night's shape: a build stage, early shards and late shards, `docs/designs/2026-12-21-platforms-like-the-night.md`;
+until then macOS and Windows one job a lane, and four lanes on Linux arm64), `run-heavy` (the nightly's extra lanes:
+the measurements and the scale tests), `run-cloud` (the cloud databases; never a fork's PR).
 Every test but those, the by-hand ones and the known reds is in a lane, which every PR runs (the lane guard and
 `//tools/ci:heavy_groups_test`); Bazel would still skip a lane test incompatible with Linux x86, as it skipped
 `//tools/guards:classpath_test` everywhere until it ran again (2026-12-11). **PRs never read the night**: the cache is

@@ -173,7 +173,7 @@ public class ManifestWorldCensusTest {
                     (name, err) -> parseWalls.add(name + ": PARSE " + SpecBodyCensusTest.first(err)),
                     com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
             List<PackageableElement> kept = module.model().elements().stream()
-                    .filter(e -> !(e instanceof com.legend.model.NativeFunctionDefinition))
+                    .filter(OurResolutions::keptOverThePlatform)
                     .toList();
             ParsedModel pruned = new ParsedModel(kept, module.model().imports(),
                     module.model().source(), module.model().elementOffsets(),
@@ -217,7 +217,7 @@ public class ManifestWorldCensusTest {
             Compiler.ParsedModule again = Compiler.parseSources(sources, (n, err) -> { },
                     com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
             List<PackageableElement> keptAgain = again.model().elements().stream()
-                    .filter(e -> !(e instanceof com.legend.model.NativeFunctionDefinition)).toList();
+                    .filter(OurResolutions::keptOverThePlatform).toList();
             Compiler.buildModel(new ParsedModel(keptAgain, again.model().imports(),
                     again.model().source(), again.model().elementOffsets(),
                     again.model().elementImports(), again.model().elementSources(),
@@ -369,10 +369,20 @@ public class ManifestWorldCensusTest {
             // defect, NameResolver dropping a primitive extension's type variables when it rebuilt one whose base
             // resolves (since 3e7e1d1d2 checked the values, 2026-11-05); it keeps and resolves them now, and cast.pure
             // loads; failing bodies 928, unchanged. The pin did not move.
-            org.junit.jupiter.api.Assertions.assertTrue(loadWalls.size() <= 27,
-                    "manifest-world load walls grew: " + loadWalls.size() + " > 27");
-            org.junit.jupiter.api.Assertions.assertTrue(failures.size() <= 928,
-                    "manifest-world failing bodies grew: " + failures.size() + " > 928");
+            // 27 -> 15 walls, 928 -> 935 failing bodies, 16,358 -> 16,575 typed (2026-12-16, PR #323, the normalizer on
+            // demand, step 1; accepted by the user, 2026-12-16, "Accept 935", this comment's own rule being "never a
+            // pin to raise"):
+            // a mapping shape lite cannot expand yet is a gap refused when used, no longer a model error (register S1,
+            // amended), so 12 files load that lite walled: 10 for an M2M explosion or enumeration transform, 1 for an
+            // association gap (modelJoinAdvancedSetup.pure), 1 whose classes live in those (modelChainTest.pure). Of
+            // the bodies they bring, 30 fail typing for causes already counted here (graph-fetch trees, the MFT
+            // assertions' `tests` multiplicity, an enumeration read into a String property) and 23 that failed because
+            // modelJoinAdvancedSetup.pure was walled type now: +7. No body of a file that loaded before fails now
+            // (main's census against this branch's, compared name by name).
+            org.junit.jupiter.api.Assertions.assertTrue(loadWalls.size() <= 15,
+                    "manifest-world load walls grew: " + loadWalls.size() + " > 15");
+            org.junit.jupiter.api.Assertions.assertTrue(failures.size() <= 935,
+                    "manifest-world failing bodies grew: " + failures.size() + " > 935");
         }
     }
 

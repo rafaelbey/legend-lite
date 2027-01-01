@@ -40,7 +40,7 @@ public final class ModelFromText {
             unclaimed.add(new ParsedModel.UnclaimedSection(u.name(), u.startOffset(), u.endOffset()));
         }
         try {
-            return ModelFromProtocol.of(parsed.model(), source, unclaimed);
+            return ModelFromProtocol.of(parsed.model(), source, parsed.lineStart(), unclaimed);
         } catch (ModelFromProtocol.Unrepresentable u) {
             throw parseError(u);
         }

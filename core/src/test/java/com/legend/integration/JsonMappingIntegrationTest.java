@@ -11,6 +11,7 @@ import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -351,6 +352,352 @@ class JsonMappingIntegrationTest {
 
             assertEquals(1, result.rows().size());
             assertEquals("Bob", result.rows().get(0).get(0));
+        }
+    }
+
+    /** What {@code expression}, mapped to a property of {@code pureType}, answers for each order. */
+    private java.util.List<Object> mapped(String expression, String pureType) {
+        String pureModel = "###Pure\nClass model::Order { id: Integer[1]; value: String[0..1]; }\n"
+                .replace("String", pureType) + DATABASE_ORDER_JSON + """
+                ###Mapping
+                import model::*;
+                import store::*;
+                Mapping model::OrderMapping (
+                    Order: Relational {
+                        ~mainTable [OrderDB] T_ORDERS
+                        id: [OrderDB] T_ORDERS.ID,
+                        value: [OrderDB] T_ORDERS.DATA
+                    }
+                )
+                """.replace("[OrderDB] T_ORDERS.DATA", expression) + CONNECTION + RUNTIME;
+        return Lean.run(pureModel, "model::Order.all()->sortBy(o | $o.id)"
+                + "->project([o | $o.value], ['value'])", "test::TestRuntime", connection)
+                .rows().stream().map(r -> r.get(0)).toList();
+    }
+
+    // =========================================================================
+    // A path into a JSON column
+    // =========================================================================
+
+    @Nested
+    @DisplayName("A path into a JSON column")
+    class PathTests {
+
+        private static final java.util.Map<String, java.util.List<java.util.List<String>>> ROWS = java.util.Map.of(
+                "T_ORDERS", java.util.List.of(
+                        java.util.List.of("1", """
+                                {"dates": {"trade": "2024-06-03"}, "a.b": "dotted",
+                                 "legs": [{"hop": "HP-1", "qty": 7}, {"hop": "HP-2", "qty": 9}],
+                                 "grid": [[1, 2], [3, 4]], "desk info": {"book.code": "EQ-NY"}}"""),
+                        java.util.List.of("2", "{\"legs\": []}")),
+                "T_ORDER_ITEMS", java.util.List.of());
+
+        @BeforeEach
+        void setupTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
+                stmt.seed(com.legend.Compiler.parseModel(DATABASE_ORDER_JSON).elements(), ROWS);
+            }
+        }
+
+        /** What {@code extractFromSemiStructured(DATA, path, sqlType)} answers for each row, mapped to a property. */
+        private java.util.List<Object> extracted(String path, String sqlType, String pureType) {
+            return mapped("extractFromSemiStructured([OrderDB] T_ORDERS.DATA, '%s', '%s')".formatted(path, sqlType),
+                    pureType);
+        }
+
+        @Test
+        @DisplayName("reads a member of a member, an element, and an element of an element")
+        void readsEachStep() {
+            assertEquals(java.util.Arrays.asList("HP-1", null), extracted("legs[0].hop", "VARCHAR", "String"));
+            assertEquals(java.util.Arrays.asList("HP-2", null), extracted("legs[1].hop", "VARCHAR", "String"));
+            assertEquals(java.util.Arrays.asList(9L, null), extracted("legs[1].qty", "INTEGER", "Integer"));
+            assertEquals(java.util.Arrays.asList(2L, null), extracted("grid[0][1]", "INTEGER", "Integer"));
+            assertEquals(java.util.Arrays.asList(3L, null), extracted("grid[1][0]", "INTEGER", "Integer"));
+            assertEquals(java.util.Arrays.asList("2024-06-03", null), extracted("dates.trade", "VARCHAR", "String"));
+        }
+
+        @Test
+        @DisplayName("reads a quoted member whole, its dots and spaces with it")
+        void readsAQuotedMemberWhole() {
+            assertEquals(java.util.Arrays.asList("EQ-NY", null),
+                    extracted("[\"desk info\"][\"book.code\"]", "VARCHAR", "String"));
+            assertEquals(java.util.Arrays.asList("dotted", null), extracted("[\"a.b\"]", "VARCHAR", "String"));
+            assertEquals(java.util.Arrays.asList(null, null), extracted("a.b", "VARCHAR", "String"));
+        }
+
+        @Test
+        @DisplayName("a JSON null read as text is absent; the word null, a number and a boolean are their text")
+        void readsANullAsNothing() {
+            String model = DATABASE_ITEM_JSON + CONNECTION
+                    + "###Runtime\nRuntime test::R { mappings: []; connections: [ store::OrderDB: [ c: store::TestConnection ] ]; }";
+            try (Sessions.Session own = LaneFloor.backend().openSession(); Fixture tables = Fixture.on(own)) {
+                tables.seed(com.legend.Compiler.parseModel(DATABASE_ITEM_JSON).elements(), java.util.Map.of("T_ORDERS", java.util.List.of(), "T_ORDER_ITEMS",
+                        java.util.List.of(java.util.List.of("1", "1", "{\"v\": null}"),
+                                java.util.List.of("2", "1", "{\"v\": \"null\"}"), java.util.List.of("3", "1", "{}"),
+                                java.util.List.of("4", "1", "{\"v\": 7}"), java.util.List.of("5", "1", "{\"v\": true}"))));
+                assertEquals("[[null, none], [null, null], [null, none], [7, 7], [true, true]]", Lean.run(model,
+                        "|#>{store::OrderDB.T_ORDER_ITEMS}#->sort(ascending(~ID))->project(~["
+                                + "v: r|$r.DATA->get('v')->to(@String), w: r|$r.DATA->get('v')->to(@String)->coalesce('none')])",
+                        "test::R", own).rows().toString());
+            }
+        }
+
+        @Test
+        @DisplayName("refuses a path legend-engine cannot read")
+        void refusesAPathItCannotRead() {
+            for (String path : java.util.List.of("legs[x]", "legs[0", "legs[0]hop", "legs[-1]")) {
+                assertTrue(assertThrows(com.legend.error.NotImplementedException.class,
+                        () -> extracted(path, "VARCHAR", "String")).getMessage()
+                        .contains("the path '" + path + "' of an extractFromSemiStructured cannot be read"), path);
+            }
+        }
+    }
+
+    // =========================================================================
+    // The array functions of a mapping
+    // =========================================================================
+
+    @Nested
+    @DisplayName("An array function over an array in a JSON column")
+    class ArrayTests {
+
+        // orders: legs with an absent, a null and a full member; no leg; no legs; no document; a null among the legs
+        private static final java.util.Map<String, java.util.List<java.util.List<String>>> ROWS = java.util.Map.of(
+                "T_ORDERS", java.util.List.of(
+                        java.util.List.of("1", """
+                                {"legs": [{"hop": "HP-2", "qty": 9, "px": 1.5, "tags": ["x", "y"]},
+                                          {"hop": "HP-1", "qty": 100, "px": 2.25, "tags": []},
+                                          {"hop": null, "tags": null}, {"qty": -3, "tags": ["z"]}],
+                                 "nums": [3, 1, 2, 1], "words": ["b", "a"], "days": ["2024-06-03", "2023-01-02"]}"""),
+                        java.util.List.of("2", "{\"legs\": [], \"nums\": [], \"words\": [], \"days\": []}"),
+                        java.util.List.of("3", "{}"),
+                        java.util.Arrays.asList("4", null),
+                        java.util.List.of("5", "{\"legs\": [null, {\"hop\": \"HP-1\", \"tags\": [null, \"x\"]}]}")),
+                "T_ORDER_ITEMS", java.util.List.of(
+                        java.util.Arrays.asList("10", "1", null, null, null),
+                        java.util.Arrays.asList("11", "2", null, null, null)));
+
+        @BeforeEach
+        void setupTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
+                stmt.seed(com.legend.Compiler.parseModel(DATABASE_ORDER_JSON).elements(), ROWS);
+            }
+        }
+
+        private static String array(String path, String type) {
+            return "extractFromSemiStructured([OrderDB] T_ORDERS.DATA, '" + path + "', '" + type + "[]')";
+        }
+
+        private void answers(Object first, Object overNothing, String expression, String pureType) {
+            assertEquals(java.util.Arrays.asList(first, overNothing, overNothing, overNothing),
+                    mapped(expression, pureType).subList(0, 4), expression);
+        }
+
+        @Test
+        @DisplayName("counts, reduces and joins what a wildcard collects: no null, and nothing over no element")
+        void overAWildcard() {
+            answers("HP-2,HP-1", null, "array_to_string(" + array("legs[*].hop", "VARCHAR") + ", ',')", "String");
+            answers("9,100,-3", null, "array_to_string(" + array("legs[*].qty", "INTEGER") + ", ',')", "String");
+            answers("HP-1,HP-2", null,
+                    "array_to_string(array_sort(" + array("legs[*].hop", "VARCHAR") + "), ',')", "String");
+            answers(4L, 0L, "array_size(" + array("legs[*]", "SEMISTRUCTURED") + ")", "Integer");
+            answers(100L, null, "array_max(" + array("legs[*].qty", "INTEGER") + ")", "Integer");
+            answers(-3L, null, "array_min(" + array("legs[*].qty", "INTEGER") + ")", "Integer");
+            answers(106L, null, "array_sum(" + array("legs[*].qty", "INTEGER") + ")", "Integer");
+            answers(3.75, null, "array_sum(" + array("legs[*].px", "FLOAT") + ")", "Float");
+            answers(true, false, "array_contains(" + array("legs[*].hop", "VARCHAR") + ", 'HP-1')", "Boolean");
+            answers(false, false, "array_contains(" + array("legs[*].hop", "VARCHAR") + ", 'HP-7')", "Boolean");
+        }
+
+        @Test
+        @DisplayName("reads two wildcards as one flat array")
+        void overTwoWildcards() {
+            answers("x,y,z", null, "array_to_string(" + array("legs[*].tags[*]", "VARCHAR") + ", ',')", "String");
+        }
+
+        @Test
+        @DisplayName("answers what legend-engine's own models of these functions answer")
+        void legendEnginesModels() {
+            String nums = array("nums", "INTEGER");
+            String words = array("words", "VARCHAR");
+            answers("3,1,2,1", null, "array_to_string(" + nums + ", ',')", "String");
+            answers("1,1,2,3", null, "array_to_string(array_sort(" + nums + "), ',')", "String");
+            answers("1,2,1,3", null, "array_to_string(array_reverse(" + nums + "), ',')", "String");
+            answers("1,2,3", null, "array_to_string(array_sort(array_distinct(" + nums + ")), ',')", "String");
+            answers("b,a,b,a", null, "array_to_string(array_concatenate(" + words + ", " + words + "), ',')", "String");
+            answers("3,1,2,1,9", "9", "array_to_string(array_append(" + nums + ", 9), ',')", "String");
+            answers(7L, null, "array_sum(" + nums + ")", "Integer");
+            answers(1L, 0L, "array_size(array_filter(" + array("legs", "SEMISTRUCTURED")
+                    + ", d | extractFromSemiStructured($d, 'qty', 'INTEGER') > 50))", "Integer");
+            answers("HP-2,HP-1", null, "array_to_string(array_transform(" + array("legs", "SEMISTRUCTURED")
+                    + ", d | extractFromSemiStructured($d, 'hop', 'VARCHAR')), ',')", "String");
+        }
+
+        @Test
+        @DisplayName("gives a transform's lambda each document, one with no member among them, and joins dates")
+        void transformsDocuments() {
+            answers("HP-2,HP-1,none,none", null, "array_to_string(array_transform(" + array("legs", "SEMISTRUCTURED")
+                    + ", d | coalesce(extractFromSemiStructured($d, 'hop', 'VARCHAR'), 'none')), ',')", "String");
+            answers("2024-06-03,2023-01-02", null, "array_to_string(" + array("days", "DATE") + ", ',')", "String");
+        }
+
+        @Test
+        @DisplayName("keeps a lambda's parameter apart from a wildcard's inside it")
+        void aParameterNamedAsAWildcards() {
+            answers("x|y;z", null, "array_to_string(array_transform(" + array("legs", "SEMISTRUCTURED")
+                    + ", wc1 | array_to_string(extractFromSemiStructured($wc1, 'tags[*]', 'VARCHAR[]'), '|')), ';')",
+                    "String");
+        }
+
+        @Test
+        @DisplayName("counts a null among an array's documents, as legend-engine does")
+        void aNullAmongDocuments() {
+            assertEquals(java.util.Arrays.asList(4L, 0L, 0L, 0L, 2L),
+                    mapped("array_size(" + array("legs[*]", "SEMISTRUCTURED") + ")", "Integer"));
+            assertEquals(java.util.Arrays.asList("HP-2,HP-1", null, null, null, "HP-1"),
+                    mapped("array_to_string(" + array("legs[*].hop", "VARCHAR") + ", ',')", "String"));
+            // the null stays a document through what thins, reorders, joins or flattens the array (the fifth order's
+            // legs, and the tags of its one leg that has some)
+            String legs = array("legs", "SEMISTRUCTURED");
+            String tags = "array_flatten(array_transform(" + legs
+                    + ", d | extractFromSemiStructured($d, 'tags', 'SEMISTRUCTURED[]')))";
+            for (var counted : java.util.Map.of(
+                    "array_filter(" + legs + ", d | isNull(extractFromSemiStructured($d, 'hop', 'VARCHAR')))", 1L,
+                    "array_reverse(" + legs + ")", 2L,
+                    "array_concatenate(" + legs + ", " + legs + ")", 4L,
+                    tags, 2L,
+                    "array_reverse(" + tags + ")", 2L,
+                    array("legs[*].tags[*]", "SEMISTRUCTURED"), 2L).entrySet()) {
+                assertEquals(counted.getValue(), mapped("array_size(" + counted.getKey() + ")", "Integer").get(4),
+                        counted.getKey());
+            }
+        }
+
+        @Test
+        @DisplayName("counts a null among a document's elements through what derives a list from them")
+        void aNullAmongElements() {
+            String elements = "fromJson('[null,{\"a\":1},null]')->toMany(@Variant)";
+            String model = com.legend.testbackend.StorelessRuntime.with("", LaneFloor.backend().type());
+            for (var counted : java.util.List.of(
+                    java.util.Map.entry("", 3L),
+                    java.util.Map.entry("->tail()", 2L),
+                    java.util.Map.entry("->init()", 2L),
+                    java.util.Map.entry("->reverse()", 3L),
+                    java.util.Map.entry("->map(y | $y)", 3L),
+                    java.util.Map.entry("->map(y | [$y, $y])", 6L),
+                    java.util.Map.entry("->filter(y | $y->get('a')->isEmpty())", 2L),
+                    // a function that may answer nothing leaves no element for it
+                    java.util.Map.entry("->map(y | $y->get('a'))", 1L))) {
+                assertEquals(java.util.List.of(counted.getValue()), Lean.run(model, "|#TDS\n  id\n  1\n#->extend(~v: x | "
+                        + elements + counted.getKey() + "->size())", com.legend.testbackend.StorelessRuntime.RUNTIME,
+                        connection).rows().stream().map(r -> r.get(1)).toList(), counted.getKey());
+            }
+        }
+
+        @Test
+        @DisplayName("holds no place for a null among a document's values, however the list is derived")
+        void aNullAmongValues() {
+            String values = "fromJson('[1,null,2]')->toMany(@Integer)";
+            String model = com.legend.testbackend.StorelessRuntime.with("", LaneFloor.backend().type());
+            for (String holds : java.util.List.of(
+                    " == [1, 2]",
+                    "->tail() == [2]",
+                    "->init() == [1]",
+                    "->reverse() == [2, 1]",
+                    "->sort() == [1, 2]",
+                    "->concatenate([3]) == [1, 2, 3]",
+                    "->map(q | [$q, $q]) == [1, 1, 2, 2]",
+                    "->filter(q | true) == [1, 2]",
+                    "->drop(1) == [2]",
+                    // what reads a list by position reads its values, and no place between them
+                    "->at(1) == 2",
+                    "->indexOf(2) == 1")) {
+                assertEquals(java.util.List.of(true), Lean.run(model, "|#TDS\n  id\n  1\n#->extend(~v: x | " + values
+                        + holds + ")", com.legend.testbackend.StorelessRuntime.RUNTIME, connection).rows().stream()
+                        .map(r -> r.get(1)).toList(), holds);
+            }
+        }
+
+        @Test
+        @DisplayName("reads the same in a view's column, a store's filter and at the end of a join")
+        void inAViewAFilterAndAJoin() {
+            String model = """
+                    ###Pure
+                    Class model::Order { id: Integer[1]; hops: String[0..1]; }
+                    Class model::Line { id: Integer[1]; order: model::Order[0..1]; hops: String[0..1]; }
+                    Class model::Seen { id: Integer[1]; hops: String[0..1]; }
+                    ###Relational
+                    Database store::OrderDB (
+                        Table T_ORDERS (ID INTEGER PRIMARY KEY, DATA JSON)
+                        Table T_ORDER_ITEMS (ID INTEGER PRIMARY KEY, ORDER_ID INTEGER NOT NULL,
+                            PRODUCT_NAME VARCHAR(100), QUANTITY INTEGER, PRICE DECIMAL(10,2))
+                        View V (ID: T_ORDERS.ID PRIMARY KEY,
+                            HOPS: array_to_string(extractFromSemiStructured(T_ORDERS.DATA, 'legs[*].hop',
+                                'VARCHAR[]'), ','))
+                        Filter HasLegs(array_size(extractFromSemiStructured(T_ORDERS.DATA, 'legs[*]',
+                            'SEMISTRUCTURED[]')) > 0)
+                        Join LineOrder(T_ORDER_ITEMS.ORDER_ID = T_ORDERS.ID)
+                    )
+                    ###Mapping
+                    import store::*;
+                    Mapping model::OrderMapping (
+                        *model::Order: Relational {
+                            ~filter [OrderDB] HasLegs
+                            ~mainTable [OrderDB] T_ORDERS
+                            id: [OrderDB] T_ORDERS.ID,
+                            hops: array_to_string(extractFromSemiStructured([OrderDB] T_ORDERS.DATA, 'legs[*].hop',
+                                'VARCHAR[]'), ',')
+                        }
+                        *model::Line: Relational {
+                            ~mainTable [OrderDB] T_ORDER_ITEMS
+                            id: [OrderDB] T_ORDER_ITEMS.ID, order: [OrderDB] @LineOrder,
+                            hops: [OrderDB] @LineOrder | array_to_string(extractFromSemiStructured(T_ORDERS.DATA,
+                                'legs[*].hop', 'VARCHAR[]'), ',')
+                        }
+                        *model::Seen: Relational { ~mainTable [OrderDB] V id: [OrderDB] V.ID, hops: [OrderDB] V.HOPS }
+                    )
+                    """ + CONNECTION + RUNTIME;
+            assertEquals("[[1, HP-2,HP-1], [5, HP-1]]", rows(model, "model::Order.all()->sortBy(o|$o.id)->project([o|$o.id, o|$o.hops], "
+                    + "['id', 'v'])"));
+            assertEquals("[[1, HP-2,HP-1], [2, null], [3, null], [4, null], [5, HP-1]]", rows(model,
+                    "model::Seen.all()->sortBy(s|$s.id)->project([s|$s.id, s|$s.hops], ['id', 'v'])"));
+            assertEquals("[[10, HP-2,HP-1], [11, null]]", rows(model,
+                    "model::Line.all()->sortBy(l|$l.id)->project([l|$l.id, l|$l.hops], ['id', 'v'])"));
+            assertEquals("[[10, HP-2,HP-1], [11, null]]", rows(model,
+                    "model::Line.all()->sortBy(l|$l.id)->project([l|$l.id, l|$l.order.hops], ['id', 'v'])"));
+        }
+
+        private String rows(String model, String query) {
+            return Lean.run(model, query, "test::TestRuntime", connection).rows().stream()
+                    .map(r -> java.util.Arrays.asList(r.get(0), r.get(1))).toList().toString();
+        }
+
+        @Test
+        @DisplayName("refuses an array read as one value, an array of arrays, and a function that reads a position")
+        void refuses() {
+            String legs = array("legs", "SEMISTRUCTURED");
+            for (String[] refused : new String[][] {
+                    {array("legs[*].hop", "VARCHAR"), "answers an array here, where one value is read"},
+                    {"array_sort(" + array("nums", "INTEGER") + ")", "answers an array here, where one value is read"},
+                    {"array_to_string(array_transform(" + legs + ", x | extractFromSemiStructured($x, 'tags', "
+                            + "'VARCHAR[]')), ';')", "answers an array here, where one value is read"},
+                    {"array_to_string(array_transform(" + array("legs[*].hop", "VARCHAR") + ", x | coalesce($x, 'none')), ',')",
+                            "array_transform over an array of values"},
+                    {"array_to_string(array_transform(array_filter(" + array("legs[*].hop", "VARCHAR")
+                            + ", x | isNull($x)), y | 'k'), ',')", "array_transform over an array of values"},
+                    {"array_to_string(" + array("nums", "BOOLEAN") + ", ',')", "array_to_string over an array of Boolean"},
+                    {"array_to_string(" + legs + ", ',')", "array_to_string over an array of documents"},
+                    {"array_max(" + array("words", "VARCHAR") + ")", "array_max over an array of String"},
+                    {"array_first(" + array("words", "VARCHAR") + ")", "'array_first' is not supported"},
+                    {"array_size(" + array("legs[*].hop", "VARCHAR") + ")", "array_size over an array of values"},
+                    {"array_position(" + array("words", "VARCHAR") + ", 'a')", "'array_position' is not supported"},
+                    {"array_sort(" + legs + ")", "answers an array here, where one value is read"},
+                    {"array_size(array_distinct(" + legs + "))", "array_distinct over an array of documents"},
+                    {"array_size([OrderDB] T_ORDERS.DATA)", "an array function is supported over an array"}}) {
+                String message = assertThrows(com.legend.error.NotImplementedException.class,
+                        () -> mapped(refused[0], "String")).getMessage();
+                assertTrue(message.contains(refused[1]), refused[0] + ": " + message);
+            }
         }
     }
 

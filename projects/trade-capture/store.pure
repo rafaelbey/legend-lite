@@ -3,7 +3,7 @@
 //
 // It INCLUDES all three dependency stores. That is not decoration: a join whose far side is
 // CI_INSTRUMENT, CP_LEGAL_ENTITY or CB_BOOK can only be declared here if those tables are
-// in scope, and they are in scope only because of the includes. Six of the joins below
+// in scope, and they are in scope only because of the includes. Nine of the joins below
 // cross a project boundary and are the physical half of the cross-project associations in
 // model.pure.
 //
@@ -49,26 +49,6 @@ Database trade_capture::Store
       VENUE_ID VARCHAR(64),
       BLOCK_ID VARCHAR(64),
       SOURCE_ID VARCHAR(64)
-   )
-
-   Table TC_TRADE_LEG
-   (
-      LEG_ID VARCHAR(64) PRIMARY KEY,
-      TRADE_ID VARCHAR(64) NOT NULL,
-      LEG_NUMBER INTEGER NOT NULL,
-      LEG_TYPE VARCHAR(32) NOT NULL,
-      LEG_SIDE VARCHAR(16) NOT NULL,
-      LEG_QUANTITY DOUBLE NOT NULL,
-      LEG_PRICE DOUBLE NOT NULL,
-      LEG_CURRENCY VARCHAR(3) NOT NULL,
-      LEG_START_DATE DATE,
-      LEG_END_DATE DATE,
-      PAY_RECEIVE VARCHAR(8),
-      FIXED_RATE DOUBLE,
-      FLOATING_INDEX VARCHAR(32),
-      SPREAD DOUBLE,
-      // a leg can be on a different instrument from its trade header
-      INSTRUMENT_ID VARCHAR(60)
    )
 
    Table TC_BLOCK_TRADE
@@ -152,17 +132,58 @@ Database trade_capture::Store
       IS_REBOOK_EXPECTED BIT NOT NULL
    )
 
+   // What the trade was on a day, as known at a time: Legend's business and processing dates. A new trade's first day
+   // is its trade date, and a change's is the day it was agreed. What one trade's parties agree changes that trade alone,
+   // so a changed contract is a new instrument. TC_TRADE holds the trade as it is now.
    Table TC_TRADE_VERSION
    (
-      VERSION_ID VARCHAR(64) PRIMARY KEY,
-      TRADE_ID VARCHAR(64) NOT NULL,
+      milestoning
+      (
+         business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z, INFINITY_DATE = %9999-12-31),
+         processing(PROCESSING_IN = IN_Z, PROCESSING_OUT = OUT_Z, INFINITY_DATE = %9999-12-31T00:00:00.0000)
+      )
+      TRADE_ID VARCHAR(64) PRIMARY KEY,
+      FROM_Z DATE PRIMARY KEY,
+      IN_Z TIMESTAMP PRIMARY KEY,
+      THRU_Z DATE NOT NULL,
+      OUT_Z TIMESTAMP NOT NULL,
       VERSION_NUMBER INTEGER NOT NULL,
+      // a cancelled trade is worth nothing, its payments included
+      VERSION_STATUS VARCHAR(16) NOT NULL,
+      INSTRUMENT_ID VARCHAR(60) NOT NULL,
+      SIDE VARCHAR(16) NOT NULL,
+      // 0 once the trade is ended or left: what is still owed is TC_TRADE_PAYMENT's
       VERSION_QUANTITY DOUBLE NOT NULL,
       VERSION_PRICE DOUBLE NOT NULL,
-      VERSION_STATUS VARCHAR(16) NOT NULL,
-      VALID_FROM TIMESTAMP NOT NULL,
-      VALID_TO TIMESTAMP,
+      // how many payments the trade has had by this version, paid or not, so that a lost one is refused
+      PAYMENT_COUNT INTEGER NOT NULL,
+      BOOK_ID VARCHAR(64) NOT NULL,
+      COUNTERPARTY_ID VARCHAR(64) NOT NULL,
+      // the trade's own collateral terms, where it has some: they win over TC_ENTITY_CSA's
+      SIDE_LETTER_CSA VARCHAR(40),
       CHANGED_BY VARCHAR(120) NOT NULL
+   )
+
+   // Money the trade itself pays or receives, apart from its instrument's terms: the price of an off-market swap, a
+   // fee for ending one, a coupon earned before it ended. Not multiplied by the trade's quantity. Each is stated once,
+   // from the day it was agreed, and a later version of the trade does not repeat it.
+   Table TC_TRADE_PAYMENT
+   (
+      milestoning
+      (
+         business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z, INFINITY_DATE = %9999-12-31),
+         processing(PROCESSING_IN = IN_Z, PROCESSING_OUT = OUT_Z, INFINITY_DATE = %9999-12-31T00:00:00.0000)
+      )
+      TRADE_ID VARCHAR(64) PRIMARY KEY,
+      PAYMENT_ID VARCHAR(24) PRIMARY KEY,
+      FROM_Z DATE PRIMARY KEY,
+      IN_Z TIMESTAMP PRIMARY KEY,
+      THRU_Z DATE NOT NULL,
+      OUT_Z TIMESTAMP NOT NULL,
+      CCY CHAR(3) NOT NULL,
+      // positive where we receive it
+      AMOUNT DOUBLE NOT NULL,
+      PAY_DATE DATE NOT NULL
    )
 
    Table TC_TRADE_XREF
@@ -276,6 +297,24 @@ Database trade_capture::Store
       ENTITY_ID VARCHAR(40)
    )
 
+   // The collateral terms two legal entities trade under. CSA is the label a discount curve is chosen by, not the
+   // agreement; a pair with no collateral still has a row, and a clearing house is a counterparty like any other.
+   Table TC_ENTITY_CSA
+   (
+      milestoning
+      (
+         business(BUS_FROM = FROM_Z, BUS_THRU = THRU_Z, INFINITY_DATE = %9999-12-31),
+         processing(PROCESSING_IN = IN_Z, PROCESSING_OUT = OUT_Z, INFINITY_DATE = %9999-12-31T00:00:00.0000)
+      )
+      BOOKING_ENTITY_ID VARCHAR(40) PRIMARY KEY,
+      COUNTERPARTY_ENTITY_ID VARCHAR(40) PRIMARY KEY,
+      FROM_Z DATE PRIMARY KEY,
+      IN_Z TIMESTAMP PRIMARY KEY,
+      THRU_Z DATE NOT NULL,
+      OUT_Z TIMESTAMP NOT NULL,
+      CSA VARCHAR(40) NOT NULL
+   )
+
    Table TC_CLEARING_BROKER
    (
       BROKER_ID VARCHAR(64) PRIMARY KEY,
@@ -363,15 +402,18 @@ Database trade_capture::Store
       TAGGED_TIME TIMESTAMP
    )
 
-   // ---- the six CROSS-PROJECT joins ----
+   // ---- the eight CROSS-PROJECT joins ----
    // Each far side is a table this project does not declare. They resolve only because of
    // the three `include` lines at the top, and a join condition must be on ONE line.
    Join Tc_TradeInstrument(TC_TRADE.INSTRUMENT_ID = CI_INSTRUMENT.INSTRUMENT_ID)
-   Join Tc_LegInstrument(TC_TRADE_LEG.INSTRUMENT_ID = CI_INSTRUMENT.INSTRUMENT_ID)
+   Join Tc_VersionInstrument(TC_TRADE_VERSION.INSTRUMENT_ID = CI_INSTRUMENT.INSTRUMENT_ID)
    Join Tc_TradeBook(TC_TRADE.BOOK_ID = CB_BOOK.BOOK_ID)
+   Join Tc_VersionBook(TC_TRADE_VERSION.BOOK_ID = CB_BOOK.BOOK_ID)
    Join Tc_CounterpartyEntity(TC_COUNTERPARTY.ENTITY_ID = CP_LEGAL_ENTITY.ENTITY_ID)
    Join Tc_AllocationEntity(TC_ALLOCATION.ENTITY_ID = CP_LEGAL_ENTITY.ENTITY_ID)
    Join Tc_ClearingBrokerEntity(TC_CLEARING_BROKER.ENTITY_ID = CP_LEGAL_ENTITY.ENTITY_ID)
+   Join Tc_CsaBookingEntity(TC_ENTITY_CSA.BOOKING_ENTITY_ID = CP_LEGAL_ENTITY.ENTITY_ID)
+   Join Tc_CsaCounterpartyEntity(TC_ENTITY_CSA.COUNTERPARTY_ENTITY_ID = CP_LEGAL_ENTITY.ENTITY_ID)
 
    // ---- joins within this project ----
    Join Tc_TradeTrader(TC_TRADE.TRADER_ID = TC_TRADER.TRADER_ID)
@@ -379,13 +421,14 @@ Database trade_capture::Store
    Join Tc_TradeCounterparty(TC_TRADE.COUNTERPARTY_ID = TC_COUNTERPARTY.COUNTERPARTY_ID)
    Join Tc_TradeBlock(TC_TRADE.BLOCK_ID = TC_BLOCK_TRADE.BLOCK_ID)
    Join Tc_TradeSource(TC_TRADE.SOURCE_ID = TC_CAPTURE_SOURCE.SOURCE_ID)
-   Join Tc_TradeLeg(TC_TRADE.TRADE_ID = TC_TRADE_LEG.TRADE_ID)
    Join Tc_TradeAllocation(TC_TRADE.TRADE_ID = TC_ALLOCATION.TRADE_ID)
    Join Tc_AllocationInstruction(TC_ALLOCATION.INSTRUCTION_ID = TC_ALLOCATION_INSTRUCTION.INSTRUCTION_ID)
    Join Tc_TradeConfirmation(TC_TRADE.TRADE_ID = TC_CONFIRMATION.TRADE_ID)
    Join Tc_TradeAmendment(TC_TRADE.TRADE_ID = TC_AMENDMENT.TRADE_ID)
    Join Tc_TradeCancellation(TC_TRADE.TRADE_ID = TC_CANCELLATION.TRADE_ID)
    Join Tc_TradeVersionLink(TC_TRADE.TRADE_ID = TC_TRADE_VERSION.TRADE_ID)
+   Join Tc_VersionCounterparty(TC_TRADE_VERSION.COUNTERPARTY_ID = TC_COUNTERPARTY.COUNTERPARTY_ID)
+   Join Tc_TradePayment(TC_TRADE.TRADE_ID = TC_TRADE_PAYMENT.TRADE_ID)
    Join Tc_TradeIdentifier(TC_TRADE.TRADE_ID = TC_TRADE_XREF.TRADE_ID)
    Join Tc_TradeCharge(TC_TRADE.TRADE_ID = TC_TRADE_CHARGE.TRADE_ID)
    Join Tc_CounterpartyCommission(TC_COUNTERPARTY.SCHEDULE_ID = TC_COMMISSION_SCHEDULE.SCHEDULE_ID)

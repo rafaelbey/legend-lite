@@ -15,6 +15,12 @@
 # 2026-11-24, B3 step 3 (the user's rulings of 2026-11-24: "keep errors close to pure when cheap/fast so don't have to reword everything on compatibility"; one line, lite's value forms in the slots): 63 rows' texts re-recorded on every lane, the cloud lanes' too, each converted frame by frame to the catalog's legend-pure sentence ("expected X, got Y" -> "expected: X, actual: Y"; "expected the error "M", got none" -> "Execution error message mismatch. The actual message was "No error was thrown" where the expected message was:"M""; ...); no key, status or row moved
 # 2026-11-26, the edition program's step 1 (the user's ruling of 2026-11-25 on the Pure-mode gaps): chunk with a written size writes a literal pattern, so the checking code's chunk(1) runs where a regular-expression function takes a literal pattern alone -- ten Relation rows left for sqlite and the same ten for bigquery, mariadb and mysql (the eight testSimpleGroupBy_*, testOLAPAggStringWithPartitionAndUnboundedWindow, testJoinStrings_GroupBy_Unordered); each lane's round 4 measured its ten passing
 # 2026-11-26: 28 Relation rows that pass, and have passed on this branch in each of the lane's five rounds since c06ebbab, left the ledger -- mysql's 21 (the sixteen window-frame testRows_*, four testOLAPWith*MultipleColumns*, testLateralJoin_Chained), clickhouse's 5 and mariadb's 2 (testFlatten_LateralJoin_Nested and _Extend on both; clickhouse's three testVariantColumn_*). They failed on main (c04c30ec) and were fixed by earlier steps of the compatibility program, which could not run these server lanes; MariaDB's shuffle tests are not ledgered and stay as they are
+# 2026-12-20, #405 (DuckDB 2.0.1; the user's ruling that day: DuckDB 2's own rounding, and its messages as it writes
+# them): (1) testDecimalDivide joins duckdb's and duckdb-lite's Grammar rows: -3.1415d->divide(0.1d, 2) is computed in
+# doubles, and DuckDB 2 rounds the double's exact value, -31.41 for Pure's -31.42, until the exact decimal division that
+# follows the move (register: duckdb-2-round-of-a-double); (2) the eight testAdjustBy*BigNumber rows of duckdb and
+# duckdb-lite Essential now end in DuckDB 2's quotation of the statement (it quotes a literal's conversion error too),
+# which a pin writes <DuckDB's quotation of lite's SQL> (WholeFailures.pinned), so no row holds lite's SQL
 
 # duckdb, the reference lane: measured here at the walk's closing (2026-11-03)
 # a date past the database's range: the expected literal itself (the engine fails the actual side's cast). The text
@@ -25,10 +31,13 @@
 # 2026-11-19 (track A5; the compatibility owner's options (a) and 2): a DuckDB test plan's session runs single-threaded
 # (SqlDialect.testSessionSetup) and each verdict row reads its expected side before its actual, so both judges fail on
 # the expected literal's range error ('date field value out of range'), every run; the rows' text is unchanged
-duckdb	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigNumber	DataError: Conversion Error: date field value out of range: "800002016-02-29"
-duckdb	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	DataError: Conversion Error: date field value out of range: "236611261-10-03"
-duckdb	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	DataError: Conversion Error: date field value out of range: "33803336-12-17"
-duckdb	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Conversion Error: timestamp field value out of range: "1410404-07-12T00:00:00"
+duckdb	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigNumber	DataError: Conversion Error: date field value out of range: "800002016-02-29" <DuckDB's quotation of lite's SQL>
+duckdb	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	DataError: Conversion Error: date field value out of range: "236611261-10-03" <DuckDB's quotation of lite's SQL>
+duckdb	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	DataError: Conversion Error: date field value out of range: "33803336-12-17" <DuckDB's quotation of lite's SQL>
+duckdb	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Conversion Error: timestamp field value out of range: "1410404-07-12T00:00:00" <DuckDB's quotation of lite's SQL>
+# DuckDB 2 rounds a double's exact value: the quotient of two Decimals, computed in doubles, to 2 places (2026-12-20, #405;
+# register: duckdb-2-round-of-a-double)
+duckdb	Grammar	meta::pure::functions::math::tests::divide::testDecimalDivide	AssertFailed: expected: -31.42, actual: -31.41
 
 # postgres: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # a fold whose accumulator is a struct list: Postgres's list accumulator is the jsonb carrier of scalars (channel A fails it too)
@@ -368,6 +377,9 @@ duckdb-lite	Grammar	meta::pure::functions::boolean::tests::equality::equal::test
 duckdb-lite	Grammar	meta::pure::functions::lang::tests::compare::testNumberCompare	ModelException: compare compares Integer with Float: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)
 duckdb-lite	Grammar	meta::pure::functions::lang::tests::compare::testDateCompare	ModelException: compare compares StrictDate with DateTime: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)
 duckdb-lite	Grammar	meta::pure::functions::lang::tests::compare::testCompareMixedTypes	ModelException: compare compares Integer with String: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)
+# DuckDB 2 rounds a double's exact value: the quotient of two Decimals, computed in doubles, to 2 places (2026-12-20, #405;
+# register: duckdb-2-round-of-a-double)
+duckdb-lite	Grammar	meta::pure::functions::math::tests::divide::testDecimalDivide	AssertFailed: expected: -31.42, actual: -31.41
 duckdb-lite	Essential	meta::pure::functions::collection::tests::contains::testContainsNonPrimitive	ModelException: contains compares meta::pure::functions::collection::tests::model::CO_Firm with Integer: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)
 # (16 rows gone 2026-11-21, stage B's BE, the one catalog: an assertError expects legend-pure's sentence and lite's
 # database now raises it -- testAtError, testSliceError, testNewDateError, the four date-part errors, testRemError,
@@ -396,10 +408,10 @@ duckdb-lite	Essential	meta::pure::functions::string::tests::toString::testPerson
 # single-threaded, each verdict row reading its expected side first; the compatibility owner's options (a) and 2,
 # 2026-11-19); legend-pure evaluates the literal in its own process and passes, legend-engine's DuckDB fails on the
 # actual side's cast (its manifest) -- a register row, for the user's word (2026-11-19; 4 rows)
-duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigNumber	DataError: Conversion Error: date field value out of range: "800002016-02-29"
-duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	DataError: Conversion Error: date field value out of range: "236611261-10-03"
-duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	DataError: Conversion Error: date field value out of range: "33803336-12-17"
-duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Conversion Error: timestamp field value out of range: "1410404-07-12T00:00:00"
+duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigNumber	DataError: Conversion Error: date field value out of range: "800002016-02-29" <DuckDB's quotation of lite's SQL>
+duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	DataError: Conversion Error: date field value out of range: "236611261-10-03" <DuckDB's quotation of lite's SQL>
+duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	DataError: Conversion Error: date field value out of range: "33803336-12-17" <DuckDB's quotation of lite's SQL>
+duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Conversion Error: timestamp field value out of range: "1410404-07-12T00:00:00" <DuckDB's quotation of lite's SQL>
 # h2-lite: the LITE-PCT lane on H2, the Relation suite (2026-12-06, the user's "Channel B okay": per push inside
 # //gates:pct_h2; docs/records/build-both-judges-2026-12-06/BUILD.md): channel B under lite's own rules and settings, both
 # judges isolated; measured at its first run, 406 pass and these 63, no judge disagreement. Each row its whole detail.

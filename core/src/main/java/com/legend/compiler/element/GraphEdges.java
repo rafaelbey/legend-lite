@@ -183,6 +183,41 @@ public record GraphEdges(List<Edge> edges) {
         return new GraphEdges(edges);
     }
 
+    /** Whether a class, a property or an association end among these carries a stereotype of the graph profile.
+     *  Where none does, no class is an edge and none is misdeclared: {@link #readOne} answers null for each. */
+    static boolean applied(Stream<ClassDefinition> classes, Stream<AssociationDefinition> associations) {
+        return classes.anyMatch(GraphEdges::applies) || associations.anyMatch(ad ->
+                applies(ad.property1().stereotypes()) || applies(ad.property2().stereotypes()));
+    }
+
+    private static boolean applies(ClassDefinition cd) {
+        if (applies(cd.stereotypes())) {
+            return true;
+        }
+        for (ClassDefinition.PropertyDefinition pd : cd.properties()) {
+            if (applies(pd.stereotypes())) {
+                return true;
+            }
+        }
+        for (DerivedPropertyDefinition dp : cd.derivedProperties()) {
+            for (Protocol.PStereotype st : dp.stereotypes()) {
+                if (PlatformTypes.isProfile(st.profile(), PlatformTypes.GRAPH_PROFILE)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean applies(List<StereotypeApplication> stereotypes) {
+        for (StereotypeApplication st : stereotypes) {
+            if (PlatformTypes.isProfile(st.profileName(), PlatformTypes.GRAPH_PROFILE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The edge class {@code cd} is, or null when it is none; a misdeclared one is refused with an error naming
      *  the class that declares the fault (the class itself, or the superclass the faulty declaration is on). */
     public static @com.legend.base.Nullable Edge readOne(Source src, Index index, ClassDefinition cd) {

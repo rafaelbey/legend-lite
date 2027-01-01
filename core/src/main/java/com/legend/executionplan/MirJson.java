@@ -41,7 +41,8 @@ public final class MirJson {
 
     enum QueryTag { select, union, with }
 
-    enum SourceTag { table, subselect, cte, join, pivot, values, dual, sourceUrl, rawSql, catalog, gridReport, listElements }
+    enum SourceTag { table, subselect, cte, join, pivot, values, dual, sourceUrl, rawSql, catalog, gridReport, listElements,
+        held, deployed }
 
     enum ExprTag {
         rowOrder, storedRead, reduceCollection, membership, column, starExcept, star, stringLit, intLit, floatLit,
@@ -190,6 +191,30 @@ public final class MirJson {
                 o.put("alias", c.alias());
                 o.put("outputs", outputCols(c.outputs()));
             }
+            case SqlSource.Held h -> {
+                o.put("_type", SourceTag.held.name());
+                o.put("identity", h.identity());
+                o.put("alias", h.alias());
+                o.put("outputs", outputCols(h.outputs()));
+            }
+            case SqlSource.Deployed d -> {
+                o.put("_type", SourceTag.deployed.name());
+                o.put("accessPoint", d.accessPoint());
+                o.put("deployment", d.deployment());
+                o.put("schema", d.schema());
+                o.put("name", d.name());
+                o.put("asksItsReader", d.asksItsReader());
+                List<Object> arguments = new ArrayList<>();
+                for (SqlSource.Deployed.Argument a : d.arguments()) {
+                    Map<String, Object> its = new LinkedHashMap<>();
+                    its.put("value", expr(a.value()));
+                    its.put("type", type(a.type()));
+                    arguments.add(its);
+                }
+                o.put("arguments", arguments);
+                o.put("alias", d.alias());
+                o.put("outputs", outputCols(d.outputs()));
+            }
             case SqlSource.Join j -> {
                 o.put("_type", SourceTag.join.name());
                 o.put("left", source(j.left()));
@@ -231,6 +256,8 @@ public final class MirJson {
                     o.put("payload", source(named));
                 }
             }
+            case SqlSource.Unpivot up -> throw new IllegalStateException("an UNPIVOT (SqlSource.Unpivot) is written by"
+                    + " a dialect's own pass, after the plan's tree is made: none is in a plan");
             case SqlSource.ListElements le -> {
                 o.put("_type", SourceTag.listElements.name());
                 o.put("list", expr(le.list()));
@@ -277,6 +304,10 @@ public final class MirJson {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("schema", q.schema());
         o.put("table", q.table());
+        NameQuoting.Catalog in = q.in();
+        if (in != null) {
+            o.put("in", Map.of("name", in.name(), "schema", in.schema()));
+        }
         return o;
     }
 
@@ -393,6 +424,10 @@ public final class MirJson {
                 tag(o, ExprTag.raiseText, r.type());
                 o.put("kind", r.kind().name());
                 o.put("operands", exprs(r.operands()));
+                if (!r.among().isEmpty()) {
+                    o.put("among", r.among().entrySet().stream().map(a -> java.util.Map.of("operand",
+                            a.getKey(), "texts", a.getValue())).toList());
+                }
             }
             case SqlExpr.ArrayLit a -> {
                 tag(o, ExprTag.arrayLit, a.type());
@@ -553,14 +588,7 @@ public final class MirJson {
     private static void jsonArrayAgg(Map<String, Object> o, SqlExpr.JsonArrayAgg j) {
         tag(o, ExprTag.jsonArrayAgg, j.type());
         o.put("value", expr(j.value()));
-        List<Object> keys = new ArrayList<>();
-        for (SqlExpr.JsonArrayAgg.Key k : j.orderKeys()) {
-            Map<String, Object> ko = new LinkedHashMap<>();
-            ko.put("expr", expr(k.expr()));
-            ko.put("desc", k.desc());
-            keys.add(ko);
-        }
-        o.put("orderKeys", keys);
+        o.put("orderKeys", sortKeys(j.orderKeys()));
     }
 
     private static void windowCall(Map<String, Object> o, SqlExpr.WindowCall w) {
@@ -881,14 +909,28 @@ public final class MirJson {
                     stored.put(e.getKey(), readColumnType((Json.Obj) e.getValue()));
                 }
                 Json.Obj q = o.getObj("quoting");
+                Json.Obj in = q.getObjOr("in", null);
                 yield new SqlSource.Table(o.getString("name"), o.getString("alias"),
                         readOutputCols(o.getArr("outputs")), o.getBool("call"), stored,
-                        new NameQuoting(q.getBool("schema"), q.getBool("table")));
+                        new NameQuoting(q.getBool("schema"), q.getBool("table"), in == null ? null
+                                : new NameQuoting.Catalog(in.getString("name"), in.getString("schema"))));
             }
             case subselect -> new SqlSource.Subselect(readQuery(o.getObj("inner")), o.getString("alias"),
                     o.getStringOr("frameName", null));
             case cte -> new SqlSource.Cte(o.getString("name"), o.getString("alias"),
                     readOutputCols(o.getArr("outputs")));
+            case held -> new SqlSource.Held(o.getString("identity"), o.getString("alias"),
+                    readOutputCols(o.getArr("outputs")));
+            case deployed -> {
+                List<SqlSource.Deployed.Argument> arguments = new ArrayList<>();
+                for (Json.Node n : o.getArr("arguments").items()) {
+                    Json.Obj a = (Json.Obj) n;
+                    arguments.add(new SqlSource.Deployed.Argument(readExpr(a.getObj("value")), readType(a.getObj("type"))));
+                }
+                yield new SqlSource.Deployed(o.getString("accessPoint"), o.getString("deployment"), o.getString("schema"),
+                        o.getString("name"), o.getBool("asksItsReader"), arguments, o.getString("alias"),
+                        readOutputCols(o.getArr("outputs")));
+            }
             case join -> {
                 Json.Obj on = objOrNull(o, "on");
                 yield new SqlSource.Join(readSource(o.getObj("left")), readSource(o.getObj("right")),
@@ -1044,14 +1086,8 @@ public final class MirJson {
             case compactList -> new SqlExpr.CompactList(readExpr(o.getObj("list")), type);
             case jsonObject -> new SqlExpr.JsonObject(readExprs(o.getArr("kv")), type);
             case jsonArray -> new SqlExpr.JsonArray(readExprs(o.getArr("elements")), type);
-            case jsonArrayAgg -> {
-                List<SqlExpr.JsonArrayAgg.Key> keys = new ArrayList<>();
-                for (Json.Node n : o.getArr("orderKeys").items()) {
-                    Json.Obj k = (Json.Obj) n;
-                    keys.add(new SqlExpr.JsonArrayAgg.Key(readExpr(k.getObj("expr")), k.getBool("desc")));
-                }
-                yield new SqlExpr.JsonArrayAgg(readExpr(o.getObj("value")), keys, type);
-            }
+            case jsonArrayAgg -> new SqlExpr.JsonArrayAgg(readExpr(o.getObj("value")),
+                    readSortKeys(o.getArr("orderKeys")), type);
             case windowCall -> {
                 Json.Obj f = objOrNull(o, "frame");
                 SqlExpr.WindowCall.Frame frame = f == null ? null : new SqlExpr.WindowCall.Frame(

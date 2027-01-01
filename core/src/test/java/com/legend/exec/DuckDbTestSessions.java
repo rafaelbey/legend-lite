@@ -194,6 +194,11 @@ public final class DuckDbTestSessions {
         }
 
         @Override
+        public boolean clashed(com.legend.error.DataError failure) {
+            return inner.clashed(failure);
+        }
+
+        @Override
         public List<Reported> columns(PlannedSql statement) {
             watch.sent(statement.text());
             return inner.columns(statement);

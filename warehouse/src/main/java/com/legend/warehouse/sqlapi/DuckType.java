@@ -20,6 +20,17 @@ public sealed interface DuckType permits DuckType.Scalar, DuckType.ListOf, DuckT
     /** Its name exactly as DuckDB spells it (the column's type name). */
     String name();
 
+    /**
+     * The type of a bare NULL since DuckDB 2 ({@code SELECT NULL AS n}; 1.5 typed it INTEGER), named as DuckDB's 2.0.1
+     * driver names it, quoted (measured 2026-12-20): a column of it holds no value, every row null.
+     */
+    String NULL = "\"NULL\"";
+
+    /** Whether {@code t} is {@link #NULL}'s type. */
+    static boolean isNull(DuckType t) {
+        return t instanceof Scalar s && s.base().equals(NULL);
+    }
+
     /** A type with no parts: INTEGER, DECIMAL(10,2), TIMESTAMP WITH TIME ZONE, JSON, ENUM. */
     record Scalar(String name) implements DuckType {
         /** The base, without parameters: DECIMAL(10,2) → DECIMAL. */

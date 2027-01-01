@@ -1,0 +1,112 @@
+specs lite never ran (no line in any of lite's ledgers): 17
+    stress::MU0_MonetaryTrade
+    stress::MXR_LocalProperty
+    stress::MX_DealSide
+    stress::MX_DealSideBuys
+    stress::MX_DealSideTree
+    stress::MX_DeskLoad
+    stress::MX_DeskLoadIdle
+    stress::MX_DeskLoadTree
+    stress::MX_LocalProperty
+    stress::MX_LocalPropertyTree
+    stress::MX_PartyGrade
+    stress::MX_PartyGradeTree
+    stress::MX_PartyTier
+    stress::MX_PartyTierPrime
+    stress::MX_TradeLinkDesk
+    stress::MX_TradeLinkTier
+    stress::MX_TradeLinkTree
+specs: 3594; quarantined on legend-engine: 112; not passing in lite: 460 (of 473 services in lite's ledgers)
+
+FEATURES executed by a passing service: legend-engine 138 of 138; lite 95 of 138
+features legend-engine executes and lite does not (43):
+    A9  Binding transformer
+    C2  store substitution
+    D11 MultiGrainFilter
+    Q1  parameter [1]
+    Q1  parameter [0..1]
+    Q1  parameter [*]
+    M3  milestoning date parameter
+    Q4  function over a list
+    U4  merge operation
+    U7  join not-equal
+    M5  M2M chained relational
+    M5  M2M transform
+    M5  M2M derived source property
+    M5  M2M enumeration transform
+    M5  M2M nested set
+    M5  M2M complex property passthrough
+    M5  M2M target instantiation
+    M5  M2M ~filter
+    M5  M2M union
+    M5  M2M transform over a to-many
+    M5  M2M local property
+    R6  relation binding transformer
+    C8  graphFetchChecked
+    C8  constraint over dates
+    C8  constraint over an enumeration
+    C8  constraint string function
+    C8  constraint exists/forAll
+    C8  constraint if
+    C8  constraint navigation
+    C8  constraint Warn with a message
+    C8  nested defect path
+    T8  several tests in a suite
+    T8  several assertions in a test
+    T8  EqualTo assertion
+    S9  semi-structured array index
+    S9  semi-structured quoted key
+    S9  Binding over a semi-structured column
+    S9  semi-structured flatten
+    S9  semi-structured explode
+    S9  semi-structured wildcard path
+    S9  semi-structured array function
+    O9  ~filter through an OUTER join
+    O9  ~filter through an INNER join
+
+STACKING over 41 constructs (lite's passing services reach 39 of them)
+  passing services: legend-engine 3482; lite 3088
+  max depth: legend-engine 15; lite 15
+  pairs   of 820: legend-engine 381; lite 348
+  pairs a query could reach, of 705: legend-engine 380; lite 347
+  triples of 10660: legend-engine 1571; lite 1488
+
+pairs legend-engine covers and lite does not (33):
+    composite PK                   + Binding transformer            (4 services on legend-engine)
+    composite PK                   + join w/ dynafunction           (2 services on legend-engine)
+    dynafunction                   + Pure/M2M ~src                  (11 services on legend-engine)
+    dynafunction                   +  graph fetch                   (1 services on legend-engine)
+    enum transformer               + Pure/M2M ~src                  (9 services on legend-engine)
+    enum transformer               + XStore                         (1 services on legend-engine)
+    embedded                       + Binding transformer            (7 services on legend-engine)
+    embedded                       + store substitution             (2 services on legend-engine)
+    embedded                       + View                           (1 services on legend-engine)
+    Binding transformer            + ~primaryKey                    (7 services on legend-engine)
+    Binding transformer            + store substitution             (2 services on legend-engine)
+    Binding transformer            + Relation ~func                 (2 services on legend-engine)
+    Binding transformer            +  graph fetch                   (1 services on legend-engine)
+    Binding transformer            +  navigation depth 3+           (6 services on legend-engine)
+    Binding transformer            +  projection                    (16 services on legend-engine)
+    Binding transformer            +  query filter                  (2 services on legend-engine)
+    B10 scope block                +  graph fetch                   (1 services on legend-engine)
+    ~filter                        + Pure/M2M ~src                  (11 services on legend-engine)
+    ~filter                        + Operation union                (1 services on legend-engine)
+    ~primaryKey                    + store substitution             (2 services on legend-engine)
+    ~primaryKey                    + XStore                         (1 services on legend-engine)
+    store substitution             +  graph fetch                   (1 services on legend-engine)
+    store substitution             +  projection                    (1 services on legend-engine)
+    local property +               + View                           (1 services on legend-engine)
+    local property +               + Pure/M2M ~src                  (2 services on legend-engine)
+    join w/ dynafunction           +  emptiness over to-many        (2 services on legend-engine)
+    View                           +  count over to-many            (1 services on legend-engine)
+    Schema                         +  derived property              (4 services on legend-engine)
+    Schema                         +  qualified property            (4 services on legend-engine)
+    Pure/M2M ~src                  + Operation union                (1 services on legend-engine)
+    Pure/M2M ~src                  +  graph fetch                   (15 services on legend-engine)
+    Pure/M2M ~src                  +  groupBy                       (3 services on legend-engine)
+    XStore                         +  graph fetch                   (1 services on legend-engine)
+
+constructs no lite-passing service reaches: Binding transformer, store substitution
+
+executed.py features that are NOT constructs of the pair matrix: 107 of 138
+  by family letter: {'B': 1, 'C': 10, 'D': 2, 'M': 20, 'O': 4, 'Q': 34, 'R': 13, 'S': 10, 'T': 4, 'U': 9}

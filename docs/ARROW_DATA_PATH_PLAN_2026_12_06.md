@@ -127,7 +127,10 @@ target it is pinned, so every later CI run catches a divergence from it.
 **As built (P0, 2026-12-07; split 2026-12-10 by the owner's ruling of 2026-12-09 below).** Lite's own `query/run` in
 Arrow over a generated DuckDB relation of 1,000,000 rows (the seam benchmark's five columns). Wall-clock time on a
 shared runner moves by tens of percent from run to run, so a gated number is an exact count, a ratio taken within one
-request, or a ratio against a reference in the same job. Two cards, by how their rows repeat (the owner's review of P0's
+request, or a ratio against a reference in the same job. *(2026-12-14, the serving path's step 5:
+the PR card holds the same query's JSON answer too, its heap per row and per answer byte, and both doors' JSON answers
+of 10M rows in the capped heap; the timing card holds its first byte beside Arrow's;
+`docs/gates/log/2026-12-14-the-serving-path-s-step-5-every-json-answer-written-as-the-run-produces-it.md`.)* Two cards, by how their rows repeat (the owner's review of P0's
 pull request, 2026-12-09: "Gate PRs on the measures that repeat; move the timing measures to the nightly", because
 "first byte measured up to 11% against its 12% gate on Linux, so as a PR gate it would turn unrelated PRs red"):
 - **Every PR** (lane `//gates:perf`): `//core:arrow_scorecard_test` (`ArrowScorecardTest.java`: heap per row, heap per
@@ -163,7 +166,7 @@ accepts it); the next `tools/ci/repack.sh` places them by measured time.
 |---|---|---|---|---|---|
 | `arrow.alloc_bytes_per_row` | heap bytes allocated per row | the route called on the test's own thread (Q4 keeps the whole run there), `getCurrentThreadAllocatedBytes`; no product hook | pin + 10% | 1,564 | 1,398 |
 | `arrow.alloc_x100_per_answer_byte` | the same per byte of the answer, x100 (the copies) | the same counter | pin + 10% | 2,877 | 2,573 |
-| `arrow.first_byte_x100` | time to the answer's first byte as a share of its last, x100, one HTTP request | within one request | nightly, Linux x86_64: pin + 15% or 2 | 98 | 2 (pinned at the target, 10: platform-bound) |
+| `arrow.first_byte_to_one_row_x100`, and `json.` beside it | time to the first byte of every row's answer, unsorted, over the whole time of a one-row answer, x100 | the fastest of 15 each, asked in turn, same job | nightly, Linux x86_64: 100 + 15% | not measured | since 2026-12-25: 69 to 101. Until then `arrow.first_byte_x100`, the first byte as a share of the same answer's last: 98 before P0, 2 after it |
 | `arrow.run_ahead_x100` | back pressure: the share of the request's allocation the server has made while a client that read 1 MB waits, x100 | allocation counters, not the heap (a heap reading was 52 MB in four runs of eight and 0 in the others: the JDK's direct-buffer copy and the JIT) | nightly, Linux x86_64: pin + 10% or 2 | 100 | 4 (pinned at the target, 25: Linux's socket buffers autotune larger than macOS's) |
 | `arrow.speed_x100` | one HTTP request's time over the raw JDBC read of the same rows, x100 | same job, median of 5 | none since 2026-12-12: measured by the nightly and reported (until then nightly, Linux x86_64: pin + 15%) | 126-132 | 128-131 on macOS; 169-191 on Linux x86_64 CI, pinned 191 until 2026-12-12 |
 | `arrow.concurrent_x100` | four requests at once over four single ones, x100 | same job | none since 2026-12-12: measured by the nightly and reported (until then nightly, Linux x86_64: pin + 15%); that requests overlap at all is `ServerOverlapTest`'s, without a clock, on every PR | 99-102 | 26 on macOS; 44-50 on Linux x86_64 CI, pinned 50 until 2026-12-12 |
@@ -361,7 +364,12 @@ optional writer work) not started.
   4. The answers still held whole (every JSON answer, `query/run`'s and pure/v1's) now run up to the pool's size at
      once, where the one thread held one at a time: peak memory is a held answer times the pool. Until JSON streams, a
      bound on concurrent held answers would cap it. JSON streams next, by the owner's direction "One streaming mode"
-     (the note at the top): "JSON is the next step (#171); it isn't asked of this PR."
+     (the note at the top): "JSON is the next step (#171); it isn't asked of this PR." *(2026-12-14, the serving path's
+     step 5: JSON streams on both doors, so no query's rows are held whole for a client that streams,
+     but for what is one value by its nature on legend-engine's door: a print at the end of a query (one text, by the
+     print rule) and a folded constant. HTTP/1.0's and the in-process hosts' answers still are held whole, by the
+     direction; a JSON answer now holds a kept database while its client reads, as Arrow does (open item 1).
+     `docs/gates/log/2026-12-14-the-serving-path-s-step-5-every-json-answer-written-as-the-run-produces-it.md`.)*
 
 ### P1. Spikes (measure only; run in parallel; nothing lands)
 

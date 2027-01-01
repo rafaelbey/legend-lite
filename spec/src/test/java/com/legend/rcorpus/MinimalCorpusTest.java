@@ -851,11 +851,17 @@ public class MinimalCorpusTest {
             "page-whole", 12, "page-sorted", 4, "page-membership", 28, "page-keys-unmappable", 1);
     // float-10-digits 48 -> 49 (DuckDB) / 32 -> 33 (H2), 2026-09-12 (fixture on
     // demand): one of the newly row-judged tests compares a float column
+    // golden-fanout-collapsed 1 -> 4 (DuckDB and the warehouse) / 1 -> 3 (H2), 2026-12-25 (model to model, step 1; the
+    // user's ruling "Yes pure's answers", docs/register/question-of-a-list.md): a question about a list several steps
+    // away is asked of the list as a whole, so a filter that asks one keeps an object once, where legend-engine's rows,
+    // and lite's before, give it once per object on the way. advanced::structure::testLiteralConditionsForcedIsolation,
+    // query::association::toMany::testAssociationToManyWithTwoSeparateExists and, on DuckDB alone (H2 fails it before
+    // this verdict), query::filter::exists::testIsNotEmpty; the asserts of the last two remove the repeats themselves
     private static final java.util.Map<String, Integer> PLATFORM_LENIENCY = java.util.Map.of(
             "float-2ulp", 14, "golden-number-in-our-type", GOLDEN_NUMBER_PLATFORM, "golden-boolean-text", 2,
             "golden-boolean-under-string", N8_BOOLEAN_UNDER_STRING, "golden-text-under-number", N8_TEXT_UNDER_NUMBER,
             "golden-boolean-text-graph", N8_BOOLEAN_TEXT_GRAPH,
-            "golden-fanout-collapsed", 1, "golden-stitch-keys-dropped", 8);
+            "golden-fanout-collapsed", 4, "golden-stitch-keys-dropped", 8);
     private static final java.util.Map<String, Integer> REFEREE_LENIENCY = java.util.Map.of(
     // float-10-digits 33 -> 34 (2026-09-17): one of the twelve group-by/average
     // rows the H2 lane gained (H2AvgDelivers: H2's DECFLOAT average cast to
@@ -867,7 +873,7 @@ public class MinimalCorpusTest {
             "float-2ulp", 1, "golden-number-in-our-type", GOLDEN_NUMBER_REFEREE, "golden-boolean-text", 2,
             "golden-boolean-under-string", N8_BOOLEAN_UNDER_STRING, "golden-text-under-number", N8_TEXT_UNDER_NUMBER,
             "golden-boolean-text-graph", N8_BOOLEAN_TEXT_GRAPH,
-            "golden-fanout-collapsed", 1, "golden-stitch-keys-dropped", 8);
+            "golden-fanout-collapsed", 3, "golden-stitch-keys-dropped", 8);
 
     private static final String ORD_UNMAPPABLE = "ordered-keys-unmappable";
     private static final String ORD_UNORDERED = "unordered-chain";

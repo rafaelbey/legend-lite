@@ -176,4 +176,28 @@ class NameUniverseTest {
         assertFalse(NameUniverse.EMPTY.contains("my::app::x"));
         assertEquals(null, NameUniverse.EMPTY.firstCore("map"));
     }
+
+    /** Whether a member is a function: yes where a layer made with its names' kinds, indexed or probed, says so,
+     *  whatever layer comes first; otherwise refused, naming the name, where a layer made without them holds it (no
+     *  answer is guessed: a class in a layer that knows kinds is still refused beside a kindless layer holding it); a
+     *  name no layer holds is no function (PR #352's second audit, its nit: no test asked until then). */
+    @Test
+    void whetherANameIsAFunctionIsAnsweredOnlyByALayerThatKnowsItsKinds() {
+        NameUniverse indexed = NameUniverse.indexed(Set.of("app::ema", "app::Person"), Set.of("app::ema"));
+        NameUniverse probed = NameUniverse.of(Set.of("lib::ema", "lib::Desk"), "lib::ema"::equals);
+        NameUniverse kindless = NameUniverse.of(Set.of("old::ema", "app::Person"));
+        NameUniverse all = NameUniverse.union(kindless, indexed, probed);
+        assertTrue(all.isFunction("app::ema"));
+        assertTrue(all.isFunction("lib::ema"));
+        assertFalse(probed.isFunction("lib::Desk"));
+        assertFalse(all.isFunction("nowhere::ema"));
+        // a function in a layer that knows outranks a kindless layer holding the same name; a class there does not
+        assertTrue(NameUniverse.union(NameUniverse.of(Set.of("app::ema")), indexed).isFunction("app::ema"));
+        IllegalStateException person = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> all.isFunction("app::Person"));
+        assertTrue(person.getMessage().contains("'app::Person'"), person.getMessage());
+        IllegalStateException old = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> all.isFunction("old::ema"));
+        assertTrue(old.getMessage().contains("names given without their kinds"), old.getMessage());
+    }
 }

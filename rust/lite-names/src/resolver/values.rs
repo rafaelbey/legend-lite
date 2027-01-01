@@ -400,7 +400,6 @@ pub fn resolve_vs(vs: &VS, scope: &Scope<'_>) -> Rs<VS> {
                     class_name: or(&class_name, &nic.class_name),
                     type_arguments: or(&type_args, &nic.type_arguments),
                     src: or(&src, &nic.src),
-                    target_set_id: nic.target_set_id.clone(),
                 })))
             }
         }
@@ -429,6 +428,18 @@ pub fn resolve_vs(vs: &VS, scope: &Scope<'_>) -> Rs<VS> {
         | VS::CLatestDate(_)
         | VS::CString(_)
         | VS::CTime(_) => None,
+        // main e1ec68ff6f's accessors (`NameResolver.java:2124-2127`: the product's and the ingest's names resolved).
+        // The Rust parser refuses the island that builds one under the swap (ruling 71) and this crate's replay of the
+        // name resolver is the compiler+plan stage's: loud, never an unresolved name passed on
+        VS::DataProductAccessor(_) | VS::IngestAccessor(_) => {
+            return Err(Thrown::Java {
+                class: "java.lang.IllegalStateException",
+                message: Some(JStr::from(
+                    "a DataProductAccessor or IngestAccessor reached the Rust name resolver, which has no rule for \
+                     one yet: what would build it is refused under the swap [accessor] (ruling 71)",
+                )),
+            });
+        }
     })
 }
 

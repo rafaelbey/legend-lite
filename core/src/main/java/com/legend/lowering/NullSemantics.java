@@ -3,6 +3,14 @@
 
 package com.legend.lowering;
 
+import com.legend.builtin.Pure;
+import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.Multiplicity;
+import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedPropertyAccess;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.model.FunctionId;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 
@@ -18,7 +26,36 @@ import java.util.List;
  */
 final class NullSemantics {
 
+    /** The comparisons whose rule guards each optional operand ({@link #optionalOperandGuards}). */
+    static final List<FunctionId> GUARDED = FunctionId.all(Pure.AT_BOOLEAN_LESS_THAN,
+            Pure.AT_LEGEND_LITE_LESS_THAN, Pure.AT_BOOLEAN_LESS_THAN_EQUAL, Pure.AT_LEGEND_LITE_LESS_THAN_EQUAL,
+            Pure.AT_BOOLEAN_GREATER_THAN, Pure.AT_LEGEND_LITE_GREATER_THAN, Pure.AT_BOOLEAN_GREATER_THAN_EQUAL,
+            Pure.AT_LEGEND_LITE_GREATER_THAN_EQUAL, Pure.AT_BOOLEAN_BETWEEN, Pure.AT_STRING_STARTS_WITH,
+            Pure.AT_STRING_ENDS_WITH, Pure.AT_STRING_CONTAINS);
+
     private NullSemantics() {
+    }
+
+    /** {@code comparison}, a positive condition, with each operand that only its navigation makes optional as its own
+     *  row holds it: a row that is not there and a comparison that is false are one answer there, so no guard is
+     *  written for it. */
+    static TypedNativeCall asTheirRowsHold(TypedNativeCall comparison) {
+        List<TypedSpec> sides = comparison.args().stream().map(NullSemantics::asItsRowHolds).toList();
+        return sides.equals(comparison.args()) ? comparison
+                : new TypedNativeCall(comparison.callee(), sides, comparison.info());
+    }
+
+    private static TypedSpec asItsRowHolds(TypedSpec side) {
+        Multiplicity own = switch (side) {
+            case TypedPropertyAccess read when Type.relationSchema(read.source().info().type())
+                    instanceof Type.RelationType row -> row.columns().stream()
+                            .filter(c -> c.name().equals(read.property())).findFirst()
+                            .map(Type.Column::multiplicity).orElse(side.info().multiplicity());
+            case TypedNativeCall value -> value.callee().returnMultiplicity();
+            default -> side.info().multiplicity();
+        };
+        return isOptional(side.info().multiplicity()) && Multiplicity.Bounded.ONE.equals(own)
+                ? side.withInfo(new ExprType(side.info().type(), own)) : side;
     }
 
     /**

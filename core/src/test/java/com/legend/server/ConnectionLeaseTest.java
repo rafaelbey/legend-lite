@@ -24,9 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>WHY THIS CLASS EXISTS (docs/CONNECTION_LEASE_DESIGN_2026_09_09.md). The
  * resolver hands back connections under two ownership rules through one
- * signature: in-memory DuckDB/SQLite are owned by the one keeper ({@code exec.Keeper};
- * until 2026-12-13 {@code cache/HandleStore}, for the life of the process: now closed
- * when idle and made again from its loads, PR #276's step 6), while every
+ * signature: in-memory DuckDB/SQLite are owned by the process's pool ({@code exec.ConnectionPool}
+ * since 2026-12-20, the keeper's from 2026-12-13, {@code cache/HandleStore}'s before, for the
+ * life of the process: now closed when idle and made again from its loads), while every
  * other arm is a fresh {@code DriverManager} connection that somebody must
  * close. Nobody did. A runtime-instrumented census of the whole core suite
  * (2026-09-09) found the suite reaches {@code resolve} 17 times through only

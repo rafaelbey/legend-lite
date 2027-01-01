@@ -86,6 +86,34 @@ class CompilerModuleTest {
     }
 
     @Test
+    @DisplayName("module: a name two files define is refused as in one text, naming a file that defines it")
+    void aCompileRefusesDuplicatesAcrossFiles() {
+        String dup = "Class my::pkg::Dup { x: Integer[1]; }\n";
+        for (String again : List.of(dup, "Enum my::pkg::Dup { A }\n",
+                "import my::other::*;\nClass my::pkg::Dup { y: Elsewhere[1]; }\n")) {
+            ModelException refused = assertThrows(ModelException.class, () -> Compiler.compileModel(List.of(
+                    new Compiler.ModelSource("other.pure", "Class my::other::Elsewhere { }\n"),
+                    new Compiler.ModelSource("first.pure", dup), new Compiler.ModelSource("second.pure", again))));
+            String said = String.valueOf(refused.getMessage());
+            assertTrue(said.contains("Duplicated element 'my::pkg::Dup'"), said);
+            assertTrue(said.startsWith("second.pure ["), said);
+        }
+        String f = "function my::pkg::f(x: Integer[1]): Integer[1] { $x }\n";
+        assertThrows(ModelException.class, () -> Compiler.compileModel(List.of(
+                new Compiler.ModelSource("first.pure", f), new Compiler.ModelSource("second.pure", f))));
+    }
+
+    @Test
+    @DisplayName("module: a file that does not parse is named, with where in it")
+    void aParseErrorNamesItsFile() {
+        ModelException refused = assertThrows(ModelException.class, () -> Compiler.compileModel(List.of(
+                new Compiler.ModelSource("good.pure", "Class my::pkg::Good { }\n"),
+                new Compiler.ModelSource("bad.pure", "Class my::pkg::Bad {\n  x Integer[1];\n}\n"))));
+        assertEquals(com.legend.error.LegendCompileException.Phase.PARSE, refused.phase());
+        assertTrue(String.valueOf(refused.getMessage()).startsWith("bad.pure [2:"), refused.getMessage());
+    }
+
+    @Test
     @DisplayName("module: one signature-broken overload does not break its healthy siblings")
     void brokenOverloadSkipped() {
         // f(Integer) is healthy; f(Missing) has a signature referencing an

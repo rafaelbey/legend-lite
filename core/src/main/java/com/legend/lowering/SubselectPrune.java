@@ -7,6 +7,7 @@ import com.legend.sql.OutputCol;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlUnion;
@@ -36,8 +37,8 @@ import java.util.Set;
  * tree (aliases are globally unique — t0..tN, one counter), and never when
  * the inner select is {@code distinct} / grouped / having / qualified
  * (column sets are semantics there), never when a star reads the alias,
- * never in set-operation branches (positional columns), never a CTE an
- * expression's subquery reads or two WITHs name, and never the ROOT query
+ * never in set-operation branches (positional columns), never a CTE two
+ * WITHs name, and never the ROOT query
  * (executors read root columns by index). A star inside a select survives
  * but where it narrows to the columns read: a qualified star, and (where
  * that drops a column computed below it) a star frame or an unqualified
@@ -51,28 +52,16 @@ public final class SubselectPrune {
 
     /** Per-alias column reads + star'd aliases + unqualified name reads; and, written by the round's rewrite, the
      *  columns a star narrowing made a subselect's own labels, each label's output by name, by the subselect's alias
-     *  ({@link #relabeledReads}). */
+     *  ({@link #restamped}). */
     private record Refs(Map<String, Set<String>> cols, Set<String> starred,
                         Set<String> unqualified, boolean computed,
                         @com.legend.base.Nullable String keptUnionFrame,
                         Map<String, Map<String, OutputCol>> relabeled,
                         Map<String, String> cteOf, Map<String, List<OutputCol>> cteKept,
-                        Map<String, Integer> cteDefs, Map<String, SqlQuery> cteBody,
-                        Set<String> cteInSubquery, int[] subqueryDepth) {
+                        Map<String, Integer> cteDefs, Map<String, SqlQuery> cteBody) {
         Refs(boolean computed, @com.legend.base.Nullable String keptUnionFrame) {
             this(new HashMap<>(), new HashSet<>(), new HashSet<>(), computed, keptUnionFrame, new HashMap<>(),
-                    new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new int[1]);
-        }
-
-        /** {@code q}'s references collected as an expression's subquery's (EXISTS, IN, a scalar one, a quantified
-         *  one): the rewrite does not reach into it, so a CTE it reads keeps every column. */
-        void subquery(SqlQuery q) {
-            subqueryDepth[0]++;
-            try {
-                collectQuery(q, this);
-            } finally {
-                subqueryDepth[0]--;
-            }
+                    new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
         }
 
         void col(@com.legend.base.Nullable String table, String name) {
@@ -103,19 +92,30 @@ public final class SubselectPrune {
      *  not -- its testUnionWithGroupBy golden pins firstName in both arms; the edge's engine shape passes its frame,
      *  the product none). */
     public static SqlQuery prune(SqlQuery q, boolean computed, @com.legend.base.Nullable String keptUnionFrame) {
+        return prune(q, computed, keptUnionFrame, Set.of());
+    }
+
+    /** {@link #prune(SqlQuery, boolean)}, computed projections too, and within the questions asked of the rows
+     *  {@code tied}, by alias ({@link QuestionJoins#asks}). */
+    static SqlQuery prune(SqlQuery q, Set<String> tied) {
+        return prune(q, true, null, tied);
+    }
+
+    private static SqlQuery prune(SqlQuery q, boolean computed, @com.legend.base.Nullable String keptUnionFrame,
+            Set<String> tied) {
         // FIXPOINT: dropping a projection can strand references one
         // level deeper (an isolation frame's pruned column was the only
         // reader of a union output — ledger cluster 57), and the
         // reference census is taken once per pass. Terminates: each
         // round strictly removes projections or changes nothing (a
-        // round's restamping of a narrowed star's reads, relabeledReads,
+        // round's restamping of a narrowed star's reads, restamped,
         // rides the round that narrowed it; once stamped as its label a
         // read is never restamped).
         for (int round = 0; round < 16; round++) {
             Refs refs = new Refs(computed, keptUnionFrame);
             collectQuery(q, refs);
             mergeCteReads(refs);
-            SqlQuery next = relabeledReads(rewriteQuery(q, refs), refs.relabeled());
+            SqlQuery next = restamped(withinQuestions(rewriteQuery(q, refs), tied, refs), refs);
             if (next.equals(q)) {
                 return q;
             }
@@ -184,8 +184,11 @@ public final class SubselectPrune {
             }
             case SqlSource.Table t -> r.starred().add(t.alias());
             case SqlSource.Cte c -> r.starred().add(c.alias());
+            case SqlSource.Held h -> r.starred().add(h.alias());
+            case SqlSource.Deployed d -> r.starred().add(d.alias());
             case SqlSource.SourceUrl u -> r.starred().add(u.alias());
             case SqlSource.Subselect sub -> r.starred().add(sub.alias());
+            case SqlSource.Unpivot up -> r.starred().add(up.alias());
             case SqlSource.Values v -> r.starred().add(v.alias());
             case SqlSource.ListElements le -> r.starred().add(le.alias());
             case SqlSource.RawSql raw -> r.starred().add(raw.alias());
@@ -205,12 +208,10 @@ public final class SubselectPrune {
             }
             case SqlSource.Table t -> {
             }
-            case SqlSource.Cte c -> {
-                r.cteOf().put(c.alias(), c.name());
-                if (r.subqueryDepth()[0] > 0) {
-                    r.cteInSubquery().add(c.name());
-                }
+            case SqlSource.Cte c -> r.cteOf().put(c.alias(), c.name());
+            case SqlSource.Held h -> {
             }
+            case SqlSource.Deployed d -> d.arguments().forEach(a -> collectExpr(a.value(), r));
             case SqlSource.SourceUrl u -> {
             }
             case SqlSource.RawSql raw -> {
@@ -220,6 +221,7 @@ public final class SubselectPrune {
             case SqlSource.Catalog c -> {
             }
             case SqlSource.Subselect sub -> collectQuery(sub.inner(), r);
+            case SqlSource.Unpivot up -> collectQuery(up.rows(), r);
             case SqlSource.Join j -> {
                 if (j.on() != null) {   // CROSS / LATERAL-ON-TRUE joins
                     collectExpr(j.on(), r);
@@ -325,15 +327,15 @@ public final class SubselectPrune {
                     collectExpr(cs.otherwise(), r);
                 }
             }
-            case SqlExpr.Exists ex -> r.subquery(ex.subquery());
-            case SqlExpr.ScalarSubquery sq -> r.subquery(sq.subquery());
+            case SqlExpr.Exists ex -> collectQuery(ex.subquery(), r);
+            case SqlExpr.ScalarSubquery sq -> collectQuery(sq.subquery(), r);
             case SqlExpr.InSubquery i -> {
                 collectExpr(i.value(), r);
-                r.subquery(i.subquery());
+                collectQuery(i.subquery(), r);
             }
             case SqlExpr.Quantified q -> {
                 collectExpr(q.value(), r);
-                r.subquery(q.subquery());
+                collectQuery(q.subquery(), r);
             }
             case SqlExpr.CheckedDefects cd -> cd.children().forEach(c -> collectExpr(c, r));
             case SqlExpr.CheckedChildValue cv -> collectExpr(cv.envelope(), r);
@@ -387,12 +389,14 @@ public final class SubselectPrune {
                 for (com.legend.sql.SqlWith.Cte c : w.ctes()) {
                     SqlQuery inner = rewriteQuery(c.query(), r);
                     // (a name two WITHs define is not pruned: its readers are told apart by scope, which the census
-                    // does not track; nor one an expression's subquery reads, which the rewrite does not reach: the
-                    // corpus's testExistsAsNullWithSubType, an EXISTS over a CTE, read a column the CTE relabeled)
-                    if (!w.recursive() && inner instanceof SqlSelect sel
-                            && r.cteDefs().getOrDefault(c.name(), 0) == 1 && !r.cteInSubquery().contains(c.name())) {
-                        SqlSelect pruned = pruneProjections(sel, cteKey(c.name()), r);
-                        if (pruned != sel) {
+                    // does not track)
+                    if (!w.recursive() && r.cteDefs().getOrDefault(c.name(), 0) == 1) {
+                        SqlQuery pruned = switch (inner) {
+                            case SqlSelect sel -> pruneProjections(sel, cteKey(c.name()), r);
+                            case SqlUnion u -> pruneUnion(u, cteKey(c.name()), r);
+                            case com.legend.sql.SqlWith own -> own;
+                        };
+                        if (pruned != inner) {
                             r.cteKept().put(c.name(), pruned.outputs());
                             // a column a star narrowing relabeled is read under each reader's alias
                             Map<String, OutputCol> labels = r.relabeled().remove(cteKey(c.name()));
@@ -543,6 +547,22 @@ public final class SubselectPrune {
         };
     }
 
+    /** {@code q}, each question it asks of the rows {@code tied} pruned within, as a statement is. */
+    private static SqlQuery withinQuestions(SqlQuery q, Set<String> tied, Refs r) {
+        return tied.isEmpty() ? q : new SqlRewriter() {
+            @Override
+            protected SqlExpr expr(SqlExpr e) {
+                return switch (e) {
+                    case SqlExpr.ScalarSubquery s when QuestionJoins.asks(s.subquery(), tied) ->
+                            new SqlExpr.ScalarSubquery(rewriteQuery(s.subquery(), r));
+                    case SqlExpr.Exists x when QuestionJoins.asks(x.subquery(), tied) ->
+                            new SqlExpr.Exists(rewriteQuery(x.subquery(), r));
+                    default -> e;
+                };
+            }
+        }.rewrite(q);
+    }
+
     private static SqlSelect rewriteSelect(SqlSelect s, Refs r) {
         if (s.from() instanceof SqlSource.Dual) {
             return s;
@@ -555,14 +575,10 @@ public final class SubselectPrune {
         return switch (src) {
             case SqlSource.Dual d -> d;
             case SqlSource.Table t -> t;
-            case SqlSource.Cte c -> {
-                // a reader of a pruned CTE delivers the CTE's columns as kept: a column a star narrowing relabeled is
-                // the CTE's own label now, spelled as the label is (a reader's own list kept the stored spelling, which
-                // a database that folds a bare name refused: the corpus's testExistsAsNullWithSubType on H2)
-                List<OutputCol> kept = r.cteKept().get(c.name());
-                yield kept == null ? c : new SqlSource.Cte(c.name(), c.alias(), kept);
-            }
-            case SqlSource.SourceUrl u -> u;
+            case SqlSource.Cte c -> c;
+            case SqlSource.Held h -> h;   // a table its session holds: its columns are its own step's
+            case SqlSource.Deployed d -> d;
+            case SqlSource.SourceUrl u -> withoutUnreadPlace(u, r);
             case SqlSource.RawSql raw -> raw;   // carried text: a leaf
             case SqlSource.GridReport g -> g;   // a leaf
             case SqlSource.Catalog c -> c;   // a leaf
@@ -577,11 +593,10 @@ public final class SubselectPrune {
                 // POSITIONAL, so pruning happens by position from the
                 // union's own output names — never per-arm (that would
                 // desynchronise the branches)
-                if (inner instanceof SqlUnion u) {
-                    SqlSource.Subselect pu = pruneUnion(u, sub, r);
-                    if (pu != null) {
-                        yield pu;
-                    }
+                // the style's kept union frame (legend-engine's: its user unions list their projected columns, read or not)
+                if (inner instanceof SqlUnion u
+                        && !(r.keptUnionFrame() != null && r.keptUnionFrame().equals(sub.frameName()))) {
+                    inner = pruneUnion(u, sub.alias(), r);
                 }
                 yield inner == sub.inner() ? sub
                         : new SqlSource.Subselect(inner, sub.alias(), sub.frameName());
@@ -598,40 +613,47 @@ public final class SubselectPrune {
                         : new SqlSource.Pivot(inner, p.on(), p.in(), p.named(), p.usings(),
                                 p.alias(), p.outputs());
             }
+            case SqlSource.Unpivot up -> up;
             case SqlSource.Values v -> v;
             case SqlSource.ListElements le -> le;
         };
     }
 
-    /** UNION inner: positions unreferenced under the subselect's alias
+    /** A JSON source without its records' places where nothing reads them: the database computes each. */
+    private static SqlSource.SourceUrl withoutUnreadPlace(SqlSource.SourceUrl u, Refs r) {
+        String place = SqlSource.SourceUrl.PLACE;
+        if (!u.placed() || r.starred().contains("*") || r.starred().contains(u.alias())
+                || r.unqualified().contains(place) || r.cols().getOrDefault(u.alias(), Set.of()).contains(place)) {
+            return u;
+        }
+        return new SqlSource.SourceUrl(u.url(), u.alias(),
+                u.outputs().stream().filter(o -> !o.name().equals(place)).toList(), u.form());
+    }
+
+    /** {@code u}, read as {@code alias}: positions unreferenced under it
      * dropped from EVERY branch and from the union's outputs — a
      * position drops regardless of expression kind (an arm slot may be
      * {@code NULL AS ID_1}; the per-arm plain-Column rule would
-     * desynchronise the arms). Null when not prunable: a starred alias,
+     * desynchronise the arms). As it is when not prunable: a starred alias,
      * a nested set-op / distinct / grouped / having / qualified branch,
      * an arity mismatch, or nothing to drop. At least one position is
      * kept. */
-    private static SqlSource.@com.legend.base.Nullable Subselect pruneUnion(
-            SqlUnion u, SqlSource.Subselect sub, Refs r) {
+    private static SqlUnion pruneUnion(SqlUnion u, String alias, Refs r) {
         // a DEDUPLICATING union (UNION, not UNION ALL) keeps every column: its rows are distinct over all of them, so a
         // column dropped could merge two of its rows (L10, 2026-11-18: until then only legend-engine's union frame name
         // kept a TDS distinct's union whole -- the product's rule now, whatever the frame)
         if (!u.all()) {
-            return null;
+            return u;
         }
-        // the style's kept union frame (legend-engine's: its user unions list their projected columns, read or not)
-        if (r.keptUnionFrame() != null && r.keptUnionFrame().equals(sub.frameName())) {
-            return null;
-        }
-        if (r.starred().contains("*") || r.starred().contains(sub.alias())
+        if (r.starred().contains("*") || r.starred().contains(alias)
                 || u.outputs().isEmpty()) {
-            return null;
+            return u;
         }
         int n = u.outputs().size();
         if (!unionArmsPrunable(u, n)) {
-            return null;
+            return u;
         }
-        Set<String> used = r.cols().getOrDefault(sub.alias(), Set.of());
+        Set<String> used = r.cols().getOrDefault(alias, Set.of());
         List<Integer> keep = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             if (used.contains(u.outputs().get(i).name())
@@ -639,11 +661,7 @@ public final class SubselectPrune {
                 keep.add(i);
             }
         }
-        if (keep.isEmpty() || keep.size() == n) {
-            return null;
-        }
-        return new SqlSource.Subselect(pruneUnionByPosition(u, keep, n),
-                sub.alias(), sub.frameName());
+        return keep.isEmpty() || keep.size() == n ? u : pruneUnionByPosition(u, keep, n);
     }
 
     /** Every (transitive) arm is a plain same-arity SqlSelect — nested
@@ -727,7 +745,7 @@ public final class SubselectPrune {
             // PHYSICAL output) is now this select's own label, an explicit
             // projection's (DERIVED: SqlSelect.Projection), so each read of it
             // under this subselect's alias is stamped as the label is
-            // (relabeledReads).
+            // (restamped).
             // (an unqualified star over one source narrows as its qualified star does, where that drops a column
             // computed below it: a list of the columns kept is longer text than the star, and pays only so)
             String starOf = p.expr() instanceof SqlExpr.Star st
@@ -789,11 +807,20 @@ public final class SubselectPrune {
      * on Snowflake ({@code "t1"."SYM"} under {@code AS "sym"}, "invalid identifier"). Aliases are unique in the statement
      * (the census's premise), so a read qualified by the subselect's alias reads that subselect.
      */
-    private static SqlQuery relabeledReads(SqlQuery q, Map<String, Map<String, OutputCol>> relabeled) {
-        if (relabeled.isEmpty()) {
+    private static SqlQuery restamped(SqlQuery q, Refs r) {
+        Map<String, Map<String, OutputCol>> relabeled = r.relabeled();
+        if (relabeled.isEmpty() && r.cteKept().isEmpty()) {
             return q;
         }
         return new com.legend.sql.SqlRewriter() {
+            /** A reader of a pruned CTE delivers the CTE's columns as kept. */
+            @Override
+            protected SqlSource source(SqlSource s) {
+                List<OutputCol> kept = s instanceof SqlSource.Cte c ? r.cteKept().get(c.name()) : null;
+                return kept == null || kept.equals(s.outputs()) ? s
+                        : new SqlSource.Cte(((SqlSource.Cte) s).name(), s.alias(), kept);
+            }
+
             @Override
             protected SqlExpr expr(SqlExpr e) {
                 if (e instanceof SqlExpr.Column c && c.table() != null) {

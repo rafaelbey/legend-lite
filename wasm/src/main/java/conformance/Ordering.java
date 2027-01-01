@@ -21,6 +21,96 @@ final class Ordering {
     private Ordering() {
     }
 
+    /**
+     * A list's iterator (TeaVM's own corrected in third_party/teavm_classlib, 2026-12-25: an ArrayList and an immutable
+     * list of more than two elements each give an iterator over their array): the elements in order for lists of
+     * every size to 40, mutable and immutable; an ArrayList's elements removed through the iterator; and what each
+     * refuses, by the exception's class.
+     */
+    static String listIterators() {
+        Out out = new Out();
+        Rng r = new Rng(31);
+        for (int size = 0; size <= 40; size++) {
+            List<String> words = new ArrayList<>();
+            for (int i = 0; i < size; i++) {
+                words.add(r.word());
+            }
+            for (List<String> list : List.of(words, List.copyOf(words), words.stream().toList())) {
+                StringBuilder read = new StringBuilder(list.isEmpty() ? "empty" : "some");
+                java.util.Iterator<String> it = list.iterator();
+                while (it.hasNext()) {
+                    read.append(' ').append(it.next());
+                }
+                read.append(" | ").append(thrown(it::next));
+                for (String w : list) {
+                    read.append(' ').append(w.length());
+                }
+                out.add("read size " + size, read.toString());
+            }
+            for (int step = 1; step <= 3; step++) {
+                List<String> list = new ArrayList<>(words);
+                java.util.Iterator<String> it = list.iterator();
+                StringBuilder removed = new StringBuilder();
+                for (int i = 0; it.hasNext(); i++) {
+                    String w = it.next();
+                    if (i % step == 0) {
+                        it.remove();
+                        removed.append(w).append(' ');
+                    }
+                }
+                out.add("remove size " + size + " step " + step, removed + "| " + String.join(",", list));
+            }
+        }
+        // a loop over five elements that removes from the front after one of them: where it ends, and how
+        for (int after = 1; after <= 5; after++) {
+            for (int remove = 1; remove <= 5; remove++) {
+                List<String> list = new ArrayList<>(List.of("a", "b", "c", "d", "e"));
+                int read = 0;
+                String end = "ended";
+                try {
+                    for (java.util.Iterator<String> it = list.iterator(); it.hasNext();) {
+                        it.next();
+                        if (++read == after) {
+                            for (int i = 0; i < remove && !list.isEmpty(); i++) {
+                                list.remove(0);
+                            }
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    end = e.getClass().getName();
+                }
+                out.add("shrink after " + after + " remove " + remove, read + " " + end);
+            }
+        }
+        List<String> mutable = new ArrayList<>(List.of("a", "b", "c"));
+        java.util.Iterator<String> fresh = mutable.iterator();
+        out.add("remove before the first", thrown(fresh::remove));
+        fresh.next();
+        fresh.remove();
+        out.add("remove twice", thrown(fresh::remove));
+        mutable.add("late");
+        out.add("next after an add", thrown(fresh::next));
+        java.util.Iterator<String> removing = mutable.iterator();
+        removing.next();
+        mutable.remove(0);
+        out.add("remove after a remove", thrown(removing::remove));
+        java.util.Iterator<String> fixed = List.of("a", "b", "c").iterator();
+        out.add("immutable remove before the first", thrown(fixed::remove));
+        fixed.next();
+        out.add("immutable remove", thrown(fixed::remove));
+        return out.toString();
+    }
+
+    /** The class of what {@code action} throws, or "none". */
+    private static String thrown(Runnable action) {
+        try {
+            action.run();
+            return "none";
+        } catch (RuntimeException e) {
+            return e.getClass().getName();
+        }
+    }
+
     static String hashOrders() {
         Out out = new Out();
         Rng r = new Rng(12);

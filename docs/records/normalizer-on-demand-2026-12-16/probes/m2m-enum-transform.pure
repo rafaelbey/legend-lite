@@ -1,0 +1,31 @@
+###Pure
+Enum p::Side
+{
+  BUY,
+  SELL
+}
+Class p::Src
+{
+  k: String[1];
+  code: String[0..1];
+}
+Class p::Tgt
+{
+  k: String[1];
+  side: p::Side[0..1];
+}
+###Mapping
+Mapping p::M
+(
+  p::Side: EnumerationMapping Codes
+  {
+    BUY: ['B'],
+    SELL: ['S']
+  }
+  p::Tgt: Pure
+  {
+    ~src p::Src
+    k: $src.k,
+    side: EnumerationMapping Codes: $src.code
+  }
+)

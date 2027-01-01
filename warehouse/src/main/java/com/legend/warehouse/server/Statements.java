@@ -175,9 +175,18 @@ public final class Statements implements AutoCloseable {
     public Run submit(String principal, StatementRequest request) throws QueueFull {
         Run run = new Run(principal, request, clock.instant());
         runs.put(run.id, run);
+        Sessions.Session session = request.sessionId() == null ? null : sessions.find(principal, request.sessionId());
+        if (session != null) session.unended.incrementAndGet();
         try {
-            workers.execute(() -> execute(run));
+            workers.execute(() -> {
+                try {
+                    execute(run);
+                } finally {
+                    if (session != null) session.unended.decrementAndGet();
+                }
+            });
         } catch (RejectedExecutionException full) {
+            if (session != null) session.unended.decrementAndGet();
             runs.remove(run.id);
             throw new QueueFull();
         }
@@ -546,8 +555,10 @@ public final class Statements implements AutoCloseable {
 
     /** DuckDB's error kinds ({@link DuckException}'s), as the API's codes. */
     static ApiError classify(DuckException e) {
-        ErrorCode code = e.parse() ? ErrorCode.SQL_PARSE : e.bind() ? ErrorCode.SQL_BIND : ErrorCode.SQL_EXECUTE;
-        return new ApiError(code, String.valueOf(e.getMessage()).strip());
+        ErrorCode code = e.parse() ? ErrorCode.SQL_PARSE : e.bind() ? ErrorCode.SQL_BIND
+                : e.clash() ? ErrorCode.CONFLICT : ErrorCode.SQL_EXECUTE;
+        // no strip(): the mark that a raise of legend-lite's ends with is blank to Java, and lost, nobody can word it
+        return new ApiError(code, String.valueOf(e.getMessage()).replaceAll("^\\s+|\\s+$", ""));
     }
 
     private void finish(Run run, State state, @Nullable ApiError error) {

@@ -131,6 +131,42 @@ public final class Compiler {
         return answer(a);
     }
 
+    /** A file's lines checked as Python's runner is about to send them ({@code Boundary.fileLines}): the tab's
+     *  {@code fileLinesOrError}, the file read here by its path. */
+    @CEntryPoint(name = "lite_file_lines")
+    static CCharPointer fileLines(IsolateThread thread, CCharPointer request, CCharPointer path) {
+        String a;
+        try {
+            String r = text(request);
+            String p = text(path);
+            a = Folded.of(() -> {
+                try (java.io.InputStream bytes = java.nio.file.Files.newInputStream(java.nio.file.Path.of(p))) {
+                    return Boundary.fileLines(r, bytes);
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
+    /** Where a large CSV file is cut, for Python's runner to send it in parts ({@code Boundary.fileParts}), the file read
+     *  here by its path. */
+    @CEntryPoint(name = "lite_file_parts")
+    static CCharPointer fileParts(IsolateThread thread, CCharPointer request, CCharPointer path) {
+        String a;
+        try {
+            String r = text(request);
+            String p = text(path);
+            a = Folded.of(() -> Boundary.fileParts(r, java.nio.file.Path.of(p)));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
     /** A remote file mounted, as a plan ({@code Boundary.remoteMount}, B3's Q3): the tab's {@code remoteMountOrError},
      *  a DataCube planner's worker's {@code remoteMount}. */
     @CEntryPoint(name = "lite_remote_mount")
@@ -197,6 +233,20 @@ public final class Compiler {
         try {
             String r = text(request);
             a = Folded.of(() -> Boundary.synthesize(r));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
+    /** How datasets' rows land, as plans ({@code Boundary.ingestPlans}: an ingest's make, land and keep, the roadmap's C0):
+     *  the tab's {@code ingestPlansOrError}, a headless host's. */
+    @CEntryPoint(name = "lite_ingest_plans")
+    static CCharPointer ingestPlans(IsolateThread thread, CCharPointer request) {
+        String a;
+        try {
+            String r = text(request);
+            a = Folded.of(() -> Boundary.ingestPlans(r));
         } catch (Throwable failure) {
             a = Folded.failure(failure);
         }
@@ -276,6 +326,20 @@ public final class Compiler {
         try {
             String d = text(databaseType), o = text(operations);
             a = Folded.of(() -> Boundary.hostOperations(d, o));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
+    /** A Deephaven server's planning alone: its topics, a deployment's plan and validation, what a runtime's servers
+     *  hold ({@code Boundary.deephaven}; the protocol's {@code deephaven}, docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8). */
+    @CEntryPoint(name = "lite_deephaven")
+    static CCharPointer deephaven(IsolateThread thread, CCharPointer op, CCharPointer args) {
+        String a;
+        try {
+            String o = text(op), g = text(args);
+            a = Folded.of(() -> Boundary.deephaven(o, g));
         } catch (Throwable failure) {
             a = Folded.failure(failure);
         }
@@ -439,6 +503,45 @@ public final class Compiler {
         return answer(a);
     }
 
+    /** {@code deployment/plan}: the operation's request JSON in, its answer out ({@code Boundary.deploymentPlan}). */
+    @CEntryPoint(name = "lite_deployment_plan")
+    static CCharPointer deploymentPlan(IsolateThread thread, CCharPointer request) {
+        String a;
+        try {
+            String r = text(request);
+            a = Folded.of(() -> Boundary.deploymentPlan(r));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
+    /** {@code deployment/rights}: the operation's request JSON in, its answer out ({@code Boundary.deploymentRights}). */
+    @CEntryPoint(name = "lite_deployment_rights")
+    static CCharPointer deploymentRights(IsolateThread thread, CCharPointer request) {
+        String a;
+        try {
+            String r = text(request);
+            a = Folded.of(() -> Boundary.deploymentRights(r));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
+    /** {@code rule/query}: the operation's request JSON in, its answer out ({@code Boundary.ruleQuery}). */
+    @CEntryPoint(name = "lite_rule_query")
+    static CCharPointer ruleQuery(IsolateThread thread, CCharPointer request) {
+        String a;
+        try {
+            String r = text(request);
+            a = Folded.of(() -> Boundary.ruleQuery(r));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
     /** {@code model/createClass}: the operation's request JSON in, its answer out ({@code Boundary.modelCreateClass}). */
     @CEntryPoint(name = "lite_model_create_class")
     static CCharPointer modelCreateClass(IsolateThread thread, CCharPointer request) {
@@ -506,7 +609,7 @@ public final class Compiler {
 
     // ---- a held model (the binding's cache, the spec's §7a): query/plan and query/type over the model a handle holds
 
-    /** {@code query/plan} over a held model: {@code {query, runtime}} in, {@code {plan}} out ({@code Boundary.queryPlanHeld}). */
+    /** {@code query/plan} over a held model: {@code {query, runtime?}} in, {@code {plan}} out ({@code Boundary.queryPlanHeld}). */
     @CEntryPoint(name = "lite_query_plan_held")
     static CCharPointer queryPlanHeld(IsolateThread thread, CCharPointer handle, CCharPointer request) {
         String a;

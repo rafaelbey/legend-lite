@@ -4,15 +4,32 @@
 // planned query's rows typed by its plan (typedByPlan). No send, no plan (//engine-client:records); engine.ts and
 // duckdb.ts re-export them for their importers.
 
+import type { Site } from './declared-raises.ts';
 import type { Plan } from './relation-type.ts';
 import type { Receipt } from './receipt.ts';
 import type { ResultTable, Scalar } from './result.ts';
 import type { PlannedSql } from './planned-sql.ts';
+import type { PlanValue } from './requests.ts';
+import { saidInJson } from './types.ts';
+import { heldIn } from './values.ts';
 
 /** A raw read's column: its name and values, and NO Pure type -- no compiler typed it. */
 export interface RawColumn {
   readonly name: string;
   readonly values: readonly Scalar[];
+}
+
+/** Rows `offset` to `offset + count` of a result, in its order: the part of it a grid shows (a viewport). */
+export interface ResultWindow {
+  readonly offset: number;
+  readonly count: number;
+}
+
+/** A window of a result: its rows, where the first of them is in the result, and how many rows the result has. */
+export interface WindowedResult {
+  readonly rows: ResultTable;
+  readonly offset: number;
+  readonly total: number;
 }
 
 /** What raw SQL returns: DDL, a DESCRIBE, a count -- SQL no planner wrote. */
@@ -46,6 +63,12 @@ export interface QueryEngine {
   // (a plan's `params` -- the values its statement binds, M3 -- are bound by `execute` and `stream`, or refused by name by
   // an engine that binds none: never dropped)
   /**
+   * A WINDOW of a planned query's result, and the result's size: what a grid of more rows than a page holds asks for
+   * (docs/DEEPHAVEN_PLAN_2026_10_22.md V1). An engine that keeps a result where it ran and follows part of it (a
+   * Deephaven server's viewport) has it; one without it is asked for the whole result (`execute`).
+   */
+  executeWindow?(plan: Plan, epoch: number, window: ResultWindow, signal?: AbortSignal): Promise<WindowedResult>;
+  /**
    * Run a PLANNED query and hand its rows over a chunk at a time, as the engine produces
    * them, each typed by the plan like `execute`'s; none is kept, so a whole table can pass
    * through in flat memory (reading every row of a column, `JsonColumnReader.all`).
@@ -58,9 +81,12 @@ export interface QueryEngine {
    * values, no types. Same `signal` rules. `params`: the values its `?`s bind, in order (a plan's data: payloads,
    * plan-params.ts, the tenets audit's M3; a run's parameters, typed by their declarations, plan-runner.ts
    * checkParameters: 2026-11-17, the edge program's HOST stream); an engine that binds none refuses them by name, never
-   * runs the text alone.
+   * runs the text alone. `sites`: what its raises mean, where its plan gives them.
    */
-  run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: readonly (string | number | bigint | boolean | null)[]): Promise<RawTable>;
+  run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: readonly PlanValue[],
+    sites?: readonly Site[]): Promise<RawTable>;
+  /** Each statement that `run` sends goes by itself, to a session that its server has set up (`PlanSession.alone`). */
+  readonly alone?: boolean;
   close(): Promise<void>;
 }
 
@@ -74,35 +100,49 @@ export interface PointedEngine extends QueryEngine {
 /** The connection as a plan holds it (DuckDbEngine.exclusive): no other query between its statements. */
 export interface HeldConnection {
   /** A statement's rows, each its values by column; one with values to bind, prepared and run with them (refused by
-   *  name where the connection prepares none). */
-  rows(sql: PlannedSql, params: readonly (string | number | bigint | boolean | null)[]): Promise<unknown[][]>;
+   *  name where the connection prepares none). `sites`: what its raises mean, where its plan gives them. */
+  rows(sql: PlannedSql, params: readonly PlanValue[], sites?: readonly Site[]): Promise<unknown[][]>;
   /** A statement's answer decoded as the engine's queries are (a catalog read inside the hold). */
-  table(sql: PlannedSql): Promise<RawTable>;
+  table(sql: PlannedSql, sites?: readonly Site[]): Promise<RawTable>;
   /**
    * One Arrow IPC stream's rows into `target` by the connection's own Arrow import, no statement spelled: `create` makes
    * the table, else the rows are appended -- a planned stream step's chunks (plan-runner.ts runLoad: a snapshot from a
    * remote plane, in the step's transaction). A connection without the import refuses it by name.
    */
   insertArrow(bytes: Uint8Array, target: { readonly schema?: string; readonly table: string }, create: boolean): Promise<void>;
+  /** A query's answer made a table as the database wrote it, no value of it read here: how many rows. */
+  answerInto(sql: PlannedSql, table: string): Promise<number>;
 }
 
 /**
  * A planned query's rows, typed by its plan. The engine decoded the values; the
  * compiler says what they are. A result column the plan does not type is REFUSED: the
- * two disagree about the query's shape, a bug to surface, never a gap to fill.
+ * two disagree about the query's shape, a bug to surface, never a gap to fill. A cell that is said by its JSON is what that
+ * holds.
  */
 export function typedByPlan(raw: RawTable, plan: Plan): ResultTable {
-  const types = new Map(plan.columns.map((c) => [c.name, c.type]));
+  const typed = new Map(plan.columns.map((c) => [c.name, c]));
   return {
     ...raw,
-    columns: raw.columns.map((c) => {
-      const type = types.get(c.name);
-      if (type === undefined) {
-        throw new QueryError(`the plan does not type the result column '${c.name}'`, plan.sql);
+    columns: raw.columns.map(({ name, values }) => {
+      const its = typed.get(name);
+      if (its === undefined) {
+        throw new QueryError(`the plan does not type the result column '${name}'`, plan.sql);
       }
-      return { name: c.name, type, values: c.values };
+      return { name, type: its.type, values: saidInJson(its) ? values.map((v) => (v === null ? v : heldIn(v as string))) : values };
     }),
   };
+}
+
+/**
+ * `plan`'s statement as an engine that sends text sends it. A plan that carries a request is REFUSED by name: its
+ * statement is sent as that request, by a session of the database that reads it (relation-type.ts `Plan.request`:
+ * Deephaven's, deephaven.ts), and its text is the readable form, no SQL -- never sent in the request's place
+ * (docs/designs/2026-12-17-deephaven-statement-request.md; 2026-12-18, the landing's browser unit).
+ */
+export function sentAsText(plan: Plan): PlannedSql {
+  if (plan.request !== undefined) throw new QueryError('a statement sent as its request is not sent as text', plan.sql);
+  return plan.sql;
 }
 
 /** Thrown for a query the engine rejected, carrying the SQL for triage. */

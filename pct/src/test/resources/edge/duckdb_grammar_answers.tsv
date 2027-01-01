@@ -65,7 +65,7 @@ testDecimalDivide	002	VALUE	type=ExprType[type=FLOAT, multiplicity=Bounded[lower
 testDecimalDivide	003	VALUE	type=ExprType[type=FLOAT, multiplicity=Bounded[lower=1, upper=1]] values=Double:-2.0;
 testDecimalDivide	004	VALUE	type=ExprType[type=FLOAT, multiplicity=Bounded[lower=1, upper=1]] values=Double:-0.5;
 testDecimalDivide	005	VALUE	type=ExprType[type=FLOAT, multiplicity=Bounded[lower=1, upper=1]] values=Double:1.0;
-testDecimalDivide	006	VALUE	type=ExprType[type=DECIMAL, multiplicity=Bounded[lower=1, upper=1]] values=BigDecimal:-31.42;
+testDecimalDivide	006	VALUE	type=ExprType[type=DECIMAL, multiplicity=Bounded[lower=1, upper=1]] values=BigDecimal:-31.41;
 testDecimalMinus	001	VALUE	type=ExprType[type=DECIMAL, multiplicity=Bounded[lower=1, upper=1]] values=BigDecimal:-4.0;
 testDecimalMinus	002	VALUE	type=ExprType[type=DECIMAL, multiplicity=Bounded[lower=1, upper=1]] values=BigDecimal:-4.0;
 testDecimalMinus	003	VALUE	type=ExprType[type=DECIMAL, multiplicity=Bounded[lower=1, upper=1]] values=BigDecimal:-7.0;

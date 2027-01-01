@@ -34,9 +34,11 @@ public final class WasmEntry {
             case "arrowChunk" -> ArrowIpcReader.read(binding.arrowChunk(result), List.of()).size();
             case "cancel" -> binding.cancel(a, a);
             case "closeStatement" -> binding.closeStatement(a, a);
-            case "openSession" -> binding.openSession(a, a);
+            case "openSession" -> binding.openSession(a, a.length(), a);
             case "session" -> binding.session(result);
             case "closeSession" -> binding.closeSession(a, a);
+            case "sendFile" -> binding.sendFile(a, a, a);
+            case "file" -> binding.file(result);
             case "historyCall" -> binding.history(a.length(), a);
             case "history" -> binding.history(result);
             case "objectsCall" -> binding.objects(a, a);

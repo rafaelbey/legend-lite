@@ -73,6 +73,15 @@ final class StressCorpus {
         return out;
     }
 
+    /** The files {@link StressExclusions} leaves out, by name. */
+    static List<File> excludedFiles() throws Exception {
+        List<File> out = new ArrayList<>();
+        for (String name : StressExclusions.EXCLUDED.keySet().stream().sorted().toList()) {
+            out.add(new File(name, java.util.Objects.requireNonNull(resource("/stress/" + name, true))));
+        }
+        return out;
+    }
+
     private static String resource(String name, boolean required) throws java.io.IOException {
         try (var in = StressCorpus.class.getResourceAsStream(name)) {
             if (in == null) {

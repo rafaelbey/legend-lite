@@ -121,7 +121,7 @@ const relationOf = (source: ValueSpecification): string => toJson(lambda([], sou
 function compilerOf(calls: HostCalls): { readonly reading: QueryReading; readonly dispose: () => void } {
   const planner = new LitePlanner({ model: '', runtime: '', worker: () => hostWorker(calls) });
   return {
-    reading: { elements: (text) => planner.modelElements(text), parse: (text) => planner.parse(text) },
+    reading: { elements: (text, kinds) => planner.modelElements(text, kinds), parse: (text) => planner.parse(text) },
     dispose: () => planner.dispose(),
   };
 }

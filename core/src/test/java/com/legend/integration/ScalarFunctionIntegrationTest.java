@@ -694,6 +694,40 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
         assertNotNull(result);
     }
 
+    // ==================== A conditional over lists ====================
+
+    @Test
+    @DisplayName("an if with a list on one side and one value on the other is the list of that value")
+    void anIfWithAListOnOneSideIsAList() {
+        answers("|if('a' == 'a', |['none'], |'a,b'->split(','))", "none");
+        answers("|if('a' == 'b', |['none'], |'a,b'->split(','))", "a", "b");
+        answers("|if('a' == 'b', |[1, 2], |3)->map(x|$x + 1)", 4L);
+        answers("|if('a' == 'b', |[1, 2], |3)->first()", 3L);
+        answers("|if('a' == 'b', |[1, 2], |3)->contains(3)", true);
+        answers("|if('a' == 'b', |[1, 2, 3], |4)->sum()", 4L);
+        // a value that is absent is no element
+        answers("|if('a' == 'a', |[1]->filter(x|$x > 5)->first(), |[4, 5])->size()", 0L);
+        // an if inside a side, and an if concatenated
+        answers("|if('a' == 'a', |if('a' == 'b', |1, |[2, 3]), |4)", 2L, 3L);
+        answers("|if('a' == 'a', |[1, 2], |[3, 4])->concatenate(5)", 1L, 2L, 5L);
+        answers("|if('a' == 'a', |1, |[3, 4])->concatenate(5)", 1L, 5L);
+        // a condition each row decides
+        assertEquals(java.util.List.of(java.util.List.of("Bob"), java.util.List.of("Jane"), java.util.List.of("a+b")),
+                executeRelation("model::Person.all()->sortBy(p|$p.firstName)->project(~[n: p|if($p.age == 30, |['a', 'b'],"
+                        + " |$p.firstName)->joinStrings('+')])").rows());
+    }
+
+    @Test
+    @DisplayName("an enumeration value's name is read inside a lambda over a list of them")
+    void anEnumerationValuesNameInsideALambda() {
+        answers("|[DurationUnit.DAYS, DurationUnit.HOURS]->map(u|$u.name)", "DAYS", "HOURS");
+        answers("|[DurationUnit.DAYS, DurationUnit.HOURS]->filter(u|$u.name == 'DAYS')->size()", 1L);
+    }
+
+    private void answers(String query, Object... values) {
+        assertEquals(java.util.Arrays.stream(values).map(java.util.List::of).toList(), executeRelation(query).rows(), query);
+    }
+
     // ==================== PCT RelationFunctions: write ====================
 
     @Test

@@ -1,0 +1,8 @@
+Chromium 158.0.8127.88
+compile JSON (PMCD)      A median   373  B median   393  median of A/B per pair 0.977  (B faster in 11/30)
+compile text             A median   406  B median   391  median of A/B per pair 1.035  (B faster in 18/30)
+jsonToGrammar/model      A median   180  B median   183  median of A/B per pair 1.007  (B faster in 16/30)
+lambdaReturnType JSON    A median   256  B median   259  median of A/B per pair 0.987  (B faster in 11/30)
+lambdaRelationType JSON  A median   264  B median   271  median of A/B per pair 0.992  (B faster in 13/30)
+lambdaReturnType, a call A median   266  B median   271  median of A/B per pair 0.982  (B faster in 13/30)
+model/check (lite)       A median  1003  B median   995  median of A/B per pair 0.991  (B faster in 12/30)

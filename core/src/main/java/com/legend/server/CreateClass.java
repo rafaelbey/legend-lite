@@ -469,11 +469,13 @@ final class CreateClass {
                 + String.join("+\n", parts) + ";\n  }#\n}\n";
     }
 
-    /** One CSV cell: quoted when it holds a comma or a quote, its quotes doubled (RFC 4180, the relational CSV
-     *  reader's rule). An empty text and a null are one empty field: the relational CSV reader (setup's CsvSeed) reads
-     *  an empty cell, quoted or not, as null -- a sample keeps no empty text apart from a missing value. */
-    private static String cell(String text) {
-        return text.indexOf(',') < 0 && text.indexOf('"') < 0 ? text : "\"" + text.replace("\"", "\"\"") + "\"";
+    /** One CSV cell: quoted when it holds a comma or a quote, its quotes and its backslashes doubled, which the
+     *  relational CSV reader (setup's CsvSeed) reads back as they were. An empty text and a null are one empty field:
+     *  the reader reads an empty cell, quoted or not, as null -- a sample keeps no empty text apart from a missing
+     *  value. */
+    static String cell(String text) {
+        return text.indexOf(',') < 0 && text.indexOf('"') < 0 ? text
+                : "\"" + text.replace("\\", "\\\\").replace("\"", "\"\"") + "\"";
     }
 
     /**

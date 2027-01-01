@@ -91,4 +91,79 @@ Follow-up (2026-12-10, `claude/heavy-d2-followup`): path 5's own database is now
 path's clock starts (only the query is timed; the peak heap leaves out the garbage of opening it, but still counts
 both databases' live objects), and it is closed if its setting up throws (`SeamBenchmark.TextDatabase.apart(connect,
 setUp)`). A setting up or closing that fails now fails the test, as the harness's error, where before it was
-printed as path 5's outcome; neither happens on H2 2.5.252.
+printed as path 5's outcome; neither happens on H2 2.5.252 (the closing does fail: section 7).
+
+## 7. Path 5's bare OutOfMemoryError (2026-12-18), and path 5 in a JVM of its own (2026-12-20)
+
+Section 6 ends "neither happens on H2 2.5.252". The closing does fail, where path 5's error comes through as a bare
+`OutOfMemoryError` and not as H2's own "Out of memory". Seen on `//core:seam_benchmark_small_heap`
+(`SeamBenchmarkH2Test.h2Lazy`), two ways:
+
+- **In CI**, the heavy run of pull request 349 (run 50299766563, job `extra-02: nightly_reports 3`, first attempt):
+  the first try ended with the launcher's exit 4; its retry printed path 5's `OutOfMemoryError | peakHeap=369MB` and
+  then failed in `SeamBenchmark$TextDatabase$Opened.close` with "The database has been closed [90098-252]". The
+  job's one re-run passed with nothing changed.
+- **On a cloud session's machine**, 2 runs of 2, on that pull request's tree and on plain `main` (`8b137f6e6a`): after
+  `h2 lazy | 4 ... drained`, a bare `java.lang.OutOfMemoryError: Java heap space` with no line for path 5, and exit 4
+  (an error escaped the JUnit launcher).
+- **The nights** of 2026-12-19 00:47 and 12:43 and 2026-12-20 00:48 (runs 50420689063, 50488861825 and 50561336869,
+  job `extra-02`) failed on this target alone, both attempts each, every attempt on path 5 of H2 lazy: either it
+  printed `OutOfMemoryError` and the closing of its database then met "The database has been closed [90098-252]"
+  (exit 1, each first attempt on the 19th), or a second error escaped after `h2 lazy | 4 ... drained` (exit 4, once
+  inside JUnit's own class loading). The night of 2026-12-18 00:48 (run 50195715681) had passed it only on its retry.
+
+**The reading** (not proven line by line: the second error prints no stack): after a bare error the path's own
+database still holds the heap until it is closed, so the harness's next allocation can run out as well, outside every
+catch; and H2 may have begun shutting the database down, so the closing that follows can meet a closed database.
+
+**Tried first, in the test's JVM** (pull request 351, 2026-12-18, not landed): where path 5 ended in a bare error, its
+own database was closed at once, a closing that ran out tried again after a collection, and H2's "database is closed"
+taken as path 5's outcome. It passed on the session's machine, and failed in its heavy run (run 50313815321, job
+155198791318, both attempts): the closing itself ran out of memory inside H2 (`JdbcConnection.close`, "Out of memory.
+[90108-252]"). The launcher read 255 MB of the 256 MB heap in use after a full collection, but that is the whole
+run's live peak (a passing run prints the same, from plain H2's paths 4 and 1'), so it does not show what held the
+heap when the closing ran out. A reserve of memory freed on the error, tried in a session, failed 1 run of 12. A JVM
+the path has run out of memory in cannot be relied on to go on.
+
+**The fix** (`SeamBenchmark.Apart`, test code only): H2's path 5 runs in a JVM of its own, which no error of it
+outlives. The test's JVM starts it from its own Java, class path and maximum heap (its `-Xmx`, read, never written down:
+256 MB in the small-heap run, 2 GB in the other) and its clock, locale, encoding, temporary folder and two of the
+benchmark's switches: `seam.jfr`, which the measuring reads, and `seam.heap`, which only the test's JVM uses (passed,
+it changes nothing; `seam.crc` and `seam.sample` are not passed, and touch no path 5). While it runs, the target holds
+two heaps of that size where Bazel's scheduler counts one (its `memory_mb`, `tools/junit/defs.bzl`): 512 MB in the
+small-heap run, 4 GB in the other; each target says so beside its `memory_mb`. The child opens its database from the URL
+the H2 test hands in, sets it up with that test's statements (lazy execution where the test's connection has it, the
+same `bench` of the same rows), measures the path as the harness does in a test's JVM (`SeamBenchmark.measure`), prints
+its line and ends at once, closing nothing. The test's JVM prints that line as path 5's. Where an `OutOfMemoryError`
+ends the child's measuring before its line is out (one anywhere in `measure` but the path's own, which `measure`
+catches and prints), the child ends with its own exit code (99), and the test's JVM records path 5's outcome as
+`OutOfMemoryError`, its time and peak `-` (the child could not print them). Anything else fails the
+test by name: a child that does not start, outlasts ten minutes, ends any other way, or prints anything but its one
+line. The test's JVM keeps no database of path 5's, so nothing of that path is left in it to fail after it, and what
+pull request 351 first added there (the closing at once, its retries, H2's error code handed in) is gone. DuckDB's path
+5 stays on the measured connection: its error comes back cleanly. The harness names no database
+(`DialectLeakRatchetTest`): the URL and the statements are the H2 test's.
+
+**The proof** (2026-12-20, on a cloud session's machine; this branch merged with `main` at `2be367d286`):
+
+- `//core:seam_benchmark_small_heap`, 3 runs of 3 (`--runs_per_test=3`, no cached results): passed, each run's five
+  tests passing. In each, H2's path 5 ran in its own JVM and ended in H2's own `Out of memory`
+  (`JdbcSQLNonTransientConnectionException`), the outcome sections 1 and 2 record: on H2 lazy at 10136, 11256 and 10981
+  ms, peak 361 to 363 MB; on plain H2 at 2994, 2666 and 2465 ms, peak 306 to 307 MB. Every later path of H2 lazy
+  drained, at 78 MB. DuckDB's path 5 printed its own `SQLException: Invalid Error: Java heap space`, as before.
+- `//core:seam_benchmark` (2 GB), once: passed, its five tests passing. H2's path 5, in its own JVM at 2 GB, drained on
+  both: H2 lazy in 5078 ms (peak 1179 MB), plain H2 in 5492 ms (peak 1976 MB), 146,202,008 characters each.
+- The child's ending 99 did not come in these runs: H2 turned the error into its own every time. How the test's JVM
+  reads each way a child can end was checked by a throwaway program, not committed: exit 0 with its one line is printed
+  as it is; 99 with nothing, or with a line cut short, is recorded as `OutOfMemoryError`; 99 after a whole line, 0 with
+  nothing, 1, 3, two lines, a line without its end, a time that is no number, or another run's name each fail the test
+  by name; a child whose database does not open, or whose setting up fails, ends with 1 and fails the test, its error on
+  the test's log.
+- `//core:guardrails`, `//core:census` (which holds `DialectLeakRatchetTest`: the harness names no database) and
+  `//compatibility/test-runner:guardrails`: passed.
+- **In CI**, the heavy run of pull request 351 (run 50613146872, job 156173934106, `extra-02`, 2026-12-20):
+  `//core:seam_benchmark` passed in 396.3 s and `//core:seam_benchmark_small_heap` in 331.4 s, each on its first
+  attempt, the two overlapping (the job took 7.5 minutes in all).
+
+No product answer, baseline, ledger or register row moves, and no path is dropped: path 5 still runs on H2 at both
+heaps and its line still says what happened.

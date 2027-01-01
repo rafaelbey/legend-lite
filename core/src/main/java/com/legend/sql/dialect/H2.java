@@ -31,6 +31,12 @@ import java.util.Set;
  */
 public class H2 extends AnsiSqlRenderer {
 
+    /** {@inheritDoc} A comparison is read first here. */
+    @Override
+    protected int ofIs() {
+        return 4;
+    }
+
     @Override
     protected String product() {
         return "H2";
@@ -165,11 +171,13 @@ public class H2 extends AnsiSqlRenderer {
         // a lateral that only filters its source by the row before it: a join (CorrelatedFiltersAsJoins)
         ps.add(new CorrelatedFiltersAsJoins());
         ps.add(new AggregatesDeliverDouble(java.util.Set.of(com.legend.sql.SqlAgg.Fn.AVG)));
+        // an aggregate is worked out where it is written here: one over a select of its values is written in that select
+        ps.add(new ValuesInTheirAggregates());
         // a select that only names its subselect's columns folded into it: H2 plans each nested derived table again at
         // every level above it (ProjectionWrapsFold)
         ps.add(new ProjectionWrapsFold(n -> n.toUpperCase(java.util.Locale.ROOT)));   // a bare name labelled in upper case
         // and a select over one subselect merged into it where the answer is kept (SelectMerge, 2026-11-04)
-        ps.add(new SelectMerge(n -> n.toUpperCase(java.util.Locale.ROOT), SelectMerge.IN_PLACE));
+        ps.add(new SelectMerge(n -> n.toUpperCase(java.util.Locale.ROOT), SelectMerge.IN_PLACE, true));
         // and a chain of windowed levels laid out again, each value once (SelectLayers, 2026-11-04, #169)
         ps.add(new SelectLayers(n -> n.toUpperCase(java.util.Locale.ROOT)));
         // (SharedRelationsInPlace.bindingAValue went 2026-11-06, with main's H2 2.5.252: a shared relation that binds a
@@ -177,6 +185,7 @@ public class H2 extends AnsiSqlRenderer {
         // (GridReportCtesInline went 2026-11-05: H2 2.5.252 keeps a bound parameter inside a common table expression
         // another one reads, which 2.1.214 and 2.2.224 lost -- H2LostCteParameterTest, which pinned the defect, failed
         // on the new H2 as it was written to, and went with the pass)
+        ps.add(new KeysWrittenOnce());
         // LAST: every source the passes above introduced is in scope when
         // references take their source's spelling (Phase 1, batch 135)
         ps.add(new SourceSpelling());
@@ -397,6 +406,18 @@ public class H2 extends AnsiSqlRenderer {
         return m;
     }
 
+    /** A table inside a query reads its own rows alone in H2, never the row around that query. */
+    @Override
+    protected SqlWriter subselectSource(SqlWriter writer, com.legend.sql.SqlSource.Subselect sub, int depth) {
+        // what else H2 has no form of is the reason first
+        SqlWriter written = super.subselectSource(writer, sub, depth);
+        if (com.legend.sql.OuterReads.in(sub.inner())) {
+            throw new DialectCapability("rows of each row's own, sorted, cut or told apart, reached H2, where a table inside"
+                    + " a query does not read the row around it");
+        }
+        return written;
+    }
+
     /** A list's elements with their places ({@link com.legend.sql.SqlSource.ListElements}): a list literal as a UNION
      *  ALL of one-row selects, each the element under the element's column and its place -- the explosion it replaces,
      *  with the place (H2 holds a list as JSON, whose UNNEST answers JSON values, and an array would keep each
@@ -551,6 +572,16 @@ public class H2 extends AnsiSqlRenderer {
     /** A parameter's cast type: its type's, a date-time's to the nanosecond. */
     private String parameterTypeName(com.legend.sql.SqlType t) {
         return t == com.legend.sql.SqlType.Scalar.TIMESTAMP ? "TIMESTAMP(9)" : castTypeName(t);
+    }
+
+    /** {@inheritDoc} The JSON text without its quotes: a date's has no escape for the cast to decode. A JSON null's is the
+     *  word, a string's in quotes, blanks until the null is taken out. */
+    @Override
+    protected SqlExpr dateText(SqlExpr text) {
+        return text instanceof SqlExpr.Cast c && navigation(c.value())
+                ? SqlExpr.Call.of(SqlFn.TRIM, SqlExpr.Call.of(SqlFn.NULLIF, SqlExpr.Call.of(SqlFn.REPLACE, c.value(),
+                        new SqlExpr.StringLit("\""), new SqlExpr.StringLit(" ")), new SqlExpr.StringLit("null")))
+                : text;
     }
 
     /** H2 types a placeholder when it prepares it, so each declared kind is cast to the closest fixed type (D1, ruled
@@ -713,7 +744,7 @@ public class H2 extends AnsiSqlRenderer {
             case GUID -> writer.append("CAST(uuid() AS VARCHAR)");
             case RANDOM -> writer.append("RAND()");
             case TODAY -> writer.append("current_date");
-            case NOW -> writer.append("now()");
+            case NOW, CLOCK -> writer.append("now()");
             case DATE_TRUNC_DAY -> castAs(writer, c.args().get(0), "DATE");
             // a week starts on Monday, Pure's (firstDayOfWeek is mostRecentDayOfWeek(Monday), legend-engine's
             // dateExtension.pure): H2's 'week' starts on the session locale's first day, Sunday under en_US (measured,
@@ -721,6 +752,7 @@ public class H2 extends AnsiSqlRenderer {
             // 2014-12-01); its 'iso_week' starts on Monday
             case DATE_TRUNC -> dateTruncDateGrained(writer, c.args(), stringLit(part(a.get(0)) == com.legend.sql.DatePart.WEEK
                     ? "iso_week" : datePart(part(a.get(0))).toLowerCase(java.util.Locale.ROOT)));
+            case ASKED_BEFORE -> throw askedNothingBefore();
             case CURRENT_USER_FN -> writer.append("current_user");
             case IS_DISTINCT_FROM, NULL_SAFE_NOT_EQUAL, NULL_SAFE_EQUAL, SAME_IN_ORDER, SAME_IN_ANY_ORDER -> nullSafe(writer, c);
             // parseDate(text): the ISO text as a timestamp
@@ -732,8 +764,7 @@ public class H2 extends AnsiSqlRenderer {
             case FLOAT_TO_TEXT -> floatToText(writer, c.args().get(0));
             // a Float's full-precision text: H2's own cast (Java's shortest digits, which read back)
             case FLOAT_FULL_TEXT -> castAs(writer, c.args().get(0), "VARCHAR");
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
-                    throw expandedFirst(c);
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF -> throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case LIST_FILTER, LIST_TRANSFORM, LIST_CONCAT, LIST_GET, LIST_AT, LIST_POSITION, LIST_ZIP, LIST_DISTINCT,
                  LIST_APPEND, LIST_SUM, LIST_MIN, LIST_MAX, LIST_AVG, LIST_MEDIAN, LIST_MODE, LIST_SORT,
@@ -741,6 +772,7 @@ public class H2 extends AnsiSqlRenderer {
                  LIST_BOOL_AND, LIST_BOOL_OR, LIST_REVERSE, TYPEOF -> listCall(writer, c.fn(), c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case STRUCT_INSERT -> structInsert(writer, c.args());
             case UNNEST -> unnestProjection(writer, c.args());
             case ROUND -> roundHalfEven(writer, c.args());
@@ -765,7 +797,8 @@ public class H2 extends AnsiSqlRenderer {
             case EXP -> writer.function("exp", c.args());
             case LN -> writer.function("ln", c.args());
             case LOG10 -> writer.function("log10", c.args());
-            case POW -> writer.function("power", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || ").expr(a.get(1), 7).append(" AS DOUBLE PRECISION)")
+                    : writer.function("power", a);
             case SIN -> writer.function("sin", c.args());
             case COS -> writer.function("cos", c.args());
             case TAN -> writer.function("tan", c.args());
@@ -835,7 +868,7 @@ public class H2 extends AnsiSqlRenderer {
             case STRFTIME -> writer.function("formatdatetime", c.args());
             case STRPTIME -> writer.function("parsedatetime", c.args());
             case JSON_TYPE -> jsonType(writer, c.args().get(0));
-            case JSON_ARRAY_LENGTH -> writer.function("json_array_length", c.args());
+            case JSON_ARRAY_LENGTH -> writer.function("CARDINALITY", c.args());
             case JSON_PRETTY -> writer.function("json_pretty", c.args());
             // refused by name (D1, measured 2026-10-13: H2 cannot run DuckDB's spelling)
             case JSON_MERGE_PATCH ->
@@ -1228,7 +1261,7 @@ public class H2 extends AnsiSqlRenderer {
             case VAR_POP -> h2Aggregate(writer, "VAR_POP", r);
             case MEDIAN -> h2Aggregate(writer, "MEDIAN", r);
             case MODE -> h2Aggregate(writer, "MODE", r);
-            case STRING_AGG -> h2Aggregate(writer, "STRING_AGG", r);
+            case STRING_AGG -> stringAgg(writer, r);
             case LIST -> r.args().size() == 1 && !r.distinct() ? listOfValues(writer, r)
                     : h2Aggregate(writer, "LIST", r);
             // the reducer's single order key IS the within-group order (a descending percentile); none = ascending
@@ -1246,6 +1279,8 @@ public class H2 extends AnsiSqlRenderer {
             case VARIANCE -> h2Aggregate(writer, "VARIANCE", r);
             case STDDEV -> h2Aggregate(writer, "STDDEV", r);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            // lite's ema, an ordered window's: no spelling here yet
+            case EMA -> throw unspelled(r);
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
@@ -1312,6 +1347,20 @@ public class H2 extends AnsiSqlRenderer {
                         : k.nullOrder() == com.legend.sql.SqlSelect.SortKey.NullOrder.NULLS_FIRST
                                 ? " NULLS FIRST" : " NULLS LAST"))
                 .append(")");
+    }
+
+    /** H2 reads STRING_AGG's separator as it prepares the statement, before a parameter has its value: one from a
+     *  query's parameter would be dropped without a word, so it is refused. */
+    private SqlWriter stringAgg(SqlWriter writer, com.legend.sql.SqlAgg.Reducer r) {
+        if (r.args().size() > 1 && holdsAParameter(r.args().get(1))) {
+            throw new DialectCapability("a joinStrings separator from a query's parameter reached H2, which reads the"
+                    + " separator before the parameter has its value");
+        }
+        return h2Aggregate(writer, "STRING_AGG", r);
+    }
+
+    private static boolean holdsAParameter(SqlExpr e) {
+        return e instanceof SqlExpr.PlanParam || e.children().stream().anyMatch(H2::holdsAParameter);
     }
 
     /** Pure's first() over a group is ANY non-empty value (empties
@@ -1409,8 +1458,7 @@ public class H2 extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("COALESCE(JSON_ARRAYAGG(").expr(j.value(), 0);
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.expr(k.expr(), 0)
-                    .append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST"));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey);
         }
         return writer.append("), JSON '[]')");
     }

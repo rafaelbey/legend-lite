@@ -18,7 +18,7 @@ use crate::jcat;
 use crate::jtypes::JStr;
 use crate::lexer::TokenType;
 use crate::nodes::lambda;
-use crate::records::{Element, PText, ValueSpecification};
+use crate::records::{Element, LambdaFunction, PText, ValueSpecification};
 use crate::spec_parser::parse_tokens;
 use crate::ustr::{eq, last_index_of_str};
 use std::collections::HashSet;
@@ -147,6 +147,17 @@ pub fn spec_to_semicolon<'s>(c: &mut impl Cursor<'s>) -> R<ValueSpecification> {
 /// no span (the engine's walkers call `visitLambda` unconditionally).
 pub fn lambda_to_semicolon<'s>(c: &mut impl Cursor<'s>) -> R<ValueSpecification> {
     Ok(as_lambda(spec_to_semicolon(c)?))
+}
+
+/// `SectionParse.lambdaToSemicolon` as main's records hold its answer since e1ec68ff6f (stage R): the
+/// `LambdaFunction` itself -- a lambda as it is, a bare expression wrapped as a parameterless lambda with no span --
+/// where the component is declared a `LambdaFunction` (the DataQuality records' `filter`, `query`, `assertion`,
+/// `source`, `target`).
+pub fn lambda_function_to_semicolon<'s>(c: &mut impl Cursor<'s>) -> R<Arc<LambdaFunction>> {
+    Ok(match spec_to_semicolon(c)? {
+        ValueSpecification::LambdaFunction(l) => l,
+        other => Arc::new(lambda([], [other], None)),
+    })
 }
 
 /// A query or an assertion as the wire carries it: a lambda as it is, any other expression wrapped as a parameterless

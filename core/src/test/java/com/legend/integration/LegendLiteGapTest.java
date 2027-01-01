@@ -40,6 +40,48 @@ class LegendLiteGapTest {
         assertNull(reject(src), label + " is expected to be ACCEPTED at model build");
     }
 
+    /** A gap of lite's in a mapping is no model error (the normalizer on demand, 2026-12-16; register row S1): the
+     *  model compiles, as legend-engine compiles it, and the class is refused when a query needs it, naming the
+     *  gap. */
+    private void refusedWhenUsed(String label, String fragment, String src, String mapping, String classFqn) {
+        assertNull(reject(src), label + " is a gap of lite's, never a model error: the model compiles");
+        var model = com.legend.Compiler.compileModel(src);
+        String poison = model.mappingPoison(mapping, classFqn).map(com.legend.model.Withheld::reason).orElseGet(
+                () -> com.legend.testing.TypedCode.unwritten(model).get(mapping + "$class$" + classFqn));
+        assertNotNull(poison, label + " is realized now — the gap has CLOSED. Remove it from "
+                + "this test and from the exclusion that skips it.");
+        assertTrue(poison.contains(fragment),
+                label + " is still refused but with a different message, so the reason for the "
+                        + "exclusion may have changed: " + poison);
+    }
+
+    /** A gap of lite's in a line of {@code demo::Tgt}'s set is no model error (register row S1): the model compiles,
+     *  as legend-engine compiles it, and a query that reads the line's {@code property} is refused, naming the gap;
+     *  one that reads the set's others answers. */
+    private void refusedWhereRead(String label, String fragment, String src, String property) {
+        assertEquals(List.of(), com.legend.Compiler.compileErrors(src),
+                label + " is a gap of lite's, never a model error: the model compiles");
+        var ctx = com.legend.Compiler.compileModel(src + """
+                ###Runtime
+                Runtime demo::R
+                {
+                  mappings: [demo::M];
+                  connections: [ ModelStore: [ j: #{ JsonModelConnection { class: demo::Src;
+                    url: 'data:application/json,[{"k":"a"}]'; } }# ] ];
+                }
+                """);
+        java.util.function.Consumer<String> fetch = read -> com.legend.Compiler.query(ctx, "|demo::Tgt.all()->graphFetch("
+                + "#{demo::Tgt{" + read + "}}#)->serialize(#{demo::Tgt{" + read + "}}#)->from(demo::M, demo::R)")
+                .plan("demo::R");
+        fetch.accept("k");
+        Throwable refused = assertThrows(Throwable.class, () -> fetch.accept(property), label + " is realized now — "
+                + "the gap has CLOSED. Remove it from this test and from the exclusion that skips it.");
+        assertTrue(refused.getMessage().contains("property '" + property + "' of 'demo::Tgt' is not supported")
+                        && refused.getMessage().contains(fragment),
+                label + " is still refused but with a different message, so the reason for the "
+                        + "exclusion may have changed: " + refused);
+    }
+
     private void rejectsWith(String label, String fragment, String src) {
         String msg = reject(src);
         assertNotNull(msg, label + " now compiles — the gap has CLOSED. Remove it from "
@@ -64,14 +106,16 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("cross-store and model-level association mappings are refused by kind")
+    @DisplayName("an association mapping of an association the model has not is refused, whatever its kind")
     void associationMappingKinds() {
-        // An honest refusal naming the construct, which is the right behaviour for a gap.
-        rejectsWith("XStore", "kind Cross not supported", """
+        // Not a gap: lite expands XStore and ModelJoin association mappings. These two map an association the model
+        // never declares, which read as "kind not supported" until the record checked the association first, for
+        // every kind (the normalizer on demand, 2026-12-16), with the words it refuses a relational one in
+        rejectsWith("XStore", "Can't find association 'demo::A_B'", """
                 ###Mapping
                 Mapping demo::M ( demo::A_B: XStore { x: $this.p == $that.q } )
                 """);
-        rejectsWith("ModelJoin", "kind ModelJoin not supported", """
+        rejectsWith("ModelJoin", "Can't find association 'demo::A_B'", """
                 ###Mapping
                 Mapping demo::M ( demo::A_B: ModelJoin { {a: demo::A[1], b: demo::B[1]|$a.x == $b.y} } )
                 """);
@@ -82,18 +126,24 @@ class LegendLiteGapTest {
     void acceptedAtModelBuildFailLater() {
         // Recorded so nobody looks for a model-build failure that is not there. Where each
         // one actually fails is asserted by the corpus itself:
-        //   ModelChainConnection  -> the stress suites test's fail reasons (runtime binding) (runtime binding)
         //   orElse                -> docs/UPSTREAM_FINDINGS.md F7 (TypeInference, on use)
         //   isNotEmpty over [0..1] -> F8 (null-strict whitelist, on use)
-        accepts("ModelChainConnection", """
-                ###Connection
-                ModelChainConnection demo::C { mappings: [ demo::M ]; }
-                """);
         accepts("orElse in a derived property", """
                 Class demo::T { a: Float[0..1]; b() { $this.a->orElse(0.0) } : Float[1]; }
                 """);
         accepts("isNotEmpty in a derived property", """
                 Class demo::T { a: Float[0..1]; b() { $this.a->isNotEmpty() } : Boolean[1]; }
+                """);
+    }
+
+    @Test
+    @DisplayName("a ModelChainConnection compiles, and DeclaredChainRuntimeTest runs one")
+    void modelChainConnection() {
+        accepts("ModelChainConnection", """
+                ###Mapping
+                Mapping demo::M ()
+                ###Connection
+                ModelChainConnection demo::C { mappings: [ demo::M ]; }
                 """);
     }
 
@@ -116,55 +166,59 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M explosion (prop*:) is refused by the mapping normalizer")
+    @DisplayName("an M2M explosion (prop*:) compiles, and its class is refused when used")
     void m2mExplosion() {
-        rejectsWith("an M2M explosion", "M2M explosion", """
+        refusedWhenUsed("an M2M explosion", "M2M explosion", """
                 Class demo::Src { k: String[1]; parts: String[*]; }
                 Class demo::Tgt { k: String[1]; part: String[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, part*: $src.parts } )
-                """);
+                """, "demo::M", "demo::Tgt");
     }
 
     @Test
-    @DisplayName("an M2M local property colliding with a declared one is refused")
+    @DisplayName("an M2M local property colliding with a declared one compiles, and the property is refused where read")
     void m2mLocalPropertyCollision() {
-        rejectsWith("a colliding local mapping property", "local mapping property", """
+        // legend-engine 4.145.0 compiles it, a local being distinct from the declared property (the record's probe
+        // m2m-local-collision.pure, 2026-12-16); lite's binding table cannot hold both
+        refusedWhereRead("a colliding local mapping property", "local mapping property", """
                 Class demo::Src { k: String[1]; }
                 Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: String[0..1]: 'from-m2m' } )
-                """);
+                """, "localTag");
     }
 
     @Test
-    @DisplayName("an M2M enumeration transform is refused by the mapping normalizer")
-    void m2mEnumerationTransform() {
-        // 8115-m2m-gaps.pure's (2026-10-30, the improvement plan's Phase 5): the engine translates the source's code
-        rejectsWith("an M2M enumeration transform", "M2M enum transformer", """
-                Enum demo::Side { BUY, SELL }
-                Class demo::Src { k: String[1]; code: String[0..1]; }
-                Class demo::Tgt { k: String[1]; side: demo::Side[0..1]; }
-                ###Mapping
-                Mapping demo::M
-                (
-                  demo::Side: EnumerationMapping Codes { BUY: ['B'], SELL: ['S'] }
-                  demo::Tgt: Pure { ~src demo::Src k: $src.k, side: EnumerationMapping Codes: $src.code }
-                )
-                """);
-    }
-
-    @Test
-    @DisplayName("an M2M complex property passthrough, a class-typed property mapped with no set, is refused")
+    @DisplayName("an M2M complex property passthrough compiles, and a fetch of the object it passes answers it")
     void m2mComplexPropertyPassthrough() {
-        // 8115-m2m-gaps.pure's (2026-10-30, the improvement plan's Phase 5): the engine passes the source object through
-        rejectsWith("a complex property passthrough", "targets unmapped class", """
+        // 8115-m2m-gaps.pure's: legend-engine 4.145.0 compiles it (the probe m2m-passthrough.pure) and passes the source
+        // object through; the value's type is checked where the set's function is typed
+        String src = """
                 Class demo::Firm { name: String[1]; }
                 Class demo::Src { k: String[1]; firm: demo::Firm[0..1]; }
                 Class demo::Tgt { k: String[1]; firm: demo::Firm[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, firm: $src.firm } )
-                """);
+                ###Relational
+                Database demo::DB ()
+                ###Connection
+                RelationalDatabaseConnection demo::C { type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime demo::R
+                {
+                  mappings: [demo::M];
+                  connections: [ demo::DB: [ c: demo::C ], ModelStore: [ j: #{ JsonModelConnection { class: demo::Src;
+                    url: 'data:application/json,[{"k":"a","firm":{"name":"F"}}]'; } }# ] ];
+                }
+                """;
+        accepts("a complex property passthrough", src);
+        assertEquals(List.of(), com.legend.Compiler.compileErrors(src), "the passthrough's value is its property's type");
+        try (var session = com.legend.testing.LaneFloor.backend().openSession()) {
+            assertEquals("[{\"k\":\"a\",\"firm\":{\"name\":\"F\"}}]", com.legend.testing.Lean.run(src,
+                    "demo::Tgt.all()->graphFetch(#{demo::Tgt{k, firm{name}}}#)->serialize(#{demo::Tgt{k, firm{name}}}#)",
+                    "demo::R", session).json());
+        }
     }
 
     @Test
@@ -210,17 +264,8 @@ class LegendLiteGapTest {
         assertEquals(StressExclusions.EXCLUDED.containsKey("55-canonical-store.pure"),
                 StressExclusions.EXCLUDED.containsKey("94-canonical-services.pure"),
                 "94-canonical-services.pure's services run on 55-canonical-store.pure's mappings: excluded with it");
-        // 8115-m2m-gaps.pure and 94-gap-services.pure joined 2026-10-30 (the improvement plan's Phase 5,
-        // m2mEnumerationTransform and m2mComplexPropertyPassthrough): 94-gap's services run on 8115's and
-        // 75-surface-gaps.pure's mappings, so it falls with them exactly as 94-canonical-services.pure does with 55
-        assertEquals(StressExclusions.EXCLUDED.containsKey("75-surface-gaps.pure")
-                        || StressExclusions.EXCLUDED.containsKey("8115-m2m-gaps.pure"),
-                StressExclusions.EXCLUDED.containsKey("94-gap-services.pure"),
-                "94-gap-services.pure's services run on 8115-m2m-gaps.pure's and 75-surface-gaps.pure's mappings: "
-                        + "excluded with them");
         Set<String> documented = Set.of("29-money.pure", "55-canonical-store.pure",
-                "71-mapping-surface2.pure", "75-surface-gaps.pure", "94-canonical-services.pure",
-                "8115-m2m-gaps.pure", "94-gap-services.pure", "74-path-surface.pure");
+                "71-mapping-surface2.pure", "94-canonical-services.pure", "74-path-surface.pure");
         assertEquals(documented, StressExclusions.EXCLUDED.keySet(),
                 "StressExclusions.EXCLUDED changed. Every excluded file must have a case in "
                         + "this test showing WHY legend-lite cannot load it — an exclusion "

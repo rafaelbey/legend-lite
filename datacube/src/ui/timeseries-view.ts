@@ -504,6 +504,9 @@ export class TimeseriesView {
   #disposed = false;
   /** The rounds asking the database now (#busyOn). */
   #busy = 0;
+  /** Whether a tick's round runs, and whether another tick came meanwhile. */
+  #ticking = false;
+  #tickAgain = false;
 
   constructor(root: HTMLElement, host: TimeseriesHost, spec: TimeseriesSpec) {
     this.#root = root;
@@ -573,6 +576,26 @@ export class TimeseriesView {
       this.#asked = '';
       void this.#fetch();
     }, delay);
+  }
+
+  /**
+   * A TICK: a grid it reads has new rows, nothing it asks changed -- asked again at once, its chart not shown busy
+   * (ui/chart-panel.ts tick). One round at a time, the last tick's after the one running: a round draws only where none
+   * began after it, so ticks closer together than its queries take would draw nothing.
+   */
+  tick(): void {
+    if (this.#disposed) return;
+    if (this.#ticking) {
+      this.#tickAgain = true;
+      return;
+    }
+    this.#ticking = true;
+    void this.#round(() => {}).finally(() => {
+      this.#ticking = false;
+      if (!this.#tickAgain) return;
+      this.#tickAgain = false;
+      this.tick();
+    });
   }
 
   /** The chart as drawn now, as a picture (an export of the page); null before it has drawn. */
@@ -726,10 +749,14 @@ export class TimeseriesView {
   /** Every series asked again: the bounds, then the series, then the statistics -- the grids a combination reads opened
    *  together once for all of them. */
   async #fetch(): Promise<void> {
-    const opened: Opened = new Map();
     // busy until its statistics are answered too: a refused one is said by then (the second audit's G notes: a browser
     // check that waited for the drawing alone met none)
-    const done = this.#busyOn();
+    await this.#round(this.#busyOn());
+  }
+
+  /** One round of it, `done` told as it ends. */
+  async #round(done: () => void): Promise<void> {
+    const opened: Opened = new Map();
     try {
       await this.#fetchOver(opened);
     } finally {

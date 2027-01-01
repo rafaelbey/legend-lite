@@ -36,7 +36,9 @@ import org.junit.jupiter.api.Test;
  */
 class DynaFnRegistryTest {
 
-    private static final Path TRANSLATOR = CoreTree.main("com/legend/normalizer/RelOpTranslator.java");
+    private static final List<Path> TRANSLATOR = List.of(
+            CoreTree.main("com/legend/normalizer/RelOpTranslator.java"),
+            CoreTree.main("com/legend/normalizer/SemiStructuredArrays.java"));
     /** Shrink-only: engine operators the platform handles by nothing yet.
      *  37 → 42 at the 4.145.0 bump (batch 8): the engine ADDED five
      *  dynafunctions — allOf, anyOf (quantified comparisons), nullSafeEqual,
@@ -44,7 +46,11 @@ class DynaFnRegistryTest {
      *  as IS [NOT] DISTINCT FROM, but the engine's new operator NAMES are
      *  not yet claimed) and split — the denominator grew, the platform's
      *  side did not move; each is a leg, not a ledger row. */
-    static final int UNSUPPORTED_MAX = 41;   // 42 -> 41 (2026-09-17: isAlphaNumeric is OURS — ledger F-X)
+    // 42 -> 41 (2026-09-17: isAlphaNumeric is OURS — ledger F-X); 41 -> 40 (2026-12-24, the parity program: monthName
+    // is served, with month and quarter as numbers); 40 -> 39 (2026-12-24: nullSafeEqual, translated by the parity
+    // program's climb); 39 -> 27 (2026-12-24, the parity program's time-and-functions lane: the store's array
+    // functions, normalizer/SemiStructuredArrays)
+    static final int UNSUPPORTED_MAX = 27;
 
     static Path engineRoot() {
         return com.legend.testing.ProgramPaths.rootOf("legend.engine.root");
@@ -102,8 +108,23 @@ class DynaFnRegistryTest {
      *  them at load (2026-10-06, the build rebuild's Phase 2): the hand pin's history (169 -> 168 -> 162) ended when
      *  engine-handlers.tsv carried each id's FQN, and that column went with the join. 162 -> 142 (2026-10-06, Phase 3):
      *  the 26 versions that got rows declare 20 engine handler ids (isEmpty[0..1], average/median on Integer and Float,
-     *  the [1..*] date max/min, the Boolean comparisons, ...). */
-    static final int UNDECLARED_ENGINE_IDS_MAX = 142;
+     *  the [1..*] date max/min, the Boolean comparisons, ...). 142 -> 141 (2026-12-19): orElse declared
+     *  (langExtension.pure:25, its one rule the coalesce it is upstream), which a model's derived properties call.
+     *  141 -> 139 (2026-12-20, the user: "1 yes", to declaring the upstream functions lite lacks by their signatures,
+     *  their bodies withheld): encodeUrl and decodeUrl's one-argument forms (PreludeGenerator's
+     *  ENGINE_DECLARED_FUNCTIONS). 139 -> 138 (2026-12-24): convertTimeZone declared and lowered. */
+    static final int UNDECLARED_ENGINE_IDS_MAX = 138;
+
+    /** The compiler extensions' handler ids the platform declares nowhere: shrink-only, a census of its own beside
+     *  Handlers.java's. 45 when the extensions' handlers joined the registry lite reads (2026-12-20: legend-engine's
+     *  compiler adds them to Handlers.java's when it loads; the relational extension's columnValueDifference and the
+     *  external format's internalize were missing from lite's bare-name surface): the data quality extension's 19,
+     *  the service and data space extensions' execution-environment getters, the JSON schema helpers, ...
+     *  45 -> 42 (2026-12-24, #532): the service extension's get, by key and by master key, and its from. 42 -> 27
+     *  (2026-12-26, #699, docs/designs/2026-12-24-data-quality-rules.md): the 15 functions a data quality rule is written
+     *  with, declared and typed. 27 -> 25 (2026-12-31, #774, docs/designs/2026-12-29-teams-use-each-others-models.md):
+     *  the data space extension's get, by its context's name, and its from, declared with upstream's DataSpace. */
+    static final int UNDECLARED_EXTENSION_IDS_MAX = 25;
 
     @Test
     @DisplayName("the engine handler ids the platform declares nowhere only shrink; the residue is still needed")
@@ -113,6 +134,12 @@ class DynaFnRegistryTest {
                 + undeclared + " (shrink-only; lower UNDECLARED_ENGINE_IDS_MAX with the reason, never raise it)");
         assertEquals(SpecRatchets.measured("engine.handlers.undeclared"), undeclared, "the undeclared engine ids moved"
                 + " -- bazel run //spec:update_ratchets");
+        int byExtensions = EngineHandlers.undeclaredExtensionIds().size();
+        assertEquals(UNDECLARED_EXTENSION_IDS_MAX, byExtensions, "compiler extension handler ids the platform declares"
+                + " nowhere: " + byExtensions + " (shrink-only; lower UNDECLARED_EXTENSION_IDS_MAX with the reason,"
+                + " never raise it)");
+        assertEquals(SpecRatchets.measured("engine.extensions.undeclared"), byExtensions, "the undeclared extension"
+                + " ids moved -- bazel run //spec:update_ratchets");
         // sqlNull, sqlTrue and sqlFalse resolve through DynaFnDecisions.RESIDUE only because no engine handler names
         // them; the day one does, the residue row is stale
         for (DynaFn d : List.of(DynaFn.SQL_NULL, DynaFn.SQL_TRUE, DynaFn.SQL_FALSE)) {
@@ -125,14 +152,17 @@ class DynaFnRegistryTest {
     @Test
     @DisplayName("the declared arm set IS the translator's: every DynaFn member its source names")
     void armsAreDerivedFromTheTranslatorSource() throws IOException {
-        String src = Files.readString(TRANSLATOR, StandardCharsets.UTF_8);
         Set<DynaFn> named = new TreeSet<>();
-        Matcher m = Pattern.compile("DynaFn\\.([A-Z][A-Z_0-9]+)\\b").matcher(src);
-        while (m.find()) {
-            named.add(DynaFn.valueOf(m.group(1)));
+        for (Path source : TRANSLATOR) {
+            // (a switch over the member names it bare)
+            Matcher m = Pattern.compile("DynaFn\\.([A-Z][A-Z_0-9]+)\\b|\\b(ARRAY_[A-Z_]+)\\b")
+                    .matcher(Files.readString(source, StandardCharsets.UTF_8));
+            while (m.find()) {
+                named.add(DynaFn.valueOf(m.group(1) != null ? m.group(1) : m.group(2)));
+            }
         }
         assertEquals(new TreeSet<>(named), new TreeSet<>(DynaFnArms.ARMS),
-                "DynaFnArms.ARMS must equal the DynaFn members RelOpTranslator's source names");
+                "DynaFnArms.ARMS must equal the DynaFn members the translator's source names");
     }
 
     @Test

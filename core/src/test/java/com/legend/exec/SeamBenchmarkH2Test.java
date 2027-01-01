@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.util.ArrayList;
+import java.util.List;
 
 /** {@link SeamBenchmark} on H2: a generated relation of {@code seam.rows.h2} rows (2 million by default), as our
  *  sessions open it and with lazy query execution. */
@@ -45,26 +47,30 @@ final class SeamBenchmarkH2Test {
 
     /** The generated relation {@code bench} of {@code rows} rows. */
     private static void bench(Connection c, long rows) throws Exception {
-        SeamBenchmark.exec(c, "CREATE VIEW bench AS SELECT X AS id, 'name' || CAST(X AS VARCHAR) AS name,"
+        SeamBenchmark.exec(c, benchView(rows));
+    }
+
+    /** The statement that makes the generated relation {@code bench} of {@code rows} rows. */
+    private static String benchView(long rows) {
+        return "CREATE VIEW bench AS SELECT X AS id, 'name' || CAST(X AS VARCHAR) AS name,"
                 + " CAST(X AS DECIMAL(18,2)) / 7 AS amount,"
                 + " DATEADD('SECOND', MOD(X, 86400), TIMESTAMP '2024-01-01 00:00:00') AS ts,"
                 + " CASE WHEN MOD(X, 10) = 0 THEN NULL ELSE CAST(MOD(X, 1000) AS INTEGER) END AS bucket"
-                + " FROM SYSTEM_RANGE(0, " + (rows - 1) + ")");
+                + " FROM SYSTEM_RANGE(0, " + (rows - 1) + ")";
     }
 
     private static void h2(Connection c, String db, boolean lazy) throws Exception {
         bench(c, H2_ROWS);
-        // the whole text on a database of its own, opened as c is (lazy where c is) for that path alone: where it runs
-        // out of memory H2 shuts that database down, not c's (heavy failures D2, 2026-12-10)
-        SeamBenchmark.TextDatabase apart = SeamBenchmark.TextDatabase.apart(
-                () -> DriverManager.getConnection("jdbc:h2:mem:seamwhole" + (lazy ? "lazy" : "")
-                        + com.legend.testbackend.TestBackends.h2UrlSettings()),
-                own -> {
-                    if (lazy) {
-                        SeamBenchmark.exec(own, "SET LAZY_QUERY_EXECUTION 1");
-                    }
-                    bench(own, H2_ROWS);
-                });
+        // the whole text on a database of its own, opened as c is (lazy where c is) with the same rows, for that path
+        // alone: where it runs out of memory H2 shuts that database down, not c's (heavy failures D2, 2026-12-10); and
+        // in a JVM of its own, which its error, where it comes through bare, does not outlive (2026-12-20)
+        List<String> setUp = new ArrayList<>();
+        if (lazy) {
+            setUp.add("SET LAZY_QUERY_EXECUTION 1");
+        }
+        setUp.add(benchView(H2_ROWS));
+        SeamBenchmark.TextDatabase apart = SeamBenchmark.TextDatabase.apart("jdbc:h2:mem:seamwhole"
+                + (lazy ? "lazy" : "") + com.legend.testbackend.TestBackends.h2UrlSettings(), setUp);
         SeamBenchmark.run(db, c, apart, Databases.dialect(DatabaseType.H2), true, H2_ROWS, lazy,
                 "CONCAT(CAST(id AS VARCHAR), ',', name, ',', CAST(amount AS VARCHAR), ',',"
                         + " FORMATDATETIME(ts, 'yyyy-MM-dd''T''HH:mm:ss'), ',', COALESCE(CAST(bucket AS VARCHAR), ''))",

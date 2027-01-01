@@ -41,6 +41,7 @@ public final class PreciseTypes {
             case RelationalDataType.Bit ignored -> PP + "TinyInt";
             case RelationalDataType.Real ignored -> PP + "Double";
             case RelationalDataType.SemiStructured ignored -> "meta::pure::metamodel::variant::Variant";
+            case RelationalDataType.Json ignored -> "meta::pure::metamodel::variant::Variant";
             default -> throw new com.legend.error.NotImplementedException(
                     "plan: precise pure type for " + t + " pending");
         };

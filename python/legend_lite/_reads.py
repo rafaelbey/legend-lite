@@ -18,14 +18,17 @@ import duckdb
 import pyarrow as pa
 import pyarrow.ipc
 
+from . import _json
 from ._params import bind
 from ._planned import Database, PlannedSql, Result, send
 from ._plans import Plan, host_rows
 from ._runframe import current_run, in_run, runs
-from ._types import UnknownType, is_integer, is_model_type
+from ._types import UnknownType, is_integer, is_model_type, kinds_in, said_in_json
 
 # the field metadata that carries a result column's type, as the compiler typed it
 TYPE_KEY = b"legend.type"
+# and the one that carries the place its plan has for its values, as lite's server says it
+SLOT_KEY = b"legend.slot"
 
 
 class UntypedColumn(RuntimeError):
@@ -58,6 +61,8 @@ def typed_by_plan(rows: pa.Table, plan: Plan, model_types: bool = False) -> pa.T
     2026-11-17). DataCube's frames keep refusing one (types.ts typeFact: a page reads an enumeration as its
     ``toString()``)."""
     types = {c.name: c.type for c in plan.columns}
+    slots = {c.name: c.raw["slot"] for c in plan.columns if c.raw.get("slot")}
+    rows = _by_kind(rows, slots)
     fields, columns = [], []
     for field, column in zip(rows.schema, rows.columns):
         typed = types.get(field.name)
@@ -70,19 +75,44 @@ def typed_by_plan(rows: pa.Table, plan: Plan, model_types: bool = False) -> pa.T
             raise UntypedColumn(f"{unknown}: {plan.sql}") from None
         if integer:
             column = _integer(column)
-        fields.append(pa.field(field.name, column.type, field.nullable, {**(field.metadata or {}), TYPE_KEY: typed}))
+        told = {**(field.metadata or {}), TYPE_KEY: typed}
+        if field.name in slots:
+            told[SLOT_KEY] = slots[field.name]
+        fields.append(pa.field(field.name, column.type, field.nullable, told))
         columns.append(column)
     return pa.Table.from_arrays(columns, schema=pa.schema(fields, rows.schema.metadata))
+
+
+def _by_kind(rows: pa.Table, slots: dict[str, str]) -> pa.Table:
+    """``rows`` with each column that may hold several kinds of value a union of them, as lite's server answers one. A statement
+    answers it as the number of its value's kind, and then a column for each kind."""
+    for name, slot in slots.items():
+        kinds = kinds_in(slot)
+        if not kinds:
+            continue
+        at = rows.schema.get_field_index(name)
+        which, *places = (rows.column(i).combine_chunks() for i in range(at, at + 1 + len(kinds)))
+        for _ in kinds:
+            rows = rows.remove_column(at + 1)
+        # no value is none of the first kind, whose place has none there
+        rows = rows.set_column(at, name, pa.UnionArray.from_sparse(which.fill_null(0).cast(pa.int8()), places, kinds))
+    return rows
 
 
 def to_pandas(rows: pa.Table) -> Any:
     """Typed rows as a pandas DataFrame, each value kept as it is: an integer an integer and a boolean a boolean, nulls
     and all (pandas' nullable ``Int64`` and ``boolean``, where its own would make them floats and objects), a Decimal
-    a ``Decimal``, a StrictDate a ``date``."""
+    a ``Decimal``, a StrictDate a ``date``, and what is said by its JSON what that holds."""
     import pandas as pd
 
     nullable = {pa.int64(): pd.Int64Dtype(), pa.bool_(): pd.BooleanDtype()}
-    return rows.to_pandas(types_mapper=nullable.get)
+    frame = rows.to_pandas(types_mapper=nullable.get)
+    for field in rows.schema:
+        told = field.metadata or {}
+        if said_in_json(told.get(TYPE_KEY, b"").decode(), told.get(SLOT_KEY, b"").decode()):
+            held = [None if v is None else _json.held(v) for v in rows.column(field.name).to_pylist()]
+            frame[field.name] = pd.Series(held, dtype=object, index=frame.index)
+    return frame
 
 
 # the shortest query-string parameter value redacted on its own (engine-client connection-settings.ts, the same rule): a
@@ -158,26 +188,12 @@ def fetched_redacted(
     raise failure
 
 
-# the failures DuckDB raises BEFORE a statement runs -- a table not there, a name not bound, text that does not parse, a
-# file the database may not touch: they leave the transaction standing, so they never end a read, and DuckDB still
-# raises them after a read has ended (measured on the pinned DuckDB, 2026-11-14: after an abort a ParserException, a
-# CatalogException, a BinderException and a PermissionException are each raised as themselves -- a PermissionException
-# first leaves the transaction standing, its next statement runs -- as are an invalid input and a file that cannot be
-# read, which Reading._failed reads apart; a statement that runs says the transaction is aborted)
-_REFUSED_BEFORE_RUNNING = (
-    duckdb.ParserException,
-    duckdb.CatalogException,
-    duckdb.BinderException,
-    duckdb.PermissionException,
-)
-
-# the failures that abort a standing transaction, yet that DuckDB still raises as themselves after an abort (measured on
-# the pinned DuckDB, 2026-11-14): an invalid input (a statement given fewer values than its `?`s) and a file that cannot
-# be read (an IOException at bind -- a local or remote file not there, read_parquet's or read_csv's or a view's over
-# one; an HTTPException is one): each is kept only where nothing is kept yet -- the read's end when it came first, and
-# never a replacement for the failure that ended the read (the final audit of 9af16fbe58's P7; the C4 final fix round's
-# B1, 2026-11-14)
-_ABORTS_UNLESS_ABORTED = (duckdb.InvalidInputException, duckdb.IOException)
+# A failing statement aborts the read's transaction, whatever it is (DuckDB 2: "any statement run with execute() that
+# fails aborts the transaction", its migration guide; measured on 2.0.1, 2026-12-20: a parse, a catalog, a binder, a
+# permission, an invalid input, a file that cannot be read and a value that does not convert each abort it, where 1.5
+# left the transaction standing at the first four). After the abort DuckDB still raises each of those but the last as
+# itself (a statement that runs says the transaction is aborted): the read is named by its FIRST failure, never one that
+# came after it (the C4 audit's M4, 2026-11-13; the follow-up audit's G3 and the C4 final fix round's B1, 2026-11-14).
 
 
 def _words(said: str, kind: str) -> str:
@@ -208,31 +224,30 @@ class Reading:
         self.held_values = held
         # the failure that aborted this read's transaction, in its words (``execute``): the read's end
         self.ended_by: str | None = None
-        # the read's latest failure that RAN -- at a statement or at its fetch -- in its words: the one that aborted the
-        # transaction, when DuckDB next says it is aborted (one refused before it ran never replaces it)
-        self._last_failure: str | None = None
+        # the read's first failure -- at a statement or at its fetch -- in its words: the one that aborted the
+        # transaction, when DuckDB next says it is aborted (a failure after it never replaces it)
+        self._first_failure: str | None = None
 
     @runs("a read")
     def execute(self, sql: PlannedSql, params: tuple[str, ...] = ()) -> Result:
-        """A statement run as this read sees the database. One that fails at run time (a value that does not convert, an
-        overflow) aborts DuckDB's transaction, and the read ENDS there: the call shows that failure, and its later
-        queries do not run -- DuckDB refuses each, said in words naming the failure that ended the read -- and the next
-        call opens a fresh read (the user's ruling of 2026-11-13, (1b)). Until then the read began and pinned another
-        transaction (F36), which planned the pin's statement inside the read's run (G4: a run plans nothing) and moved
-        the read, unsaid, to the database as it was then (G7: no silent snapshot switch). One refused before it ran (a
-        table not there) leaves the read as it was: DuckDB's transaction stands. A failure's words name no value the
-        engine holds (an expired presigned link's read repeats its URL: M2)."""
+        """A statement run as this read sees the database. One that fails (a value that does not convert, an overflow,
+        and since DuckDB 2 one refused before it runs too: a table not there, text that does not parse) aborts DuckDB's
+        transaction, and the read ENDS there: the call shows that failure, and its later queries do not run -- DuckDB
+        refuses each, said in words naming the failure that ended the read -- and the next call opens a fresh read (the
+        user's ruling of 2026-11-13, (1b)). Until then the read began and pinned another transaction (F36), which planned
+        the pin's statement inside the read's run (G4: a run plans nothing) and moved the read, unsaid, to the database
+        as it was then (G7: no silent snapshot switch). A failure's words name no value the engine holds (an expired
+        presigned link's read repeats its URL: M2)."""
         failure: BaseException | None = None
         try:
             # a plan's own values (its data: payloads: compiler.plan_params, M3) bound to its `?`s
             return send(self.cursor, sql, params)
         except duckdb.TransactionException as e:
-            # DuckDB says the read's transaction is aborted: by the read's latest failure that ran -- at a statement or
-            # at its fetch -- never one refused before it ran (a table not there, text that does not parse), which left
-            # the transaction standing, before the abort or after it (the C4 audit's M4, 2026-11-13; the follow-up
-            # audit's G3, 2026-11-14: until then a refusal after the abort replaced the failure that ended the read)
+            # DuckDB says the read's transaction is aborted: by the read's first failure -- at a statement or at its
+            # fetch -- never one raised after it (the C4 audit's M4, 2026-11-13; the follow-up audit's G3, 2026-11-14:
+            # until then a refusal after the abort replaced the failure that ended the read)
             if self.ended_by is None:
-                self.ended_by = self._last_failure
+                self.ended_by = self._first_failure
             if self.ended_by is None:
                 failure = redacted(e, self.held_values)
                 if failure is None:
@@ -252,16 +267,12 @@ class Reading:
         raise failure
 
     def _failed(self, e: duckdb.Error) -> BaseException | None:
-        """``e`` kept as the read's latest failure where it RAN (one refused before it ran leaves the transaction
-        standing, and never replaces the one that aborted it); the failure to raise, its held values taken out (None:
-        ``e`` names none)."""
+        """``e`` kept as the read's first failure, the one that aborted its transaction, where none is kept yet (DuckDB
+        raises some failures as themselves after an abort, and none of them replaces it); the failure to raise, its held
+        values taken out (None: ``e`` names none)."""
         failure = redacted(e, self.held_values)
-        # an invalid input or a file that cannot be read aborts a standing transaction, yet DuckDB raises it as itself
-        # after an abort too: it is kept only where nothing is kept yet (_ABORTS_UNLESS_ABORTED)
-        if not isinstance(e, _REFUSED_BEFORE_RUNNING) and not (
-            isinstance(e, _ABORTS_UNLESS_ABORTED) and self._last_failure is not None
-        ):
-            self._last_failure = _words(str(failure) if failure is not None else str(e), type(e).__name__)
+        if self._first_failure is None:
+            self._first_failure = _words(str(failure) if failure is not None else str(e), type(e).__name__)
         return failure
 
     def fetched(self, result: Result) -> pa.Table:
@@ -269,9 +280,10 @@ class Reading:
         value that does not convert past the first rows it hands over fails here, not at the statement: measured at
         3M rows, 2026-11-14) is the read's failure as one at the statement is -- it aborts the transaction, and the
         read ends there, named by it (the follow-up audit's G3: until then a fetch's failure went unrecorded). Named by
-        what DuckDB raises: DuckDB 1.5.5 now and then answers a worker's conversion failure as its interrupt, a race of
+        what DuckDB raises: DuckDB 1.5.5 now and then answered a worker's conversion failure as its interrupt, a race of
         its own threads (measured 2026-11-14 with no legend-lite code: about 1 in 20 on a cursor or in a transaction),
-        and the read is named by that."""
+        and the read was named by that; 2.0.1 answered the conversion failure itself 200 times in 200 (the same 3M-row
+        read in a transaction, 2026-12-20)."""
         try:
             return result.to_arrow_table()
         except duckdb.TransactionException:
@@ -325,9 +337,10 @@ def count_of(target: Database, plan: Plan, held: Iterable[str]) -> int:
     words with every value in ``held`` taken out (the C5 follow-up's audit item 1)."""
 
     def counted(result: Result) -> int:
-        row = result.fetchone()
-        assert row is not None  # a count answers one row
-        return int(row[0])
+        # read whole, as every answer is (Result: DuckDB 2 holds the connection until it is)
+        rows = result.fetchall()
+        assert len(rows) == 1  # a count answers one row
+        return int(rows[0][0])
 
     return fetched_redacted(target, plan.sql, held, list(plan.params), counted)
 

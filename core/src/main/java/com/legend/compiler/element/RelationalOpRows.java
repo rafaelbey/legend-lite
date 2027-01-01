@@ -185,6 +185,9 @@ public final class RelationalOpRows {
             case RelationalDataType.Distinct ignored -> "Distinct";
             case RelationalDataType.Other ignored -> "Other";
             case RelationalDataType.SemiStructured ignored -> "SemiStructured";
+            // the system metamodel declares no Json class (SystemMetamodel.DATA_TYPE_KINDS): a JSON column's row reads
+            // as it did while the model held it as SemiStructured
+            case RelationalDataType.Json ignored -> "SemiStructured";
             case RelationalDataType.Varchar ignored -> "Varchar";
             case RelationalDataType.Char_ ignored -> "Char";
             case RelationalDataType.Binary ignored -> "Binary";

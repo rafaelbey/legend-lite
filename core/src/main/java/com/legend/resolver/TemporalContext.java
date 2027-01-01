@@ -112,6 +112,19 @@ record TemporalContext(@com.legend.base.Nullable TypedSpec processing,
         return null;
     }
 
+    /** What a class of {@code strategy} takes of these dates: its own dimension's date or range, both dates where it has
+     * two; nothing where one is missing, or the class has no dates. */
+    TemporalContext of(@com.legend.base.Nullable MilestoningStrategy strategy) {
+        if (strategy == MilestoningStrategy.BITEMPORAL) {
+            return processing != null && business != null ? this : NONE;
+        }
+        TypedSpec date = dateFor(strategy);
+        if (date != null) {
+            return single(strategy, date);
+        }
+        return strategy != null && rangeAppliesTo(strategy) ? this : NONE;
+    }
+
     /** The legacy {@code rootMilestoning} list shape (the Substitution
      * boundary keeps it this slice): bi-temporal = [processing, business],
      * single = [date], range/none = [] (a range has no point to read

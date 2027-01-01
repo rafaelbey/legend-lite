@@ -705,11 +705,21 @@ describe('buildColumnModel', () => {
     const cols = ['region', '2021__|__notional', '2021__|__pnl',
       '2022__|__notional', '2022__|__pnl',
       '__pivot_total____|__notional', '__pivot_total____|__pnl'];
-    const build = (measuresFirst: boolean, placement: 'left' | 'right' = 'right') =>
+    const build = (measuresFirst: boolean, placement: 'left' | 'right' = 'right', displayNames: Record<string, string> = {}) =>
       buildColumnModel(table(cols), ['region'], ['notional', 'pnl'], {
         pivotTotal: { label: 'Total', placement },
         ...(measuresFirst ? { measuresFirst: true } : {}),
+        displayNames,
       }, 1);
+
+    it("a measure's display name heads its columns, beneath each year and on top", () => {
+      const named = (measuresFirst: boolean, row: number) =>
+        build(measuresFirst, 'right', { notional: 'Notional (USD)' }).headerRows[row]?.map((c) => c.label).filter((l) => l !== 'region');
+      const [notional, pnl] = ['Notional (USD)', 'pnl'];
+      assert.deepEqual(named(false, 1), [notional, pnl, notional, pnl, notional, pnl]);
+      assert.deepEqual(named(true, 0), [notional, pnl]);
+      assert.deepEqual(named(true, 1), ['2021', '2022', 'Total', '2021', '2022', 'Total']);
+    });
 
     it("value-first is upstream's: each year's block holds the measures", () => {
       const m = build(false);

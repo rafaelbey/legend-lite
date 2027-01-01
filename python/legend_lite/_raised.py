@@ -15,13 +15,22 @@ import copy
 import json
 import math
 import re
+from collections.abc import Sequence
 from typing import Any
 
-from ._type_facts import RAISE_FORMS, RAISE_POSITION_SEP, RAISE_QUOTE_MARK, RAISE_SENTINEL, RAISE_TOKEN
+from ._type_facts import (
+    RAISE_COUNTS,
+    RAISE_FORMS,
+    RAISE_POSITION_SEP,
+    RAISE_QUOTE_MARK,
+    RAISE_SENTINEL,
+    RAISE_TOKEN,
+)
 
 _DECLARED: dict[str, list[dict[str, Any]]] = {}
 
-_TOKEN = re.compile(re.escape(RAISE_TOKEN) + r"([0-9]{1,9})")
+# a site's token, its number, and the counts sent behind it
+_TOKEN = re.compile(re.escape(RAISE_TOKEN) + r"([0-9]{1,9})((?:,[0-9]{1,18})*)")
 
 
 def _sites_of(value: object, what: str) -> list[dict[str, Any]]:
@@ -38,13 +47,13 @@ def _sites_of(value: object, what: str) -> list[dict[str, Any]]:
     return value
 
 
-def declare_statement_sites(text: str, sites: list[dict[str, Any]], what: str) -> None:
-    """The raise sites ``sites`` of the statement ``text``, declared; refused by name where the text was declared
-    otherwise -- as the tab's declared-raises.ts."""
+def declare_statement_sites(text: str, sites: list[dict[str, Any]]) -> None:
+    """The raise sites ``sites`` of the statement ``text``, declared -- none for a text declared otherwise before (two
+    loads' check, each of its own dataset), which its plan's runner sends with that plan's sites (``_planned.send``) --
+    as the tab's declared-raises.ts."""
     held = _DECLARED.get(text)
-    if held is not None and json.dumps(held, sort_keys=True) != json.dumps(sites, sort_keys=True):
-        raise ValueError(f"{what} declares the raise sites of a statement otherwise than before")
-    _DECLARED[text] = sites
+    same = held is None or json.dumps(held, sort_keys=True) == json.dumps(sites, sort_keys=True)
+    _DECLARED[text] = sites if same else []
 
 
 def declare_sites(answer: object, what: str) -> None:
@@ -65,22 +74,23 @@ def declare_sites(answer: object, what: str) -> None:
             sites = _sites_of(node["sites"], what)
             for key in ("statement", "sql", "run"):
                 if isinstance(node.get(key), str):
-                    declare_statement_sites(node[key], sites, what)
+                    declare_statement_sites(node[key], sites)
             for text in node.get("statements") or []:
                 if isinstance(text, str):
-                    declare_statement_sites(text, sites, what)
+                    declare_statement_sites(text, sites)
         for value in node.values():
             walk(value)
 
     walk(answer)
 
 
-def raised_words(message: str, statement: str) -> str | None:
+def raised_words(message: str, statement: str, given: list[dict[str, Any]] | None = None) -> str | None:
     """The words of the raise inside a database's ``message``, as Java's runner reads one (RaisedErrors.unwrapped): the
     text between the first two sentinels, a source position before its separator dropped, a held quote restored; a
-    site's token its planned words, read through the sites declared for ``statement``; any other raised text (a user's
-    ``fail`` message) as it is. None where ``message`` holds no raise: a database's own error, passed on as it is. A token
-    the statement does not declare is refused by name (no default)."""
+    site's token its planned words, read through the sites ``given`` with the statement, else those declared for
+    ``statement``, the raise's numbers in their places, each of a name among several and then the counts, its last operands; any other raised text (a user's ``fail`` message) as it is.
+    None where ``message`` holds no raise: a database's own error, passed on as it is. A token the statement does not
+    declare, or one with other counts than its kind sends, is refused by name (no default)."""
     first = message.find(RAISE_SENTINEL)
     last = -1 if first < 0 else message.find(RAISE_SENTINEL, first + 1)
     if first < 0 or last <= first:
@@ -93,12 +103,19 @@ def raised_words(message: str, statement: str) -> str | None:
     if token is None or int(token.group(1)) < 1:
         return inner
     n = int(token.group(1))
-    sites = _DECLARED.get(statement, [])
-    if n > len(sites):
+    sites = _DECLARED.get(statement, []) if given is None else given
+    numbers = [int(number) for number in token.group(2).split(",")[1:]]
+    site = sites[n - 1] if n <= len(sites) else {"kind": ""}
+    operands = site.get("operands") or []
+    counts = RAISE_COUNTS.get(site["kind"], {}).get(len(operands), 0)
+    if n > len(sites) or len(numbers) != sum("oneOf" in o for o in operands) + counts:
         declared = ", ".join(f"{RAISE_TOKEN}{s['n']} {s['kind']}" for s in sites) or "none"
         raise ValueError(f"the database raised {inner}, which the statement does not declare (it declares {declared})")
-    site = sites[n - 1]
-    return sentence(site)
+    places = iter(numbers)
+    told = [
+        {"string": o["oneOf"][next(places) - 1]} if "oneOf" in o else o for o in operands[: len(operands) - counts]
+    ] + [{"integer": count} for count in places]
+    return sentence({**site, "operands": told})
 
 
 def raised_site(message: str) -> int | None:
@@ -139,6 +156,15 @@ _DATE_FROM_MINUTE = re.compile(r"T\d{2}:\d{2}")
 _NUMBER = re.compile(r"^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$")
 
 
+# what goes on in spite of a refusal, as legend_lite's own calls have it (error.Way)
+_WAYS = {
+    "MAY_BE_EMPTY": 'may_be_empty=["{}"]',
+    "MAY_BE_MISSING": 'may_be_missing=["{}"]',
+    "REQUEST": "request=",
+    "IGNORE_BARRIER": "ignore_barrier=True",
+}
+
+
 def sentence(site: dict[str, Any]) -> str:
     """A site's sentence, the one catalog's (error.ErrorKind's forms, generated: ``RAISE_FORMS``): the first form that
     takes the operands, each operand printed as the form's slot says, a value the database computed ``<computed>`` --
@@ -153,7 +179,7 @@ def sentence(site: dict[str, Any]) -> str:
         if form["arity"] >= 0 and form["arity"] != len(ops):
             return False
         # a form takes the operands its sentence names, at least (result.RaiseWords refuses fewer by name, as here)
-        if len(ops) < max([int(n) for n in _PLACEHOLDER.findall(form["template"])] or [0]):
+        if len(ops) + ("way" in form) < max([int(n) for n in _PLACEHOLDER.findall(form["template"])] or [0]):
             return False
         slot = form["emptySlot"]
         return slot < 0 or (slot < len(ops) and ops[slot].get("string") == "")
@@ -163,6 +189,8 @@ def sentence(site: dict[str, Any]) -> str:
         raise ValueError(f"no sentence of {kind} says {len(ops)} values")
     slots = form["slots"]
     values = [_print(o, slots[i] if i < len(slots) else "TEXT") for i, o in enumerate(ops)]
+    if "way" in form:
+        values.append(_WAYS[form["way"]].replace("{}", values[form["of"]].replace(", ", '", "')))
     return _PLACEHOLDER.sub(lambda m: values[int(m.group(1)) - 1], form["template"])
 
 
@@ -259,18 +287,46 @@ def raised_kind(message: str, statement: str) -> str | None:
     return _DECLARED[statement][int(token.group(1)) - 1]["kind"]
 
 
-def worded(failure: BaseException, statement: str) -> BaseException | None:
-    """``failure`` of ``statement`` again, of its type, its words the raise's (``raised_words``) -- or None where it holds
-    no raise. The caller raises it outside its ``except``, as ``_reads.redacted``'s copy is, so the envelope's text is not
-    chained."""
-    words = raised_words(str(failure), statement)
+def _refused_site(failure: BaseException, sites: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """The one of a statement's ``sites`` that the database's own refusal ``failure`` tells by the code it gives, a SQLSTATE
+    or a number of its own, or by how its words begin, its last operand what the database said; or None."""
+    codes = {
+        str(code) for code in (getattr(failure, "sqlstate", None), getattr(failure, "errno", None)) if code is not None
+    }
+    for site in sites:
+        if any(code in codes or str(failure).startswith(code) for code in site.get("codes", ())):
+            return {**site, "operands": [*site["operands"][:-1], {"string": str(failure)}]}
+    return None
+
+
+def refused_words(failure: BaseException, statement: str, given: list[dict[str, Any]] | None = None) -> str | None:
+    """The words of the database's own refusal ``failure`` of ``statement``, where one of its sites is told by it; else None."""
+    site = _refused_site(failure, _DECLARED.get(statement, []) if given is None else given)
+    return None if site is None else sentence(site)
+
+
+def worded(failure: BaseException, statement: str, given: list[dict[str, Any]] | None = None) -> BaseException | None:
+    """``failure`` of ``statement`` again, of its type, its words the raise's (``raised_words``) or, where a site of the
+    statement is told by its code, that one's -- or None where neither is; and ``raise_kind``, which raise it is, empty for
+    a user's own ``fail``. The caller raises it outside its ``except``, as ``_reads.redacted``'s copy is, so the envelope's
+    text is not chained."""
+    sites = _DECLARED.get(statement, []) if given is None else given
+    words = raised_words(str(failure), statement, given)
+    n = raised_site(str(failure))
+    kind = sites[n - 1]["kind"] if n is not None and n <= len(sites) else ""
     if words is None:
-        return None
+        told = _refused_site(failure, sites)
+        if told is None:
+            return None
+        words, kind = sentence(told), told["kind"]
     out = copy.copy(failure)
     out.__dict__.clear()
     out.args = (words,)
+    out.raise_kind = kind  # ty: ignore[unresolved-attribute] -- an attribute of the copy's own, read by getattr
     # the site it raised, kept for legend-engine's door, which words it its own way (engine_words; stage B's B1)
     site = raised_site(str(failure))
     if site is not None:
         out.raise_site = site  # ty: ignore[unresolved-attribute] -- an attribute of the copy's own, read by getattr
+        declared = _DECLARED[statement] if given is None else given
+        out.raise_kind = declared[site - 1]["kind"]  # ty: ignore[unresolved-attribute] -- as the site
     return out

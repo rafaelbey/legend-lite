@@ -5,7 +5,6 @@ package com.legend.parser;
 
 import com.legend.lexer.TokenType;
 import com.legend.protocol.Protocol;
-import com.legend.protocol.SourceInfo;
 
 import java.util.List;
 
@@ -42,14 +41,7 @@ public final class RelationIslands {
         }
         host.setPos(p.pos());
         Protocol.PRelationElement re = rels.get(0);
-        // the engine's inner relation-data walker stamps the element from
-        // just past '#{' to (the rows' terminating ';' one line EARLIER than
-        // it stands) — the same coordinates as a test assertion's expected
-        // relation (probed 2026-09-11 against 4.145.0: 10:11-12:15 for rows
-        // ending at 13:15)
-        SourceInfo es = SourceInfo.parsed(re.sourceInformation());
-        return new Protocol.PRelationElement(re.columns(), re.paths(), re.rows(),
-                new SourceInfo("", host.tokens().startLine(braceTok),
-                        host.tokens().startColumn(braceTok) + 2, es.endLine() - 1, es.endColumn()));
+        // the same span as a test assertion's expected relation
+        return new Protocol.PRelationElement(re.columns(), re.paths(), re.rows(), p.assertionSpan(re, braceTok));
     }
 }

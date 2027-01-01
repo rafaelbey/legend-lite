@@ -18,7 +18,9 @@ export interface NodeDuckDb {
 }
 
 /**
- * DuckDB-WASM's blocking database in Node, its extensions ONLY the pinned ones every site serves the tab
+ * DuckDB-WASM's blocking database in Node, as DuckDB opens it: for a script that has DuckDB write a file (a fixture a
+ * browser reads), never for lite's SQL, which a test runs on a database set up as the tab's (test/node-database.ts
+ * startNodeDuckDb, 2026-12-20). Its extensions are ONLY the pinned ones every site serves the tab
  * (//engine-client:duckdb_extensions, MODULE.bazel): nothing is fetched from extensions.duckdb.org. `extensions` is
  * those files, each laid out `<DuckDB's version>/<its build>/<name>.duckdb_extension.wasm`: node_test names them in
  * DUCKDB_EXTENSIONS for any test that takes DuckDB-WASM, and a test resolves them with runfilesFromEnv.
@@ -30,14 +32,13 @@ export interface NodeDuckDb {
  * pinned (DuckDB's own load error), and throws for any other URL, which DuckDB reads as it read no XMLHttpRequest (a
  * remote file's read fails, as it always has in Node).
  */
-export async function startNodeDuckDb(extensions: readonly string[]): Promise<NodeDuckDb> {
+export async function startPlainNodeDuckDb(extensions: readonly string[]): Promise<NodeDuckDb> {
   answerExtensionRequests(extensions);
   const duckdb = engineClientRequire('@duckdb/duckdb-wasm/blocking');
   const dist = path.dirname(engineClientRequire.resolve('@duckdb/duckdb-wasm/blocking'));
   const db = await duckdb.createDuckDB(
     {
-      mvp: { mainModule: path.join(dist, 'duckdb-mvp.wasm'), mainWorker: path.join(dist, 'duckdb-node-mvp.worker.cjs') },
-      eh: { mainModule: path.join(dist, 'duckdb-eh.wasm'), mainWorker: path.join(dist, 'duckdb-node-eh.worker.cjs') },
+      base: { mainModule: path.join(dist, 'duckdb-base.wasm'), mainWorker: path.join(dist, 'duckdb-node-base.worker.cjs') },
     },
     new duckdb.VoidLogger(),
     duckdb.NODE_RUNTIME,

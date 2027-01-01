@@ -18,7 +18,9 @@ public sealed interface TypedSpec permits
         TypedRawSqlRelation,
         TypedCatalogGrid,
         TypedFrameRef,
+        TypedHeldTable,
         TypedPlannedValue,
+        TypedSubQuery,
         TypedTableSwap,
         TypedDeactivate,
         TypedCsvCensus,
@@ -48,6 +50,7 @@ public sealed interface TypedSpec permits
         TypedCDate,
         TypedCTime,
         TypedCLatestDate,
+        TypedMissingCell,
         TypedTypeRef,
         TypedCast,
         TypedMatch,
@@ -61,7 +64,7 @@ public sealed interface TypedSpec permits
         TypedWrite, TypedStoreWrite,
         TypedFold,
         TypedNavigate,
-        TypedGraphFetch,
+        TypedGraphFetch, TypedGraphTreeValue,
         TypedNewInstanceCast,
         TypedSerialize,
         TypedSerializeGraph,
@@ -69,6 +72,7 @@ public sealed interface TypedSpec permits
         TypedJoin,
         TypedJoinSlot,
         TypedViewRelation,
+        TypedAccessPointRead, TypedDeployedRead,
         TypedAsOfJoin, TypedJsonAccess, TypedJsonResult, TypedResultValue, TypedPrinted, TypedJudgedAtEdge,
         TypedConcatenate,
         TypedPackageableRef,
@@ -76,7 +80,8 @@ public sealed interface TypedSpec permits
         TypedNewInstance,
         TypedCopyInstance,
         TypedRelationOp,
-        TypedCrossTypeComparison, TypedRunTimeComparison
+        TypedCrossTypeComparison, TypedRunTimeComparison,
+        TypedRefusal
         {
 
     /** This node's resolved type and multiplicity. */
@@ -128,6 +133,78 @@ public sealed interface TypedSpec permits
             rw.add(r);
         }
         return same ? this : withChildren(rw);
+    }
+
+    /**
+     * Whether {@code what} names this node or one beneath it, each node asked once. A let's value stands at each of
+     * its reads as the one node ({@code UserCallInliner}), so the tree a query is planned from is a graph: a walk that
+     * follows every child meets a shared node at each of its reads, and lets that read lets multiply (twenty, each
+     * read twice, are a million visits). A pass every query goes through walks by these three.
+     */
+    default boolean anyNode(java.util.function.Predicate<TypedSpec> what) {
+        return anyNode(n -> true, what);
+    }
+
+    /** {@link #anyNode(java.util.function.Predicate)}, a node {@code enter} refuses passed over with all beneath it. */
+    default boolean anyNode(java.util.function.Predicate<TypedSpec> enter,
+            java.util.function.Predicate<TypedSpec> what) {
+        return any(this, enter, what, nodeSet());
+    }
+
+    private static boolean any(TypedSpec n, java.util.function.Predicate<TypedSpec> enter,
+            java.util.function.Predicate<TypedSpec> what, java.util.Set<TypedSpec> seen) {
+        if (!seen.add(n) || !enter.test(n)) {
+            return false;
+        }
+        if (what.test(n)) {
+            return true;
+        }
+        for (TypedSpec c : n.children()) {
+            if (any(c, enter, what, seen)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** This node and every one beneath it, each once ({@link #anyNode}), a node before its children. */
+    default void eachNode(java.util.function.Consumer<TypedSpec> visit) {
+        eachNode(n -> true, visit);
+    }
+
+    /** {@link #eachNode(java.util.function.Consumer)}, a node {@code enter} refuses passed over with all beneath it. */
+    default void eachNode(java.util.function.Predicate<TypedSpec> enter,
+            java.util.function.Consumer<TypedSpec> visit) {
+        anyNode(enter, n -> {
+            visit.accept(n);
+            return false;
+        });
+    }
+
+    /**
+     * This node rewritten from the bottom up by {@code rule}, each node once ({@link #anyNode}): what a shared node
+     * becomes stands at each of its reads, shared still. A node {@code enter} refuses is handed to the rule with its
+     * children as they are. Identity is preserved where nothing changed ({@link #mapChildren}).
+     */
+    default TypedSpec rewriteNodes(java.util.function.Predicate<TypedSpec> enter,
+            java.util.function.UnaryOperator<TypedSpec> rule) {
+        return rewritten(this, enter, rule, new java.util.IdentityHashMap<>());
+    }
+
+    private static TypedSpec rewritten(TypedSpec n, java.util.function.Predicate<TypedSpec> enter,
+            java.util.function.UnaryOperator<TypedSpec> rule, java.util.Map<TypedSpec, TypedSpec> done) {
+        TypedSpec was = done.get(n);
+        if (was != null) {
+            return was;
+        }
+        TypedSpec r = rule.apply(enter.test(n) ? n.mapChildren(c -> rewritten(c, enter, rule, done)) : n);
+        done.put(n, r);
+        return r;
+    }
+
+    /** An empty set of nodes, told apart by identity: a walk's own memory of where it has been. */
+    static java.util.Set<TypedSpec> nodeSet() {
+        return java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     }
 
     /** {@link #withChildren} arity guard — count drift throws, never skews. */

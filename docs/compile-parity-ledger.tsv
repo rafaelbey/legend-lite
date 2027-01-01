@@ -1,0 +1,25 @@
+# COMPILE PARITY LEDGER: where lite's legend-engine route answers a model otherwise than legend-engine's compiler does.
+# The models are the ones legend-engine's own compile tests compile (the fixture snapshot's compile rows); the measure
+# is CompileParityTest (in //parser-equivalence:parser_parity), which runs legend-engine itself on each and compares
+# the verdict alone (compiles or refuses), and these rows are its result, row for row in its order (by test, then id).
+# Three kinds: missing-check (legend-engine refuses the model, lite compiles it), turned-away (legend-engine compiles
+# it, lite refuses it), crash (lite answers a 5xx or throws, whatever legend-engine answers).
+# A row with a fifth column is a difference the user ruled: the column names its row of docs/register/ (S395: lite
+# refuses a property or an enumeration value declared twice, where legend-engine warns). It stays, and is no work.
+# Any other row nobody has ruled: a defect to fix, or a difference still to bring to the user. A fix removes its rows
+# (the test fails until it does). A row that appears is a new difference from legend-engine, brought to the user
+# unmerged: it is fixed, or the user rules it and the row names its register row.
+# To regenerate after a fix: run the test and replace the rows below this header with its output file,
+# compile-parity-ledger.tsv (the output has no header; it keeps each row's fifth column).
+# id	kind	legend-engine's test	legend-engine's answer	the register row that rules it, if any
+engine-fixture#c87738d7df97	turned-away	TestDomainCompilationFromGrammar#testClassWithNonConvertibleUnitTypeProperty	compiles	unit-typed-properties
+engine-fixture#d9331e2ce5d9	turned-away	TestDomainCompilationFromGrammar#testClassWithUnitTypeProperty	compiles	unit-typed-properties
+engine-fixture#c73624934f4c	turned-away	TestDomainCompilationFromGrammar#testDuplicateClassPropertyWarning	compiles	S395
+engine-fixture#9377eaafa4d8	turned-away	TestDomainCompilationFromGrammar#testDuplicateEnumValueWarning	compiles	S395
+engine-fixture#487abbc856d0	missing-check	TestDomainCompilationFromGrammar#testGroupByTDS	COMPILATION error at [8:100-108]: Can't find property 'getwFloat' in class 'meta::pure::tds::TDSRow'	legacy-tds-column-at-compile
+engine-fixture#02d6c85886f1	turned-away	TestDomainCompilationFromGrammar#testPartialCompilationDuplicateAssociationPropertyWarningAndDuplicateClassPropertyWarning	compiles	S395
+engine-fixture#b7e2c8f21b68	turned-away	TestDomainCompilationFromGrammar#testTDSContainsWithLambdaInferenceWithClass	compiles	S395
+engine-fixture#582382e3789c	turned-away	TestMappingCompilationFromGrammar#testModelToModelMappingWithUnitTypeProperties	compiles	unit-typed-properties
+engine-fixture#90f143637a20	turned-away	TestMappingCompilationFromGrammar#testModelToModelMappingWithUnitTypeProperties	compiles	unit-typed-properties
+engine-fixture#b962917a3508	turned-away	TestMappingCompilationFromGrammar#testModelToModelMappingWithUnitTypeProperties	compiles	unit-typed-properties
+engine-fixture#eb9e4a2af771	turned-away	TestRelationalCompilationFromGrammar#testRelationalMappingForTableNameInQuotesWithDots	compiles

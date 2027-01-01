@@ -118,6 +118,20 @@ describe('DuckDbEngine end-to-end', () => {
     assert.equal(r.columns[i2023]?.values[emea], '150.50');
   });
 
+  it('reads each cell of a column of several types by its own', async () => {
+    const OF = 'UNION(whole BIGINT, price DECIMAL(4,2), day DATE, made TIMESTAMP, said VARCHAR)';
+    const { columns: [column], rowCount } = await asTest(engine).run(unplanned(`SELECT CASE i % 6
+        WHEN 0 THEN union_value(whole := 9007199254740993 + i)::${OF} WHEN 1 THEN union_value(price := (-i / 100)::DECIMAL(4,2))::${OF}
+        WHEN 2 THEN union_value(day := DATE '2024-01-02')::${OF} WHEN 3 THEN union_value(made := TIMESTAMP '2024-01-03 10:00:00.123456')::${OF}
+        WHEN 4 THEN union_value(said := 'a' || i)::${OF} END AS v FROM range(6000) r(i) ORDER BY i`), 0);
+    assert.equal(rowCount, 6000);
+    // the first ones, and as many past the chunks that DuckDB answers in
+    for (const i of [0, 5400]) {
+      assert.deepEqual(column!.values.slice(i, i + 6),
+        [9007199254740993n + BigInt(i), ((-i - 1) / 100).toFixed(2), '2024-01-02', '2024-01-03T10:00:00.123456', `a${i + 4}`, null]);
+    }
+  });
+
   it('handles negative decimals', async () => {
     const r = await asTest(engine).run(unplanned('SELECT (-12.5)::DECIMAL(9,3) AS d'), 1);
     assert.equal(r.columns[0]?.values[0], '-12.500', 'exact, at its declared scale');

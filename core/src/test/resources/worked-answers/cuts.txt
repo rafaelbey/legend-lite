@@ -1,0 +1,801 @@
+@@seed Z
+PE|1|ann|null|30|null|1|Rome|null
+PE|2|bob|b|41|1|1|null|null
+PE|3|cat|ann|null|1|2|Oslo|9
+PE|4|ann|d|22|3|null|Rome|7
+PE|5|eve|null|null|9|2|null|null
+PE|6|fay|b|41|2|4|Bern|null
+FI|1|one|10
+FI|2|two|null
+FI|3|three|5
+FI|4|one|7
+PT|1|rex|dog|1|5
+PT|2|tom|cat|1|null
+PT|3|rex|null|2|7
+PT|4|kit|cat|4|3
+PT|5|zed|dog|4|5
+PT|6|pip|null|null|2
+SI|1|Rome|1|3
+SI|2|Oslo|1|null
+SI|3|Rome|3|8
+SI|4|Bern|4|1
+FR|1|2
+FR|1|3
+FR|2|1
+FR|3|8
+FR|4|4
+FR|6|1
+FR|6|2
+FR|6|4
+TG|1|1|x
+TG|2|1|y
+TG|3|2|x
+TG|4|4|null
+TG|5|6|z
+TG|6|6|z
+@@model Z
+###Pure
+Class z::P { id: Integer[1]; name: String[1]; nick: String[0..1]; age: Integer[0..1]; boss: z::P[0..1]; firm: z::F[0..1]; pets: z::T[*]; friends: z::P[*]; staff: z::P[*]; tags: String[*]; }
+Class z::F { id: Integer[1]; nm: String[1]; size: Integer[0..1]; people: z::P[*]; sites: z::L[*]; }
+Class z::T { id: Integer[1]; pn: String[1]; kind: String[0..1]; w: Integer[0..1]; owner: z::P[0..1]; }
+Class z::L { id: Integer[1]; city: String[1]; cap: Integer[0..1]; of: z::F[0..1]; }
+###Relational
+Database z::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), NICK VARCHAR(20), AGE INTEGER, BOSS INTEGER, FIRM INTEGER, CITY VARCHAR(20), ZIP VARCHAR(20))
+  Table FI (ID INTEGER PRIMARY KEY, NM VARCHAR(20), SIZE INTEGER)
+  Table PT (ID INTEGER PRIMARY KEY, PN VARCHAR(20), KIND VARCHAR(20), OWNER INTEGER, W INTEGER)
+  Table SI (ID INTEGER PRIMARY KEY, CITY VARCHAR(20), FIRM INTEGER, CAP INTEGER)
+  Table FR (A INTEGER PRIMARY KEY, B INTEGER PRIMARY KEY)
+  Table TG (ID INTEGER PRIMARY KEY, P INTEGER, V VARCHAR(20))
+  Join BOSS(PE.BOSS = {target}.ID)
+  Join STAFF(PE.ID = {target}.BOSS)
+  Join FIRM(PE.FIRM = FI.ID)
+  Join PETS(PE.ID = PT.OWNER)
+  Join SITES(FI.ID = SI.FIRM)
+  Join FRA(PE.ID = FR.A)
+  Join FRB(FR.B = PE.ID)
+  Join TAGS(PE.ID = TG.P)
+)
+###Mapping
+Mapping z::M
+(
+  *z::P: Relational { ~mainTable [z::DB]PE id: [z::DB]PE.ID, name: [z::DB]PE.NAME, nick: [z::DB]PE.NICK, age: [z::DB]PE.AGE, boss: [z::DB]@BOSS, firm: [z::DB]@FIRM, pets: [z::DB]@PETS, friends: [z::DB]@FRA > @FRB, staff: [z::DB]@STAFF, tags: [z::DB]@TAGS | TG.V }
+  *z::F: Relational { ~mainTable [z::DB]FI id: [z::DB]FI.ID, nm: [z::DB]FI.NM, size: [z::DB]FI.SIZE, people: [z::DB]@FIRM, sites: [z::DB]@SITES }
+  *z::T: Relational { ~mainTable [z::DB]PT id: [z::DB]PT.ID, pn: [z::DB]PT.PN, kind: [z::DB]PT.KIND, w: [z::DB]PT.W, owner: [z::DB]@PETS }
+  *z::L: Relational { ~mainTable [z::DB]SI id: [z::DB]SI.ID, city: [z::DB]SI.CITY, cap: [z::DB]SI.CAP, of: [z::DB]@SITES }
+)
+###Connection
+RelationalDatabaseConnection z::C { store: z::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime z::RT { mappings: [ z::M ]; connections: [ z::DB: [ c: z::C ] ]; }
+@@q Z cut.rn00412 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->first().friends.friends->filter(c2|($c2.name == 'ann'))->sortBy(d3|-$d3.id)->take(1)->filter(e4|$e4.firm.id->isEmpty()).friends->size()
+@@a
+[1]
+@@q Z cut.rn01239 z::RT
+z::P.all()->filter(b1|$b1->map(c2|$c2.firm).nm->isEmpty())->sortBy(d3|$d3.id)->drop(1)->filter(e4|$e4.nick->isEmpty()).boss->filter(f5|$f5->map(g6|$g6.firm).id->isEmpty())->sortBy(h7|$h7.id)->first().staff->size()
+@@a
+[0]
+@@q Z cut.rn01376 z::RT
+z::P.all()->filter(b1|($b1.age <= 41))->sortBy(c2|$c2.id)->limit(2)->filter(d3|$d3.nick->isEmpty())->filter(e4|($e4.name == 'bob'))->sortBy(f5|-$f5.id)->drop(1)->filter(g6|$g6.boss.firm.nm->isEmpty()).pets->size()
+@@a
+[0]
+@@q Z cut.rn01473 z::RT
+z::P.all()->sortBy(b1|$b1.id)->take(1).pets.owner->filter(c2|($c2.id == $c2.firm.size))->sortBy(d3|-$d3.id)->drop(1).friends->size()
+@@a
+[0]
+@@q Z cut.rv00902 z::RT
+z::P.all()->filter(b1|$b1.age->isEmpty())->sortBy(c2|-$c2.id)->take(2).staff->filter(d3|$d3.firm.size->isEmpty())->distinct().friends.nick
+@@a
+[d]
+@@q Z cut.rv01404 z::RT
+z::P.all()->filter(b1|$b1.nick->isEmpty())->sortBy(c2|-$c2.id)->limit(2)->filter(d3|($d3.id <= 1))->sortBy(e4|$e4.id)->take(1).tags
+@@a
+[x]
+[y]
+@@q Z cut.rp01176 z::RT
+z::F.all()->filter(b1|($b1.id != 2))->sortBy(c2|-$c2.id)->first()->filter(d3|($d3.nm != 'two')).people->project([y|$y.id, y|$y.age],['id','v'])
+@@a
+[6, 41]
+@@q Z cut.rn01382 z::RT
+z::P.all()->filter(b1|$b1.firm.size->isEmpty())->sortBy(c2|$c2.id)->take(2).staff->sortBy(d3|$d3.id)->limit(2)->filter(e4|$e4.age->isEmpty())->size()
+@@a
+[0]
+@@q Z cut.rq00766 z::RT
+z::P.all()->filter(b1|($b1.id != 3))->sortBy(c2|$c2.id)->first()->filter(d3|$d3.boss.firm.nm->isEmpty()).firm.people->project([y|$y.id, y|$y.tags->contains('y')],['id','v'])
+@@a
+[1, true]
+[2, false]
+@@q Z cut.rn01053 z::RT
+z::P.all()->filter(b1|$b1.firm.id->isEmpty())->sortBy(c2|$c2.id)->slice(1,3).staff->distinct()->size()
+@@a
+[0]
+@@q Z cut.rv01021 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->drop(1).pets->filter(c2|$c2.owner.boss.boss.age->isEmpty())->distinct().owner.tags
+@@a
+[x]
+[x]
+[x]
+[y]
+[y]
+@@q Z cut.rn00014 z::RT
+z::P.all()->filter(b1|$b1.boss->map(c2|$c2.firm).size->isEmpty())->sortBy(d3|$d3.id)->slice(1,3)->filter(e4|($e4.id == $e4.boss.firm.id)).firm->size()
+@@a
+[0]
+@@q Z cut.rn00565 z::RT
+z::P.all()->filter(b1|$b1.nick->isEmpty())->sortBy(c2|$c2.id)->take(1)->filter(d3|($d3.id == $d3.boss.age))->sortBy(e4|$e4.id)->take(2).friends->size()
+@@a
+[0]
+@@q Z cut.rp01076 z::RT
+z::P.all()->filter(b1|($b1.id == $b1.firm.id))->sortBy(c2|$c2.id)->take(2)->sortBy(d3|-$d3.id)->take(1).firm.sites->project([y|$y.id, y|$y.cap],['id','v'])
+@@a
+[1, 3]
+[2, null]
+@@q Z cut.rn00034 z::RT
+z::P.all()->filter(b1|($b1.name == $b1->map(c2|$c2.firm).nm))->sortBy(d3|-$d3.id)->limit(2)->filter(e4|$e4->map(f5|$f5.boss).id->isEmpty()).pets.owner->size()
+@@a
+[0]
+@@q Z cut.rl01472 z::RT
+z::P.all()->sortBy(b1|$b1.id)->first().friends->filter(c2|$c2.age->isEmpty())->sortBy(d3|$d3.id)->first().firm->project([y|$y.id, y|$y.people.age],['id','v'])
+@@a
+[2, null]
+[2, null]
+@@q Z cut.rv00719 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->slice(1,3)->filter(c2|$c2.firm.id->isEmpty()).friends.boss.name
+@@a
+[cat]
+@@q Z cut.rp00723 z::RT
+z::P.all()->filter(b1|$b1.boss.nick->isEmpty())->sortBy(c2|$c2.id)->limit(2)->filter(d3|($d3.boss.age <= 41)).firm.sites->project([y|$y.id, y|$y.city],['id','v'])
+@@a
+[1, Rome]
+[2, Oslo]
+@@q Z cut.rl00518 z::RT
+z::P.all()->filter(b1|$b1->map(c2|$c2.boss).firm.id->isEmpty())->sortBy(d3|$d3.id)->first()->filter(e4|$e4.nick->isEmpty()).pets.owner->project([y|$y.id, y|$y.staff.nick],['id','v'])
+@@a
+[1, ann]
+[1, ann]
+[1, b]
+[1, b]
+@@q Z cut.rq00626 z::RT
+z::P.all()->filter(b1|($b1->map(c2|$c2.firm).id == 1))->sortBy(d3|-$d3.id)->slice(1,3).firm.people->project([y|$y.id, y|$y.firm.people.boss->sortBy(e4|-$e4.id)->map(f5|if($f5.age->isEmpty(), |1, |0))->sum()],['id','v'])
+@@a
+[1, 0]
+[2, 0]
+@@q Z cut.rv01225 z::RT
+z::P.all()->sortBy(b1|$b1.id)->slice(1,3).friends->distinct().friends.id
+@@a
+[2]
+[3]
+@@q Z cut.rn00697 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->drop(1)->sortBy(c2|$c2.id)->drop(1)->filter(d3|$d3.boss.name->isEmpty()).staff->size()
+@@a
+[0]
+@@q Z cut.rq00301 z::RT
+z::P.all()->filter(b1|$b1.firm.nm->isEmpty())->sortBy(c2|-$c2.id)->first().pets.owner->project([y|$y.id, y|$y.firm.sites.cap->size()],['id','v'])
+@@a
+[4, 0]
+[4, 0]
+@@q Z cut.rn01304 z::RT
+z::F.all()->sortBy(b1|-$b1.id)->first()->filter(c2|($c2.id == 1)).sites->size()
+@@a
+[0]
+@@q Z cut.rv00404 z::RT
+z::P.all()->sortBy(b1|$b1.id)->drop(1)->filter(c2|$c2->map(d3|$d3.boss).nick->isEmpty()).tags
+@@a
+[x]
+@@q Z cut.rn01419 z::RT
+z::P.all()->filter(b1|$b1.firm.id->isEmpty())->sortBy(c2|-$c2.id)->limit(2).friends.staff->size()
+@@a
+[0]
+@@q Z cut.rn00690 z::RT
+z::P.all()->sortBy(b1|$b1.id)->limit(2)->filter(c2|$c2->map(d3|$d3.firm).id->isEmpty()).staff->size()
+@@a
+[0]
+@@q Z cut.rl00751 z::RT
+z::F.all()->filter(b1|($b1.id <= 4))->sortBy(c2|$c2.id)->slice(1,3)->project([y|$y.id, y|$y.people.id],['id','v'])
+@@a
+[2, 3]
+[2, 5]
+[3, null]
+@@q Z cut.rp01004 z::RT
+z::P.all()->sortBy(b1|$b1.id)->first()->filter(c2|($c2.firm.size >= 10)).staff->project([y|$y.id, y|$y.name],['id','v'])
+@@a
+[2, bob]
+[3, cat]
+@@q Z cut.rl01017 z::RT
+z::P.all()->filter(b1|$b1.boss.name->isEmpty())->sortBy(c2|$c2.id)->drop(1)->project([y|$y.id, y|$y.pets.pn],['id','v'])
+@@a
+[5, null]
+@@q Z cut.rp00160 z::RT
+z::P.all()->filter(b1|$b1.boss.firm.nm->isEmpty())->sortBy(c2|$c2.id)->first().friends->project([y|$y.id, y|$y.nick],['id','v'])
+@@a
+[2, b]
+[3, ann]
+@@q Z cut.rq01395 z::RT
+z::P.all()->sortBy(b1|$b1.id)->first()->filter(c2|$c2.boss.nick->isEmpty()).firm.people->project([y|$y.id, y|$y.tags->isEmpty()],['id','v'])
+@@a
+[1, false]
+[2, false]
+@@q Z cut.rl00148 z::RT
+z::F.all()->sortBy(b1|$b1.id)->take(2)->project([y|$y.id, y|$y.people.nick],['id','v'])
+@@a
+[1, b]
+[1, null]
+[2, ann]
+[2, null]
+@@q Z cut.rl01467 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->take(1)->project([y|$y.id, y|$y.friends.nick],['id','v'])
+@@a
+[6, b]
+[6, d]
+[6, null]
+@@q Z cut.rn00667 z::RT
+z::P.all()->sortBy(b1|$b1.id)->take(1)->filter(c2|$c2.firm.id->isEmpty()).friends.pets->size()
+@@a
+[0]
+@@q Z cut.rn00742 z::RT
+z::P.all()->filter(b1|$b1.firm.size->isEmpty())->sortBy(c2|$c2.id)->take(1).staff.friends->size()
+@@a
+[1]
+@@q Z cut.fq01457 z::RT
+z::P.all()->filter(x|$x.friends->sortBy(b1|$b1.id)->slice(1,3).staff->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[6]
+@@q Z cut.fq01435 z::RT
+z::F.all()->filter(x|$x.people->sortBy(b1|$b1.id)->drop(1).friends.staff->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+@@q Z cut.rl01371 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->first()->sortBy(c2|-$c2.id)->take(2)->project([y|$y.id, y|$y.friends.age],['id','v'])
+@@a
+[6, 22]
+[6, 30]
+[6, 41]
+@@q Z cut.fq01319 z::RT
+z::P.all()->filter(x|$x.boss.friends->sortBy(b1|-$b1.id)->first().pets.owner->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[6]
+@@q Z cut.rn01009 z::RT
+z::P.all()->filter(b1|$b1.nick->isEmpty())->sortBy(c2|-$c2.id)->first()->filter(d3|$d3.nick->isEmpty()).friends->size()
+@@a
+[0]
+@@q Z cut.fq01305 z::RT
+z::P.all()->filter(x|$x->map(b1|$b1.firm).people->sortBy(c2|$c2.id)->slice(1,3).friends->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+@@q Z cut.fq00053 z::RT
+z::P.all()->filter(x|$x.firm.people->sortBy(b1|-$b1.id)->first()->filter(c2|($c2.id < 4)).boss->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+@@q Z cut.fq00865 z::RT
+z::P.all()->filter(x|$x.pets->filter(b1|($b1.owner.firm.id != 2))->sortBy(c2|$c2.id)->first().owner.staff->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+@@q Z own.f00236 z::RT
+z::P.all()->filter(x|$x->map(b1|$b1.firm).people.staff.id->isEmpty())->project([x|$x.id],['id'])
+@@a
+[4]
+[6]
+@@q Z own.f00582 z::RT
+z::P.all()->filter(x|$x->map(b1|$b1.boss).friends->sortBy(c2|$c2.id).nick->isEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[4]
+[5]
+[6]
+@@q Z own.f00086 z::RT
+z::P.all()->filter(x|$x->map(b1|$b1.firm).sites->map(c2|$c2.city + '!')->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+[6]
+@@q Z own.f00070 z::RT
+z::P.all()->filter(x|$x->map(b1|$b1.firm).people->map(c2|$c2.name + '!')->isNotEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+[3]
+[5]
+[6]
+@@q Z own.s00592 z::RT
+z::P.all()->filter(x|$x.boss.firm.sites.city->contains('Rome'))->project([x|$x.id, x|$x->map(b1|$b1.boss).staff.age->max()],['id','v'])
+@@a
+[2, 41]
+[3, 41]
+[6, 41]
+@@q Z own.f00011 z::RT
+z::P.all()->filter(x|$x.boss.boss.boss.friends.pets->forAll(b1|($x->map(c2|$c2.boss).friends->sortBy(d3|-$d3.id)->size() > 1)))->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Z own.f00522 z::RT
+z::P.all()->filter(x|$x.friends.friends->filter(b1|$x->map(c2|$c2.firm).id->isEmpty())->filter(d3|$d3.age->isEmpty())->isEmpty())->project([x|$x.id],['id'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Z own.s00242 z::RT
+z::P.all()->filter(x|$x.firm.people.age->contains(41))->project([x|$x.id, x|$x->map(b1|$b1.firm).people->sortBy(c2|-$c2.id)->map(d3|$d3.name + '!')->size()],['id','v'])
+@@a
+[1, 2]
+[2, 2]
+[6, 1]
+@@q Z after.step00054 z::RT
+z::P.all()->filter(x|$x.friends.boss->map(c2|$c2.nick)->isEmpty()).boss->filter(b1|$b1.pets.kind->contains('dog'))->project([b1|$b1.id, b1|$b1.pets->size()],['id','v'])
+@@a
+[1, 2]
+[1, 2]
+@@q Z after.step00179 z::RT
+z::F.all()->filter(x|$x.sites->map(c2|$c2.cap)->contains(3)).people->filter(b1|$b1.firm.people->isNotEmpty())->project([b1|$b1.id, b1|$b1.firm.people->map(d3|$d3.age)->sum()],['id','v'])
+@@a
+[1, 71]
+[2, 71]
+@@q Z after.step00287 z::RT
+z::P.all()->filter(x|$x.friends->sortBy(c2|-$c2.id)->isNotEmpty()).firm->filter(b1|$b1.people.age->contains(30))->project([b1|$b1.id, b1|$b1.sites.id->size()],['id','v'])
+@@a
+[1, 2]
+[1, 2]
+@@q Z after.step00928 z::RT
+z::P.all()->filter(x|$x.boss.pets->isNotEmpty()).firm->project([b1|$b1.id, b1|$b1.people->size()],['id','v'])
+@@a
+[1, 2]
+[2, 2]
+[4, 1]
+@@q Z after.step01081 z::RT
+z::P.all()->filter(x|$x.staff.nick->isNotEmpty()).staff->project([b1|$b1.id, b1|$b1.staff->size()],['id','v'])
+@@a
+[2, 1]
+[3, 1]
+[4, 0]
+[6, 0]
+@@q Z after.step00044 z::RT
+z::P.all().boss->filter(b1|$b1.friends->isNotEmpty())->project([b1|$b1.id, b1|$b1.friends.id->min()],['id','v'])
+@@a
+[1, 2]
+[1, 2]
+[2, 1]
+@@q Z after.step00365 z::RT
+z::F.all().people->filter(b1|$b1.friends.age->contains(41))->project([b1|$b1.id, b1|$b1.staff->isNotEmpty()],['id','v'])
+@@a
+[1, true]
+[6, false]
+@@q Z after.step01067 z::RT
+z::P.all()->filter(x|$x.pets->isNotEmpty()).friends->project([b1|$b1.id, b1|$b1.staff->sortBy(c2|$c2.id)->size()],['id','v'])
+@@a
+[1, 2]
+[2, 1]
+[3, 1]
+[4, 0]
+@@q Z after.step00879 z::RT
+z::P.all()->filter(x|$x.tags->contains('y')).staff->project([b1|$b1.id, b1|$b1.friends->sortBy(c2|-$c2.id)->isEmpty()],['id','v'])
+@@a
+[2, false]
+[3, true]
+@@q Z after.step01375 z::RT
+z::F.all()->filter(x|$x.sites->forAll(c2|$c2.cap->isEmpty())).people->project([b1|$b1.id, b1|$b1.boss.friends.age->sum()],['id','v'])
+@@a
+[3, 41]
+[5, null]
+@@seed U
+PE|1|ann|null|30|null|1|Rome|null
+PE|2|bob|b|41|1|1|null|null
+PE|3|cat|ann|null|1|2|Oslo|9
+PE|4|ann|d|22|3|null|Rome|7
+PE|5|eve|null|null|9|2|null|null
+PE|6|fay|b|41|2|4|Bern|null
+FI|1|one|10
+FI|2|two|null
+FI|3|three|5
+FI|4|one|7
+PT|1|rex|dog|1|5
+PT|2|tom|cat|1|null
+PT|3|rex|null|2|7
+PT|4|kit|cat|4|3
+PT|5|zed|dog|4|5
+PT|6|pip|null|null|2
+SI|1|Rome|1|3
+SI|2|Oslo|1|null
+SI|3|Rome|3|8
+SI|4|Bern|4|1
+FR|1|2
+FR|1|3
+FR|2|1
+FR|3|8
+FR|4|4
+FR|6|1
+FR|6|2
+FR|6|4
+TG|1|1|x
+TG|2|1|y
+TG|3|2|x
+TG|4|4|null
+TG|5|6|z
+TG|6|6|z
+@@model U
+###Pure
+Class z::P { id: Integer[1]; name: String[1]; nick: String[0..1]; age: Integer[0..1]; boss: z::P[0..1]; firm: z::F[0..1]; pets: z::T[*]; staff: z::P[*]; }
+Class z::F { id: Integer[1]; nm: String[1]; size: Integer[0..1]; people: z::P[*]; sites: z::L[*]; }
+Class z::T { id: Integer[1]; pn: String[1]; kind: String[0..1]; w: Integer[0..1]; owner: z::P[0..1]; }
+Class z::L { id: Integer[1]; city: String[1]; cap: Integer[0..1]; of: z::F[0..1]; }
+###Relational
+Database z::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), NICK VARCHAR(20), AGE INTEGER, BOSS INTEGER, FIRM INTEGER, CITY VARCHAR(20), ZIP VARCHAR(20))
+  Table FI (ID INTEGER PRIMARY KEY, NM VARCHAR(20), SIZE INTEGER)
+  Table PT (ID INTEGER PRIMARY KEY, PN VARCHAR(20), KIND VARCHAR(20), OWNER INTEGER, W INTEGER)
+  Table SI (ID INTEGER PRIMARY KEY, CITY VARCHAR(20), FIRM INTEGER, CAP INTEGER)
+  Table FR (A INTEGER PRIMARY KEY, B INTEGER PRIMARY KEY)
+  Table TG (ID INTEGER PRIMARY KEY, P INTEGER, V VARCHAR(20))
+  Filter PE_LOW(PE.ID <= 3)
+  Filter PE_HIGH(PE.ID > 3)
+  Join BOSS(PE.BOSS = {target}.ID)
+  Join STAFF(PE.ID = {target}.BOSS)
+  Join FIRM(PE.FIRM = FI.ID)
+  Join PETS(PE.ID = PT.OWNER)
+  Join SITES(FI.ID = SI.FIRM)
+  Join FRA(PE.ID = FR.A)
+  Join FRB(FR.B = PE.ID)
+  Join TAGS(PE.ID = TG.P)
+)
+###Mapping
+Mapping z::M
+(
+  *z::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(pa, pb) }
+  z::P[pa]: Relational { ~filter [z::DB]PE_LOW ~mainTable [z::DB]PE id: [z::DB]PE.ID, name: [z::DB]PE.NAME, nick: [z::DB]PE.NICK, age: [z::DB]PE.AGE, boss: [z::DB]@BOSS, firm: [z::DB]@FIRM, pets: [z::DB]@PETS, staff: [z::DB]@STAFF }
+  z::P[pb]: Relational { ~filter [z::DB]PE_HIGH ~mainTable [z::DB]PE id: [z::DB]PE.ID, name: [z::DB]PE.NAME, nick: [z::DB]PE.NICK, age: [z::DB]PE.AGE, boss: [z::DB]@BOSS, firm: [z::DB]@FIRM, pets: [z::DB]@PETS, staff: [z::DB]@STAFF }
+  *z::F: Relational { ~mainTable [z::DB]FI id: [z::DB]FI.ID, nm: [z::DB]FI.NM, size: [z::DB]FI.SIZE, people: [z::DB]@FIRM, sites: [z::DB]@SITES }
+  *z::T: Relational { ~mainTable [z::DB]PT id: [z::DB]PT.ID, pn: [z::DB]PT.PN, kind: [z::DB]PT.KIND, w: [z::DB]PT.W, owner: [z::DB]@PETS }
+  *z::L: Relational { ~mainTable [z::DB]SI id: [z::DB]SI.ID, city: [z::DB]SI.CITY, cap: [z::DB]SI.CAP, of: [z::DB]@SITES }
+)
+###Connection
+RelationalDatabaseConnection z::C { store: z::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime z::RT { mappings: [ z::M ]; connections: [ z::DB: [ c: z::C ] ]; }
+@@q U cut.rv00004 z::RT
+z::F.all()->sortBy(b1|-$b1.id)->drop(1).people.age
+@@a
+[30]
+[41]
+@@q U cut.rv01096 z::RT
+z::F.all()->sortBy(b1|$b1.id)->limit(2).people.nick
+@@a
+[ann]
+[b]
+@@q U cut.rv00237 z::RT
+z::F.all()->sortBy(b1|-$b1.id)->limit(2).people.nick
+@@a
+[b]
+@@q U cut.rn00415 z::RT
+z::F.all()->sortBy(b1|$b1.id)->take(1).people->size()
+@@a
+[2]
+@@q U cut.rn00613 z::RT
+z::P.all()->sortBy(b1|$b1.id)->slice(1,3)->filter(c2|$c2.boss.firm.id->isEmpty()).boss.staff->filter(d3|$d3.age->isEmpty())->sortBy(e4|-$e4.id)->take(1).pets.owner->size()
+@@a
+[0]
+@@q U cut.rn00154 z::RT
+z::P.all()->filter(b1|($b1.boss.id == $b1->map(c2|$c2.firm).size))->sortBy(d3|$d3.id)->first().pets.owner->filter(e4|$e4.firm.size->isEmpty())->sortBy(f5|$f5.id)->take(2).firm.people->size()
+@@a
+[0]
+@@q U cut.rp01259 z::RT
+z::P.all()->filter(b1|($b1.id == $b1.firm.id))->sortBy(c2|$c2.id)->limit(2).pets->sortBy(d3|$d3.id)->limit(2).owner->project([y|$y.id, y|$y.age],['id','v'])
+@@a
+[1, 30]
+[1, 30]
+@@q U cut.rp00788 z::RT
+z::P.all()->filter(b1|$b1.boss->map(c2|$c2.boss).firm.size->isEmpty())->sortBy(d3|-$d3.id)->drop(1).pets->sortBy(e4|-$e4.id)->first().owner->project([y|$y.id, y|$y.nick],['id','v'])
+@@a
+[2, b]
+@@q U cut.rp00941 z::RT
+z::P.all()->sortBy(b1|$b1.id)->take(2).staff.pets->sortBy(c2|$c2.id)->take(1).owner->project([y|$y.id, y|$y.name],['id','v'])
+@@a
+[2, bob]
+@@q U cut.rq00743 z::RT
+z::F.all()->sortBy(b1|-$b1.id)->take(2).sites.of->sortBy(c2|-$c2.id)->first().people->project([y|$y.id, y|$y.pets->sortBy(d3|-$d3.id)->forAll(e4|($e4.id == $e4.w))],['id','v'])
+@@a
+[6, true]
+@@q U cut.rl01160 z::RT
+z::P.all()->sortBy(b1|-$b1.id)->limit(2).firm->sortBy(c2|-$c2.id)->drop(1)->filter(d3|($d3.nm == 'two')).people->project([y|$y.id, y|$y.pets.kind],['id','v'])
+@@a
+[3, null]
+[5, null]
+@@q U cut.rv01161 z::RT
+z::F.all()->filter(b1|($b1.id < 3))->sortBy(c2|-$c2.id)->limit(2)->filter(d3|($d3.nm != 'two')).people.nick
+@@a
+[b]
+@@seed D
+PE|1|ann|null|30|null|1|Rome|null|2020-01-01|9999-12-31
+PE|1|wasann|null|30|null|1|Rome|null|2010-01-01|2020-01-01
+PE|2|bob|b|41|1|1|null|null|2020-01-01|9999-12-31
+PE|2|wasbob|b|41|1|1|null|null|2010-01-01|2020-01-01
+PE|3|cat|ann|null|1|2|Oslo|9|2020-01-01|9999-12-31
+PE|3|wascat|ann|null|1|2|Oslo|9|2010-01-01|2020-01-01
+PE|4|ann|d|22|3|null|Rome|7|2020-01-01|9999-12-31
+PE|4|wasann|d|22|3|null|Rome|7|2010-01-01|2020-01-01
+PE|5|eve|null|null|9|2|null|null|2020-01-01|9999-12-31
+PE|5|waseve|null|null|9|2|null|null|2010-01-01|2020-01-01
+PE|6|fay|b|41|2|4|Bern|null|2020-01-01|9999-12-31
+PE|6|wasfay|b|41|2|4|Bern|null|2010-01-01|2020-01-01
+FI|1|one|10|2020-01-01|9999-12-31
+FI|1|wasone|10|2010-01-01|2020-01-01
+FI|2|two|null|2020-01-01|9999-12-31
+FI|2|wastwo|null|2010-01-01|2020-01-01
+FI|3|three|5|2020-01-01|9999-12-31
+FI|3|wasthree|5|2010-01-01|2020-01-01
+FI|4|one|7|2020-01-01|9999-12-31
+FI|4|wasone|7|2010-01-01|2020-01-01
+PT|1|rex|dog|1|5|2020-01-01|9999-12-31
+PT|1|wasrex|dog|1|5|2010-01-01|2020-01-01
+PT|2|tom|cat|1|null|2020-01-01|9999-12-31
+PT|2|wastom|cat|1|null|2010-01-01|2020-01-01
+PT|3|rex|null|2|7|2020-01-01|9999-12-31
+PT|3|wasrex|null|2|7|2010-01-01|2020-01-01
+PT|4|kit|cat|4|3|2020-01-01|9999-12-31
+PT|4|waskit|cat|4|3|2010-01-01|2020-01-01
+PT|5|zed|dog|4|5|2020-01-01|9999-12-31
+PT|5|waszed|dog|4|5|2010-01-01|2020-01-01
+PT|6|pip|null|null|2|2020-01-01|9999-12-31
+PT|6|waspip|null|null|2|2010-01-01|2020-01-01
+SI|1|Rome|1|3|2020-01-01|9999-12-31
+SI|1|wasRome|1|3|2010-01-01|2020-01-01
+SI|2|Oslo|1|null|2020-01-01|9999-12-31
+SI|2|wasOslo|1|null|2010-01-01|2020-01-01
+SI|3|Rome|3|8|2020-01-01|9999-12-31
+SI|3|wasRome|3|8|2010-01-01|2020-01-01
+SI|4|Bern|4|1|2020-01-01|9999-12-31
+SI|4|wasBern|4|1|2010-01-01|2020-01-01
+FR|1|2|2020-01-01|9999-12-31
+FR|1|2|2010-01-01|2020-01-01
+FR|1|3|2020-01-01|9999-12-31
+FR|1|3|2010-01-01|2020-01-01
+FR|2|1|2020-01-01|9999-12-31
+FR|2|1|2010-01-01|2020-01-01
+FR|3|8|2020-01-01|9999-12-31
+FR|3|8|2010-01-01|2020-01-01
+FR|4|4|2020-01-01|9999-12-31
+FR|4|4|2010-01-01|2020-01-01
+FR|6|1|2020-01-01|9999-12-31
+FR|6|1|2010-01-01|2020-01-01
+FR|6|2|2020-01-01|9999-12-31
+FR|6|2|2010-01-01|2020-01-01
+FR|6|4|2020-01-01|9999-12-31
+FR|6|4|2010-01-01|2020-01-01
+TG|1|1|x|2020-01-01|9999-12-31
+TG|1|1|x|2010-01-01|2020-01-01
+TG|2|1|y|2020-01-01|9999-12-31
+TG|2|1|y|2010-01-01|2020-01-01
+TG|3|2|x|2020-01-01|9999-12-31
+TG|3|2|x|2010-01-01|2020-01-01
+TG|4|4|null|2020-01-01|9999-12-31
+TG|4|4|null|2010-01-01|2020-01-01
+TG|5|6|z|2020-01-01|9999-12-31
+TG|5|6|z|2010-01-01|2020-01-01
+TG|6|6|z|2020-01-01|9999-12-31
+TG|6|6|z|2010-01-01|2020-01-01
+@@model D
+###Pure
+Class <<temporal.businesstemporal>> z::P { id: Integer[1]; name: String[1]; nick: String[0..1]; age: Integer[0..1]; boss: z::P[0..1]; firm: z::F[0..1]; pets: z::T[*]; friends: z::P[*]; staff: z::P[*]; tags: String[*]; }
+Class <<temporal.businesstemporal>> z::F { id: Integer[1]; nm: String[1]; size: Integer[0..1]; people: z::P[*]; sites: z::L[*]; }
+Class <<temporal.businesstemporal>> z::T { id: Integer[1]; pn: String[1]; kind: String[0..1]; w: Integer[0..1]; owner: z::P[0..1]; }
+Class <<temporal.businesstemporal>> z::L { id: Integer[1]; city: String[1]; cap: Integer[0..1]; of: z::F[0..1]; }
+###Relational
+Database z::DB
+(
+  Table PE (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER PRIMARY KEY, NAME VARCHAR(20), NICK VARCHAR(20), AGE INTEGER, BOSS INTEGER, FIRM INTEGER, CITY VARCHAR(20), ZIP VARCHAR(20), FROM_Z DATE PRIMARY KEY, THRU_Z DATE)
+  Table FI (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER PRIMARY KEY, NM VARCHAR(20), SIZE INTEGER, FROM_Z DATE PRIMARY KEY, THRU_Z DATE)
+  Table PT (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER PRIMARY KEY, PN VARCHAR(20), KIND VARCHAR(20), OWNER INTEGER, W INTEGER, FROM_Z DATE PRIMARY KEY, THRU_Z DATE)
+  Table SI (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER PRIMARY KEY, CITY VARCHAR(20), FIRM INTEGER, CAP INTEGER, FROM_Z DATE PRIMARY KEY, THRU_Z DATE)
+  Table FR (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) A INTEGER PRIMARY KEY, B INTEGER PRIMARY KEY, FROM_Z DATE PRIMARY KEY, THRU_Z DATE)
+  Table TG (milestoning(business(BUS_FROM=FROM_Z, BUS_THRU=THRU_Z)) ID INTEGER PRIMARY KEY, P INTEGER, V VARCHAR(20), FROM_Z DATE PRIMARY KEY, THRU_Z DATE)
+  Join BOSS(PE.BOSS = {target}.ID)
+  Join STAFF(PE.ID = {target}.BOSS)
+  Join FIRM(PE.FIRM = FI.ID)
+  Join PETS(PE.ID = PT.OWNER)
+  Join SITES(FI.ID = SI.FIRM)
+  Join FRA(PE.ID = FR.A)
+  Join FRB(FR.B = PE.ID)
+  Join TAGS(PE.ID = TG.P)
+)
+###Mapping
+Mapping z::M
+(
+  *z::P: Relational { ~mainTable [z::DB]PE id: [z::DB]PE.ID, name: [z::DB]PE.NAME, nick: [z::DB]PE.NICK, age: [z::DB]PE.AGE, boss: [z::DB]@BOSS, firm: [z::DB]@FIRM, pets: [z::DB]@PETS, friends: [z::DB]@FRA > @FRB, staff: [z::DB]@STAFF, tags: [z::DB]@TAGS | TG.V }
+  *z::F: Relational { ~mainTable [z::DB]FI id: [z::DB]FI.ID, nm: [z::DB]FI.NM, size: [z::DB]FI.SIZE, people: [z::DB]@FIRM, sites: [z::DB]@SITES }
+  *z::T: Relational { ~mainTable [z::DB]PT id: [z::DB]PT.ID, pn: [z::DB]PT.PN, kind: [z::DB]PT.KIND, w: [z::DB]PT.W, owner: [z::DB]@PETS }
+  *z::L: Relational { ~mainTable [z::DB]SI id: [z::DB]SI.ID, city: [z::DB]SI.CITY, cap: [z::DB]SI.CAP, of: [z::DB]@SITES }
+)
+###Connection
+RelationalDatabaseConnection z::C { store: z::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime z::RT { mappings: [ z::M ]; connections: [ z::DB: [ c: z::C ] ]; }
+@@q D cut.rn00023 z::RT
+z::P.all(%2020-06-01)->sortBy(b1|$b1.id)->limit(2).boss->size()
+@@a
+[1]
+@@q D cut.rv00276 z::RT
+z::P.all(%2020-06-01)->sortBy(b1|$b1.id)->take(2).firm.sites.cap
+@@a
+[3]
+[3]
+@@q D cut.rn00933 z::RT
+z::F.all(%2020-06-01)->sortBy(b1|$b1.id)->slice(1,3).sites->size()
+@@a
+[1]
+@@q D cut.rv00509 z::RT
+z::F.all(%2020-06-01)->sortBy(b1|$b1.id)->limit(2).people.boss.tags
+@@a
+[x]
+[x]
+[y]
+[y]
+@@q D cut.rp00728 z::RT
+z::F.all(%2020-06-01)->filter(b1|($b1.id > 1))->sortBy(c2|$c2.id)->drop(1).sites->sortBy(d3|$d3.id)->slice(1,3).of.sites->project([y|$y.id, y|$y.cap],['id','v'])
+@@a
+[4, 1]
+@@q D cut.rv01205 z::RT
+z::P.all(%2020-06-01)->sortBy(b1|-$b1.id)->drop(1).boss.pets->sortBy(c2|-$c2.id)->limit(2).owner.tags
+@@a
+[x]
+[x]
+[y]
+[y]
+@@q D cut.rv00902 z::RT
+z::P.all(%2020-06-01)->filter(b1|$b1.age->isEmpty())->sortBy(c2|-$c2.id)->take(2).staff->filter(d3|$d3.firm.size->isEmpty())->distinct().friends.nick
+@@a
+[d]
+@@q D cut.rv01368 z::RT
+z::F.all(%2020-06-01)->filter(b1|($b1.nm != 'one'))->sortBy(c2|-$c2.id)->limit(2).sites.of->sortBy(d3|$d3.id)->take(2).size
+@@a
+[5]
+@@q D cut.rn00312 z::RT
+z::P.all(%2020-06-01)->sortBy(b1|$b1.id)->slice(1,3).firm.people->sortBy(c2|-$c2.id)->take(1)->filter(d3|$d3.nick->isEmpty()).firm->size()
+@@a
+[1]
+@@q D cut.rp01259 z::RT
+z::P.all(%2020-06-01)->filter(b1|($b1.id == $b1.firm.id))->sortBy(c2|$c2.id)->limit(2).pets->sortBy(d3|$d3.id)->limit(2).owner->project([y|$y.id, y|$y.age],['id','v'])
+@@a
+[1, 30]
+[1, 30]
+@@q D cut.rl01160 z::RT
+z::P.all(%2020-06-01)->sortBy(b1|-$b1.id)->limit(2).firm->sortBy(c2|-$c2.id)->drop(1)->filter(d3|($d3.nm == 'two')).people->project([y|$y.id, y|$y.pets.kind],['id','v'])
+@@a
+[3, null]
+[5, null]
+@@q D cut.rn01251 z::RT
+z::P.all(%2020-06-01)->filter(b1|$b1.nick->isEmpty())->sortBy(c2|-$c2.id)->slice(1,3).staff.pets->size()
+@@a
+[1]
+@@q Z order.staff z::RT
+z::P.all()->sortBy(b|-$b.id)->take(5)->project([y|$y.id, y|$y.staff.name],['id','v'])
+@@a in order
+[6, null]
+[5, null]
+[4, null]
+[3, ann]
+[2, fay]
+@@q Z order.count z::RT
+z::P.all()->sortBy(b|-$b.id)->drop(4)->project([y|$y.id, y|$y.pets->count()],['id','v'])
+@@a in order
+[2, 1]
+[1, 2]
+@@q Z order.sorted-again z::RT
+z::P.all()->filter(b|$b.age->isNotEmpty())->sortBy(b|-$b.id)->take(3)->sortBy(b|$b.age)->project([y|$y.id, y|$y.pets->count()],['id','v'])
+@@a in order
+[4, 2]
+[6, 0]
+[2, 1]
+@@q Z order.values z::RT
+z::P.all()->sortBy(b|-$b.id)->take(5)->map(y|$y.name + $y.pets->size()->toString())
+@@a in order
+[fay0]
+[eve0]
+[ann2]
+[cat0]
+[bob1]
+@@q Z order.filtered z::RT
+z::F.all()->sortBy(x|-$x.id)->take(2)->filter(x|$x.people.staff->isEmpty())->project([x|$x.id, x|$x.sites->count()],['id','v'])
+@@a in order
+[4, 1]
+[3, 1]
+@@q Z order.by-a-count z::RT
+z::P.all()->filter(b|$b.id != 1)->sortBy(b|-$b.pets->count())->take(2)->project([y|$y.id, y|$y.firm.sites->count()],['id','v'])
+@@a in order
+[4, 0]
+[2, 2]
+@@q Z order.text-of-a-count z::RT
+z::F.all()->project([x|$x.id, x|$x.people->sortBy(y|-$y.id)->take(2)->map(y|$y.name + $y.pets->size()->toString())->joinStrings(',')],['id','v'])
+@@a
+[1, bob1,ann2]
+[2, eve0,cat0]
+[3, null]
+[4, fay0]
+@@q Z order.text-of-the-filtered z::RT
+z::F.all()->project([x|$x.id, x|$x.people->sortBy(y|-$y.id)->take(2)->filter(y|$y.pets->size() >= 0).name->joinStrings(',')],['id','v'])
+@@a
+[1, bob,ann]
+[2, eve,cat]
+[3, null]
+[4, fay]
+@@q Z order.text-of-the-kept z::RT
+z::F.all()->project([x|$x.id, x|$x.people->sortBy(y|-$y.id)->take(2)->filter(y|$y.id > 0).name->joinStrings(',')],['id','v'])
+@@a
+[1, bob,ann]
+[2, eve,cat]
+[3, null]
+[4, fay]
+@@q Z order.text-after-a-step z::RT
+z::P.all()->project([x|$x.id, x|$x.friends->sortBy(y|-$y.id)->take(2).firm.nm->joinStrings(',')],['id','v'])
+@@a
+[1, two,one]
+[2, one]
+[3, null]
+[4, null]
+[5, null]
+[6, one]
+@@q Z order.text-after-a-list z::RT
+z::P.all()->project([x|$x.id, x|$x.friends->sortBy(y|-$y.id)->take(3).pets->filter(t|$t.w >= 5)->map(t|$t.pn + $t.id->toString())->joinStrings(',')],['id','v'])
+@@a
+[1, rex3]
+[2, rex1]
+[3, null]
+[4, zed5]
+[5, null]
+[6, zed5,rex3,rex1]
+@@q Z order.cut-twice z::RT
+z::P.all()->project([x|$x.id, x|$x.friends->sortBy(y|-$y.id)->take(3)->filter(y|$y.id < 4)->take(1).name->joinStrings(',')],['id','v'])
+@@a
+[1, cat]
+[2, ann]
+[3, null]
+[4, null]
+[5, null]
+[6, bob]
+@@q Z order.in-a-group z::RT
+z::P.all()->sortBy(b|-$b.id)->take(5)->groupBy([y|$y.id > 0],[agg(y|$y.staff.name, z|$z->joinStrings(','))],['n','v'])
+@@a
+[true, ann,fay]
+@@q Z order.not-asked z::RT
+z::F.all()->project([x|$x.id, x|$x.people->sortBy(b|$b.id)->limit(2).pets.kind->size()],['id','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q Z two-filters.a-plain-one-first z::RT
+z::P.all()->filter(a|$a.id > 1)->filter(b|$b.firm.people.id->min() < 3).pets->project([c|$c.id, c|$c.pn],['a','n'])
+@@a
+[3, rex]
+@@q Z two-filters.nobody-has-a-pet z::RT
+z::P.all()->filter(a|$a.id > 1)->filter(b|$b.firm.people.id->max() > 3).pets->project([c|$c.id],['a'])
+@@a
+[null]
+[null]
+[null]
+@@q Z two-filters.a-question-each z::RT
+z::P.all()->filter(a|$a.firm.sites->size() > 1)->filter(b|$b.pets->size() > 1).pets->project([c|$c.id],['a'])
+@@a
+[1]
+[2]
+@@q Z two-filters.and-a-question-after z::RT
+z::P.all()->filter(a|$a.firm.sites->size() > 1)->filter(b|$b.pets.id->max() > 1).pets->project([c|$c.id, c|$c.owner.boss.staff.age->max()],['a','n'])
+@@a
+[1, null]
+[2, null]
+[3, 41]
+@@q Z two-filters.one-name-twice z::RT
+z::P.all()->filter(a|$a.id < 4)->filter(b|$b.friends->exists(a|$a.id > $b.id)).pets->project([c|$c.id],['a'])
+@@a
+[1]
+[2]

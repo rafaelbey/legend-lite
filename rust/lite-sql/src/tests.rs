@@ -2375,3 +2375,97 @@ fn a_nest_of_typed_literals_is_text_as_long_as_the_nest() {
     };
     std::thread::Builder::new().stack_size(256 << 20).spawn(run).unwrap().join().unwrap();
 }
+
+// ---------------------------------------------------------------- the resync with main e1ec68ff6f (stage R, step R2)
+
+/// The two sources main gained are PLACED REFUSALS under the swap (rulings 71, 72), in the one wording; an unknown
+/// source is still refused by name.
+#[test]
+fn the_sources_held_and_deployed_are_refused_under_the_swap() {
+    let held = t("held", &[("identity", &s("i")), ("alias", &s("a")), ("outputs", "[]")]);
+    assert_eq!(
+        refusal(&held, read_source),
+        "a read of a table the session holds (the source 'held', which only Deephaven's plans build) is not in the \
+         Rust SQL layer yet: refused under the swap [deephaven] (--//core_rust:swap; ruling 71); main's Java answers \
+         it with the flag unset"
+    );
+    let deployed = t("deployed", &[("accessPoint", &s("p")), ("alias", &s("a")), ("outputs", "[]")]);
+    assert_eq!(
+        refusal(&deployed, read_source),
+        "a read of a deployed view or function (the source 'deployed') is not in the Rust SQL layer yet: refused \
+         under the swap [deployed-read] (--//core_rust:swap; ruling 72); main's Java answers it with the flag unset"
+    );
+    for text in [&held, &deployed] {
+        let node = parse_with_depth(text, MAX_DEPTH).unwrap();
+        let e = read_source(node.as_obj().unwrap()).unwrap_err();
+        assert!(crate::swap_refusal::is_refusal(&e), "{}", e.0);
+    }
+}
+
+/// LOUD TEMPORARIES until step R3's replay: the keys main's MirJson (and the seam's DDL codec) write since
+/// e1ec68ff6f that this reader read past without a word -- each an error naming the key; absent, the old reading.
+#[test]
+fn the_keys_not_replayed_yet_are_errors_that_name_them() {
+    let raise = e(
+        "raiseText",
+        &typed(&scalar("VARCHAR"), false),
+        &[
+            ("kind", &s("USER_FAIL")),
+            ("operands", &a(&[&str_lit("boom")])),
+            ("among", &a(&[&o(&[("operand", "0"), ("texts", &a(&[&s("x")]))])])),
+        ],
+    );
+    assert_eq!(refusal(&raise, read_expr), "raiseText.among is not replayed yet (stage R, R3)");
+
+    let in_a_catalog = o(&[
+        ("schema", "false"),
+        ("table", "false"),
+        ("in", &o(&[("name", &s("lake")), ("schema", &s("main"))])),
+    ]);
+    let drop = t(
+        "dropTable",
+        &[("schema", "null"), ("table", &s("T")), ("quoting", &in_a_catalog)],
+    );
+    assert_eq!(refusal(&drop, read_ddl), "quoting.in is not replayed yet (stage R, R3)");
+    let delete = t(
+        "deleteAll",
+        &[("schema", "null"), ("table", &s("T")), ("quoting", &in_a_catalog)],
+    );
+    assert_eq!(refusal(&delete, read_dml), "quoting.in is not replayed yet (stage R, R3)");
+
+    let table = |extra: &[(&str, &str)]| {
+        let q = quoting();
+        let mut fields = vec![
+            ("schema", "null"),
+            ("table", "\"T\""),
+            ("quoting", q.as_str()),
+            ("columns", "[]"),
+            ("temporary", "false"),
+        ];
+        fields.extend_from_slice(extra);
+        t("createTable", &fields)
+    };
+    assert_eq!(
+        refusal(&table(&[("ifNotExists", "true")]), read_ddl),
+        "createTable.ifNotExists is not replayed yet (stage R, R3)"
+    );
+    let node = parse_with_depth(&table(&[]), MAX_DEPTH).unwrap();
+    assert!(read_ddl(node.as_obj().unwrap()).is_ok());
+
+    let schema = t(
+        "createSchema",
+        &[
+            ("schema", &s("S")),
+            ("quoted", "false"),
+            ("in", &o(&[("name", &s("lake")), ("schema", &s("main"))])),
+        ],
+    );
+    assert_eq!(refusal(&schema, read_ddl), "createSchema.in is not replayed yet (stage R, R3)");
+    // createSchema's own ifNotExists (written when false since 94bae0851c) is read as before
+    let plain = t(
+        "createSchema",
+        &[("schema", &s("S")), ("quoted", "false"), ("ifNotExists", "false")],
+    );
+    let node = parse_with_depth(&plain, MAX_DEPTH).unwrap();
+    assert!(read_ddl(node.as_obj().unwrap()).is_ok());
+}

@@ -113,12 +113,13 @@ final class UnionHeads {
         List<StackBuilder.Arm> arms = new ArrayList<>(members.size());
         for (Member m : members) {
             ClassSource branch = new ClassSource(cs.mappingFqn(), spec.classFqn(),
-                    ClassSource.UNION_SET_ID, m.pipe(), MEMBER_VAR, m.leaves(), m.row());
+                    ClassSource.UNION_SET_ID, m.pipe(), MEMBER_VAR, m.leaves(), m.row(), cs.merged(),
+                    cs.context());
             arms.add(new StackBuilder.Arm(branch, m.pipe(), new TypedNavigate.Route(
                     m.pipe(), m.pipe(), m.cond(), m.keys(), m.keys())));
         }
         ClassSource target = sources.stacks().stackOf(cs.mappingFqn(), spec.classFqn(), mapping,
-                arms, List.of(), false);
+                arms, List.of(), false, cs.context());
         Type.RelationType urow = target.rowType();
         List<TypedNavigate.Route> routes = new ArrayList<>(arms.size());
         for (StackBuilder.Arm a : arms) {
@@ -285,11 +286,8 @@ final class UnionHeads {
         }
         ClassSource target = sources.navTarget(cs, tg.classFqn(), nav, h0);
         NavMaterializer.NavMat mat = navMaterializer.navTargetMaterialized(
-                temporal, target, cs.mappingFqn(), tg.classFqn(), cs.scope(),
-                new ArrayList<>(navTails), h0, TemporalContext.NONE);
-        TypedSpec tPipe = temporal.temporalTargetPipe(cs, target, h0,
-                temporal.applyJoinTemporalFilters(mat.pipeline(), target,
-                        Map.of()));
+                temporal, target, tg.classFqn(), new ArrayList<>(navTails), h0, TemporalContext.NONE);
+        TypedSpec tPipe = temporal.temporalTargetPipe(cs, target, h0, mat.pipeline());
         return new Hop(target, tPipe,
                 Type.requireRelationSchema(tPipe.info().type()), nav.predicate(),
                 mat.slotPrefixes(), mat.subNavs());

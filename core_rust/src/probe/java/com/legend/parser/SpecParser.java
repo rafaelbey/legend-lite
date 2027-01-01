@@ -202,6 +202,18 @@ public final class SpecParser {
         return probed("tokenSpec", tokens, "", dialect, () -> JavaSpecParser.parse(tokens, dialect));
     }
 
+    /** A test's value (main's member at e1ec68ff6f). TEMPORARY (stage R, step R2; ended by R3): the Rust library has
+     *  no token entry for it yet, so there is nothing to compare -- main's Java (the twin) answers, and the call is
+     *  counted as made and NOT compared (the entry {@code tokenTestValue-UNPROBED}, all four counts but the first
+     *  zero), so the report shows how many calls the missing entry would have answered. */
+    public static ValueSpecification parseTestValue(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
+        long[] c = COUNTS.computeIfAbsent("tokenTestValue-UNPROBED\t" + caller(), k -> new long[4]);
+        synchronized (c) {
+            c[0]++;
+        }
+        return JavaSpecParser.parseTestValue(tokens, dialect);
+    }
+
     public static List<ValueSpecification> parseCodeBlock(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
         return probed("tokenBlock", tokens, "", dialect, () -> JavaSpecParser.parseCodeBlock(tokens, dialect));
     }

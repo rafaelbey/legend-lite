@@ -21,7 +21,9 @@ public final class Phases {
 
     private Phases() {}
 
-    /** Phase E over a name-resolved model, on its own fresh index. */
+    /** Phase E over a name-resolved model, on its own fresh index: the product's shape, each legacy mapping an
+     *  expansion waiting for its first use ({@link NormalizedModel#expanded()} runs them all, for a test that reads
+     *  the compiled mappings and their functions off the element list). */
     public static NormalizedModel normalize(ParsedModel resolved) {
         return ModelNormalizer.normalize(resolved, ModelBuilder.from(resolved), null);
     }

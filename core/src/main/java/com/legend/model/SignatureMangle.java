@@ -118,6 +118,15 @@ public final class SignatureMangle {
         return q.substring(simpleStart(q));
     }
 
+    /** The segment an id writes for the type named {@code qualifiedName}: its raw simple name, as legend-pure's
+     *  {@code FunctionDescriptor} writes a type ({@code meta::pure::tds::TabularDataSet} is {@code TabularDataSet}),
+     *  through the one cut every id makes. A type written as an id writes it, to be compared with an id's own
+     *  segments (the registry's overloads lite does not carry, matched by their types as legend-engine's handlers
+     *  match them: compiler.spec.UpstreamOverloads). */
+    public static String typeSegment(String qualifiedName) {
+        return qualifiedName.substring(simpleStart(qualifiedName));
+    }
+
     /** Where {@code q}'s simple name starts: after its last {@code ::}, else at 0 (the one cut both ids make). */
     private static int simpleStart(String q) {
         int cut = q.lastIndexOf("::");

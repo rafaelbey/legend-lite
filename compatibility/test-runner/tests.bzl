@@ -52,13 +52,28 @@ COMPAT_TEST_SRCS = [
     "src/test/java/com/legend/integration/EdgeLiveSourceTest.java",
     "src/test/java/com/legend/integration/EdgeRefereeLoadTest.java",
     "src/test/java/com/legend/integration/EmbeddedDataKindsServiceTest.java",
+    # legend-engine's engine model integration tests (EMIT) through lite: :emit_verdicts, below the stress corpus's
+    "src/test/java/com/legend/integration/EmitTool.java",
+    "src/test/java/com/legend/integration/FunctionSuitesTest.java",
+    "src/test/java/com/legend/integration/MappingSuitesTest.java",
+    "src/test/java/com/legend/integration/RelationAssertionTest.java",
     "src/test/java/com/legend/integration/RelationToOneGuardEdgeTest.java",
+    "src/test/java/com/legend/integration/ServiceTestDocumentsTest.java",
+    "src/test/java/com/legend/integration/ServiceTestExecutionsTest.java",
+    "src/test/java/com/legend/integration/ServiceTestOwnRuntimeTest.java",
+    "src/test/java/com/legend/integration/ServiceTestParametersTest.java",
     "src/test/java/com/legend/integration/ServiceTestProvisionKeyTest.java",
+    "src/test/java/com/legend/integration/ServiceTestRelationRowsTest.java",
+    "src/test/java/com/legend/integration/ServiceTestStoresTest.java",
+    "src/test/java/com/legend/integration/ServiceTestSubstringTest.java",
     "src/test/java/com/legend/integration/ServiceTestUnjudgedAssertionTest.java",
     # a service's test opens the database legend-engine's style declares (F09, the one-edition program's L4, 2026-12-03)
     "src/test/java/com/legend/integration/ServiceSessions.java",
+    # the stress corpus on a real Deephaven server (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md, task 15; on `main` since
+    # 2026-12-18, phase 2's unit 5 of docs/designs/2026-12-18-deephaven-landing-phase-2.md): here beside the stress
+    # suites whose judge it uses
+    "src/test/java/com/legend/integration/StressOnDeephaven.java",
     "src/test/java/com/legend/integration/StressServiceSuitesH2Test.java",
-    "src/test/java/com/legend/integration/StressServiceSuitesTest.java",
     "src/test/java/com/legend/integration/StressSuites.java",
     "src/test/java/com/legend/integration/StressTool.java",
     "src/test/java/com/legend/lowering/ToOneLaneEdgeTest.java",
@@ -231,6 +246,7 @@ GENERIC_ARCHITECTURE_RULES = [
     "rawSqlSourceIsConstructedOnlyAtTheCharteredSeam",
     "staticFieldsAreFinal",
     "textTheTabWritesDifferentlyIsWrittenPortably",
+    "theConnectionPoolAloneReachesItsLibrary",
     "theMongoDbDriverSendsAtOneChokePoint",
     "theProductBorrowsNoConnection",
     # run again over the system's jars (the audit of step 9's S11, 2026-11-30, S1: the core's run reads the core's edge

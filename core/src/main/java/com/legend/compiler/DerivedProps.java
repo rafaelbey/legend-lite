@@ -53,7 +53,7 @@ public final class DerivedProps {
                 params,
                 dp.type(),
                 dp.multiplicity(),
-                dp.expression(),
+                com.legend.model.FunctionBody.of(dp.expression()),
                 List.of(), List.of())
                 .withSynthesizedFrom(new FunctionDefinition.Synthesized(
                         SynthHat.PROP, cd.qualifiedName(), dp.name()));

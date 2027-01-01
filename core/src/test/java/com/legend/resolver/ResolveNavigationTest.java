@@ -553,13 +553,13 @@ class ResolveNavigationTest {
     }
 
     @Test
-    @DisplayName("emptiness leaf over a to-many crossing — row-level IS NULL through the join")
-    void emptinessLeafOverToManyCrossingIsRowLevel() {
+    @DisplayName("emptiness leaf over a to-many crossing — asked of the whole list, no join")
+    void emptinessLeafOverToManyCrossingIsAskedOfTheList() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff.name->isEmpty())"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
-        assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
-        assertEquals(0, count(sql, "EXISTS"), sql);
-        // both ACME staffers have names; no null rows survive
+        assertEquals(0, count(sql, "JOIN"), sql);
+        assertEquals(1, count(sql, "NOT EXISTS (SELECT 1 FROM"), sql);
+        // both ACME staffers have names
         assertEquals(List.of(), exec(sql));
     }
 
@@ -621,14 +621,13 @@ class ResolveNavigationTest {
     }
 
     @Test
-    @DisplayName("negated emptiness over a crossing — row-level through the join")
-    void notOverEmptinessCrossingIsRowLevel() {
-        // not(isNotEmpty(crossing)): the emptiness call substitutes through
-        // the JOIN (row-level IS NOT NULL) and the not applies per row —
-        // both staffers have names, no row survives.
+    @DisplayName("negated emptiness over a crossing — asked of the whole list, no join")
+    void notOverEmptinessCrossingIsAskedOfTheList() {
+        // both staffers have names, no firm survives
         String sql = sqlOf("m::Firm.all()->filter(f|!($f.staff.name->isNotEmpty()))"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
-        assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
+        assertEquals(0, count(sql, "JOIN"), sql);
+        assertEquals(1, count(sql, "NOT EXISTS (SELECT 1 FROM"), sql);
         assertEquals(List.of(), exec(sql));
     }
 

@@ -328,10 +328,12 @@ class Frames:
     """Frames in one duckdb-python database, each a Legend table the compiler plans queries over.
 
     The connection's session is set as the planner's SQL expects (the dialect's own setup: UTC), whether
-    Frames opened it or was given it. Frames creates and drops only its own tables and views (a frame's view
-    reads an object registered on the connection, so in a database file it lasts no longer than the
-    session: ``close()`` drops them). Use the connection through Frames' methods while other threads do;
-    they hold one lock."""
+    Frames opened it or was given it. A connection given is refused unless its database has DuckDB 2's
+    ``projection_pullup`` optimizer off (``SET disabled_optimizers = 'projection_pullup'``), as every
+    database Frames opens has: it loses rows of queries lite writes. Frames creates and drops only its own
+    tables and views (a frame's view reads an object registered on the connection, so in a database file it
+    lasts no longer than the session: ``close()`` drops them). Use the connection through Frames' methods
+    while other threads do; they hold one lock."""
 
     def __init__(self, connection: duckdb.DuckDBPyConnection | None = None) -> None:
         # the host's view of the database: the one send and the acts that are no statement (_planned.Database); a
@@ -340,6 +342,16 @@ class Frames:
         # a database Frames made itself, which legend-lite may set up for its own reading (an engine's remote files),
         # where the person's own is left as they keep it
         self.owns_connection = connection is None
+        # a person's own database is refused unless it holds the setup every database lite opens has (DuckDB 2.0.1's
+        # projection_pullup off, which loses rows of queries lite writes): read from it, never set on it, since the
+        # setting is the whole database's (the user, 2026-12-20: "If yes then refuse without setting")
+        if connection is not None and _host.count(self.connection, {"op": "databaseSetupHeld"}) == 0:
+            setup = "; ".join(_host.statements({"op": "databaseSetup"}))
+            raise ValueError(
+                "this DuckDB connection's database lacks a setting lite needs: DuckDB 2's projection_pullup optimizer"
+                f" loses rows of queries lite writes. Run `{setup}` on it first, or let Frames open its own database"
+                " (Frames())"
+            )
         # the session the planner's SQL expects, set on the connection and on each read's own cursor (Frames.reading):
         # a cursor is a session of its own, which a connection's settings do not reach
         self._setup = compiler.session_setup("DuckDB")

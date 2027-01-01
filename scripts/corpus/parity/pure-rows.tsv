@@ -1,0 +1,1032 @@
+# legend-engine's own Pure tests on legend-lite (scripts/corpus/pure_tests.py; bazel run //scripts/corpus:update_pure_tests)
+family	test	engine	duckdb	cause
+graph-fetch	meta::pure::graphFetch::enrichSourceTeeNode::tests::functionCaching::testFunctionCache	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::enrichSourceTeeNode::tests::functionCaching::testFunctionCacheWithMultipleFunctions	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::XStore::inMemory::inMemory::InMemoryCrossStoreServiceTestSimple	same	same	
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseAndMultipleSubTypes_baseAndSingleSubTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseAndMultipleSubTypes_baseTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseAndMultipleSubTypes_subTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseAndSubType_baseAndSingleSubTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseAndSubType_baseTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseAndSubType_subTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromBaseType_baseTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromSubType_baseAndSingleSubTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromSubType_baseTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_accessFromSubType_subTypeProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::tesSubTypeOnRoot_propertiesInSubTypeOnly_WithInheritedPropertiesViaAssociation	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::propertyTreeConversion::testPropertyTreeConversion	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::routing::crossStore::testM2MTreeCrossStoreRouting	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::routing::crossStore::testM2MTreeCrossStoreRoutingWithLocalMappingProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::routing::testSimpleM2MTreeRouting	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::routing::testSimpleM2MTreeRoutingUsingNonRootSet	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::routing::testSimpleM2MTreeRoutingWithAssociation	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::collide::testCollidingReturnTypes	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::constantRef::testConstantReferenceDataAlongsideSourceProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::constantRef::testConstantReferenceDataNavigation	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::cyclic::testAllNestedPropertiesTerminatesOnCycle	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testNoReuseDifferentFunctionNames	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testNoReuseSameFunctionNameDifferentPackage	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testNoReuseSameFunctionNameWithOverloading	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testReuseComplexFunction	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testReuseFunctionWithClassReturnType	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testReuseSimpleFunction	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testReuseSimpleFunctionWithEmptyValueInFirstCall	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::functionCaching::testReuseSimpleFunctionWithEmptyValueInSecondCall	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::interSubType::testIntermediateWithSubtypeTarget	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::intermediate::testIntermediateNested	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::intermediateAssoc::testIntermediateOverAssociation	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::intermediateQualified::testIntermediateBackEdgeIgnoresQualifiedProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::multiHop::testTwoHopIntermediate	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::mutualCycle::testMutualCycleGivesClearError	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::ownerInPropertySubTree::testSourceTreeCalc	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::selfRef::testSelfReferencingPropertyBackEdge	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::supertype2::testIntermediateOverSubtype	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::supertype::testSourceAccessViaSupertypeProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testComplexTarget	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testDuplicatePaths	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testEquivalentGraph	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testFiltersAddProperties	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testFlatteningInTransform	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testMultipleSubtypes	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testNestedQualifiedPropertyWithMultiExpression	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testNestedSubTypeAndSuperTypeAccesses	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testNestedSubTypeAndSuperTypeAccesses2	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testSingleProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testSinglePropertyChain	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testSinglePropertyWithFilter	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testSuperAndSubTypePropertyAccessViaFunction	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testSuperTypePropertyAccess	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testSuperTypePropertyAccessViaFunction	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithConstraintOnChildProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithConstraintProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithConstraintProperty_fromSubTypeSource	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithFunctions	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithFunctionsWithNewVarDeclarationInIfClause	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithMilestonedProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithMultipleSubTypes	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithSingleSubType	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithSourceQualifiedProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithTargetQualifiedProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::testWithUnrelatedConstraintProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::unionInheritedProp::testMoTradeWithUnmappedProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::unionInheritedProp::testPhantomIntermediateOverInheritedProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::unionInheritedProp::testUnionSubtypeSourceReadsInheritedProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::unionInter::testUnionWithIntermediateMember	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::unreachable::testUnreachableOwnerGivesClearError	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_instanceOf	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_match	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_match_functionCall	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall2	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::sourceTreeCalc::withSubType::rootLevel::sourceRoot::testSingleSubType	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::graphFetch::tests::union::testPlanGenerationWithUnion	same	refused	a property a model-to-model set maps on several lines
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::simpleObjectWithMultiLevelInheritance	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::simpleObjectWithSingleSubTypeOnRoot	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::simpleObjectWithSubType	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::simpleObjectWithSubTypeWithNestedAssosiation	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::simpleObjectWithSubTypesSameNameInDifferentModules	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::simpleUnionWithCommonPropertiesAndSingleFilter	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::unionMappingAndSimpleMappingSourceAccesses	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::alloy::simple::sourceTreeCalc::unionMappingFromSourceRootandSourceProperty	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testDelegatedNamedDowncastsRetainSubtypeAndRootTerminals	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testDelegatedNamedFunctionRetainsEveryTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testDirectIfIsIndependentOfBranchOrder	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testDirectIfRetainsRootAndNavigationTerminals	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testFunctionCacheResolvesTerminalsAgainstEachArgument	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testNamedFunctionRetainsEveryTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testNamedNavigationSourcedChildKeepsNavigatedTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testNamedNilBranchDoesNotBecomeRootTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testNavigationSourcedChildKeepsNavigatedTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testNestedDirectIfRetainsEveryTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testNilBranchDoesNotBecomeRootTerminal	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testOnlyFinalFunctionExpressionCanProvideTerminals	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+graph-fetch	meta::pure::mapping::modelToModel::test::directConditionalCurrents::testOrdinaryNavigationIsUnchanged	same	refused	out of the program's scope: legend-engine's own functions over a graph fetch tree
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::distinctTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::dropGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::dropTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::existsRecursiveTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::existsTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterAssociationIsEmptyTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterAssociationTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterGraphFetch	same	wrong	the expected text ignores the mapping's ~filter; legend-engine, run, applies it as lite does
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterPropertyFromSuperTypeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::filterTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::firstGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::firstTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::groupByMultiAggTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::groupByTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::simpleGraph	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::simpleTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sortAssociationTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sortGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sortTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::takeGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::takeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::distinctTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::dropGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::dropTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::existsRecursiveTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::existsTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterAssociationGraphFetch	same	refused	unnamed: ModelException: Error in class mapping 'meta::pure::mapping::modelToModel::test::mft::mapping::filte
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterAssociationIsEmptyGraphFetch	same	refused	unnamed: ModelException: Error in class mapping 'meta::pure::mapping::modelToModel::test::mft::mapping::filte
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterAssociationIsEmptyTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterPropertyFromSuperTypeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::filterTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::firstTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::groupByMultiAggTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::groupByTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::simpleGraph	same	refused	unnamed: ModelException: Error in class mapping 'meta::pure::mapping::modelToModel::test::mft::mapping::filte
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::simpleTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sliceGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::takeGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::takeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::distinctTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::dropTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::existsRecursiveTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::existsTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::filterAssociationIsEmptyTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::filterAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::filterPropertyFromSuperTypeTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::filterTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::firstTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::groupByMultiAggTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::groupByTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::simpleTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::sliceTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::sortTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping::takeTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::distinctTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::dropGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::dropTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::existsRecursiveTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::existsTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterAssociationGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterAssociationIsEmptyGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterAssociationIsEmptyTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterPropertyFromSuperTypeTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::filterTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::firstGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::firstTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::groupByMultiAggTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::groupByTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::simpleGraph	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::simpleTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::sliceGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::sliceTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::sortGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::sortTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::takeGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping::takeTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::distinctTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::dropGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::dropTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::existsRecursiveTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::existsTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterAssociationGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterAssociationIsEmptyGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterAssociationIsEmptyTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterPropertyFromSuperTypeTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::filterTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::firstGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::firstTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::groupByMultiAggTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::groupByTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::simpleGraph	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::simpleTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::sliceGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::sliceTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::sortGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::sortTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::takeGraphFetch	same	refused	a model-to-model explosion (property*)
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping::takeTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::distinctTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::dropGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::dropTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::existsRecursiveTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::existsTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterAssociationIsEmptyTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterAssociationTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterPropertyFromSuperTypeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::filterTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::firstTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::groupByMultiAggTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::groupByTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::simpleGraph	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::simpleTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sliceGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sortAssociationTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sortGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sortTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::takeGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::takeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::distinctTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::dropGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::dropTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::existsRecursiveTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::existsTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterAssociationGraphFetch	same	refused	unnamed: ModelException: Error in class mapping 'meta::pure::mapping::modelToModel::test::mft::mapping::union
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterAssociationIsEmptyGraphFetch	same	refused	unnamed: ModelException: Error in class mapping 'meta::pure::mapping::modelToModel::test::mft::mapping::union
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterAssociationIsEmptyTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterPropertyFromSuperTypeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::filterTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::firstTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::groupByMultiAggTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::groupByTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::simpleGraph	same	refused	unnamed: ModelException: Error in class mapping 'meta::pure::mapping::modelToModel::test::mft::mapping::union
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::simpleTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sliceGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::takeGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::takeTDS	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::simpleGraph	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::dropGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterAssociationGraphFetch	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterAssociationIsEmptyGraphFetch	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::simpleGraph	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::sliceGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::sortGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::takeGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::crossstore::testcrossstoreUnionMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::dropGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterAssociationGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterAssociationIsEmptyGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::firstGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::simpleGraph	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::simpleTDS	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::sliceGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::sliceTDS	same	wrong	which rows a cut keeps where nothing orders them
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::sortGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::takeGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctMapping::takeTDS	same	wrong	which rows a cut keeps where nothing orders them
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::distinctTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::dropGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::dropTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::existsRecursiveTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterAssociationGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterAssociationIsEmptyGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterAssociationIsEmptyTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterAssociationTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterPropertyFromSuperTypeTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::filterTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::firstGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::firstTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::groupByMultiAggTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::groupByTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::simpleGraph	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::simpleTDS	left out	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::sliceGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::sliceTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::sortAssociationTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::sortGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::sortTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::takeGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUnionMapping::takeTDS	same	refused	a union of ~distinct sets with a join
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::existsTDS	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::dropGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::sliceGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::sortGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::takeGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedUnionMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testeUnionExtensionMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::extension::testextensionMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::firstGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::dropGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::sliceGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::takeGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::filter::testfilterUnionMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::dropGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::existsRecursiveTDS	left out	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::existsTDS	same	refused	a link of a ~groupBy set over a column it does not group by
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterAssociationGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterAssociationIsEmptyGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterAssociationIsEmptyTDS	same	refused	a link of a ~groupBy set over a column it does not group by
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterAssociationTDS	same	refused	a link of a ~groupBy set over a column it does not group by
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterPropertyFromSuperTypeTDS	same	refused	an embedded mapping in a ~groupBy set
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::firstGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::groupByMultiAggTDS	same	refused	a column of a ~groupBy set that it neither groups by nor aggregates
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::simpleGraph	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::simpleTDS	same	refused	a column of a ~groupBy set that it neither groups by nor aggregates
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::sliceGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::sliceTDS	same	wrong	which rows a cut keeps where nothing orders them
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::sortAssociationTDS	same	refused	a link of a ~groupBy set over a column it does not group by
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::sortGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::takeGraphFetch	refused	extra	lite answers a query legend-engine refuses
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByMapping::takeTDS	same	wrong	which rows a cut keeps where nothing orders them
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::distinctTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::dropGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::dropTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::existsRecursiveTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::existsTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterAssociationGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterAssociationIsEmptyGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterAssociationIsEmptyTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterAssociationTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterPropertyFromSuperTypeTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::filterTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::firstGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::firstTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::groupByMultiAggTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::groupByTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::simpleGraph	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::simpleTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::sliceGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::sliceTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::sortAssociationTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::sortGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::sortTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::takeGraphFetch	refused	refused	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::groupBy::testGroupByUnionMapping::takeTDS	same	refused	a union of ~groupBy sets
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::groupByMultiAggTDS	left out	answers	out of the program's scope: no answer of legend-engine's
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::simpleGraph	same	refused	an embedded property read through a model-to-model mapping
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::simpleTDS	same	refused	an embedded property read through a model-to-model mapping
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::modelChain::testmodelChainMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::dropGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::sliceGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::sortGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::takeGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::simple::testSimpleMapping::takeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::distinctTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::dropGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::dropTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::existsRecursiveTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::existsTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterAssociationGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterAssociationIsEmptyGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterAssociationIsEmptyTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterGraphFetch	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterPropertyFromSuperTypeTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::filterTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::firstGraphFetch	same	wrong	legend-engine's graph fetch passes over first()
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::firstTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::groupByMultiAggTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::groupByTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::simpleGraph	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::simpleTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::sliceGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::sliceTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::sortAssociationTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::sortGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::sortTDS	same	same	
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::takeGraphFetch	same	wrong	legend-engine's graph fetch cuts and sorts each set of a union apart (F103)
+mapping-feature	meta::relational::tests::mft::mapping::union::testunionMapping::takeTDS	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testAutomappedSubtypes	same	refused	a mapping held in a variable
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThrougSourceTreeCalculation	same	refused	unnamed: type: deferred let binding '$tree' has no type outside a consuming call position (tree/colspec bindi
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThrougSourceTreeCalculationWithSubType	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughAtPropertyLevel	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughSimple	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughViaPropertyAccess	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughViaUserDefinedFunction	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithConcatenateFunction	same	refused	a mapping held in a variable
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithNestedProperties	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithNestedSubType	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithSubType	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithoutAnyOtherProperty	same	refused	a function and a mapping of one name
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testMultipleComplexTypePassThrough	same	refused	a mapping held in a variable
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::dataQuality::constraintFailureAtRootChain	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::filter::filterOnBothMappings	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::filter::filterOnBridgeToDestMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::filter::filterOnSourceToBridgeMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::parameters::qualifiedPropertyAccessWithConstantParameter	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::parameters::qualifiedPropertyAccessWithVariableParameter	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::simpleChainSerializeFlat	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::simpleChainSerializeFlatChecked	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::simpleChainSerializeNested	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::simpleChainSerializeNestedChecked	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::simpleChainSerializeNestedCheckedMultiObject	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::simpleChainSerializeNestedMultiObject	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::testJsonModelConnectionPriorityOverModelChainConnection	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnOptionalFieldCanFail	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnOptionalFieldCanSucceed	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanFail	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanSucceed	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeViaQualifiedPropertyCanCompile	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	refused	unnamed: MappingResolutionException: property 'expected' of class 'meta::pure::mapping::modelToModel::test::a
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	refused	unnamed: MappingResolutionException: property 'expected' of class 'meta::pure::mapping::modelToModel::test::a
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testGraphFetchWithPackageConflictingPropertyName	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraint	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraintWithPrimitiveValues	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsEqualConstraint	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnSourceTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNew	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNewPropertyAssociation	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndFailForInvalidData	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndPassForValidData	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canUseGraphFetchCheckedWhenNoConstraints	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canUseGraphFetchCheckedWhenNoConstraintsInherited	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::checkEqualsOnPropertyReturningNull	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsAreInheritedAndFailForInvalidData	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsAreInheritedAndPassForValidData	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsFailForInvalidDataOneDefect	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsFailForInvalidDataTwoDefects	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsPassForValidData	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsPassWhenUsingGraphFetch	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::executionSucceedsForConstraintViolationOnSourceWhenConstraintsSuppressed	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::executionSucceedsForConstraintViolationOnTargetWhenConstraintsSuppressed	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnTarget	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedfForInheritedConstraintWithQualifier	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource	same	wrong	the database raises
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnChildOfTarget	same	refused	a model-to-model query over a source association
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnTarget	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnTargetWhenConstraintsSuppressed	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::testWordCountForM2MNonRecursiveFunction	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesCauseDefects	same	refused	unnamed: MappingResolutionException: property 'i' of class 'meta::pure::mapping::modelToModel::test::dataQual
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects	same	refused	unnamed: MappingResolutionException: property 'i' of class 'meta::pure::mapping::modelToModel::test::dataQual
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testBasicExplosion	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevel	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelNotUsingAllProperties	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelWithNullResult	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionWithEnums	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMappingWithExplosionAtPropertyLevel	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMappingWithSetsUsingAndNotUsingExplosion	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMultiplePropertyExplosion	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testTargetConstraintsViolatedWithExplosion	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyInput	same	refused	unnamed: NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyValue	same	refused	unnamed: NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue::testExtractEnumValueM2MWithNonEmptyInput	same	refused	unnamed: NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue::testExtractEnumValueM2MWithNonEmptyValue	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filter::canExecuteFilterAtSetLevel	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filter::canFilterInAMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filter::canFilterInAMappingChecked	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filter::canFilterInAMappingOnChildObjects	same	refused	a file lite does not parse
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::FilterOnEnum	same	refused	a query called through a function value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::filterOnAssociationChecked	same	refused	a query called through a function value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::filterOnAssociationNonChecked	same	refused	a query called through a function value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::simpleFilter	same	refused	a query called through a function value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::filterGraphFetch::simpleFilterWithParameter	same	refused	a query called through a function value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::match::checkMatchReturnMultiplicity	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::mergeObjectsModelChainMapping	same	refused	all() over a class mapped by several sets
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::testMergeNonRoot	same	refused	all() over a class mapped by several sets
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::testPartialMerge	same	refused	all() over a class mapped by several sets
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::merge::testSimplemerge	same	refused	all() over a class mapped by several sets
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedModelsWithAllVersions	same	refused	unnamed: DataError: Cannot cast a collection of size N to multiplicity [N]
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedModelsWithAllVersionsInRange	same	refused	unnamed: DataError: Cannot cast a collection of size N to multiplicity [N]
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedTargetAndNonMilestonedSource	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedTargetAndNonMilestonedSourceWithAllVersions	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithMilestonedTargetAndNonMilestonedSourceWithVariableDate	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedManyMilestonedTargetAndNonMilestonedSource	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndMilestonedSource	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::alloy::milestoning::mo
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSource	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedMilestonedTargetAndNonMilestonedSourceWithVariableDate	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNestedOptionalMilestonedTargetAndNonMilestonedSource	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndMilestonedSource	same	refused	unnamed: DataError: Cannot cast a collection of size N to multiplicity [N]
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndNonMilestonedSource	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::milestoning::model::testM2MMappingWithProcessingTemporalTargetAndNonMilestonedSource	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::multiStep::testMultiLevelModelToModelTransformation	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::multiStep::testMultiLevelModelToModelTransformationChecked	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::TargetClassInstantiation	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleComplexPropertyMappedToNil	same	refused	unnamed: NotImplementedException: a graph child that is its owner's own object, kept where a condition holds,
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNilInNewInComplexProperty	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNilWhileMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNonNilWhileMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleSimplePropertyMappedToNil	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canMapBetweenClassesWithTheSameName	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canMapBetweenClassesWithTheSameNameChecked	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canMapToAnEnumerationName	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canNavigateSourceAssociationToClassNotSeparatelyMapped	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumInMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumValuesInMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumValuesInMappingFilter	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseFunctionsInAMapping	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::ignoresUnwantedValues	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::mapFunction::simpleM2MUsingMap	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::mapSourceToTargetBasedOnNameAndType	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::multiplicities::multiplicityManyIsSupportedForOneValue	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::multiplicities::multiplicityOneIsSupportedForOneValue	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::multiplicities::multiplicityZeroOneIsSupportedForOneValue	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::serializeGraphWithAssociations	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::serializeGraphWithoutAssociations	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleGraphFetchAndSerialize	same	refused	unnamed: AssertFailed: assertEquals (sql-text, rows underivable — NotImplementedException: a data: source's p
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleM2MMappingEpochDateInMicrosecondsToDate	same	wrong	the database raises
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleM2MMappingUsingExplicitAssert	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleM2MMappingUsingImplicitAssert	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeMissingProperty	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfMultipleObjects	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObject	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	unnamed: NotImplementedException: a graph child that is its owner's own object, kept where a condition holds,
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes	same	refused	a property a model-to-model set maps on several lines
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypesForAutoMapping	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubType	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeChecked	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference	same	refused	unnamed: DataError: the statement reading the data: payload cccbNbNccNebN (N characters) was refused: multipl
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceChecked	same	refused	unnamed: DataError: the statement reading the data: payload cccbNbNccNebN (N characters) was refused: multipl
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceHasDefectsIfMultipleClassesMatch	same	refused	unnamed: DataError: the statement reading the data: payload NcNdf (N characters) was refused: multiple class
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeSameNameFullyQualifiedSerialize	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked	same	refused	unnamed: MappingResolutionException: property 'vehicle' of class 'meta::pure::mapping::modelToModel::test::sh
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc	same	refused	unnamed: NotImplementedException: class-typed property '$_sN.address' used as a whole value is graph output (
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOneObjectReverse	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeNoSubsecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialNoMinutesSerializedWithNanoseconds	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialNoSecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialSubsecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeTimezone	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeTimezoneWithNanoseconds	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeWithDifferentTimezone	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForEmptyValues	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerations	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerationsChecked	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConcreteFunctionCallWithNoPropertyAccess	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConflictVariableInMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDefaultIfEmptyFunctionUsageInMapping	same	wrong	the database raises
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDisjointUnionWithOptionalProperties	same	refused	a graph fetch child mapped by an embedded or model-to-model property
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testEqualityOperationsWithEmptyValues	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testLargeUnionAtProperty	same	refused	a property a model-to-model set maps on several lines
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testM2MQueryWithMappingUsingSuperTypeProperties	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePath	same	refused	typeName of a semi-structured value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel	same	refused	typeName of a semi-structured value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePathOnEnum	same	refused	typeName of a semi-structured value
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMatchInMapping	same	refused	unnamed: NotImplementedException: match arm 'meta::pure::mapping::modelToModel::test::alloy::simple::function
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMultiLevelUnion	same	refused	a graph fetch child mapped by an embedded or model-to-model property
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testNewOperatorInMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testPrimitiveTypeMapping	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::shared::dest::Primitiv
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testPrimitiveTypeMapping2	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::shared::dest::Primitiv
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testSimpleUnionAtProperty	same	refused	a property a model-to-model set maps on several lines
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::unmappedOptionalPropertiesAreEmpty	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::mostSpecific::testAbstractPropertyRoutes	same	refused	a property a model-to-model set maps on several lines
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::mostSpecific::testMostSpecificWins	same	refused	a property a model-to-model set maps on several lines
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_instanceOf	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_instanceOf_Checked	same	refused	a file lite does not parse
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_match	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_match_functionCall	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf_checked	same	refused	a file lite does not parse
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf_returnBooleanValue	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall_checked	same	refused	a file lite does not parse
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testSingleSubType	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::withSubType::rootLevel::sourceRoot::testSingleSubType_Checked	same	refused	a file lite does not parse
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::union::testUnionSubTypeSource	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::union::testUnionSubTypeSourceWithType	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::units::testModelToModelMappingOfUnitToUnitInSameMeasure	same	refused	a Measure's unit as a type
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::units::testModelToModelMappingOfUnitToUnitTypeAndValue	same	refused	a Measure's unit as a type
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::units::testModelToModelMappingOfUnitTypeAndValueToUnit	same	refused	a Measure's unit as a type
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::units::testUnitToUnitIdentityMapping	same	refused	a Measure's unit as a type
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::units::testUnitToUnitIdentityMappingWithExtendedPrimitives	same	refused	a Measure's unit as a type
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::units::unitMappingPlanGenerationTest	same	refused	a Measure's unit as a type
+model-to-model	meta::pure::mapping::modelToModel::test::createInstances::testCreateInstances	same	refused	an assert on the order of rows no sort gives
+model-to-model	meta::pure::mapping::modelToModel::test::createInstances::testCreateInstancesWithExtendedPrimitives	same	refused	an assert on the order of rows no sort gives
+model-to-model	meta::pure::mapping::modelToModel::test::delta::testSimpleDelta	same	refused	an assert on the order of rows no sort gives
+model-to-model	meta::pure::mapping::modelToModel::test::filter::testTypeFilter	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::filter::testTypeFilterThoughGetter	same	refused	an assert on the order of rows no sort gives
+model-to-model	meta::pure::mapping::modelToModel::test::filter::testTypeFilterThoughProject	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::filter::testTypeFilterWithExtendedPrimitives	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::primitives::testWithPrimitiveTypes	same	refused	an assert on the order of rows no sort gives
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testCartesianOnAssociation	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testCartesianOnAssociationMultiProperty	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testCartesianOnAssociationMultiPropertyOptional	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testPropertyMappingWithFunctions	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testSimple	same	refused	an assert on the order of rows no sort gives
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testSimpleAssociation	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testSimpleFilter	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testSimpleProject	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::simple::testSimpleProjectAsso	same	refused	a model connection of objects as the source
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlDeserializeComplexObject	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlDeserializeComplexObjectChecked	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlDeserializeValueWithoutTagObject	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlIgnoresUnwantedValues	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSerializeOfMultipleObjects	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSerializeOfMultipleObjectsChecked	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSerializeOfObjectWithAttributes	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSerializeOfOneObject	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSerializeOneObjectReverse	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSupportForEmptyValues	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSupportForPrimitivesAndEnumerations	same	refused	out of the program's scope: XML, a later family
+model-to-model	meta::pure::mapping::modelToModel::test::xmlStore::simple::xmlSupportForReplacementUnsupportedCharactersInNames	same	refused	out of the program's scope: XML, a later family
+semi-structured	meta::relational::tests::semistructured::arrayStore::testArrayFunctionInFilter	same	same	
+semi-structured	meta::relational::tests::semistructured::arrayStore::testArrayFunctionsInMapping	same	refused	a store function over an array of values, a null of which legend-engine counts
+semi-structured	meta::relational::tests::semistructured::chain::testComplexChainInStoreLanguage	same	refused	the store functions over arrays (array_max and the like)
+semi-structured	meta::relational::tests::semistructured::composition::testEmbeddedMappingSemiStructuredAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::composition::testSemiStructuredThenDerivedPrimitivePropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::explode::testAggregationAggregateExplodedPropertyInsideProject	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testAggregationAggregateExplodedPropertyUsingGroupBy	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testCanProperlyMixExtractAndExplode	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testComplexProjectFlattenedAndExplodedPropertiesInProject	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testComplexProjectMultiplePropertiesToExplodeInProject	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testFilterOnExplodedPropertyFilteringInsideProject	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testJoinChainMultipleJoinsMultipleExplode	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testJoinChainMultipleJoinsSingleExplode	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testProjectWithExplodedPropertyAccessOnlyInFilter	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testSimpleJoinChainOneJoin	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testSimplePrimitivePropertiesProjectExplodeSource	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testSimplePrimitivePropertiesProjectExplodeTarget	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testSimplePrimitivePropertiesProjectWithFilterOnSource	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::explode::testSimplePrimitivePropertiesProjectWithFilterOnTarget	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::extract::testAllDataTypesAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::extract::testArrayElementNoFlattenAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::extract::testDotAndBracketNotationAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::extract::testExtractEnumProperty	same	wrong	the expected text is the database's stored codes, printed before the enumeration is applied
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredComplexPropertyArrayIndexing	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredComplexPropertyArrayIndexingFollowedBySubType	same	refused	unnamed: IsolationWall: extend/project columns [First Name, Firm Name, Firm Address N Line N Line No] referen
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredComplexPropertyFlattening	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredComplexPropertyFlatteningFollowedBySubType	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredMultiFlatten	same	refused	unnamed: MappingResolutionException: property 'stc_flatten__model__AddressWithLines___lines' of nested naviga
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredMultiLevelFlatten	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredMultiLevelFlattenMerging	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredPrimitivePropertyArrayIndexing	same	refused	unnamed: DataError: The system is trying to get an element at offset N where the collection is of size <compu
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredPrimitivePropertyFiltering	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::relationFunctionMapping::testSemiStructuredPrimitivePropertyFlattening	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testMultiArrayOlapWithNestedIfExists	same	refused	a Binding on a column
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectAt	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectFold	same	refused	unnamed: NotImplementedException: object-space expression node TypedFold is not substitutable yet (HN vocabul
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectIsEmpty	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectIsNotEmpty	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectSize	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterAtIndex	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirst	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirstInIfElse	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirstJoinStrings	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirstWithEnumComparison	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFold	same	refused	unnamed: NotImplementedException: object-space expression node TypedFold is not substitutable yet (HN vocabul
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterJoinStrings	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterJoinStringsPrefixSuffix	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterMap	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterOnly	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterSize	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterWithIsEmpty	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredComplexPropertyArrayIndexing	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredComplexPropertyArrayIndexingFollowedBySubType	same	refused	unnamed: IsolationWall: extend/project columns [First Name, Firm Name, Firm Address N Line N Line No] referen
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredComplexPropertyFlattening	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredComplexPropertyFlatteningFollowedBySubType	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredMultiFlatten	same	refused	unnamed: MappingResolutionException: property 'stc_flatten__model__AddressWithLines___lines' of nested naviga
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredMultiLevelFlatten	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredMultiLevelFlattenMerging	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitiveArrayConcatenate	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitiveArrayGroupByAggJoin	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitiveArrayInJoinWithFilter	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitiveArrayWithReplace	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitivePropertyArrayIndexing	same	refused	unnamed: DataError: The system is trying to get an element at offset N where the collection is of size <compu
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitivePropertyFiltering	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredPrimitivePropertyFlattening	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredSubAggregation	same	same	
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredSubAggregationDeep	same	refused	unnamed: NotImplementedException: class query under TypedMap is not resolvable yet (HN vocabulary)
+semi-structured	meta::relational::tests::semistructured::inheritance::relationFunctionMapping::testSemiStructuredPropertyAccessAtBaseClass	same	same	
+semi-structured	meta::relational::tests::semistructured::inheritance::relationFunctionMapping::testSemiStructuredPropertyAccessAtSubClass	same	refused	unnamed: MappingResolutionException: property 'stc_inheritance__model__AddressWithLines___lines' of nested na
+semi-structured	meta::relational::tests::semistructured::inheritance::relationFunctionMapping::testSemiStructuredPropertyAccessAtSubClassNested	same	refused	unnamed: MappingResolutionException: property 'stc_inheritance__model__AddressWithLines___lines' of nested na
+semi-structured	meta::relational::tests::semistructured::inheritance::relationFunctionMapping::testSemiStructuredPropertyAccessAtSubClassNestedUsingProjectWithFunctions	same	refused	unnamed: MappingResolutionException: property 'stc_inheritance__model__AddressWithLines___lines' of nested na
+semi-structured	meta::relational::tests::semistructured::inheritance::testSemiStructuredPropertyAccessAtBaseClass	same	same	
+semi-structured	meta::relational::tests::semistructured::inheritance::testSemiStructuredPropertyAccessAtSubClass	same	refused	unnamed: MappingResolutionException: property 'stc_inheritance__model__AddressWithLines___lines' of nested na
+semi-structured	meta::relational::tests::semistructured::inheritance::testSemiStructuredPropertyAccessAtSubClassNested	same	refused	unnamed: MappingResolutionException: property 'stc_inheritance__model__AddressWithLines___lines' of nested na
+semi-structured	meta::relational::tests::semistructured::inheritance::testSemiStructuredPropertyAccessAtSubClassNestedUsingProjectWithFunctions	same	refused	unnamed: MappingResolutionException: property 'stc_inheritance__model__AddressWithLines___lines' of nested na
+semi-structured	meta::relational::tests::semistructured::join::testJoinOnSemiStructuredProperty	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::join::testJoinOnSemiStructuredPropertyWithQPFilter	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchComplexProperty	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchMultilevel	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchWithComplexFilter	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchWithDifferentMultiplicities	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchWithMultipleProject	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchWithMultipleProjectUsingCol	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::relationFunctionMapping::testSemiStructuredMatchWithVariableAccess	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchComplexProperty	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchMultilevel	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchWithComplexFilter	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchWithDifferentMultiplicities	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchWithMultipleProject	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchWithMultipleProjectUsingCol	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::match::testSemiStructuredMatchWithVariableAccess	same	refused	unnamed: NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (HN
+semi-structured	meta::relational::tests::semistructured::multiBinding::relationFunctionMapping::testSemiStructuredPropertyAccessFromMultipleBindingMapping	same	same	
+semi-structured	meta::relational::tests::semistructured::multiBinding::testSemiStructuredPropertyAccessFromMultipleBindingMapping	same	same	
+semi-structured	meta::relational::tests::semistructured::multiBinding::testSemiStructuredPropertyAccessFromSingleBindingMapping	same	same	
+semi-structured	meta::relational::tests::semistructured::multiBinding::testSemiStructuredRelOpWithJoinPropertyAccessFromMultipleBindingMapping	same	same	
+semi-structured	meta::relational::tests::semistructured::nested::testNestedExplode	same	refused	the store function explodeSemiStructured
+semi-structured	meta::relational::tests::semistructured::parseJson::testParseJsonInMapping	same	refused	the store function parseJson
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testCombinedPrimitiveAndSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testCombinedPrimitiveAndSemiStructuredPropertyAccessParallel	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithEnumConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithStringConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithWithIfElseLogicEnum	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterWithSemiStructuredProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByOnEnumProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByWithSemiStructuredProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIfElseLogicOnEnumProperties	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIsEmptyCheckOnSemiStructuredPrimitivePropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIsEmptyCheckOnSemiStructuredPropertyAccessAfterAt	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testMultipleSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testMultipleSemiStructuredPropertyAccessCombined	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testNestedSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredArrayElementAccessComplex	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredArrayElementAccessPrimitive	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredDifferentDataTypePropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSingleSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testCombinedComplexAndSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testCombinedComplexAndSemiStructuredPropertyAccessParallel	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testCombinedPrimitiveAndSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testCombinedPrimitiveAndSemiStructuredPropertyAccessParallel	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithEnumConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithStringConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithWithIfElseLogicEnum	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterWithSemiStructuredProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterWithSemiStructuredPropertyAccessAtNestedProperty	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::simple::testGroupByOnEnumProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testGroupByWithSemiStructuredProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testIfElseLogicOnEnumProperties	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::simple::testIsEmptyCheckOnSemiStructuredPrimitivePropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testIsEmptyCheckOnSemiStructuredPropertyAccessAfterAt	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::simple::testMultipleSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testMultipleSemiStructuredPropertyAccessCombined	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testNestedSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredArrayElementAccessComplex	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
+semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredArrayElementAccessPrimitive	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredDifferentDataTypePropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredPropertyAccessAtNestedProperty	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredPropertyAccessAtNestedPropertyWithProjectFunctions	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::simple::testSingleSemiStructuredPropertyAccess	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testSortByOnEnumProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testSortByWithSemiStructuredProperty	same	same	
+semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageAfterArrayElementAccess	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageAfterFlattenColSpec	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageAfterFlattenFunction	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageInFilter	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageInProjectWithColSpecs	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageInProjectWithFunctions	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::testSemiStructuredTypeNameFunctionUsageAfterArrayElementAccess	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::testSemiStructuredTypeNameFunctionUsageAfterFlattenColSpec	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::testSemiStructuredTypeNameFunctionUsageAfterFlattenFunction	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::testSemiStructuredTypeNameFunctionUsageInFilter	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::testSemiStructuredTypeNameFunctionUsageInProjectWithColSpecs	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::typeFunctions::testSemiStructuredTypeNameFunctionUsageInProjectWithFunctions	same	refused	typeName of a semi-structured value
+semi-structured	meta::relational::tests::semistructured::union::testSemiStructuredUnionMappingWithBinding	same	refused	a document taken whole out of another
+semi-structured	meta::relational::tests::semistructured::union::testSemiStructuredUnionMappingWithBindingAndFilter	same	refused	a document taken whole out of another
+semi-structured	meta::relational::tests::semistructured::unionFlatten::testSemiStructuredUnionFlattenWithAssociation	same	refused	a navigation of several steps into a document
+semi-structured	meta::relational::tests::semistructured::wildcard::testWildcardPathInStoreLanguage	same	refused	a store function over an array of values, a null of which legend-engine counts

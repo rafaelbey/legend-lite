@@ -38,11 +38,11 @@ class SectionImportScopeKnownDefectTest {
         if (overloads.size() != 2) {
             throw new IllegalStateException("expected two test::f overloads, got " + overloads.size());
         }
-        String first = ((AppliedFunction) overloads.get(0).body().get(0)).function();
+        String first = ((AppliedFunction) overloads.get(0).statements().get(0)).function();
         if (!first.equals("a::whichOne")) {
             throw new IllegalStateException("precondition: section 2 (import a::*) resolves to a::whichOne, got " + first);
         }
-        String second = ((AppliedFunction) overloads.get(1).body().get(0)).function();
+        String second = ((AppliedFunction) overloads.get(1).statements().get(0)).function();
         assertEquals("b::whichOne", second, "section 3 imports b::*, so its overload's bare call must bind there");
     }
 }

@@ -2,19 +2,16 @@
 
 package com.legend.normalizer;
 
-import com.legend.compiler.spec.Calls;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.BodyBuilder;
+import com.legend.builtin.DynaFn;
 import com.legend.builtin.Pure;
-import com.legend.error.NotImplementedException;
+import com.legend.error.CatalogFeature;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.model.ClassMapping;
+import com.legend.model.DatabaseDefinition;
 import com.legend.model.PropertyMapping;
 import com.legend.model.RelationalOperation;
-import com.legend.protocol.spec.AppliedFunction;
-import com.legend.protocol.spec.AppliedProperty;
-import com.legend.protocol.spec.ColSpec;
-import com.legend.protocol.spec.ColSpecArray;
-import com.legend.protocol.spec.LambdaFunction;
-import com.legend.protocol.spec.ValueSpecification;
-import com.legend.protocol.spec.Variable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BiConsumer;
 
 /**
  * ~groupBy synthesis (doc §5.3.5) + stage 2: class-typed Join PMs on a
@@ -34,6 +33,48 @@ final class GroupBySynthesis {
     private GroupBySynthesis() {
     }
 
+    /** The columns of the grouped row: each key's, by its place, and the one each property's line reads. */
+    record Columns(List<String> keys, Map<String, String> read) {
+    }
+
+    /** The first line that is a key's operation names its column, and every other line that is reads the same one; an
+     *  aggregate has a column of its own name. A line that is neither a key nor an aggregate has none: legend-engine
+     *  compiles the mapping, and a query that reads the property fails; here the typer refuses the property. */
+    static Columns columnsOf(ClassMapping.Relational rcm) {
+        List<RelationalOperation> keyOps = rcm.groupBy();
+        Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (PropertyMapping pm : rcm.propertyMappings()) {
+            names.add(pm.propertyName());
+        }
+        List<String> keys = new ArrayList<>();
+        for (int i = 0; i < keyOps.size(); i++) {
+            String base = keyBaseName(keyOps.get(i));
+            keys.add(fresh(base != null ? "k" + i + "__" + base : "k" + i, names));
+        }
+        Set<Integer> named = new HashSet<>();
+        Map<String, String> read = new LinkedHashMap<>();
+        for (PropertyMapping pm : rcm.propertyMappings()) {
+            if (isAggregatePm(pm)) {
+                read.put(pm.propertyName(), pm.propertyName());
+                continue;
+            }
+            RelationalOperation line = pm instanceof PropertyMapping.Join ? null : pmAsRelationalOp(pm);
+            int key = -1;
+            for (int i = 0; line != null && i < keyOps.size(); i++) {
+                if (groupByOpsMatch(line, keyOps.get(i)) && (key < 0 || named.contains(key) && !named.contains(i))) {
+                    key = i;
+                }
+            }
+            if (key >= 0) {
+                if (named.add(key)) {
+                    keys.set(key, pm.propertyName());
+                }
+                read.put(pm.propertyName(), keys.get(key));
+            }
+        }
+        return new Columns(keys, read);
+    }
+
     /**
      * The grouped relation's OUTPUT name for each ColumnRef ~groupBy key
      * of the main table — the SAME naming applyGroupBy projects (a key a
@@ -43,184 +84,271 @@ final class GroupBySynthesis {
     static Map<String, String> groupedKeyColumnNames(
             ClassMapping.Relational rcm, String mainTable) {
         List<RelationalOperation> keyOps = rcm.groupBy();
-        String[] keyNames = new String[keyOps.size()];
-        for (int i = 0; i < keyOps.size(); i++) {
-            String base = keyBaseName(keyOps.get(i));
-            keyNames[i] = base != null ? "k" + i + "__" + base : "k" + i;
-        }
-        Set<Integer> claimed = new HashSet<>();
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            if (pm instanceof PropertyMapping.Join || isAggregatePm(pm)) {
-                continue;
-            }
-            RelationalOperation pmOp = pmAsRelationalOp(pm);
-            if (pmOp == null) {
-                continue;
-            }
-            for (int i = 0; i < keyOps.size(); i++) {
-                if (!claimed.contains(i) && groupByOpsMatch(pmOp, keyOps.get(i))) {
-                    claimed.add(i);
-                    keyNames[i] = pm.propertyName();
-                    break;
-                }
-            }
-        }
+        List<String> keyNames = columnsOf(rcm).keys();
         Map<String, String> out = new LinkedHashMap<>();
         for (int i = 0; i < keyOps.size(); i++) {
             if (keyOps.get(i) instanceof RelationalOperation.ColumnRef cr
                     && (cr.table() == null || cr.table().equals(mainTable))) {
-                out.put(cr.column(), keyNames[i]);
+                out.put(cr.column(), keyNames.get(i));
             }
         }
         return out;
     }
 
-    /**
-     * Rewrite the just-appended navigate's condition: source-side reads
-     * ({@code $s.<physicalCol>}) become the grouped output columns. A
-     * source read outside the key map is LOUD — never a silent miss.
-     */
-    static ValueSpecification renameGroupedNavCond(
-            ValueSpecification expr, Map<String, String> groupedNames,
-            String propName, ResolvedMapping md) {
-        if (!(expr instanceof AppliedFunction nav
-                && nav.function().equals(Pure.Lite.LEGACY_NAVIGATE)
-                && nav.parameters().size() == 4
-                && nav.parameters().get(3) instanceof LambdaFunction cond
-                && cond.parameters().size() == 2)) {
-            throw new NotImplementedException("~groupBy Join PM '" + propName
-                    + "' did not emit a single navigate step; mapping="
+    /** The condition {@code on} of a link of a grouped set, over the grouped rows: a column of the set's {@code table}
+     *  is read by the name its key has in them. Each is one ({@link #requireKeys}). */
+    static RelationalOperation overKeys(RelationalOperation on, String table, Map<String, String> keys) {
+        return on instanceof RelationalOperation.ColumnRef c && isOf(c, table)
+                ? new RelationalOperation.ColumnRef(c.databaseName(), c.table(),
+                        Objects.requireNonNull(keys.get(c.column()), "a key of the group"))
+                : on.mapChildren(o -> overKeys(o, table, keys));
+    }
+
+    /** The refusal of the link {@code property} of a grouped set, which is not one join to one set. */
+    static UnsupportedMappingException notOneLink(String property, ResolvedMapping md) {
+        return new UnsupportedMappingException("~groupBy Join PM '" + property
+                + "' did not emit a single navigate step; mapping=" + md.qualifiedName());
+    }
+
+    /** Refuses the link {@code property} of a grouped set, on the condition {@code on}, unless every column that reads
+     *  of the set's {@code table} is a key: the grouped rows hold no other. */
+    static void requireKeys(RelationalOperation on, String table, Map<String, String> keys, String property,
+            ResolvedMapping md) {
+        if (on instanceof RelationalOperation.ColumnRef c && isOf(c, table) && !keys.containsKey(c.column())) {
+            throw new UnsupportedMappingException("~groupBy Join PM '" + property + "' joins on column '" + c.column()
+                    + "', which is not a ~groupBy key — a grouped set cannot be navigated on a non-key; mapping="
                     + md.qualifiedName());
         }
-        String srcVar = cond.parameters().get(0).name();
-        List<ValueSpecification> newBody = new ArrayList<>();
-        for (ValueSpecification b : cond.body()) {
-            newBody.add(renameSourceReads(b, srcVar, groupedNames, propName, md));
-        }
-        List<ValueSpecification> ps = new ArrayList<>(nav.parameters());
-        ps.set(3, new LambdaFunction(cond.parameters(), newBody));
-        return nav.withParameters(ps);
+        on.mapChildren(o -> {
+            requireKeys(o, table, keys, property, md);
+            return o;
+        });
     }
 
-    private static ValueSpecification renameSourceReads(ValueSpecification v,
-            String srcVar, Map<String, String> groupedNames, String propName,
-            ResolvedMapping md) {
-        if (v instanceof AppliedProperty ap
-                && ap.receiver() instanceof Variable rv
-                && rv.name().equals(srcVar)) {
-            String renamed = groupedNames.get(ap.property());
-            if (renamed == null) {
-                throw new NotImplementedException("~groupBy Join PM '"
-                        + propName + "' joins on column '" + ap.property()
-                        + "', which is not a ~groupBy key — a grouped set"
-                        + " cannot be navigated on a non-key; mapping="
-                        + md.qualifiedName());
-            }
-            return new AppliedProperty(rv, renamed);
-        }
-        return switch (v) {
-            case AppliedFunction af -> af.withParameters(af.parameters().stream().map(x -> renameSourceReads(
-                            x, srcVar, groupedNames, propName, md)).toList());
-            case AppliedProperty ap2 -> new AppliedProperty(
-                    renameSourceReads(ap2.receiver(), srcVar, groupedNames,
-                            propName, md), ap2.property());
-            default -> v.mapChildren(x -> renameSourceReads(x, srcVar,
-                    groupedNames, propName, md));
-        };
+    private static boolean isOf(RelationalOperation.ColumnRef column, String table) {
+        return MappingNormalizer.canonicalTable(column.table()).equals(table);
     }
 
-    static ValueSpecification applyGroupBy(ValueSpecification source,
-                                                  ClassMapping.Relational rcm,
-                                                  Variable rowBind, String mainTable,
-                                                  Pipeline p, ResolvedMapping md) {
-        Map<String, ValueSpecification> scope = new LinkedHashMap<>();
-        scope.put(mainTable, rowBind);
-        MappingNormalizer.seedAliasScope(scope, p, rowBind, mainTable);
-
-        List<RelationalOperation> keyOps = rcm.groupBy();
-        String[] keyNames = new String[keyOps.size()];
-        for (int i = 0; i < keyOps.size(); i++) {
-            String base = keyBaseName(keyOps.get(i));
-            keyNames[i] = base != null ? "k" + i + "__" + base : "k" + i;
-        }
-        // Walk PMs once: align non-agg PMs to keys by structural
-        // equality, collect aggregate PMs, reject orphan formulas.
-        Set<Integer> claimedKeys = new HashSet<>();
+    /** {@code source} grouped by the set's keys, with a column for each aggregate. {@code unwritten} is told of a line
+     *  lite cannot write over a group, whose property has no column. */
+    static TypedSpec applyGroupBy(Pipeline p, ClassMapping.Relational rcm, ResolvedMapping md,
+                                BiConsumer<PropertyMapping, UnsupportedMappingException> unwritten) {
+        Columns columns = columnsOf(rcm);
+        p.groupedColumns.putAll(columns.read());
         List<PropertyMapping> aggPms = new ArrayList<>();
         for (PropertyMapping pm : rcm.propertyMappings()) {
-            if (isAggregatePm(pm)) { aggPms.add(pm); continue; }
-            // A JOIN PM (class-typed navigation) is not part of the grouped
-            // ROW — the engine navigates grouped sets through the join
-            // machinery, never the grouped projection. Stage 1 (audit-17
-            // bucket analysis): WITHHOLD the property instead of sinking
-            // the whole class mapping — queries that never touch it run;
-            // touching it raises the ordinary not-mapped error, loud.
-            if (pm instanceof PropertyMapping.Join) {
-                continue;
-            }
-            RelationalOperation pmOp = pmAsRelationalOp(pm);
-            if (pmOp == null) {
-                throw new NotImplementedException(
-                        "PropertyMapping '" + pm.getClass().getSimpleName()
+            if (isAggregatePm(pm)) {
+                aggPms.add(pm);
+            } else if (!(pm instanceof PropertyMapping.Join) && pmAsRelationalOp(pm) == null) {
+                unwritten.accept(pm, new UnsupportedMappingException(
+                        CatalogFeature.GROUP_BY, "PropertyMapping '" + pm.getClass().getSimpleName()
                       + "' for property '" + pm.propertyName()
-                      + "' is not supported under ~groupBy (only Column, Expression, "
-                      + "JoinTerminalColumn, and aggregate Expression PMs are allowed). "
-                      + "Mapping=" + md.qualifiedName());
+                      + "' is not supported under ~groupBy (only a column, an expression, a join's column, an "
+                      + "enumeration of one, and an aggregate are). Mapping=" + md.qualifiedName()));
             }
-            int matchIdx = -1;
-            for (int i = 0; i < keyOps.size(); i++) {
-                if (!claimedKeys.contains(i) && groupByOpsMatch(pmOp, keyOps.get(i))) {
-                    matchIdx = i; break;
-                }
-            }
-            if (matchIdx < 0) {
-                // a PER-ROW PM outside the key list (id: ABC.id under
-                // ~groupBy(ABC.aName)): the engine's compiler ACCEPTS the
-                // mapping (the extends/primaryKey corpus fixtures are
-                // written this way) and only the query that reads the
-                // property fails, on the database. Same stage-1 rule as
-                // the Join PM above: WITHHOLD the property, keep the set
-                // — a read raises the ordinary not-mapped wall, loud.
-                continue;
-            }
-            claimedKeys.add(matchIdx);
-            keyNames[matchIdx] = pm.propertyName();
-        }
-        // Build key ColSpecs.
-        List<ColSpec> keyCols = new ArrayList<>(keyOps.size());
-        for (int i = 0; i < keyOps.size(); i++) {
-            ValueSpecification keyValue = RelOpTranslator.translate(keyOps.get(i), scope, null,
-                    rowBind, p.view());
-            keyCols.add(new ColSpec(keyNames[i],
-                    new LambdaFunction(List.of(rowBind), List.of(keyValue)), null));
-        }
-        // Build aggregate ColSpecs with fn1 (selector) + fn2 (aggregate).
-        List<ColSpec> aggCols = new ArrayList<>(aggPms.size());
-        for (PropertyMapping pm : aggPms) {
-            RelationalOperation.FunctionCall fc = (RelationalOperation.FunctionCall)
-                    ((PropertyMapping.Expression) pm).expression();
-            if (fc.args().size() != 1) {
-                throw new NotImplementedException(
-                        "Aggregate PM '" + pm.propertyName() + "' uses '" + fc.name()
-                      + "' with " + fc.args().size() + " args; only single-argument "
-                      + "aggregates lift to the two-stage AggColSpec form. Mapping="
-                      + md.qualifiedName());
-            }
-            ValueSpecification selector = RelOpTranslator.translate(fc.args().get(0), scope, null,
-                    rowBind, p.view());
-            Variable vals = new Variable("vals");
-            // the reducer is the engine dynafunction's pure passthrough
-            ValueSpecification aggBody = Calls.platform(
-                    RelOpTranslator.dynaFnName(fc), List.of(vals));
-            aggCols.add(new ColSpec(pm.propertyName(),
-                    new LambdaFunction(List.of(rowBind), List.of(selector)),
-                    new LambdaFunction(List.of(vals), List.of(aggBody))));
         }
         // the mapped TABLE's rows are grouped by key EXPRESSIONS: the
         // internal-desugar identity (Pure.Lite.GROUP_BY_COMPUTED_KEYS —
         // upstream's relation groupBy takes bare column names; batch 5 leg 5d)
-        return Calls.exact(Pure.Lite.GROUP_BY_COMPUTED_KEYS, List.of(source,
-                new ColSpecArray(keyCols), new ColSpecArray(aggCols)));
+        return p.b.groupBy(p.rows(), "row", row -> {
+            RelOpTranslator over = p.over(row);
+            List<BodyBuilder.Column> keys = new ArrayList<>(rcm.groupBy().size());
+            for (int i = 0; i < rcm.groupBy().size(); i++) {
+                keys.add(new BodyBuilder.Column(columns.keys().get(i), over.translate(rcm.groupBy().get(i))));
+            }
+            List<BodyBuilder.Aggregate> aggregates = new ArrayList<>(aggPms.size());
+            for (PropertyMapping pm : aggPms) {
+                try {
+                    aggregates.add(aggregate(p.b, pm.propertyName(), (RelationalOperation.FunctionCall)
+                            Objects.requireNonNull(pmAsRelationalOp(pm)), over, false));
+                } catch (UnsupportedMappingException gap) {
+                    unwritten.accept(pm, gap);
+                }
+            }
+            return new BodyBuilder.Grouping(keys, aggregates);
+        });
+    }
+
+    /** The aggregate column {@code name}: the value of each row that {@code call} reduces, and the reduction, which the
+     *  dynafunction's pure passthrough makes. A {@code distinct} the call takes is of the group's values, no row's;
+     *  what it takes besides is the same for every row. {@code one}: the column is declared {@code [1]}. */
+    private static BodyBuilder.Aggregate aggregate(BodyBuilder b, String name, RelationalOperation.FunctionCall call,
+            RelOpTranslator over, boolean one) {
+        RelationalOperation of = call.args().get(0);
+        boolean distinct = of instanceof RelationalOperation.FunctionCall inner && isDistinct(inner);
+        if (distinct) {
+            of = ((RelationalOperation.FunctionCall) of).args().get(0);
+        }
+        if (isDistinct(call) || aggregates(of)) {
+            throw new UnsupportedMappingException(CatalogFeature.GROUP_BY, "column '" + name + "' "
+                    + (isDistinct(call) ? "is the distinct values of a group, which no function reduces to one"
+                            : "aggregates an aggregate") + ": not supported yet");
+        }
+        List<TypedSpec> besides = new ArrayList<>(call.args().size() - 1);
+        for (RelationalOperation beside : call.args().subList(1, call.args().size())) {
+            if (readsARow(beside)) {
+                throw new UnsupportedMappingException(CatalogFeature.GROUP_BY, "column '" + name + "' aggregates two"
+                        + " columns together ('" + call.name() + "'): not supported yet");
+            }
+            besides.add(over.translate(beside));
+        }
+        return new BodyBuilder.Aggregate(name, over.translate(of), values -> {
+            List<TypedSpec> taken = new ArrayList<>(call.args().size());
+            taken.add(distinct ? b.distinct(values) : values);
+            taken.addAll(besides);
+            TypedSpec reduced = b.call(RelOpTranslator.dynaFnName(call), taken);
+            return one ? b.one(reduced) : reduced;
+        });
+    }
+
+    private static boolean isDistinct(RelationalOperation.FunctionCall call) {
+        return call.args().size() == 1 && RelOpTranslator.dyna(call) == DynaFn.DISTINCT;
+    }
+
+    private static boolean readsARow(RelationalOperation op) {
+        for (RelationalOperation part : op.descendants()) {
+            if (part instanceof RelationalOperation.ColumnRef || part instanceof RelationalOperation.JoinNavigation) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether each row of a view is of a group of its table's rows: it has keys, or a column aggregates without. */
+    static boolean groups(DatabaseDefinition.ViewDefinition view) {
+        if (!view.groupByColumns().isEmpty()) {
+            return true;
+        }
+        for (DatabaseDefinition.ViewDefinition.ViewColumnMapping column : view.columnMappings()) {
+            if (!(column.expression() instanceof RelationalOperation.ColumnRef) && aggregates(column.expression())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The rows of a view that {@link #groups}, of {@code source}'s: by the view's keys, or all as one group. A key and
+     * a reduction are columns of the grouped relation. A column worked out from them, {@code plus(max(T.X), 1)}, is
+     * projected over it, as SQL computes it from the group. A column that reads a row's value and no aggregate, in a
+     * view with keys, is any row's of the group, as H2 1.x answers it. {@code ones}: the columns declared {@code [1]}.
+     */
+    static TypedSpec viewRows(Pipeline vp, TypedSpec source, java.util.function.Function<TypedSpec, RelOpTranslator> reading,
+            DatabaseDefinition.ViewDefinition view, String viewName, Set<String> ones) {
+        BodyBuilder b = vp.b;
+        List<DatabaseDefinition.ViewDefinition.ViewColumnMapping> columns = view.columnMappings();
+        List<RelationalOperation> keys = view.groupByColumns();
+        // the columns worked out from a group's keys and reductions, as read from the grouped relation
+        RelationalOperation[] workedOut = new RelationalOperation[columns.size()];
+        boolean[] projected = {false};
+        java.util.function.Function<TypedSpec, BodyBuilder.Grouping> grouping = row -> {
+            RelOpTranslator over = reading.apply(row);
+            Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (DatabaseDefinition.ViewDefinition.ViewColumnMapping column : columns) {
+                names.add(column.name());
+            }
+            String[] keyNames = new String[keys.size()];
+            List<BodyBuilder.Column> keyCols = new ArrayList<>();
+            List<BodyBuilder.Aggregate> aggregates = new ArrayList<>();
+            for (int i = 0; i < columns.size(); i++) {
+                String name = columns.get(i).name();
+                RelationalOperation op = columns.get(i).expression();
+                if (op instanceof RelationalOperation.FunctionCall call
+                        && (reducesRows(call) || !keys.isEmpty() && isGroupReducer(call) && !aggregates(call))) {
+                    aggregates.add(aggregate(b, name, call, over, ones.contains(name)));
+                    continue;
+                }
+                int key = 0;
+                while (key < keyNames.length && !(keyNames[key] == null && groupByOpsMatch(op, keys.get(key)))) {
+                    key++;
+                }
+                if (key == keyNames.length && (keys.isEmpty() || aggregates(op))) {
+                    workedOut[i] = op;
+                    projected[0] = true;
+                    continue;
+                }
+                TypedSpec value = over.value(op);
+                if (key < keyNames.length) {
+                    keyNames[key] = name;
+                    keyCols.add(new BodyBuilder.Column(name, ViewRelation.declaredOne(b, ones, name, value)));
+                } else if (RelOpTranslator.isNull(op)) {
+                    // absent in every row: one more key that parts no group
+                    keyCols.add(new BodyBuilder.Column(name, value));
+                } else {
+                    aggregates.add(new BodyBuilder.Aggregate(name, value,
+                            values -> ViewRelation.declaredOne(b, ones, name, b.call("first", values))));
+                }
+            }
+            for (int i = 0; i < keyNames.length; i++) {
+                if (keyNames[i] == null) {
+                    // a key the view does not show: the grouping stays exact, and rows that differ in it alone are the
+                    // view's own, which its ~distinct makes one
+                    String name = fresh("k" + i, names);
+                    keyNames[i] = name;
+                    keyCols.add(new BodyBuilder.Column(name, over.translate(keys.get(i))));
+                    projected[0] |= view.distinct();
+                }
+            }
+            for (int i = 0; i < workedOut.length; i++) {
+                RelationalOperation op = workedOut[i];
+                if (op != null) {
+                    workedOut[i] = overGroup(op, columns.get(i).name(), viewName, keys, keyNames, call -> {
+                        String own = fresh("a" + aggregates.size(), names);
+                        aggregates.add(aggregate(b, own, call, over, false));
+                        return own;
+                    });
+                }
+            }
+            return new BodyBuilder.Grouping(keyCols, aggregates);
+        };
+        // grouped by key EXPRESSIONS: the internal-desugar identity, as a set's rows are ({@link #applyGroupBy})
+        TypedSpec rows = keys.isEmpty() ? b.aggregate(source, "vr", row -> grouping.apply(row).aggregates())
+                : b.groupBy(source, "vr", grouping);
+        if (!projected[0]) {
+            return rows;
+        }
+        return b.project(rows, "vd", group -> {
+            RelOpTranslator over = new RelOpTranslator(b, Map.of(viewName, group), null, group,
+                    RelOpTranslator.PipelineView.outside(false, vp.names));
+            List<BodyBuilder.Column> shown = new ArrayList<>(columns.size());
+            for (int i = 0; i < workedOut.length; i++) {
+                String name = columns.get(i).name();
+                shown.add(new BodyBuilder.Column(name, workedOut[i] == null ? b.read(group, name)
+                        : ViewRelation.declaredOne(b, ones, name, over.value(workedOut[i]))));
+            }
+            return shown;
+        });
+    }
+
+    /** {@code name}, or the first like it that none of {@code taken} is, compared as a database does: {@code A1} and
+     *  {@code a1} are one name. */
+    private static String fresh(String name, Set<String> taken) {
+        String own = name;
+        while (!taken.add(own)) {
+            own += "_";
+        }
+        return own;
+    }
+
+    /** {@code op} over the rows of a group: each part the group has a value of, a key or a reduction, is the column of
+     *  the grouped relation that holds it. */
+    private static RelationalOperation overGroup(RelationalOperation op, String column, String view,
+            List<RelationalOperation> keys, String[] keyNames,
+            java.util.function.Function<RelationalOperation.FunctionCall, String> reduction) {
+        for (int i = 0; i < keyNames.length; i++) {
+            if (groupByOpsMatch(op, keys.get(i))) {
+                return new RelationalOperation.ColumnRef(null, view, keyNames[i]);
+            }
+        }
+        if (op instanceof RelationalOperation.FunctionCall call && reducesRows(call)) {
+            return new RelationalOperation.ColumnRef(null, view, reduction.apply(call));
+        }
+        if (op instanceof RelationalOperation.ColumnRef || op instanceof RelationalOperation.JoinNavigation) {
+            throw new UnsupportedMappingException(CatalogFeature.GROUP_BY, "column '" + column + "' of view '" + view
+                    + "' reads a row's value where the view's rows are groups: it is neither aggregated nor one of the"
+                    + " view's ~groupBy columns, so a group has no one value of it");
+        }
+        return op.mapChildren(x -> overGroup(x, column, view, keys, keyNames, reduction));
     }
 
     /**
@@ -236,14 +364,42 @@ final class GroupBySynthesis {
      * {@code stdDev}, neither an engine dynafunction).
      */
     static boolean isGroupReducer(RelationalOperation.FunctionCall fc) {
-        if (fc.args().size() != 1) {
+        return fc.args().size() == 1 && DynaFn.of(fc.name()).filter(GroupBySynthesis::takesACollection).isPresent();
+    }
+
+    /** What the engine writes over one row's values, though the Pure function of the name takes a collection. */
+    private static final Set<DynaFn> OF_ONE_ROW = Set.of(DynaFn.AND, DynaFn.CAST, DynaFn.CONTAINS, DynaFn.EQUAL,
+            DynaFn.EXISTS, DynaFn.GREATEST, DynaFn.HASH_CODE, DynaFn.IS_EMPTY, DynaFn.IS_NOT_EMPTY, DynaFn.LEAST,
+            DynaFn.MINUS, DynaFn.OR, DynaFn.PLUS, DynaFn.TIMES, DynaFn.TO_ONE, DynaFn.TO_VARIANT);
+
+    /**
+     * Whether {@code op} holds, at any depth, a call the database reduces rows by ({@code sum(T.X)},
+     * {@code joinStrings(T.X, ',')}): its value is then no one row's, in a view with a {@code ~groupBy} or without.
+     */
+    static boolean aggregates(RelationalOperation op) {
+        for (RelationalOperation part : op.descendants()) {
+            if (part instanceof RelationalOperation.FunctionCall call && reducesRows(call)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code max} of one value is the group's, of two the greater of a row's; of a written array, that array's. */
+    private static boolean reducesRows(RelationalOperation.FunctionCall call) {
+        List<RelationalOperation> args = call.args();
+        if (!args.isEmpty() && args.get(0) instanceof RelationalOperation.ArrayLiteral) {
             return false;
         }
-        java.util.Optional<com.legend.builtin.DynaFn> d = com.legend.builtin.DynaFn.of(fc.name());
-        if (d.isEmpty() || d.get().resolution() != com.legend.builtin.DynaFn.Resolution.PURE) {
+        return DynaFn.of(call.name()).filter(fn -> takesACollection(fn) && !OF_ONE_ROW.contains(fn)
+                && !(args.size() > 1 && (fn == DynaFn.MAX || fn == DynaFn.MIN))).isPresent();
+    }
+
+    private static boolean takesACollection(DynaFn fn) {
+        if (fn.resolution() != DynaFn.Resolution.PURE) {
             return false;
         }
-        for (String fqn : d.get().fqns()) {
+        for (String fqn : fn.fqns()) {
             for (var native_ : Pure.nativeFunctionsAt(fqn)) {
                 if (!native_.parameters().isEmpty()
                         && isCollection(native_.parameters().get(0).multiplicity())) {
@@ -261,11 +417,7 @@ final class GroupBySynthesis {
 
 
     static boolean isAggregatePm(PropertyMapping pm) {
-        if (pm instanceof PropertyMapping.Expression expr
-                && expr.expression() instanceof RelationalOperation.FunctionCall fc) {
-            return isGroupReducer(fc);
-        }
-        return false;
+        return pmAsRelationalOp(pm) instanceof RelationalOperation.FunctionCall fc && isGroupReducer(fc);
     }
 
     static @com.legend.base.Nullable RelationalOperation pmAsRelationalOp(PropertyMapping pm) {
@@ -273,6 +425,13 @@ final class GroupBySynthesis {
             return new RelationalOperation.ColumnRef(col.database(), col.table(), col.column());
         }
         if (pm instanceof PropertyMapping.Expression expr) {
+            return expr.expression();
+        }
+        // an enumeration's line is its code here: a group is of a code, decoded above the grouping
+        if (pm instanceof PropertyMapping.EnumeratedColumn col) {
+            return new RelationalOperation.ColumnRef(col.database(), col.table(), col.column());
+        }
+        if (pm instanceof PropertyMapping.EnumeratedExpression expr) {
             return expr.expression();
         }
         if (pm instanceof PropertyMapping.JoinTerminalColumn jtc) {

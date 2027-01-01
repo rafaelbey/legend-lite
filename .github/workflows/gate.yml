@@ -1,8 +1,8 @@
 # THE PR AND MAIN GATE (the CI clean sheet, 2026-12-07, phase 1; docs/records/ci-clean-sheet-2026-12-07/PLAN.md §14).
 # Fast and Linux-first: the PR lanes' tests run as SHARDS packed by measured time (tools/ci/shards.json, written by
 # tools/ci/shards.py; //tools/ci:shards_test holds every lane test in exactly one job), beside the product build, the
-# lanes whose job does more than `bazel test` (the warehouse), the numerics-sensitive lanes on Linux arm64, and the
-# shrink-only check. Test results are cached (.bazelrc: an unchanged test answers from the remote cache); everything
+# lanes whose job does more than `bazel test` (the warehouse), and the shrink-only check. Test results are cached
+# (.bazelrc: an unchanged test answers from the remote cache); everything
 # runs afresh every night (nightly.yml): every lane on Linux x86, `//gates:lanes_every_platform` on arm64, macOS and
 # Windows (tools/ci/platform_suites.bzl). Since 2026-12-10 the lanes hold the
 # heavy correctness tests too (CI where Bazel judges, PR 5: the server databases, PCT's other lanes, the corpora;
@@ -13,7 +13,8 @@
 #
 # WHY macOS, WINDOWS AND LINUX ARM ARE NOT ON EVERY PR. On 2026-09-09 the first CI run found that DuckDB's
 # percentile_cont returns a different double on x86_64 than on arm64: a single-platform pipeline cannot see that class
-# of bug. So every platform runs every night (nightly.yml), and a PR runs them by the label `run-platforms`. Until
+# of bug. So every platform runs every night (nightly.yml), and a PR runs them by the label `run-platforms` (since
+# 2026-12-21 as the night runs them: a build stage, early shards and late shards; the jobs below). Until
 # 2026-12-09 a red night made every PR run that platform (the user, 2026-12-07: "Mac and Windows FAILS and blocks");
 # since the simple nightly (the user's approval of docs/records/ci-clean-sheet-2026-12-07/NIGHTLY-SIMPLE.md, 2026-12-09)
 # PRs never read the night: its failures go to the night's issue and to the PRs merged since the night before, and the
@@ -39,7 +40,7 @@ on:
   workflow_dispatch:
     inputs:
       gates:
-        description: "Comma-separated lanes to run (empty = all the platform runs: Linux x86-64 every lane, the others //gates:lanes_every_platform's): product,core,checks,corpus_duckdb,corpus_h2,pct_duckdb,pct_h2,pct_postgres,pct_channel_b,edge_net,parser_equivalence,stress,perf,warehouse,datacube,ui,sdlc,servers,pct_more,corpora,browser (gates/BUILD.bazel)."
+        description: "Comma-separated lanes to run (empty = all the platform runs: Linux x86-64 every lane, the others //gates:lanes_every_platform's): product,core,checks,corpus_duckdb,corpus_h2,pct_duckdb,pct_h2,pct_postgres,pct_channel_b,edge_net,parser_equivalence,stress,perf,warehouse,datacube,ui,sdlc,servers,pct_more,corpora,browser,deephaven (gates/BUILD.bazel)."
         default: ""
         type: string
       platforms:
@@ -54,7 +55,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: gates-${{ github.workflow }}-${{ github.ref }}
+  # A pull request's group is its number, never its ref: an event on a merged one (a label put on or taken off) carries
+  # the base branch's ref, and would join main's group and cancel main's run.
+  group: gates-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   # Only a PR's superseded run is cancelled, so `gates green` on main is never red merely because a newer push cancelled
   # it (revert-on-red would revert a good commit). GitHub keeps one pending run a group, so a push queued behind a
   # running one can be replaced by a newer push's: that commit gets no verdict of its own, the newer one covers it.
@@ -65,14 +68,14 @@ jobs:
   # path — how the first version of this file failed). So the workflows are linted by a test in the checks lane,
   # //tools/guards:workflows_test (actionlint, pinned in MODULE.bazel), which runs locally before a push too.
 
-  # THE PLAN (no Bazel; tools/ci/pr_plan.py, tested by //tools/ci:night_test): what this run adds to Linux x86, as
-  # asked -- macOS's and Windows' `//gates:lanes_every_platform` and four lanes on Linux ARM by the label
-  # `run-platforms` or a dispatch, the nightly's extra lanes (the measurements and the scale tests) by `run-heavy`, the
-  # cloud databases by `run-cloud` (never a fork's PR: it gets no secrets). PRs never read the night (the simple
-  # nightly, 2026-12-09: docs/records/ci-clean-sheet-2026-12-07/NIGHTLY-SIMPLE.md): the cache is the one link between
-  # them. And whether the run tests anything (the merge flow, 2026-12-10): not a change no test reads, nor a push to
-  # main of a commit the merge queue already tested green (it reads the change's files and the queue's runs, so it reads
-  # the pull request and the runs).
+  # THE PLAN (no Bazel; tools/ci/pr_plan.py, tested by //tools/ci:night_test): what this run adds to Linux x86, as asked
+  # -- macOS's, Windows' and Linux arm64's `//gates:lanes_every_platform` by the label `run-platforms` or a dispatch,
+  # the nightly's extra lanes (the measurements and the scale tests) by `run-heavy`, the cloud databases by `run-cloud`
+  # (never a fork's PR: it gets no secrets). PRs never read the night (the simple nightly, 2026-12-09:
+  # docs/records/ci-clean-sheet-2026-12-07/NIGHTLY-SIMPLE.md): the cache is the one link between them. And whether the
+  # run tests anything (the merge flow, 2026-12-10): not a change no test reads, nor a push to main of a commit the
+  # merge queue already tested green (it reads the change's files and the queue's runs, so it reads the pull request and
+  # the runs).
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -159,40 +162,128 @@ jobs:
       wait-for: ${{ github.event_name != 'workflow_dispatch' && 'linux-build /' || '' }}
       gates: ${{ inputs.gates }}
 
-  # LINUX ARM64 (the user, 2026-12-07, D4: on every PR; 2026-12-08: nightly, and on a PR by the label -- the plan job):
-  # the numerics-sensitive lanes (DuckDB's doubles differ between x86_64 and arm64,
-  # 2026-09-09) and the warehouse (its native image on arm64; Bazel workplan P1-13).
-  linux-arm:
+  # THE OTHER PLATFORMS, AS THE NIGHT RUNS THEM (the label run-platforms, or a dispatch -- the plan job; the user,
+  # 2026-12-21: "After merging let's fix the label so runs platforms like nightly":
+  # docs/designs/2026-12-21-platforms-like-the-night.md). Such a run peaks at about 111 jobs at once, beyond the PR's
+  # cap of 50 (2026-12-11), which it is exempt from (the user, 2026-12-21: "Yes I sign off on number of jobs being
+  # exempt"). Linux arm64's, macOS's and Windows' suite
+  # (//gates:lanes_every_platform, tools/ci/platform_suites.bzl) in nightly.yml's shape, each platform three jobs: its
+  # build stage (`<p>-build`), the shards that read none of it (`<p>-early`) and the shards that do (`<p>`), from its
+  # own map (tools/ci/shards-<platform>.json, packed from its measured times), with the PR's cache, never afresh. The
+  # late shards follow the stage by `needs`, as the night's do, not by Linux's wait: a waiting job holds no runner, so
+  # these platforms' fewer runners never sit holding shards while the stage queues; and they run however the stage ended
+  # (!cancelled()), as the night's do: a build job that failed leaves its pieces for them to build, and fails the run
+  # itself. Until 2026-12-21 the label ran macOS and Windows one job a lane, whose core lanes set the run's length (38.5
+  # min, docs/records/ci-clean-sheet-2026-12-07/BASELINE-2026-12-08.md), and Linux arm64 four lanes. A dispatch runs, on
+  # each platform it names, the lanes it names (the lanes mode, no stage), as on Linux. LINUX ARM64 (the user,
+  # 2026-12-07, D4: on every PR; 2026-12-08: nightly, and on a PR by the label): DuckDB's doubles differ between x86_64
+  # and arm64 (2026-09-09), and the warehouse's native image is built for arm64 (Bazel workplan P1-13).
+  linux-arm-build:
     needs: [plan]
-    if: ${{ needs.plan.outputs.linux-arm == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' && needs.plan.outputs.linux-arm == 'true' }}
     uses: ./.github/workflows/gates-run.yml
     secrets: inherit
     with:
       runs-on: ubuntu-24.04-arm
       platform: linux-arm
-      gates: ${{ github.event_name == 'workflow_dispatch' && inputs.gates || 'corpus_duckdb,pct_duckdb,pct_h2,warehouse' }}
+      mode: builds
 
-  macos:
+  linux-arm-early:
     needs: [plan]
-    if: ${{ needs.plan.outputs.macos == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' && needs.plan.outputs.linux-arm == 'true' }}
     uses: ./.github/workflows/gates-run.yml
     secrets: inherit
     with:
-      # arm64, the architecture the rosters and goldens were minted on (macos-15 since 2026-11-02, PR #85)
+      runs-on: ubuntu-24.04-arm
+      platform: linux-arm
+      mode: shards
+      stage: early
+
+  linux-arm:
+    needs: [plan, linux-arm-build]
+    # after the stage however it ended (a dispatch: no stage)
+    if: ${{ !cancelled() && needs.plan.outputs.linux-arm == 'true' }}
+    uses: ./.github/workflows/gates-run.yml
+    secrets: inherit
+    with:
+      runs-on: ubuntu-24.04-arm
+      platform: linux-arm
+      mode: ${{ github.event_name == 'workflow_dispatch' && 'lanes' || 'shards' }}
+      stage: late
+      gates: ${{ inputs.gates }}
+
+  # macOS: arm64, the architecture the rosters and goldens were minted on (macos-15 since 2026-11-02, PR #85); its
+  # 3 vCPU / 7 GB TOTAL runs one test JVM at a time (low-memory), and builds a native image with two actions at most
+  # beside it
+  macos-build:
+    needs: [plan]
+    if: ${{ github.event_name != 'workflow_dispatch' && needs.plan.outputs.macos == 'true' }}
+    uses: ./.github/workflows/gates-run.yml
+    secrets: inherit
+    with:
       runs-on: macos-15
       platform: macos
-      # 3 vCPU / 7 GB TOTAL: one test JVM at a time
+      mode: builds
+      low-memory: true
+
+  macos-early:
+    needs: [plan]
+    if: ${{ github.event_name != 'workflow_dispatch' && needs.plan.outputs.macos == 'true' }}
+    uses: ./.github/workflows/gates-run.yml
+    secrets: inherit
+    with:
+      runs-on: macos-15
+      platform: macos
+      mode: shards
+      stage: early
+      low-memory: true
+
+  macos:
+    needs: [plan, macos-build]
+    # after the stage however it ended (a dispatch: no stage)
+    if: ${{ !cancelled() && needs.plan.outputs.macos == 'true' }}
+    uses: ./.github/workflows/gates-run.yml
+    secrets: inherit
+    with:
+      runs-on: macos-15
+      platform: macos
+      mode: ${{ github.event_name == 'workflow_dispatch' && 'lanes' || 'shards' }}
+      stage: late
       low-memory: true
       gates: ${{ inputs.gates }}
 
-  windows:
+  windows-build:
     needs: [plan]
-    if: ${{ needs.plan.outputs.windows == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' && needs.plan.outputs.windows == 'true' }}
     uses: ./.github/workflows/gates-run.yml
     secrets: inherit
     with:
       runs-on: windows-2022
       platform: windows
+      mode: builds
+
+  windows-early:
+    needs: [plan]
+    if: ${{ github.event_name != 'workflow_dispatch' && needs.plan.outputs.windows == 'true' }}
+    uses: ./.github/workflows/gates-run.yml
+    secrets: inherit
+    with:
+      runs-on: windows-2022
+      platform: windows
+      mode: shards
+      stage: early
+
+  windows:
+    needs: [plan, windows-build]
+    # after the stage however it ended (a dispatch: no stage)
+    if: ${{ !cancelled() && needs.plan.outputs.windows == 'true' }}
+    uses: ./.github/workflows/gates-run.yml
+    secrets: inherit
+    with:
+      runs-on: windows-2022
+      platform: windows
+      mode: ${{ github.event_name == 'workflow_dispatch' && 'lanes' || 'shards' }}
+      stage: late
       gates: ${{ inputs.gates }}
 
   # THE NIGHT'S EXTRA LANES ON A PR (the label run-heavy; the user, 2026-12-09): the measurements and the scale tests
@@ -231,13 +322,13 @@ jobs:
 
   # THE CLOUD DATABASES ON A PR (the label run-cloud; the user, 2026-12-09): the nightly's cloud jobs, with the cache
   # (cacheable since 2026-12-09: pct/BUILD.bazel's cloud lanes), judged by Bazel's exit code. One-shot: on for one run. The repository's AWS key reaches a branch of this repository only (never a fork's PR).
-  # Fourteen jobs at once, each a suite of gates/BUILD.bazel's cloud groups, its tests at once as far as Bazel's memory
+  # The jobs at once, each a suite of gates/BUILD.bazel's cloud groups, its tests at once as far as Bazel's memory
   # budget lets them (the cloud jobs within
   # eight minutes, 2026-12-11: docs/records/ci-bazel-judges-2026-12-10/PLAN.md section 6.13; four jobs and 25 to 31
   # minutes until then). AFTER THE BUILD STAGE, under the PR's cap of 50 jobs at once: the stage, the early shards and
   # the late ones all start with the plan, 46 to 48 jobs a minute in (runs 48750298138, 48800212637), and fall to about
   # 30 by the stage's end (88 to 104 s on a commit whose builds are cached, as a run-cloud run's usually are; 323 s on a
-  # change to core), when these fourteen start; until then the four cloud jobs started with them. They read nothing the
+  # change to core), when these start; until then the four cloud jobs started with them. They read nothing the
   # stage builds: a stage that failed holds them back no further (!cancelled())
   cloud:
     needs: [plan, linux-build]
@@ -248,9 +339,9 @@ jobs:
       runs-on: ubuntu-24.04
       platform: linux
       mode: suites
-      suites: cloud_snowflake_ts_island,cloud_snowflake_ts_replay,cloud_snowflake_essential,cloud_snowflake_grammar_unclassified,cloud_snowflake_relation,cloud_snowflake_standard,cloud_databricks_essential,cloud_databricks_grammar_unclassified,cloud_databricks_relation,cloud_databricks_standard,cloud_bigquery_essential,cloud_bigquery_grammar_unclassified,cloud_bigquery_relation,cloud_bigquery_standard
-      max-parallel: 14
-      test-jobs: 12
+      suites: cloud_snowflake_ts_island,cloud_snowflake_ts_replay,cloud_snowflake_history,cloud_snowflake_iceberg,cloud_snowflake_essential,cloud_snowflake_grammar_unclassified,cloud_snowflake_relation,cloud_snowflake_standard,cloud_databricks_essential,cloud_databricks_grammar_unclassified,cloud_databricks_relation,cloud_databricks_standard,cloud_bigquery_history_loads,cloud_bigquery_history_milestoned,cloud_bigquery_essential,cloud_bigquery_grammar_unclassified,cloud_bigquery_relation,cloud_bigquery_standard
+      max-parallel: 18
+      test-jobs: 28
       step-timeout: 100
       job-timeout: 120
 
@@ -325,15 +416,15 @@ jobs:
   # names move with every repack. It does not run on workflow_dispatch: a dispatch can choose a subset of lanes or
   # platforms, and its green would satisfy the required check on that commit.
   # FAIL CLOSED (the CI clean sheet, 2026-12-07; PLAN.md's 17 false greens): every job it needs must have SUCCEEDED. A
-  # skipped, cancelled or failed job is red, whatever made it so; the only intended skips are macOS's and Windows's when
-  # the plan said they are not needed. Held by //tools/guards:ci_policy_test.
+  # skipped, cancelled or failed job is red, whatever made it so; the only intended skips are those the plan asked for
+  # (the script below names each). Held by //tools/guards:ci_policy_test.
   green:
     name: gates green
     if: ${{ always() && github.event_name != 'workflow_dispatch' }}
     # linux-build and linux-early (2026-12-08, the CI clean sheet: the build stage and the early shards) are needed as
-    # every other job is, and fail closed with them; linux-arm's skip is an intended one, as macOS's and Windows's, when
-    # the plan did not ask for it
-    needs: [plan, linux-build, linux-early, linux, linux-arm, macos, windows, linux-heavy-early, linux-heavy, cloud, shrink-only, workflow-security]
+    # every other job is, and fail closed with them; each other platform's three jobs (2026-12-21) are skipped as one,
+    # intended when the plan did not ask for that platform
+    needs: [plan, linux-build, linux-early, linux, linux-arm-build, linux-arm-early, linux-arm, macos-build, macos-early, macos, windows-build, windows-early, windows, linux-heavy-early, linux-heavy, cloud, shrink-only, workflow-security]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -342,15 +433,15 @@ jobs:
         run: |
           set -euo pipefail
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # the intended skips: a platform the plan did not ask for (its output of the job's own name is "false"); the
-          # heavy and cloud jobs when their label is absent (2026-12-09); every job but the plan when the plan said the
-          # run tests nothing (the merge flow, 2026-12-10)
+          # the intended skips: a platform the plan did not ask for (its output of the platform's name, the job's own
+          # without -build or -early, is "false"); the heavy and cloud jobs when their label is absent (2026-12-09);
+          # every job but the plan when the plan said the run tests nothing (the merge flow, 2026-12-10)
           bad=$(echo "$NEEDS" | jq -r '
             .plan.outputs as $p
             | [to_entries[] | select(.value.result != "success")
                | select((.value.result == "skipped" and .key != "plan" and $p.tests == "false") | not)
-               | select((.value.result == "skipped" and (.key == "macos" or .key == "windows" or .key == "linux-arm")
-                   and $p[.key] == "false") | not)
+               | select((.value.result == "skipped" and ((.key | sub("-(build|early)$"; "")) as $w
+                   | ($w == "macos" or $w == "windows" or $w == "linux-arm") and $p[$w] == "false")) | not)
                | select((.value.result == "skipped" and (.key == "linux-heavy-early" or .key == "linux-heavy")
                    and $p.heavy == "false") | not)
                | select((.value.result == "skipped" and .key == "cloud" and $p.cloud == "false") | not)

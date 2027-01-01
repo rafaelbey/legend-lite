@@ -5,6 +5,7 @@
 # parallel on its own, and `bazel test //datacube:<name>_test` runs one.
 load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library", "js_run_binary")
 load("//tools/js:defs.bzl", "node_test")
+load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 load("@bazel_lib//lib:copy_file.bzl", "copy_file")
 load("@pypi//:requirements.bzl", "all_whl_requirements")
@@ -410,11 +411,32 @@ _NEXT_LINK_FILE = "src/share/link-%s.ts" % _NEXT_LINK_VERSION
 
 _EXTRA_ENV = {
     "warehouse-session-http": {"SQLAPI_PAGE": "$(rlocationpath //warehouse:sqlapi_page_dir)"},
-    # the markets project as the site serves it (:markets_project, config.json `projects[]`): the one trading model and
+    "desk-model": {
+        "DESK_PAGE": "$(rlocationpath demo/deephaven/market/trading-desk.page.json)",
+        "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+    },
+    # the swaps desk's project -- the one trading model, the pricing library beside it, the desk's own and its
+    # environment -- and its saved page
+    "swaps-desk": {
+        "PRICING_LIBRARY": "$(rlocationpath //projects:pricing_library)",
+        "SWAPS_ENVIRONMENTS": "$(rlocationpath demo/swaps/environments.pure)",
+        "SWAPS_PAGE": "$(rlocationpath demo/swaps/swaps-desk.page.json)",
+        "SWAPS_PURE": "$(rlocationpath demo/swaps/swaps.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+    },
+    # the door's protocol, the world through it, and the desk model's topics (docs/DESK_DATA_ROADMAP_2026_10_29.md B1)
+    "kafka-door": {
+        "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+    },
+    # the markets project as the site releases it (:markets_project, demo/releases/index.json): the one trading model and
     # the markets sample's days as its Data -- the timeseries over its classes (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md
     # §11, Phase 6)
     "stress-markets": {
-        "DEMO_CONFIG": "$(rlocationpath demo/config.json)",
+        "RELEASES_INDEX": "$(rlocationpath demo/releases/index.json)",
         "MARKETS_PROJECT": "$(rlocationpath :markets_project)",
         # every series of the class page, its answer frozen (test/timeseries-frozen.ts; docs/TS_ONE_TREE_PLAN_2026_10_31.md)
         "TS_ANSWERS": "$(rlocationpath test/fixtures/timeseries/markets-classes-answers.json)",
@@ -485,6 +507,8 @@ _DUCKDB_USERS = [
     "timeseries-ts-parity",
     # the timeseries over the trading model's classes, its rows the markets sample's (2026-10-27, Phase 6)
     "stress-markets",
+    # the swaps desk, its swaps priced and its screens' queries run (demo/swaps)
+    "swaps-desk",
     # the Pure library spike: one function of each family against today's writer (2026-10-27)
     "pure-library-spike",
     "timeseries-view-dom",
@@ -542,10 +566,43 @@ _EXTRA_DATA = {
         "//studio:src",
     ],
     "warehouse-session-http": ["//warehouse:sqlapi_page_dir"],
+    # the trading desk's three model files' sources -- the corpus, the desk's own, its environments -- and its saved page,
+    # which names the model's functions
+    "desk-model": [
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        "demo/deephaven/market/model.ts",
+        "demo/deephaven/market/trading-desk.page.json",
+        "demo/market-sim/tables.ts",
+        "test/desk-file.ts",
+        "//scripts/corpus:trading_model",
+    ],
+    # the swaps desk run whole: its project, its simulated systems and what lands them (demo/swaps)
+    "swaps-desk": [
+        "demo/swaps/environments.pure",
+        "demo/swaps/swaps-desk.page.json",
+        "demo/swaps/swaps.pure",
+        "test/desk-file.ts",
+        ":market_sim",
+        ":src",
+        ":swaps_desk",
+        "//projects:pricing_library",
+        "//scripts/corpus:trading_model",
+    ],
+    # the door and its feed, the world's tables and the desk's model (B1)
+    "kafka-door": [
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        "demo/deephaven/market/model.ts",
+        "demo/market-sim/door/door-feed.ts",
+        "demo/market-sim/door/kafka-door.ts",
+        "demo/market-sim/tables.ts",
+        "//scripts/corpus:trading_model",
+    ],
     # the demo's model, whose TRADES the sample's plan fills (src/sample-trades.ts, SYNTHESIZE)
     "sample-trades": ["demo/trades.pure"],
     "stress-markets": [
-        "demo/config.json",
+        "demo/releases/index.json",
         ":markets_project",
         "test/fixtures/timeseries/gallery-answers.json",
         "test/fixtures/timeseries/markets-classes-answers.json",
@@ -585,6 +642,8 @@ _EXTRA_DATA = {
     "cancel-http": ["//engine-client:edge"],
     "engine-remote": ["//engine-client:edge"],
     "engine-remote-http": ["//engine-client:edge"],
+    # a controller over legend-engine's client, its grid's base a `let` spliced back (pure-v1-planning.ts fromRuntime)
+    "runner": ["//engine-client:edge"],
     "planner": ["//engine-client:edge"],
     "planner-http": ["//engine-client:edge"],
     "chart-rules": ["test/fixtures/chart-rules.json"],
@@ -656,6 +715,7 @@ _WASM_TESTS = [
     "cube-page-shell",
     "one-api-gestures",
     "stress-markets",
+    "swaps-desk",
     "pure-library-spike",
     "timeseries-view-dom",
     "calc-fix",
@@ -664,6 +724,8 @@ _WASM_TESTS = [
     "infer",
     "offer-facts",
     "upload",
+    # its database is set up by the planner, as every test's is (test/host/node.ts, 2026-12-20, #405)
+    "duckdb",
     "treeview",
     "type-columns",
     "adhoc-query",
@@ -682,6 +744,10 @@ _WASM_TESTS = [
     "json-shape",
     "column-editor",
     "saved-queries",
+    # what a project offers a grid: a data space's classes and a deployment's tables, each planned where it runs
+    "project-sources",
+    # a grid's rows straight from Snowflake: its queries planned for the account the model names
+    "snowflake-grids",
     # the value list's question and a date range's ends, as the compiler prints them (docs/DATACUBE_BI_EXCEL_PARITY_2026_10_24.md P2)
     "value-filter",
     # a page's model: classes over relation functions, related by a ModelJoin (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §11)
@@ -706,6 +772,13 @@ _WASM_TESTS = [
     "parity-screen",
     # the start's trades read in as the sample file a saved start page rebuilds, by the tab's own ingest (2026-10-23)
     "sample-trades",
+    # the trading desk's model: every screen's source a function of it, each planned on Deephaven and in the tab, no
+    # server (2026-10-27; on main 2026-12-18: the tab's context with phase 1 of
+    # docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, the Deephaven context with phase 3's unit 2)
+    "desk-model",
+    # the desk model's topics, as the planner answers them, through lite's own Kafka door (B1; on `main` from phase 4's
+    # unit 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md)
+    "kafka-door",
 ]
 
 # The jsdom tests that drive a whole page through many gestures, each opening grids: past `small`'s 60 s on CI's
@@ -763,6 +836,20 @@ _LARGE_TESTS = [
     "timeseries-queries",
 ]
 
+# The tests that run alone (Bazel's "exclusive") for the memory they take: 4.4 to 6.1 GB each at its peak. A 16 GB
+# runner that runs three of them at once is shut down, with every test on it.
+_MEMORY_TESTS = [
+    "chart-queries",
+    "class-source",
+    "join-open",
+    "project-sources",
+    "saved-queries",
+    "stress-markets",
+    "timeseries-queries",
+    "timeseries-ts-parity",
+    "upload",
+]
+
 # node:test files, each its own node_test (tools/js/defs.bzl: types stripped, the spec and strict reporters, a
 # pinned locale and clock). Each finds its inputs through //tools/js:runfiles.
 [node_test(
@@ -791,14 +878,16 @@ _LARGE_TESTS = [
     ) + (
         ["test/catalog-builder.ts", "test/lite-compiler.ts"] if t[len("test/"):-len(".test.ts")] in _WASM_TESTS else []
     ) + (
-        # the test's host (package.json "imports", #test-host): in Node, the module in-thread and DuckDB-WASM
-        ["test/host/node.ts"] if t[len("test/"):-len(".test.ts")] in _WASM_TESTS + _DUCKDB_USERS else []
+        # the test's host (package.json "imports", #test-host): in Node, the module in-thread and DuckDB-WASM, its
+        # database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        ["test/host/node.ts", "//engine-client:node_database"] if t[len("test/"):-len(".test.ts")] in _WASM_TESTS + _DUCKDB_USERS else []
     ),
     entry_point = t,
     env = _EXTRA_ENV.get(t[len("test/"):-len(".test.ts")], {}) | ({
         "SOURCES": " ".join(["$(rlocationpaths %s)" % f for f in _SCANNED[t[len("test/"):-len(".test.ts")]]]),
     } if t[len("test/"):-len(".test.ts")] in _SCANNED else {}),
     node_options = ["--experimental-wasm-exnref"] if t[len("test/"):-len(".test.ts")] in _BINDING_TESTS else [],
+    tags = ["exclusive"] if t[len("test/"):-len(".test.ts")] in _MEMORY_TESTS else [],
     wasm = t[len("test/"):-len(".test.ts")] in _WASM_TESTS,
 ) for t in _TESTS]
 
@@ -952,6 +1041,10 @@ _HEADLESS_TESTS = [
     "query",
     "relation-type",
     "remote",
+    # a page's saved queries run on an execution context of their data space (docs/ONE_CONNECTION_DESK_2026_10_28.md D2)
+    "run-on",
+    # what a runtime runs on, read from the model's elements (docs/ONE_CONNECTION_DESK_2026_10_28.md step 5)
+    "runtime-connections",
     "runner",
     "sample",
     "saved-documents",
@@ -989,7 +1082,11 @@ _HEADLESS_LEFT_OUT = {
     "engine-remote-http": "the engine executor's HTTP",
     "planner-http": "the remote planner's HTTP",
     "lite-server": "legend-lite's server's worker, over HTTP",
+    "snowflake-grids": "Snowflake's API and a company's sign-in service, over HTTP",
     "warehouse-session-http": "the warehouse sign-in's HTTP",
+    # the source picker's Models and Tables, the tab's: a project's tables are listed by the tab's compiler module, and
+    # the headless host shows no picker (2026-12-22, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md)
+    "project-sources": "a project's tables, listed by the tab's compiler module",
     # the chart renderer (ECharts) draws on a DOM canvas: a screen test, though it imports no jsdom itself
     "chart-echarts": "ECharts draws on a DOM canvas",
     "chart-kinds": "ECharts draws on a DOM canvas",
@@ -1092,6 +1189,32 @@ node_test(
     wasm = True,
 )
 
+# THE MARKET WORLD IN THE TAB (demo/market-sim, docs/DUCKDB_LIVE_2026_10_25.md L2): Java's random exactly, every table's
+# shape the trading model's declaration, a world run on the test's own clock -- no server, no feed
+filegroup(
+    name = "market_sim",
+    srcs = glob(["demo/market-sim/*.ts"]),
+)
+
+# THE SWAPS DESK IN THE TAB (demo/swaps): its simulated systems, and what lands and prices them
+filegroup(
+    name = "swaps_desk",
+    srcs = glob(["demo/swaps/*.ts"]),
+)
+
+node_test(
+    name = "market_sim_test",
+    size = "small",
+    data = [
+        ":market_sim",
+        ":src_base",
+        "//engine-client:engine_client",
+        "//scripts/corpus:trading_model",
+    ],
+    entry_point = "test/market-sim/market-sim.test.ts",
+    env = {"TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)"},
+)
+
 # A MEASUREMENT, not a test (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §5.6): the SQL a timeseries tile's queries
 # plan to -- its bytes, its CASEs copied, its windows -- and DuckDB's time to run it. Manual: `bazel test
 # //datacube:timeseries_sql_measure --test_output=all` prints its numbers; each query's SQL is in its undeclared outputs.
@@ -1107,6 +1230,8 @@ node_test(
         "//engine-client:unplanned",
         "test/catalog-builder.ts",
         "test/host/node.ts",
+        # the database test/host/node.ts starts, set up as the tab's (2026-12-20)
+        "//engine-client:node_database",
         "test/lite-compiler.ts",
     ],
     entry_point = "test/timeseries-sql.measure.ts",
@@ -1124,17 +1249,19 @@ node_test(
     data = [
         ":src",
         ":markets_project",
-        "demo/config.json",
+        "demo/releases/index.json",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         # Node's host, which test/host/node.ts imports (2026-11-15, the C5-T last round's T1)
         "//engine-client:node_host",
         "//engine-client:unplanned",
         "test/catalog-builder.ts",
         "test/host/node.ts",
+        # the database test/host/node.ts starts, set up as the tab's (2026-12-20)
+        "//engine-client:node_database",
         "test/lite-compiler.ts",
     ],
     env = {
-        "DEMO_CONFIG": "$(rlocationpath demo/config.json)",
+        "RELEASES_INDEX": "$(rlocationpath demo/releases/index.json)",
         "MARKETS_PROJECT": "$(rlocationpath :markets_project)",
     },
     entry_point = "test/ts-examples.measure.ts",
@@ -1144,6 +1271,7 @@ node_test(
 test_suite(
     name = "tests",
     tests = [t[len("test/"):-len(".test.ts")].replace("-", "_") + "_test" for t in _TESTS] + [
+        ":market_sim_test",
         ":typecheck_test",
         ":pivot_rows_test",
         ":json_read_test",
@@ -1173,6 +1301,8 @@ typescript.tsc_test(
     data = glob([
         "src/**/*.ts",
         "test/**/*.ts",
+        # the first-rows benchmark's page (bench/deephaven/first-page.ts; phase 5's third unit)
+        "bench/**/*.ts",
         "demo/**/*.ts",
         "tools/**/*.ts",
     ]) + [
@@ -1502,6 +1632,8 @@ js_run_binary(
     srcs = [
         ":import_scan",
         ":import_scan_list",
+        # its "imports" (#test-host), which the generator follows as Node does (2026-12-20, #405)
+        "package.json",
     ],
     outs = ["test_imports_generated.bzl"],
     args = [
@@ -1638,6 +1770,8 @@ node_test(
         # Node's host (node-require.ts): :src reaches the run side through the doors alone (2026-11-15, the C5-T last
         # round's T1), and a test starts DuckDB on Node itself
         "//engine-client:node_host",
+        # its database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        "//engine-client:node_database",
         "//engine-client:unplanned",
         "test/wasm-differential/cases.ts",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
@@ -1658,6 +1792,8 @@ node_test(
         # Node's host (node-require.ts): :src reaches the run side through the doors alone (2026-11-15, the C5-T last
         # round's T1), and a test starts DuckDB on Node itself
         "//engine-client:node_host",
+        # its database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        "//engine-client:node_database",
         "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
@@ -1677,6 +1813,8 @@ node_test(
         # Node's host (node-require.ts): :src reaches the run side through the doors alone (2026-11-15, the C5-T last
         # round's T1), and a test starts DuckDB on Node itself
         "//engine-client:node_host",
+        # its database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        "//engine-client:node_database",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
         ":src",
@@ -1697,6 +1835,8 @@ node_test(
         "test/typed-values/typed-values.ts",
         # Node's host (node-require.ts), as pivot_rows_test's (2026-11-15, the C5-T last round's T1)
         "//engine-client:node_host",
+        # its database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        "//engine-client:node_database",
         "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
@@ -1715,6 +1855,8 @@ node_test(
         "test/typed-values/typed-values.ts",
         # Node's host (node-require.ts), as pivot_rows_test's (2026-11-15, the C5-T last round's T1)
         "//engine-client:node_host",
+        # its database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        "//engine-client:node_database",
         "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
@@ -1733,6 +1875,8 @@ node_test(
         "test/typed-values/typed-values.ts",
         # Node's host (node-require.ts), as pivot_rows_test's (2026-11-15, the C5-T last round's T1)
         "//engine-client:node_host",
+        # its database set up as the tab's (engine-client's test/node-database.ts, 2026-12-20)
+        "//engine-client:node_database",
         "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
@@ -1967,6 +2111,8 @@ node_test(
     data = [
         "//engine-client:unplanned",
         "test/host/node.ts",
+        # the database test/host/node.ts starts, set up as the tab's (2026-12-20)
+        "//engine-client:node_database",
         "test/python-engine/execute.test.ts",
         ":dist",
         ":engine_fixture",
@@ -2289,8 +2435,8 @@ copy_to_directory(
         "legend-art/fonts/roboto-latin-ext-700-normal.woff2",
         "legend-art/fonts/LICENSE-roboto.txt",
         "engine-client/duckdb-extensions/**",
-        "**/dist/duckdb-eh.wasm",
-        "**/dist/duckdb-browser-eh.worker.js",
+        "**/dist/duckdb-base.wasm",
+        "**/dist/duckdb-browser-base.worker.js",
         "wasm/planner/classes.wasm",
         "wasm/planner/wasm-gc-module-runtime.js",
         "sdlc-server/page/classes.wasm",
@@ -2313,8 +2459,10 @@ copy_to_directory(
     },
 )
 
-# The projects a saved query compiles against (config.json `projects[]`): the Query app's trading
-# demo, its model and its Data rows served as they are there, never copied into this package.
+# THE VERSIONS THE SITE RELEASES (docs/ONE_CONNECTION_DESK_2026_10_28.md D5): the model home's read-only layer, loaded
+# from these files at every open (config.json `depot.releases`, demo/releases/index.json naming each version's files)
+# and never kept in the browser's storage -- every project a saved query or a page opens is found there. The Query
+# app's trading demo, its model and its Data rows served as they are there, never copied into this package.
 copy_to_directory(
     name = "projects",
     srcs = [
@@ -2322,11 +2470,12 @@ copy_to_directory(
         "//query:demo/models/trading-data.pure",
         "//query:demo/models/trading.pure",
     ],
-    out = "demo/projects/trading",
+    out = "demo/releases/trading",
     root_paths = ["query/demo/models"],
 )
 
-# The markets project (config.json `projects[]`, docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §11, Phase 6): the one
+# The markets project (a version the site releases, demo/releases/index.json: docs/ONE_CONNECTION_DESK_2026_10_28.md D5;
+# docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §11, Phase 6): the one
 # trading model (the Deephaven line's, //scripts/corpus:trading_model) and the markets sample's days in its tables as the
 # project's Data (tools/markets-data/emit.ts), which a page fills its project's database from (C5).
 js_binary(
@@ -2397,7 +2546,7 @@ copy_to_directory(
         "tools/markets-data/markets-model.pure",
         "//scripts/corpus:trading_model",
     ],
-    out = "demo/projects/markets",
+    out = "demo/releases/markets",
     root_paths = [
         "datacube/generated",
         "datacube/tools/markets-data",
@@ -2418,6 +2567,48 @@ copy_to_directory(
     root_paths = ["query/demo/models"],
 )
 
+# THE TRADING DESK'S PROJECT (demo/deephaven/market/desk.ts; docs/DUCKDB_LIVE_2026_10_25.md L3,
+# docs/ONE_CONNECTION_DESK_2026_10_28.md D5): a version the site releases -- the one trading model, the desk's own and
+# its environments -- read with the others when the model home opens. Its trading model is the markets project's copy
+# (demo/releases/index.json names it there), which the model home reads once for both: no second copy of 2.4 MB.
+copy_file(
+    name = "site_market_model",
+    src = "demo/deephaven/market/market.pure",
+    out = "demo/releases/trader-screens/market.pure",
+)
+
+# the desk's page, a saved one (File ▸ Export Page File…), beside its project's files (demo/live-desk.ts reads it)
+copy_file(
+    name = "site_desk_page",
+    src = "demo/deephaven/market/trading-desk.page.json",
+    out = "demo/releases/trader-screens/trading-desk.page.json",
+)
+
+# the desk's environments: its data space's contexts, the tab's DuckDB and a Deephaven server on this machine
+# (docs/ONE_CONNECTION_DESK_2026_10_28.md D2)
+copy_file(
+    name = "site_environments",
+    src = "demo/deephaven/market/environments.pure",
+    out = "demo/releases/trader-screens/environments.pure",
+)
+
+# THE SWAPS DESK'S PROJECT (demo/swaps/model.ts), a version the site releases: the one trading model (the markets
+# project's copy, as above), the pricing library, the desk's own model and its environment -- and the desk's saved page
+copy_to_directory(
+    name = "swaps_project",
+    srcs = [
+        "demo/swaps/environments.pure",
+        "demo/swaps/swaps-desk.page.json",
+        "demo/swaps/swaps.pure",
+        "//projects:pricing_library",
+    ],
+    out = "demo/releases/swaps-desk",
+    root_paths = [
+        "datacube/demo/swaps",
+        "projects",
+    ],
+)
+
 # Everything a browser fetches: pages, styles, models, bundles, runtimes.
 filegroup(
     name = "site",
@@ -2429,10 +2620,14 @@ filegroup(
         "demo/*.json",
         "demo/*.pure",
         "src/**/*.css",
-    ]) + [":bundle_" + out[len("demo/"):-len(".js")].replace("-", "_") for out in _BUNDLES.values()] + [
+    ]) + ["demo/releases/index.json"] + [":bundle_" + out[len("demo/"):-len(".js")].replace("-", "_") for out in _BUNDLES.values()] + [
         ":markets_project",
         ":planner_worker",
         ":projects",
+        ":site_desk_page",
+        ":site_environments",
+        ":site_market_model",
+        ":swaps_project",
         ":vendor",
         ":widget",
         ":widget_loader",
@@ -2560,6 +2755,12 @@ node_test(
 # (the same scripts; as tests they drive the Chromium Bazel fetches, by hand Playwright's own, installed once with
 # :install_browser). Several need a live engine as well (the script says which) and are tools only.
 _HARNESS_HELPERS = [
+    # the trading desk's checks, its models and tables opened from the source picker and its tabs: the desk in the tab's
+    # (verify-live-desk), and a Deephaven server's desk's
+    # (deephaven_desk_test, on main from phase 4's fourth unit of
+    # docs/designs/2026-12-18-deephaven-landing-phase-4.md)
+    "demo/desk-sources.mjs",
+    "demo/desk-tabs.mjs",
     "demo/engine-cases.mjs",
     # the one module every harness shares: its server, the site root, outputs and temp paths, checks (P4-01)
     "demo/harness.mjs",
@@ -2595,20 +2796,44 @@ _HARNESSES = [
     "verify-flow",
     "verify-join",
     "verify-layout",
+    "verify-live-desk",
     "verify-page",
     "verify-picker",
     "verify-real-data",
     "verify-remote",
     "verify-smoke",
+    "verify-swaps-desk",
     "verify-upload",
     "verify-wasm-browser",
 ]
 
-# the harnesses that start DuckDB in Node (engine-client's startNodeDuckDb)
-_NODE_DUCKDB_HARNESSES = [
+# the harnesses that start DuckDB in Node: to have DuckDB write a fixture (engine-client's startPlainNodeDuckDb), or to
+# run lite's SQL on a database set up as the tab's (engine-client's test helper startNodeDuckDb, which a harness takes as
+# a test does: #405's audit 4, 2026-12-20; tools/guards/PlannedSqlTest.NODE_OPENS)
+_NODE_DUCKDB_FIXTURE_HARNESSES = [
     "verify-real-data",
     "verify-remote",
 ]
+
+_NODE_DUCKDB_LITE_HARNESSES = [
+    "torture",
+    "verify-engine-differential",
+]
+
+_NODE_DUCKDB_HARNESSES = _NODE_DUCKDB_FIXTURE_HARNESSES + _NODE_DUCKDB_LITE_HARNESSES
+
+# THE HARNESSES THAT DRIVE LEGEND-ENGINE'S API, each importing its files itself: torture legend-engine's planner
+# (UpstreamPlanner, DataCube's compat entry), the others its executor (LegendEngineExecutor, the edge). :src carries
+# none of the layered files, so each takes its own (2026-12-21, #405's audit 5, S1: the four stopped at
+# ERR_MODULE_NOT_FOUND before running a line, unseen since :tools_build_test only builds them)
+_HARNESS_EDGE = {
+    "torture": [":edge_entry"],
+    "verify-calc-vocabulary": ["//engine-client:edge"],
+    "verify-engine": ["//engine-client:edge"],
+    "verify-engine-differential": ["//engine-client:edge"],
+}
+
+[fail("_HARNESS_EDGE names %s, which is no harness" % h) for h in _HARNESS_EDGE if h not in _HARNESSES]
 
 # THE MECHANICAL HARNESSES AS TESTS (Bazel workplan P4-02): each against the pinned Chromium, with a result and a
 # timeout; no fixed sleep in any of them (G-11). run-stress is the long one.
@@ -2624,7 +2849,13 @@ _BROWSER_TESTS = {
     # Join… (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §17.5): two files joined, what it will do said first, saved and reopened
     "verify-join": "large",
     "verify-layout": "large",
+    # the trading desk on DataCube's static site, the market run in the tab's own DuckDB (docs/DUCKDB_LIVE_2026_10_25.md
+    # L3-L4): its ten tabs drawn and ticking, nothing asked of the network
+    "verify-live-desk": "large",
     "verify-page": "large",
+    # the swaps desk on DataCube's static site, its swaps priced in the tab's own DuckDB (demo/swaps): its five tabs drawn
+    # and moving, and the trading desk opened beside it
+    "verify-swaps-desk": "large",
     "verify-upload": "large",
     "verify-wasm-browser": "large",
 }
@@ -2657,9 +2888,13 @@ _TIMED_BROWSER_TESTS = ["verify-layout"]
         # it imports pinned-chromium.mjs first, a no-op under bazel run
         ["//tools/browser:pinned_chromium"] if h in ["tour", "verify-smoke", "verify-remote", "verify-real-data", "verify-features"] or h in _BROWSER_TESTS else []
     ) + (
-        # DuckDB in Node builds their fixture, its extensions the pinned ones (as node_test gives a test that takes it)
+        # DuckDB in Node builds their fixture or runs lite's SQL, its extensions the pinned ones (as node_test gives a test
+        # that takes it)
         ["//engine-client:duckdb_extensions"] if h in _NODE_DUCKDB_HARNESSES else []
-    ),
+    ) + (
+        # the database set up as the tab's, by the planner: engine-client's test helper, so the harness is testonly
+        ["//engine-client:node_database"] if h in _NODE_DUCKDB_LITE_HARNESSES else []
+    ) + _HARNESS_EDGE.get(h, []),
     entry_point = "demo/" + h + ".mjs",
     env = {} if h == "make-sample" else _SITE_ENV | ({"SAVED_QUERIES": "$(rlocationpaths //fixtures/saved-queries:records)"} if h == "verify-features" else {}) | (
         {"DUCKDB_EXTENSIONS": "$(rlocationpaths //engine-client:duckdb_extensions)"} if h in _NODE_DUCKDB_HARNESSES else {}
@@ -2672,6 +2907,7 @@ _TIMED_BROWSER_TESTS = ["verify-layout"]
     # hand tools, run by a person: manual (2026-10-07, PHASE_8.md Gen-5); CI runs the harnesses as the tests below,
     # and :tools_build_test keeps these compiling
     tags = ["manual"],
+    testonly = h in _NODE_DUCKDB_LITE_HARNESSES,
 ) for h in _HARNESSES]
 
 # THE SMOKE HARNESS AS A TEST (Bazel workplan P1-14, the pilot): against the Chromium Bazel fetched
@@ -2772,8 +3008,129 @@ browser_test(
     wasm = True,
 )
 
+# A DEPLOYMENT'S HISTORY IN THE BROWSER'S OWN DUCKDB, loaded, refreshed and opened in DataCube as a person does it
+# (test/history/history.mjs), on the site DataCube is served from
+browser_test(
+    name = "browser_history_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/page-driver.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+    ],
+    entry_point = "test/history/history.mjs",
+    env = _SITE_ENV,
+)
+
+# DATACUBE ON SNOWFLAKE WITH NO SERVER OF LITE'S (test/snowflake/snowflake.mjs), over a stand-in for its HTTPS API
+browser_test(
+    name = "browser_snowflake_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/host/node.ts",
+        "test/page-driver.mjs",
+        "test/snowflake/stand-in.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+        "//engine-client:duckdb_extensions",
+        "//engine-client:node_database",
+    ],
+    entry_point = "test/snowflake/snowflake.mjs",
+    env = _SITE_ENV | {"DUCKDB_EXTENSIONS": "$(rlocationpaths //engine-client:duckdb_extensions)"},
+    # what sets up the stand-in's database, as every test's is
+    wasm = True,
+)
+
+# the same on a Snowflake account, in a schema of the test's own, dropped after it. Manual, in //gates:heavy: a run needs the
+# account and costs money
+browser_test(
+    name = "snowflake_live_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/catalog-builder.ts",
+        "test/host/node.ts",
+        "test/page-driver.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+        "//engine-client:node_database",
+        "//engine-client:snowflake_account",
+    ],
+    entry_point = "test/snowflake/snowflake.mjs",
+    env = _SITE_ENV | {"ON": "account"},
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    tags = ["manual"],
+    visibility = ["//gates:__pkg__"],
+    # what plans the load that lands the trades
+    wasm = True,
+)
+
+# the same through lite's server, by a pasted token that is made for the run and taken away by it. Manual, in //gates:heavy, as
+# the one above
+browser_test(
+    name = "snowflake_server_live_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/catalog-builder.ts",
+        "test/host/node.ts",
+        "test/page-driver.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+        "//core:server_with_snowflake",
+        "//duckdb:library",
+        "//engine-client:node_database",
+        "//engine-client:snowflake_account",
+        "//engine-client:snowflake_server",
+        "//query-store:lite_server",
+    ],
+    entry_point = "test/snowflake/snowflake.mjs",
+    env = _SITE_ENV | {
+        "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
+        "LEGEND_SERVER": "$(rlocationpath //engine-client:snowflake_server)",
+        "ON": "account",
+        "ROAD": "server",
+    },
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    tags = ["manual"],
+    visibility = ["//gates:__pkg__"],
+    wasm = True,
+)
+
+# DATACUBE ON POSTGRES THROUGH LITE'S SERVER, as alice and as bob, in Firefox (//core:kerberos_datacube says how)
+junit_test(
+    name = "kerberos_datacube_test",
+    memory_mb = 2048,
+    size = "large",
+    data = [
+        "demo/index.html",
+        ":site",
+        "@firefox_linux64//:firefox",
+        "@firefox_linux64//:firefox/firefox",
+        "@firefox_linux64//:geckodriver/bin/geckodriver",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Ddatacube.page=$(rlocationpath demo/index.html)",
+        "-Dfirefox=$(rlocationpath @firefox_linux64//:firefox/firefox)",
+        "-Dgeckodriver=$(rlocationpath @firefox_linux64//:geckodriver/bin/geckodriver)",
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosDataCubePostgresTest"],
+    runtime_deps = ["//core:kerberos_datacube"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//gates:__pkg__"],
+)
+
 # the browser tests' guard bites (tools/browser/pinned-chromium.mjs): a page cannot reach extensions.duckdb.org, under
-# either of Playwright's launches; on every platform, a few seconds
+# each of Playwright's launches; on every platform, a few seconds
 browser_test(
     name = "browser_guard_test",
     data = [":node_modules/playwright"],
@@ -2785,6 +3142,8 @@ test_suite(
     name = "browser",
     tests = [
         ":browser_guard_test",
+        ":browser_history_test",
+        ":browser_snowflake_test",
         ":verify_features_test",
         ":verify_remote_test",
         ":verify_smoke_test",
@@ -2806,6 +3165,72 @@ js_binary(
     entry_point = "demo/verify-app.mjs",
     # the app's executable by runfiles path; the folder around it is the app
     env = {"APP": "$(rlocationpath :app_executable)"},
+    tags = ["manual"],
+)
+
+# `bazel run //datacube:file_chosen_on_s3 -- <bucket> <region>` (manual; test/file-chosen/on-s3.mjs says what it needs): a
+# file chosen on the computer, sent by a page to a private S3 bucket and loaded from there by a Snowflake account. By hand
+# alone: it needs a key of the bucket's account
+esbuild_bundle(
+    name = "file_chosen_page",
+    testonly = True,
+    srcs = [
+        "test/file-chosen/page.ts",
+        "//engine-client:engine_client",
+    ],
+    outs = ["test/file-chosen/page.js"],
+    args = [
+        "test/file-chosen/page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/file-chosen/page.js",
+    ],
+)
+
+executable_of(
+    name = "upload_links_executable",
+    testonly = True,
+    binary = "//core:upload_links_by_hand",
+)
+
+js_binary(
+    name = "file_chosen_on_s3",
+    testonly = True,
+    data = [
+        "demo/harness.mjs",
+        "demo/static-files.ts",
+        ":file_chosen_page",
+        ":node_modules/playwright",
+        ":upload_links_executable",
+        "//core:upload_links_by_hand",
+        "//engine-client:snowflake_account",
+        "//tools/browser:chromium_headless_shell",
+        "//tools/browser:chromium_headless_shell_executable",
+        "//tools/browser:pinned_chromium",
+        "//tools/js:runfiles",
+        "//wasm:planner",
+    ],
+    entry_point = "test/file-chosen/on-s3.mjs",
+    env = {
+        "LINKS": "$(rlocationpath :upload_links_executable)",
+        "PAGE": "$(rlocationpath :file_chosen_page)",
+        "PINNED_CHROMIUM": "$(rlocationpath //tools/browser:chromium_headless_shell_executable)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+    },
+    no_copy_to_bin = [
+        ":upload_links_executable",
+        "//core:upload_links_by_hand",
+        "//tools/browser:chromium_headless_shell",
+        "//tools/browser:chromium_headless_shell_executable",
+        "//wasm:planner",
+    ],
+    node_options = [
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+    ],
     tags = ["manual"],
 )
 
@@ -2857,6 +3282,820 @@ legend_java_binary(
     deps = ["//testing"],
 )
 
+# THE STRESS CORPUS ON A REAL DEEPHAVEN SERVER, AGAINST THE ORACLE (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md, task 15;
+# on `main` since 2026-12-18, phase 2's unit 5 of docs/designs/2026-12-18-deephaven-landing-phase-2.md): the pinned
+# Deephaven Community server (@embedded_deephaven, tools/deephaven: test input only, a 270 MB download) holding the
+# corpus's tables (test/deephaven/corpus/, test only: lite loads no rows into Deephaven before the landing's phase 4),
+# every corpus test's plan on a Deephaven runtime sent to it from a real browser page (the tab's own session and
+# reader, engine-client's deephaven.ts and deephaven-rows.ts), and the answers judged by the stress suites' own judge,
+# the passes held to their floor (test/deephaven/corpus.mjs). One tool makes the cases at the test's start and judges
+# the answers at its end (//compatibility/test-runner:stress_deephaven, `cases` then `judge`): a step of the test, not a
+# build step, whose tool Bazel builds for the machine that runs the build (its exec configuration), a second build of
+# core that the product job, the one the lane's CI job waits for, does not make (phase 2's follow-up, 2026-12-19).
+# Beside them (2026-10-27; on `main` since phase 3's unit 2 of docs/designs/2026-12-18-deephaven-landing-phase-3.md)
+# the trading desk's screens over the same tables with the desk's rows added, each expecting what DuckDB answers to the
+# same call, made by the same step from the desk's model and rows: every one held to passing.
+legend_java_binary(
+    name = "deephaven_corpus_fixture",
+    testonly = True,
+    data = [
+        "test/deephaven/corpus/corpus.app",
+        "test/deephaven/corpus/corpus.groovy",
+        "@embedded_deephaven//:deephaven",
+        "@embedded_deephaven//:deephaven/DEEPHAVEN_ROOT",
+    ],
+    jvm_flags = [
+        "-Dembedded.deephaven.root=$(rlocationpath @embedded_deephaven//:deephaven/DEEPHAVEN_ROOT)",
+    ],
+    main_class = "com.legend.testing.EmbeddedDeephaven",
+    runtime_deps = ["//testing"],
+)
+
+executable_of(
+    name = "deephaven_corpus_fixture_executable",
+    testonly = True,
+    binary = ":deephaven_corpus_fixture",
+)
+
+esbuild_bundle(
+    name = "deephaven_corpus_page",
+    testonly = True,
+    srcs = [
+        "test/deephaven/corpus-page.ts",
+        "//engine-client:engine_client",
+        "//engine-client:unplanned",
+    ],
+    outs = ["test/deephaven/corpus.js"],
+    args = [
+        "test/deephaven/corpus-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--outfile=test/deephaven/corpus.js",
+    ],
+)
+
+browser_test(
+    name = "deephaven_corpus_test",
+    size = "enormous",
+    # manual, so a desk's `bazel test //...` starts no server: every pull request runs it in its lane's own job
+    # (//gates:deephaven)
+    tags = ["manual"],
+    data = [
+        "demo/deephaven/site.mjs",
+        "test/deephaven/corpus.mjs",
+        # its script beside it: the server reads it from the app's own folder, and a browser test's copy of the app
+        # (rules_js copies its data into bazel-bin) is the one the starter gives (--app)
+        "test/deephaven/corpus/corpus.app",
+        "test/deephaven/corpus/corpus.groovy",
+        ":deephaven_corpus_fixture",
+        ":deephaven_corpus_fixture_executable",
+        ":deephaven_corpus_page",
+        ":node_modules/playwright",
+        "//compatibility/test-runner:stress_deephaven",
+        # the desk's screens: its model, its data space's contexts and its rows; their expectations are DuckDB's
+        # answers, read through DuckDB's C library, which no jar carries
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        "test/deephaven/desk-rows.csv",
+        "//duckdb:library",
+    ],
+    entry_point = "test/deephaven/corpus.mjs",
+    env = {
+        "CORPUS_FIXTURE": "$(rlocationpath :deephaven_corpus_fixture_executable)",
+        "CORPUS_APP": "$(rlocationpath test/deephaven/corpus/corpus.app)",
+        "CORPUS_PAGE": "$(rlocationpath :deephaven_corpus_page)",
+        # the stress suites' tool: the cases at the test's start, their judge at its end
+        "TOOL": "$(rlocationpath //compatibility/test-runner:stress_deephaven)",
+        "DESK_MODEL": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "DESK_ENVIRONMENTS": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "DESK_ROWS": "$(rlocationpath test/deephaven/desk-rows.csv)",
+        # by its path in the runfiles: the tool's own names it from where `bazel run` starts it
+        "DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
+    },
+)
+
+# DEEPHAVEN FROM THE BROWSER (docs/DEEPHAVEN_PLAN_2026_10_22.md DH21, L3b, 2026-10-23; on `main` from phase 3's
+# unit 1 of docs/designs/2026-12-18-deephaven-landing-phase-3.md): a page served from a site that is not the
+# server's plans each query with //wasm:planner on a Deephaven runtime, sends it with the tab's sender
+# (engine-client/src/deephaven.ts) straight to the pinned Deephaven (@embedded_deephaven, HTTPS), and reads the rows
+# with the tab's live reader (deephaven-live.ts) -- answers worked out by hand from six seeded rows with nulls (ten of
+# them filters the server reads without compiling, DH25), DataCube's eighteen shapes created and answering, a
+# grouping over a ticking table ticking, a raise found in the server's log by its site, and a refusal in the server's
+# own words. In the pinned Chromium, as live_snap_test runs; the server is Java, so every platform Chromium runs on.
+# The page takes Deephaven's JS library from the test server itself, at run time (doors/deephaven-api.ts): the bundle
+# below holds none of it.
+esbuild_bundle(
+    name = "deephaven_page",
+    testonly = True,
+    srcs = [
+        "demo/deephaven/server-log.ts",
+        "test/deephaven/page.ts",
+        # a grid on a Deephaven runtime as DataCube routes it (src/runtime-engines.ts, src/deephaven-grids.ts:
+        # 2026-12-18, phase 3's unit 2)
+        ":src",
+        "//engine-client:engine_client",
+        "//engine-client:unplanned",
+    ],
+    outs = ["test/deephaven/deephaven.js"],
+    args = [
+        "test/deephaven/page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/deephaven/deephaven.js",
+    ],
+)
+
+# the test's Deephaven (//testing EmbeddedDeephaven): prints its URL and key once it has started, and runs until its
+# stdin closes. No application unless one is given (`--app=<file>`: the door, market and feed lanes run the desk's
+# deployment installed beside lite's loader); the page's test seeds its six rows through the server's console
+legend_java_binary(
+    name = "deephaven_fixture",
+    testonly = True,
+    data = [
+        "@embedded_deephaven//:deephaven",
+        "@embedded_deephaven//:deephaven/DEEPHAVEN_ROOT",
+    ],
+    jvm_flags = ["-Dembedded.deephaven.root=$(rlocationpath @embedded_deephaven//:deephaven/DEEPHAVEN_ROOT)"],
+    main_class = "com.legend.testing.EmbeddedDeephaven",
+    runtime_deps = ["//testing"],
+)
+
+executable_of(
+    name = "deephaven_fixture_executable",
+    testonly = True,
+    binary = ":deephaven_fixture",
+)
+
+browser_test(
+    name = "deephaven_test",
+    size = "medium",
+    # manual, so a desk's `bazel test //...` starts no server: every pull request runs it in its lane
+    # (//gates:deephaven), in the job of the tests that judge time on screen (tools/ci/shards.py WHOLE_LANE_PARTS).
+    # Measured alone (Bazel's "exclusive", as _TIMED_BROWSER_TESTS are): its gestures' budgets measure the page, not a
+    # runner it shares.
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    data = [
+        "test/deephaven/deephaven.mjs",
+        # the binary for its runfiles (the server's jars and Java), its executable to start it by
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":deephaven_page",
+        ":node_modules/playwright",
+        "//wasm:planner",
+    ],
+    entry_point = "test/deephaven/deephaven.mjs",
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "DEEPHAVEN_PAGE": "$(rlocationpath :deephaven_page)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+    },
+)
+
+# THE DESK'S DEEPHAVEN (docs/DEPLOYMENT_DESIGN_2026_11_14.md step 6; on main from phase 4's third unit of
+# docs/designs/2026-12-18-deephaven-landing-phase-4.md): the test's Deephaven above (:deephaven_fixture), its
+# application the desk's deployment installed beside lite's loader (demo/deephaven/market/on-deephaven.ts writes it; the
+# caller names it with the fixture's --app argument). No world runs in it: the market world publishes behind lite's
+# Kafka door (demo/market-sim/door/) and the loader makes every table from the plan. The Deephaven line's two copies of
+# the fixture (its market's and its door's) are not ported: each lane here starts the one fixture with its own
+# application. What a test's driver needs to start the desk's Deephaven (test/deephaven/desk-server.ts): the world, the
+# door, the install, the planner in Node, lite's loader
+_DESK_SERVER_DATA = glob([
+    "demo/market-sim/**/*.ts",
+    "demo/deephaven/market/*.ts",
+]) + [
+    "demo/deephaven/install.ts",
+    "test/deephaven/desk-server.ts",
+    ":src",
+    "//core:deephaven_loader",
+    "//engine-client:engine_client",
+    "//pure-protocol:typescript_sources",
+]
+
+esbuild_bundle(
+    name = "deephaven_market_page",
+    testonly = True,
+    srcs = [
+        "demo/deephaven/market/model.ts",
+        "test/deephaven/market-page.ts",
+        # planned as the product plans (held-plan.ts: lite API v1's query/plan over a held model, read by gridPlan)
+        "test/deephaven/held-plan.ts",
+        ":planner",
+        "//engine-client:engine_client",
+        "//engine-client:unplanned",
+    ],
+    outs = ["test/deephaven/market.js"],
+    args = [
+        "test/deephaven/market-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        # the planner's runtime, served beside the page
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/deephaven/market.js",
+    ],
+)
+
+# THE MARKET WORLD, CHECKED (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md K2, DH28): the market world behind the door, the
+# desk's deployment installed on the test's Deephaven, and a page in the pinned Chromium that plans each question over
+# the trading model on the desk's Deephaven runtime and reads its rows as DataCube's engine does -- the check on connect
+# first. Manual: every pull request runs it in the `deephaven` lane's own job (//gates:deephaven)
+browser_test(
+    name = "deephaven_market_test",
+    size = "medium",
+    tags = ["manual"],
+    data = _DESK_SERVER_DATA + [
+        "demo/deephaven/market/environments.mjs",
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        "demo/deephaven/site.mjs",
+        "test/deephaven/market.mjs",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":deephaven_market_page",
+        ":node_modules/playwright",
+        "//scripts/corpus:trading_model",
+        "//wasm:planner",
+    ],
+    entry_point = "test/deephaven/market.mjs",
+    wasm = True,
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "DESK_LOADER": "$(rlocationpath //core:deephaven_loader)",
+        "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "MARKET_PAGE": "$(rlocationpath :deephaven_market_page)",
+        "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+    },
+)
+
+# THE DESK'S STREAM TABLES ON DEEPHAVEN, MADE BY THE PLATFORM (docs/DESK_DATA_ROADMAP_2026_10_29.md B1's and B2's
+# done-when): the market world behind the door (demo/market-sim/door, the desk model's topics), and the test's Deephaven
+# running lite's loader over the plan the planner renders for the desk's deployment (the test installs it as the
+# server's application, a check beside it: test/deephaven/door/check.groovy) -- each table typed as its store declares
+# it, every row read once. Manual, as the market lane is
+node_test(
+    name = "deephaven_door_test",
+    size = "medium",
+    tags = ["manual"],
+    data = glob([
+        "demo/market-sim/**/*.ts",
+        "demo/deephaven/market/*.ts",
+    ]) + [
+        "demo/deephaven/install.ts",
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        "test/catalog-builder.ts",
+        "test/deephaven/door/check.groovy",
+        "test/host/node.ts",
+        # the database test/host/node.ts starts, set up as the tab's (2026-12-20)
+        "//engine-client:node_database",
+        "test/lite-compiler.ts",
+        "//core:deephaven_loader",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":src",
+        "//engine-client:engine_client",
+        "//pure-protocol:typescript_sources",
+        "//scripts/corpus:trading_model",
+    ],
+    entry_point = "test/deephaven/door-world.test.ts",
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "DOOR_CHECK": "$(rlocationpath test/deephaven/door/check.groovy)",
+        "DOOR_LOADER": "$(rlocationpath //core:deephaven_loader)",
+        "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+    },
+    wasm = True,
+)
+
+# THE MARKET WORLD'S FEED, MISBEHAVING (the line's docs/DEEPHAVEN_START_HERE.md, claude/deephaven-3-browser, the desk
+# under load, 5): the world's feed pointed at a fake one on the loopback (test/deephaven/fake-feed.mjs) that sends each
+# message in parts, one that is not JSON and a price that is not a number, then goes quiet in the middle of a message;
+# read as the market lane reads the world.
+esbuild_bundle(
+    name = "deephaven_feed_page",
+    testonly = True,
+    srcs = [
+        "demo/deephaven/market/model.ts",
+        "test/deephaven/feed-page.ts",
+        # planned as the product plans (held-plan.ts: lite API v1's query/plan over a held model, read by gridPlan)
+        "test/deephaven/held-plan.ts",
+        ":planner",
+        "//engine-client:engine_client",
+        "//engine-client:unplanned",
+    ],
+    outs = ["test/deephaven/feed.js"],
+    args = [
+        "test/deephaven/feed-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        # the planner's runtime, served beside the page
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/deephaven/feed.js",
+    ],
+)
+
+browser_test(
+    name = "deephaven_feed_test",
+    size = "medium",
+    tags = ["manual"],
+    data = _DESK_SERVER_DATA + [
+        "demo/deephaven/market/environments.mjs",
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        "demo/deephaven/site.mjs",
+        "test/deephaven/fake-feed.mjs",
+        "test/deephaven/feed.mjs",
+        ":deephaven_feed_page",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":node_modules/playwright",
+        "//scripts/corpus:trading_model",
+        "//wasm:planner",
+    ],
+    entry_point = "test/deephaven/feed.mjs",
+    wasm = True,
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "DESK_LOADER": "$(rlocationpath //core:deephaven_loader)",
+        "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "FEED_PAGE": "$(rlocationpath :deephaven_feed_page)",
+        "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+    },
+)
+
+# A SERVER'S MATERIALIZED VIEWS (docs/designs/2026-12-24-materialized-views-and-availability.md, "The tab and
+# Deephaven"): one topic behind lite's Kafka door, a deployment of a dataset and the views over it installed beside
+# lite's loader, the pinned Deephaven started on it; the page reads each view by a session of its own
+# (test/deephaven/views-page.ts), and the driver writes the topic, spoils one view's entry and restarts the server
+# (test/deephaven/views.mjs).
+esbuild_bundle(
+    name = "deephaven_views_page",
+    testonly = True,
+    srcs = [
+        "test/deephaven/held-plan.ts",
+        "test/deephaven/views-page.ts",
+        # the app's grids on the server, left open over its restart (src/deephaven-grids.ts)
+        ":src",
+        "//engine-client:engine_client",
+        "//engine-client:unplanned",
+    ],
+    outs = ["test/deephaven/views.js"],
+    args = [
+        "test/deephaven/views-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        # the planner's runtime, served beside the page
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/deephaven/views.js",
+    ],
+)
+
+browser_test(
+    name = "deephaven_views_test",
+    size = "medium",
+    # manual, so a desk's `bazel test //...` starts no server: every pull request runs it in its lane's own job
+    # (//gates:deephaven)
+    tags = ["manual"],
+    data = [
+        "demo/deephaven/install.ts",
+        "demo/deephaven/site.mjs",
+        "demo/market-sim/door/kafka-door.ts",
+        "test/deephaven/views.mjs",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":deephaven_views_page",
+        ":node_modules/playwright",
+        ":src",
+        "//core:deephaven_loader",
+        "//engine-client:engine_client",
+        "//pure-protocol:typescript_sources",
+        "//wasm:planner",
+    ],
+    entry_point = "test/deephaven/views.mjs",
+    wasm = True,
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "LOADER": "$(rlocationpath //core:deephaven_loader)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+        "VIEWS_PAGE": "$(rlocationpath :deephaven_views_page)",
+    },
+)
+
+# THE TRADING DESK ON A DEEPHAVEN SERVER (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md, the trading desk; on main since
+# 2026-12-18, phase 4's fourth unit of docs/designs/2026-12-18-deephaven-landing-phase-4.md): DataCube's own site
+# (demo/deephaven/market/desk-site.mjs) with its config naming the desk's Deephaven, started as the other desk lanes
+# start it (_DESK_SERVER_DATA above: the world behind the door, the deployment installed, lite's loader)
+_DEEPHAVEN_DESK_DATA = _HARNESS_HELPERS + _DESK_SERVER_DATA + [
+    "demo/deephaven/market/desk-site.mjs",
+    # the desk's environments, served beside the page as this site's copy (its server's port: desk-site.mjs)
+    "demo/deephaven/market/environments.mjs",
+    "demo/deephaven/market/environments.pure",
+    # the desk's own model, served beside the page: the screens' functions and the options'
+    "demo/deephaven/market/market.pure",
+    "demo/deephaven/site.mjs",
+    # named itself: SITE is its runfiles path
+    "demo/index.html",
+    ":site",
+    # the binary for its runfiles (the server's jars and Java), its executable to start it by
+    ":deephaven_fixture",
+    ":deephaven_fixture_executable",
+    "//scripts/corpus:trading_model",
+]
+
+_DEEPHAVEN_DESK_ENV = _SITE_ENV | {
+    "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+    "DESK_LOADER": "$(rlocationpath //core:deephaven_loader)",
+    "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+    "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+    "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+}
+
+# `bazel run //datacube:deephaven_desk`: the trading desk in DataCube by hand, its address printed (a hand tool: manual,
+# built by :tools_build_test)
+js_binary(
+    name = "deephaven_desk",
+    testonly = True,
+    data = _DEEPHAVEN_DESK_DATA + [
+        "demo/deephaven/market/desk.mjs",
+        # its certificate mkcert's, where mkcert is installed (the user, 2026-10-26)
+        "demo/deephaven/mkcert.mjs",
+        # a node_test has it already
+        "//tools/js:runfiles",
+        "//wasm:planner_dir",
+    ],
+    entry_point = "demo/deephaven/market/desk.mjs",
+    env = _DEEPHAVEN_DESK_ENV | {"WASM_PLANNER": "$(rlocationpath //wasm:planner_dir)"},
+    node_options = [
+        "--experimental-strip-types",
+        "--experimental-wasm-exnref",
+        "--disable-warning=ExperimentalWarning",
+    ],
+    tags = ["manual"],
+)
+
+# The trading desk opened in DataCube's own page, in the pinned Chromium, over a small market world (its crypto feed
+# refused): its ten tabs, on each every grid's rows and every chart drawn and the tab ticking; Open…'s Examples list it
+# first; saved by Save As…, opened again, Open With on the tab's DuckDB, and the server restarted under it. A screenshot
+# of each tab is its output. Manual: every pull request runs it in a job of its own, a part of the `deephaven` lane
+# (tools/ci/shards.py WHOLE_LANE_PARTS), the lane's longest test.
+browser_test(
+    name = "deephaven_desk_test",
+    size = "large",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DESK_DATA + [
+        "test/deephaven/desk.mjs",
+        ":node_modules/playwright",
+    ],
+    entry_point = "test/deephaven/desk.mjs",
+    env = _DEEPHAVEN_DESK_ENV,
+    wasm = True,
+)
+
+# THE TICK BENCHMARK (bench/deephaven/README.md, 2026-10-23; on main from phase 4's fourth unit of
+# docs/designs/2026-12-18-deephaven-landing-phase-4.md): how fast a tick on a Deephaven server reaches a page, by
+# transport -- Deephaven's own JS library's viewport and full subscriptions and setViewport, loaded from the test's
+# server (the baseline they replaced, fetching each changed result again, is in its README) -- over a small and a big
+# world, a quiet feed and a storm, the server's cycle from 100 ms to 20. The test's Deephaven above
+# (:deephaven_fixture), the benchmark's world its application (the Deephaven branch's own copy of the fixture for it is
+# not ported). Manual: `bazel test //datacube:deephaven_tick_bench --test_output=streamed`.
+browser_test(
+    name = "deephaven_tick_bench",
+    size = "large",
+    tags = ["manual"],
+    data = [
+        "bench/deephaven/tick-bench.mjs",
+        "bench/deephaven/tick-page.mjs",
+        # its script beside it: the server reads it from the app's own folder, and a browser test's copy of the app
+        # (rules_js copies its data into bazel-bin) is the one the starter gives (--app; PR #204, 2026-12-10)
+        "bench/deephaven/tick.app",
+        "bench/deephaven/tick.groovy",
+        "demo/deephaven/site.mjs",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":node_modules/playwright",
+    ],
+    entry_point = "bench/deephaven/tick-bench.mjs",
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "TICK_APP": "$(rlocationpath bench/deephaven/tick.app)",
+        "TICK_PAGE": "$(rlocationpath bench/deephaven/tick-page.mjs)",
+    },
+)
+
+# THE TREE BENCHMARK (bench/deephaven/README.md, docs/DEEPHAVEN_PLAN_2026_10_22.md R1, 2026-10-23; on main since
+# 2026-12-18, phase 4's fourth unit): DataCube's tree on a ticking server, one aggregation a level against Deephaven's
+# rollup made from the page -- a tick's latency, the server's update graph busy share, a rollup's making and each
+# group's opening, and which aggregates a rollup takes. Manual:
+# `bazel test //datacube:deephaven_tree_bench --test_output=streamed`.
+browser_test(
+    name = "deephaven_tree_bench",
+    size = "large",
+    tags = ["manual"],
+    data = [
+        # its script beside it: the server reads it from the app's own folder, and a browser test's copy of the app
+        # (rules_js copies its data into bazel-bin) is the one the starter gives (--app; PR #204, 2026-12-10)
+        "bench/deephaven/tick.app",
+        "bench/deephaven/tick.groovy",
+        "bench/deephaven/tree-bench.mjs",
+        "bench/deephaven/tree-page.mjs",
+        "demo/deephaven/site.mjs",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":node_modules/playwright",
+    ],
+    entry_point = "bench/deephaven/tree-bench.mjs",
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "TICK_APP": "$(rlocationpath bench/deephaven/tick.app)",
+        "TREE_PAGE": "$(rlocationpath bench/deephaven/tree-page.mjs)",
+    },
+)
+
+# THE CUBE PAGE AND THE PAGE OF GRIDS ON THE DESK'S DEEPHAVEN (docs/DEEPHAVEN_PLAN_2026_10_22.md D0, DH23, DH24, V2, V3;
+# on main from phase 5's third unit of docs/designs/2026-12-18-deephaven-landing-phase-5.md): DataCube's own app over
+# the market world's positions (demo/deephaven/positions.ts), planned in the tab on the desk's Deephaven runtime and
+# run by engine-client's DeephavenEngine; every result on screen followed live, and a change to one re-runs the cube
+# from the live rows. The Deephaven line's pages read its risk demo's server script (risk.groovy, not ported); these
+# read the tables lite's loader made from the desk's deployment, the market world behind lite's Kafka door
+# (test/deephaven/desk-server.ts). They are the engine's test benches: the trading desk (:deephaven_desk) is the one
+# demo.
+esbuild_bundle(
+    name = "deephaven_cube_bundle",
+    testonly = True,
+    srcs = [
+        "demo/deephaven/cube.ts",
+        "demo/deephaven/market/model.ts",
+        "demo/deephaven/positions.ts",
+        "demo/deephaven/server-log.ts",
+        ":src",
+        "//engine-client:engine_client",
+    ],
+    outs = ["demo/deephaven/cube.js"],
+    args = [
+        "demo/deephaven/cube.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--outfile=demo/deephaven/cube.js",
+    ],
+)
+
+# the page of several grids and charts over the same server (V2, V3): DataCube's own page, each grid its own reader
+esbuild_bundle(
+    name = "deephaven_board_bundle",
+    testonly = True,
+    srcs = [
+        "demo/deephaven/board.ts",
+        "demo/deephaven/market/model.ts",
+        "demo/deephaven/positions.ts",
+        ":node_modules/echarts",
+        ":src",
+        "//engine-client:engine_client",
+    ],
+    outs = ["demo/deephaven/board.js"],
+    args = [
+        "demo/deephaven/board.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--outfile=demo/deephaven/board.js",
+    ],
+)
+
+# DataCube's styles, as its pages load them (demo/engine.html)
+filegroup(
+    name = "deephaven_cube_styles",
+    testonly = True,
+    srcs = [
+        "src/app.css",
+        "src/grid/grid.css",
+        "src/theme.css",
+    ],
+)
+
+# What a driver of the pages needs: the desk's Deephaven started as the other desk lanes start it (_DESK_SERVER_DATA),
+# the pages and their styles served beside the planner's module and the desk's model (demo/deephaven/site.mjs serveDemo:
+# its environments this site's copy, market/environments.mjs), and what a test expects of the world's positions
+# (test/deephaven/market-positions.ts) and of the positions source's plan (demo/deephaven/positions.ts, planned in the
+# test's own thread: test/deephaven/cube.mjs)
+_DEEPHAVEN_DEMO_DATA = _DESK_SERVER_DATA + [
+    "demo/deephaven/board.html",
+    "demo/deephaven/cube.html",
+    "demo/deephaven/market/environments.mjs",
+    "demo/deephaven/market/environments.pure",
+    "demo/deephaven/market/market.pure",
+    "demo/deephaven/positions.ts",
+    "demo/deephaven/site.mjs",
+    "test/deephaven/market-positions.ts",
+    ":deephaven_board_bundle",
+    ":deephaven_cube_bundle",
+    ":deephaven_cube_styles",
+    # the binary for its runfiles (the server's jars and Java), its executable to start it by
+    ":deephaven_fixture",
+    ":deephaven_fixture_executable",
+    ":node_modules/playwright",
+    "//scripts/corpus:trading_model",
+    "//wasm:planner",
+]
+
+_DEEPHAVEN_DEMO_ENV = {
+    "BOARD_BUNDLE": "$(rlocationpath :deephaven_board_bundle)",
+    "BOARD_PAGE": "$(rlocationpath demo/deephaven/board.html)",
+    "CUBE_BUNDLE": "$(rlocationpath :deephaven_cube_bundle)",
+    "CUBE_PAGE": "$(rlocationpath demo/deephaven/cube.html)",
+    "CUBE_STYLES": "$(rlocationpaths :deephaven_cube_styles)",
+    "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+    "DESK_LOADER": "$(rlocationpath //core:deephaven_loader)",
+    "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+    "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+    "PLANNER": "$(rlocationpaths //wasm:planner)",
+    "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+}
+
+# DataCube's own app on Deephaven, in the pinned Chromium (DH23, DH24): its tree's positions are the world's; a regroup,
+# a pivot and a filter each send only their own operations, the source's read from the base the session holds (its
+# counts: phase 5's second unit); a pivot's columns keep their names; a row the desks' topic carries moves a desk (its
+# one book) to another region and the pivot by region shows it at a tick, no gesture made; a tick re-runs it from the
+# live rows with nothing sent or fetched; and it comes back by itself after Deephaven restarts. Screenshots of each are
+# its outputs.
+# Manual: every pull request runs it in the `deephaven` lane (//gates:deephaven), in a job of its own with the board's
+# (tools/ci/shards.py WHOLE_LANE_PARTS) -- by hand until its base checks passed and the user ruled its tick's budget
+# (2026-12-19, phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its third unit). Measured alone (Bazel's
+# "exclusive", as _TIMED_BROWSER_TESTS are): its gestures' and its tick's budgets measure the page, not a runner it
+# shares.
+browser_test(
+    name = "deephaven_cube_test",
+    size = "medium",
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    data = _DEEPHAVEN_DEMO_DATA + ["test/deephaven/cube.mjs"],
+    entry_point = "test/deephaven/cube.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
+# A FLAT GRID OF A BIG BOOK, TICKING (docs/DEEPHAVEN_PLAN_2026_10_22.md V1, DH27): the cube page over 100,000 positions
+# over 2,000 names and the market's coins, every price re-quoted ten times a second, turned into a flat grid of every
+# position read by a window -- the rows on screen, followed by a viewport. Checks the book's size, the rows' order, a
+# tick re-run with nothing sent and its time on screen, and a scroll half way down; says each one's time. Manual: every
+# pull request runs it in the `deephaven` lane (//gates:deephaven), where it judges every answer and SAYS a tick's time
+# on screen; the time's budget is judged by the measurement below, by hand, on a machine doing nothing else (the line's
+# first run in CI, 2026-12-17: every answer right, a tick drawn in 36 to 73 ms on a shared runner against the 15 ms
+# budget).
+browser_test(
+    name = "deephaven_flat_test",
+    size = "medium",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + ["test/deephaven/flat.mjs"],
+    entry_point = "test/deephaven/flat.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
+# A MEASUREMENT, by hand (//gates:heavy_dispatch): the same page, its tick's budget judged.
+browser_test(
+    name = "deephaven_flat_measure",
+    size = "medium",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + ["test/deephaven/flat.mjs"],
+    entry_point = "test/deephaven/flat.mjs",
+    env = _DEEPHAVEN_DEMO_ENV | {"TICK_BUDGET": "judged"},
+    wasm = True,
+)
+
+# A DATACUBE PAGE OF SEVERAL GRIDS AND CHARTS, TICKING (docs/DEEPHAVEN_PLAN_2026_10_22.md V2, V3, DH27): DataCube's own
+# page over the same big world -- the book flat, the desks and the sectors pivoted, a chart on each pivoted grid, every
+# grid its own reader over one engine. Checks one base for the three grids (the session's counts: phase 5's second
+# unit), the pivots' columns, and every grid and chart drawn again at each tick with nothing sent, each within its
+# budget. Manual: every pull request runs it in the `deephaven` lane (//gates:deephaven), in a job of its own with the
+# cube's (tools/ci/shards.py WHOLE_LANE_PARTS) -- by hand until its base checks passed (2026-12-19, phase 5 of
+# docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its third unit). Measured alone (Bazel's "exclusive", as
+# _TIMED_BROWSER_TESTS are): its ticks' budgets measure the page, not a runner it shares.
+browser_test(
+    name = "deephaven_board_test",
+    size = "medium",
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    data = _DEEPHAVEN_DEMO_DATA + ["test/deephaven/board.mjs"],
+    entry_point = "test/deephaven/board.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
+# THE SINGLE-USER WALK-THROUGH (docs/DEEPHAVEN_PLAN_2026_10_22.md A1): both pages driven as a person drives them
+# (clicks, keys, the page's menu, a server restart), each step timed and screenshotted, every error collected.
+# Manual: `bazel test //datacube:deephaven_walkthrough --test_output=streamed` (//gates:heavy_dispatch).
+browser_test(
+    name = "deephaven_walkthrough",
+    size = "large",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + ["test/deephaven/walkthrough.mjs"],
+    entry_point = "test/deephaven/walkthrough.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
+# THE PAGES RECORDED TICKING (a hand tool, manual): the cube page and the page of grids, eight seconds each, as
+# screencast frames and their times under the outputs, for ffmpeg (test/deephaven/record.mjs says how).
+browser_test(
+    name = "deephaven_record",
+    size = "large",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + ["test/deephaven/record.mjs"],
+    entry_point = "test/deephaven/record.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
+# THE FIRST-ROWS BENCHMARK (bench/deephaven/README.md, 2026-10-23): a result the grid has not shown before, read whole
+# by Arrow Flight's DoGet (how DeephavenEngine.execute reads it) or published and subscribed by Deephaven's JS library
+# (how DeephavenEngine.follow reads it after) -- which reaches the page first, over the cube's source on the desk's
+# Deephaven at a 100 and a 20 ms cycle. Manual: `bazel test //datacube:deephaven_first_bench --test_output=streamed`.
+esbuild_bundle(
+    name = "deephaven_first_page",
+    testonly = True,
+    srcs = [
+        "bench/deephaven/first-page.ts",
+        "demo/deephaven/market/model.ts",
+        "demo/deephaven/positions.ts",
+        ":src",
+        "//engine-client:engine_client",
+    ],
+    outs = ["bench/deephaven/first.js"],
+    args = [
+        "bench/deephaven/first-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--outfile=bench/deephaven/first.js",
+    ],
+)
+
+browser_test(
+    name = "deephaven_first_bench",
+    size = "large",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + [
+        "bench/deephaven/first-bench.mjs",
+        ":deephaven_first_page",
+    ],
+    entry_point = "bench/deephaven/first-bench.mjs",
+    env = _DEEPHAVEN_DEMO_ENV | {"FIRST_PAGE": "$(rlocationpath :deephaven_first_page)"},
+    wasm = True,
+)
+
+# THE NETWORK BENCHMARK (docs/DEEPHAVEN_PLAN_2026_10_22.md N1): the cube page over a link with a round trip of its own
+# (a delaying TCP proxy between the browser and the server): the page's start, each gesture and its requests, a tick.
+# Manual: `bazel test //datacube:deephaven_network_bench --test_output=streamed` (BENCH_RTTS: the round trips, ms).
+browser_test(
+    name = "deephaven_network_bench",
+    size = "large",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + ["bench/deephaven/network-bench.mjs"],
+    entry_point = "bench/deephaven/network-bench.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
+# A LONG SESSION'S COST ON THE SERVER (docs/DEEPHAVEN_PLAN_2026_10_22.md A1): the big world, the server's CPU and the
+# page's ticks on the first view, after many distinct views (the session's kept tables), and on a fresh page.
+# Manual: `bazel test //datacube:deephaven_session_bench --test_output=streamed`.
+browser_test(
+    name = "deephaven_session_bench",
+    size = "large",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + ["bench/deephaven/session-bench.mjs"],
+    entry_point = "bench/deephaven/session-bench.mjs",
+    env = _DEEPHAVEN_DEMO_ENV,
+    wasm = True,
+)
+
 # `bazel run //datacube:install_browser [-- --with-deps]`: Playwright's own Chromium, at the version the lock file
 # pins, for a desk that runs the harnesses outside Bazel; no test needs it (every harness is a test on the Chromium
 # Bazel fetches, since L1b). Manual (2026-10-07).
@@ -2873,10 +4112,95 @@ build_test(
     targets = [":" + h.replace("-", "_") for h in _HARNESSES] + [
         ":install_browser",
         ":link_dictionary_next",
+        ":market_feed",
         ":make_link_dictionary",
         ":serve",
         ":verify_app",
+        ":file_chosen_on_s3",
+        # the trading desk in DataCube's own page on a Deephaven server, by hand (bazel run //datacube:deephaven_desk,
+        # 2026-10-25): the one Deephaven demo since 2026-10-26 (the user: "why we need 3 different demos instead of
+        # single one in real datacube"); on main from phase 4's fourth unit
+        ":deephaven_desk",
     ],
+)
+
+# THE LIVE DUCKDB MEASURED (docs/DUCKDB_LIVE_2026_10_25.md §2, stage A): the measuring page -- the market world in the
+# tab's DuckDB, the live engine, the saved desk's tiles' first-view queries as the app builds them -- served beside
+# DataCube's own site and run in the pinned Chromium once for each tape size; its report judged against the budgets
+# stated before it ran, and written to the outputs (market-measure.json). Manual: a measurement, not a check (minutes).
+esbuild_bundle(
+    name = "market_measure_bundle",
+    testonly = True,
+    srcs = glob([
+        "demo/market-sim/**/*.ts",
+        "demo/deephaven/market/*.ts",
+    ]) + [
+        ":node_modules/echarts",
+        ":src",
+    ],
+    outs = ["demo/market-sim/measure/market-measure.js"],
+    args = [
+        "demo/market-sim/measure/measure.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=demo/market-sim/measure/market-measure.js",
+    ],
+)
+
+browser_test(
+    name = "market_measure",
+    size = "enormous",
+    tags = ["manual"],
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "demo/market-sim/measure/measure.html",
+        "demo/market-sim/measure/measure.mjs",
+        ":market_measure_bundle",
+        ":node_modules/playwright",
+        ":site",
+    ],
+    entry_point = "demo/market-sim/measure/measure.mjs",
+    env = _SITE_ENV | {
+        "MEASURE_BUNDLE": "$(rlocationpath :market_measure_bundle)",
+        "MEASURE_PAGE": "$(rlocationpath demo/market-sim/measure/measure.html)",
+    },
+)
+
+# THE FEED, AS A PROCESS (B1): `bazel run //datacube:market_feed` -- the market world behind lite's own Kafka door on the
+# loopback (DOOR_PORT, 19092), for a Deephaven server beside it to read (demo/market-sim/door/feed-main.ts says the
+# settings). A hand tool: manual, built by :tools_build_test
+js_binary(
+    name = "market_feed",
+    testonly = True,
+    data = glob([
+        "demo/market-sim/**/*.ts",
+        "demo/deephaven/market/*.ts",
+    ]) + [
+        "demo/deephaven/market/environments.pure",
+        "demo/deephaven/market/market.pure",
+        ":src",
+        "//engine-client:engine_client",
+        "//pure-protocol:typescript_sources",
+        "//scripts/corpus:trading_model",
+        "//tools/js:runfiles",
+        "//wasm:planner_dir",
+    ],
+    entry_point = "demo/market-sim/door/feed-main.ts",
+    env = {
+        "ENVIRONMENTS_PURE": "$(rlocationpath demo/deephaven/market/environments.pure)",
+        "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
+        "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
+        "WASM_PLANNER": "$(rlocationpath //wasm:planner_dir)",
+    },
+    node_options = [
+        "--experimental-strip-types",
+        "--experimental-wasm-exnref",
+        "--disable-warning=ExperimentalWarning",
+    ],
+    tags = ["manual"],
 )
 
 guards_package()

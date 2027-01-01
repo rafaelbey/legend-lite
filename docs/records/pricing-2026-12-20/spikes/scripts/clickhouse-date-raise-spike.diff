@@ -1,0 +1,50 @@
+diff --git a/core/src/main/java/com/legend/sql/dialect/ClickHouse.java b/core/src/main/java/com/legend/sql/dialect/ClickHouse.java
+index 9099640c69..176fc97611 100644
+--- a/core/src/main/java/com/legend/sql/dialect/ClickHouse.java
++++ b/core/src/main/java/com/legend/sql/dialect/ClickHouse.java
+@@ -2265,10 +2265,18 @@ public class ClickHouse extends AnsiSqlRenderer {
+                 }
+             }
+         }
++        if (raiseRead != null) {   // SPIKE ONLY (ADD_INTERVAL's raise)
++            SqlWriter.Piece r = raiseRead;
++            raiseRead = null;
++            writer.append(", substring(toString(").piece(r).append("), 1, 0)");
++        }
+         writer.append(")");
+         return writer.append(guarded ? ", '0'))" : ")");
+     }
+ 
++    /** SPIKE ONLY: a value the next raise reads ({@link #error}), set by ADD_INTERVAL's. */
++    private SqlWriter.@com.legend.base.Nullable Piece raiseRead;
++
+     /** A raise of {@code kind} over {@code facts}, lite's own sentence of them (stage B's BE-P, 2026-11-21: a date
+      *  outside ClickHouse's years, which it clamps to the end it passed, a wrong value; until then the sentence was the
+      *  operand). */
+@@ -2535,10 +2543,24 @@ public class ClickHouse extends AnsiSqlRenderer {
+                 // as 2299-12-31), a wrong value: the date the arithmetic reaches, in a wider integer, is checked
+                 // first and raised outside them (2026-10-20, the parity phase)
+                 SqlType slot = typeOf(c);
++                if (System.getenv("SPIKE_CH_NOGUARD") != null) {   // SPIKE ONLY: the engine's speed, no range check
++                    yield writer.append(fn + "(").expr(a.get(2), 0).append(", ").expr(a.get(1), 0).append(")");
++                }
+                 // in a lambda the raise carries the range check (guardedError: a CASE there evaluates every branch)
+                 SqlWriter.Piece outside = outsideDates(unit, a.get(2), a.get(1));
+-                SqlWriter.Piece raise = x -> guardedError(x, raised(com.legend.sql.RaiseKind.DATE_OUTSIDE_YEARS, "1900", "2299", "ClickHouse"),
+-                        outside);
++                // SPIKE ONLY: the raise reads its range check, so that it depends on the date's inputs: under an ARRAY
++                // JOIN clause ClickHouse computes the sub-expressions that read no joined column before the join, for
++                // every row, whatever the condition (EXPLAIN, clickhouse 26.3.60.2); this raise read no column
++                SqlWriter.Piece raise = x -> {
++                    SqlWriter.@com.legend.base.Nullable Piece saved = raiseRead;
++                    raiseRead = outside;
++                    try {
++                        guardedError(x, raised(com.legend.sql.RaiseKind.DATE_OUTSIDE_YEARS, "1900", "2299", "ClickHouse"),
++                                outside);
++                    } finally {
++                        raiseRead = saved;
++                    }
++                };
+                 yield writer.append("CASE WHEN ").piece(outside).append(" THEN ")
+                         .piece(slot == null ? raise : x -> x.append("CAST(").piece(raise)
+                                 .append(" AS " + castTypeName(slot) + ")"))

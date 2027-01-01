@@ -125,6 +125,27 @@ class TestDataPlannerTest {
         }
     }
 
+    /** A text cell that holds a backslash reads back as it was: doubled in a quoted cell, as it is in any other. */
+    @ParameterizedTest
+    @MethodSource("inMemory")
+    void aBackslashInAQuotedCellReadsBack(DatabaseType type) throws Exception {
+        SqlDialect dialect = Databases.dialect(type);
+        ModelContext ctx = Compiler.compileModel(MODEL);
+        String rows = "7,\"C:\\\\dir, \"\"x\"\"\\\\\"\n8,C:\\tmp\n9,\"{\"\"note\"\":\"\"say \\\\\"\"hi\\\\\"\"\"\"}\"\n";
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            String written = "default\nPERSON\nID,NAME\n" + rows + "-----\n";
+            try (Fixture s = Fixture.on(c)) {
+                for (String sql : CsvSeed.sqls(written, "t::DB", ctx, dialect)) {
+                    s.execute(sql);
+                }
+            }
+            assertSame(c, ctx, dialect, "|t::Person.all()->project([p|$p.name], ['n'])",
+                    List.of(new TestDataGenerator.TableRowIds("default", "PERSON", List.of())), false, 1, written);
+            assertEquals(List.of(List.of("7", "C:\\dir, \"x\"\\"), List.of("8", "C:\\tmp"),
+                    List.of("9", "{\"note\":\"say \\\"hi\\\"\"}")), CsvSeed.blocks(written).get(0).rows());
+        }
+    }
+
     /** Two identifier entries for one table: refused as a kind with its facts, lite's sentence (the B2d.3 audit's L2,
      *  2026-11-12: until then the last entry was kept, silently; J7 of the edge audit, 2026-11-18: upstream's assert's
      *  words, getRowIdentifiersForTable, TDG:487, are the edge's). */
@@ -171,9 +192,9 @@ class TestDataPlannerTest {
                   t::None: Relational { ~mainTable [t::DB]NONE n: [t::DB]NONE.N }
                 )
                 ###Connection
-                RelationalDatabaseConnection t::C { store: t::DB; %s }
+                RelationalDatabaseConnection t::Conn { store: t::DB; %s }
                 ###Runtime
-                Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }
+                Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }
                 """.formatted(com.legend.testbackend.TestBackends.of(type).connectionBody());
         ModelContext ctx = Compiler.compileModel(model);
         try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
@@ -217,9 +238,9 @@ class TestDataPlannerTest {
     @MethodSource("inMemory")
     void aTextKeyIsOrderedByItsCodePoints(DatabaseType type) throws Exception {
         SqlDialect dialect = Databases.dialect(type);
-        String model = SEED_MODEL + "\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; "
+        String model = SEED_MODEL + "\n###Connection\nRelationalDatabaseConnection t::Conn { store: t::DB; "
                 + com.legend.testbackend.TestBackends.of(type).connectionBody() + " }\n###Runtime\n"
-                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
+                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
         try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
             try (Fixture s = Fixture.on(c)) {
@@ -270,9 +291,9 @@ class TestDataPlannerTest {
                   t::NoKey: Relational { ~mainTable [t::DB]NOKEY a: [t::DB]NOKEY.A, c: [t::DB]NOKEY.C }
                   t::Neither: Relational { ~mainTable [t::DB]NEITHER a: [t::DB]NEITHER.A }
                   t::C: Relational""")
-                + "\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; "
+                + "\n###Connection\nRelationalDatabaseConnection t::Conn { store: t::DB; "
                 + com.legend.testbackend.TestBackends.of(type).connectionBody() + " }\n###Runtime\n"
-                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
+                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
         TestDataPlanner.Queries queries = PlannerViews.queries(ctx, "t::M", "t::RT");
         try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
@@ -453,9 +474,9 @@ class TestDataPlannerTest {
                 ###Mapping
                 Mapping t::M ( t::OrderPnl: Relational { ~mainTable [t::DB]PNLVIEW pnl: [t::DB]PNLVIEW.pnl } )
                 ###Connection
-                RelationalDatabaseConnection t::C { store: t::DB; %s }
+                RelationalDatabaseConnection t::Conn { store: t::DB; %s }
                 ###Runtime
-                Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }
+                Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }
                 """.formatted(com.legend.testbackend.TestBackends.of(type).connectionBody());
         ModelContext ctx = Compiler.compileModel(model);
         try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
@@ -583,9 +604,9 @@ class TestDataPlannerTest {
     @MethodSource("inMemory")
     void theSeedSpreadsItsTenKeys(DatabaseType type) throws Exception {
         SqlDialect dialect = Databases.dialect(type);
-        String model = SEED_MODEL + "\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; "
+        String model = SEED_MODEL + "\n###Connection\nRelationalDatabaseConnection t::Conn { store: t::DB; "
                 + com.legend.testbackend.TestBackends.of(type).connectionBody() + " }\n###Runtime\n"
-                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
+                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
         StringBuilder csv = new StringBuilder("default\nKEYS\nID,NAME\n");
         for (int i = 25; i >= 1; i--) {
@@ -666,9 +687,9 @@ class TestDataPlannerTest {
     @MethodSource("inMemory")
     void aTimestampPrintsInFullOrAsUpstreamCutsIt(DatabaseType type) throws Exception {
         SqlDialect dialect = Databases.dialect(type);
-        String model = PRINT_MODEL + "\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; "
+        String model = PRINT_MODEL + "\n###Connection\nRelationalDatabaseConnection t::Conn { store: t::DB; "
                 + com.legend.testbackend.TestBackends.of(type).connectionBody() + " }\n###Runtime\n"
-                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
+                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
         String csv = "default\nEVENT\nID,STAMP,ON_DAY,AMOUNT\n1,2020-01-02 03:04:05.123,2020-01-02,3.14\n"
                 + "2,2020-01-02 03:04:05,2021-02-03,17.0\n3,---null---,---null---,---null---\n"
@@ -803,9 +824,9 @@ class TestDataPlannerTest {
 
     /** {@link #VIEW_MODEL} with a runtime on {@code type}'s in-memory database: a view's fetch plans on it. */
     private static String viewModel(DatabaseType type) {
-        return VIEW_MODEL + "\n###Connection\nRelationalDatabaseConnection t::C { store: t::DB; "
+        return VIEW_MODEL + "\n###Connection\nRelationalDatabaseConnection t::Conn { store: t::DB; "
                 + com.legend.testbackend.TestBackends.of(type).connectionBody() + " }\n###Runtime\n"
-                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
+                + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::Conn ] ]; }\n";
     }
 
     private static TestDataGenerator.TableRowIds ids(String table, String column, Long... values) {

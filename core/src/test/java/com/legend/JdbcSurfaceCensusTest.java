@@ -115,9 +115,12 @@ class JdbcSurfaceCensusTest {
          *  columns, schemas, catalogs or URL. */
         CHECKS("\\.getDatabaseProduct\\w*\\(|\\.getDatabaseM\\w+Version\\(|\\.getDriver\\w*\\("
                 + "|\\.get(Tables|Columns|Schemas|Catalogs|URL)\\("),
-        /** Sends a statement (created, prepared or a call; executed in any form), a pipeline or a command. */
+        /** Sends a statement (created, prepared or a call; executed in any form), a pipeline or a command, or a file's
+         *  bytes (Postgres's own driver call after a statement, 2026-12-22, Snowflake's to a stage, 2026-12-23, and
+         *  BigQuery's as a load job, 2026-12-24: JDBC has none). */
         SENDS("\\.createStatement\\(|\\.prepareStatement\\(|\\.prepareCall\\("
-                + "|\\.execute(Query|Update|Batch|LargeUpdate|LargeBatch)?\\(|\\.aggregate\\(|\\.runCommand\\("),
+                + "|\\.execute(Query|Update|Batch|LargeUpdate|LargeBatch)?\\(|\\.aggregate\\(|\\.runCommand\\("
+                + "|\\.copyIn\\(|\\.uploadStream\\(|\\.writer\\(JobId"),
         /** Takes part in a bulk load: declares it, finds the engine's loader, performs it (an appender), hands rows
          *  to it -- or refuses it by name (the seam's method spelled: a refusal is this act's spelling too, so the
          *  row says which). */
@@ -130,8 +133,9 @@ class JdbcSurfaceCensusTest {
                 + "|\\.getColumnTypeName\\(|\\.getPrecision\\(|\\.getScale\\(|PGobject|JsonNode|BsonValue|\\bDocument\\b"),
         /** Signals the driver to stop a statement that runs, from a thread that is not the run's: JDBC's
          *  {@code Statement.cancel}, spelled as the method reference a run's control is handed (2026-12-12, the
-         *  serving path's step 3: the act until then had no spelling here, so it would have read as not performed). */
-        CANCELS("::cancel\\b|\\.cancel\\("),
+         *  serving path's step 3: the act until then had no spelling here, so it would have read as not performed), or
+         *  a driver's own call for what it has open (2026-12-22, a copy's). */
+        CANCELS("::cancel\\b|\\.cancel\\(|\\.cancelQuery\\("),
         /** Brackets a transaction: autocommit, commit, rollback, the isolation level, savepoints. */
         TRANSACTS("\\.commit\\(|\\.rollback\\(|\\.setAutoCommit\\(|\\.getAutoCommit\\("
                 + "|\\.(set|get)TransactionIsolation\\(|\\.(set|release)Savepoint\\("),
@@ -209,21 +213,14 @@ class JdbcSurfaceCensusTest {
                     + " connection enters as an owned session (closed with it) or a borrowed one, a session is shared"
                     + " as a view, and the handle stores ask it whether a kept session is still open. It executes"
                     + " nothing. CHECKS left 2026-11-05: no plan names a server version (one H2), so no session's"
-                    + " version is read; a handed session's database is its connector's product read",
-                    Act.OPENS, Act.TRANSACTS, Act.CLOSES),
-            row("core/src/main/java/com/legend/exec/Keeper.java",
-                    "a database file kept open across requests (2026-12-13, the serving path's D27, ruled that day;"
-                    + " PR #276): the file's holder, which its connector makes (DuckDB's through its C library since"
-                    + " step 8, 2026-12-14: Holder), and each session beside it opened from it, the holder closed when"
-                    + " idle, past the most kept or when a test lets it go, a session closed with its lease; and the"
-                    + " pool of a server database's JDBC connections (PR #276): each opened by its connector, asked"
-                    + " whether still valid when lent, closed past its lifetime or when idle. It sends nothing. Renamed"
-                    + " from KeptFiles.java 2026-12-13 (PR #276, step 6, D35: one keeper for files and in-memory"
-                    + " databases; its in-memory half opens nothing, its owners' makers do). Since layer 4 of the"
-                    + " serving path (2026-12-15) it also keeps a server database's pooled connections: each opened"
-                    + " by the opener its caller hands it, asked whether it is alive (isValid) when taken, and"
-                    + " closed when dead, idle, past its lifetime or spoiled",
-                    Act.OPENS, Act.CLOSES),
+                    + " version is read; a handed session's database is its connector's product read. CHECKS again"
+                    + " 2026-12-23: whether a driver takes an address, as not every database's is part of the program",
+                    Act.CHECKS, Act.OPENS, Act.TRANSACTS, Act.CLOSES),
+            // (Keeper.java's row left 2026-12-20, docs/designs/2026-12-20-commons-pool.md: its file holder is
+            // DuckDB's C library, and a server database's pool, its one JDBC, is a library's now, exec's, in every
+            // process)
+            // (exec's pool, ConnectionPool, Commons Pool's, holds no JDBC: what is kept is checked and closed by its
+            // kind, a connection's named by Sessions, 2026-12-20)
             row("core/src/main/java/com/legend/exec/Connectors.java",
                     "which database a session is on, the driver's product name (the dialect program's Phase 5,"
                     + " 2026-10-16); the connectors found by ServiceLoader",
@@ -274,10 +271,26 @@ class JdbcSurfaceCensusTest {
                     "DuckDB's own JSON cell type recognised beside its driver (C3c, 2026-10-04; DriverCells): the"
                     + " node's text",
                     Act.DECODES),
+            names("core/src/main/java/com/legend/exec/DriverCells.java",
+                    "what a joined driver does that JDBC has no call for, as a contract: a cell of its own types read,"
+                    + " a file's bytes sent on a connection (2026-12-22, a history target's load); each driver's own"
+                    + " classes do it"),
             row("core/src/main/postgres/com/legend/exec/PostgresCells.java",
                     "Postgres's json and jsonb cells, a PGobject's text (the plan path program's step 9, 2026-10-19;"
-                    + " DriverCells)",
-                    Act.DECODES),
+                    + " DriverCells); and a planned COPY with the file's bytes after it, sent on the driver's own"
+                    + " connection beneath the session's and stopped from the run's control (2026-12-22,"
+                    + " docs/designs/2026-12-22-lakehouse-end-to-end.md step 2: Postgres is on another machine)",
+                    Act.DECODES, Act.OPENS, Act.SENDS, Act.CANCELS),
+            row("core/src/main/bigquery/com/legend/exec/BigQueryCells.java",
+                    "a file's bytes sent as a load job of the session's by the client its driver is built on, on BigQuery's"
+                    + " sessions alone, the job ended from the run's control (2026-12-24, the history loads on BigQuery,"
+                    + " docs/designs/2026-12-22-lakehouse-end-to-end.md; DriverCells)",
+                    Act.CHECKS, Act.OPENS, Act.SENDS, Act.CANCELS, Act.CLOSES),
+            row("core/src/main/snowflake/com/legend/exec/SnowflakeCells.java",
+                    "a file's bytes sent to a stage by the driver's own call beneath the session's connection, on"
+                    + " Snowflake's sessions alone, and ended from the run's control by closing what it reads (2026-12-23,"
+                    + " docs/designs/2026-12-22-lakehouse-end-to-end.md; DriverCells)",
+                    Act.CHECKS, Act.OPENS, Act.SENDS, Act.CLOSES),
             row("core/src/main/java/com/legend/exec/DuckDbDecode.java",
                     "DuckDB's cells read from its C library's vectors by the plan's columns, one carrier conversion"
                     + " each (the serving path's step 8, 2026-12-14; JdbcDecode's reads, held equal by"

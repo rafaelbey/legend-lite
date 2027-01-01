@@ -36,7 +36,7 @@ import java.util.Set;
 final class NullGuards {
 
     /** SQL's operators that are NULL for a NULL operand and write no check of their own on any dialect. */
-    private static final Set<SqlFn> STRICT = java.util.Collections.unmodifiableSet(java.util.EnumSet.of(SqlFn.PLUS,
+    static final Set<SqlFn> STRICT = java.util.Collections.unmodifiableSet(java.util.EnumSet.of(SqlFn.PLUS,
             SqlFn.MINUS, SqlFn.TIMES, SqlFn.NEGATE, SqlFn.ABS));
 
     /** SQL's functions that raise nothing of their own on any dialect, though a NULL operand need not make them NULL

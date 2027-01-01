@@ -31,6 +31,7 @@ import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
 import java.util.ArrayList;
@@ -407,7 +408,39 @@ final class Substitution {
                     Type.@com.legend.base.Nullable RelationType readRowType,
                     Map<String, String> targetMilestoneColumns,
                     Map<String, SubNav> subNavs,
-                    boolean filteredTarget) {
+                    boolean filteredTarget,
+                    @com.legend.base.Nullable ClassSource target) {
+
+        /** The hops {@code subNavs} of {@code target}, by the property each starts at, for what is read of
+         *  {@code readVar}, a row {@code row} that holds them. */
+        static Map<String, AssocSub> over(ClassSource target, Map<String, SubNav> subNavs, String readVar,
+                Type.RelationType row) {
+            Map<String, AssocSub> out = new java.util.LinkedHashMap<>();
+            subNavs.forEach((property, hop) -> out.put(property, new AssocSub(hop.prefix(), hop.rowVar(),
+                    hop.bindings(), target.classFqn() + "." + property, Set.of(), Map.of(), readVar, row, Map.of(),
+                    hop.children())));
+            return out;
+        }
+
+        /** This head, of the source {@code target} whose rows ride the composed pipeline: what a flatten of it
+         *  re-roots on ({@link NavProvenance}). */
+        AssocSub of(ClassSource target) {
+            return new AssocSub(prefix, targetRowVar, targetBindings, targetClassFqn, targetSlotAliases,
+                    targetSlotPrefixes, readVar, readRowType, targetMilestoneColumns, subNavs, filteredTarget, target);
+        }
+
+        AssocSub(String prefix, String targetRowVar,
+                 Map<String, TypedSpec> targetBindings, String targetClassFqn,
+                 Set<String> targetSlotAliases,
+                 Map<String, String> targetSlotPrefixes,
+                 @com.legend.base.Nullable String readVar,
+                 Type.@com.legend.base.Nullable RelationType readRowType,
+                 Map<String, String> targetMilestoneColumns,
+                 Map<String, SubNav> subNavs, boolean filteredTarget) {
+            this(prefix, targetRowVar, targetBindings, targetClassFqn,
+                    targetSlotAliases, targetSlotPrefixes, readVar,
+                    readRowType, targetMilestoneColumns, subNavs, filteredTarget, null);
+        }
 
         AssocSub(String prefix, String targetRowVar,
                  Map<String, TypedSpec> targetBindings, String targetClassFqn,
@@ -533,158 +566,68 @@ final class Substitution {
      * and the rewrite share this single extractor.
      */
 
-    /** tdsContains in predicate position (task #78): EXISTS over the
-     * resolved projected relation — see the inline notes. */
+    /** {@code tdsContains}: a row of the table exists whose cells are the object's values in turn, or, given an operation
+     *  of two rows, one it holds of with the object's row (its values under the call's names). The object's values are
+     *  its own reads here ({@link ChainNormalizer}). */
     private TypedSpec rewriteTdsContains(TypedNativeCall call, TypedSpec n) {
-        // tdsContains in predicate position: EXISTS over the resolved
-        // projected relation, one equality per (function, column) pair
-        // (engine pureToSQLQuery tdsContains processor; golden emits
-        // EXISTS(SELECT 1 FROM (project…) t WHERE outer = t.col)).
-        // NOTE the engine adds an or-both-null disjunct for TDS null
-        // cells; pure eq-over-empty is FALSE and the corpus seeds are
-        // non-null here, so plain equality is row-equal — revisit if
-        // a null-celled TDS fixture appears.
-            InQueryRead tq = target.inQueryReads().get(n);
-            if (tq == null) {
-                throw new NotImplementedException("tdsContains whose TDS"
-                        + " argument is not a resolvable relation chain"
-                        + " is not supported yet");
-            }
-            if (call.args().size() == 5) {
-                return rewriteTdsContainsCross(call, n);
-            }
-            if (call.args().size() != 3) {
-                throw new NotImplementedException("tdsContains with "
-                        + call.args().size()
-                        + " args is not supported yet");
-            }
-            TypedSpec fns = call.args().get(1);
-            List<TypedSpec> fnList = fns instanceof TypedCollection tcol
-                    ? tcol.elements() : List.of(fns);
-            Type.RelationType tRow =
-                    Type.requireRelationSchema(tq.relation().info().type());
-            if (fnList.size() != 1 || tRow.columns().size() != 1) {
-                throw new NotImplementedException("tdsContains with "
-                        + fnList.size() + " function(s) over "
-                        + tRow.columns().size() + " column(s) — only the"
-                        + " single-function form is supported yet");
-            }
-            TypedSpec fn0 = fnList.get(0);
-            if (fn0 instanceof TypedNativeCall c0 && c0.args().size() == 1
-                    && com.legend.builtin.Pure.isToOneCall(c0.callee().qualifiedName())) {
-                fn0 = c0.args().get(0);
-            }
-            if (!(fn0 instanceof TypedLambda fl)
-                    || fl.parameters().size() != 1
-                    || fl.body().isEmpty()) {
-                throw new NotImplementedException("tdsContains function"
-                        + " argument is not a plain lambda —"
-                        + " not supported yet");
-            }
-            if (!fl.parameters().get(0).equals(target.userVar())
-                    && !(call.args().get(0) instanceof TypedVariable ov
-                            && fl.parameters().get(0).equals(ov.name()))) {
-                throw new NotImplementedException("tdsContains function"
-                        + " parameter '" + fl.parameters().get(0)
-                        + "' does not bind the filter variable —"
-                        + " renamed-parameter binding is not built yet");
-            }
-            TypedSpec outer = rewrite(
-                    fl.body().get(fl.body().size() - 1));
-            Type.Column tc0 = tRow.columns().get(0);
-            String tv = "_tc";
-            // (the equality tdsContains is defined by: the function's own -- lite's, or a door's)
-            TypedSpec eqT = new TypedNativeCall(eqCalleeOf(call.callee().id()),
-                    List.of(outer,
-                            new TypedPropertyAccess(
-                                    new TypedVariable(tv, new ExprType(
-                                            tRow,
-                                            Multiplicity.Bounded.ONE)),
-                                    tc0.name(),
-                                    new ExprType(tc0.type(),
-                                            tc0.multiplicity()))),
-                    new ExprType(Type.Primitive.BOOLEAN,
-                            Multiplicity.Bounded.ONE));
-            TypedLambda tPred = new TypedLambda(List.of(tv),
-                    List.of(eqT),
-                    new ExprType(new Type.FunctionType(
-                            List.of(new Type.Param(tRow,
-                                    Multiplicity.Bounded.ONE)),
-                            new Type.Param(Type.Primitive.BOOLEAN,
-                                    Multiplicity.Bounded.ONE)),
-                            Multiplicity.Bounded.ONE));
-            TypedSpec tFiltered = new TypedFilter(tq.relation(), tPred,
-                    tq.relation().info(), TypedFilter.Stamp.NONE /* constructed EXISTS equality; kind open, push 10 */);
-            return new TypedNativeCall(neCallee(),
-                    List.of(tFiltered), n.info());
-    }
-
-    /** tdsContains CROSS-OPERATION form (task #78): the cross lambda's
-     * first param reads the PROJECTED outer row ($a.getString(id_i) =
-     * the i-th function evaluated over the object), the second reads the
-     * TDS relation row ($b.getString(col) = column read) — the body
-     * rewrites into the EXISTS filter predicate over the tds relation. */
-    private TypedSpec rewriteTdsContainsCross(TypedNativeCall call,
-            TypedSpec n) {
-        InQueryRead tq = target.inQueryReads().get(n);
-        if (tq == null) {
+        InQueryRead tds = target.inQueryReads().get(n);
+        if (tds == null) {
             throw new NotImplementedException("tdsContains whose TDS"
                     + " argument is not a resolvable relation chain"
                     + " is not supported yet");
         }
-        TypedSpec fns = call.args().get(1);
-        List<TypedSpec> fnList = fns instanceof TypedCollection tcol
-                ? tcol.elements() : List.of(fns);
-        TypedSpec idsA = call.args().get(2);
-        List<TypedSpec> idList = idsA instanceof TypedCollection icol
-                ? icol.elements() : List.of(idsA);
-        if (fnList.size() != idList.size()) {
-            throw new NotImplementedException("tdsContains cross form:"
-                    + " functions/ids arity mismatch");
+        List<TypedSpec> values = ((TypedCollection) call.args().get(1)).elements().stream().map(this::rewrite).toList();
+        Type.RelationType row = Type.requireRelationSchema(tds.relation().info().type());
+        String rowVar = "_tc";
+        TypedSpec holds = call.args().size() == 3
+                ? sameCells(values, row, rowVar, eqCalleeOf(call.callee().id()))
+                : crossOperation(call, values, row, rowVar);
+        TypedLambda predicate = new TypedLambda(List.of(rowVar), List.of(holds),
+                new ExprType(new Type.FunctionType(List.of(new Type.Param(row, Multiplicity.Bounded.ONE)),
+                        new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE)), Multiplicity.Bounded.ONE));
+        return new TypedNativeCall(neCallee(), List.of(new TypedFilter(tds.relation(), predicate, tds.relation().info(),
+                TypedFilter.Stamp.NONE /* constructed EXISTS equality; kind open, push 10 */)), n.info());
+    }
+
+    /** Each value equal to its column's cell, by {@code equal}: the function's own equality, lite's or a door's. */
+    private TypedSpec sameCells(List<TypedSpec> values, Type.RelationType row, String rowVar, TypedFunction equal) {
+        if (values.size() != row.columns().size()) {
+            throw new com.legend.error.TypeInferenceException("Number of functions doesn't match TDS columns, Functions"
+                    + " number: " + values.size() + ", TDSColumns number: " + row.columns().size());
         }
-        Map<String, TypedSpec> outerById = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < fnList.size(); i++) {
-            if (!(idList.get(i) instanceof
-                    com.legend.compiler.spec.typed.TypedCString idc)) {
-                throw new NotImplementedException("tdsContains cross form:"
-                        + " non-literal id");
+        ExprType bool = new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE);
+        TypedSpec all = null;
+        for (int i = 0; i < values.size(); i++) {
+            TypedSpec same = new TypedNativeCall(equal, List.of(values.get(i), cell(row.columns().get(i), row, rowVar)), bool);
+            all = all == null ? same : new TypedNativeCall(java.util.Objects.requireNonNull(target.regs().andCallee(),
+                    "registries built without an and callee"), List.of(all, same), bool);
+        }
+        return java.util.Objects.requireNonNull(all, "a table has a column");
+    }
+
+    private static TypedSpec cell(Type.Column c, Type.RelationType row, String rowVar) {
+        return new TypedPropertyAccess(new TypedVariable(rowVar, new ExprType(row, Multiplicity.Bounded.ONE)), c.name(),
+                new ExprType(c.type(), c.multiplicity()));
+    }
+
+    /** The call's own operation of two rows, the first the object's values under the call's names. */
+    private TypedSpec crossOperation(TypedNativeCall call, List<TypedSpec> values, Type.RelationType row, String rowVar) {
+        TypedSpec names = call.args().get(2);
+        List<TypedSpec> ids = names instanceof TypedCollection several ? several.elements() : List.of(names);
+        if (ids.size() != values.size()) {
+            throw new NotImplementedException("tdsContains cross form: functions/ids arity mismatch");
+        }
+        Map<String, TypedSpec> byName = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < ids.size(); i++) {
+            if (!(ids.get(i) instanceof com.legend.compiler.spec.typed.TypedCString id)) {
+                throw new NotImplementedException("tdsContains cross form: non-literal id");
             }
-            TypedSpec f = fnList.get(i);
-            if (!(f instanceof TypedLambda fl)
-                    || fl.parameters().size() != 1 || fl.body().isEmpty()
-                    || (!fl.parameters().get(0).equals(target.userVar())
-                            && !(call.args().get(0) instanceof TypedVariable ov
-                                && fl.parameters().get(0).equals(ov.name())))) {
-                throw new NotImplementedException("tdsContains cross form:"
-                        + " function is not a plain lambda over the filter"
-                        + " variable");
-            }
-            outerById.put(idc.value(),
-                    rewrite(fl.body().get(fl.body().size() - 1)));
+            byName.put(id.value(), values.get(i));
         }
-        if (!(call.args().get(4) instanceof TypedLambda cross)
-                || cross.parameters().size() != 2 || cross.body().isEmpty()) {
-            throw new NotImplementedException("tdsContains cross form:"
-                    + " crossOperation is not a 2-param lambda");
+        if (!(call.args().get(4) instanceof TypedLambda cross) || cross.parameters().size() != 2 || cross.body().size() != 1) {
+            throw new NotImplementedException("tdsContains cross form: crossOperation is not a 2-param lambda");
         }
-        Type.RelationType tRow =
-                Type.requireRelationSchema(tq.relation().info().type());
-        String tv = "_tc";
-        TypedSpec pred = crossCellSubst(
-                cross.body().get(cross.body().size() - 1),
-                cross.parameters().get(0), cross.parameters().get(1),
-                outerById, tRow, tv);
-        TypedLambda tPred = new TypedLambda(List.of(tv), List.of(pred),
-                new ExprType(new Type.FunctionType(
-                        List.of(new Type.Param(tRow,
-                                Multiplicity.Bounded.ONE)),
-                        new Type.Param(Type.Primitive.BOOLEAN,
-                                Multiplicity.Bounded.ONE)),
-                        Multiplicity.Bounded.ONE));
-        TypedSpec tFiltered = new TypedFilter(tq.relation(), tPred,
-                tq.relation().info(), TypedFilter.Stamp.NONE /* constructed EXISTS equality; kind open, push 10 */);
-        return new TypedNativeCall(neCallee(),
-                List.of(tFiltered), n.info());
+        return crossCellSubst(cross.body().get(0), cross.parameters().get(0), cross.parameters().get(1), byName, row, rowVar);
     }
 
     /** Substitute cross-lambda cell reads: {@code $a.getString(id)} — the
@@ -716,10 +659,7 @@ final class Substitution {
                                         + " cross form: column '"
                                         + col + "' is not on the"
                                         + " TDS relation"));
-                return new TypedPropertyAccess(
-                        new TypedVariable(tv, new ExprType(tRow,
-                                Multiplicity.Bounded.ONE)),
-                        c.name(), new ExprType(c.type(), c.multiplicity()));
+                return cell(c, tRow, tv);
             }
         }
         if (e instanceof TypedNativeCall c2) {
@@ -859,8 +799,10 @@ final class Substitution {
         if (n instanceof TypedMap m
                 && m.mapper().parameters().size() == 1
                 && m.mapper().body().size() == 1
-                && pathOf(m.mapper().body().get(0),
-                        m.mapper().parameters().get(0)) != null) {
+                && (m.mapper().body().get(0) instanceof TypedVariable itself
+                        && itself.name().equals(m.mapper().parameters().get(0))
+                        || pathOf(m.mapper().body().get(0),
+                                m.mapper().parameters().get(0)) != null)) {
             return pathOf(inlineParam(m.mapper().body().get(0),
                     m.mapper().parameters().get(0), m.source()), userVar);
         }
@@ -885,7 +827,7 @@ final class Substitution {
         // consumed by the SUBTYPE_KEY switch arm instead
         if (n instanceof TypedPropertyAccess pa0
                 && pa0.source() instanceof TypedNativeCall sc
-                && com.legend.builtin.NativeFn.SubtypeForm.of(sc.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                && com.legend.builtin.NativeFn.SubtypeForm.isDowncast(sc.callee().id())
                 && !sc.args().isEmpty()
                 && Type.asClassType(sc.info().type()) instanceof Type.ClassType sct) {
             // IDENTITY cast (subType(@Product) over a Product-typed nav —
@@ -909,7 +851,7 @@ final class Substitution {
             out.add(comp);
             return out;
         }
-        if (!(n instanceof TypedPropertyAccess pa)) {
+        if (!(n instanceof TypedPropertyAccess pa) || isNameOfAValue(pa)) {
             return null;
         }
         if (pa.source() instanceof TypedVariable v && v.name().equals(userVar)) {
@@ -922,6 +864,11 @@ final class Substitution {
         List<String> out = new ArrayList<>(inner);
         out.add(pa.property());
         return out;
+    }
+
+    /** Whether {@code pa} reads the name of an enumeration's value: that value as text, no step from an object. */
+    static boolean isNameOfAValue(TypedPropertyAccess pa) {
+        return pa.source().info().type() instanceof Type.EnumType && pa.property().equals("name");
     }
 
     /** The CALL-position arms (emptiness/exists family, membership
@@ -949,6 +896,7 @@ final class Substitution {
                 var partial = embeddedPartialOf(
                         target.bindings().get(headPath.get(0)));
                 if (partial != null && predLeavesIn(pl, partial)) {
+                    DocumentInstance.notWhole(partial, headPath.get(0));
                     return rewriteEmbeddedExists(pl, partial);
                 }
             }
@@ -1109,13 +1057,13 @@ final class Substitution {
                                             + " in-subquery column '"
                                             + q.column() + "' missing"));
                     TypedSpec eq = new TypedNativeCall(eqCalleeOf(mkey),
-                            List.of(new TypedPropertyAccess(
+                            List.of(member(new TypedPropertyAccess(
                                             new TypedVariable(qv, new ExprType(
                                                     qRow, Multiplicity.Bounded.ONE)),
                                             java.util.Objects.requireNonNull(q.column()),
                                             new ExprType(qc.type(),
-                                                    qc.multiplicity())),
-                                    rewrite(singletonNeedle(needle))),
+                                                    qc.multiplicity()))),
+                                    member(rewrite(singletonNeedle(needle)))),
                             new ExprType(Type.Primitive.BOOLEAN,
                                     Multiplicity.Bounded.ONE));
                     TypedLambda qPred = new TypedLambda(List.of(qv),
@@ -1362,28 +1310,9 @@ final class Substitution {
             // MULTI-HOP through NESTED EMBEDDED ctors ($p.firm.address.name
             // over a denormalized mapping): walk the ^Inner(...) chain to
             // the leaf expression — parent-alias reads all the way down
-            TypedSpec cur = target.bindings().get(path.get(0));
-            int hop = 1;
-            while (cur != null && hop < path.size()) {
-                TypedSpec inner = cur;
-                if (inner instanceof TypedNativeCall c1 && c1.args().size() == 1
-                        && com.legend.builtin.Pure.isToOneCall(c1.callee().qualifiedName())) {
-                    inner = c1.args().get(0);
-                }
-                var ow = otherwiseOf(inner);
-                if (ow != null) {
-                    inner = ow.args().get(0);
-                }
-                if (inner instanceof TypedNewInstance ni
-                        && ni.properties().containsKey(path.get(hop))) {
-                    cur = ni.properties().get(path.get(hop));
-                    hop++;
-                } else {
-                    cur = null;
-                }
-            }
+            TypedSpec cur = embeddedAt(target.bindings().get(path.get(0)), path, 1);
             if (cur != null) {
-                return renameRowVar(cur);
+                return renameRowVar(DocumentInstance.notWhole(cur, path.get(path.size() - 1)));
             }
             // HEAD-JOIN + EMBEDDED TAIL ($p.employees.address.name — the
             // assoc TARGET maps 'address' as an embedded ctor): walk the
@@ -1393,27 +1322,7 @@ final class Substitution {
             // through loud below.
             if (target.assocs().containsKey(path.get(0))) {
                 AssocSub ha = target.assocs().get(path.get(0));
-                TypedSpec curT = ha.targetBindings().get(path.get(1));
-                int h = 2;
-                while (curT != null && h < path.size()) {
-                    TypedSpec inner4 = curT;
-                    if (inner4 instanceof TypedNativeCall c4
-                            && c4.args().size() == 1
-                            && com.legend.builtin.Pure.isToOneCall(c4.callee().qualifiedName())) {
-                        inner4 = c4.args().get(0);
-                    }
-                    var ow4 = otherwiseOf(inner4);
-                    if (ow4 != null) {
-                        inner4 = ow4.args().get(0);
-                    }
-                    if (inner4 instanceof TypedNewInstance ni4
-                            && ni4.properties().containsKey(path.get(h))) {
-                        curT = ni4.properties().get(path.get(h));
-                        h++;
-                    } else {
-                        curT = null;
-                    }
-                }
+                TypedSpec curT = embeddedAt(ha.targetBindings().get(path.get(1)), path, 2);
                 if (curT != null && !(curT instanceof TypedNewInstance)) {
                     return assocBindingRead(ha, path.get(path.size() - 1), curT);
                 }
@@ -1473,7 +1382,21 @@ final class Substitution {
                 && m.source().info().multiplicity() instanceof
                         com.legend.compiler.element.type.Multiplicity.Bounded mb
                 && mb.isMany()
-                && pathOf(m.source(), target.userVar()) == null;
+                && (pathOf(m.source(), target.userVar()) == null || listOfADocument(m.source()));
+    }
+
+    /** Whether {@code source} is a property whose values a JSON document holds as one list, where a table's to-many
+     *  property is read a row a value. */
+    private boolean listOfADocument(TypedSpec source) {
+        List<String> path = pathOf(source, target.userVar());
+        TypedSpec held = path == null || path.size() != 1 ? null : target.bindings().get(path.get(0));
+        return held != null && held.info().multiplicity().requireBounded("resolution").isMany() && readsADocument(held);
+    }
+
+    private static boolean readsADocument(TypedSpec n) {
+        return n instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_LEGEND_LITE_VALUES_IN.contains(c.callee().id())
+                || n instanceof TypedCast d && d.pure()
+                || n.children().stream().anyMatch(Substitution::readsADocument);
     }
 
     /** ->map(l|...) over a navigation IS the auto-map spelling
@@ -1491,22 +1414,31 @@ final class Substitution {
     /**
      * A FUNCTION IS NOT APPLIED TO NO VALUE (the user's ruling of 2026-11-28, "Yes fix all map family"):
      * {@code applied} is {@code m}'s function with its parameter read as {@code m}'s source, the auto-map
-     * spelling. Where the source is ONE VALUE that may hold nothing (a primitive property declared {@code [0..1]}),
-     * that answers a value for an object whose property is empty wherever the function does not hang on its
-     * parameter alone: {@code $r.i->map(x | 7)} answered 7, {@code $r.s->map(x | $x + $r.s2->toOne())} answered
-     * {@code s2}'s text (measured 2026-11-28 on DuckDB, H2 and SQLite; Pure's map over no element is no element).
-     * So the application answers only where the source holds a value. A class's navigation is the property path it
-     * always was (empty where the object is absent), and a value that always holds one is applied as before: no
-     * statement of theirs grows.
+     * spelling. Where the source is a value that may hold nothing (a primitive property declared {@code [0..1]}, or
+     * one read through a navigation to many, a row an element), that answers a value for an object whose property is
+     * empty wherever the function does not hang on its parameter alone: {@code $r.i->map(x | 7)} answered 7. So the
+     * application answers only where the source holds a value. A class's navigation is applied as before (a property
+     * path is empty where the object is absent; another body is not: a KNOWN GAP), and so is a value that always holds
+     * one: no statement of theirs grows.
      */
     private TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied) {
         TypedFunction holdsAValue = target.regs().isNotEmptyCallee();
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
+                && !com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(m.source().info().multiplicity())
+                && !readsVariable(m.mapper().body().get(0), m.mapper().parameters().get(0))) {
+            // applied, it would be a value for every row, however many objects there are
+            throw new NotImplementedException("a value that reads nothing of the objects it is worked out for, where"
+                    + " there may be none or several of them, is not supported yet");
+        }
+        if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
-                || held.lower() != 0 || held.upper() == null || held.upper() != 1) {
+                || held.lower() != 0 || readOf(m.mapper())) {
             return applied;
         }
+        // (a navigation to many is read a row an element, so the element there is asked, not the navigation)
+        TypedSpec element = m.source().withInfo(new com.legend.compiler.element.type.ExprType(m.source().info().type(),
+                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE));
         if (holdsAValue == null) {
             // (a scope built with no callees -- a nested filter's own, an association's join condition: their
             // registries carry none, and a missing isNotEmpty is how other rewrites here know to stand aside
@@ -1521,10 +1453,18 @@ final class Substitution {
                 ? (b.upper() != null && b.upper() == 1 ? com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE
                         : new com.legend.compiler.element.type.Multiplicity.Bounded(0, b.upper()))
                 : applied.info().multiplicity();
-        return new com.legend.compiler.spec.typed.TypedIf(new TypedNativeCall(holdsAValue, List.of(m.source()),
+        return new com.legend.compiler.spec.typed.TypedIf(new TypedNativeCall(holdsAValue, List.of(element),
                 com.legend.compiler.element.type.ExprType.one(Type.Primitive.BOOLEAN)), applied,
                 java.util.Optional.empty(), new com.legend.compiler.element.type.ExprType(applied.info().type(),
                         answered));
+    }
+
+    /** Whether {@code each}, a function of one value or object, is that itself or a plain read of it: nothing where
+     *  there is none. Any other function is a value whether or not there is one, so what applies it says where. */
+    static boolean readOf(TypedLambda each) {
+        String of = each.parameters().get(0);
+        TypedSpec value = each.body().get(0);
+        return value instanceof TypedVariable v && v.name().equals(of) || pathOf(value, of) != null;
     }
 
     private static boolean objectSpaceFanOut(TypedMap m) {
@@ -1612,12 +1552,19 @@ final class Substitution {
                         && com.legend.builtin.Pure.isToOneCall(c1.callee().qualifiedName())) {
                     inner = c1.args().get(0);
                 }
+                if (inner instanceof com.legend.compiler.spec.typed.TypedRefusal refused) {
+                    // a property its mapping's typing refused, read whole here: the refusal, in its own words
+                    throw refused.atUse();
+                }
                 // (a Variant-typed property -- a SEMISTRUCTURED column -- is a value the column holds, not
                 // an instance: read whole, as its JSON; the Cypher island's stored lists, 2026-10-16)
+                // (nor is a property mapped to the store's sqlNull(), an empty collection: absent in every row)
                 if (inner instanceof TypedNewInstance
-                        || Type.asClassType(inner.info().type())
+                        || !com.legend.compiler.element.type.PlatformTypes.isNil(inner.info().type())
+                        && Type.asClassType(inner.info().type())
                                 instanceof Type.ClassType ct
                         && !com.legend.compiler.element.type.PlatformTypes.isVariant(ct)) {
+                    DocumentInstance.notWhole(inner, prop);
                     throw new NotImplementedException("class-typed property '$"
                             + target.userVar() + "." + prop + "' used as a whole"
                             + " value is graph output (Phase H4)");
@@ -1988,34 +1935,18 @@ final class Substitution {
                         target.existsSubs().get(pp.get(0)));
             }
         }
-        List<String> path = pathOf(n, target.userVar());
-        if (path != null && path.size() == 2) {
-            return rewritePath(path.get(0), path.get(1), n);
+        if (Pipelines.isHeldToOne(n) && listOfADocument(Pipelines.unwrapToOne(n))) {
+            return n.mapChildren(this::rewrite);
         }
-        if (path != null && path.size() > 2) {
-            return rewriteMultiHop(path, n);
+        List<String> path = pathOf(n, target.userVar());
+        if (path != null && path.size() >= 2) {
+            return absentWith(n, path.size() == 2 ? rewritePath(path.get(0), path.get(1), n) : rewriteMultiHop(path, n));
         }
         String prop = propertyOnUserVar(n, target.userVar());
         if (prop != null) {
             TypedSpec headArm = rewriteHeadProp(prop, n);
             if (headArm != null) {
-                return headArm;
-            }
-        }
-        // XStore property-space LOCAL read (route A):
-        // legacyLocalProperty($row, 'p') is the emission's spelling for a
-        // set-local (+p) property — not a class property, so it rides a
-        // marker; same head dispatch as an ordinary property read.
-        if (n instanceof TypedNativeCall lpc
-                && lpc.callee().qualifiedName().equals(
-                        com.legend.builtin.Pure.LEGACY_LOCAL_PROPERTY_FQN)
-                && lpc.args().get(0) instanceof TypedVariable lpv
-                && lpv.name().equals(target.userVar())
-                && lpc.args().get(1) instanceof
-                        com.legend.compiler.spec.typed.TypedCString lps) {
-            TypedSpec localArm = rewriteHeadProp(lps.value(), n);
-            if (localArm != null) {
-                return localArm;
+                return absentWith(n, headArm);
             }
         }
         TypedSpec hoisted = hoistedRewriteArms(n);
@@ -2027,6 +1958,10 @@ final class Substitution {
             // canonicalized to if(pred, | $p.leaf, | []) in the lift pass,
             // SyntheticHeads.instanceFilterNavRead: one owner, every hop
             // count; the if and the read rewrite through the normal arms)
+            case TypedPropertyAccess pa when isNameOfAValue(pa) -> {
+                TypedSpec value = rewrite(pa.source());
+                yield value.withInfo(new ExprType(pa.info().type(), value.info().multiplicity()));
+            }
             case TypedPropertyAccess pa when unliftedFilteredRead(pa) ->
                     throw unliftedWall(pa);   // §4AD 5+7 route totality
             case TypedPropertyAccess pa when subTypeLeafRead(pa) != null ->
@@ -2062,10 +1997,13 @@ final class Substitution {
                 // ->map(b|1)->sum() collapsed to the constant) — reducer
                 // aggregation registers via the demand scan; reaching here
                 // means the scan missed it, which stays a loud wall.
+                // (a list value's map is never inlined: it is worked out
+                // in place, and the reducer is a function of that list)
                 if (CorrelatedSubselects.isAggregate(c)
                         && !c.args().isEmpty()
                         && c.args().get(0) instanceof TypedMap rm
                         && !Type.isRelation(rm.source().info().type())
+                        && !listValueMap(rm)
                         && pathOf(rm.mapper().body().get(0),
                                 rm.mapper().parameters().get(0)) == null) {
                     throw new NotImplementedException(
@@ -2076,6 +2014,7 @@ final class Substitution {
                 }
                 yield c.mapChildren(this::rewrite);
             }
+            case com.legend.compiler.spec.typed.TypedSubQuery q -> q.mapChildren(this::rewrite);
             case TypedCollection c -> c.mapChildren(this::rewrite);
             // ->cast(@T) over an object-space value: the cast rides, the
             // source substitutes (the in([...]) family spells casts over
@@ -2118,7 +2057,9 @@ final class Substitution {
             case TypedCBoolean ignored -> n;
             case TypedCDate ignored -> n;
             case com.legend.compiler.spec.typed.TypedCTime ignored -> n;
+            case com.legend.compiler.spec.typed.TypedMissingCell ignored -> n;
             case TypedEnumValue ignored -> n;
+            case com.legend.compiler.spec.typed.TypedTypeRef ignored -> n;
             // CONSTRUCTED RELATION MATERIAL (R2): a nested scope's rewrite
             // (innerRegs — R1a) builds exists/leaf relations whose nodes
             // then flow through the OUTER correlation re-pass. They are
@@ -2127,6 +2068,8 @@ final class Substitution {
             // reads left verbatim by the inner scope correlate here).
             // OBJECT-SPACE filters (class-typed sources) stay loud below.
             case TypedTableReference ignored -> n;
+            // the values its function is called with may be this row's
+            case com.legend.compiler.spec.typed.TypedDeployedRead read -> read.mapChildren(this::rewrite);
             case TypedFilter f when Type.isRelation(f.source().info().type()) ->
                     // body-only rewrite: the lambda's OWN param binds its
                     // relation row and must survive (rewriteLambda would
@@ -2172,14 +2115,10 @@ final class Substitution {
                                 + " not β-reduce and cannot lower to"
                                 + " SQL (H2 vocabulary)");
             }
-            default -> {
-                String shape = String.valueOf(n);
-                throw new NotImplementedException(
-                        "object-space expression node " + n.getClass().getSimpleName()
-                                + " is not substitutable yet (H2 vocabulary):"
-                                + " " + (shape.length() > 220
-                                        ? shape.substring(0, 220) + "…" : shape));
-            }
+            // a property its mapping's typing refused, read here: the refusal, in its own words
+            case com.legend.compiler.spec.typed.TypedRefusal refused -> throw refused.atUse();
+            default -> throw new NotImplementedException("object-space expression node " + n.getClass().getSimpleName()
+                    + " is not substitutable yet (H2 vocabulary)");
         };
     }
 
@@ -2466,6 +2405,14 @@ final class Substitution {
         return rebuilt;
     }
 
+    /** {@code read}, what {@code navigation} is read as, absent where the navigation is: its column says only that
+     *  its own table has a value on every row, not that every row reaches one. */
+    private static TypedSpec absentWith(TypedSpec navigation, TypedSpec read) {
+        return navigation.info().multiplicity().equals(Multiplicity.Bounded.ZERO_ONE)
+                && read.info().multiplicity().equals(Multiplicity.Bounded.ONE)
+                ? read.withInfo(new ExprType(read.info().type(), Multiplicity.Bounded.ZERO_ONE)) : read;
+    }
+
     /** {@code $p.head.leaf}: embedded ctor look-through, or association leaf. */
     private TypedSpec rewritePath(String head, String leaf, TypedSpec original) {
         // the generated milestone STRUCT: $p.milestoning.from/.thru reads
@@ -2495,6 +2442,10 @@ final class Substitution {
             if (inner instanceof TypedNativeCall c && c.args().size() == 1
                     && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
                 inner = c.args().get(0);
+            }
+            if (inner instanceof com.legend.compiler.spec.typed.TypedRefusal refused) {
+                // the head is a property the typer refused: this query reads it, so it is refused here, at use
+                throw refused.atUse();
             }
             // A class-typed navigate-slot read ($row.alias): the step was
             // demanded and registered under this HEAD — dispatch like an
@@ -2530,7 +2481,7 @@ final class Substitution {
                             + target.classFqn() + "' is not mapped in mapping '"
                             + target.mappingFqn() + "'", target.classFqn());
                 }
-                return renameRowVar(leafExpr);
+                return renameRowVar(DocumentInstance.notWhole(leafExpr, leaf));
             }
             // OTHERWISE per-leaf dispatch (V1 §D.5): leaf in the embedded
             // partial => parent-alias read, no join; any other leaf =>
@@ -2545,14 +2496,16 @@ final class Substitution {
                 }
                 return assocLeaf(head, leaf);
             }
-            if (inner instanceof TypedNewInstanceCast) {
+            if (inner instanceof TypedNewInstanceCast cast) {
                 // H5c cast-nav: the head registered as an UPSTREAM
                 // association hop whose AssocSub carries the cast
                 // target's COMPOSED bindings — dispatch like any assoc
                 if (target.assocs().containsKey(head)) {
                     return assocLeaf(head, leaf);
                 }
-                throw new NotImplementedException("navigation '$" + target.userVar()
+                CatalogFeature feature = ClassSources.classProperty(cast);
+                throw new NotImplementedException(feature,
+                        "navigation '$" + target.userVar()
                         + "." + head + "." + leaf + "' crosses a MODEL-TO-MODEL"
                         + " cast binding — not supported yet (H5c)");
             }
@@ -2735,6 +2688,10 @@ final class Substitution {
     private static TypedSpec milestoneColumnRead(String column, String rowVar,
             Type.RelationType row, String prefix, TypedSpec original) {
         String name = prefix + column;
+        if (column.equals(com.legend.compiler.spec.DatedReads.NO_TIME) && original instanceof TypedPropertyAccess read) {
+            throw com.legend.compiler.spec.DatedReads.noTimesOfItsOwn(read.source().info().type().typeName(),
+                    read.property());
+        }
         // EXACT match first; case-insensitive only when UNIQUE (audit 23
         // #75: two case-differing columns read whichever came first)
         Type.Column ci = null;
@@ -2771,6 +2728,21 @@ final class Substitution {
     /** Replace reads of {@code param} with {@code source} — the auto-map
      * inliner ({@code ->map(l|$l.prop)} flattens to the property path). */
     static TypedSpec inlineParam(TypedSpec n, String param, TypedSpec source) {
+        if (source.info().multiplicity().isMany() && !(source instanceof TypedVariable) && readsAgain(n, source)) {
+            // put on the list's rows, the read would be the item's own: one row, where it is every row of the list
+            throw new NotImplementedException("a list read again inside a function of each of its items, other than in"
+                    + " a question about it (its size, a sum, whether one is there), is not supported yet");
+        }
+        return inlined(n, param, source);
+    }
+
+    /** Whether {@code n} reads {@code list} outside the questions it asks. */
+    private static boolean readsAgain(TypedSpec n, TypedSpec list) {
+        return !(n instanceof com.legend.compiler.spec.typed.TypedSubQuery)
+                && (n.equals(list) || n.children().stream().anyMatch(c -> readsAgain(c, list)));
+    }
+
+    private static TypedSpec inlined(TypedSpec n, String param, TypedSpec source) {
         if (n instanceof TypedVariable v && v.name().equals(param)) {
             return source;
         }
@@ -2778,25 +2750,36 @@ final class Substitution {
             case TypedVariable v -> v;
             // structural family: children inline, withChildren reassembles
             case TypedPropertyAccess pa ->
-                    pa.mapChildren(k -> inlineParam(k, param, source));
+                    pa.mapChildren(k -> inlined(k, param, source));
             case TypedMilestonedAccess ma ->
-                    ma.mapChildren(k -> inlineParam(k, param, source));
+                    ma.mapChildren(k -> inlined(k, param, source));
             case TypedNativeCall c ->
-                    c.mapChildren(k -> inlineParam(k, param, source));
+                    c.mapChildren(k -> inlined(k, param, source));
             case TypedIf i ->
-                    i.mapChildren(k -> inlineParam(k, param, source));
+                    i.mapChildren(k -> inlined(k, param, source));
             case TypedCollection c ->
-                    c.mapChildren(k -> inlineParam(k, param, source));
+                    c.mapChildren(k -> inlined(k, param, source));
             // structural relation ops in the mapper body (a filtered/
             // mapped/sorted collection expression): children inline; the
             // TypedLambda arm's shadow + capture guards apply to their
             // inner lambdas exactly as anywhere else
             case TypedFilter f ->
-                    f.mapChildren(k -> inlineParam(k, param, source));
+                    f.mapChildren(k -> inlined(k, param, source));
             case TypedMap m ->
-                    m.mapChildren(k -> inlineParam(k, param, source));
+                    m.mapChildren(k -> inlined(k, param, source));
+            case com.legend.compiler.spec.typed.TypedSubQuery q -> {
+                if (!Questions.readsVar(q.query(), param)) {
+                    yield q.mapChildren(k -> inlined(k, param, source));
+                }
+                if (!(source instanceof TypedVariable row)) {
+                    throw new IllegalStateException("resolver bug: a question asked of '" + param
+                            + "' was put where another value is before it was planned");
+                }
+                yield new com.legend.compiler.spec.typed.TypedSubQuery(row.name(), inlined(q.query(), param, row),
+                        q.holes(), q.reads().stream().map(k -> inlined(k, param, row)).toList(), q.info());
+            }
             case com.legend.compiler.spec.typed.TypedSortBy sb ->
-                    sb.mapChildren(k -> inlineParam(k, param, source));
+                    sb.mapChildren(k -> inlined(k, param, source));
             case TypedCString ignored -> n;
             case TypedCInteger ignored -> n;
             case TypedCFloat ignored -> n;
@@ -2804,6 +2787,7 @@ final class Substitution {
             case TypedCBoolean ignored -> n;
             case TypedCDate ignored -> n;
             case com.legend.compiler.spec.typed.TypedCTime ignored -> n;
+            case com.legend.compiler.spec.typed.TypedMissingCell ignored -> n;
             case TypedEnumValue ignored -> n;
             case com.legend.compiler.spec.typed.TypedTypeRef ignored -> n;
             case TypedLambda l -> {
@@ -2822,7 +2806,7 @@ final class Substitution {
                     }
                 }
                 yield new TypedLambda(l.parameters(), l.body().stream().map(b ->
-                        inlineParam(b, param, source)).toList(), l.info());
+                        inlined(b, param, source)).toList(), l.info());
             }
             default -> throw new NotImplementedException(
                     "auto-map mapper body node " + n.getClass().getSimpleName()
@@ -2853,6 +2837,13 @@ final class Substitution {
     private static TypedSpec singletonNeedle(TypedSpec v) {
         return v instanceof com.legend.compiler.spec.typed.TypedCollection tc
                 && tc.elements().size() == 1 ? tc.elements().get(0) : v;
+    }
+
+    /** {@code side} of a membership's comparison, as a value that is there: a list holds no empty, and an empty is in
+     *  no list, so two that are not there are not a match. */
+    private static TypedSpec member(TypedSpec side) {
+        return Multiplicity.Bounded.ZERO_ONE.equals(side.info().multiplicity())
+                ? side.withInfo(new ExprType(side.info().type(), Multiplicity.Bounded.ONE)) : side;
     }
 
     private TypedSpec rewriteMembershipExists(ExistsSub ex, String leaf,
@@ -2890,7 +2881,7 @@ final class Substitution {
                     + "' (membership crossing leaf)", ex.targetClassFqn());
         }
         TypedSpec eq = new TypedNativeCall(eqCalleeOf(membership),
-                List.of(leafBinding, rewrite(singletonNeedle(needle))),
+                List.of(member(leafBinding), member(rewrite(singletonNeedle(needle)))),
                 new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE));
         TypedLambda memberPred = new TypedLambda(List.of(ex.targetRowVar()),
                 List.of(eq), predType);
@@ -3206,7 +3197,7 @@ final class Substitution {
      * registries never saw the scan) stays loud. */
     private @com.legend.base.Nullable TypedSpec subTypeLeafRead(TypedPropertyAccess pa) {
         if (!(pa.source() instanceof TypedNativeCall nc)
-                || com.legend.builtin.NativeFn.SubtypeForm.of(nc.callee().id()).orElse(null) != com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                || !com.legend.builtin.NativeFn.SubtypeForm.isDowncast(nc.callee().id())
                 || nc.args().isEmpty()
                 || !(nc.args().get(0) instanceof TypedVariable v)
                 || !v.name().equals(target.userVar())
@@ -3495,27 +3486,29 @@ final class Substitution {
         return r instanceof TypedNewInstance ? null : r;
     }
 
-    private static @com.legend.base.Nullable TypedSpec descendLeaf(
-            @com.legend.base.Nullable TypedSpec cur, List<String> path, int hop) {
-        int h = hop;
-        while (cur != null && h < path.size()) {
-            TypedSpec inner = cur;
-            if (inner instanceof TypedNativeCall c && c.args().size() == 1
-                    && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
-                inner = c.args().get(0);
+    /** What {@code cs} maps the property at {@code path} to, an embedded object's among them; null where it maps none. */
+    static @com.legend.base.Nullable TypedSpec bindingAt(ClassSource cs, List<String> path) {
+        return descendLeaf(cs.bindings().get(path.get(0)), path, 1);
+    }
+
+    /** What the embedded objects {@code value} builds bind from hop {@code at} of {@code path} on; null where one binds
+     *  none. A path through a property its mapping's typing refused is refused, in its own words. */
+    private static @com.legend.base.Nullable TypedSpec embeddedAt(
+            @com.legend.base.Nullable TypedSpec value, List<String> path, int at) {
+        TypedSpec cur = value;
+        for (int hop = at; cur != null && hop < path.size(); hop++) {
+            if (Pipelines.unwrapToOne(cur) instanceof com.legend.compiler.spec.typed.TypedRefusal refused) {
+                throw refused.atUse();
             }
-            var ow = otherwiseOf(inner);
-            if (ow != null) {
-                inner = ow.args().get(0);
-            }
-            if (inner instanceof TypedNewInstance ni
-                    && ni.properties().containsKey(path.get(h))) {
-                cur = ni.properties().get(path.get(h));
-                h++;
-            } else {
-                cur = null;
-            }
+            TypedNewInstance built = embeddedPartialOf(cur);
+            cur = built == null ? null : built.properties().get(path.get(hop));
         }
+        return cur;
+    }
+
+    private static @com.legend.base.Nullable TypedSpec descendLeaf(
+            @com.legend.base.Nullable TypedSpec value, List<String> path, int hop) {
+        TypedSpec cur = embeddedAt(value, path, hop);
         if (cur instanceof TypedNativeCall c && c.args().size() == 1
                 && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
             cur = c.args().get(0);

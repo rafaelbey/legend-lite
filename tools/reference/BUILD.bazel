@@ -108,4 +108,29 @@ legend_java_binary(
     deps = _REFERENCE_JARS + ["@rules_java//java/runfiles"],
 )
 
+# ASKING PURE A QUESTION (README.md): the functions `ask::q_<name>(): String[*]` of a file, run by legend-pure's own
+# interpreter with legend-engine's core and functions, about 15 s. A measuring tool, never a test:
+#   bazel run //tools/reference:pure_ask -- FILE.pure...
+legend_java_binary(
+    name = "pure_ask",
+    testonly = True,
+    srcs = ["PureAsk.java"],
+    jvm_flags = [
+        "-Xmx5g",
+        "-Xss32m",
+        "-Duser.timezone=GMT",
+    ],
+    main_class = "PureAsk",
+    tags = ["manual"],
+    runtime_deps = [
+        # the interpreted natives of the functions, as PCT's channel B links them
+        "@maven_upstream//:org_finos_legend_engine_legend_engine_pure_runtime_java_extension_interpreted_functions_relation",
+        "@maven_upstream//:org_finos_legend_engine_legend_engine_pure_runtime_java_extension_interpreted_functions_standard",
+        "@maven_upstream//:org_finos_legend_engine_legend_engine_pure_runtime_java_extension_interpreted_functions_unclassified",
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_runtime_java_engine_compiled",
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_runtime_java_extension_interpreted_dsl_tds",
+    ],
+    deps = _REFERENCE_JARS + ["@maven_upstream//:org_finos_legend_pure_legend_pure_runtime_java_engine_interpreted"],
+)
+
 guards_package()

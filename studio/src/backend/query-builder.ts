@@ -21,8 +21,9 @@ export interface BuilderSession {
   /** `jsonToGrammar/lambda`: a lambda as Pure text. */
   lambdaText(lambda: Lambda, style: 'PRETTY' | 'STANDARD'): Promise<string>;
   plane(): Promise<Plane>;
-  /** Puts the model's own test data where the engine reads it (the tab's DuckDB); a server needs none. */
-  loadData?(model: PureModelContextData, text: string): Promise<void>;
+  /** Puts the model's own test data where the engine reads it (the tab's DuckDB); a server needs none. `model` is
+   *  the text's JSON, asked only where a person's file fills a table. */
+  loadData?(text: string, model: () => Promise<PureModelContextData>): Promise<void>;
 }
 
 export interface QueryBuilder {
@@ -45,7 +46,7 @@ export function queryBuilder(session: BuilderSession): QueryBuilder {
     async open(root, elementText, modelText, host) {
       const start = startOf(await session.modelJson(elementText));
       const json = await session.modelJson(modelText);
-      if (session.loadData) await session.loadData(json, modelText);
+      if (session.loadData) await session.loadData(modelText, () => Promise.resolve(json));
       const plane = await session.plane();
       // Query's builder and DataCube's grid with it, read when first opened
       const { openBuilder } = await import('../../../query/src/embed.ts');

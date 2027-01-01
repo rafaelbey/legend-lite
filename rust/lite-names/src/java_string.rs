@@ -274,7 +274,7 @@ record!(KeyExpression, "KeyExpression", value "value", is_add "isAdd", is_local 
 record!(LambdaFunction, "LambdaFunction", parameters "parameters", body "body", pos "pos");
 sealed!(Multiplicity, MultiplicityConcrete, MultiplicityParameter);
 record!(NewInstance, "NewInstance", class_name "className", type_arguments "typeArguments", type_multiplicity_arguments "typeMultiplicityArguments", properties "properties");
-record!(NewInstanceCast, "NewInstanceCast", class_name "className", type_arguments "typeArguments", src "src", target_set_id "targetSetId");
+record!(NewInstanceCast, "NewInstanceCast", class_name "className", type_arguments "typeArguments", src "src");
 record!(NewInstanceKeyBinding, "KeyBinding", key "key", expression "expression");
 record!(PStereotype, "PStereotype", profile "profile", value "value", profile_source_information "profileSourceInformation", source_information "sourceInformation");
 record!(PTag, "PTag", profile "profile", value "value", profile_source_information "profileSourceInformation", source_information "sourceInformation");
@@ -378,7 +378,20 @@ sealed!(
     PackageableElementPtr,
     PureCollection,
     TypeAnnotation,
-    Variable
+    Variable,
+    DataProductAccessor,
+    IngestAccessor
+);
+// main e1ec68ff6f's accessors (stage R): `Record.toString()` of the two records and the qualifier's `name()`. The
+// Rust parser refuses the island that builds one under the swap (ruling 71), so no text reaches these today.
+record!(DataProductAccessor, "DataProductAccessor", product "product", access_point "accessPoint", values "values", pos "pos");
+record!(IngestAccessor, "IngestAccessor", ingest "ingest", dataset "dataset", qualifier "qualifier", pos "pos");
+java_enum!(
+    IngestAccessorQualifier,
+    METADATA,
+    INCOMING,
+    MILESTONED,
+    INCOMING_MILESTONED
 );
 record!(Variable, "Variable", name "name", r#type "type", multiplicity "multiplicity", pos "pos");
 

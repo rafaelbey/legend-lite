@@ -20,28 +20,34 @@ export const REQUEST_KINDS = [
   'queryPrint',
   'queryType',
   'queryPlan',
+  'deploymentPlan',
+  'deploymentRights',
+  'ruleQuery',
   'modelCreateClass',
   'modelCreateAssociation',
   'modelCreateDataSpace',
   'tsItem',
   'tsStatement',
   'fileLoad',
+  'fileLines',
   'remoteMount',
   'snapStream',
   'snapCopy',
   'outputPlan',
   'synthesize',
+  'ingestPlans',
   'authored',
   'sessionSetup',
   'projectData',
   'hostOperations',
   'warm',
+  'deephaven',
 ] as const;
 
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 
 /** Lite API v1's operations, as planner kinds (operation `a/b` is kind `aB`: the spec's naming rule). */
-export const LITE_OPERATIONS = ['modelCheck', 'modelElements', 'queryParse', 'queryPrint', 'queryType', 'queryPlan', 'modelCreateClass', 'modelCreateAssociation', 'modelCreateDataSpace', 'tsItem', 'tsStatement'] as const;
+export const LITE_OPERATIONS = ['modelCheck', 'modelElements', 'queryParse', 'queryPrint', 'queryType', 'queryPlan', 'deploymentPlan', 'deploymentRights', 'ruleQuery', 'modelCreateClass', 'modelCreateAssociation', 'modelCreateDataSpace', 'tsItem', 'tsStatement'] as const;
 
 export type LiteOperation = (typeof LITE_OPERATIONS)[number];
 
@@ -65,6 +71,9 @@ export type RequestBody =
   | { readonly kind: LiteOperation; readonly request: string }
   // a host's own file read into its database, as a plan (B3): the request's JSON (Boundary.fileLoad)
   | { readonly kind: 'fileLoad'; readonly request: string }
+  // a file's lines checked by the runner that is about to send it (Boundary.fileLines): its name and format as its plan says
+  // them and the database, and the file's bytes. It plans nothing (plan-guard.ts NOT_PLANNING)
+  | { readonly kind: 'fileLines'; readonly request: string; readonly bytes: Uint8Array }
   // a remote file mounted, as a plan (B3's Q3): the request's JSON, names and fields only (Boundary.remoteMount)
   | { readonly kind: 'remoteMount'; readonly request: string }
   // a snapshot from a remote plane, as a plan (the user's ruling of 2026-11-11): the request's JSON, the plane by name,
@@ -80,6 +89,8 @@ export type RequestBody =
   // rows the database generates into a declared table, as a plan (SYNTHESIZE, the user's ruling of 2026-11-12): the
   // request's JSON, the table and its knobs, never a row (Boundary.synthesize)
   | { readonly kind: 'synthesize'; readonly request: string }
+  // how a dataset's rows land, as plans: an ingest's make, land and keep (Boundary.ingestPlans; the desk roadmap's C0)
+  | { readonly kind: 'ingestPlans'; readonly request: string }
   // a statement a person wrote, as a plan (Studio's SQL playground, the user's ruling of 2026-11-12): the request's JSON,
   // the database and the person's one text, carried as written (Boundary.authored)
   | { readonly kind: 'authored'; readonly request: string }
@@ -90,7 +101,10 @@ export type RequestBody =
   // a host's named operations on its own database of that type (D5): a JSON array of them, each answered its statements
   | { readonly kind: 'hostOperations'; readonly databaseType: string; readonly operations: string }
   // the planner's boot layer built for a model now, before a person waits on it
-  | { readonly kind: 'warm'; readonly model: string };
+  | { readonly kind: 'warm'; readonly model: string }
+  // a Deephaven server's planning alone, one operation by name with its arguments as a JSON object
+  // (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8; planner.Boundary.deephaven lists them); what a session sends is its runtime's
+  | { readonly kind: 'deephaven'; readonly op: string; readonly args: string };
 
 /** A request as a worker receives it: its id, and where the tab's module lives (a host with its own ignores it). */
 export type Request = RequestBody & { readonly id: number; readonly base?: string };

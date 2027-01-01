@@ -1,0 +1,683 @@
+@@seed V
+P|1|a|1
+P|2|null|2
+P|3|b|null
+F|1|b|c
+F|2|a|null
+@@model V
+###Pure
+Class a::P { id: Integer[1]; nick: String[0..1]; o: a::F[0..1]; }
+Class a::F { nm: String[1]; opt: String[0..1]; }
+###Relational
+Database a::DB
+(
+  Table P (ID INTEGER PRIMARY KEY, NICK VARCHAR(20), F INTEGER)
+  Table F (ID INTEGER PRIMARY KEY, NM VARCHAR(20), OPT VARCHAR(20))
+  Join PF(P.F = F.ID)
+)
+###Mapping
+Mapping a::M
+(
+  *a::P: Relational { ~mainTable [a::DB]P id: [a::DB]P.ID, nick: [a::DB]P.NICK, o[f]: [a::DB]@PF }
+  *a::F[f]: Relational { ~mainTable [a::DB]F nm: [a::DB]F.NM, opt: [a::DB]F.OPT }
+)
+###Connection
+RelationalDatabaseConnection a::C { store: a::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime a::RT { mappings: [ a::M ]; connections: [ a::DB: [ c: a::C ] ]; }
+@@q V n.plain a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->joinStrings('+'), made: x|$x.nick->makeString('+'), size: x|$x.nick->size(), count: x|$x.nick->count(), empty: x|$x.nick->isEmpty(), some: x|$x.nick->isNotEmpty(), first: x|$x.nick->first(), last: x|$x.nick->last(), has: x|$x.nick->contains('b'), any: x|$x.nick->exists(t|$t == 'b'), all1: x|$x.nick->forAll(t|$t == 'b'), max: x|$x.nick->max(), min: x|$x.nick->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.so a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->sort()->joinStrings('+'), made: x|$x.nick->sort()->makeString('+'), size: x|$x.nick->sort()->size(), count: x|$x.nick->sort()->count(), empty: x|$x.nick->sort()->isEmpty(), some: x|$x.nick->sort()->isNotEmpty(), first: x|$x.nick->sort()->first(), last: x|$x.nick->sort()->last(), has: x|$x.nick->sort()->contains('b'), any: x|$x.nick->sort()->exists(t|$t == 'b'), all1: x|$x.nick->sort()->forAll(t|$t == 'b'), max: x|$x.nick->sort()->max(), min: x|$x.nick->sort()->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.sd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->sort({a,b|$b->compare($a)})->joinStrings('+'), made: x|$x.nick->sort({a,b|$b->compare($a)})->makeString('+'), size: x|$x.nick->sort({a,b|$b->compare($a)})->size(), count: x|$x.nick->sort({a,b|$b->compare($a)})->count(), empty: x|$x.nick->sort({a,b|$b->compare($a)})->isEmpty(), some: x|$x.nick->sort({a,b|$b->compare($a)})->isNotEmpty(), first: x|$x.nick->sort({a,b|$b->compare($a)})->first(), last: x|$x.nick->sort({a,b|$b->compare($a)})->last(), has: x|$x.nick->sort({a,b|$b->compare($a)})->contains('b'), any: x|$x.nick->sort({a,b|$b->compare($a)})->exists(t|$t == 'b'), all1: x|$x.nick->sort({a,b|$b->compare($a)})->forAll(t|$t == 'b'), max: x|$x.nick->sort({a,b|$b->compare($a)})->max(), min: x|$x.nick->sort({a,b|$b->compare($a)})->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.di a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->distinct()->joinStrings('+'), made: x|$x.nick->distinct()->makeString('+'), size: x|$x.nick->distinct()->size(), count: x|$x.nick->distinct()->count(), empty: x|$x.nick->distinct()->isEmpty(), some: x|$x.nick->distinct()->isNotEmpty(), first: x|$x.nick->distinct()->first(), last: x|$x.nick->distinct()->last(), has: x|$x.nick->distinct()->contains('b'), any: x|$x.nick->distinct()->exists(t|$t == 'b'), all1: x|$x.nick->distinct()->forAll(t|$t == 'b'), max: x|$x.nick->distinct()->max(), min: x|$x.nick->distinct()->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.rd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->removeDuplicates()->joinStrings('+'), made: x|$x.nick->removeDuplicates()->makeString('+'), size: x|$x.nick->removeDuplicates()->size(), count: x|$x.nick->removeDuplicates()->count(), empty: x|$x.nick->removeDuplicates()->isEmpty(), some: x|$x.nick->removeDuplicates()->isNotEmpty(), first: x|$x.nick->removeDuplicates()->first(), last: x|$x.nick->removeDuplicates()->last(), has: x|$x.nick->removeDuplicates()->contains('b'), any: x|$x.nick->removeDuplicates()->exists(t|$t == 'b'), all1: x|$x.nick->removeDuplicates()->forAll(t|$t == 'b'), max: x|$x.nick->removeDuplicates()->max(), min: x|$x.nick->removeDuplicates()->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.tl a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->tail()->joinStrings('+'), made: x|$x.nick->tail()->makeString('+'), size: x|$x.nick->tail()->size(), empty: x|$x.nick->tail()->isEmpty(), some: x|$x.nick->tail()->isNotEmpty(), first: x|$x.nick->tail()->first(), last: x|$x.nick->tail()->last(), has: x|$x.nick->tail()->contains('b'), any: x|$x.nick->tail()->exists(t|$t == 'b'), all1: x|$x.nick->tail()->forAll(t|$t == 'b'), max: x|$x.nick->tail()->max(), min: x|$x.nick->tail()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V n.in a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->init()->joinStrings('+'), made: x|$x.nick->init()->makeString('+'), size: x|$x.nick->init()->size(), empty: x|$x.nick->init()->isEmpty(), some: x|$x.nick->init()->isNotEmpty(), first: x|$x.nick->init()->first(), last: x|$x.nick->init()->last(), has: x|$x.nick->init()->contains('b'), any: x|$x.nick->init()->exists(t|$t == 'b'), all1: x|$x.nick->init()->forAll(t|$t == 'b'), max: x|$x.nick->init()->max(), min: x|$x.nick->init()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V n.re a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->reverse()->joinStrings('+'), made: x|$x.nick->reverse()->makeString('+'), size: x|$x.nick->reverse()->size(), count: x|$x.nick->reverse()->count(), empty: x|$x.nick->reverse()->isEmpty(), some: x|$x.nick->reverse()->isNotEmpty(), first: x|$x.nick->reverse()->first(), last: x|$x.nick->reverse()->last(), has: x|$x.nick->reverse()->contains('b'), any: x|$x.nick->reverse()->exists(t|$t == 'b'), all1: x|$x.nick->reverse()->forAll(t|$t == 'b'), max: x|$x.nick->reverse()->max(), min: x|$x.nick->reverse()->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.fi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.nick->filter(t|$t != 'a')->makeString('+'), size: x|$x.nick->filter(t|$t != 'a')->size(), count: x|$x.nick->filter(t|$t != 'a')->count(), empty: x|$x.nick->filter(t|$t != 'a')->isEmpty(), some: x|$x.nick->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.nick->filter(t|$t != 'a')->first(), last: x|$x.nick->filter(t|$t != 'a')->last(), has: x|$x.nick->filter(t|$t != 'a')->contains('b'), any: x|$x.nick->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.nick->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.nick->filter(t|$t != 'a')->max(), min: x|$x.nick->filter(t|$t != 'a')->min()])
+@@a
+[1, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.mp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->map(t|$t + '!')->joinStrings('+'), made: x|$x.nick->map(t|$t + '!')->makeString('+'), size: x|$x.nick->map(t|$t + '!')->size(), count: x|$x.nick->map(t|$t + '!')->count(), empty: x|$x.nick->map(t|$t + '!')->isEmpty(), some: x|$x.nick->map(t|$t + '!')->isNotEmpty(), first: x|$x.nick->map(t|$t + '!')->first(), last: x|$x.nick->map(t|$t + '!')->last(), any: x|$x.nick->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.nick->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.nick->map(t|$t + '!')->max(), min: x|$x.nick->map(t|$t + '!')->min()])
+@@a
+[1, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[2, , , 0, 0, true, false, null, null, false, true, null, null]
+[3, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+@@q V n.co a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->concatenate('z')->joinStrings('+'), made: x|$x.nick->concatenate('z')->makeString('+'), size: x|$x.nick->concatenate('z')->size(), empty: x|$x.nick->concatenate('z')->isEmpty(), some: x|$x.nick->concatenate('z')->isNotEmpty(), first: x|$x.nick->concatenate('z')->first(), last: x|$x.nick->concatenate('z')->last(), has: x|$x.nick->concatenate('z')->contains('b'), any: x|$x.nick->concatenate('z')->exists(t|$t == 'b'), all1: x|$x.nick->concatenate('z')->forAll(t|$t == 'b'), max: x|$x.nick->concatenate('z')->max(), min: x|$x.nick->concatenate('z')->min()])
+@@a
+[1, a+z, a+z, 2, false, true, a, z, false, false, false, z, a]
+[2, z, z, 1, false, true, z, z, false, false, false, z, z]
+[3, b+z, b+z, 2, false, true, b, z, true, true, false, z, b]
+@@q V n.sodi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->sort()->distinct()->joinStrings('+'), made: x|$x.nick->sort()->distinct()->makeString('+'), size: x|$x.nick->sort()->distinct()->size(), count: x|$x.nick->sort()->distinct()->count(), empty: x|$x.nick->sort()->distinct()->isEmpty(), some: x|$x.nick->sort()->distinct()->isNotEmpty(), first: x|$x.nick->sort()->distinct()->first(), last: x|$x.nick->sort()->distinct()->last(), has: x|$x.nick->sort()->distinct()->contains('b'), any: x|$x.nick->sort()->distinct()->exists(t|$t == 'b'), all1: x|$x.nick->sort()->distinct()->forAll(t|$t == 'b'), max: x|$x.nick->sort()->distinct()->max(), min: x|$x.nick->sort()->distinct()->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.diso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->distinct()->sort()->joinStrings('+'), made: x|$x.nick->distinct()->sort()->makeString('+'), size: x|$x.nick->distinct()->sort()->size(), count: x|$x.nick->distinct()->sort()->count(), empty: x|$x.nick->distinct()->sort()->isEmpty(), some: x|$x.nick->distinct()->sort()->isNotEmpty(), first: x|$x.nick->distinct()->sort()->first(), last: x|$x.nick->distinct()->sort()->last(), has: x|$x.nick->distinct()->sort()->contains('b'), any: x|$x.nick->distinct()->sort()->exists(t|$t == 'b'), all1: x|$x.nick->distinct()->sort()->forAll(t|$t == 'b'), max: x|$x.nick->distinct()->sort()->max(), min: x|$x.nick->distinct()->sort()->min()])
+@@a
+[1, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.sofi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->sort()->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.nick->sort()->filter(t|$t != 'a')->makeString('+'), size: x|$x.nick->sort()->filter(t|$t != 'a')->size(), count: x|$x.nick->sort()->filter(t|$t != 'a')->count(), empty: x|$x.nick->sort()->filter(t|$t != 'a')->isEmpty(), some: x|$x.nick->sort()->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.nick->sort()->filter(t|$t != 'a')->first(), last: x|$x.nick->sort()->filter(t|$t != 'a')->last(), has: x|$x.nick->sort()->filter(t|$t != 'a')->contains('b'), any: x|$x.nick->sort()->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.nick->sort()->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.nick->sort()->filter(t|$t != 'a')->max(), min: x|$x.nick->sort()->filter(t|$t != 'a')->min()])
+@@a
+[1, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.fiso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->filter(t|$t != 'a')->sort()->joinStrings('+'), made: x|$x.nick->filter(t|$t != 'a')->sort()->makeString('+'), size: x|$x.nick->filter(t|$t != 'a')->sort()->size(), count: x|$x.nick->filter(t|$t != 'a')->sort()->count(), empty: x|$x.nick->filter(t|$t != 'a')->sort()->isEmpty(), some: x|$x.nick->filter(t|$t != 'a')->sort()->isNotEmpty(), first: x|$x.nick->filter(t|$t != 'a')->sort()->first(), last: x|$x.nick->filter(t|$t != 'a')->sort()->last(), has: x|$x.nick->filter(t|$t != 'a')->sort()->contains('b'), any: x|$x.nick->filter(t|$t != 'a')->sort()->exists(t|$t == 'b'), all1: x|$x.nick->filter(t|$t != 'a')->sort()->forAll(t|$t == 'b'), max: x|$x.nick->filter(t|$t != 'a')->sort()->max(), min: x|$x.nick->filter(t|$t != 'a')->sort()->min()])
+@@a
+[1, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+@@q V n.mpso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->map(t|$t + '!')->sort()->joinStrings('+'), made: x|$x.nick->map(t|$t + '!')->sort()->makeString('+'), size: x|$x.nick->map(t|$t + '!')->sort()->size(), count: x|$x.nick->map(t|$t + '!')->sort()->count(), empty: x|$x.nick->map(t|$t + '!')->sort()->isEmpty(), some: x|$x.nick->map(t|$t + '!')->sort()->isNotEmpty(), first: x|$x.nick->map(t|$t + '!')->sort()->first(), last: x|$x.nick->map(t|$t + '!')->sort()->last(), any: x|$x.nick->map(t|$t + '!')->sort()->exists(t|$t == 'b'), all1: x|$x.nick->map(t|$t + '!')->sort()->forAll(t|$t == 'b'), max: x|$x.nick->map(t|$t + '!')->sort()->max(), min: x|$x.nick->map(t|$t + '!')->sort()->min()])
+@@a
+[1, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[2, , , 0, 0, true, false, null, null, false, true, null, null]
+[3, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+@@q V n.somp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.nick->sort()->map(t|$t + '!')->joinStrings('+'), made: x|$x.nick->sort()->map(t|$t + '!')->makeString('+'), size: x|$x.nick->sort()->map(t|$t + '!')->size(), count: x|$x.nick->sort()->map(t|$t + '!')->count(), empty: x|$x.nick->sort()->map(t|$t + '!')->isEmpty(), some: x|$x.nick->sort()->map(t|$t + '!')->isNotEmpty(), first: x|$x.nick->sort()->map(t|$t + '!')->first(), last: x|$x.nick->sort()->map(t|$t + '!')->last(), any: x|$x.nick->sort()->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.nick->sort()->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.nick->sort()->map(t|$t + '!')->max(), min: x|$x.nick->sort()->map(t|$t + '!')->min()])
+@@a
+[1, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[2, , , 0, 0, true, false, null, null, false, true, null, null]
+[3, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+@@q V j.plain a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->joinStrings('+'), made: x|$x.o.nm->makeString('+'), size: x|$x.o.nm->size(), count: x|$x.o.nm->count(), empty: x|$x.o.nm->isEmpty(), some: x|$x.o.nm->isNotEmpty(), first: x|$x.o.nm->first(), last: x|$x.o.nm->last(), has: x|$x.o.nm->contains('b'), any: x|$x.o.nm->exists(t|$t == 'b'), all1: x|$x.o.nm->forAll(t|$t == 'b'), max: x|$x.o.nm->max(), min: x|$x.o.nm->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.so a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->sort()->joinStrings('+'), made: x|$x.o.nm->sort()->makeString('+'), size: x|$x.o.nm->sort()->size(), count: x|$x.o.nm->sort()->count(), empty: x|$x.o.nm->sort()->isEmpty(), some: x|$x.o.nm->sort()->isNotEmpty(), first: x|$x.o.nm->sort()->first(), last: x|$x.o.nm->sort()->last(), has: x|$x.o.nm->sort()->contains('b'), any: x|$x.o.nm->sort()->exists(t|$t == 'b'), all1: x|$x.o.nm->sort()->forAll(t|$t == 'b'), max: x|$x.o.nm->sort()->max(), min: x|$x.o.nm->sort()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.sd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->sort({a,b|$b->compare($a)})->joinStrings('+'), made: x|$x.o.nm->sort({a,b|$b->compare($a)})->makeString('+'), size: x|$x.o.nm->sort({a,b|$b->compare($a)})->size(), count: x|$x.o.nm->sort({a,b|$b->compare($a)})->count(), empty: x|$x.o.nm->sort({a,b|$b->compare($a)})->isEmpty(), some: x|$x.o.nm->sort({a,b|$b->compare($a)})->isNotEmpty(), first: x|$x.o.nm->sort({a,b|$b->compare($a)})->first(), last: x|$x.o.nm->sort({a,b|$b->compare($a)})->last(), has: x|$x.o.nm->sort({a,b|$b->compare($a)})->contains('b'), any: x|$x.o.nm->sort({a,b|$b->compare($a)})->exists(t|$t == 'b'), all1: x|$x.o.nm->sort({a,b|$b->compare($a)})->forAll(t|$t == 'b'), max: x|$x.o.nm->sort({a,b|$b->compare($a)})->max(), min: x|$x.o.nm->sort({a,b|$b->compare($a)})->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.di a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->distinct()->joinStrings('+'), made: x|$x.o.nm->distinct()->makeString('+'), size: x|$x.o.nm->distinct()->size(), count: x|$x.o.nm->distinct()->count(), empty: x|$x.o.nm->distinct()->isEmpty(), some: x|$x.o.nm->distinct()->isNotEmpty(), first: x|$x.o.nm->distinct()->first(), last: x|$x.o.nm->distinct()->last(), has: x|$x.o.nm->distinct()->contains('b'), any: x|$x.o.nm->distinct()->exists(t|$t == 'b'), all1: x|$x.o.nm->distinct()->forAll(t|$t == 'b'), max: x|$x.o.nm->distinct()->max(), min: x|$x.o.nm->distinct()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.rd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->removeDuplicates()->joinStrings('+'), made: x|$x.o.nm->removeDuplicates()->makeString('+'), size: x|$x.o.nm->removeDuplicates()->size(), count: x|$x.o.nm->removeDuplicates()->count(), empty: x|$x.o.nm->removeDuplicates()->isEmpty(), some: x|$x.o.nm->removeDuplicates()->isNotEmpty(), first: x|$x.o.nm->removeDuplicates()->first(), last: x|$x.o.nm->removeDuplicates()->last(), has: x|$x.o.nm->removeDuplicates()->contains('b'), any: x|$x.o.nm->removeDuplicates()->exists(t|$t == 'b'), all1: x|$x.o.nm->removeDuplicates()->forAll(t|$t == 'b'), max: x|$x.o.nm->removeDuplicates()->max(), min: x|$x.o.nm->removeDuplicates()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.tl a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->tail()->joinStrings('+'), made: x|$x.o.nm->tail()->makeString('+'), size: x|$x.o.nm->tail()->size(), empty: x|$x.o.nm->tail()->isEmpty(), some: x|$x.o.nm->tail()->isNotEmpty(), first: x|$x.o.nm->tail()->first(), last: x|$x.o.nm->tail()->last(), has: x|$x.o.nm->tail()->contains('b'), any: x|$x.o.nm->tail()->exists(t|$t == 'b'), all1: x|$x.o.nm->tail()->forAll(t|$t == 'b'), max: x|$x.o.nm->tail()->max(), min: x|$x.o.nm->tail()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V j.in a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->init()->joinStrings('+'), made: x|$x.o.nm->init()->makeString('+'), size: x|$x.o.nm->init()->size(), empty: x|$x.o.nm->init()->isEmpty(), some: x|$x.o.nm->init()->isNotEmpty(), first: x|$x.o.nm->init()->first(), last: x|$x.o.nm->init()->last(), has: x|$x.o.nm->init()->contains('b'), any: x|$x.o.nm->init()->exists(t|$t == 'b'), all1: x|$x.o.nm->init()->forAll(t|$t == 'b'), max: x|$x.o.nm->init()->max(), min: x|$x.o.nm->init()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V j.re a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->reverse()->joinStrings('+'), made: x|$x.o.nm->reverse()->makeString('+'), size: x|$x.o.nm->reverse()->size(), count: x|$x.o.nm->reverse()->count(), empty: x|$x.o.nm->reverse()->isEmpty(), some: x|$x.o.nm->reverse()->isNotEmpty(), first: x|$x.o.nm->reverse()->first(), last: x|$x.o.nm->reverse()->last(), has: x|$x.o.nm->reverse()->contains('b'), any: x|$x.o.nm->reverse()->exists(t|$t == 'b'), all1: x|$x.o.nm->reverse()->forAll(t|$t == 'b'), max: x|$x.o.nm->reverse()->max(), min: x|$x.o.nm->reverse()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.fi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.o.nm->filter(t|$t != 'a')->makeString('+'), size: x|$x.o.nm->filter(t|$t != 'a')->size(), count: x|$x.o.nm->filter(t|$t != 'a')->count(), empty: x|$x.o.nm->filter(t|$t != 'a')->isEmpty(), some: x|$x.o.nm->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.o.nm->filter(t|$t != 'a')->first(), last: x|$x.o.nm->filter(t|$t != 'a')->last(), has: x|$x.o.nm->filter(t|$t != 'a')->contains('b'), any: x|$x.o.nm->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.o.nm->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.o.nm->filter(t|$t != 'a')->max(), min: x|$x.o.nm->filter(t|$t != 'a')->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.mp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->map(t|$t + '!')->joinStrings('+'), made: x|$x.o.nm->map(t|$t + '!')->makeString('+'), size: x|$x.o.nm->map(t|$t + '!')->size(), count: x|$x.o.nm->map(t|$t + '!')->count(), empty: x|$x.o.nm->map(t|$t + '!')->isEmpty(), some: x|$x.o.nm->map(t|$t + '!')->isNotEmpty(), first: x|$x.o.nm->map(t|$t + '!')->first(), last: x|$x.o.nm->map(t|$t + '!')->last(), any: x|$x.o.nm->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.o.nm->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.o.nm->map(t|$t + '!')->max(), min: x|$x.o.nm->map(t|$t + '!')->min()])
+@@a
+[1, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+[2, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[3, , , 0, 0, true, false, null, null, false, true, null, null]
+@@q V j.co a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->concatenate('z')->joinStrings('+'), made: x|$x.o.nm->concatenate('z')->makeString('+'), size: x|$x.o.nm->concatenate('z')->size(), count: x|$x.o.nm->concatenate('z')->count(), empty: x|$x.o.nm->concatenate('z')->isEmpty(), some: x|$x.o.nm->concatenate('z')->isNotEmpty(), first: x|$x.o.nm->concatenate('z')->first(), last: x|$x.o.nm->concatenate('z')->last(), has: x|$x.o.nm->concatenate('z')->contains('b'), any: x|$x.o.nm->concatenate('z')->exists(t|$t == 'b'), all1: x|$x.o.nm->concatenate('z')->forAll(t|$t == 'b'), max: x|$x.o.nm->concatenate('z')->max(), min: x|$x.o.nm->concatenate('z')->min()])
+@@a
+[1, b+z, b+z, 2, 2, false, true, b, z, true, true, false, z, b]
+[2, a+z, a+z, 2, 2, false, true, a, z, false, false, false, z, a]
+[3, z, z, 1, 1, false, true, z, z, false, false, false, z, z]
+@@q V j.sodi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->sort()->distinct()->joinStrings('+'), made: x|$x.o.nm->sort()->distinct()->makeString('+'), size: x|$x.o.nm->sort()->distinct()->size(), count: x|$x.o.nm->sort()->distinct()->count(), empty: x|$x.o.nm->sort()->distinct()->isEmpty(), some: x|$x.o.nm->sort()->distinct()->isNotEmpty(), first: x|$x.o.nm->sort()->distinct()->first(), last: x|$x.o.nm->sort()->distinct()->last(), has: x|$x.o.nm->sort()->distinct()->contains('b'), any: x|$x.o.nm->sort()->distinct()->exists(t|$t == 'b'), all1: x|$x.o.nm->sort()->distinct()->forAll(t|$t == 'b'), max: x|$x.o.nm->sort()->distinct()->max(), min: x|$x.o.nm->sort()->distinct()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.diso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->distinct()->sort()->joinStrings('+'), made: x|$x.o.nm->distinct()->sort()->makeString('+'), size: x|$x.o.nm->distinct()->sort()->size(), count: x|$x.o.nm->distinct()->sort()->count(), empty: x|$x.o.nm->distinct()->sort()->isEmpty(), some: x|$x.o.nm->distinct()->sort()->isNotEmpty(), first: x|$x.o.nm->distinct()->sort()->first(), last: x|$x.o.nm->distinct()->sort()->last(), has: x|$x.o.nm->distinct()->sort()->contains('b'), any: x|$x.o.nm->distinct()->sort()->exists(t|$t == 'b'), all1: x|$x.o.nm->distinct()->sort()->forAll(t|$t == 'b'), max: x|$x.o.nm->distinct()->sort()->max(), min: x|$x.o.nm->distinct()->sort()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.sofi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->sort()->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.o.nm->sort()->filter(t|$t != 'a')->makeString('+'), size: x|$x.o.nm->sort()->filter(t|$t != 'a')->size(), count: x|$x.o.nm->sort()->filter(t|$t != 'a')->count(), empty: x|$x.o.nm->sort()->filter(t|$t != 'a')->isEmpty(), some: x|$x.o.nm->sort()->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.o.nm->sort()->filter(t|$t != 'a')->first(), last: x|$x.o.nm->sort()->filter(t|$t != 'a')->last(), has: x|$x.o.nm->sort()->filter(t|$t != 'a')->contains('b'), any: x|$x.o.nm->sort()->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.o.nm->sort()->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.o.nm->sort()->filter(t|$t != 'a')->max(), min: x|$x.o.nm->sort()->filter(t|$t != 'a')->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.fiso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->filter(t|$t != 'a')->sort()->joinStrings('+'), made: x|$x.o.nm->filter(t|$t != 'a')->sort()->makeString('+'), size: x|$x.o.nm->filter(t|$t != 'a')->sort()->size(), count: x|$x.o.nm->filter(t|$t != 'a')->sort()->count(), empty: x|$x.o.nm->filter(t|$t != 'a')->sort()->isEmpty(), some: x|$x.o.nm->filter(t|$t != 'a')->sort()->isNotEmpty(), first: x|$x.o.nm->filter(t|$t != 'a')->sort()->first(), last: x|$x.o.nm->filter(t|$t != 'a')->sort()->last(), has: x|$x.o.nm->filter(t|$t != 'a')->sort()->contains('b'), any: x|$x.o.nm->filter(t|$t != 'a')->sort()->exists(t|$t == 'b'), all1: x|$x.o.nm->filter(t|$t != 'a')->sort()->forAll(t|$t == 'b'), max: x|$x.o.nm->filter(t|$t != 'a')->sort()->max(), min: x|$x.o.nm->filter(t|$t != 'a')->sort()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V j.mpso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->map(t|$t + '!')->sort()->joinStrings('+'), made: x|$x.o.nm->map(t|$t + '!')->sort()->makeString('+'), size: x|$x.o.nm->map(t|$t + '!')->sort()->size(), count: x|$x.o.nm->map(t|$t + '!')->sort()->count(), empty: x|$x.o.nm->map(t|$t + '!')->sort()->isEmpty(), some: x|$x.o.nm->map(t|$t + '!')->sort()->isNotEmpty(), first: x|$x.o.nm->map(t|$t + '!')->sort()->first(), last: x|$x.o.nm->map(t|$t + '!')->sort()->last(), any: x|$x.o.nm->map(t|$t + '!')->sort()->exists(t|$t == 'b'), all1: x|$x.o.nm->map(t|$t + '!')->sort()->forAll(t|$t == 'b'), max: x|$x.o.nm->map(t|$t + '!')->sort()->max(), min: x|$x.o.nm->map(t|$t + '!')->sort()->min()])
+@@a
+[1, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+[2, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[3, , , 0, 0, true, false, null, null, false, true, null, null]
+@@q V j.somp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.nm->sort()->map(t|$t + '!')->joinStrings('+'), made: x|$x.o.nm->sort()->map(t|$t + '!')->makeString('+'), size: x|$x.o.nm->sort()->map(t|$t + '!')->size(), count: x|$x.o.nm->sort()->map(t|$t + '!')->count(), empty: x|$x.o.nm->sort()->map(t|$t + '!')->isEmpty(), some: x|$x.o.nm->sort()->map(t|$t + '!')->isNotEmpty(), first: x|$x.o.nm->sort()->map(t|$t + '!')->first(), last: x|$x.o.nm->sort()->map(t|$t + '!')->last(), any: x|$x.o.nm->sort()->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.o.nm->sort()->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.o.nm->sort()->map(t|$t + '!')->max(), min: x|$x.o.nm->sort()->map(t|$t + '!')->min()])
+@@a
+[1, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+[2, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[3, , , 0, 0, true, false, null, null, false, true, null, null]
+@@q V m.plain a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->makeString('+'), size: x|$x.o->map(f|$f.nm)->size(), count: x|$x.o->map(f|$f.nm)->count(), empty: x|$x.o->map(f|$f.nm)->isEmpty(), some: x|$x.o->map(f|$f.nm)->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->first(), last: x|$x.o->map(f|$f.nm)->last(), has: x|$x.o->map(f|$f.nm)->contains('b'), any: x|$x.o->map(f|$f.nm)->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->max(), min: x|$x.o->map(f|$f.nm)->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.so a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->sort()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->sort()->makeString('+'), size: x|$x.o->map(f|$f.nm)->sort()->size(), count: x|$x.o->map(f|$f.nm)->sort()->count(), empty: x|$x.o->map(f|$f.nm)->sort()->isEmpty(), some: x|$x.o->map(f|$f.nm)->sort()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->sort()->first(), last: x|$x.o->map(f|$f.nm)->sort()->last(), has: x|$x.o->map(f|$f.nm)->sort()->contains('b'), any: x|$x.o->map(f|$f.nm)->sort()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->sort()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->sort()->max(), min: x|$x.o->map(f|$f.nm)->sort()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.sd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->makeString('+'), size: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->size(), count: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->count(), empty: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->isEmpty(), some: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->first(), last: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->last(), has: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->contains('b'), any: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->max(), min: x|$x.o->map(f|$f.nm)->sort({a,b|$b->compare($a)})->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.di a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->distinct()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->distinct()->makeString('+'), size: x|$x.o->map(f|$f.nm)->distinct()->size(), count: x|$x.o->map(f|$f.nm)->distinct()->count(), empty: x|$x.o->map(f|$f.nm)->distinct()->isEmpty(), some: x|$x.o->map(f|$f.nm)->distinct()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->distinct()->first(), last: x|$x.o->map(f|$f.nm)->distinct()->last(), has: x|$x.o->map(f|$f.nm)->distinct()->contains('b'), any: x|$x.o->map(f|$f.nm)->distinct()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->distinct()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->distinct()->max(), min: x|$x.o->map(f|$f.nm)->distinct()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.rd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->removeDuplicates()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->removeDuplicates()->makeString('+'), size: x|$x.o->map(f|$f.nm)->removeDuplicates()->size(), count: x|$x.o->map(f|$f.nm)->removeDuplicates()->count(), empty: x|$x.o->map(f|$f.nm)->removeDuplicates()->isEmpty(), some: x|$x.o->map(f|$f.nm)->removeDuplicates()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->removeDuplicates()->first(), last: x|$x.o->map(f|$f.nm)->removeDuplicates()->last(), has: x|$x.o->map(f|$f.nm)->removeDuplicates()->contains('b'), any: x|$x.o->map(f|$f.nm)->removeDuplicates()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->removeDuplicates()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->removeDuplicates()->max(), min: x|$x.o->map(f|$f.nm)->removeDuplicates()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.tl a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->tail()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->tail()->makeString('+'), size: x|$x.o->map(f|$f.nm)->tail()->size(), empty: x|$x.o->map(f|$f.nm)->tail()->isEmpty(), some: x|$x.o->map(f|$f.nm)->tail()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->tail()->first(), last: x|$x.o->map(f|$f.nm)->tail()->last(), has: x|$x.o->map(f|$f.nm)->tail()->contains('b'), any: x|$x.o->map(f|$f.nm)->tail()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->tail()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->tail()->max(), min: x|$x.o->map(f|$f.nm)->tail()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V m.in a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->init()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->init()->makeString('+'), size: x|$x.o->map(f|$f.nm)->init()->size(), empty: x|$x.o->map(f|$f.nm)->init()->isEmpty(), some: x|$x.o->map(f|$f.nm)->init()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->init()->first(), last: x|$x.o->map(f|$f.nm)->init()->last(), has: x|$x.o->map(f|$f.nm)->init()->contains('b'), any: x|$x.o->map(f|$f.nm)->init()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->init()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->init()->max(), min: x|$x.o->map(f|$f.nm)->init()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V m.re a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->reverse()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->reverse()->makeString('+'), size: x|$x.o->map(f|$f.nm)->reverse()->size(), count: x|$x.o->map(f|$f.nm)->reverse()->count(), empty: x|$x.o->map(f|$f.nm)->reverse()->isEmpty(), some: x|$x.o->map(f|$f.nm)->reverse()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->reverse()->first(), last: x|$x.o->map(f|$f.nm)->reverse()->last(), has: x|$x.o->map(f|$f.nm)->reverse()->contains('b'), any: x|$x.o->map(f|$f.nm)->reverse()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->reverse()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->reverse()->max(), min: x|$x.o->map(f|$f.nm)->reverse()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.fi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->makeString('+'), size: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->size(), count: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->count(), empty: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->isEmpty(), some: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->first(), last: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->last(), has: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->contains('b'), any: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->max(), min: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.mp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->makeString('+'), size: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->size(), count: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->count(), empty: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->isEmpty(), some: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->first(), last: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->last(), any: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->max(), min: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->min()])
+@@a
+[1, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+[2, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[3, , , 0, 0, true, false, null, null, false, true, null, null]
+@@q V m.co a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->concatenate('z')->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->concatenate('z')->makeString('+'), size: x|$x.o->map(f|$f.nm)->concatenate('z')->size(), count: x|$x.o->map(f|$f.nm)->concatenate('z')->count(), empty: x|$x.o->map(f|$f.nm)->concatenate('z')->isEmpty(), some: x|$x.o->map(f|$f.nm)->concatenate('z')->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->concatenate('z')->first(), last: x|$x.o->map(f|$f.nm)->concatenate('z')->last(), has: x|$x.o->map(f|$f.nm)->concatenate('z')->contains('b'), any: x|$x.o->map(f|$f.nm)->concatenate('z')->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->concatenate('z')->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->concatenate('z')->max(), min: x|$x.o->map(f|$f.nm)->concatenate('z')->min()])
+@@a
+[1, b+z, b+z, 2, 2, false, true, b, z, true, true, false, z, b]
+[2, a+z, a+z, 2, 2, false, true, a, z, false, false, false, z, a]
+[3, z, z, 1, 1, false, true, z, z, false, false, false, z, z]
+@@q V m.sodi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->sort()->distinct()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->sort()->distinct()->makeString('+'), size: x|$x.o->map(f|$f.nm)->sort()->distinct()->size(), count: x|$x.o->map(f|$f.nm)->sort()->distinct()->count(), empty: x|$x.o->map(f|$f.nm)->sort()->distinct()->isEmpty(), some: x|$x.o->map(f|$f.nm)->sort()->distinct()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->sort()->distinct()->first(), last: x|$x.o->map(f|$f.nm)->sort()->distinct()->last(), has: x|$x.o->map(f|$f.nm)->sort()->distinct()->contains('b'), any: x|$x.o->map(f|$f.nm)->sort()->distinct()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->sort()->distinct()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->sort()->distinct()->max(), min: x|$x.o->map(f|$f.nm)->sort()->distinct()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.diso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->distinct()->sort()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->distinct()->sort()->makeString('+'), size: x|$x.o->map(f|$f.nm)->distinct()->sort()->size(), count: x|$x.o->map(f|$f.nm)->distinct()->sort()->count(), empty: x|$x.o->map(f|$f.nm)->distinct()->sort()->isEmpty(), some: x|$x.o->map(f|$f.nm)->distinct()->sort()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->distinct()->sort()->first(), last: x|$x.o->map(f|$f.nm)->distinct()->sort()->last(), has: x|$x.o->map(f|$f.nm)->distinct()->sort()->contains('b'), any: x|$x.o->map(f|$f.nm)->distinct()->sort()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->distinct()->sort()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->distinct()->sort()->max(), min: x|$x.o->map(f|$f.nm)->distinct()->sort()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, a, a, 1, 1, false, true, a, a, false, false, false, a, a]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.sofi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->makeString('+'), size: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->size(), count: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->count(), empty: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->isEmpty(), some: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->first(), last: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->last(), has: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->contains('b'), any: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->max(), min: x|$x.o->map(f|$f.nm)->sort()->filter(t|$t != 'a')->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.fiso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->makeString('+'), size: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->size(), count: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->count(), empty: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->isEmpty(), some: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->first(), last: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->last(), has: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->contains('b'), any: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->max(), min: x|$x.o->map(f|$f.nm)->filter(t|$t != 'a')->sort()->min()])
+@@a
+[1, b, b, 1, 1, false, true, b, b, true, true, true, b, b]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V m.mpso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->makeString('+'), size: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->size(), count: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->count(), empty: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->isEmpty(), some: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->first(), last: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->last(), any: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->max(), min: x|$x.o->map(f|$f.nm)->map(t|$t + '!')->sort()->min()])
+@@a
+[1, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+[2, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[3, , , 0, 0, true, false, null, null, false, true, null, null]
+@@q V m.somp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->joinStrings('+'), made: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->makeString('+'), size: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->size(), count: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->count(), empty: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->isEmpty(), some: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->isNotEmpty(), first: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->first(), last: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->last(), any: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->max(), min: x|$x.o->map(f|$f.nm)->sort()->map(t|$t + '!')->min()])
+@@a
+[1, b!, b!, 1, 1, false, true, b!, b!, false, false, b!, b!]
+[2, a!, a!, 1, 1, false, true, a!, a!, false, false, a!, a!]
+[3, , , 0, 0, true, false, null, null, false, true, null, null]
+@@q V q.plain a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->joinStrings('+'), made: x|$x.o.opt->makeString('+'), size: x|$x.o.opt->size(), count: x|$x.o.opt->count(), empty: x|$x.o.opt->isEmpty(), some: x|$x.o.opt->isNotEmpty(), first: x|$x.o.opt->first(), last: x|$x.o.opt->last(), has: x|$x.o.opt->contains('b'), any: x|$x.o.opt->exists(t|$t == 'b'), all1: x|$x.o.opt->forAll(t|$t == 'b'), max: x|$x.o.opt->max(), min: x|$x.o.opt->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.so a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->sort()->joinStrings('+'), made: x|$x.o.opt->sort()->makeString('+'), size: x|$x.o.opt->sort()->size(), count: x|$x.o.opt->sort()->count(), empty: x|$x.o.opt->sort()->isEmpty(), some: x|$x.o.opt->sort()->isNotEmpty(), first: x|$x.o.opt->sort()->first(), last: x|$x.o.opt->sort()->last(), has: x|$x.o.opt->sort()->contains('b'), any: x|$x.o.opt->sort()->exists(t|$t == 'b'), all1: x|$x.o.opt->sort()->forAll(t|$t == 'b'), max: x|$x.o.opt->sort()->max(), min: x|$x.o.opt->sort()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.sd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->sort({a,b|$b->compare($a)})->joinStrings('+'), made: x|$x.o.opt->sort({a,b|$b->compare($a)})->makeString('+'), size: x|$x.o.opt->sort({a,b|$b->compare($a)})->size(), count: x|$x.o.opt->sort({a,b|$b->compare($a)})->count(), empty: x|$x.o.opt->sort({a,b|$b->compare($a)})->isEmpty(), some: x|$x.o.opt->sort({a,b|$b->compare($a)})->isNotEmpty(), first: x|$x.o.opt->sort({a,b|$b->compare($a)})->first(), last: x|$x.o.opt->sort({a,b|$b->compare($a)})->last(), has: x|$x.o.opt->sort({a,b|$b->compare($a)})->contains('b'), any: x|$x.o.opt->sort({a,b|$b->compare($a)})->exists(t|$t == 'b'), all1: x|$x.o.opt->sort({a,b|$b->compare($a)})->forAll(t|$t == 'b'), max: x|$x.o.opt->sort({a,b|$b->compare($a)})->max(), min: x|$x.o.opt->sort({a,b|$b->compare($a)})->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.di a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->distinct()->joinStrings('+'), made: x|$x.o.opt->distinct()->makeString('+'), size: x|$x.o.opt->distinct()->size(), count: x|$x.o.opt->distinct()->count(), empty: x|$x.o.opt->distinct()->isEmpty(), some: x|$x.o.opt->distinct()->isNotEmpty(), first: x|$x.o.opt->distinct()->first(), last: x|$x.o.opt->distinct()->last(), has: x|$x.o.opt->distinct()->contains('b'), any: x|$x.o.opt->distinct()->exists(t|$t == 'b'), all1: x|$x.o.opt->distinct()->forAll(t|$t == 'b'), max: x|$x.o.opt->distinct()->max(), min: x|$x.o.opt->distinct()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.rd a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->removeDuplicates()->joinStrings('+'), made: x|$x.o.opt->removeDuplicates()->makeString('+'), size: x|$x.o.opt->removeDuplicates()->size(), count: x|$x.o.opt->removeDuplicates()->count(), empty: x|$x.o.opt->removeDuplicates()->isEmpty(), some: x|$x.o.opt->removeDuplicates()->isNotEmpty(), first: x|$x.o.opt->removeDuplicates()->first(), last: x|$x.o.opt->removeDuplicates()->last(), has: x|$x.o.opt->removeDuplicates()->contains('b'), any: x|$x.o.opt->removeDuplicates()->exists(t|$t == 'b'), all1: x|$x.o.opt->removeDuplicates()->forAll(t|$t == 'b'), max: x|$x.o.opt->removeDuplicates()->max(), min: x|$x.o.opt->removeDuplicates()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.tl a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->tail()->joinStrings('+'), made: x|$x.o.opt->tail()->makeString('+'), size: x|$x.o.opt->tail()->size(), empty: x|$x.o.opt->tail()->isEmpty(), some: x|$x.o.opt->tail()->isNotEmpty(), first: x|$x.o.opt->tail()->first(), last: x|$x.o.opt->tail()->last(), has: x|$x.o.opt->tail()->contains('b'), any: x|$x.o.opt->tail()->exists(t|$t == 'b'), all1: x|$x.o.opt->tail()->forAll(t|$t == 'b'), max: x|$x.o.opt->tail()->max(), min: x|$x.o.opt->tail()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V q.in a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->init()->joinStrings('+'), made: x|$x.o.opt->init()->makeString('+'), size: x|$x.o.opt->init()->size(), empty: x|$x.o.opt->init()->isEmpty(), some: x|$x.o.opt->init()->isNotEmpty(), first: x|$x.o.opt->init()->first(), last: x|$x.o.opt->init()->last(), has: x|$x.o.opt->init()->contains('b'), any: x|$x.o.opt->init()->exists(t|$t == 'b'), all1: x|$x.o.opt->init()->forAll(t|$t == 'b'), max: x|$x.o.opt->init()->max(), min: x|$x.o.opt->init()->min()])
+@@a
+[1, , , 0, true, false, null, null, false, false, true, null, null]
+[2, , , 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, true, false, null, null, false, false, true, null, null]
+@@q V q.re a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->reverse()->joinStrings('+'), made: x|$x.o.opt->reverse()->makeString('+'), size: x|$x.o.opt->reverse()->size(), count: x|$x.o.opt->reverse()->count(), empty: x|$x.o.opt->reverse()->isEmpty(), some: x|$x.o.opt->reverse()->isNotEmpty(), first: x|$x.o.opt->reverse()->first(), last: x|$x.o.opt->reverse()->last(), has: x|$x.o.opt->reverse()->contains('b'), any: x|$x.o.opt->reverse()->exists(t|$t == 'b'), all1: x|$x.o.opt->reverse()->forAll(t|$t == 'b'), max: x|$x.o.opt->reverse()->max(), min: x|$x.o.opt->reverse()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.fi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.o.opt->filter(t|$t != 'a')->makeString('+'), size: x|$x.o.opt->filter(t|$t != 'a')->size(), count: x|$x.o.opt->filter(t|$t != 'a')->count(), empty: x|$x.o.opt->filter(t|$t != 'a')->isEmpty(), some: x|$x.o.opt->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.o.opt->filter(t|$t != 'a')->first(), last: x|$x.o.opt->filter(t|$t != 'a')->last(), has: x|$x.o.opt->filter(t|$t != 'a')->contains('b'), any: x|$x.o.opt->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.o.opt->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.o.opt->filter(t|$t != 'a')->max(), min: x|$x.o.opt->filter(t|$t != 'a')->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.mp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->map(t|$t + '!')->joinStrings('+'), made: x|$x.o.opt->map(t|$t + '!')->makeString('+'), size: x|$x.o.opt->map(t|$t + '!')->size(), count: x|$x.o.opt->map(t|$t + '!')->count(), empty: x|$x.o.opt->map(t|$t + '!')->isEmpty(), some: x|$x.o.opt->map(t|$t + '!')->isNotEmpty(), first: x|$x.o.opt->map(t|$t + '!')->first(), last: x|$x.o.opt->map(t|$t + '!')->last(), has: x|$x.o.opt->map(t|$t + '!')->contains('b'), any: x|$x.o.opt->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.o.opt->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.o.opt->map(t|$t + '!')->max(), min: x|$x.o.opt->map(t|$t + '!')->min()])
+@@a
+[1, c!, c!, 1, 1, false, true, c!, c!, false, false, false, c!, c!]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.co a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->concatenate('z')->joinStrings('+'), made: x|$x.o.opt->concatenate('z')->makeString('+'), size: x|$x.o.opt->concatenate('z')->size(), count: x|$x.o.opt->concatenate('z')->count(), empty: x|$x.o.opt->concatenate('z')->isEmpty(), some: x|$x.o.opt->concatenate('z')->isNotEmpty(), first: x|$x.o.opt->concatenate('z')->first(), last: x|$x.o.opt->concatenate('z')->last(), has: x|$x.o.opt->concatenate('z')->contains('b'), any: x|$x.o.opt->concatenate('z')->exists(t|$t == 'b'), all1: x|$x.o.opt->concatenate('z')->forAll(t|$t == 'b'), max: x|$x.o.opt->concatenate('z')->max(), min: x|$x.o.opt->concatenate('z')->min()])
+@@a
+[1, c+z, c+z, 2, 2, false, true, c, z, false, false, false, z, c]
+[2, z, z, 1, 1, false, true, z, z, false, false, false, z, z]
+[3, z, z, 1, 1, false, true, z, z, false, false, false, z, z]
+@@q V q.sodi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->sort()->distinct()->joinStrings('+'), made: x|$x.o.opt->sort()->distinct()->makeString('+'), size: x|$x.o.opt->sort()->distinct()->size(), count: x|$x.o.opt->sort()->distinct()->count(), empty: x|$x.o.opt->sort()->distinct()->isEmpty(), some: x|$x.o.opt->sort()->distinct()->isNotEmpty(), first: x|$x.o.opt->sort()->distinct()->first(), last: x|$x.o.opt->sort()->distinct()->last(), has: x|$x.o.opt->sort()->distinct()->contains('b'), any: x|$x.o.opt->sort()->distinct()->exists(t|$t == 'b'), all1: x|$x.o.opt->sort()->distinct()->forAll(t|$t == 'b'), max: x|$x.o.opt->sort()->distinct()->max(), min: x|$x.o.opt->sort()->distinct()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.diso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->distinct()->sort()->joinStrings('+'), made: x|$x.o.opt->distinct()->sort()->makeString('+'), size: x|$x.o.opt->distinct()->sort()->size(), count: x|$x.o.opt->distinct()->sort()->count(), empty: x|$x.o.opt->distinct()->sort()->isEmpty(), some: x|$x.o.opt->distinct()->sort()->isNotEmpty(), first: x|$x.o.opt->distinct()->sort()->first(), last: x|$x.o.opt->distinct()->sort()->last(), has: x|$x.o.opt->distinct()->sort()->contains('b'), any: x|$x.o.opt->distinct()->sort()->exists(t|$t == 'b'), all1: x|$x.o.opt->distinct()->sort()->forAll(t|$t == 'b'), max: x|$x.o.opt->distinct()->sort()->max(), min: x|$x.o.opt->distinct()->sort()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.sofi a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->sort()->filter(t|$t != 'a')->joinStrings('+'), made: x|$x.o.opt->sort()->filter(t|$t != 'a')->makeString('+'), size: x|$x.o.opt->sort()->filter(t|$t != 'a')->size(), count: x|$x.o.opt->sort()->filter(t|$t != 'a')->count(), empty: x|$x.o.opt->sort()->filter(t|$t != 'a')->isEmpty(), some: x|$x.o.opt->sort()->filter(t|$t != 'a')->isNotEmpty(), first: x|$x.o.opt->sort()->filter(t|$t != 'a')->first(), last: x|$x.o.opt->sort()->filter(t|$t != 'a')->last(), has: x|$x.o.opt->sort()->filter(t|$t != 'a')->contains('b'), any: x|$x.o.opt->sort()->filter(t|$t != 'a')->exists(t|$t == 'b'), all1: x|$x.o.opt->sort()->filter(t|$t != 'a')->forAll(t|$t == 'b'), max: x|$x.o.opt->sort()->filter(t|$t != 'a')->max(), min: x|$x.o.opt->sort()->filter(t|$t != 'a')->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.fiso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->filter(t|$t != 'a')->sort()->joinStrings('+'), made: x|$x.o.opt->filter(t|$t != 'a')->sort()->makeString('+'), size: x|$x.o.opt->filter(t|$t != 'a')->sort()->size(), count: x|$x.o.opt->filter(t|$t != 'a')->sort()->count(), empty: x|$x.o.opt->filter(t|$t != 'a')->sort()->isEmpty(), some: x|$x.o.opt->filter(t|$t != 'a')->sort()->isNotEmpty(), first: x|$x.o.opt->filter(t|$t != 'a')->sort()->first(), last: x|$x.o.opt->filter(t|$t != 'a')->sort()->last(), has: x|$x.o.opt->filter(t|$t != 'a')->sort()->contains('b'), any: x|$x.o.opt->filter(t|$t != 'a')->sort()->exists(t|$t == 'b'), all1: x|$x.o.opt->filter(t|$t != 'a')->sort()->forAll(t|$t == 'b'), max: x|$x.o.opt->filter(t|$t != 'a')->sort()->max(), min: x|$x.o.opt->filter(t|$t != 'a')->sort()->min()])
+@@a
+[1, c, c, 1, 1, false, true, c, c, false, false, false, c, c]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.mpso a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->map(t|$t + '!')->sort()->joinStrings('+'), made: x|$x.o.opt->map(t|$t + '!')->sort()->makeString('+'), size: x|$x.o.opt->map(t|$t + '!')->sort()->size(), count: x|$x.o.opt->map(t|$t + '!')->sort()->count(), empty: x|$x.o.opt->map(t|$t + '!')->sort()->isEmpty(), some: x|$x.o.opt->map(t|$t + '!')->sort()->isNotEmpty(), first: x|$x.o.opt->map(t|$t + '!')->sort()->first(), last: x|$x.o.opt->map(t|$t + '!')->sort()->last(), has: x|$x.o.opt->map(t|$t + '!')->sort()->contains('b'), any: x|$x.o.opt->map(t|$t + '!')->sort()->exists(t|$t == 'b'), all1: x|$x.o.opt->map(t|$t + '!')->sort()->forAll(t|$t == 'b'), max: x|$x.o.opt->map(t|$t + '!')->sort()->max(), min: x|$x.o.opt->map(t|$t + '!')->sort()->min()])
+@@a
+[1, c!, c!, 1, 1, false, true, c!, c!, false, false, false, c!, c!]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@q V q.somp a::RT
+a::P.all()->project(~[id: x|$x.id, joined: x|$x.o.opt->sort()->map(t|$t + '!')->joinStrings('+'), made: x|$x.o.opt->sort()->map(t|$t + '!')->makeString('+'), size: x|$x.o.opt->sort()->map(t|$t + '!')->size(), count: x|$x.o.opt->sort()->map(t|$t + '!')->count(), empty: x|$x.o.opt->sort()->map(t|$t + '!')->isEmpty(), some: x|$x.o.opt->sort()->map(t|$t + '!')->isNotEmpty(), first: x|$x.o.opt->sort()->map(t|$t + '!')->first(), last: x|$x.o.opt->sort()->map(t|$t + '!')->last(), has: x|$x.o.opt->sort()->map(t|$t + '!')->contains('b'), any: x|$x.o.opt->sort()->map(t|$t + '!')->exists(t|$t == 'b'), all1: x|$x.o.opt->sort()->map(t|$t + '!')->forAll(t|$t == 'b'), max: x|$x.o.opt->sort()->map(t|$t + '!')->max(), min: x|$x.o.opt->sort()->map(t|$t + '!')->min()])
+@@a
+[1, c!, c!, 1, 1, false, true, c!, c!, false, false, false, c!, c!]
+[2, , , 0, 0, true, false, null, null, false, false, true, null, null]
+[3, , , 0, 0, true, false, null, null, false, false, true, null, null]
+@@seed O
+P|1|a|1
+P|2|null|2
+P|3|b|null
+F|1|b|c|1|10
+F|2|a|null|1|20
+F|3|b|null|2|30
+@@model O
+###Pure
+Class a::P { id: Integer[1]; nick: String[0..1]; o: a::F[0..1]; os: a::F[*]; }
+Class a::F { nm: String[1]; opt: String[0..1]; n: Integer[1]; }
+###Relational
+Database a::DB
+(
+  Table P (ID INTEGER PRIMARY KEY, NICK VARCHAR(20), F INTEGER)
+  Table F (ID INTEGER PRIMARY KEY, NM VARCHAR(20), OPT VARCHAR(20), OWNER INTEGER, N INTEGER)
+  Join PF(P.F = F.ID)
+  Join PO(P.ID = F.OWNER)
+)
+###Mapping
+Mapping a::M
+(
+  *a::P: Relational { ~mainTable [a::DB]P id: [a::DB]P.ID, nick: [a::DB]P.NICK, o[f]: [a::DB]@PF, os[f]: [a::DB]@PO }
+  *a::F[f]: Relational { ~mainTable [a::DB]F nm: [a::DB]F.NM, opt: [a::DB]F.OPT, n: [a::DB]F.N }
+)
+###Connection
+RelationalDatabaseConnection a::C { store: a::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime a::RT { mappings: [ a::M ]; connections: [ a::DB: [ c: a::C ] ]; }
+@@q O o.plain a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.o.nm, opt: x|$x.o.opt, mp: x|$x.o->map(f|$f.nm), mx: x|$x.o->map(f|$f.nm + '!'), size: x|$x.o->size(), count: x|$x.o->count(), empty: x|$x.o->isEmpty(), some: x|$x.o->isNotEmpty(), any: x|$x.o->exists(f|$f.nm == 'b'), all1: x|$x.o->forAll(f|$f.nm == 'b'), anyo: x|$x.o->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o.nm->size(), optsize: x|$x.o.opt->size(), optempty: x|$x.o.opt->isEmpty(), nmhas: x|$x.o.nm->contains('b'), nmany: x|$x.o.nm->exists(t|$t == 'b'), nmjoin: x|$x.o.nm->sort()->joinStrings('+'), optjoin: x|$x.o.opt->sort()->joinStrings('+'), nmax: x|$x.o.n->max(), nmdi: x|$x.o.nm->distinct()->size(), mpsize: x|$x.o->map(f|$f.nm + '!')->size()])
+@@a
+[1, b, c, b, b!, 1, 1, false, true, true, true, false, 1, 1, false, true, true, b, c, 10, 1, 1]
+[2, a, null, a, a!, 1, 1, false, true, false, false, true, 1, 0, true, false, false, a, , 20, 1, 1]
+[3, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, , , null, 0, 0]
+@@q O o.fi a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.o->filter(f|$f.nm == 'b').nm, opt: x|$x.o->filter(f|$f.nm == 'b').opt, mp: x|$x.o->filter(f|$f.nm == 'b')->map(f|$f.nm), mx: x|$x.o->filter(f|$f.nm == 'b')->map(f|$f.nm + '!'), size: x|$x.o->filter(f|$f.nm == 'b')->size(), count: x|$x.o->filter(f|$f.nm == 'b')->count(), empty: x|$x.o->filter(f|$f.nm == 'b')->isEmpty(), some: x|$x.o->filter(f|$f.nm == 'b')->isNotEmpty(), any: x|$x.o->filter(f|$f.nm == 'b')->exists(f|$f.nm == 'b'), all1: x|$x.o->filter(f|$f.nm == 'b')->forAll(f|$f.nm == 'b'), anyo: x|$x.o->filter(f|$f.nm == 'b')->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->filter(f|$f.nm == 'b').nm->size(), optsize: x|$x.o->filter(f|$f.nm == 'b').opt->size(), optempty: x|$x.o->filter(f|$f.nm == 'b').opt->isEmpty(), nmhas: x|$x.o->filter(f|$f.nm == 'b').nm->contains('b'), nmany: x|$x.o->filter(f|$f.nm == 'b').nm->exists(t|$t == 'b'), nmax: x|$x.o->filter(f|$f.nm == 'b').n->max(), nmdi: x|$x.o->filter(f|$f.nm == 'b').nm->distinct()->size(), mpsize: x|$x.o->filter(f|$f.nm == 'b')->map(f|$f.nm + '!')->size()])
+@@a
+[1, b, c, b, b!, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.fo a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.o->filter(f|$f.opt->isEmpty()).nm, opt: x|$x.o->filter(f|$f.opt->isEmpty()).opt, mp: x|$x.o->filter(f|$f.opt->isEmpty())->map(f|$f.nm), mx: x|$x.o->filter(f|$f.opt->isEmpty())->map(f|$f.nm + '!'), size: x|$x.o->filter(f|$f.opt->isEmpty())->size(), count: x|$x.o->filter(f|$f.opt->isEmpty())->count(), empty: x|$x.o->filter(f|$f.opt->isEmpty())->isEmpty(), some: x|$x.o->filter(f|$f.opt->isEmpty())->isNotEmpty(), any: x|$x.o->filter(f|$f.opt->isEmpty())->exists(f|$f.nm == 'b'), all1: x|$x.o->filter(f|$f.opt->isEmpty())->forAll(f|$f.nm == 'b'), anyo: x|$x.o->filter(f|$f.opt->isEmpty())->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->filter(f|$f.opt->isEmpty()).nm->size(), optsize: x|$x.o->filter(f|$f.opt->isEmpty()).opt->size(), optempty: x|$x.o->filter(f|$f.opt->isEmpty()).opt->isEmpty(), nmhas: x|$x.o->filter(f|$f.opt->isEmpty()).nm->contains('b'), nmany: x|$x.o->filter(f|$f.opt->isEmpty()).nm->exists(t|$t == 'b'), nmax: x|$x.o->filter(f|$f.opt->isEmpty()).n->max(), nmdi: x|$x.o->filter(f|$f.opt->isEmpty()).nm->distinct()->size(), mpsize: x|$x.o->filter(f|$f.opt->isEmpty())->map(f|$f.nm + '!')->size()])
+@@a
+[1, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[2, a, null, a, a!, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[3, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.sb a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->sortBy(f|$f.n)->size(), count: x|$x.o->sortBy(f|$f.n)->count(), empty: x|$x.o->sortBy(f|$f.n)->isEmpty(), some: x|$x.o->sortBy(f|$f.n)->isNotEmpty(), any: x|$x.o->sortBy(f|$f.n)->exists(f|$f.nm == 'b'), all1: x|$x.o->sortBy(f|$f.n)->forAll(f|$f.nm == 'b'), anyo: x|$x.o->sortBy(f|$f.n)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->sortBy(f|$f.n).nm->size(), optsize: x|$x.o->sortBy(f|$f.n).opt->size(), optempty: x|$x.o->sortBy(f|$f.n).opt->isEmpty(), nmany: x|$x.o->sortBy(f|$f.n).nm->exists(t|$t == 'b'), nmax: x|$x.o->sortBy(f|$f.n).n->max(), nmdi: x|$x.o->sortBy(f|$f.n).nm->distinct()->size(), mpsize: x|$x.o->sortBy(f|$f.n)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, null, 0, 0]
+@@q O o.di a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->distinct()->size(), count: x|$x.o->distinct()->count(), empty: x|$x.o->distinct()->isEmpty(), some: x|$x.o->distinct()->isNotEmpty(), any: x|$x.o->distinct()->exists(f|$f.nm == 'b'), all1: x|$x.o->distinct()->forAll(f|$f.nm == 'b'), anyo: x|$x.o->distinct()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->distinct().nm->size(), optsize: x|$x.o->distinct().opt->size(), optempty: x|$x.o->distinct().opt->isEmpty(), nmhas: x|$x.o->distinct().nm->contains('b'), nmany: x|$x.o->distinct().nm->exists(t|$t == 'b'), nmax: x|$x.o->distinct().n->max(), nmdi: x|$x.o->distinct().nm->distinct()->size(), mpsize: x|$x.o->distinct()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.sbf a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->sortBy(f|$f.n)->first()->size(), count: x|$x.o->sortBy(f|$f.n)->first()->count(), empty: x|$x.o->sortBy(f|$f.n)->first()->isEmpty(), some: x|$x.o->sortBy(f|$f.n)->first()->isNotEmpty(), any: x|$x.o->sortBy(f|$f.n)->first()->exists(f|$f.nm == 'b'), all1: x|$x.o->sortBy(f|$f.n)->first()->forAll(f|$f.nm == 'b'), anyo: x|$x.o->sortBy(f|$f.n)->first()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->sortBy(f|$f.n)->first().nm->size(), optsize: x|$x.o->sortBy(f|$f.n)->first().opt->size(), optempty: x|$x.o->sortBy(f|$f.n)->first().opt->isEmpty(), nmany: x|$x.o->sortBy(f|$f.n)->first().nm->exists(t|$t == 'b'), nmax: x|$x.o->sortBy(f|$f.n)->first().n->max(), nmdi: x|$x.o->sortBy(f|$f.n)->first().nm->distinct()->size(), mpsize: x|$x.o->sortBy(f|$f.n)->first()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, null, 0, 0]
+@@q O o.sbt a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->sortBy(f|$f.n)->take(1)->size(), count: x|$x.o->sortBy(f|$f.n)->take(1)->count(), empty: x|$x.o->sortBy(f|$f.n)->take(1)->isEmpty(), some: x|$x.o->sortBy(f|$f.n)->take(1)->isNotEmpty(), any: x|$x.o->sortBy(f|$f.n)->take(1)->exists(f|$f.nm == 'b'), all1: x|$x.o->sortBy(f|$f.n)->take(1)->forAll(f|$f.nm == 'b'), anyo: x|$x.o->sortBy(f|$f.n)->take(1)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->sortBy(f|$f.n)->take(1).nm->size(), optsize: x|$x.o->sortBy(f|$f.n)->take(1).opt->size(), optempty: x|$x.o->sortBy(f|$f.n)->take(1).opt->isEmpty(), nmhas: x|$x.o->sortBy(f|$f.n)->take(1).nm->contains('b'), nmany: x|$x.o->sortBy(f|$f.n)->take(1).nm->exists(t|$t == 'b'), nmax: x|$x.o->sortBy(f|$f.n)->take(1).n->max(), nmdi: x|$x.o->sortBy(f|$f.n)->take(1).nm->distinct()->size(), mpsize: x|$x.o->sortBy(f|$f.n)->take(1)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.sbd a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->sortBy(f|$f.n)->drop(1)->size(), count: x|$x.o->sortBy(f|$f.n)->drop(1)->count(), empty: x|$x.o->sortBy(f|$f.n)->drop(1)->isEmpty(), some: x|$x.o->sortBy(f|$f.n)->drop(1)->isNotEmpty(), any: x|$x.o->sortBy(f|$f.n)->drop(1)->exists(f|$f.nm == 'b'), all1: x|$x.o->sortBy(f|$f.n)->drop(1)->forAll(f|$f.nm == 'b'), anyo: x|$x.o->sortBy(f|$f.n)->drop(1)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->sortBy(f|$f.n)->drop(1).nm->size(), optsize: x|$x.o->sortBy(f|$f.n)->drop(1).opt->size(), optempty: x|$x.o->sortBy(f|$f.n)->drop(1).opt->isEmpty(), nmhas: x|$x.o->sortBy(f|$f.n)->drop(1).nm->contains('b'), nmany: x|$x.o->sortBy(f|$f.n)->drop(1).nm->exists(t|$t == 'b'), nmax: x|$x.o->sortBy(f|$f.n)->drop(1).n->max(), nmdi: x|$x.o->sortBy(f|$f.n)->drop(1).nm->distinct()->size(), mpsize: x|$x.o->sortBy(f|$f.n)->drop(1)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[2, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.sbl a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->sortBy(f|$f.n)->last()->size(), count: x|$x.o->sortBy(f|$f.n)->last()->count(), empty: x|$x.o->sortBy(f|$f.n)->last()->isEmpty(), some: x|$x.o->sortBy(f|$f.n)->last()->isNotEmpty(), any: x|$x.o->sortBy(f|$f.n)->last()->exists(f|$f.nm == 'b'), all1: x|$x.o->sortBy(f|$f.n)->last()->forAll(f|$f.nm == 'b'), anyo: x|$x.o->sortBy(f|$f.n)->last()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->sortBy(f|$f.n)->last().nm->size(), optsize: x|$x.o->sortBy(f|$f.n)->last().opt->size(), optempty: x|$x.o->sortBy(f|$f.n)->last().opt->isEmpty(), nmany: x|$x.o->sortBy(f|$f.n)->last().nm->exists(t|$t == 'b'), nmax: x|$x.o->sortBy(f|$f.n)->last().n->max(), nmdi: x|$x.o->sortBy(f|$f.n)->last().nm->distinct()->size(), mpsize: x|$x.o->sortBy(f|$f.n)->last()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, null, 0, 0]
+@@q O o.fisb a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->size(), count: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->count(), empty: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->isEmpty(), some: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->isNotEmpty(), any: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->exists(f|$f.nm == 'b'), all1: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->forAll(f|$f.nm == 'b'), anyo: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->size(), optsize: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).opt->size(), optempty: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).opt->isEmpty(), nmhas: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->contains('b'), nmany: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->exists(t|$t == 'b'), nmax: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).n->max(), nmdi: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->distinct()->size(), mpsize: x|$x.o->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.sbfi a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->size(), count: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->count(), empty: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->isEmpty(), some: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->isNotEmpty(), any: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->exists(f|$f.nm == 'b'), all1: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->forAll(f|$f.nm == 'b'), anyo: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->size(), optsize: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').opt->size(), optempty: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').opt->isEmpty(), nmhas: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->contains('b'), nmany: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->exists(t|$t == 'b'), nmax: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').n->max(), nmdi: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->distinct()->size(), mpsize: x|$x.o->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.ff a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm, opt: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).opt, mp: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->map(f|$f.nm), size: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->size(), count: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->count(), empty: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->isEmpty(), some: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->isNotEmpty(), any: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->exists(f|$f.nm == 'b'), all1: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->forAll(f|$f.nm == 'b'), anyo: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->size(), optsize: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).opt->size(), optempty: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).opt->isEmpty(), nmhas: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->contains('b'), nmany: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->exists(t|$t == 'b'), nmax: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).n->max(), nmdi: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->distinct()->size(), mpsize: x|$x.o->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->map(f|$f.nm + '!')->size()])
+@@a
+[1, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[2, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.fidi a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->filter(f|$f.nm == 'b')->distinct()->size(), count: x|$x.o->filter(f|$f.nm == 'b')->distinct()->count(), empty: x|$x.o->filter(f|$f.nm == 'b')->distinct()->isEmpty(), some: x|$x.o->filter(f|$f.nm == 'b')->distinct()->isNotEmpty(), any: x|$x.o->filter(f|$f.nm == 'b')->distinct()->exists(f|$f.nm == 'b'), all1: x|$x.o->filter(f|$f.nm == 'b')->distinct()->forAll(f|$f.nm == 'b'), anyo: x|$x.o->filter(f|$f.nm == 'b')->distinct()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->filter(f|$f.nm == 'b')->distinct().nm->size(), optsize: x|$x.o->filter(f|$f.nm == 'b')->distinct().opt->size(), optempty: x|$x.o->filter(f|$f.nm == 'b')->distinct().opt->isEmpty(), nmhas: x|$x.o->filter(f|$f.nm == 'b')->distinct().nm->contains('b'), nmany: x|$x.o->filter(f|$f.nm == 'b')->distinct().nm->exists(t|$t == 'b'), nmax: x|$x.o->filter(f|$f.nm == 'b')->distinct().n->max(), nmdi: x|$x.o->filter(f|$f.nm == 'b')->distinct().nm->distinct()->size(), mpsize: x|$x.o->filter(f|$f.nm == 'b')->distinct()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.first a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->first()->size(), count: x|$x.o->first()->count(), empty: x|$x.o->first()->isEmpty(), some: x|$x.o->first()->isNotEmpty(), any: x|$x.o->first()->exists(f|$f.nm == 'b'), all1: x|$x.o->first()->forAll(f|$f.nm == 'b'), anyo: x|$x.o->first()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->first().nm->size(), optsize: x|$x.o->first().opt->size(), optempty: x|$x.o->first().opt->isEmpty(), nmany: x|$x.o->first().nm->exists(t|$t == 'b'), nmax: x|$x.o->first().n->max(), nmdi: x|$x.o->first().nm->distinct()->size(), mpsize: x|$x.o->first()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, null, 0, 0]
+@@q O o.take a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->take(1)->size(), count: x|$x.o->take(1)->count(), empty: x|$x.o->take(1)->isEmpty(), some: x|$x.o->take(1)->isNotEmpty(), any: x|$x.o->take(1)->exists(f|$f.nm == 'b'), all1: x|$x.o->take(1)->forAll(f|$f.nm == 'b'), anyo: x|$x.o->take(1)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->take(1).nm->size(), optsize: x|$x.o->take(1).opt->size(), optempty: x|$x.o->take(1).opt->isEmpty(), nmhas: x|$x.o->take(1).nm->contains('b'), nmany: x|$x.o->take(1).nm->exists(t|$t == 'b'), nmax: x|$x.o->take(1).n->max(), nmdi: x|$x.o->take(1).nm->distinct()->size(), mpsize: x|$x.o->take(1)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O o.lim a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.o->limit(1)->size(), count: x|$x.o->limit(1)->count(), empty: x|$x.o->limit(1)->isEmpty(), some: x|$x.o->limit(1)->isNotEmpty(), any: x|$x.o->limit(1)->exists(f|$f.nm == 'b'), all1: x|$x.o->limit(1)->forAll(f|$f.nm == 'b'), anyo: x|$x.o->limit(1)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.o->limit(1).nm->size(), optsize: x|$x.o->limit(1).opt->size(), optempty: x|$x.o->limit(1).opt->isEmpty(), nmhas: x|$x.o->limit(1).nm->contains('b'), nmany: x|$x.o->limit(1).nm->exists(t|$t == 'b'), nmax: x|$x.o->limit(1).n->max(), nmdi: x|$x.o->limit(1).nm->distinct()->size(), mpsize: x|$x.o->limit(1)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.plain a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->size(), count: x|$x.os->count(), empty: x|$x.os->isEmpty(), some: x|$x.os->isNotEmpty(), any: x|$x.os->exists(f|$f.nm == 'b'), all1: x|$x.os->forAll(f|$f.nm == 'b'), anyo: x|$x.os->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os.nm->size(), optsize: x|$x.os.opt->size(), optempty: x|$x.os.opt->isEmpty(), nmhas: x|$x.os.nm->contains('b'), nmany: x|$x.os.nm->exists(t|$t == 'b'), nmax: x|$x.os.n->max(), nmdi: x|$x.os.nm->distinct()->size(), mpsize: x|$x.os->map(f|$f.nm + '!')->size()])
+@@a
+[1, 2, 2, false, true, true, false, true, 2, 1, false, true, true, 20, 2, 2]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.fi a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.os->filter(f|$f.nm == 'b').nm, opt: x|$x.os->filter(f|$f.nm == 'b').opt, mp: x|$x.os->filter(f|$f.nm == 'b')->map(f|$f.nm), mx: x|$x.os->filter(f|$f.nm == 'b')->map(f|$f.nm + '!'), size: x|$x.os->filter(f|$f.nm == 'b')->size(), count: x|$x.os->filter(f|$f.nm == 'b')->count(), empty: x|$x.os->filter(f|$f.nm == 'b')->isEmpty(), some: x|$x.os->filter(f|$f.nm == 'b')->isNotEmpty(), any: x|$x.os->filter(f|$f.nm == 'b')->exists(f|$f.nm == 'b'), all1: x|$x.os->filter(f|$f.nm == 'b')->forAll(f|$f.nm == 'b'), anyo: x|$x.os->filter(f|$f.nm == 'b')->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->filter(f|$f.nm == 'b').nm->size(), optsize: x|$x.os->filter(f|$f.nm == 'b').opt->size(), optempty: x|$x.os->filter(f|$f.nm == 'b').opt->isEmpty(), nmhas: x|$x.os->filter(f|$f.nm == 'b').nm->contains('b'), nmany: x|$x.os->filter(f|$f.nm == 'b').nm->exists(t|$t == 'b'), nmax: x|$x.os->filter(f|$f.nm == 'b').n->max(), nmdi: x|$x.os->filter(f|$f.nm == 'b').nm->distinct()->size(), mpsize: x|$x.os->filter(f|$f.nm == 'b')->map(f|$f.nm + '!')->size()])
+@@a
+[1, b, c, b, b!, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, b, null, b, b!, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.fo a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.os->filter(f|$f.opt->isEmpty()).nm, opt: x|$x.os->filter(f|$f.opt->isEmpty()).opt, mp: x|$x.os->filter(f|$f.opt->isEmpty())->map(f|$f.nm), mx: x|$x.os->filter(f|$f.opt->isEmpty())->map(f|$f.nm + '!'), size: x|$x.os->filter(f|$f.opt->isEmpty())->size(), count: x|$x.os->filter(f|$f.opt->isEmpty())->count(), empty: x|$x.os->filter(f|$f.opt->isEmpty())->isEmpty(), some: x|$x.os->filter(f|$f.opt->isEmpty())->isNotEmpty(), any: x|$x.os->filter(f|$f.opt->isEmpty())->exists(f|$f.nm == 'b'), all1: x|$x.os->filter(f|$f.opt->isEmpty())->forAll(f|$f.nm == 'b'), anyo: x|$x.os->filter(f|$f.opt->isEmpty())->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->filter(f|$f.opt->isEmpty()).nm->size(), optsize: x|$x.os->filter(f|$f.opt->isEmpty()).opt->size(), optempty: x|$x.os->filter(f|$f.opt->isEmpty()).opt->isEmpty(), nmhas: x|$x.os->filter(f|$f.opt->isEmpty()).nm->contains('b'), nmany: x|$x.os->filter(f|$f.opt->isEmpty()).nm->exists(t|$t == 'b'), nmax: x|$x.os->filter(f|$f.opt->isEmpty()).n->max(), nmdi: x|$x.os->filter(f|$f.opt->isEmpty()).nm->distinct()->size(), mpsize: x|$x.os->filter(f|$f.opt->isEmpty())->map(f|$f.nm + '!')->size()])
+@@a
+[1, a, null, a, a!, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[2, b, null, b, b!, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, null, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.sb a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->sortBy(f|$f.n)->size(), count: x|$x.os->sortBy(f|$f.n)->count(), empty: x|$x.os->sortBy(f|$f.n)->isEmpty(), some: x|$x.os->sortBy(f|$f.n)->isNotEmpty(), any: x|$x.os->sortBy(f|$f.n)->exists(f|$f.nm == 'b'), all1: x|$x.os->sortBy(f|$f.n)->forAll(f|$f.nm == 'b'), anyo: x|$x.os->sortBy(f|$f.n)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->sortBy(f|$f.n).nm->size(), optsize: x|$x.os->sortBy(f|$f.n).opt->size(), optempty: x|$x.os->sortBy(f|$f.n).opt->isEmpty(), nmhas: x|$x.os->sortBy(f|$f.n).nm->contains('b'), nmany: x|$x.os->sortBy(f|$f.n).nm->exists(t|$t == 'b'), nmax: x|$x.os->sortBy(f|$f.n).n->max(), nmdi: x|$x.os->sortBy(f|$f.n).nm->distinct()->size(), mpsize: x|$x.os->sortBy(f|$f.n)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 2, 2, false, true, true, false, true, 2, 1, false, true, true, 20, 2, 2]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.di a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->distinct()->size(), count: x|$x.os->distinct()->count(), empty: x|$x.os->distinct()->isEmpty(), some: x|$x.os->distinct()->isNotEmpty(), any: x|$x.os->distinct()->exists(f|$f.nm == 'b'), all1: x|$x.os->distinct()->forAll(f|$f.nm == 'b'), anyo: x|$x.os->distinct()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->distinct().nm->size(), optsize: x|$x.os->distinct().opt->size(), optempty: x|$x.os->distinct().opt->isEmpty(), nmhas: x|$x.os->distinct().nm->contains('b'), nmany: x|$x.os->distinct().nm->exists(t|$t == 'b'), nmax: x|$x.os->distinct().n->max(), nmdi: x|$x.os->distinct().nm->distinct()->size(), mpsize: x|$x.os->distinct()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 2, 2, false, true, true, false, true, 2, 1, false, true, true, 20, 2, 2]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.sbf a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->sortBy(f|$f.n)->first()->size(), count: x|$x.os->sortBy(f|$f.n)->first()->count(), empty: x|$x.os->sortBy(f|$f.n)->first()->isEmpty(), some: x|$x.os->sortBy(f|$f.n)->first()->isNotEmpty(), any: x|$x.os->sortBy(f|$f.n)->first()->exists(f|$f.nm == 'b'), all1: x|$x.os->sortBy(f|$f.n)->first()->forAll(f|$f.nm == 'b'), anyo: x|$x.os->sortBy(f|$f.n)->first()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->sortBy(f|$f.n)->first().nm->size(), optsize: x|$x.os->sortBy(f|$f.n)->first().opt->size(), optempty: x|$x.os->sortBy(f|$f.n)->first().opt->isEmpty(), nmany: x|$x.os->sortBy(f|$f.n)->first().nm->exists(t|$t == 'b'), nmax: x|$x.os->sortBy(f|$f.n)->first().n->max(), nmdi: x|$x.os->sortBy(f|$f.n)->first().nm->distinct()->size(), mpsize: x|$x.os->sortBy(f|$f.n)->first()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, 10, 1, 1]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, null, 0, 0]
+@@q O s.sbt a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->sortBy(f|$f.n)->take(1)->size(), count: x|$x.os->sortBy(f|$f.n)->take(1)->count(), empty: x|$x.os->sortBy(f|$f.n)->take(1)->isEmpty(), some: x|$x.os->sortBy(f|$f.n)->take(1)->isNotEmpty(), any: x|$x.os->sortBy(f|$f.n)->take(1)->exists(f|$f.nm == 'b'), all1: x|$x.os->sortBy(f|$f.n)->take(1)->forAll(f|$f.nm == 'b'), anyo: x|$x.os->sortBy(f|$f.n)->take(1)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->sortBy(f|$f.n)->take(1).nm->size(), optsize: x|$x.os->sortBy(f|$f.n)->take(1).opt->size(), optempty: x|$x.os->sortBy(f|$f.n)->take(1).opt->isEmpty(), nmhas: x|$x.os->sortBy(f|$f.n)->take(1).nm->contains('b'), nmany: x|$x.os->sortBy(f|$f.n)->take(1).nm->exists(t|$t == 'b'), nmax: x|$x.os->sortBy(f|$f.n)->take(1).n->max(), nmdi: x|$x.os->sortBy(f|$f.n)->take(1).nm->distinct()->size(), mpsize: x|$x.os->sortBy(f|$f.n)->take(1)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.sbd a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->sortBy(f|$f.n)->drop(1)->size(), count: x|$x.os->sortBy(f|$f.n)->drop(1)->count(), empty: x|$x.os->sortBy(f|$f.n)->drop(1)->isEmpty(), some: x|$x.os->sortBy(f|$f.n)->drop(1)->isNotEmpty(), any: x|$x.os->sortBy(f|$f.n)->drop(1)->exists(f|$f.nm == 'b'), all1: x|$x.os->sortBy(f|$f.n)->drop(1)->forAll(f|$f.nm == 'b'), anyo: x|$x.os->sortBy(f|$f.n)->drop(1)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->sortBy(f|$f.n)->drop(1).nm->size(), optsize: x|$x.os->sortBy(f|$f.n)->drop(1).opt->size(), optempty: x|$x.os->sortBy(f|$f.n)->drop(1).opt->isEmpty(), nmhas: x|$x.os->sortBy(f|$f.n)->drop(1).nm->contains('b'), nmany: x|$x.os->sortBy(f|$f.n)->drop(1).nm->exists(t|$t == 'b'), nmax: x|$x.os->sortBy(f|$f.n)->drop(1).n->max(), nmdi: x|$x.os->sortBy(f|$f.n)->drop(1).nm->distinct()->size(), mpsize: x|$x.os->sortBy(f|$f.n)->drop(1)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, false, false, true, 1, 0, true, false, false, 20, 1, 1]
+[2, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.sbl a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->sortBy(f|$f.n)->last()->size(), count: x|$x.os->sortBy(f|$f.n)->last()->count(), empty: x|$x.os->sortBy(f|$f.n)->last()->isEmpty(), some: x|$x.os->sortBy(f|$f.n)->last()->isNotEmpty(), any: x|$x.os->sortBy(f|$f.n)->last()->exists(f|$f.nm == 'b'), all1: x|$x.os->sortBy(f|$f.n)->last()->forAll(f|$f.nm == 'b'), anyo: x|$x.os->sortBy(f|$f.n)->last()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->sortBy(f|$f.n)->last().nm->size(), optsize: x|$x.os->sortBy(f|$f.n)->last().opt->size(), optempty: x|$x.os->sortBy(f|$f.n)->last().opt->isEmpty(), nmany: x|$x.os->sortBy(f|$f.n)->last().nm->exists(t|$t == 'b'), nmax: x|$x.os->sortBy(f|$f.n)->last().n->max(), nmdi: x|$x.os->sortBy(f|$f.n)->last().nm->distinct()->size(), mpsize: x|$x.os->sortBy(f|$f.n)->last()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, false, false, true, 1, 0, true, false, 20, 1, 1]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, null, 0, 0]
+@@q O s.fisb a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->size(), count: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->count(), empty: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->isEmpty(), some: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->isNotEmpty(), any: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->exists(f|$f.nm == 'b'), all1: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->forAll(f|$f.nm == 'b'), anyo: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->size(), optsize: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).opt->size(), optempty: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).opt->isEmpty(), nmhas: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->contains('b'), nmany: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->exists(t|$t == 'b'), nmax: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).n->max(), nmdi: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n).nm->distinct()->size(), mpsize: x|$x.os->filter(f|$f.nm == 'b')->sortBy(f|$f.n)->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.sbfi a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->size(), count: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->count(), empty: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->isEmpty(), some: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->isNotEmpty(), any: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->exists(f|$f.nm == 'b'), all1: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->forAll(f|$f.nm == 'b'), anyo: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->size(), optsize: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').opt->size(), optempty: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').opt->isEmpty(), nmhas: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->contains('b'), nmany: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->exists(t|$t == 'b'), nmax: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').n->max(), nmdi: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b').nm->distinct()->size(), mpsize: x|$x.os->sortBy(f|$f.n)->filter(f|$f.nm == 'b')->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.ff a::RT
+a::P.all()->project(~[id: x|$x.id, nm: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm, opt: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).opt, mp: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->map(f|$f.nm), size: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->size(), count: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->count(), empty: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->isEmpty(), some: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->isNotEmpty(), any: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->exists(f|$f.nm == 'b'), all1: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->forAll(f|$f.nm == 'b'), anyo: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->size(), optsize: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).opt->size(), optempty: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).opt->isEmpty(), nmhas: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->contains('b'), nmany: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->exists(t|$t == 'b'), nmax: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).n->max(), nmdi: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty()).nm->distinct()->size(), mpsize: x|$x.os->filter(f|$f.nm == 'b')->filter(f|$f.opt->isEmpty())->map(f|$f.nm + '!')->size()])
+@@a
+[1, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+[2, b, null, b, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, null, null, null, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O s.fidi a::RT
+a::P.all()->project(~[id: x|$x.id, size: x|$x.os->filter(f|$f.nm == 'b')->distinct()->size(), count: x|$x.os->filter(f|$f.nm == 'b')->distinct()->count(), empty: x|$x.os->filter(f|$f.nm == 'b')->distinct()->isEmpty(), some: x|$x.os->filter(f|$f.nm == 'b')->distinct()->isNotEmpty(), any: x|$x.os->filter(f|$f.nm == 'b')->distinct()->exists(f|$f.nm == 'b'), all1: x|$x.os->filter(f|$f.nm == 'b')->distinct()->forAll(f|$f.nm == 'b'), anyo: x|$x.os->filter(f|$f.nm == 'b')->distinct()->exists(f|$f.opt->isEmpty()), nmsize: x|$x.os->filter(f|$f.nm == 'b')->distinct().nm->size(), optsize: x|$x.os->filter(f|$f.nm == 'b')->distinct().opt->size(), optempty: x|$x.os->filter(f|$f.nm == 'b')->distinct().opt->isEmpty(), nmhas: x|$x.os->filter(f|$f.nm == 'b')->distinct().nm->contains('b'), nmany: x|$x.os->filter(f|$f.nm == 'b')->distinct().nm->exists(t|$t == 'b'), nmax: x|$x.os->filter(f|$f.nm == 'b')->distinct().n->max(), nmdi: x|$x.os->filter(f|$f.nm == 'b')->distinct().nm->distinct()->size(), mpsize: x|$x.os->filter(f|$f.nm == 'b')->distinct()->map(f|$f.nm + '!')->size()])
+@@a
+[1, 1, 1, false, true, true, true, false, 1, 1, false, true, true, 10, 1, 1]
+[2, 1, 1, false, true, true, true, true, 1, 0, true, true, true, 30, 1, 1]
+[3, 0, 0, true, false, false, true, false, 0, 0, true, false, false, null, 0, 0]
+@@q O root.a a::RT
+a::P.all().o->map(f|$f.nm + '!')
+@@a
+[a!]
+[b!]
+@@q O root.d a::RT
+a::P.all().os->map(f|$f.nm + '!')
+@@a
+[a!]
+[b!]
+[b!]
+@@q O root.e a::RT
+a::P.all().o->map(f|7)
+@@a
+[7]
+[7]
+@@q O root.g a::RT
+a::P.all().o.opt
+@@a
+[c]
+@@q O root.i a::RT
+a::P.all()->filter(x|$x.id > 2).o->map(f|$f.nm + '!')->size()
+@@a
+[0]
+@@q O root.j a::RT
+a::P.all().o->map(f|$f.nm + '!')->size()
+@@a
+[2]
+@@q O root.m a::RT
+a::P.all().o->map(f|if($f.nm == 'b', |'yes', |'no'))
+@@a
+[no]
+[yes]
+@@q O root.n a::RT
+a::P.all().o->map(f|$f.nm + '!')->sort()->joinStrings('+')
+@@a
+[a!+b!]
+@@q O root.o a::RT
+a::P.all()->filter(x|$x.id == 1).o->map(f|$f.nm + '!')->joinStrings('<', '+', '>')
+@@a
+[<b!>]
+@@q O root.p a::RT
+a::P.all()->filter(x|$x.id == 3).o->map(f|$f.nm + '!')->joinStrings('<', '+', '>')
+@@a
+[<>]

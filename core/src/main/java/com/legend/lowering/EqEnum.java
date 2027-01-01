@@ -3,7 +3,12 @@
 
 package com.legend.lowering;
 
+import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedEnumValue;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.sql.DecodeShapes;
 import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlFn;
 import java.util.List;
 
 /**
@@ -24,50 +29,40 @@ final class EqEnum {
      * ({@code "root".active = 0}) — the engine never compares decoded
      * names. Pure algebra: valid for any literal-decode case shape.
      */
-    static @com.legend.base.Nullable SqlExpr decodeInvert(
-            com.legend.compiler.spec.typed.TypedSpec ta,
-            com.legend.compiler.spec.typed.TypedSpec tb,
-            SqlExpr a, SqlExpr b) {
+    static @com.legend.base.Nullable SqlExpr decodeInvert(TypedSpec ta, TypedSpec tb, SqlExpr a, SqlExpr b) {
+        // a String's own CASE may have a decode's shape: its value is what it answers, never the column it reads
+        if (!(ta.info().type() instanceof Type.EnumType || tb.info().type() instanceof Type.EnumType)) {
+            return null;
+        }
         SqlExpr lit = b instanceof SqlExpr.StringLit ? b
                 : a instanceof SqlExpr.StringLit ? a : null;
-        if (lit != null) {
-            // Which SPACE does the literal live in? An ENUM literal
-            // (Type.FTE) names a decoded value — invert by NAME to its
-            // source condition(s). A plain STRING compares in RAW space:
-            // the engine's golden pins `"root".type = 'FTE'` for
-            // getEnum('Type') == 'FTE' — the string meets the raw store
-            // column verbatim, never the decoded name (C1.4).
-            com.legend.compiler.spec.typed.TypedSpec litSpec = lit == b ? tb : ta;
-            if (!(litSpec instanceof
-                    com.legend.compiler.spec.typed.TypedEnumValue)) {
-                SqlExpr chainSide = lit == b ? a : b;
-                return com.legend.sql.DecodeShapes.sourceExpr(chainSide)
-                        .map(src -> (SqlExpr) SqlExpr.Call.of(
-                                com.legend.sql.SqlFn.EQUAL, src, lit))
-                        .orElse(null);
-            }
-        }
         if (lit == null) {
             // BOTH sides decode chains over the SAME enum table (C1.4:
             // if($p.type == $q.type, ...) with one shared enum mapping):
             // equal names iff equal SOURCE values — compare the raw
             // sources, never the decoded strings (engine parity: the
             // engine holds raw columns here and compares them directly)
-            List<SqlExpr.Case.When> fa =
-                    com.legend.sql.DecodeShapes.flattenDecode(a).orElse(null);
-            List<SqlExpr.Case.When> fb =
-                    com.legend.sql.DecodeShapes.flattenDecode(b).orElse(null);
+            List<SqlExpr.Case.When> fa = DecodeShapes.flattenDecode(a).orElse(null);
+            List<SqlExpr.Case.When> fb = DecodeShapes.flattenDecode(b).orElse(null);
             if (fa == null || fb == null || !sameDecodeTable(fa, fb)) {
                 return null;
             }
-            SqlExpr sa = com.legend.sql.DecodeShapes.sourceExpr(a).orElse(null);
-            SqlExpr sb = com.legend.sql.DecodeShapes.sourceExpr(b).orElse(null);
-            return sa == null || sb == null ? null
-                    : SqlExpr.Call.of(com.legend.sql.SqlFn.EQUAL, sa, sb);
+            SqlExpr sa = DecodeShapes.sourceExpr(a).orElse(null);
+            SqlExpr sb = DecodeShapes.sourceExpr(b).orElse(null);
+            return sa == null || sb == null ? null : SqlExpr.Call.of(SqlFn.EQUAL, sa, sb);
         }
         SqlExpr chain = lit == b ? a : b;
-        List<SqlExpr.Case.When> flat =
-                com.legend.sql.DecodeShapes.flattenDecode(chain).orElse(null);
+        // Which SPACE does the literal live in? An ENUM literal
+        // (Type.FTE) names a decoded value — invert by NAME to its
+        // source condition(s). A plain STRING compares in RAW space:
+        // the engine's golden pins `"root".type = 'FTE'` for
+        // getEnum('Type') == 'FTE' — the string meets the raw store
+        // column verbatim, never the decoded name (C1.4).
+        if (!((lit == b ? tb : ta) instanceof TypedEnumValue)) {
+            return DecodeShapes.sourceExpr(chain).map(src -> (SqlExpr) SqlExpr.Call.of(SqlFn.EQUAL, src, lit))
+                    .orElse(null);
+        }
+        List<SqlExpr.Case.When> flat = DecodeShapes.flattenDecode(chain).orElse(null);
         if (flat == null) {
             return null;
         }
@@ -81,7 +76,7 @@ final class EqEnum {
         for (var w : flat) {
             if (((SqlExpr.StringLit) w.then()).value().equals(want)) {
                 match = match == null ? w.condition()
-                        : SqlExpr.Call.of(com.legend.sql.SqlFn.OR,
+                        : SqlExpr.Call.of(SqlFn.OR,
                                 match, w.condition());
             }
         }
@@ -97,10 +92,10 @@ final class EqEnum {
         }
         for (int i = 0; i < a.size(); i++) {
             if (!(a.get(i).condition() instanceof SqlExpr.Call ca
-                    && ca.fn() == com.legend.sql.SqlFn.EQUAL
+                    && ca.fn() == SqlFn.EQUAL
                     && ca.args().size() == 2
                     && b.get(i).condition() instanceof SqlExpr.Call cb
-                    && cb.fn() == com.legend.sql.SqlFn.EQUAL
+                    && cb.fn() == SqlFn.EQUAL
                     && cb.args().size() == 2
                     && ca.args().get(1).equals(cb.args().get(1))
                     && a.get(i).then().equals(b.get(i).then()))) {

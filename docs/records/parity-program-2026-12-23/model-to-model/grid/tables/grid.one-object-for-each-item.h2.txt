@@ -1,0 +1,28 @@
+one object for each item (#791) on H2: ? 4, ERROR 1, WRONG 10, named 101, ok 226
+               fetch    checked  first2   cols     filter   grouped  none     size     cols2    colsDeep
+Plain          ..       ..       ..       ..       ..       ..                                          
+Computed       ..       ..       ..       ..       ..       ..                                          
+Chosen         ..       ..       ..       ..       ..       ..                                          
+Number         ..       ..       ..       ..       ..       ..                                          
+Maybe          ..       ..       ..       ..       ..       ..       ..                                 
+Enum           ..       ..       ..       ..       ..       ..                                          
+Function       ..       ..       ..       ..       ..       ..                                          
+Values         r.       r.       r.       r.       r.                r.       r.                        
+Count          r.       rX       r.       r.       r.       r.                                          
+Sum            rX       rX       rX       rX       r.       rX                                          
+Joined         r.       r.       r.       rX       r.       rX                                          
+Object         ..       ..       ..       ..       ..                ..                ..               
+List           r.       r.       r.       r.       r.                r.       r.       r.               
+Kept           r.       r.       r.       r.       r.                r.       r.       r.               
+Deep           r.       r.       r.       r.       r.                r.       r.                r.      
+Nested         r.       r.       r.       r.       r.                r.       r.                r.      
+Made           ..       ??       ..       ..       ..                ..                ..               
+MadeMaybe      .r       Er       .r       ..       ..                ..                ..               
+MadeEach       r.       r?       r.       r.       rr                rr       rr       r.               
+MadeEachOwner  r.       r?       r.       r.       rr                rr       rr       r.               
+Starred        r.       r.       r.       r.       rr                rr       rr       r.               
+SetFilter      ..       ..       ..       ..       ..       ..                                          
+Union          ..       XX       ..       ..       ..       ..                                          
+Chain          ..       ..       ..       ..       ..       ..                                          
+ChainList      r.       r.       r.       r.       r.                r.       r.       r.               
+(each cell: records, tables.  . right   X wrong   r refused by name   E fails otherwise   ? no oracle)

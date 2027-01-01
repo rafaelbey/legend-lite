@@ -19,6 +19,13 @@ public final class Main {
     }
 
     public static void main(String[] args) throws IOException {
+        // on Windows, only in a JVM that commits each thread's stack as it starts (WindowsStacks, 2026-12-20, #405)
+        String refused = WindowsStacks.refusal();
+        if (refused != null) {
+            System.err.println("ERROR: " + refused);
+            System.exit(2);
+            return;
+        }
         // before the first line is logged: a record on one line, unless whoever runs the server configured logging
         Logs.oneLine();
         LegendHttpServer.launch(args, JettyTransport.MAKER);

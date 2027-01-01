@@ -32,6 +32,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LeniencyD6Test {
 
+    @Test
+    void aDerivedPropertyOverloadedByItsParametersIsNoConflict() {
+        // legend-pure compares a derived property's whole signature (FunctionDescriptor): a z of other parameters is
+        // another property, as a function's overload is (S395 refuses only one signature declared twice)
+        com.legend.Compiler.compileModel("Class m::A { z(){1}:Integer[1]; z(i: Integer[1]){$i}:Integer[1]; }");
+    }
+
     private static String reject(Sessions.Session c, String model, String q) {
         Exception e = assertThrows(Exception.class,
                 () -> Lean.run(StorelessRuntime.with(model, Databases.PLATFORM), q, StorelessRuntime.RUNTIME, c));
@@ -55,6 +62,10 @@ class LeniencyD6Test {
             // duplicate stored property: legend-pure's ClassValidator (the one catalog, BE 2026-11-21)
             expect(c, "Class m::A { x: String[1]; x: Integer[1]; }",
                     "{|1}", "Property conflict on class A: property 'x' defined more than once");
+            // duplicate derived property, one signature: legend-pure's ClassValidator, on every edition (S395; the
+            // user, 2026-12-20: "Yes fail on duplicate derived properties everywhere"); legend-engine compiles it
+            expect(c, "Class m::A { z(){1}:Integer[1]; z(){2}:Integer[1]; }",
+                    "{|1}", "Property conflict on class A: qualified property 'z' defined more than once");
             // duplicate element FQN (shared namespace): legend-engine's "Duplicated element" (the one catalog)
             expect(c, "Class m::A { x: String[1]; }\nClass m::A { y: Integer[1]; }",
                     "{|1}", "Duplicated element 'm::A'");

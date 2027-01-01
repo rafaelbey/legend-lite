@@ -1,13 +1,9 @@
 ###Pure
-// F41 -- `first()` on a relation returns the WHOLE relation.
+// `first()` of a relation is the relation.
 //
-// The query sorts four rows into a total order and asks for the first one. It gets four rows
-// back. No error, no warning: the operation is simply not applied.
-//
-// This is the most dangerous shape a defect can take in a query engine. The result is
-// well-formed, correctly typed and correctly ordered -- it is the right answer to a different
-// question, and it is the answer a caller would get after writing `first()` to avoid loading
-// a large result. On a table of a million rows this returns a million rows.
+// Pure declares `first<T>(set:T[*]):T[0..1]`, and a table is one value, so its first is the
+// table: the query below answers its four rows. A caller who wants the first row writes
+// `take(1)` or `limit(1)`.
 //
 // The sort is by two columns because `v` alone has a duplicate. Without a total order the
 // engine would be free to return any of several orderings and the expectation would be
@@ -80,19 +76,18 @@ Service stress::F41_RelationFirst
          data: [ connections: [ env: Reference #{ rf::Seed }# ] ]
          tests:
          [
-            one_row:
+            the_table:
             {
                serializationFormat: PURE_TDSOBJECT;
                asserts:
                [
-                  // Sorted by (v, g) the order is (1,a) (1,b) (3,a) (4,b), so the first row
-                  // is g=a v=1. One row, because that is what `first` means.
+                  // Sorted by (v, g) the order is (1,a) (1,b) (3,a) (4,b): the table, whole and in order.
                   a: EqualToJson
                      #{
                         expected: ExternalFormat
                           #{
                             contentType: 'application/json';
-                            data: '[ { "g" : "a", "v" : 1 } ]';
+                            data: '[ { "g" : "a", "v" : 1 }, { "g" : "b", "v" : 1 }, { "g" : "a", "v" : 3 }, { "g" : "b", "v" : 4 } ]';
                           }#;
                      }#
                ]

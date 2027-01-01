@@ -1,0 +1,151 @@
+###Pure
+Enum w::Kind { A, B }
+Class w::Person { name: String[1]; age: Integer[0..1]; kind: w::Kind[0..1]; }
+Class w::Firm { legal: String[1]; }
+Association w::Emp { firm: w::Firm[0..1]; staff: w::Person[*]; }
+
+###Relational
+Database w::DB (
+  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), AGE INTEGER, FIRM_ID INTEGER, K VARCHAR(10))
+  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+  
+)
+
+###Mapping
+Mapping w::M (
+  w::Kind : EnumerationMapping KM { A: 'a', B: 'b' }
+  *w::Firm[f] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
+  *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] @PersonFirm, age: [w::DB] PERSON.AGE }
+)
+
+###Connection
+RelationalDatabaseConnection w::Conn
+{
+  store: w::DB;
+  type: H2;
+  specification: LocalH2 { };
+  auth: DefaultH2;
+}
+
+###Runtime
+Runtime w::RT
+{
+  mappings: [ w::M ];
+  connections: [ w::DB: [ environment: w::Conn ] ];
+}
+
+###Data
+Data w::Rows
+{
+  Relational
+  #{
+    default.PERSON:
+      'ID,NAME,AGE,FIRM_ID,K\n' +
+      '1,x,1,10,a\n' +
+      '2,y,30,10,b\n';
+    default.FIRM:
+      'ID,LEGAL\n' +
+      '10,Acme\n';
+  }#
+}
+
+###Service
+Service w::S_proj
+{
+  pattern: '/w/S_proj';
+  documentation: 'probe';
+  execution: Single
+  {
+    query: |w::Person.all()->project(~[name: p|$p.name, age: p|$p.age]);
+    mapping: w::M;
+    runtime: w::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data:
+      [
+        connections:
+        [
+          environment:
+            Reference
+            #{
+              w::Rows
+            }#
+        ]
+      ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            rows:
+              EqualToJson
+              #{
+                expected:
+                  ExternalFormat
+                  #{
+                    contentType: 'application/json';
+                    data: '[]';
+                  }#;
+              }#
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service w::S_ageonly
+{
+  pattern: '/w/S_ageonly';
+  documentation: 'probe';
+  execution: Single
+  {
+    query: |w::Person.all()->project(~[age: p|$p.age]);
+    mapping: w::M;
+    runtime: w::RT;
+  }
+  testSuites:
+  [
+    s:
+    {
+      data:
+      [
+        connections:
+        [
+          environment:
+            Reference
+            #{
+              w::Rows
+            }#
+        ]
+      ]
+      tests:
+      [
+        t:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts:
+          [
+            rows:
+              EqualToJson
+              #{
+                expected:
+                  ExternalFormat
+                  #{
+                    contentType: 'application/json';
+                    data: '[]';
+                  }#;
+              }#
+          ]
+        }
+      ]
+    }
+  ]
+}

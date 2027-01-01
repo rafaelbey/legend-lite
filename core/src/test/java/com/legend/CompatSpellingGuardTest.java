@@ -160,13 +160,33 @@ class CompatSpellingGuardTest {
             // the ruling (TerminalRowsFrozenTest); a site still spells no sentence of its own (it raises a kind)
             // (5 -> 6, 2026-11-21, the BE audit 2's S2: the mapping's inconsistent databases say legend-pure's "Can't find
             // the main table" sentence, until then lite's own prose in normalizer/MappingNormalizer.java; for the user's word)
-            "error/CompileKind.java | Can't find  | 6 | RULED",
+            // (6 -> 8, 2026-12-19, the normalizer on demand's fidelity: legend-engine's "Can't find property 'x' in
+            // association 'A'" and "Can't find property 'x' in [Person, Any]", the sentences of two checks its own
+            // compile tests showed lite missing, MISSING_ASSOCIATION_PROPERTY and MISSING_PROPERTY_IN_HIERARCHY; the
+            // user, 2026-12-19: "Yes land both, then we fix the 46 and 13 but do the right homework and spikes to
+            // get them done", asked: "May I land PR #372 and then PR #380, each with its moved answers, with register
+            // row enumeration-mapping-source-types accepted and the "Can't find" guard row moved from 6 to 8?")
+            // (8 -> 10, 2026-12-20, legend-engine's checks on its edition, the relational mapper's: "Can't find schema
+            // 'x' in database 'y'" and "Can't find x table in y schema.", RELATIONAL_MAPPER_SCHEMA_MISSING and
+            // RELATIONAL_MAPPER_TABLE_MISSING, legend-engine's own sentences where legend-pure has no such element;
+            // the user's word, 2026-12-20: "Errors yes")
+            // (10 -> 11, 2026-12-20, legend-engine's checks on its edition, a persistence's: "Can't find property 'x'
+            // in class 'y'", MISSING_OWNED_PROPERTY, legend-engine's getOwnedProperty sentence, which a multi-flat
+            // target shape's part raises where legend-pure has no such element; the user's word, 2026-12-20: "Errors yes")
+            // (asked, 2026-12-20: "The new checks use "Can't find ..." in 3 more places (8 -> 11) and bring back
+            // "Found duplicated ..." (2 places). Can I add them?")
+            "error/CompileKind.java | Can't find  | 11 | RULED",
             "error/CompileKind.java | Default values are supported only | 1 | RULED",
             "error/CompileKind.java | Duplicated class mappings | 1 | RULED",
             "error/CompileKind.java | Duplicated element | 1 | RULED",
             "error/CompileKind.java | Duplicated mapping include | 1 | RULED",
             // ("error/CompileKind.java | Found duplicated  | 2 | RULED": gone 2026-11-21, the BE audit 2's S1 -- the two
             // duplicates say legend-pure's sentences, which this register's list does not spell)
+            // (back, 2026-12-20, legend-engine's checks on its edition: a relational mapper's schema or table mapped
+            // twice and a connection's relational mapper named twice, RELATIONAL_MAPPER_DUPLICATES and
+            // CONNECTION_RELATIONAL_MAPPER_DUPLICATES, legend-engine's own sentences where legend-pure has no such
+            // element; the user's word, 2026-12-20: "Errors yes")
+            "error/CompileKind.java | Found duplicated  | 2 | RULED",
             "error/CompileKind.java | Invalid supertype | 1 | RULED",
             "error/CompileKind.java | Invalid window frame boundary | 2 | RULED",
             "error/CompileKind.java | arguments count ( | 1 | RULED",

@@ -129,7 +129,7 @@ export function pivotFacts(rows: ResultTable, snapshot: CubeSnapshot): PivotFact
   }
   const tuples: GroupKey[][] = [];
   for (let i = 0; i < rows.rowCount; i++) {
-    tuples.push(on.map((_, k) => groupValue(rows.columns[k]?.values[i] ?? null)));
+    tuples.push(on.map((_, k) => groupValue(rows.columns[k]?.values[i] ?? null, rows.columns[k]?.type)));
   }
   return { tuples };
 }

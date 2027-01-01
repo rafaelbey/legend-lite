@@ -158,9 +158,11 @@ export class UpstreamPlanner implements Planner {
     return this.#client.parse(text, signal);
   }
 
-  /** A model's elements, as the compiler reads its text (a project's data spaces, enumerations). */
-  modelElements(text: string, signal?: AbortSignal): Promise<unknown[]> {
-    return this.#client.modelElements(text, signal);
+  /** A model's elements, as the compiler reads its text (a project's data spaces, enumerations): legend-engine answers all
+   *  a model has, those of `kinds` kept. */
+  async modelElements(text: string, kinds?: readonly string[], signal?: AbortSignal): Promise<unknown[]> {
+    const elements = await this.#client.modelElements(text, signal);
+    return kinds === undefined ? elements : elements.filter((e) => kinds.includes((e as { _type: string })._type));
   }
 
   /** E4: a query as Pure text, for a person to read. */

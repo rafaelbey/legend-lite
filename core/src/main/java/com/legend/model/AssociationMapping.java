@@ -94,8 +94,7 @@ public sealed interface AssociationMapping permits AssociationMapping.Relational
     /**
      * ModelJoin flavor: ONE typed lambda over the two end classes —
      * {@code { employees: Person[1], firm: Firm[1] | $employees.firmId ==
-     * $firm.id }} — parameters named after the association ends, condition
-     * over the Relation-function mappings' columns.
+     * $firm.id }} — parameters named after the association ends.
      */
     record ModelJoin(String associationName,
             com.legend.protocol.spec.LambdaFunction lambda)

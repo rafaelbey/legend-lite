@@ -152,6 +152,134 @@ public final class EditionRules {
         };
     }
 
+    /** What a compile check holds of a relational mapping, beyond its names and the structure both upstream
+     *  compilers refuse, which the model's build holds in every edition ({@link #mappingChecks}). */
+    public enum MappingChecks {
+        /** Nothing more: legend-engine 4.145.0 compiles each of the 19 mappings legend-pure refuses by its
+         *  structure rules, and types none. */
+        NAMES(UpstreamRules.LEGEND_ENGINES, true),
+        /** legend-pure's structure rules, which its compiler makes and legend-engine's does not; it types no
+         *  relational mapping (legend-pure 5.99.0 over the record's 87 mappings,
+         *  docs/records/normalizer-on-demand-2026-12-16/FOLLOW_PURE.md). */
+        STRUCTURE(UpstreamRules.LEGEND_PURES, false),
+        /** legend-pure's structure rules, and every function written in the relational mapping language typed:
+         *  lite's own. */
+        STRUCTURE_AND_TYPES(UpstreamRules.BOTH, false);
+
+        private final UpstreamRules upstreamRules;
+        private final boolean multiExecutionKeyIsAVariable;
+
+        MappingChecks(UpstreamRules upstreamRules, boolean multiExecutionKeyIsAVariable) {
+            this.upstreamRules = upstreamRules;
+            this.multiExecutionKeyIsAVariable = multiExecutionKeyIsAVariable;
+        }
+
+        /** THE RULES ONLY ONE UPSTREAM COMPILER HOLDS, AND WHICH EDITION HOLDS THEM (the user, 2026-12-19: "Yes on
+         *  rules only 1 upstream holds, do the right editions where they exist", answering "I recommend each is held
+         *  on that upstream's edition and on lite's own, so Studio's route never refuses what legend-engine compiles.
+         *  Where legend-pure has no such construct (a Binding on a mapping line, mapping tests, runtimes),
+         *  legend-engine's rule holds everywhere."): legend-engine's own on its edition and lite's, legend-pure's own
+         *  on its edition and lite's. A rule both hold, or one the other upstream has no grammar for, is the model's
+         *  on every edition and is no row here. The same compile check's other half of its edition's rules: it is
+         *  read off the one answer the check asks of the edition ({@link #mappingChecks}), never asked again. */
+        public UpstreamRules upstreamRules() {
+            return upstreamRules;
+        }
+
+        /** Whether A SERVICE'S MULTI EXECUTION TAKES ITS KEY FROM A VARIABLE, where it lists no executions and its
+         *  query reads an execution environment: legend-engine's rule, which its compiler holds and lite's edition
+         *  does not (so it is none of {@link #upstreamRules}). legend-engine takes the key's name from {@code get}'s
+         *  first key and compiles no key but a variable; legend-pure has no service; lite's own code runs a written
+         *  key as the execution it names. The ruling and its words: register
+         *  {@code multi-execution-written-environment-key}. Read off the same one answer. */
+        public boolean multiExecutionKeyIsAVariable() {
+            return multiExecutionKeyIsAVariable;
+        }
+    }
+
+    /** THE CHECKS OF A RELATIONAL MAPPING A COMPILE CHECK OF {@code edition}'s CODE MAKES (the normalizer on
+     *  demand, amended 2026-12-18; the user that day: "Agreed on all, including lite query time refusal in engine
+     *  mode"; register {@code relational-mapping-type-at-compile}): lite's every one; legend-pure's its structure
+     *  rules; legend-engine's none. What an edition does not check is refused when a query first reads it. A store
+     *  view, whose columns are written in the same language, follows the same answer (views follow the edition, the
+     *  user, 2026-12-19; register {@code views-by-edition}): its columns typed on lite's alone, a column name mapped
+     *  twice refused where legend-pure's structure rules are held. Asked by
+     *  the type-checker's compile check ({@code SpecCompiler.checkEveryBody}) and by nothing else: the answer
+     *  leaves the type-checker as failures, never as a value another layer branches on. The three are written
+     *  here, the one place an edition's difference is: no row of the edge's, so no call into a hook. */
+    public static MappingChecks mappingChecks(Edition edition) {
+        return switch (edition) {
+            case LITE -> MappingChecks.STRUCTURE_AND_TYPES;
+            case PURE -> MappingChecks.STRUCTURE;
+            case ENGINE -> MappingChecks.NAMES;
+        };
+    }
+
+    /** How two Relations' columns meet in a {@code concatenate}, in {@code edition}'s code. */
+    public enum Concatenation {
+        /** Position by position, the right's columns taking the left's names: lite's (the user's ruling of 2026-09-05,
+         *  batch 72a). */
+        BY_POSITION,
+        /** Position by position, a column whose name differs from the left's refused: legend-engine's (its concatenate
+         *  handler calls legend-pure's {@code _RelationType.canConcatenate}) and legend-pure's. */
+        BY_NAME
+    }
+
+    /** HOW TWO RELATIONS CONCATENATE in {@code edition}'s code (a legacy TDS by edition,
+     *  {@code docs/designs/2026-12-20-legacy-tds-by-edition.md}; the user, 2026-12-20: "Concat yes", and "Go ahead
+     *  with both"): lite's by position, legend-engine's and legend-pure's by name. A legacy TDS's {@code concatenate}
+     *  is no Relation's: both upstreams leave its columns untyped, so it unites by position in every edition. Register
+     *  {@code concatenate-by-edition}. */
+    public static Concatenation concatenation(Edition edition) {
+        return switch (edition) {
+            case LITE -> Concatenation.BY_POSITION;
+            case PURE, ENGINE -> Concatenation.BY_NAME;
+        };
+    }
+
+    /** How a legacy TDS {@code project(set, functions, names)} pairs its column functions with their names, in
+     *  {@code edition}'s code. */
+    public enum LegacyProjectColumns {
+        /** One name for each function, a count that differs refused: lite's. */
+        ONE_NAME_EACH,
+        /** Paired as legend-engine's {@code meta::pure::tds::project} pairs them, {@code $functions->zip($ids)}: as
+         *  many columns as the shorter list holds, the rest of the longer one dropped. */
+        ZIPPED
+    }
+
+    /** HOW A LEGACY {@code project} PAIRS ITS FUNCTIONS AND NAMES in {@code edition}'s code (the user, 2026-12-20:
+     *  "Yes update project to do what they do in upstream editions"): lite's edition refuses counts that differ, the
+     *  upstream editions zip them as legend-engine's tds.pure does (legend-engine's TestDomainCompilationFromGrammar
+     *  compiles {@code project([a|$a.name], ['a', 'b'])}). Register {@code legacy-project-names-by-edition}. */
+    public static LegacyProjectColumns legacyProjectColumns(Edition edition) {
+        return switch (edition) {
+            case LITE -> LegacyProjectColumns.ONE_NAME_EACH;
+            case PURE, ENGINE -> LegacyProjectColumns.ZIPPED;
+        };
+    }
+
+    /** WHETHER A PATH UNDER ANY PLATFORM PACKAGE NAMES THE PLATFORM'S FUNCTION OF ITS LAST NAME in {@code edition}'s
+     *  code: legend-engine's alone, whose compiler drops a package it registers a function in and matches the name that
+     *  is left ({@code CompileContext.extractMetaFunctionName}). Legend-pure looks a path up as written, and so does
+     *  lite. Register {@code function-package-not-its-own}. */
+    public static boolean aPlatformPathIsItsLastName(Edition edition) {
+        return switch (edition) {
+            case LITE, PURE -> false;
+            case ENGINE -> true;
+        };
+    }
+
+    /** Whose rules of a model a compile check of an edition's code holds, beyond the rules both upstream compilers
+     *  hold, which the model's build holds on every edition. */
+    public enum UpstreamRules {
+        /** legend-engine's own: the rules legend-engine 4.145.0 holds of a model legend-pure 5.99.0 compiles. */
+        LEGEND_ENGINES,
+        /** legend-pure's own: the rules legend-pure holds of a model legend-engine compiles. */
+        LEGEND_PURES,
+        /** Both upstreams' own rules: lite's. */
+        BOTH
+    }
+
     /** The format a test-data generator written in {@code edition}'s code writes a timestamp in (C13, the one-edition
      *  program's L7, 2026-12-03): lite's the product's text of a date-time, the other editions' as their rows say. */
     public static java.util.List<com.legend.sql.DateFmt> generatedTimestampText(Edition edition) {

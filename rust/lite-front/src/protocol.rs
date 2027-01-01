@@ -173,6 +173,9 @@ fn reads_return(v: &ValueSpecification) -> bool {
         VS::NewInstance(ni) => ni.properties.iter().any(|kb| reads_return(&kb.expression.value)),
         VS::NewInstanceCast(nc) => reads_return(&nc.src),
         VS::PureCollection(pc) => pc.values.iter().any(reads_return),
+        // main e1ec68ff6f: an access point's read holds its values (`ValueSpecification.children`), a dataset's nothing
+        VS::DataProductAccessor(dp) => dp.values.iter().any(reads_return),
+        VS::IngestAccessor(_) => false,
         VS::ColumnInstance(ColumnInstance::ColSpecArray(ca)) => ca.col_specs.iter().any(|cs| col_spec_reads_return(cs)),
         VS::ColumnInstance(ColumnInstance::ColSpec(cs)) => col_spec_reads_return(cs),
         VS::CBoolean(_)

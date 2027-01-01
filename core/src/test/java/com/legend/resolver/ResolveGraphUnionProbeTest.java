@@ -256,7 +256,7 @@ class ResolveGraphUnionProbeTest {
               g::NOrder[no2] : Relational { ~mainTable [g::DB7] NOT2
                 oid: NOT2.oid,
                 product[np2]: [g::DB7] @N_OP }
-              g::NProduct[np1] : Relational { ~mainTable [g::DB7] NPT1
+              *g::NProduct[np1] : Relational { ~mainTable [g::DB7] NPT1
                 pname: NPT1.pname }
               g::NProduct[np2] : Relational { ~mainTable [g::DB7] NPT2
                 pname: NPT2.pname }

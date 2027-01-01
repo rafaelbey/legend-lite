@@ -57,17 +57,11 @@ class EmbeddedDataKindsTest {
                 data: '{"ID":2}';
               }#
             }
-            Data x::Again
-            {
-              Reference
-              #{
-                x::Rows
-              }#
-            }
             """;
 
-    /** The project's database fills a relational element's tables, once; a document and a reference are no table of
-     *  its (the reference's element is filled itself). */
+    /** The project's database fills a relational element's tables, once; a document is no table of its. (A data
+     *  element whose data is a reference to another, which this model held until 2026-12-20, is one legend-engine
+     *  refuses: "Cannot use Data element reference in a Data element".) */
     @Test
     void theProjectsDatabaseHoldsARelationalStoresRowsAlone() {
         var ctx = Compiler.compileModel(PROJECT);

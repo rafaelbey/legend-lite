@@ -18,6 +18,7 @@ Class positions::Book
     positionCount: Integer[0..1];
     riskLimit: Float[0..1];
     description: String[0..1];
+    deskId: String[0..1];
 }
 
 Class positions::Position
@@ -41,6 +42,7 @@ Class positions::Position
     lastUpdated: DateTime[1];
     isOpen: Boolean[1];
     settlementDate: StrictDate[0..1];
+    instrumentId: String[0..1];
 }
 
 Class positions::Portfolio

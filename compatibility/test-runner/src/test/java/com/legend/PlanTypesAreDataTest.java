@@ -215,12 +215,38 @@ class PlanTypesAreDataTest {
                     "SqlTextAtTheDoor$Judged.golden", "DateFmt$Text.s", "EffectTexts$Statement.text",
                     "ExecutionPlan$DatabaseSettings.readBack", "ExecutionPlan$Effect$Script.abort",
                     "ExecutionPlan$Effect$Script.bracketed", "ExecutionPlan$Effect$Script.statements",
+                    // the statement a delivered file's bytes are sent after, and those after them (2026-12-22, plan JSON v65
+                    // -- new components, step 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md signed by the user that
+                    // day)
+                    "ExecutionPlan$LoadStep$Delivery$Copies.statement", "ExecutionPlan$LoadStep$Delivery$Copies.then",
+                    // the statement whose one value is a file's text, and the one that takes away what it writes (2026-12-26,
+                    // plan JSON v71 -- new components, docs/designs/2026-12-26-query-from-anywhere.md signed by the user that
+                    // day, step 2's chosen file)
+                    "ExecutionPlan$LoadStep$Delivery$AsText.statement", "ExecutionPlan$LoadStep$Delivery$AsText.away",
+                    // a statement with each value it takes named once, for a host that hands them over so (2026-12-26, plan
+                    // JSON v72 -- new components, the same page, its last piece: a query's values)
+                    "ExecutionPlan$Named.statement",
+                    // the statements sent just before one, each asking for a value it reads (2026-12-28, plan JSON v74 -- a new
+                    // component, docs/designs/2026-12-27-iceberg-tables.md, point 5, signed by the user that day)
+                    "ExecutionPlan$Sql.before",
+                    // the table whose small files a statement joins once a load has landed, by its name (2026-12-28, the same
+                    // version and page, point 7)
+                    "ExecutionPlan$Sequence$Joining.table",
+                    // the statements that sign a session in to a catalog, a ? where a value goes, so none holds an id, a secret or
+                    // a token (2026-12-28, the same version and page, point 8: Java's binding wrote them until then)
+                    "Connection$Catalog.attach", "Connection$SignIn.statement",
                     "ExecutionPlan$LoadStep$Bound.sql", "ExecutionPlan$LoadStep$Delivery$Reads.after",
                     "ExecutionPlan$LoadStep$Delivery$Reads.statements", "ExecutionPlan$LoadStep$Statement.sql",
                     "ExecutionPlan$LoadStep$Stream.count", "ExecutionPlan$LoadStep$Stream.prepare",
                     "ExecutionPlan$LoadStep$Stream.sql", "ExecutionPlan$RaiseReadBack.read",
                     "ExecutionPlan$RaiseReadBack.reset", "ExecutionPlan$Region.empty", "ExecutionPlan$Region.lead",
                     "ExecutionPlan$Region.separator", "ExecutionPlan$Sql.statement",
+                    // a statement as a database that reads a binary protocol is sent it: the planner's bytes, in base64
+                    // (2026-12-18, plan JSON v63 -- a new component, the design
+                    // docs/designs/2026-12-17-deephaven-statement-request.md signed by the user 2026-12-17, "2 okay",
+                    // amended the same day: Deephaven's request beside the statement's text, which stays the readable
+                    // form)
+                    "ExecutionPlan$Request.bytes",
                     "ExecutionPlan$Transaction.begin", "ExecutionPlan$Transaction.commit",
                     "ExecutionPlan$Transaction.rollback", "SqlSource$Catalog.columnPattern",
                     "SqlSource$Catalog.schemaPattern", "SqlSource$Catalog.tablePattern", "SqlSource$RawSql.sql",
@@ -250,6 +276,9 @@ class PlanTypesAreDataTest {
                     "ExecutionPlan$LoadStep$Bind$Value.text", "ExecutionPlan$Parameter.enumValues",
                     "ExecutionPlan$Sql.content", "HostJudgment$AssertError.expected",
                     "HostJudgment$RowArg$Literal.text", "Operand$Day.iso", "Operand$Instant.iso",
+                    // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 2): the names of a delivery's files, one of
+                    // which the statement refuses by its place among them
+                    "Operand$OneOf.names", "SqlExpr$RaiseText.among",
                     "Operand$Text.value", "RefereeLoad.content", "RootLoop.fragments", "SqlExpr$DateLit.iso",
                     "SqlExpr$StringLit.value", "SqlExpr$TimeLit.iso", "SqlExpr$TimestampLit.iso",
                     "TestPlan$Side$Constant.cells")),
@@ -261,6 +290,10 @@ class PlanTypesAreDataTest {
                     "AuthenticationSpec$GcpWorkloadIdentityFederation.serviceAccountEmail",
                     "AuthenticationSpec$MiddleTierUserNamePassword.vaultReference",
                     "AuthenticationSpec$OAuth.oauthKey", "AuthenticationSpec$OAuth.scopeName",
+                    // a Deephaven server's pre-shared key, a vault reference like the others here, and its host
+                    // (2026-12-18, the Deephaven landing's phase 2, its first unit: the connection type and its
+                    // sign-in land, their strings a connection's settings as every other database's are)
+                    "AuthenticationSpec$PreSharedKey.keyVaultReference", "ConnectionSpecification$Deephaven.host",
                     "AuthenticationSpec$SnowflakePublic.passPhraseVaultReference",
                     "AuthenticationSpec$SnowflakePublic.privateKeyVaultReference",
                     "AuthenticationSpec$SnowflakePublic.publicUserName",
@@ -286,7 +319,27 @@ class PlanTypesAreDataTest {
                     "ConnectionSpecification$Trino.schema", "DataRef.digest", "DataRef.name",
                     "ExecutionPlan$Binding$Payload.digest", "ExecutionPlan$Binding$Source.location",
                     "ExecutionPlan$Database$System.graphKey", "ExecutionPlan$Load.identity",
-                    "ExecutionPlan$Setting.name", "ExecutionPlan$Setting.value", "ExecutionPlan$Target.session")),
+                    // a file its database reads where it is (2026-12-25, v68, step 5 of
+                    // docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): its address, one with no token, and
+                    // its digest where the caller gave one, as a file handed over has a name and a digest
+                    "ExecutionPlan$LoadStep$Located.address", "ExecutionPlan$LoadStep$Located.digest",
+                    // a request's identity, SHA-256 of its bytes with their places zeroed: the name a session holds
+                    // the made table by, a digest as a load's identity is (2026-12-18, v63, the same design)
+                    "ExecutionPlan$Request.identity",
+                    // (2026-12-19, phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit: the kept
+                    // base, plan JSON v64, its one new piece of plan data, reads, signed by the user 2026-12-19, "5 yes
+                    // for reads") a held table's identity, the identity of the statement that made it, read by a
+                    // request's place and by the typed tree's held source: a digest as a request's identity is
+                    "ExecutionPlan$Request$Read.identity", "SqlSource$Held.identity",
+                    "ExecutionPlan$Setting.name", "ExecutionPlan$Setting.value", "ExecutionPlan$Target.session",
+                    // the settings a request gives beside a statement that goes alone, by name (2026-12-26, v70, step 1 of
+                    // docs/designs/2026-12-26-query-from-anywhere.md): a session's settings, as the target's are
+                    "ExecutionPlan$Sql.alone",
+                    // a catalog a connection's tables are in, by its address and its names, and the one a table is in
+                    // (2026-12-28, plan JSON v74 -- new components, docs/designs/2026-12-27-iceberg-tables.md, points 3 and 8,
+                    // signed by the user that day): a connection's settings, what signs in there by its names alone
+                    "Connection$Catalog.connection", "Connection$Catalog.name", "Connection$Catalog.uri",
+                    "Connection$Catalog.warehouse", "NameQuoting$Catalog.name", "NameQuoting$Catalog.schema")),
             Map.entry("a code: a kind, a form, a type's spelling, a slot, a style's name", Set.of(
                     // (Appeal$Rows.planBindings and .sortKeys: the door's record's since 2026-12-04, build 1, a move;
                     // its contract the dialect a reference cannot replay, by name -- a new row as a code, RULED by the user
@@ -305,6 +358,10 @@ class PlanTypesAreDataTest {
                     "ExecutionPlan$Binding$Array.elementSqlType", "ExecutionPlan$Binding$One.nullType",
                     "ExecutionPlan$Column.slot", "ExecutionPlan$Column.type", "ExecutionPlan$LoadStep$Stream.plane",
                     "ExecutionPlan$Parameter.type", "ExecutionPlan$Sql.stamp", "ExecutionPlan$Update.count",
+                    // a declared column's two types, as a request's check of the server's table reads them: the type
+                    // the server must hold it as (the database's own spelling: int, java.lang.String) and the type its
+                    // store declares (VARCHAR(16)) -- type spellings (2026-12-18, v63, the statement-request design)
+                    "ExecutionPlan$Request$DeclaredColumn.declared", "ExecutionPlan$Request$DeclaredColumn.type",
                     // (HostJudgment$EdgeJudged.sideOrigin: the door's census label, gone 2026-12-04 with the build's
                     // audit, fix 4; a shrink)
                     "HostJudgment$Negated.kind",
@@ -317,7 +374,11 @@ class PlanTypesAreDataTest {
                     "SqlDdl$ColumnType$Scaled.kind", "SqlDdl$ColumnType$Sized.kind", "SqlExpr$Tagged$Candidate.kind",
                     "SqlExpr$TaggedList$Channel.kind", "SqlExpr$WindowCall$Frame$Bound$IntervalFollowing.unit",
                     "SqlExpr$WindowCall$Frame$Bound$IntervalPreceding.unit", "SqlSource$RawSql.writtenFor",
-                    "SqlSource$Table.storedTypes", "SqlType$Tagged$Slot.kind", "TestPlan$Verdict.arm")),
+                    "SqlSource$Table.storedTypes", "SqlType$Tagged$Slot.kind", "TestPlan$Verdict.arm",
+                    // what a database refuses a statement with, a SQLSTATE or a number of its own, that a site is told by
+                    // (2026-12-29, plan JSON v75 -- a new component,
+                    // docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md)
+                    "ExecutionPlan$Site.codes")),
                     // (TestPlan.words, the plan's audience's words' name: gone 2026-11-21, item 3's S3)
             Map.entry("a name: an element's, a column's, a table's, an alias, a path", Set.of(
                     // the equality function a test body's code compares by, its id (P7 of the one-edition program,
@@ -341,6 +402,14 @@ class PlanTypesAreDataTest {
                     "ExecutionPlan$LoadStep$Bind$Held.name", "ExecutionPlan$LoadStep$Stream.schema",
                     "ExecutionPlan$LoadStep$Stream.table", "ExecutionPlan$LoadStep$Statements.table",
                     "ExecutionPlan$Parameter.name",
+                    // (2026-12-26, plan JSON v72) the parameter that a named value is of
+                    "ExecutionPlan$Named$Value$Parameter.name",
+                    // (2026-12-26, plan JSON v73) the query's own rows that a named value is, by their digest
+                    "ExecutionPlan$Named$Value$Payload.digest",
+                    // a store's table a request's operation reads, as its store declares it -- its name on the server,
+                    // each column's name there and in the made table (2026-12-18, v63, the statement-request design)
+                    "ExecutionPlan$Request$Declared.table", "ExecutionPlan$Request$DeclaredColumn.column",
+                    "ExecutionPlan$Request$DeclaredColumn.name",
                     "ExecutionPlan$Project.key", "ExecutionPlan$Slot.parameter", "Failure.element",
                     "HostJudgment$AllRows.name", "HostJudgment$Condition.name", "HostJudgment$Equals.name",
                     "HostJudgment$GridPair.name", "HostJudgment$InstanceOf.acceptedTypes",
@@ -348,7 +417,10 @@ class PlanTypesAreDataTest {
                     "HostJudgment$Keys.byClass",
                     "HostJudgment$RowArg$Field.name", "HostJudgment$Rows.actualClass",
                     "HostJudgment$Rows.expectedClass", "HostJudgment$Rows.name", "HostJudgment$SideFacts.classFqn",
-                    "HostJudgment$SideFacts.typeName", "HostJudgment$Subset.name", "KeyTree$Key.declaredClass",
+                    "HostJudgment$SideFacts.typeName", "HostJudgment$Subset.name",
+                    // the arrays of a document that have no order of their own, each by the properties that lead to it
+                    // (2026-12-24, test plan JSON v44 -- a new component, docs/designs/2026-12-24-graph-fetch-order.md)
+                    "JsonOrder.arrays", "KeyTree$Key.declaredClass",
                     "KeyTree$Key.name", "KeyTree.classFqn", "KindClass$Element.fqn", "KindClass$Enum.fqn",
                     "KindClass$Instance.fqn", "OutputCol.name", "RootLoop$Root.listenerName", "RootLoop$Row.name",
                     "SideShape$Column.name", "SqlExpr$CheckedDefects$Hoist.path", "SqlExpr$Column.name",
@@ -357,12 +429,23 @@ class PlanTypesAreDataTest {
                     "SqlExpr$StarExcept.table", "SqlExpr$StructGet.field", "SqlExpr$StructLit$Field.name",
                     "SqlSelect$Projection.alias", "SqlSelect$SortKey.outputName", "SqlSource$Catalog.alias",
                     "SqlSource$Cte.alias", "SqlSource$Cte.name", "SqlSource$GridReport.alias",
+                    // what is deployed for an access point, read by its schema and its name, and the two elements that a
+                    // refusal of it names (2026-12-29, plan JSON v75 -- new components,
+                    // docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md)
+                    "SqlSource$Deployed.accessPoint", "SqlSource$Deployed.alias", "SqlSource$Deployed.deployment",
+                    "SqlSource$Deployed.name", "SqlSource$Deployed.schema",
+                    // (2026-12-19, phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit: a read of a table
+                    // the session holds, its alias as every other source's)
+                    "SqlSource$Held.alias",
                     // (2026-12-10, the heavy-failures program's C3: a list's elements with their places, a source's
                     // alias as every other source's)
                     "SqlSource$ListElements.alias",
                     "SqlSource$Pivot$Using.alias", "SqlSource$Pivot.alias", "SqlSource$RawSql.alias",
                     "SqlSource$SourceUrl.alias", "SqlSource$SourceUrl.url", "SqlSource$Subselect.alias",
                     "SqlSource$Subselect.frameName", "SqlSource$Table.alias", "SqlSource$Table.name",
+                    // (2026-12-22, Snowflake's levels computed once: a level with one column unpivoted, the labels of the
+                    // value and of the column's name, and its alias as every other source's)
+                    "SqlSource$Unpivot.alias", "SqlSource$Unpivot.name", "SqlSource$Unpivot.value",
                     "SqlSource$Values.alias", "SqlSource$Values.columns", "SqlType$Struct$Field.name",
                     "SqlWith$Cte.name", "TestPlan$Verdict.name")));
 

@@ -44,16 +44,25 @@ public final class WholeFailures {
 
     /** A failure's message as a whole pin holds it: an interpreter's per-run object ids ({@code @_0030heh}) and an
      *  execution's id normalized, H2's quotation of the statement it refused ({@code ; SQL statement: ... [90022-252]})
-     *  written {@code <lite's SQL>} beside H2's own error code, so no pin holds lite's SQL text (the confirming audit's
-     *  S1, 2026-12-05: SQL text staying the same is no promise), its line breaks (with the indentation around them) and
-     *  tabs written {@code <NL>} and {@code <TAB>} so the pin is one line; white space inside a line kept. */
+     *  written {@code <lite's SQL>} beside H2's own error code, and DuckDB's ({@code LINE n: } and the statement's line,
+     *  carets under the token, after a blank line; DuckDB 2 quotes a literal's conversion error too, 2026-12-20)
+     *  written {@code <DuckDB's quotation of lite's SQL>}, so no pin holds lite's SQL text (the confirming audit's S1,
+     *  2026-12-05: SQL text staying the same is no promise), its line breaks (with the indentation around them) and
+     *  tabs written {@code <NL>} and {@code <TAB>} so the pin is one line; white space inside a line kept. A line break
+     *  is a newline, or channel B's flattened one ({@code ⏎}). */
     public static String pinned(String message) {
         return message.strip().replaceAll("(?s); SQL statement:.*?\\[(\\d+-\\d+)]", "; SQL statement: <lite's SQL> [$1]")
+                .replaceAll(A_QUOTED_LINE, " <DuckDB's quotation of lite's SQL>")
                 .replaceAll("@_[0-9a-z]+", "@_")
                 .replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<id>")
                 .replaceAll("[ \\t]*(\\r\\n|\\r|\\n)[ \\t]*", "<NL>")
                 .replace("\t", "<TAB>");
     }
+
+    /** DuckDB's quotation of a statement's line: a blank line, {@code LINE n: } and the line, then carets under the
+     *  token on the next ({@code QueryErrorContext::Format}); each break a newline or channel B's {@code ⏎}. */
+    private static final String A_QUOTED_LINE =
+            "(?:[ \\t]*(?:\\r\\n|\\r|\\n|⏎)[ \\t]*){2,}LINE \\d+: [^\\r\\n⏎]*[ \\t]*(?:\\r\\n|\\r|\\n|⏎)[ \\t]*\\^+";
 
     /** The lane this run is: the database's name and channel A's harness door's suffix ({@code Harness.PCT_CASES}, the
      *  harness of a PCT case; legend-engine's lane is {@code -engine}, lite's rules {@code -lite}). */

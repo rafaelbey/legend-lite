@@ -90,8 +90,11 @@ public final class TestPlanJson {
      *  as a refusal of its version, never as an in-order compare; 43 (the edition program's step 8, part A, 2026-11-30;
      *  its final audit's finding 4): a side a compatibility door took a print off is a side of its own ({@code printed}:
      *  its operand, what it answers, whether it is one value, the edge's record of the print), the product's rendered
-     *  judgment is gone, and a side's shape carries no print. */
-    public static final int VERSION = 43;
+     *  judgment is gone, and a side's shape carries no print; 44 (docs/designs/2026-12-24-graph-fetch-order.md, signed by
+     *  the user that day): a JSON assert says which arrays of its document have no order of their own ({@link JsonOrder};
+     *  {@code HostJudgment.Json.order}, {@code RootLoop.Report.json}), where it said only whether its root has none, and
+     *  the product's version 66. */
+    public static final int VERSION = 44;
 
     private TestPlanJson() {
     }

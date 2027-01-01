@@ -1,0 +1,55 @@
+// SCRATCH (never committed): every .pure of the given folders through lite's Studio compile route (engine mode) and
+// the model's own build, one line a case, for a before/after comparison of two builds.
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+public class LiteDiff {
+    static String one(String s) {
+        return s.replace("\t", " ").replace("\r", " ").replace("\n", " ");
+    }
+
+    static String ask(String body) {
+        try {
+            com.legend.server.LiteV1Api.Answer a = com.legend.edge.wasm.EdgeBoundary.pureV1("/api/pure/v1/compilation/compile", "", body);
+            return a.status() + " " + one(a.json());
+        } catch (Throwable t) {
+            return "CRASH " + one(String.valueOf(t));
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        StringBuilder out = new StringBuilder();
+        for (int i = 1; i < a.length; i++) {
+            Path dir = Path.of(a[i]);
+            List<Path> cases;
+            try (Stream<Path> s = Files.list(dir)) {
+                cases = s.filter(p -> p.getFileName().toString().endsWith(".pure")).sorted().collect(Collectors.toList());
+            }
+            for (Path p : cases) {
+                String stem = p.getFileName().toString().replace(".pure", "");
+                String text = Files.readString(p, StandardCharsets.UTF_8);
+                out.append(dir.getFileName()).append('/').append(stem).append("\ttext\t")
+                        .append(ask("{\"_type\":\"text\",\"code\":\"" + com.legend.json.Json.escape(text) + "\"}")).append('\n');
+                Path json = dir.resolve(stem + ".json");
+                if (Files.exists(json)) {
+                    out.append(dir.getFileName()).append('/').append(stem).append("\tjson\t")
+                            .append(ask(Files.readString(json, StandardCharsets.UTF_8))).append('\n');
+                }
+                String build;
+                try {
+                    com.legend.Compiler.compileModel(text);
+                    build = "OK";
+                } catch (Throwable t) {
+                    build = t.getClass().getSimpleName() + ": " + one(String.valueOf(t.getMessage()));
+                }
+                out.append(dir.getFileName()).append('/').append(stem).append("\tbuild\t").append(build).append('\n');
+            }
+        }
+        Files.writeString(Path.of(a[0]), out.toString(), StandardCharsets.UTF_8);
+        System.out.println("DONE " + a[0]);
+    }
+}

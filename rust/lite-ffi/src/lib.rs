@@ -1254,7 +1254,7 @@ mod tests {
              \"keysSnapshot\":\"TRANSACTION\",\"resultColumnLimit\":null,\"verdictSavepoint\":null,\
              \"fusedStatementBudget\":2147483647,\"timestampColumnDigits\":6,\"finestTimestampDigits\":9,\"raiseReadBack\":null,\
              \"databaseSettings\":null,\"writesEachReadOfAWithAgain\":false,\"stagesSharedRelations\":false,\
-             \"testSessionSetup\":[\"SET threads TO 1\"],\"floatLiteralKind\":\"DOUBLE\",\"fusedMembers\":2147483647}"
+             \"testSessionSetup\":[\"SET threads TO 1\"],\"floatLiteralKind\":\"DOUBLE\",\"fusedMembers\":2147483647,\"hasErf\":false,\"landingSessionSetup\":[]}"
         );
     }
 
@@ -1540,7 +1540,9 @@ mod tests {
         );
         let known = front("knownSections", "LEGEND_ENGINE", "");
         assert!(known.starts_with("OK\nA\n[\"Pure\","), "{known}");
-        assert_eq!(known.matches(',').count(), 24, "{known}");
+        // 27 names: the walk's 25 and main e1ec68ff6f's ###Lakehouse and ###DataProduct (registered and lexed; the
+        // walk refuses both under the swap, ruling 71)
+        assert_eq!(known.matches(',').count(), 26, "{known}");
     }
 
     #[test]

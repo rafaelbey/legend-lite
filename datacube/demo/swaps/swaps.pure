@@ -1,0 +1,632 @@
+// THE SWAPS DESK'S OWN MODEL: a desk that deals interest-rate swaps, on the one trading model and the pricing library
+// (projects/pricing), both as they are. Its books, desks, traders and clients are the trading model's classes, its curves'
+// days are the trading model's curve points, and what a swap is worth is the library's to say. What is here is what joins
+// them: what lands from which system, the swap as the desk sees it, and what each screen shows.
+//
+// WHERE A VALUE COMES FROM. Each system publishes its own tables, and an ingest lands each under its own name. So the
+// pricing library, written over the systems' stores, reads the landed tables as it reads theirs. A pricing run
+// (swaps::priced) reads them, and what it answers lands beside them as SWAP_RESULT.
+
+###Relational
+// what a pricing run publishes of each swap at each valuation, in the currency it is paid in, as the library's results are:
+// what each leg and payment is worth (MEASURE is VALUE), and what the swap gains if the rate at one point of one curve rises
+// by a basis point (DELTA: PART is the curve, and PART_ID the point), with that rate as the run read it
+Database swaps::PricingRun
+(
+  Table SWAP_RESULT
+  (
+    VALUATION_ID VARCHAR(40) PRIMARY KEY,
+    TRADE_ID VARCHAR(64) PRIMARY KEY,
+    MEASURE VARCHAR(8) PRIMARY KEY,
+    PART VARCHAR(48) PRIMARY KEY,
+    PART_ID VARCHAR(24) PRIMARY KEY,
+    CCY CHAR(3) NOT NULL,
+    VALUE DOUBLE NOT NULL,
+    RATE DOUBLE
+  )
+  // what a stress run publishes of each book, in dollars, by its swaps' currency: what it would make if rates moved as a
+  // scenario says (MEASURE is PNL, and PART the scenario), and its DV01 at each point of each curve as the run found it
+  // (DV01: PART is the curve, and PART_ID the point)
+  Table SWAP_STRESS
+  (
+    BOOK_ID VARCHAR(24) PRIMARY KEY,
+    MEASURE VARCHAR(8) PRIMARY KEY,
+    PART VARCHAR(48) PRIMARY KEY,
+    PART_ID VARCHAR(24) PRIMARY KEY,
+    CCY CHAR(3) PRIMARY KEY,
+    VALUE DOUBLE NOT NULL
+  )
+)
+
+###Lakehouse
+// the trade-capture system: the swaps dealt, who they face and under which collateral terms
+Ingest swaps::TradeFeed Delta<JSON> writeMode=BatchMilestoned
+[
+  TC_TRADE( |#>{trade_capture::Store.TC_TRADE}# ) pk=[ TRADE_ID ];
+  TC_TRADE_VERSION( |#>{trade_capture::Store.TC_TRADE_VERSION}# ) pk=[ TRADE_ID, FROM_Z, IN_Z ];
+  TC_TRADE_PAYMENT( |#>{trade_capture::Store.TC_TRADE_PAYMENT}# ) pk=[ TRADE_ID, PAYMENT_ID, FROM_Z, IN_Z ];
+  TC_COUNTERPARTY( |#>{trade_capture::Store.TC_COUNTERPARTY}# ) pk=[ COUNTERPARTY_ID ];
+  TC_ENTITY_CSA( |#>{trade_capture::Store.TC_ENTITY_CSA}# ) pk=[ BOOKING_ENTITY_ID, COUNTERPARTY_ENTITY_ID, FROM_Z, IN_Z ];
+  CB_BOOK( |#>{core_book::Store.CB_BOOK}# ) pk=[ BOOK_ID ];
+]
+// the contract store: each swap's terms, leg by leg
+Ingest swaps::ContractFeed Delta<JSON> writeMode=BatchMilestoned
+[
+  PR_TERMS( |#>{pricing::Store.PR_TERMS}# ) pk=[ INSTRUMENT_ID, FROM_Z, IN_Z ];
+  PR_PAYOUT( |#>{pricing::Store.PR_PAYOUT}# ) pk=[ INSTRUMENT_ID, TERMS_VERSION, PAYOUT_ID ];
+  PR_RATE_PAYOUT( |#>{pricing::Store.PR_RATE_PAYOUT}# ) pk=[ INSTRUMENT_ID, TERMS_VERSION, PAYOUT_ID ];
+  PR_AMOUNT_PAYOUT( |#>{pricing::Store.PR_AMOUNT_PAYOUT}# ) pk=[ INSTRUMENT_ID, TERMS_VERSION, PAYOUT_ID ];
+  PR_CASHFLOW( |#>{pricing::Store.PR_CASHFLOW}# ) pk=[ INSTRUMENT_ID, TERMS_VERSION, LEG_ID, CF_IDX ];
+]
+// the rates market: its curves, live, each index's fixings, and every past day of the curves
+Ingest swaps::RatesFeed Delta<JSON> writeMode=BatchMilestoned
+[
+  MD_MARKET( |#>{market_data::Store.MD_MARKET}# ) pk=[ MARKET_ID ];
+  MD_CURVE_KNOT( |#>{market_data::Store.MD_CURVE_KNOT}# ) pk=[ MODEL_ID, MARKET_ID, CURVE_ID, LAYER_ID, PILLAR ];
+  MD_FIXING( |#>{market_data::Store.MD_FIXING}# ) pk=[ RATE_INDEX, FIXING_DATE, RECEIVED_AT ];
+  RATE_CURVE_POINT( |#>{store::DB.RATE_CURVE_POINT}# ) pk=[ CURVE_ID, COB_DATE, TENOR_LABEL ];
+]
+// how a curve is read, and which one each currency and index uses
+Ingest swaps::CurveModelLoad Delta<JSON> writeMode=BatchMilestoned
+[
+  MD_CURVE( |#>{market_data::Store.MD_CURVE}# ) pk=[ MODEL_ID, CURVE_ID ];
+  MD_RATE_INDEX( |#>{market_data::Store.MD_RATE_INDEX}# ) pk=[ RATE_INDEX ];
+  MD_DISCOUNT_BINDING( |#>{market_data::Store.MD_DISCOUNT_BINDING}# ) pk=[ MODEL_ID, CCY, CSA ];
+  MD_INDEX_BINDING( |#>{market_data::Store.MD_INDEX_BINDING}# ) pk=[ MODEL_ID, CSA, RATE_INDEX ];
+]
+// the days each market is closed, and what every day is on each calendar, which the library works out from them
+Ingest swaps::CalendarLoad Delta<JSON> writeMode=BatchMilestoned
+[
+  CC_CALENDAR( |#>{core_calendar::Store.CC_CALENDAR}# ) pk=[ CALENDAR_ID ];
+  CC_HOLIDAY( |#>{core_calendar::Store.CC_HOLIDAY}# ) pk=[ HOLIDAY_ID ];
+  PR_JOINT_CALENDAR( |#>{pricing::Store.PR_JOINT_CALENDAR}# ) pk=[ CALENDAR_ID, JOINED_CALENDAR_ID ];
+  PR_CALENDAR_DAY( |#>{pricing::Store.PR_CALENDAR_DAY}# ) pk=[ CALENDAR_ID, CALENDAR_DATE ];
+]
+// the pricing runs: what the desk is valued at, what it is worth and what moves that, and what a bad day would cost it
+Ingest swaps::PricingFeed Delta<JSON> writeMode=BatchMilestoned
+[
+  RSK_VALUATION( |#>{risk_core::Store.RSK_VALUATION}# ) pk=[ VALUATION_ID ];
+  SWAP_RESULT( |#>{swaps::PricingRun.SWAP_RESULT}# ) pk=[ VALUATION_ID, TRADE_ID, MEASURE, PART, PART_ID ];
+  SWAP_STRESS( |#>{swaps::PricingRun.SWAP_STRESS}# ) pk=[ BOOK_ID, MEASURE, PART, PART_ID, CCY ];
+]
+// the risk team's scenarios: every past day's moves again, and what-ifs; each moves some points of some curves
+Ingest swaps::ScenarioLoad Delta<JSON> writeMode=BatchMilestoned
+[
+  RSK_RISK_FACTOR( |#>{risk_core::Store.RSK_RISK_FACTOR}# ) pk=[ FACTOR_ID ];
+  RSK_STRESS_SCENARIO( |#>{risk_core::Store.RSK_STRESS_SCENARIO}# ) pk=[ SCENARIO_ID ];
+  RSK_SCENARIO_SET( |#>{risk_core::Store.RSK_SCENARIO_SET}# ) pk=[ SCENARIO_SET_ID ];
+  RSK_SCENARIO_SET_MEMBER( |#>{risk_core::Store.RSK_SCENARIO_SET_MEMBER}# ) pk=[ SCENARIO_SET_ID, SCENARIO_ID ];
+  RSK_SCENARIO_SHOCK( |#>{risk_core::Store.RSK_SCENARIO_SHOCK}# ) pk=[ SCENARIO_ID, FACTOR_ID, PILLAR ];
+]
+
+###Relational
+Database swaps::Lake
+(
+  include Ingest swaps::TradeFeed
+  include Ingest swaps::ContractFeed
+  include Ingest swaps::RatesFeed
+  include Ingest swaps::CurveModelLoad
+  include Ingest swaps::CalendarLoad
+  include Ingest swaps::PricingFeed
+  include Ingest swaps::ScenarioLoad
+
+  // each row as it stands
+  Filter Swap_Latest(TC_TRADE.LAKE_OUT_ID = 999999999)
+  Filter SwapValue_Latest(SWAP_RESULT.LAKE_OUT_ID = 999999999 and SWAP_RESULT.MEASURE = 'VALUE')
+  Filter SwapDelta_Latest(SWAP_RESULT.LAKE_OUT_ID = 999999999 and SWAP_RESULT.MEASURE = 'DELTA')
+  Filter Stress_Latest(SWAP_STRESS.LAKE_OUT_ID = 999999999 and SWAP_STRESS.MEASURE = 'PNL')
+  Filter StressDelta_Latest(SWAP_STRESS.LAKE_OUT_ID = 999999999 and SWAP_STRESS.MEASURE = 'DV01')
+  Filter Scenario_Latest(RSK_STRESS_SCENARIO.LAKE_OUT_ID = 999999999)
+  Filter Shock_Latest(RSK_SCENARIO_SHOCK.LAKE_OUT_ID = 999999999)
+  Filter Valuation_Latest(RSK_VALUATION.LAKE_OUT_ID = 999999999)
+  Filter Market_Latest(MD_MARKET.LAKE_OUT_ID = 999999999)
+  Filter Knot_Latest(MD_CURVE_KNOT.LAKE_OUT_ID = 999999999)
+  Filter Fixing_Latest(MD_FIXING.LAKE_OUT_ID = 999999999)
+  Filter CurveDay_Latest(RATE_CURVE_POINT.LAKE_OUT_ID = 999999999)
+
+  Join Swap_Fixed(TC_TRADE.INSTRUMENT_ID = PR_RATE_PAYOUT.INSTRUMENT_ID and PR_RATE_PAYOUT.PAYOUT_ID = 'FIXED')
+  Join Swap_Floating(TC_TRADE.INSTRUMENT_ID = PR_RATE_PAYOUT.INSTRUMENT_ID and PR_RATE_PAYOUT.PAYOUT_ID = 'FLOATING')
+  Join Swap_Result(TC_TRADE.TRADE_ID = SWAP_RESULT.TRADE_ID)
+)
+
+###Pure
+// A swap as the desk sees it: a fixed rate against a floating one.
+Class swaps::Swap
+{
+  tradeId: String[1];
+  tradeDate: StrictDate[1];
+  dealtAt: DateTime[1];
+  // whether the desk pays the fixed rate or receives it
+  direction: String[1];
+  currency: String[1];
+  notional: Float[1];
+  // of 1, a year: 0.0375 is 3.75%
+  fixedRate: Float[1];
+  floatingIndex: String[1];
+  startDate: StrictDate[1];
+  maturityDate: StrictDate[1];
+  bookId: String[1];
+  clientId: String[1];
+  traderId: String[1];
+}
+
+// What one leg of a swap is worth at one valuation, to the desk, in the currency it is paid in.
+Class swaps::SwapValue
+{
+  tradeId: String[1];
+  valuationId: String[1];
+  part: String[1];
+  leg: String[1];
+  currency: String[1];
+  value: Float[1];
+}
+
+// A swap's DV01 at one point of one curve, at one valuation: what it gains, to the desk and in its own currency, if the rate
+// there rises by a basis point and no other does; and that rate, a zero rate, as the run that worked it out read it.
+Class swaps::SwapDelta
+{
+  tradeId: String[1];
+  valuationId: String[1];
+  curve: String[1];
+  // how far along the curve: 6M, 10Y
+  tenor: String[1];
+  currency: String[1];
+  dv01: Float[1];
+  rate: Float[1];
+}
+
+// What a book's swaps in one currency would make, in dollars, if rates moved as a scenario says: every one priced again.
+Class swaps::BookStress
+{
+  bookId: String[1];
+  scenarioId: String[1];
+  currency: String[1];
+  pnl: Float[1];
+}
+
+// Their DV01 at one point of one curve, in dollars, as the stress run found it.
+Class swaps::BookDelta
+{
+  bookId: String[1];
+  curve: String[1];
+  tenor: String[1];
+  currency: String[1];
+  dv01: Float[1];
+}
+
+Association swaps::Swap_Value { swap: swaps::Swap[1]; values: swaps::SwapValue[*]; }
+Association swaps::Swap_Delta { moved: swaps::Swap[1]; deltas: swaps::SwapDelta[*]; }
+Association swaps::Swap_Book { swaps: swaps::Swap[*]; book: positions::Book[1]; }
+Association swaps::Swap_Client { swaps: swaps::Swap[*]; client: counterparty::Counterparty[1]; }
+Association swaps::Swap_Trader { swaps: swaps::Swap[*]; trader: org::Trader[1]; }
+Association swaps::BookStress_Book { stresses: swaps::BookStress[*]; book: positions::Book[1]; }
+Association swaps::BookDelta_Book { stressDeltas: swaps::BookDelta[*]; book: positions::Book[1]; }
+
+###Mapping
+Mapping swaps::mapping::Desk
+(
+  include org::mapping::Org
+  include counterparty::mapping::Counterparty
+
+  swaps::Swap: Relational
+  {
+    ~filter [swaps::Lake] Swap_Latest
+    ~mainTable [swaps::Lake] TC_TRADE
+    tradeId: [swaps::Lake] TC_TRADE.TRADE_ID,
+    tradeDate: [swaps::Lake] TC_TRADE.TRADE_DATE,
+    dealtAt: [swaps::Lake] TC_TRADE.EXECUTION_TIME,
+    direction: case(equal([swaps::Lake] TC_TRADE.SIDE, 'BUY'), 'We pay fixed', 'We receive fixed'),
+    currency: [swaps::Lake] TC_TRADE.CURRENCY,
+    notional: [swaps::Lake] TC_TRADE.NOTIONAL,
+    fixedRate: [swaps::Lake] @Swap_Fixed | PR_RATE_PAYOUT.FIXED_RATE,
+    floatingIndex: [swaps::Lake] @Swap_Floating | PR_RATE_PAYOUT.RATE_INDEX,
+    startDate: [swaps::Lake] @Swap_Fixed | PR_RATE_PAYOUT.START_DATE,
+    maturityDate: [swaps::Lake] @Swap_Fixed | PR_RATE_PAYOUT.END_DATE,
+    bookId: [swaps::Lake] TC_TRADE.BOOK_ID,
+    clientId: [swaps::Lake] TC_TRADE.COUNTERPARTY_ID,
+    traderId: [swaps::Lake] TC_TRADE.TRADER_ID
+  }
+  swaps::SwapValue: Relational
+  {
+    ~filter [swaps::Lake] SwapValue_Latest
+    ~mainTable [swaps::Lake] SWAP_RESULT
+    tradeId: [swaps::Lake] SWAP_RESULT.TRADE_ID,
+    valuationId: [swaps::Lake] SWAP_RESULT.VALUATION_ID,
+    part: [swaps::Lake] SWAP_RESULT.PART,
+    leg: [swaps::Lake] SWAP_RESULT.PART_ID,
+    currency: [swaps::Lake] SWAP_RESULT.CCY,
+    value: [swaps::Lake] SWAP_RESULT.VALUE
+  }
+  swaps::SwapDelta: Relational
+  {
+    ~filter [swaps::Lake] SwapDelta_Latest
+    ~mainTable [swaps::Lake] SWAP_RESULT
+    tradeId: [swaps::Lake] SWAP_RESULT.TRADE_ID,
+    valuationId: [swaps::Lake] SWAP_RESULT.VALUATION_ID,
+    curve: [swaps::Lake] SWAP_RESULT.PART,
+    tenor: [swaps::Lake] SWAP_RESULT.PART_ID,
+    currency: [swaps::Lake] SWAP_RESULT.CCY,
+    dv01: [swaps::Lake] SWAP_RESULT.VALUE,
+    rate: [swaps::Lake] SWAP_RESULT.RATE
+  }
+  swaps::BookStress: Relational
+  {
+    ~filter [swaps::Lake] Stress_Latest
+    ~mainTable [swaps::Lake] SWAP_STRESS
+    bookId: [swaps::Lake] SWAP_STRESS.BOOK_ID,
+    scenarioId: [swaps::Lake] SWAP_STRESS.PART,
+    currency: [swaps::Lake] SWAP_STRESS.CCY,
+    pnl: [swaps::Lake] SWAP_STRESS.VALUE
+  }
+  swaps::BookDelta: Relational
+  {
+    ~filter [swaps::Lake] StressDelta_Latest
+    ~mainTable [swaps::Lake] SWAP_STRESS
+    bookId: [swaps::Lake] SWAP_STRESS.BOOK_ID,
+    curve: [swaps::Lake] SWAP_STRESS.PART,
+    tenor: [swaps::Lake] SWAP_STRESS.PART_ID,
+    currency: [swaps::Lake] SWAP_STRESS.CCY,
+    dv01: [swaps::Lake] SWAP_STRESS.VALUE
+  }
+
+  // the trading model's book, by what this desk's books say of themselves
+  positions::Book: Relational
+  {
+    ~filter [store::DB] Book_Latest
+    ~mainTable [store::DB] BOOK
+    bookId: [store::DB] BOOK.BOOK_ID,
+    name: [store::DB] BOOK.NAME,
+    bookType: [store::DB] BOOK.BOOK_TYPE,
+    currency: [store::DB] BOOK.CURRENCY,
+    isActive: [store::DB] BOOK.IS_ACTIVE,
+    openDate: [store::DB] BOOK.OPEN_DATE,
+    legalEntity: [store::DB] BOOK.LEGAL_ENTITY,
+    strategy: [store::DB] BOOK.STRATEGY,
+    deskId: [store::DB] BOOK.DESK_ID
+  }
+  marketdata::FxRate: Relational
+  {
+    ~filter [store::DB] FxRate_Latest
+    ~mainTable [store::DB] FX_RATE
+    rateId: [store::DB] FX_RATE.RATE_ID,
+    currencyPair: [store::DB] FX_RATE.CURRENCY_PAIR,
+    spotRate: [store::DB] FX_RATE.SPOT_RATE,
+    bidRate: [store::DB] FX_RATE.BID_RATE,
+    askRate: [store::DB] FX_RATE.ASK_RATE,
+    rateDate: [store::DB] FX_RATE.RATE_DATE,
+    source: [store::DB] FX_RATE.SOURCE,
+    midRate: [store::DB] FX_RATE.MID_RATE,
+    isOfficial: [store::DB] FX_RATE.IS_OFFICIAL
+  }
+  // a curve's days, so what the trading model does with a curve's history it does with this desk's
+  curves::CurveType: EnumerationMapping CurveTypeCode { OIS: ['OIS'], SWAP: ['IBOR_SWAP'], GOVERNMENT: ['GOVT'] }
+  curves::CurvePoint: Relational
+  {
+    ~filter [swaps::Lake] CurveDay_Latest
+    ~mainTable [swaps::Lake] RATE_CURVE_POINT
+    curveId: [swaps::Lake] RATE_CURVE_POINT.CURVE_ID,
+    cobDate: [swaps::Lake] RATE_CURVE_POINT.COB_DATE,
+    tenorLabel: [swaps::Lake] RATE_CURVE_POINT.TENOR_LABEL,
+    tenorDays: [swaps::Lake] RATE_CURVE_POINT.TENOR_DAYS,
+    zeroRate: [swaps::Lake] RATE_CURVE_POINT.ZERO_RATE,
+    discountFactor: [swaps::Lake] RATE_CURVE_POINT.DISCOUNT_FACTOR,
+    isInterpolated: [swaps::Lake] RATE_CURVE_POINT.IS_INTERPOLATED,
+    curveRef
+    (
+      curveName: [swaps::Lake] RATE_CURVE_POINT.CURVE_NAME,
+      currency: [swaps::Lake] RATE_CURVE_POINT.CURVE_CURRENCY,
+      curveType: EnumerationMapping CurveTypeCode: [swaps::Lake] RATE_CURVE_POINT.CURVE_TYPE
+    )
+  }
+
+  // the market and what is valued at it, as the projects the library reads declare them
+  market_data::MdMarket: Relational
+  {
+    ~filter [swaps::Lake] Market_Latest
+    ~mainTable [swaps::Lake] MD_MARKET
+    marketId: [swaps::Lake] MD_MARKET.MARKET_ID,
+    marketDate: [swaps::Lake] MD_MARKET.MARKET_DATE
+  }
+  market_data::MdCurveKnot: Relational
+  {
+    ~filter [swaps::Lake] Knot_Latest
+    ~mainTable [swaps::Lake] MD_CURVE_KNOT
+    modelId: [swaps::Lake] MD_CURVE_KNOT.MODEL_ID,
+    marketId: [swaps::Lake] MD_CURVE_KNOT.MARKET_ID,
+    curveId: [swaps::Lake] MD_CURVE_KNOT.CURVE_ID,
+    layerId: [swaps::Lake] MD_CURVE_KNOT.LAYER_ID,
+    pillar: [swaps::Lake] MD_CURVE_KNOT.PILLAR,
+    knotDate: [swaps::Lake] MD_CURVE_KNOT.KNOT_DATE,
+    knotValue: [swaps::Lake] MD_CURVE_KNOT.KNOT_VALUE
+  }
+  market_data::MdFixing: Relational
+  {
+    ~filter [swaps::Lake] Fixing_Latest
+    ~mainTable [swaps::Lake] MD_FIXING
+    rateIndex: [swaps::Lake] MD_FIXING.RATE_INDEX,
+    fixingDate: [swaps::Lake] MD_FIXING.FIXING_DATE,
+    receivedAt: [swaps::Lake] MD_FIXING.RECEIVED_AT,
+    fixingRate: [swaps::Lake] MD_FIXING.FIXING_RATE
+  }
+  risk_core::RskValuation: Relational
+  {
+    ~filter [swaps::Lake] Valuation_Latest
+    ~mainTable [swaps::Lake] RSK_VALUATION
+    valuationId: [swaps::Lake] RSK_VALUATION.VALUATION_ID,
+    marketId: [swaps::Lake] RSK_VALUATION.MARKET_ID,
+    valuationTs: [swaps::Lake] RSK_VALUATION.VALUATION_TS
+  }
+  risk_core::RskStressScenario: Relational
+  {
+    ~filter [swaps::Lake] Scenario_Latest
+    ~mainTable [swaps::Lake] RSK_STRESS_SCENARIO
+    scenarioId: [swaps::Lake] RSK_STRESS_SCENARIO.SCENARIO_ID,
+    scenarioName: [swaps::Lake] RSK_STRESS_SCENARIO.SCENARIO_NAME,
+    scenarioType: [swaps::Lake] RSK_STRESS_SCENARIO.SCENARIO_TYPE,
+    referencePeriod: [swaps::Lake] RSK_STRESS_SCENARIO.REFERENCE_PERIOD,
+    horizonDays: [swaps::Lake] RSK_STRESS_SCENARIO.HORIZON_DAYS,
+    isRegulatory: [swaps::Lake] RSK_STRESS_SCENARIO.IS_REGULATORY,
+    ownerTeam: [swaps::Lake] RSK_STRESS_SCENARIO.OWNER_TEAM
+  }
+  risk_core::RskScenarioShock: Relational
+  {
+    ~filter [swaps::Lake] Shock_Latest
+    ~mainTable [swaps::Lake] RSK_SCENARIO_SHOCK
+    scenarioId: [swaps::Lake] RSK_SCENARIO_SHOCK.SCENARIO_ID,
+    factorId: [swaps::Lake] RSK_SCENARIO_SHOCK.FACTOR_ID,
+    pillar: [swaps::Lake] RSK_SCENARIO_SHOCK.PILLAR,
+    shockType: [swaps::Lake] RSK_SCENARIO_SHOCK.SHOCK_TYPE,
+    shockValue: [swaps::Lake] RSK_SCENARIO_SHOCK.SHOCK_VALUE,
+    shockUnit: [swaps::Lake] RSK_SCENARIO_SHOCK.SHOCK_UNIT
+  }
+
+  swaps::Swap_Value: Relational { AssociationMapping ( swap: [swaps::Lake] @Swap_Result, values: [swaps::Lake] @Swap_Result ) }
+  swaps::Swap_Delta: Relational { AssociationMapping ( moved: [swaps::Lake] @Swap_Result, deltas: [swaps::Lake] @Swap_Result ) }
+  swaps::Swap_Book: ModelJoin { {swaps: swaps::Swap[1], book: positions::Book[1]|$swaps.bookId == $book.bookId} }
+  swaps::Swap_Client: ModelJoin { {swaps: swaps::Swap[1], client: counterparty::Counterparty[1]|$swaps.clientId == $client.counterpartyId} }
+  swaps::Swap_Trader: ModelJoin { {swaps: swaps::Swap[1], trader: org::Trader[1]|$swaps.traderId == $trader.traderId} }
+  swaps::BookStress_Book: ModelJoin { {stresses: swaps::BookStress[1], book: positions::Book[1]|$stresses.bookId == $book.bookId} }
+  swaps::BookDelta_Book: ModelJoin { {stressDeltas: swaps::BookDelta[1], book: positions::Book[1]|$stressDeltas.bookId == $book.bookId} }
+  cross::Book_Desk: ModelJoin { {books: positions::Book[1], desk: org::Desk[1]|$books.deskId == $desk.deskId} }
+)
+
+###Pure
+// ---------------------------------------------------------------- the pricing run
+
+// The zero rate at each point of each curve, in the market each valuation reads.
+function swaps::rates(): Relation<(valued:String[1], curve:String[1], point:String[1], RATE:Float[1])>[1]
+{
+  #>{risk_core::Store.RSK_VALUATION}#->project(~[valued: v|$v.VALUATION_ID, read: v|$v.MARKET_ID])
+    ->join(#>{market_data::Store.MD_CURVE_KNOT}#->filter(k|$k.MODEL_ID == 'MAIN')->project(~[market: k|$k.MARKET_ID, curve: k|$k.CURVE_ID, point: k|$k.PILLAR, RATE: k|$k.KNOT_VALUE]), JoinKind.INNER, {v, k|$v.read == $k.market})
+    ->select(~[valued, curve, point, RATE])
+}
+
+// What every swap is worth at each of these valuations, and what it gains as each point of each curve rises: the pricing
+// library's answer over the landed tables. Each gain goes with the rate it was worked out at: the market moves on before the
+// answer lands, so a reader could not tell it later.
+function swaps::priced(valuations: String[*]): Relation<(VALUATION_ID:String[1], TRADE_ID:String[1], MEASURE:String[1], PART:String[1], PART_ID:String[1], CCY:String[1], VALUE:Float[1], RATE:Float[0..1])>[1]
+{
+  pricing::results(#>{risk_core::Store.RSK_VALUATION}#->filter(v|$v.VALUATION_ID->in($valuations)), #>{trade_capture::Store.TC_TRADE}#, 'MAIN')
+    ->join(swaps::rates(), JoinKind.LEFT, {r, k|($r.MEASURE == 'DELTA') && ($r.VALUATION_ID == $k.valued) && ($r.PART == $k.curve) && ($r.PART_ID == $k.point)})
+    ->select(~[VALUATION_ID, TRADE_ID, MEASURE, PART, PART_ID, CCY, VALUE, RATE])
+}
+
+// What each book would make, in dollars, if rates moved as each scenario on file says, every swap priced again from its own
+// terms; and its DV01s as they stood in the last pricing run, which say where that would come from.
+function swaps::stressed(): Relation<(BOOK_ID:String[1], MEASURE:String[1], PART:String[1], PART_ID:String[1], CCY:String[1], VALUE:Float[1])>[1]
+{
+  let dollars = #>{store::DB.FX_RATE}#->project(~[of: x|$x.CURRENCY_PAIR->toOne()->substring(0, 3), fx: x|$x.MID_RATE->toOne()])->concatenate(#TDS
+      of, fx
+      USD, 1.0
+    #);
+  pricing::scenarioValues(#>{risk_core::Store.RSK_VALUATION}#->filter(v|$v.VALUATION_ID == 'NOW'), #>{trade_capture::Store.TC_TRADE}#, #>{risk_core::Store.RSK_SCENARIO_SET}#, 'MAIN')
+    ->project(~[BOOK_ID: v|$v.BOOK_ID, MEASURE: v|'PNL', PART: v|$v.SCENARIO_ID, PART_ID: v|'', CCY: v|$v.CCY, OWN: v|$v.PNL])
+    ->concatenate(#>{swaps::PricingRun.SWAP_RESULT}#->filter(r|($r.VALUATION_ID == 'NOW') && ($r.MEASURE == 'DELTA'))->select(~[TRADE_ID, PART, PART_ID, CCY, VALUE])
+      ->join(#>{trade_capture::Store.TC_TRADE}#->project(~[dealt: t|$t.TRADE_ID, BOOK_ID: t|$t.BOOK_ID->toOne()]), JoinKind.INNER, {r, t|$r.TRADE_ID == $t.dealt})
+      ->groupBy(~[BOOK_ID, PART, PART_ID, CCY], ~SUM: r|$r.VALUE : y|$y->sum())
+      ->project(~[BOOK_ID: r|$r.BOOK_ID, MEASURE: r|'DV01', PART: r|$r.PART, PART_ID: r|$r.PART_ID, CCY: r|$r.CCY, OWN: r|$r.SUM->toOne()]))
+    ->join($dollars, JoinKind.LEFT, {v, x|$v.CCY == $x.of})
+    ->project(~[BOOK_ID: v|$v.BOOK_ID, MEASURE: v|$v.MEASURE, PART: v|$v.PART, PART_ID: v|$v.PART_ID, CCY: v|$v.CCY, VALUE: v|$v.OWN * $v.fx->toOne()]);
+}
+
+// ---------------------------------------------------------------- what the screens show
+
+// Each swap's legs side by side, now and at last close's rates. One dealt today has no value then: it began at nothing.
+function swaps::screens::legs(): Relation<(t:String[1], fixedNow:Float[1], floatingNow:Float[1], fixedOpen:Float[1], floatingOpen:Float[1])>[1]
+{
+  swaps::SwapValue.all()
+    ->project(~[t: v|$v.tradeId, at: v|$v.valuationId, fixed: v|$v.leg == 'FIXED', value: v|$v.value])
+    ->groupBy(~[t], ~[fixedNow: v|if($v.at == 'NOW' && $v.fixed, |$v.value, |0.0) : y|$y->sum(), floatingNow: v|if($v.at == 'NOW' && !$v.fixed, |$v.value, |0.0) : y|$y->sum(),
+        fixedOpen: v|if($v.at == 'OPEN' && $v.fixed, |$v.value, |0.0) : y|$y->sum(), floatingOpen: v|if($v.at == 'OPEN' && !$v.fixed, |$v.value, |0.0) : y|$y->sum()])
+}
+
+// The rate at which a swap would be worth nothing: its own, times what its floating leg is worth for each unit of its fixed one.
+function swaps::screens::par(rate: Float[1], fixed: Float[1], floating: Float[1]): Float[0..1]
+{
+  if($fixed == 0.0, |[], |$rate * (0.0 - ($floating / $fixed)))
+}
+
+// The groups a desk hedges by, each around a tenor much dealt: 2Y, 5Y, 10Y, 30Y. The years are whole, so that a swap dealt
+// today, a few days longer than its tenor, falls in its own.
+function swaps::screens::bucket(years: Integer[1]): String[1]
+{
+  if($years <= 1, |'00-01Y', |if($years <= 3, |'01-03Y', |if($years <= 7, |'03-07Y', |if($years <= 12, |'07-12Y', |'12-30Y'))))
+}
+
+// Every swap the desk has dealt: what it is, who it is with, and what one of its currency is worth in dollars now.
+function swaps::screens::dealt(): Relation<(trade:String[1], tradeTime:DateTime[1], today:Boolean[1], book:String[1], trader:String[1], client:String[1], clientType:String[1], rating:String[0..1],
+  currency:String[1], direction:String[1], notional:Float[1], notionalUsd:Float[1], tenor:String[1], fixedRate:Float[1], index:String[1], start:StrictDate[1], maturity:StrictDate[1], yearsToMaturity:Float[1], maturityBucket:String[1], fx:Float[1])>[1]
+{
+  swaps::Swap.all()
+    ->filter(s|$s.book.bookType == 'TRADING')
+    ->project(~[trade: s|$s.tradeId, tradeTime: s|$s.dealtAt, day: s|$s.tradeDate, book: s|$s.book.name, trader: s|$s.trader.lastName, client: s|$s.client.shortName, clientType: s|$s.client.counterpartyType,
+        rating: s|$s.client.creditRating, currency: s|$s.currency, direction: s|$s.direction, notional: s|$s.notional, fixedRate: s|$s.fixedRate, index: s|$s.floatingIndex, start: s|$s.startDate, maturity: s|$s.maturityDate])
+    ->join(market_data::MdMarket.all()->filter(m|$m.marketId == 'NOW')->project(~[on: m|$m.marketDate]), JoinKind.INNER, {s, m|true})
+    ->join(marketdata::FxRate.all()->project(~[of: x|$x.currencyPair->substring(0, 3), dollars: x|$x.midRate]), JoinKind.LEFT, {s, x|$s.currency == $x.of})
+    ->extend(~[fx: s|if($s.currency == 'USD', |1.0, |$s.dollars->toOne()), yearsToMaturity: s|dateDiff($s.on, $s.maturity, DurationUnit.DAYS)->toFloat() / 365.25])
+    ->extend(~[today: s|$s.day == $s.on, notionalUsd: s|$s.notional * $s.fx, tenor: s|swaps::screens::tenor(dateDiff($s.start, $s.maturity, DurationUnit.YEARS) * 12), maturityBucket: s|swaps::screens::bucket(round($s.yearsToMaturity))])
+    ->select(~[trade, tradeTime, today, book, trader, client, clientType, rating, currency, direction, notional, notionalUsd, tenor, fixedRate, index, start, maturity, yearsToMaturity, maturityBucket, fx])
+}
+
+// Each swap's DV01 at each point of each curve, now and at last close; how far the rate there has moved since, in basis points;
+// and what that move made of it: its DV01 then, times the move. Of a point it had no DV01 at both times, neither run tells the
+// move: nothing is said to come of it, and what did stays unexplained.
+function swaps::screens::points(): Relation<(t:String[1], on:String[1], pillar:String[1], now:Float[1], before:Float[1], bp:Float[0..1], made:Float[1])>[1]
+{
+  swaps::SwapDelta.all()
+    ->project(~[t: d|$d.tradeId, at: d|$d.valuationId, on: d|$d.curve, pillar: d|$d.tenor, amount: d|$d.dv01, rate: d|$d.rate])
+    ->groupBy(~[t, on, pillar], ~[now: d|if($d.at == 'NOW', |$d.amount, |0.0) : y|$y->sum(), before: d|if($d.at == 'OPEN', |$d.amount, |0.0) : y|$y->sum(),
+        moved: d|if($d.at == 'NOW', |$d.rate, |0.0 - $d.rate) : y|$y->sum(), runs: d|$d.at : y|$y->count()])
+    ->extend(~[bp: d|if($d.runs == 2, |$d.moved * 10000.0, |[]), made: d|if($d.runs == 2, |$d.before * $d.moved * 10000.0, |0.0)])
+    ->select(~[t, on, pillar, now, before, bp, made])
+}
+
+// THE BOOK: every swap the desk has dealt, in dollars at the rate now: its NPV; its day's P&L, what it made since last close;
+// and its DV01, what it gains if every rate rises by a basis point. Its break-even rate is the fixed rate that would make it
+// worth nothing, the coupon it is part-way through counted whole: on a swap dealt a while ago, not the market's par rate.
+// Its day's P&L comes in three: what the rates' moves made of it, what a new trade is worth, and what neither explains.
+function swaps::screens::book(): Relation<(trade:String[1], tradeTime:DateTime[1], today:Boolean[1], book:String[1], trader:String[1], client:String[1], clientType:String[1], rating:String[0..1],
+  currency:String[1], direction:String[1], notional:Float[1], notionalUsd:Float[1], tenor:String[1], fixedRate:Float[1], index:String[1], start:StrictDate[1], maturity:StrictDate[1], yearsToMaturity:Float[1], maturityBucket:String[1],
+  npv:Float[1], dayPnl:Float[1], pnlRates:Float[1], pnlNewTrades:Float[1], pnlUnexplained:Float[1], breakEvenRate:Float[0..1], dv01:Float[1])>[1]
+{
+  swaps::screens::dealt()
+    ->join(swaps::screens::legs(), JoinKind.INNER, {s, v|$s.trade == $v.t})
+    ->join(swaps::screens::points()->rename(~t, ~p)->groupBy(~[p], ~[gain: d|$d.now : y|$y->sum(), made: d|$d.made : y|$y->sum()]), JoinKind.LEFT, {s, d|$s.trade == $d.p})
+    ->extend(~[npv: s|($s.fixedNow + $s.floatingNow) * $s.fx, dayPnl: s|(($s.fixedNow + $s.floatingNow) - ($s.fixedOpen + $s.floatingOpen)) * $s.fx,
+        breakEvenRate: s|swaps::screens::par($s.fixedRate, $s.fixedNow, $s.floatingNow), dv01: s|$s.gain->coalesce(0.0) * $s.fx, pnlRates: s|$s.made->coalesce(0.0) * $s.fx])
+    ->extend(~pnlNewTrades: s|if($s.today, |$s.dayPnl, |0.0))
+    ->extend(~pnlUnexplained: s|$s.dayPnl - $s.pnlRates - $s.pnlNewTrades)
+    ->select(~[trade, tradeTime, today, book, trader, client, clientType, rating, currency, direction, notional, notionalUsd, tenor, fixedRate, index, start, maturity, yearsToMaturity, maturityBucket, npv, dayPnl, pnlRates, pnlNewTrades, pnlUnexplained, breakEvenRate, dv01])
+}
+
+// A tenor as it sorts beside the others: 00Y 6M, 01Y, 01Y 6M, 10Y.
+function swaps::screens::tenor(months: Integer[1]): String[1]
+{
+  if($months < 120, |'0', |'') + floor($months / 12)->toString() + 'Y' + if(mod($months, 12) == 0, |'', |' ' + mod($months, 12)->toString() + 'M')
+}
+
+// THE RISK: each swap's DV01 by curve and tenor, in dollars: what it gains if that one zero rate rises by a basis point. Now, at
+// last close, and the change since; one dealt today had none then. And what that rate's move since made of it.
+function swaps::screens::risk(): Relation<(trade:String[1], today:Boolean[1], book:String[1], trader:String[1], client:String[1], clientType:String[1], currency:String[1], direction:String[1], index:String[1],
+  maturity:StrictDate[1], maturityBucket:String[1], curve:String[1], tenor:String[1], tenorYears:Float[1], tenorBucket:String[1], dv01:Float[1], dv01AtClose:Float[1], dv01Change:Float[1], rateMove:Float[0..1], pnlRates:Float[1])>[1]
+{
+  swaps::screens::points()
+    ->join(swaps::screens::dealt()->without(~tenor), JoinKind.INNER, {d, s|$d.t == $s.trade})
+    ->extend(~months: d|parseInteger($d.pillar->substring(0, $d.pillar->length() - 1)) * if($d.pillar->endsWith('Y'), |12, |1))
+    ->extend(~[curve: d|$d.on->replace('_', ' '), tenor: d|swaps::screens::tenor($d.months), tenorYears: d|$d.months->toFloat() / 12.0, tenorBucket: d|swaps::screens::bucket(round($d.months->toFloat() / 12.0)), dv01: d|$d.now * $d.fx, dv01AtClose: d|$d.before * $d.fx, dv01Change: d|($d.now - $d.before) * $d.fx, rateMove: d|$d.bp, pnlRates: d|$d.made * $d.fx])
+    ->select(~[trade, today, book, trader, client, clientType, currency, direction, index, maturity, maturityBucket, curve, tenor, tenorYears, tenorBucket, dv01, dv01AtClose, dv01Change, rateMove, pnlRates])
+}
+
+// THE LADDER: the desk's DV01 at each point of each curve, every swap's added up; how far the rate there has moved since last
+// close, and what that made of it. Its charts and its ladder read this, so that none of them asks for each swap's.
+function swaps::screens::ladder(): Relation<(currency:String[1], curve:String[1], tenor:String[1], tenorYears:Float[1], tenorBucket:String[1], dv01:Float[1], dv01AtClose:Float[1], rateMove:Float[0..1], pnlRates:Float[1])>[1]
+{
+  swaps::screens::risk()->groupBy(~[currency, curve, tenor, tenorYears, tenorBucket], ~[dv01: r|$r.dv01 : y|$y->sum(), dv01AtClose: r|$r.dv01AtClose : y|$y->sum(),
+      rateMove: r|$r.rateMove : y|$y->max(), pnlRates: r|$r.pnlRates : y|$y->sum()])
+}
+
+// A BAD DAY: what the desk would make, in dollars, if rates moved as each scenario says: a past day's moves again, or a what-if.
+// PLACE is 1 for the scenario of its kind that would cost it most; and one past day in a hundred is worse than the one marked VaR.
+function swaps::screens::scenarios(): Relation<(id:String[1], scenario:String[1], kind:String[1], day:StrictDate[0..1], place:Integer[1], mark:String[1], pnl:Float[1])>[1]
+{
+  swaps::BookStress.all()->filter(s|$s.book.bookType == 'TRADING')->project(~[at: s|$s.scenarioId, made: s|$s.pnl])->groupBy(~[at], ~pnl: s|$s.made : y|$y->sum())
+    ->join(risk_core::RskStressScenario.all()->filter(s|$s.horizonDays->isNotEmpty())->project(~[id: s|$s.scenarioId, scenario: s|$s.scenarioName, kind: s|if($s.scenarioType == 'HISTORICAL', |'Past day', |'What if'), on: s|$s.referencePeriod]), JoinKind.INNER, {s, n|$s.at == $n.id})
+    ->extend(over(~kind, ~pnl->ascending()), ~place: {p,w,r|$p->rowNumber($r)})->extend(over(~kind), ~many: {p,w,r|$r.id}: y|$y->count())
+    ->project(~[id: s|$s.id, scenario: s|$s.scenario, kind: s|$s.kind, day: s|if($s.on->isEmpty(), |[], |parseDate($s.on->toOne())->cast(@StrictDate)), place: s|$s.place,
+        mark: s|if($s.place == 1, |'Worst', |if($s.place == (floor($s.many / 100) + 1), |'VaR', |'')), pnl: s|$s.pnl->toOne()]);
+}
+
+// And where that would come from, book by book and point by point of each curve: the DV01 there, times how far the scenario moves
+// that rate. What that leaves out is the convexity: a DV01 moves too as rates do. With it, a scenario's rows add up to its P&L.
+function swaps::screens::stress(): Relation<(scenario:String[1], kind:String[1], day:StrictDate[0..1], place:Integer[1], book:String[1], currency:String[1], curve:String[1], tenor:String[1], tenorBucket:String[1], point:String[1], dv01:Float[1], rateMove:Float[0..1], pnl:Float[1])>[1]
+{
+  let moved = swaps::BookDelta.all()->filter(d|$d.book.bookType == 'TRADING')->project(~[book: d|$d.book.name, currency: d|$d.currency, on: d|$d.curve, pillar: d|$d.tenor, dv01: d|$d.dv01])
+    ->join(risk_core::RskScenarioShock.all()->project(~[at: k|$k.scenarioId, factor: k|$k.factorId, named: k|$k.pillar, rateMove: k|$k.shockValue]), JoinKind.INNER, {d, k|($d.on == $k.factor) && (($d.pillar == $k.named) || ($k.named == 'ALL'))})
+    ->extend(~months: d|parseInteger($d.pillar->substring(0, $d.pillar->length() - 1)) * if($d.pillar->endsWith('Y'), |12, |1))
+    ->extend(~[curve: d|$d.on->replace('_', ' '), tenor: d|swaps::screens::tenor($d.months), tenorBucket: d|swaps::screens::bucket(round($d.months->toFloat() / 12.0)), pnl: d|$d.dv01 * $d.rateMove])
+    ->extend(~point: d|$d.curve + ' ' + $d.tenor)
+    ->select(~[at, book, currency, curve, tenor, tenorBucket, point, dv01, rateMove, pnl]);
+  let left = swaps::BookStress.all()->filter(s|$s.book.bookType == 'TRADING')->project(~[at: s|$s.scenarioId, book: s|$s.book.name, currency: s|$s.currency, pnl: s|$s.pnl])
+    ->concatenate($moved->project(~[at: d|$d.at, book: d|$d.book, currency: d|$d.currency, pnl: d|0.0 - $d.pnl]))->groupBy(~[at, book, currency], ~rest: d|$d.pnl : y|$y->sum())
+    ->project(~[at: d|$d.at, book: d|$d.book, currency: d|$d.currency, curve: d|'', tenor: d|'', tenorBucket: d|'Convexity', point: d|'Convexity', dv01: d|0.0, rateMove: d|[]->cast(@Float), pnl: d|$d.rest->toOne()]);
+  $moved->concatenate($left)
+    ->join(swaps::screens::scenarios()->select(~[id, scenario, kind, day, place]), JoinKind.INNER, {d, p|$d.at == $p.id})
+    ->select(~[scenario, kind, day, place, book, currency, curve, tenor, tenorBucket, point, dv01, rateMove, pnl]);
+}
+
+// THE DESK'S QUOTES: the par rate, a new swap's, at each tenor, now and at last close, in per cent, and the change in basis points.
+function swaps::screens::quotes(): Relation<(currency:String[1], index:String[1], years:Integer[1], tenor:String[1], parRate:Float[1], parRateAtClose:Float[1], change:Float[1])>[1]
+{
+  swaps::Swap.all()
+    ->filter(s|$s.book.bookType == 'QUOTES')
+    ->project(~[trade: s|$s.tradeId, currency: s|$s.currency, index: s|$s.floatingIndex, years: s|dateDiff($s.startDate, $s.maturityDate, DurationUnit.YEARS), struck: s|$s.fixedRate])
+    ->join(swaps::screens::legs(), JoinKind.INNER, {s, v|$s.trade == $v.t})
+    ->extend(~[tenor: s|if($s.years < 10, |'0', |'') + $s.years->toString() + 'Y', parRate: s|swaps::screens::par($s.struck, $s.fixedNow, $s.floatingNow)->toOne() * 100.0,
+        parRateAtClose: s|swaps::screens::par($s.struck, $s.fixedOpen, $s.floatingOpen)->toOne() * 100.0])
+    ->extend(~change: s|($s.parRate - $s.parRateAtClose) * 100.0)
+    ->select(~[currency, index, years, tenor, parRate, parRateAtClose, change])
+}
+
+// THE CURVES' DAYS: each curve's rate at each maturity on every day kept, in per cent, today's last as it stands.
+function swaps::screens::history(): Relation<(curve:String[1], currency:String[1], date:StrictDate[1], tenor:String[1], years:Float[1], rate:Float[1])>[1]
+{
+  curves::CurvePoint.all()
+    ->project(~[curve: p|$p.curveRef.curveName, currency: p|$p.curveRef.currency, date: p|$p.cobDate, tenor: p|if($p.tenorLabel->length() < 3, |'0', |'') + $p.tenorLabel,
+        years: p|$p.tenorYears(), rate: p|$p.zeroRate])
+}
+
+###DataProduct
+// what the pricing library reads beside the desk's own classes, each table as it stands
+DataProduct swaps::PricingInputs
+{
+  title: 'Pricing inputs'
+  description: 'What the pricing library reads: trades, contracts, the market and the calendars, as each system publishes them'
+  accessPoints: [
+    tables ('The tables') [
+      trade_versions ('Each trade, as it was from which day'): LH(|#I{swaps::TradeFeed.TC_TRADE_VERSION}#->latest()),
+      trade_payments ('Money a trade pays apart from its contract'): LH(|#I{swaps::TradeFeed.TC_TRADE_PAYMENT}#->latest()),
+      counterparties ('Which legal person each counterparty is'): LH(|#I{swaps::TradeFeed.TC_COUNTERPARTY}#->latest()),
+      collateral_terms ('What two legal persons trade under'): LH(|#I{swaps::TradeFeed.TC_ENTITY_CSA}#->latest()),
+      books ('Which legal person each book is of'): LH(|#I{swaps::TradeFeed.CB_BOOK}#->latest()),
+      contracts ('Each contract\'s versions'): LH(|#I{swaps::ContractFeed.PR_TERMS}#->latest()),
+      payouts ('What a contract pays, and which way'): LH(|#I{swaps::ContractFeed.PR_PAYOUT}#->latest()),
+      rate_payouts ('Each leg\'s terms: its dates, its days and its rate'): LH(|#I{swaps::ContractFeed.PR_RATE_PAYOUT}#->latest()),
+      amount_payouts ('Amounts a contract pays once'): LH(|#I{swaps::ContractFeed.PR_AMOUNT_PAYOUT}#->latest()),
+      cashflows ('Cashflows another system worked out'): LH(|#I{swaps::ContractFeed.PR_CASHFLOW}#->latest()),
+      curves ('How each curve is read between its points'): LH(|#I{swaps::CurveModelLoad.MD_CURVE}#->latest()),
+      indices ('Each floating rate\'s conventions'): LH(|#I{swaps::CurveModelLoad.MD_RATE_INDEX}#->latest()),
+      discounting ('The curve each currency is discounted on'): LH(|#I{swaps::CurveModelLoad.MD_DISCOUNT_BINDING}#->latest()),
+      projection ('The curve each index is projected on'): LH(|#I{swaps::CurveModelLoad.MD_INDEX_BINDING}#->latest()),
+      calendars ('The calendars'): LH(|#I{swaps::CalendarLoad.CC_CALENDAR}#->latest()),
+      holidays ('The days each is closed'): LH(|#I{swaps::CalendarLoad.CC_HOLIDAY}#->latest()),
+      joint_calendars ('Calendars joined'): LH(|#I{swaps::CalendarLoad.PR_JOINT_CALENDAR}#->latest()),
+      calendar_days ('What every day is on each calendar'): LH(|#I{swaps::CalendarLoad.PR_CALENDAR_DAY}#->latest()),
+      factors ('What a scenario can move: each curve'): LH(|#I{swaps::ScenarioLoad.RSK_RISK_FACTOR}#->latest()),
+      scenarios ('Each scenario, by name'): LH(|#I{swaps::ScenarioLoad.RSK_STRESS_SCENARIO}#->latest()),
+      scenario_sets ('Scenarios valued together, and what their P&L is measured from'): LH(|#I{swaps::ScenarioLoad.RSK_SCENARIO_SET}#->latest()),
+      scenario_members ('Which scenarios each set holds'): LH(|#I{swaps::ScenarioLoad.RSK_SCENARIO_SET_MEMBER}#->latest()),
+      scenario_shocks ('How far each scenario moves each point of each curve'): LH(|#I{swaps::ScenarioLoad.RSK_SCENARIO_SHOCK}#->latest())
+    ]
+  ]
+}
+
+// THE DESK'S PUBLISHED API: its classes, and what its swaps are worth, ready to read
+DataProduct swaps::Desk
+{
+  title: 'Swaps desk'
+  description: 'The swaps the desk has dealt, what they are worth and the market they are worth it at, live'
+  accessPoints: [
+    model ('The desk\'s classes') Model { mapping: swaps::mapping::Desk; } [
+    ],
+    tables ('The desk\'s tables, ready to read') [
+      swap_values ('What each swap is worth at each valuation, in its own currency'): LH(|
+        #I{swaps::PricingFeed.SWAP_RESULT}#->latest()->filter(r|$r.MEASURE == 'VALUE')->groupBy(~[VALUATION_ID, TRADE_ID, CCY], ~VALUE: v|$v.VALUE : y|$y->sum())),
+      swap_deltas ('What each swap gains, in its own currency, if the rate at one point of one curve rises by a basis point, and that rate'): LH(|
+        #I{swaps::PricingFeed.SWAP_RESULT}#->latest()->filter(r|$r.MEASURE == 'DELTA')->project(~[VALUATION_ID: r|$r.VALUATION_ID, TRADE_ID: r|$r.TRADE_ID, CURVE_ID: r|$r.PART, PILLAR: r|$r.PART_ID, CCY: r|$r.CCY, DELTA: r|$r.VALUE, RATE: r|$r.RATE])),
+      book_stress ('What each book would make, in dollars, if rates moved as each scenario says, by its swaps\' currency'): LH(|
+        #I{swaps::PricingFeed.SWAP_STRESS}#->latest()->filter(r|$r.MEASURE == 'PNL')->project(~[SCENARIO_ID: r|$r.PART, BOOK_ID: r|$r.BOOK_ID, CCY: r|$r.CCY, PNL: r|$r.VALUE])),
+      fixings_of ('One index\'s fixings'): LH(index: String[1]|
+        #I{swaps::RatesFeed.MD_FIXING}#->latest()->filter(f|$f.RATE_INDEX == $index)->select(~[FIXING_DATE, FIXING_RATE, RECEIVED_AT]))
+    ]
+  ]
+}

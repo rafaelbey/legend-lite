@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  accessor, agg, and, asc, col, collection, derive, desc, divide, element, enumValue, eq, flatten, fn, from, ge, gt,
-  lambda, lit, minus, ne, not, or, over, parameter, plus, relationType, times, to, toMany, type, variable,
+  accessPoint, accessor, agg, and, asc, bindVariables, col, collection, dataset, derive, desc, divide, element, enumValue, eq,
+  flatten, fn, from, ge, gt, lambda, lit, minus, ne, not, or, over, parameter, plus, relationType, times, to, toMany, type, variable,
   ExactNumber, ONE, MANY, ProtocolError, isIdentifier, readLambda, toJson, type Lambda,
 } from '../src/index.ts';
 import { compose, parse } from './lite.ts';
@@ -19,6 +19,11 @@ const x = (c: string) => col('x', c);
 const TWINS: readonly (readonly [string, () => Lambda, string])[] = [
   ['an accessor', () => from(T).lambda(), '|#>{a::DB.s.T}#'],
   ['a default-schema accessor', () => from(accessor('a::DB', 'T')).lambda(), '|#>{a::DB.T}#'],
+  ["a data product's access point", () => from(accessPoint('a::Product', 'trades')).limit(5).lambda(), '|#P{a::Product.trades}#->limit(5)'],
+  ['an access point read with values', () => lambda([parameter('day', type('StrictDate'), ONE)],
+    accessPoint('a::Product', 'positions', ['$day', "'C1'", '-5', "['x', 'y']"])),
+    "{day: StrictDate[1]|#P{a::Product.positions($day, 'C1', -5, ['x', 'y'])}#}"],
+  ["an ingest's dataset", () => from(dataset('a::Feed', 'TRADES')).limit(5).lambda(), '|#I{a::Feed.TRADES}#->limit(5)'],
   ['select', () => from(T).select(['a', 'b c']).lambda(), "|#>{a::DB.s.T}#->select(~[a, 'b c'])"],
   ['select all', () => from(T).select().lambda(), '|#>{a::DB.s.T}#->select()'],
   ['extend one', () => from(T).extend(derive('z', lambda(['x'], plus(x('a'), lit.integer(1))))).lambda(),
@@ -89,6 +94,20 @@ describe('the identifier rule, once (the other DataCube line\'s follow-up): what
     await assert.rejects(parse('x|$x.true'), /expected property name/);
     // a variable the grammar cannot quote is refused where it is made
     assert.throws(() => variable('true'), ProtocolError);
+  });
+});
+
+describe("a variable's value written in its place", () => {
+  it("in the query and in an access point's values, which are texts; a name with no value is left as written", async () => {
+    const query = readLambda(await parse('{day: StrictDate[1]|#P{a::Product.positions($day, $desk)}#->filter(x|$x.day == $day)}'));
+    const bound = bindVariables(query.body[0]!, new Map([['day', { node: lit.strictDate('2026-12-22'), text: '%2026-12-22' }]]));
+    assert.equal(toJson(lambda([], bound)), await parse('|#P{a::Product.positions(%2026-12-22, $desk)}#->filter(x|$x.day == %2026-12-22)'));
+  });
+
+  it("in a list of an access point's values too, and never in a string's text", async () => {
+    const query = readLambda(await parse("|#P{a::Product.sides([$side, 'BUY', '$side', 'it\\'s $side'], $sides)}#"));
+    const bound = bindVariables(query.body[0]!, new Map([['side', { node: lit.string('SELL'), text: "'SELL'" }]]));
+    assert.equal(toJson(lambda([], bound)), await parse("|#P{a::Product.sides(['SELL', 'BUY', '$side', 'it\\'s $side'], $sides)}#"));
   });
 });
 

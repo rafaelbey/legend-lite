@@ -15,6 +15,7 @@ server and the same thing answered in the page.
 | `pure-v1.ts`, `engine-remote.ts` | legend-engine's `pure/v1` client (legend-lite's or upstream's), and executing on it |
 | `duckdb.ts`, `duckdb-wasm.ts` | DuckDB in the tab: the engine, and the package re-exported for an app's boot |
 | `warehouse.ts` | The warehouse (DuckDB on a server): sign-in and execution, Arrow results |
+| `snowflake.ts` | Snowflake's SQL API: a plan sent whole by the person signed in there, and its values read |
 
 Its npm packages are its own lock (`npm_engine_client`): DuckDB-WASM and Apache Arrow. Apps import
 DuckDB-WASM from `duckdb-wasm.ts`, never directly. That way every bundle carries one copy of Arrow,

@@ -39,6 +39,20 @@ final class Stars {
         }
     }
 
+    /** {@code s}'s columns, its stars spelled out; {@code *} where it names none. */
+    static List<SqlSelect.Projection> spelled(SqlSelect s) {
+        List<SqlSelect.Projection> all = new ArrayList<>();
+        for (SqlSelect.Projection p : s.projections().isEmpty()
+                ? List.of(new SqlSelect.Projection(new SqlExpr.Star(null), null, null)) : s.projections()) {
+            switch (p.expr()) {
+                case SqlExpr.Star star -> all.addAll(columns(sources(s.from()), star.table(), List.of(), e -> e));
+                case SqlExpr.StarExcept star -> all.addAll(columns(sources(s.from()), star.table(), star.except(), e -> e));
+                default -> all.add(p);
+            }
+        }
+        return all;
+    }
+
     /** The columns {@code *} (table null) or {@code table.*} stands for, less {@code except}, each through
      *  {@code reference} (the identity, or a read). */
     static List<SqlSelect.Projection> columns(List<SqlSource> leaves, @com.legend.base.Nullable String table,

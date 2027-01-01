@@ -1,6 +1,6 @@
 # risk-dashboard
 
-Layer 3. Depends on **margin-calc**, **credit-limits** and **pnl-attribution**, and on nothing
+Layer 4. Depends on **margin-calc**, **credit-limits** and **pnl-attribution**, and on nothing
 else. **The widest fan-in in the graph**: three layer-2 projects, fifteen projects in the
 compile closure, and four of those arrive down two separate paths.
 

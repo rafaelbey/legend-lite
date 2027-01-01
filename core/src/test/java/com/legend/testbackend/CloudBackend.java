@@ -158,7 +158,7 @@ abstract class CloudBackend implements TestBackend {
         return into;
     }
 
-    private static Properties properties() {
+    static synchronized Properties properties() {
         if (properties == null) {
             String file = System.getenv(PROPERTIES);
             if (file == null || file.isEmpty()) {

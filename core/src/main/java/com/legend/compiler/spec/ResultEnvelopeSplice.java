@@ -97,9 +97,18 @@ public final class ResultEnvelopeSplice {
             // frame's own from-envelope (its mapping / runtime context — the
             // connection zone the side's literals spell in, the table
             // renames, the facts every reader of a from carries)
-            return chain instanceof TypedFrom fr
-                    ? fr.withSource(ref, fr.info())
-                    : ref;
+            return inPlaceOf(chain, ref);
+        }
+
+        private static TypedSpec inPlaceOf(TypedSpec chain, TypedSpec ref) {
+            return switch (chain) {
+                case TypedFrom fr -> fr.withSource(ref, fr.info());
+                // the rows of the frame's table are the rows of its reference
+                case TypedPropertyAccess rows when rows.property().equals(PlatformTypes.ROWS_MARKER)
+                        && Type.isRelation(rows.source().info().type()) ->
+                        new TypedPropertyAccess(inPlaceOf(rows.source(), ref), rows.property(), rows.info());
+                default -> ref;
+            };
         }
     }
 
@@ -249,12 +258,13 @@ public final class ResultEnvelopeSplice {
         // the Typer's `.rows` MARKER (identity over a relation value):
         // it exists so the arms below can tell a REAL row index
         // ($r.values.rows->at(k)) from the Result envelope
-        // ($r.values->at(k)) — once seen, it erases to its source.
+        // ($r.values->at(k)); it stays until nothing more is inlined
+        // (UserCallInliner.rowsAsTheirTables).
         if (n instanceof TypedPropertyAccess rp
                 && rp.property().equals("rows")) {
             TypedSpec src = rewrite(rp.source(), frames);
             if (Type.isRelation(src.info().type())) {
-                return src;
+                return src == rp.source() ? rp : new TypedPropertyAccess(src, rp.property(), rp.info());
             }
         }
         // the Typer's `.columns.documentation` MARKER: the receiver is
@@ -334,9 +344,9 @@ public final class ResultEnvelopeSplice {
             // arm below applies once the source has spliced
             TypedSpec spliced = valuesRead(peelEnvelopeCasts(w.args().get(0)), frames);
             if (spliced != null) {
-                // relation-rootedness IS the spliced chain's root type
-                boolean relation = Type.relationValued(spliced.info());
-                if (relation) {
+                // one table: a query's table, not its rows, which are the values
+                boolean table = Type.isRelation(spliced.info().type());
+                if (table) {
                     if (AT_FQN.equals(w.callee().qualifiedName())
                             && !(w.args().size() == 2 && w.args().get(1)
                                     instanceof TypedCInteger k

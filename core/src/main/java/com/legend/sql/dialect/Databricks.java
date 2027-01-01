@@ -183,6 +183,11 @@ public class Databricks extends AnsiSqlRenderer {
         return List.of("SET TIME ZONE 'UTC'", "SET ANSI_MODE = true");
     }
 
+    @Override
+    public BatchLanding batchLanding() {
+        return new DatabricksBatchLanding();
+    }
+
     /** Native PIVOT takes its values from the query: a dynamic pivot is discovered first. */
     // the probe plan's facts (2026-10-20): Databricks: no multi-statement transaction; no result column limit documented
     @Override
@@ -203,14 +208,15 @@ public class Databricks extends AnsiSqlRenderer {
     /** Native lists (the carrier strategies stand aside, as on DuckDB), the pivot's unqualified arguments, the
      *  substring start clamp (Spark reads a start of 0 as 1), averages delivered as DOUBLE (an average of a decimal
      *  is a decimal here), a constant GROUP BY or ORDER BY key as a typed expression (Spark reads an integer one
-     *  as a position), and the root's DECIMAL(p,s) and HUGEINT columns cast to their declared types (Spark widens a
-     *  computed decimal's precision, and a HUGEINT sum is a DECIMAL(20,0)). QUALIFY is native. */
+     *  as a position), the root's DECIMAL(p,s) and HUGEINT columns cast to their declared types (Spark widens a
+     *  computed decimal's precision, and a HUGEINT sum is a DECIMAL(20,0)), and the values a row looks up by key from
+     *  joins (LookupsAsJoins). QUALIFY is native. */
     @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
         return List.of(new CarrierStrategies(CAPS),
                 new UnqualifyPivotArgs(), new CheckedDefectsToLists(),
                 new SubstringClamp(), new AggregatesDeliverDouble(java.util.Set.of(SqlAgg.Fn.AVG)),
-                new ConstantKeysAsExpressions(), new RootNumericTypes());
+                new ConstantKeysAsExpressions(), new RootNumericTypes(), new LookupsAsJoins());
     }
 
     /** Several lists exploded side by side: DuckDB's unnests in one select are ALIGNED (the shorter padded with NULL),
@@ -901,14 +907,15 @@ public class Databricks extends AnsiSqlRenderer {
                 case SMALLINT -> "SMALLINT";
                 case TINYINT -> "TINYINT";
                 case INTEGER -> "INTEGER";
-                case FLOAT -> "FLOAT";
+                // its FLOAT is of 32 bits, and a double is what every other database keeps this kind as
+                case FLOAT -> "DOUBLE";
                 case DOUBLE -> "DOUBLE";
                 case REAL -> "REAL";
                 case BIT -> "BOOLEAN";
                 // the finest (ruling 7): its timestamp, microseconds
                 case TIMESTAMP, TIMESTAMP_FINEST -> "TIMESTAMP";
                 case DATE -> "DATE";
-                case JSON -> "JSON";
+                case JSON -> "VARIANT";
                 case VARCHAR -> "STRING";
                 // a time of day: Databricks has no TIME type (the TIME scalar's own wall); a nanosecond timestamp: its
                 // TIMESTAMP keeps microseconds
@@ -1130,7 +1137,7 @@ public class Databricks extends AnsiSqlRenderer {
             case FLOAT_TO_TEXT -> floatToText(writer, c.args().get(0));
             // a Float's full-precision text: Spark's own cast, never re-spelled (its exponent written E)
             case FLOAT_FULL_TEXT -> castAs(writer, c.args().get(0), "STRING");
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF ->
                     throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case ROUND -> roundHalfEven(writer, c.args());
@@ -1146,6 +1153,7 @@ public class Databricks extends AnsiSqlRenderer {
             case LIST_EXISTS -> listExists(writer, c.args());
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_ELEMENTS -> variantElements(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1245,10 +1253,11 @@ public class Databricks extends AnsiSqlRenderer {
                 }
             }).append(")");
             case JARO_WINKLER -> writer.piece(jaroWinkler(a.get(0), a.get(1)));
+            case ASKED_BEFORE -> throw askedNothingBefore();
             case CURRENT_USER_FN -> writer.append("current_user()");
 
             // ---- temporal
-            case NOW -> writer.append("current_timestamp()");
+            case NOW, CLOCK -> writer.append("current_timestamp()");
             case EXTRACT -> writer.piece(extract(a));
             case MAKE_TIMESTAMP -> makeTimestamp(writer, c);
             case ADD_INTERVAL, ADD_INTERVAL_TEMPORAL -> writer.append("timestampadd(")
@@ -1748,6 +1757,8 @@ public class Databricks extends AnsiSqlRenderer {
             case VARIANCE -> aggregate(unordered(writer, r), "VARIANCE", r);
             case STDDEV -> aggregate(unordered(writer, r), "STDDEV", r);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            // lite's ema, an ordered window's: no spelling here yet
+            case EMA -> throw unspelled(r);
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
@@ -1922,8 +1933,7 @@ public class Databricks extends AnsiSqlRenderer {
 
     @Override
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
-        List<SortKey> keys = j.orderKeys().stream()
-                .map(k -> new SortKey(w -> w.expr(k.expr(), 0), !k.desc(), false)).toList();
+        List<SortKey> keys = j.orderKeys().stream().map(this::sortKeyOf).toList();
         return writer.append("to_variant_object(").piece(collected(w -> w.piece(toVariant(j.value())), keys))
                 .append(")");
     }

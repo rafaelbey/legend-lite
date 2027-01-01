@@ -34,14 +34,16 @@ public final class DuckDbSpellings {
         return writer.function("json_merge_patch", a);
     }
 
+    /** Of the text's UTF-8 bytes: a CAST of it to BLOB reads {@code \x41} in it as one byte, and takes no letter past
+     *  ASCII. */
     public static SqlWriter encodeBase64(SqlWriter writer, List<SqlExpr> a) {
-        return writer.append("to_base64(CAST(").expr(a.get(0), 0).append(" AS BLOB))");
+        return writer.append("to_base64(encode(").expr(a.get(0), 0).append("))");
     }
 
     /** decode(blob): a CAST of the blob to VARCHAR ESCAPES quotes and non-printables (\x22), never the text itself
      *  (batch 72b). */
     public static SqlWriter decodeBase64(SqlWriter writer, List<SqlExpr> a) {
-        return writer.append("decode(from_base64(").expr(a.get(0), 0).append("))");
+        return writer.append("decode(from_base64(").piece(AnsiSqlRenderer.paddedBase64(a.get(0))).append("))");
     }
 
     /** make_timestamp wants DOUBLE seconds; (part, value) otherwise. */

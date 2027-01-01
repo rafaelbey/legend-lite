@@ -52,6 +52,65 @@ public class DuckDb extends AnsiSqlRenderer {
         return rust;
     }
 
+    // ---- THE MEMBERS MAIN'S CLASS OVERRIDES SINCE e1ec68ff6f THAT THE RUST LIBRARY HAS NOT (stage R, step R2; the
+    // owner's rulings 71 and 72): each a placed refusal under the swap, on exactly the pairs main overrides
+
+    /** How this database lands a batch in tables that keep their history. REFUSED UNDER THE SWAP, placed (area {@code landing}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public BatchLanding batchLanding() {
+        throw refusedUnderTheSwap("DuckDb.batchLanding()", com.legend.ffi.LiteSwapRefusal.Area.LANDING);
+    }
+
+    /** {@link #batchLanding} in the Iceberg tables of a catalog. REFUSED UNDER THE SWAP, placed (area {@code landing}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public java.util.function.Function<com.legend.sql.NameQuoting.Catalog, BatchLanding> landingInACatalog() {
+        throw refusedUnderTheSwap("DuckDb.landingInACatalog()", com.legend.ffi.LiteSwapRefusal.Area.LANDING);
+    }
+
+    /** What signs a session in to a catalog of Iceberg tables (the default's null is an unplaced NullPointerException at {@code planner.ConnectionPlans}, before the landing's own refusal). REFUSED UNDER THE SWAP, placed (area {@code landing}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public CatalogSignIn signsIn(String name, String uri, String warehouse) {
+        throw refusedUnderTheSwap("DuckDb.signsIn(String, String, String)", com.legend.ffi.LiteSwapRefusal.Area.LANDING);
+    }
+
+    /** How this database keeps the views and functions lite deploys on it. REFUSED UNDER THE SWAP, placed (area {@code deployed-views}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public DeployedViews deployedViews() {
+        throw refusedUnderTheSwap("DuckDb.deployedViews()", com.legend.ffi.LiteSwapRefusal.Area.DEPLOYED_VIEWS);
+    }
+
+    /** This dialect for a statement that is a deployed function's body. REFUSED UNDER THE SWAP, placed (area {@code deployed-views}, the owner's ruling 71; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public SqlDialect ofAFunction() {
+        throw refusedUnderTheSwap("DuckDb.ofAFunction()", com.legend.ffi.LiteSwapRefusal.Area.DEPLOYED_VIEWS);
+    }
+
+    /** Whether this database has accounts that are given rights. REFUSED UNDER THE SWAP, placed (area {@code account-rights}, the owner's ruling 72; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public boolean hasAccounts() {
+        throw refusedUnderTheSwap("DuckDb.hasAccounts()", com.legend.ffi.LiteSwapRefusal.Area.ACCOUNT_RIGHTS);
+    }
+
+    /** A query rendered again with each value it takes named once, for a host plan. REFUSED UNDER THE SWAP, placed (area {@code named-rendering}, the owner's ruling 72; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public RenderedStatement renderNamed(SqlQuery query) {
+        throw refusedUnderTheSwap("DuckDb.renderNamed(SqlQuery)", com.legend.ffi.LiteSwapRefusal.Area.NAMED_RENDERING);
+    }
+
+    /** A write rendered again with each value it takes named once, for a host plan. REFUSED UNDER THE SWAP, placed (area {@code named-rendering}, the owner's ruling 72; stage R): main's
+     *  class overrides it since e1ec68ff6f and the Rust library has none. */
+    @Override
+    public RenderedStatement renderNamed(SqlDml dml) {
+        throw refusedUnderTheSwap("DuckDb.renderNamed(SqlDml)", com.legend.ffi.LiteSwapRefusal.Area.NAMED_RENDERING);
+    }
+
     @Override
     public String render(SqlQuery query) {
         return rust.render(query);

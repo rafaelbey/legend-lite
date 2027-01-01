@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.json.Json;
 import com.legend.testing.Runfile;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -224,6 +225,27 @@ class DuckRoundTripTest {
         }
     }
 
+    /** A decimal's type has a digit before the point, without which DuckDB writes 0.10 as .10. */
+    @Test
+    void aDecimalIsBoundWithTheTypeOfItsDigits() throws Exception {
+        String least = "0." + "0".repeat(37) + "1";
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection c = db.connect();
+                DuckStatement s = c.prepare("SELECT typeof($1), CAST($1 AS VARCHAR)")) {
+            Map<String, List<Object>> of = Map.of("0.10", List.of("DECIMAL(3,2)", "0.10"), "-0.05", List.of("DECIMAL(3,2)", "-0.05"),
+                    "0.00", List.of("DECIMAL(3,2)", "0.00"), "12.50", List.of("DECIMAL(4,2)", "12.50"), "-7", List.of("DECIMAL(1,0)", "-7"),
+                    "1E+3", List.of("DECIMAL(4,0)", "1000"), least, List.of("DECIMAL(38,38)", least.substring(1)));
+            for (Map.Entry<String, List<Object>> one : of.entrySet()) {
+                s.bindDecimal(1, new BigDecimal(one.getKey()));
+                try (DuckResult r = s.execute()) {
+                    assertEquals(List.of(one.getValue()), rows(r));
+                }
+            }
+            String more = "1" + "0".repeat(38);
+            assertEquals("the decimal " + more + " has 39 digits; DuckDB's DECIMAL holds 38",
+                    assertThrows(DuckException.class, () -> s.bindDecimal(1, new BigDecimal(more))).getMessage());
+        }
+    }
+
     @Test
     void aStreamedAnswerIsReadChunkByChunkAndHoldsItsConnection() throws Exception {
         try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection c = db.connect();
@@ -331,16 +353,19 @@ class DuckRoundTripTest {
             load.setDaemon(true);
             load.start();
         }
-        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection c = db.connect()) {
-            for (int k = 0; k < 200; k++) {
-                try (DuckStatement s = c.prepare("SELECT CASE WHEN range < 500000 THEN '1' ELSE 'x' END::INTEGER"
-                        + " FROM range(1000000)"); DuckResult r = s.stream()) {
-                    DuckException late = assertThrows(DuckException.class, () -> drain(r));
-                    assertTrue(late.getMessage().startsWith("Conversion Error"), late.getMessage());
-                    assertFalse(late.interrupted(), late.getMessage());
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection plain = db.connect();
+                DuckConnection readOnly = db.connect(true)) {
+            for (DuckConnection c : List.of(plain, readOnly)) {
+                for (int k = 0; k < 200; k++) {
+                    try (DuckStatement s = c.prepare("SELECT CASE WHEN range < 500000 THEN '1' ELSE 'x' END::INTEGER"
+                            + " FROM range(1000000)"); DuckResult r = s.stream()) {
+                        DuckException late = assertThrows(DuckException.class, () -> drain(r));
+                        assertTrue(late.getMessage().startsWith("Conversion Error"), late.getMessage());
+                        assertFalse(late.interrupted(), late.getMessage());
+                    }
                 }
+                assertTrue(c.run("SELECT 1"), "the connection is usable after the failures");
             }
-            assertTrue(c.run("SELECT 1"), "the connection is usable after the failures");
         } finally {
             busy.set(false);
         }
@@ -390,6 +415,11 @@ class DuckRoundTripTest {
                 assertEquals(unnamed, s.failureOfStreamedRun(first, interrupt).getMessage());
                 c.run("ROLLBACK");
             }
+            // on a read-only connection, the statement's own transaction is no caller's: run again
+            try (DuckConnection reads = db.connect(true); DuckStatement s = reads.prepare("SELECT v::INTEGER FROM t")) {
+                DuckException own = s.failureOfStreamedRun(s.stream(), interrupt);
+                assertTrue(own.getMessage().startsWith("Conversion Error"), own.getMessage());
+            }
             // a statement that writes is not sent again
             c.run("DELETE FROM t");
             sent.clear();
@@ -403,6 +433,50 @@ class DuckRoundTripTest {
             try (DuckStatement n = c.prepare("SELECT count(*)::BIGINT FROM t"); DuckResult r = n.execute()) {
                 assertEquals(List.of(List.of(1L)), rows(r));
             }
+        }
+    }
+
+    /** A read-only connection reads as any other, whole or streamed, each statement what was committed before it, and
+     *  is refused a change to its database, in auto-commit and in a transaction of its caller's. A temporary table is its
+     *  own to make. */
+    @Test
+    void aReadOnlyConnectionReads_andIsRefusedAChange() throws Exception {
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection writer = db.connect();
+                DuckConnection c = db.connect(true)) {
+            writer.run("CREATE TABLE t(v BIGINT)");
+            writer.run("INSERT INTO t SELECT range FROM range(5000)");
+            for (String change : List.of("INSERT INTO t VALUES (1)", "UPDATE t SET v = 1", "DELETE FROM t",
+                    "DROP TABLE t", "CREATE TABLE u(v BIGINT)", "SELECT 1; DELETE FROM t")) {
+                DuckException refused = assertThrows(DuckException.class, () -> c.run(change), change);
+                assertTrue(refused.getMessage().contains("launched in read-only mode"), refused.getMessage());
+            }
+            assertEquals(5000L, count(c, "t"));
+            try (DuckStatement s = c.prepare("SELECT v FROM t"); DuckResult r = s.stream()) {
+                assertEquals(5000, rows(r).size());
+            }
+            try (DuckStatement s = c.prepare("SELECT v FROM t"); DuckResult r = s.stream();
+                    DuckChunk first = r.next()) {
+                assertEquals(0L, count(writer, "t WHERE v < 0"), "let go before its end");
+            }
+            writer.run("DELETE FROM t WHERE v = 0");
+            assertEquals(4999L, count(c, "t"), "no transaction is left open between its statements");
+            c.run("CREATE TEMP TABLE mine AS SELECT 7::BIGINT AS v");
+            assertEquals(1L, count(c, "mine"));
+
+            c.setAutoCommit(false);
+            assertEquals(4999L, count(c, "t"));
+            writer.run("DELETE FROM t WHERE v = 1");
+            assertEquals(4999L, count(c, "t"), "one transaction, what it first read");
+            assertThrows(DuckException.class, () -> c.run("DELETE FROM t"));
+            c.rollback();
+            c.setAutoCommit(true);
+            assertEquals(4998L, count(c, "t"));
+        }
+    }
+
+    private static long count(DuckConnection c, String from) throws DuckException {
+        try (DuckStatement s = c.prepare("SELECT count(*)::BIGINT FROM " + from); DuckResult r = s.execute()) {
+            return (Long) rows(r).get(0).get(0);
         }
     }
 
@@ -430,6 +504,22 @@ class DuckRoundTripTest {
             stop.get(10, TimeUnit.SECONDS);
             assertEquals(1, sent.size(), "run once");
             assertTrue(c.run("SELECT 1"), "the connection is usable after an interrupt");
+        }
+    }
+
+    /** DuckDB gives every failed COMMIT, and more, the kind of a clash: its words tell them apart. The cases are every
+     *  runner's. */
+    @Test
+    void aClashIsToldFromAnotherFailureOfATransaction() throws Exception {
+        String transaction = "TransactionContext Error: ";
+        for (Json.Node n : Json.parseObject(Files.readString(Runfile.property("lite.clashes"))).getArr("failures").items()) {
+            Json.Obj failure = (Json.Obj) n;
+            String words = failure.getString("words");
+            DuckException refused = new DuckException(words.startsWith(transaction) ? Duck.ERROR_TRANSACTION : 0, words);
+            assertEquals(failure.getBool("clash"), refused.clash(), failure.getString("says"));
+            if (words.startsWith(transaction)) {
+                assertFalse(new DuckException(0, words).clash(), words);
+            }
         }
     }
 
@@ -480,6 +570,92 @@ class DuckRoundTripTest {
             ca.run("CREATE TABLE t AS SELECT 42 AS a");
             try (DuckStatement s = cb.prepare("SELECT a::BIGINT FROM t"); DuckResult r = s.execute()) {
                 assertEquals(List.of(List.of(42L)), rows(r));
+            }
+        }
+    }
+
+    /** A file the binding makes is one DuckDB 1 opens ({@link DuckDatabase#FIXED_SETTINGS}): its header's storage
+     *  version is 64, DuckDB 1.5.6's own default ({@code v0.10.2}), which 1.3.0 (64 to 66), 1.5.6 (64 to 68) and 2.0.1
+     *  read. DuckDB 2.0.1's default writes a file no DuckDB 1 opens (measured 2026-12-20). The header is DuckDB's: a
+     *  checksum, {@code DUCK}, then the version, little-endian, at byte 12. */
+    @Test
+    void aNewFileIsOneDuckDbOneOpens() throws Exception {
+        Path file = Files.createTempDirectory("duck").resolve("made.duckdb");
+        try (DuckDatabase db = DuckDatabase.file(file.toString(), Map.of()); DuckConnection c = db.connect()) {
+            c.run("CREATE TABLE t AS SELECT 42 AS a; CHECKPOINT");
+            try (DuckStatement s = c.prepare("SELECT current_setting('storage_compatibility_version')");
+                    DuckResult r = s.execute()) {
+                assertEquals(List.of(List.of("v0.10.2")), rows(r));
+            }
+        }
+        byte[] header;
+        try (java.io.InputStream in = Files.newInputStream(file)) {
+            header = in.readNBytes(20);
+        }
+        assertEquals("DUCK", new String(header, 8, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        assertEquals(64L, java.nio.ByteBuffer.wrap(header, 12, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong());
+        IllegalArgumentException named = assertThrows(IllegalArgumentException.class,
+                () -> DuckDatabase.memory(Map.of("storage_compatibility_version", "latest")).close());
+        assertTrue(named.getMessage().contains("FIXED_SETTINGS"), named.getMessage());
+    }
+
+    /** The smallest query DuckDB 2.0.1's {@code projection_pullup} optimizer answers wrongly (2026-12-20, from the
+     *  Cypher lanes' variable-length paths): two LEFT joins, each kept by an EXISTS, joined and compared across one
+     *  another. Its rows are its own (a WITH of VALUES), so nothing is written. */
+    private static final String PULLUP_LOSES_ROWS = "WITH n_a(id, p_name) AS (VALUES (1::BIGINT, 'a'), (2, 'b'),"
+            + " (3, 'c')), r_t(id, src_id, dst_id) AS (VALUES (10::BIGINT, 1::BIGINT, 2::BIGINT), (11, 2, 3))"
+            + " SELECT t16.name FROM (SELECT CASE WHEN t8.id IS NOT NULL THEN concat('E', CAST(t8.id AS VARCHAR))"
+            + " ELSE NULL END AS e1, CASE WHEN t8.to_id IS NOT NULL THEN concat('A', CAST(t8.to_id AS VARCHAR)) ELSE"
+            + " NULL END AS n1 FROM n_a AS t5 LEFT OUTER JOIN (SELECT t6.id AS id, t6.src_id AS src_id, t6.dst_id AS"
+            + " dst_id, t7.id AS to_id FROM r_t AS t6 LEFT OUTER JOIN n_a AS t7 ON t6.dst_id = t7.id) AS t8 ON"
+            + " t8.src_id = t5.id WHERE EXISTS (SELECT * FROM n_a AS t9 WHERE t8.dst_id = t9.id)) AS t10 JOIN (SELECT"
+            + " CASE WHEN t11.id IS NOT NULL THEN concat('A', CAST(t11.id AS VARCHAR)) ELSE NULL END AS n2, CASE WHEN"
+            + " t14.id IS NOT NULL THEN concat('E', CAST(t14.id AS VARCHAR)) ELSE NULL END AS e2, t14.to_p_name AS"
+            + " name FROM n_a AS t11 LEFT OUTER JOIN (SELECT t12.id AS id, t12.src_id AS src_id, t12.dst_id AS dst_id,"
+            + " t13.p_name AS to_p_name FROM r_t AS t12 LEFT OUTER JOIN n_a AS t13 ON t12.dst_id = t13.id) AS t14 ON"
+            + " t14.src_id = t11.id WHERE EXISTS (SELECT * FROM n_a AS t15 WHERE t14.dst_id = t15.id)) AS t16 ON"
+            + " (t10.n1 IS NOT DISTINCT FROM t16.n2) WHERE (t10.e1 IS DISTINCT FROM t16.e2)";
+
+    /** Every database the binding opens has {@code projection_pullup} off ({@link DuckDatabase#FIXED_SETTINGS}), for
+     *  every connection of it, and a caller cannot name it: the query it answers wrongly answers {@code c}, as DuckDB
+     *  1.5.6 answered it. With the optimizer back on, DuckDB 2.0.1 answers no row: the day it answers {@code c} there,
+     *  DuckDB has fixed it, and the setting can go. */
+    @Test
+    void projectionPullupIsOff() throws Exception {
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection a = db.connect();
+                DuckConnection b = db.connect()) {
+            try (DuckStatement s = a.prepare("SELECT current_setting('disabled_optimizers')");
+                    DuckResult r = s.execute()) {
+                assertEquals(List.of(List.of("projection_pullup")), rows(r));
+            }
+            for (DuckConnection c : List.of(a, b)) {
+                try (DuckStatement s = c.prepare(PULLUP_LOSES_ROWS); DuckResult r = s.execute()) {
+                    assertEquals(List.of(List.of("c")), rows(r));
+                }
+            }
+            // the database's, not a connection's: one connection's SET is the other's too
+            a.run("SET disabled_optimizers = ''");
+            try (DuckStatement s = b.prepare(PULLUP_LOSES_ROWS); DuckResult r = s.execute()) {
+                assertEquals(List.of(), rows(r), "DuckDB answers this query right with projection_pullup on: DuckDB"
+                        + " has fixed it, and DuckDatabase.FIXED_SETTINGS' disabled_optimizers can go");
+            }
+        }
+        IllegalArgumentException named = assertThrows(IllegalArgumentException.class,
+                () -> DuckDatabase.memory(Map.of("disabled_optimizers", "")).close());
+        assertTrue(named.getMessage().contains("FIXED_SETTINGS"), named.getMessage());
+    }
+
+    /** A connection, a read-only one alike, buffers 1 MB of a streamed answer ({@code DuckDatabase.connect}), not
+     *  DuckDB 2's 10 MiB. */
+    @Test
+    void aConnectionBuffersOneMegabyteOfAStreamedAnswer() throws Exception {
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection plain = db.connect();
+                DuckConnection readOnly = db.connect(true)) {
+            for (DuckConnection c : List.of(plain, readOnly)) {
+                try (DuckStatement s = c.prepare("SELECT current_setting('streaming_buffer_size')");
+                        DuckResult r = s.execute()) {
+                    assertEquals(List.of(List.of("976.5 KiB")), rows(r));
+                }
             }
         }
     }

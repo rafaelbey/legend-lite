@@ -21,10 +21,13 @@ import java.util.List;
  *                     dates = versions whose validity window overlaps the
  *                     range (engine getTemporalMilestoneRangeFilter)
  * @param info         {@code ClassType[*]}
+ * @param setId        the id of the one set read, where a mapping's line navigates here ({@code e[x]: @J} names it, a
+ *                     line that names none goes to its class's default id); null reads the class's root, as
+ *                     {@code Class.all()} does. A mapping without a set of the id reads the root.
  */
 public record TypedGetAll(String classFqn, List<TypedSpec> milestoning,
                           boolean versionSweep, boolean forEachDate,
-                          ExprType info) implements TypedSpec {
+                          ExprType info, @com.legend.base.Nullable String setId) implements TypedSpec {
     public TypedGetAll {
         milestoning = List.copyOf(milestoning);
     }
@@ -39,10 +42,20 @@ public record TypedGetAll(String classFqn, List<TypedSpec> milestoning,
 
     @Override
     public TypedSpec withChildren(java.util.List<TypedSpec> kids) {
-        return new TypedGetAll(classFqn, kids, versionSweep, forEachDate, info);
+        return new TypedGetAll(classFqn, kids, versionSweep, forEachDate, info, setId);
     }
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedGetAll(classFqn, milestoning, versionSweep, forEachDate, info);
+        return new TypedGetAll(classFqn, milestoning, versionSweep, forEachDate, info, setId);
+    }
+
+    /** The same extent, of the set of {@code id}. */
+    public TypedGetAll ofSet(String id) {
+        return new TypedGetAll(classFqn, milestoning, versionSweep, forEachDate, info, id);
+    }
+
+    /** The same extent, of rows that were read at its dates before: it asks for none, nor for every version. */
+    public TypedGetAll atItsDates() {
+        return new TypedGetAll(classFqn, List.of(), false, false, info, setId);
     }
 }

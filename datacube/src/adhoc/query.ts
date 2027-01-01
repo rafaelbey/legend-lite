@@ -260,7 +260,7 @@ export function assembleGrid(
     if (!t) continue;
     const at = new Map<string, number>();
     for (let r = 0; r < t.rowCount; r++) {
-      at.set(keyOf(q.groupColumns.map((_c, i) => groupValue(t.columns[i]?.values[r] ?? null))), r);
+      at.set(keyOf(q.groupColumns.map((_c, i) => groupValue(t.columns[i]?.values[r] ?? null, t.columns[i]?.type))), r);
     }
     index.set(q.key, at);
   }

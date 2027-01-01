@@ -250,16 +250,7 @@ final class ChainDispatch {
      * over a discriminated row (a match no arm accepts, a cast the row's
      * run-time type does not satisfy: pure raises, so does the SQL). */
     static boolean containsRowMatch(TypedSpec n) {
-        if (n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime mr
-                && rowArms(mr)) {
-            return true;
-        }
-        for (TypedSpec c : n.children()) {
-            if (containsRowMatch(c)) {
-                return true;
-            }
-        }
-        return false;
+        return n.anyNode(c -> c instanceof com.legend.compiler.spec.typed.TypedMatchRuntime mr && rowArms(mr));
     }
 
     /** A class-valued {@code if} with a RUN-TIME condition, outside any
@@ -269,18 +260,11 @@ final class ChainDispatch {
      * nor an object-space if (no branch reads the store: {@code ^C(...)}
      * instances evaluate on the constructed-instance route). */
     TypedSpec runtimeIfsAsUnions(TypedSpec n, java.util.function.Predicate<TypedSpec> readsStore) {
-        if (n instanceof TypedLambda) {
-            return n;
-        }
-        TypedSpec r = n.mapChildren(c -> runtimeIfsAsUnions(c, readsStore));
-        if (r instanceof TypedIf i
+        return n.rewriteNodes(c -> !(c instanceof TypedLambda), r -> r instanceof TypedIf i
                 && Type.asClassType(i.info().type()) instanceof Type.ClassType
                 && LiteralFolds.staticBool(i.condition()) == null
                 && i.elseBranch().isPresent()
-                && (readsStore.test(i.thenBranch()) || readsStore.test(i.elseBranch().get()))) {
-            return ifAsUnion(i);
-        }
-        return r;
+                && (readsStore.test(i.thenBranch()) || readsStore.test(i.elseBranch().get())) ? ifAsUnion(i) : r);
     }
 
     /** {@code if(c, |A, |B)} whose branches are CLASS values and whose
@@ -326,7 +310,7 @@ final class ChainDispatch {
     }
 
     private TypedFunction concatCallee() {
-        return ctx.findFunction(StoreResolver.CONCAT_FQN).stream()
+        return ctx.findFunction(ListsTogether.CONCATENATE).stream()
                 .filter(f -> f.parameters().size() == 2).findFirst()
                 .orElseThrow(() -> new IllegalStateException(
                         "resolver bug: no concatenate(a, b) registration"));

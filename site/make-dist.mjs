@@ -30,7 +30,7 @@ const files = (await readdir(SITES, { recursive: true, withFileTypes: true }))
 
 const APPS = ['datacube', 'query', 'studio'];
 /** The WebAssembly every app loads, by its path under an app's vendor/ (the same layout in all three). */
-const SHARED = /^(classes\.wasm|wasm-gc-module-runtime\.js|duckdb-eh\.wasm|duckdb-browser-eh\.worker\.js|duckdb-extensions\/.*|sdlc\/.*|queries\/.*|warehouse\/.*)$/;
+const SHARED = /^(classes\.wasm|wasm-gc-module-runtime\.js|duckdb-base\.wasm|duckdb-browser-base\.worker\.js|duckdb-extensions\/.*|sdlc\/.*|queries\/.*|warehouse\/.*)$/;
 /** The app that brings the shared files: DataCube's vendor/ holds every one of them. */
 const SOURCE = 'datacube';
 /** Where an app's page (<app>/demo/) finds the shared folder. */

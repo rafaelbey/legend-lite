@@ -13,6 +13,10 @@ package com.legend.error;
 public enum FrameKind implements ErrorCode {
     /** The body of a function: its name. */
     IN_FUNCTION("in function '%1$s': ", ""),
+    /** A data product's access point's function: the product and the access point, {@code product.accessPoint}. */
+    IN_ACCESS_POINT("in the access point '%1$s': ", ""),
+    /** An ingest's materialized view's function: the ingest and the view, {@code ingest.VIEW}. */
+    IN_VIEW("in the view '%1$s': ", ""),
     /** A property's default value: the property, the class. */
     IN_DEFAULT_VALUE("in default value of property '%1$s' of %2$s: ", ""),
     /** A function's pre-condition: the condition's name, the function. */

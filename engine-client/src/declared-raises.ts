@@ -8,8 +8,10 @@
  * stage B's BE, 2026-11-21; the tab words a site itself, its kind's sentence from lite-raise.ts). Each reader of a
  * planner's answer declares them here as it reads it, by the statement's text, and a send's
  * failure is read through the sites of the statement it sent (raised.ts) -- so the tab holds no table of words of its
- * own: a token no answer it read declared for that text is refused by name. A text two answers declare differently is
- * refused by name. Small, and outside raised.ts, so a reader that declares carries none of the failure path's code.
+ * own: a token no answer it read declared for that text is refused by name. A text that two answers declare differently
+ * (two loads' check, each of its own dataset) means neither here: a plan's runner sends it with its own plan's sites
+ * (plan-runner.ts PlanSession.run). Small, and outside raised.ts, so a reader that declares carries none of the failure
+ * path's code.
  */
 
 /** One raise site of a statement, as the plan carries it. */
@@ -18,15 +20,16 @@ export interface Site {
   readonly kind: string;
   /** The literals the statement holds for the raise, one key each (`integer`, `string`, ... or `computed`). */
   readonly operands?: readonly Readonly<Record<string, unknown>>[];
+  /** What the database refuses the statement with, where the statement raises no token for the site. */
+  readonly codes?: readonly string[];
 }
 
 const declared = new Map<string, readonly Site[]>();
 
-/** The sites `sites` of the statement `text`, declared; a text declared otherwise before refused by name. */
-export function declareStatementSites(text: string, sites: readonly Site[], what: string): void {
+/** The sites `sites` of the statement `text`, declared; none for a text declared otherwise before. */
+export function declareStatementSites(text: string, sites: readonly Site[]): void {
   const held = declared.get(text);
-  if (held && JSON.stringify(held) !== JSON.stringify(sites)) throw new Error(`${what} declares a statement's raise sites otherwise`);
-  declared.set(text, sites);
+  declared.set(text, held && JSON.stringify(held) !== JSON.stringify(sites) ? [] : sites);
 }
 
 /** Every statement's sites a planner's answer carries (a plan, a text plan), declared: wherever an object of it holds
@@ -39,7 +42,7 @@ export function declareSites(answer: unknown, what: string): void {
     const o = node as Record<string, unknown>;
     if (Array.isArray(o.sites)) {
       for (const t of [o.statement, o.sql, o.run, ...(Array.isArray(o.statements) ? o.statements : [])]) {
-        if (typeof t === 'string') declareStatementSites(t, o.sites as Site[], what);
+        if (typeof t === 'string') declareStatementSites(t, o.sites as Site[]);
       }
     }
     Object.values(o).forEach(walk);

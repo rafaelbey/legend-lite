@@ -1,0 +1,24 @@
+###Pure
+Class p::Src
+{
+  n: String[1];
+}
+Class p::Inner
+{
+  v: String[1];
+}
+Class p::Tgt
+{
+  n: String[1];
+  inner: p::Inner[1];
+}
+###Mapping
+Mapping p::M
+(
+  p::Tgt: Pure
+  {
+    ~src p::Src
+    n: $src.n,
+    inner: $src
+  }
+)

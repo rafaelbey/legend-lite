@@ -82,6 +82,93 @@ class OwnDialectCensusTest {
                     // the reference checks, 2026-10-21 (REVIEWED): the wrong-arity cases' generic class, the
                     // declared extension LITE-DESIGN-function-types-generics (§11) by purpose
                     "ReferenceIntegrityTest.java",
+                    // lite's own Kafka connection read as lite's own JSON (docs/ONE_CONNECTION_DESK_2026_10_28.md D1;
+                    // on main 2026-12-18, phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md), the declared extension
+                    // LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16); and a Deephaven connection read the same way
+                    // (2026-12-18, phase 2 of that plan, its first unit), the declared extension
+                    // LITE-DESIGN-deephaven-backend (OWN_CORPUS_DECISIONS §15)
+                    "PureV1ApiTest.java",
+                    // a runtime that binds lite's own Kafka connection beside a database (2026-12-18, PR #339's audit:
+                    // which connection a query runs on), the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "SourceConnectionsInARuntimeTest.java",
+                    // the desk's data products, 2026-10-29 (REVIEWED): Legend's ###Lakehouse Ingest read by lite's own
+                    // grammar, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "LakehouseIngestTest.java",
+                    // an ingest's dataset read by name (#I{ingest.DATASET}#), 2026-12-22 (the user signed
+                    // docs/designs/2026-12-22-lakehouse-end-to-end.md, its step 1): its model's two ingests, the
+                    // declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "IngestAccessorTest.java",
+                    // DataCube on Postgres through lite's server, 2026-12-26 (step 3 of
+                    // docs/designs/2026-12-26-query-from-anywhere.md, signed by the user that day): its model, an ingest
+                    // and the Deployment that lands it, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "KerberosDataCubePostgresTest.java",
+                    // Snowflake through lite's server, 2026-12-26 (step 6 of the same page): its model, two ingests and the
+                    // Deployment that lands them, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "SnowflakeTokenTest.java",
+                    // the load command, 2026-12-22 (step 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md): its model, an
+                    // ingest and the Deployments
+                    // that land it, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "LoadCommandTest.java",
+                    // the server program's `rights`, 2026-12-30 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6,
+                    // signed by the user on 2026-12-28): an ingest and its Deployments, the same extension
+                    "RightsCommandTest.java",
+                    // another team's product, asked through its data space, 2026-12-30
+                    // (docs/designs/2026-12-29-teams-use-each-others-models.md): its one model, a team's ###Lakehouse
+                    // ingest and Deployment and the ###DataProduct on them
+                    "AskedThroughADataSpaceTest.java",
+                    // the check command, 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, signed by the user on
+                    // 2026-12-26, its pull request (c)): its model, an ingest, the Deployments that land it and a function
+                    // over its dataset, which a class is mapped to, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "CheckCommandTest.java",
+                    // materialized views typed by their functions, 2026-12-24 (the first pull request of step 2 of
+                    // docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user that day):
+                    // its stores, a database that includes three ingests, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "MaterializedViewTest.java",
+                    // classes over a dataset asked with their dates, 2026-12-26 (step 1 of
+                    // docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day): its model, two
+                    // ingests and the Deployments that land them, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "DatedClassTest.java",
+                    // a view and a data product read only what an ingest makes, 2026-12-27 (step 1 of
+                    // docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md, signed by the user on 2026-12-26): its
+                    // model, two ingests, data products over their tables and Deployments, the declared extension
+                    // LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "OnlyLoadedTablesTest.java",
+                    // the tables a Deployment keeps in a catalog, 2026-12-28 (step 2 of
+                    // docs/designs/2026-12-27-iceberg-tables.md, signed by the user that day): lite's own connection to a
+                    // catalog of Iceberg tables, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "HistoryPlannerTest.java",
+                    // the load command into such a catalog, 2026-12-28 (the same step): its model, an ingest and the
+                    // Deployment that lands it, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "LoadIntoACatalogDuckDbTest.java",
+                    // the deployment program, 2026-11-15 (REVIEWED, found by the gate's parser_parity run): the planner
+                    // tests' models over the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16) --
+                    // ingests landing from topics and files, a Deployment and lite's own Kafka, Files and Simulated
+                    // connections (deployment-element, drop-location-connection, simulated-source-connection); IngestTopicsTest and DuckDbIngestPlansTest since B1 and C0, which
+                    // this lane had not run since
+                    "DeploymentPlannerTest.java", "DuckDbIngestPlansTest.java", "IngestTopicsTest.java",
+                    // the planner's deephaven door, 2026-12-18 (phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md,
+                    // its first unit, PR #356): the boundary walk's model of a topic landed on a Deephaven server by a
+                    // Deployment, lite's own Kafka connection beside it, the declared extensions LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16) and LITE-DESIGN-deephaven-backend (§15)
+                    "BoundaryRequestsAreClosedTest.java",
+                    // a function-form mapping over a library including the library's mapping, 2026-12-21 (PR #413's
+                    // second review; the user's standing word of 2026-11-24, "parser bumps are always okay"): the
+                    // declared extension LITE-DESIGN-mapping-as-function, the include read as the one text reads it
+                    "IncludeDataSpaceTest.java",
+                    // a function-form mapping defined twice, 2026-12-21 (PR #416, the user's "2 yes fix"; the user's
+                    // standing word of 2026-11-24, "parser bumps are always okay"): the declared extension
+                    // LITE-DESIGN-mapping-as-function, refused as "Duplicated element" as a DSL mapping is
+                    "IncludeRulesTest.java",
+                    // the kept base, 2026-12-19 (phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
+                    // the user's standing word of 2026-11-24, "parser bumps are always okay"): the guard's model, a
+                    // grid's base planned on a Deephaven connection, the declared extension
+                    // LITE-DESIGN-deephaven-backend (OWN_CORPUS_DECISIONS §15)
+                    "KeptBaseTest.java",
                     // overloads by a relation's column type, 2026-11-03 (REVIEWED, register S146, the user's 2a): a
                     // user function's id spelling its relation's columns, its fixture two such overloads
                     "SignatureMangleTest.java",
@@ -102,7 +189,16 @@ class OwnDialectCensusTest {
                     "ComparisonProvenanceTest.java",
                     // a generic function's table let read twice lowered once, 2026-12-12 (PR #250, the lean SQL; the S112
                     // extension above; the user's standing word of 2026-11-24, "parser bumps are always okay")
-                    "LetSharingTest.java");
+                    "LetSharingTest.java",
+                    // a table's first() written in a generic function, 2026-12-24 (PR #525's review; the S112 extension
+                    // above; the user's standing word of 2026-11-24, "parser bumps are always okay"): one generic
+                    // function, a piece apart from the file's model
+                    "TableIsOneValueTest.java",
+                    // a user-declared primitive's property read as its base's, 2026-12-17 (REVIEWED, PR #333, the
+                    // normalizer on demand's step 2 fidelity; the user's standing word of 2026-11-24, "parser bumps are
+                    // always okay"): legend-pure's `Primitive` declaration, the case legend-pure's own core_relational
+                    // test model maps (Interaction_ExtendedPrimitives.id), kept to one model of the file
+                    "MappingFidelityIntegrationTest.java");
 
     /** F3.7 per-host accounting, both directions EXACT: membership alone
      *  gave a 3,483-line file unbounded excuse capacity (audit §7.5). A
@@ -132,6 +228,12 @@ class OwnDialectCensusTest {
                     // 0 -> 1 (2026-12-12, PR #250, with the host's declaration above): its generic function's model
                     // (OwnCorpusConformanceTest's signatures 27 -> 28)
                     java.util.Map.entry("LetSharingTest.java", 1),
+                    // 0 -> 1 (2026-12-24, PR #525's review, with the host's declaration above): its one generic function
+                    // (OwnCorpusConformanceTest's generics 18 -> 19)
+                    java.util.Map.entry("TableIsOneValueTest.java", 1),
+                    // 0 -> 1 (2026-12-17, PR #333, with the host's declaration above): its model of user-declared
+                    // primitives (OwnCorpusConformanceTest's PURE-DIALECT-primitive 0 -> 1)
+                    java.util.Map.entry("MappingFidelityIntegrationTest.java", 1),
                     // 0 -> 1 each (2026-11-26, REVIEWED, with the hosts' declaration above): one model apiece
                     java.util.Map.entry("CrossTypeComparisonsTest.java", 1),
                     java.util.Map.entry("CrossTypeRuleTest.java", 1),
@@ -201,8 +303,91 @@ class OwnDialectCensusTest {
                     // the reference checks, 2026-10-21 (REVIEWED): one generic class, the arity cases' subject; 1 -> 2
                     // the same day (the independent audit): a class extending its own type parameter, a crash's guard
                     java.util.Map.entry("ReferenceIntegrityTest.java", 2),
+                    // 0 -> 1 (2026-12-18, phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, the lakehouse's
+                    // connections; REVIEWED on claude/deephaven-3-browser 2026-12-10): its Kafka connection's model,
+                    // lite's own (OWN_CORPUS_DECISIONS §16)
+                    // 1 -> 2 (2026-12-18, phase 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
+                    // REVIEWED on claude/deephaven-3-browser 2026-10-29): its Deephaven connection's model, lite's own
+                    // (OWN_CORPUS_DECISIONS §15)
+                    java.util.Map.entry("PureV1ApiTest.java", 2),
+                    // 0 -> 1 (2026-12-18, PR #339's audit): its one model, a runtime binding a Kafka connection beside
+                    // a database (OWN_CORPUS_DECISIONS §16)
+                    java.util.Map.entry("SourceConnectionsInARuntimeTest.java", 1),
+                    // the desk's data products, 2026-10-29 (REVIEWED): its two models, Legend's ###Lakehouse form and
+                    // the desk's shapes
+                    java.util.Map.entry("LakehouseIngestTest.java", 2),
+                    // 0 -> 1 (2026-12-22, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 10 -> 11)
+                    java.util.Map.entry("IngestAccessorTest.java", 1),
+                    // 0 -> 1 (2026-12-22, with the host's declaration above): its model's ingest and deployments
+                    // (OwnCorpusConformanceTest's lakehouse 14 -> 15)
+                    java.util.Map.entry("LoadCommandTest.java", 1),
+                    // 0 -> 1 (2026-12-30, with the host's declaration above): its one model
+                    java.util.Map.entry("RightsCommandTest.java", 1),
+                    // 0 -> 1 (2026-12-30, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 26 -> 27)
+                    java.util.Map.entry("AskedThroughADataSpaceTest.java", 1),
+                    // 0 -> 1 (2026-12-27, with the host's declaration above): its model's ingest, its deployments and the
+                    // function over its dataset (OwnCorpusConformanceTest's lakehouse 21 -> 22)
+                    java.util.Map.entry("CheckCommandTest.java", 1),
+                    // 0 -> 1 (2026-12-28, with the host's declaration above): its connection to a catalog
+                    // (OwnCorpusConformanceTest's lakehouse 23 -> 24)
+                    java.util.Map.entry("HistoryPlannerTest.java", 1),
+                    // 0 -> 1 (2026-12-28, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 24 -> 25)
+                    java.util.Map.entry("LoadIntoACatalogDuckDbTest.java", 1),
+                    // 0 -> 1 (2026-12-26, with the host's declaration above): its model's ingest and deployment
+                    // (OwnCorpusConformanceTest's lakehouse 18 -> 19)
+                    java.util.Map.entry("KerberosDataCubePostgresTest.java", 1),
+                    // 0 -> 1 (2026-12-26, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 20 -> 21)
+                    java.util.Map.entry("SnowflakeTokenTest.java", 1),
+                    // 0 -> 1 (2026-12-24, with the host's declaration above): its stores, a database that includes
+                    // the ingests its views are in and read (OwnCorpusConformanceTest's lakehouse 15 -> 16)
+                    java.util.Map.entry("MaterializedViewTest.java", 1),
+                    // 0 -> 1 (2026-12-26, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 19 -> 20)
+                    java.util.Map.entry("DatedClassTest.java", 1),
+                    // 0 -> 1 (2026-12-27, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 22 -> 23)
+                    java.util.Map.entry("OnlyLoadedTablesTest.java", 1),
+                    // the deployment program, 2026-11-15 (REVIEWED on claude/deephaven-3-browser; on main 2026-12-18,
+                    // phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): DeploymentPlannerTest's two models as the
+                    // tab's cut has them (the branch's four: its Deephaven targets' two stay there); IngestTopicsTest's
+                    // and DuckDbIngestPlansTest's stores
+                    // 2 -> 3 (2026-12-18, phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit, PR
+                    // #356; REVIEWED on claude/deephaven-3-browser 2026-11-15): the Deephaven server's models, back
+                    // with the server's half of the planner
+                    // 3 -> 5 and 1 -> 2 (2026-12-22, PR #430, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md):
+                    // each one's model of a query on a deployment, and a deployment on a connection that maps its
+                    // tables (OwnCorpusConformanceTest's lakehouse 11 -> 14)
+                    // 5 -> 6 (2026-12-25, step 4 (f) of
+                    // docs/designs/2026-12-24-materialized-views-and-availability.md): its model of the materialized
+                    // views a Deephaven server's plan makes (OwnCorpusConformanceTest's lakehouse 17 -> 18)
+                    java.util.Map.entry("DeploymentPlannerTest.java", 6),
+                    // 2 -> 3 (2026-12-25, step 4 (e) of
+                    // docs/designs/2026-12-24-materialized-views-and-availability.md): its model of materialized
+                    // views deployed on a live target (OwnCorpusConformanceTest's lakehouse 16 -> 17)
+                    java.util.Map.entry("DuckDbIngestPlansTest.java", 3),
+                    java.util.Map.entry("IngestTopicsTest.java", 1),
                     // 0 -> 1 (2026-11-03, REVIEWED, S146): the id-spelling fixture, two overloads by a column's type
-                    java.util.Map.entry("SignatureMangleTest.java", 1));
+                    java.util.Map.entry("SignatureMangleTest.java", 1),
+                    // 0 -> 1 (2026-12-18, phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit, PR
+                    // #356): the deephaven door's model, a Deployment to a Deephaven server (OWN_CORPUS_DECISIONS §16)
+                    java.util.Map.entry("BoundaryRequestsAreClosedTest.java", 1),
+                    // 0 -> 1 (2026-12-19, phase 5 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit, with
+                    // the host's declaration above): the kept base's model, a Deephaven connection
+                    // (OwnCorpusConformanceTest's deephaven-backend 1 -> 2)
+                    java.util.Map.entry("KeptBaseTest.java", 1),
+                    // 0 -> 1 (2026-12-21, PR #413's second review, with the host's declaration above): its function-form
+                    // mapping over a library (OwnCorpusConformanceTest's mapping-as-function 21 -> 22)
+                    // 1 -> 2 (2026-12-21, PR #416, the user's "2 yes fix"): a function-form mapping under the name of a
+                    // library's mapping, refused as "Duplicated element" (mapping-as-function 22 -> 24 with
+                    // IncludeRulesTest's)
+                    java.util.Map.entry("IncludeDataSpaceTest.java", 2),
+                    // 0 -> 1 (2026-12-21, PR #416, with the host's declaration above): its function-form mapping
+                    // defined twice, beside a DSL mapping of its name, and under a class's name
+                    java.util.Map.entry("IncludeRulesTest.java", 1));
 
     private static String hostOf(String id) {
         String f = id.substring(id.lastIndexOf('/') + 1);

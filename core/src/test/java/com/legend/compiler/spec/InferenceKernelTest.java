@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -282,6 +284,76 @@ class InferenceKernelTest {
         // resolution as GenericType(Relation, [schema]); the G-alpha
         // erasure is deleted, not inverted.
         assertEquals(wrapped, k.resolve(formal, b));
+    }
+
+    @Test
+    void aTypeThatNamesNoVariableResolvesToItself() {
+        InferenceKernel k = kernel();
+        Bindings b = new Bindings();
+        k.unify(new Type.TypeVar("T"), Type.Primitive.INTEGER, b);
+        Type.RelationType row = rel(col("x", Type.Primitive.INTEGER), col("y", Type.Primitive.STRING));
+        Type wrapped = new Type.GenericType(REL, List.of(row));
+        Type function = new Type.FunctionType(List.of(new Type.Param(row, Multiplicity.Bounded.ONE)),
+                new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE));
+        // nothing is rebuilt: a table's row is resolved at every call it flows through
+        assertSame(row, k.resolve(row, b));
+        assertSame(wrapped, k.resolve(wrapped, b));
+        assertSame(function, k.resolve(function, b));
+    }
+
+    @Test
+    void aTypeThatNamesAVariableResolvesInPlaceAndKeepsTheRest() {
+        InferenceKernel k = kernel();
+        Bindings b = new Bindings();
+        k.unify(new Type.TypeVar("T"), Type.Primitive.INTEGER, b);
+        Type.Column x = col("x", Type.Primitive.STRING);
+        Type.RelationType open = rel(x, col("y", new Type.TypeVar("T")), col("z", Type.Primitive.BOOLEAN));
+        Type.RelationType resolved = (Type.RelationType) k.resolve(open, b);
+        assertEquals(rel(x, col("y", Type.Primitive.INTEGER), col("z", Type.Primitive.BOOLEAN)), resolved);
+        assertSame(x, resolved.columns().get(0));
+        // a function type's parameters and its result, each where it names the variable
+        Type.Param text = new Type.Param(Type.Primitive.STRING, Multiplicity.Bounded.ONE);
+        Type.FunctionType f = new Type.FunctionType(
+                List.of(text, new Type.Param(new Type.TypeVar("T"), Multiplicity.Bounded.ONE)),
+                new Type.Param(new Type.GenericType(REL, List.of(open)), Multiplicity.Bounded.ONE));
+        assertEquals(new Type.FunctionType(
+                List.of(text, new Type.Param(Type.Primitive.INTEGER, Multiplicity.Bounded.ONE)),
+                new Type.Param(new Type.GenericType(REL, List.of(resolved)), Multiplicity.Bounded.ONE)),
+                k.resolve(f, b));
+        assertSame(text, ((Type.FunctionType) k.resolve(f, b)).params().get(0));
+    }
+
+    @Test
+    void aRowNamesAVariableWhereverInAColumnsTypeOneStands() {
+        Type t = new Type.TypeVar("T");
+        Multiplicity one = Multiplicity.Bounded.ONE;
+        Multiplicity m = new Multiplicity.Var("m");
+        Type.Param text = new Type.Param(Type.Primitive.STRING, one);
+        for (Type open : List.of(t, rel(col("x", t)), new Type.GenericType(REL, List.of(rel(col("x", t)))),
+                new Type.GenericType("model::Result", List.of(Type.Primitive.STRING), List.of(m)),
+                new Type.FunctionType(List.of(new Type.Param(t, one)), text),
+                new Type.FunctionType(List.of(text), new Type.Param(t, one)),
+                new Type.FunctionType(List.of(text), new Type.Param(Type.Primitive.STRING, m)),
+                new Type.SchemaAlgebra(rel(), Type.SchemaAlgebra.Op.UNION, rel()))) {
+            assertTrue(rel(col("a", Type.Primitive.INTEGER), col("b", open)).namesVariable(), open.typeName());
+        }
+        for (Type closed : List.of(Type.Primitive.STRING, new Type.ClassType("model::Person"),
+                new Type.PrecisionDecimal(38, 2), new Type.EnumType("model::E"), rel(col("x", Type.Primitive.DATE)),
+                new Type.GenericType(REL, List.of(rel(col("x", Type.Primitive.DATE)))),
+                new Type.FunctionType(List.of(text), text))) {
+            assertFalse(rel(col("a", Type.Primitive.INTEGER), col("b", closed)).namesVariable(), closed.typeName());
+        }
+    }
+
+    @Test
+    void aVariableInsideAColumnsTypeResolves() {
+        Bindings b = new Bindings();
+        b.bindType("T", Type.Primitive.INTEGER);
+        Type.RelationType row = rel(col("a", Type.Primitive.STRING),
+                col("b", new Type.GenericType(REL, List.of(rel(col("x", new Type.TypeVar("T")))))));
+        assertEquals(rel(col("a", Type.Primitive.STRING),
+                        col("b", new Type.GenericType(REL, List.of(rel(col("x", Type.Primitive.INTEGER)))))),
+                kernel().resolve(row, b));
     }
 
     @Test

@@ -6,8 +6,10 @@
 // it is legend-engine's API, the edge's (//engine-client:edge): no product module reaches it.
 
 import type { Lambda } from '../../../pure-protocol/src/index.ts';
+import { toJson } from '../../../pure-protocol/src/index.ts';
 import type { PureModelContextData } from './pmcd.ts';
 import { planning } from '../plan-guard.ts';
+import { CUT_SHORT, EngineError } from './engine-api.ts';
 import type { Grammar } from './grammar.ts';
 import { HttpPlanning, withContext } from './planning-client.ts';
 import type { CompileResult, ExecuteInput, ExecutionResult, RelationTypeAnswer } from './engine-wire.ts';
@@ -38,8 +40,16 @@ export interface Engine extends Grammar {
  * client (planning-client.ts) and its execute, the server's door (it plans and runs in one request, on the server).
  */
 export class HttpEngine extends HttpPlanning implements Engine {
-  execute(input: ExecuteInput, signal?: AbortSignal): Promise<ExecutionResult> {
-    return this.json('POST', '/pure/v1/execution/execute', withContext(input), signal);
+  async execute(input: ExecuteInput, signal?: AbortSignal): Promise<ExecutionResult> {
+    const res = await this.call('POST', '/pure/v1/execution/execute', toJson(withContext(input)), 'application/json', signal);
+    let text: string;
+    try {
+      text = await res.text();
+    } catch (cause) {
+      if (signal?.aborted) throw cause;
+      throw new EngineError(CUT_SHORT, res.status);
+    }
+    return JSON.parse(text) as ExecutionResult;
   }
 }
 

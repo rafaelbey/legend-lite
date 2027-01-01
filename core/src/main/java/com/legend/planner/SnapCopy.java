@@ -93,7 +93,7 @@ public final class SnapCopy {
 
     private static void effects(List<String> statements, ExecutionPlan.Target target, List<ExecutionPlan.Node> into) {
         for (String sql : statements) {
-            into.add(new ExecutionPlan.Effect(ExecutionPlan.Sql.of(sql, target)));
+            into.add(new ExecutionPlan.Effect(PlanMaker.text("a snapshot copy's host operation", sql, target)));
         }
     }
 }

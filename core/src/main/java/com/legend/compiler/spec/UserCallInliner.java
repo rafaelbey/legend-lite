@@ -85,6 +85,12 @@ public final class UserCallInliner {
      * must stay a function expression). */
     private final ArrayDeque<TypedSpec> quotedFrames = new ArrayDeque<>();
     private final ArrayDeque<String> names = new ArrayDeque<>();
+    /** The gaps of lite's met typing a callee's body (a NotImplementedException from the compile of a body the query
+     *  reaches): each re-raised by every activation it passes, never taken for a body that cannot beta-reduce (which
+     *  leaves its call standing). Until 2026-12-21 the call stood, and the store resolver refused it as "uninlined",
+     *  the gap's own words lost (PR #407: a call of a function lite does not carry yet, met by the query). */
+    private final java.util.Set<NotImplementedException> bodyGaps =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     /** The typing-surface-native → engine-program hand-off (Phase 5 strict run). */
     static final boolean HAND_OFF_ON = false;
     /** Lambda binders in scope at the CURRENT walk position (name → nesting
@@ -100,6 +106,15 @@ public final class UserCallInliner {
     public Map<String, TypedSpec> queryLets() {
         return queryLets;
     }
+
+    /** Says what stands in the place of each data product's access point a body reads ({@code #P{product.accessPoint}#}).
+     *  Null: a read stands, for the inliner of the statement it is planned in, so that none is inlined where nobody
+     *  asks who serves it. */
+    private final AccessPointReads.@com.legend.base.Nullable Served served;
+
+    /** The access points being dissolved, outermost first: one met again inside its own function, through a function
+     *  of the model the typer could not follow it into, refused by name, as the typer refuses a direct self-read. */
+    private final java.util.ArrayDeque<String> accessPointsDissolving = new java.util.ArrayDeque<>();
     /** Inside a postprocessor-CONFIG property: user calls STAND
      * (extraction reads them structurally); variables still substitute. */
     private boolean configMode;
@@ -159,15 +174,25 @@ public final class UserCallInliner {
      */
     public UserCallInliner(SpecCompiler specs,
             java.util.function.@com.legend.base.Nullable BiFunction<TypedSpec, java.util.Set<String>, TypedSpec> hook) {
-        this(specs, hook, false);
+        this(specs, hook, null, false);
+    }
+
+    /** {@link #UserCallInliner(SpecCompiler, java.util.function.BiFunction)} for a statement that is planned: the
+     *  access points it reads as {@code served} says. */
+    public UserCallInliner(SpecCompiler specs,
+            java.util.function.@com.legend.base.Nullable BiFunction<TypedSpec, java.util.Set<String>, TypedSpec> hook,
+            AccessPointReads.Served served) {
+        this(specs, hook, Objects.requireNonNull(served, "served"), false);
     }
 
     private UserCallInliner(SpecCompiler specs,
             java.util.function.@com.legend.base.Nullable BiFunction<TypedSpec, java.util.Set<String>, TypedSpec> hook,
-            boolean verdictSource) {
+            AccessPointReads.@com.legend.base.Nullable Served served,
+            boolean literalArmsAtRoot) {
         this.specs = Objects.requireNonNull(specs, "specs");
         this.hook = hook;
-        this.verdictSource = verdictSource;
+        this.served = served;
+        this.literalArmsAtRoot = literalArmsAtRoot;
     }
 
     // (ofTestBody, an inliner placing a test body's own code outside any store query around its frames, with its
@@ -175,19 +200,26 @@ public final class UserCallInliner {
     // placed by one rule read from its shape (stampedIfStoreFree), its frames' boundary marked in the typed tree)
 
     /** Inline every user call in a query body (statements = lets + result). */
-    /** The quantified verdict's SOURCE collection reduced with the literal
-     * arms ON (a user-authored statement keeps its shape everywhere else —
-     * engine parity): {@code DatabaseType->enumValues()->filter(e | $e->in(
-     * [...]))} is its literal elements for the unroll; the unroll compares,
-     * never computes — the elements were already spelled. */
-    private final boolean verdictSource;
+    /** The literal arms are ON at the root too, for what is no part of a
+     * statement's SQL (a user-authored statement keeps its shape everywhere
+     * else — engine parity): a runtime written as a value, and a quantified
+     * verdict's SOURCE collection — {@code DatabaseType->enumValues()
+     * ->filter(e | $e->in([...]))} is its literal elements for the unroll;
+     * the unroll compares, never computes — the elements were already spelled. */
+    private final boolean literalArmsAtRoot;
 
     /** An inliner whose literal arms are ON at the root — for the
      * quantified verdict's SOURCE only (see {@link #reduceVerdictSource}). */
     public static UserCallInliner forVerdictSource(SpecCompiler specs,
             java.util.function.@com.legend.base.Nullable BiFunction<TypedSpec,
                     java.util.Set<String>, TypedSpec> hook) {
-        return new UserCallInliner(specs, hook, true);
+        return new UserCallInliner(specs, hook, null, true);
+    }
+
+    /** An inliner of a runtime written as a value: its literal arms are ON at the root, so what the value holds is
+     *  spelled out. */
+    static UserCallInliner ofRuntimes(SpecCompiler specs) {
+        return new UserCallInliner(specs, null, null, true);
     }
 
     public TypedSpec reduceVerdictSource(TypedSpec source, List<TypedSpec> letPrefix) {
@@ -200,10 +232,39 @@ public final class UserCallInliner {
     /** What a statement's reach of a store was found to be, per function it calls ({@link StatementEffects#reaches}). */
     private final Map<com.legend.model.FunctionId, Boolean> storeReach = new java.util.HashMap<>();
 
+    private TypedSpec accessPoint(com.legend.compiler.spec.typed.TypedAccessPointRead read) {
+        // its values first, outside its function: one may read this access point too
+        List<TypedSpec> values = list(read.values());
+        var given = sameRefs(values, read.values()) ? read
+                : new com.legend.compiler.spec.typed.TypedAccessPointRead(read.product(), read.accessPoint(),
+                        read.target(), read.function(), values, read.info());
+        if (served == null) {
+            return given;
+        }
+        TypedSpec deployed = served.served(given, false);
+        if (deployed != null) {
+            return deployed;
+        }
+        String name = read.product() + "." + read.accessPoint();
+        if (accessPointsDissolving.contains(name)) {
+            List<String> path = new ArrayList<>(accessPointsDissolving);
+            java.util.Collections.reverse(path);
+            path.add(name);
+            throw new TypeInferenceException(AccessPointReads.itself("access point", name, path));
+        }
+        accessPointsDissolving.push(name);
+        try {
+            return deepFoldInlined(reduceEval(values, read.function()));
+        } finally {
+            accessPointsDissolving.pop();
+        }
+    }
+
     /** What reads a store: an extent, a table, a from-envelope, a milestoned access, a view. */
     private static boolean isAStoreRead(TypedSpec n) {
         return n instanceof com.legend.compiler.spec.typed.TypedGetAll
                 || n instanceof com.legend.compiler.spec.typed.TypedTableReference
+                || n instanceof com.legend.compiler.spec.typed.TypedDeployedRead
                 || n instanceof com.legend.compiler.spec.typed.TypedFrom
                 || n instanceof com.legend.compiler.spec.typed.TypedMilestonedAccess
                 || n instanceof com.legend.compiler.spec.typed.TypedViewRelation;
@@ -245,7 +306,7 @@ public final class UserCallInliner {
                         || !java.util.Collections.disjoint(FreeVars.of(value), fragments) || readsAStoreItself(reduced);
         if (inside) {
             if (let != null && com.legend.compiler.element.type.Type.isRelation(value.info().type())
-                    && !holds(value, n -> n instanceof com.legend.compiler.spec.typed.TypedFrom)) {
+                    && !value.anyNode(n -> n instanceof com.legend.compiler.spec.typed.TypedFrom)) {
                 fragments.add(let.name());
             }
             return reduced;
@@ -292,15 +353,12 @@ public final class UserCallInliner {
      *  instance holds as a property's value (itself, or an element of a collection of lambdas). Read from the tree's
      *  shape where the statement is placed, and walked at once ({@link #isABoundary}). */
     private java.util.Set<TypedSpec> handedAsCode(TypedSpec n) {
-        java.util.Set<TypedSpec> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        collectHandedAsCode(n, out);
+        java.util.Set<TypedSpec> out = TypedSpec.nodeSet();
+        n.eachNode(c -> !boundEarlier(c), c -> collectHandedAsCode(c, out));
         return out;
     }
 
     private void collectHandedAsCode(TypedSpec n, java.util.Set<TypedSpec> out) {
-        if (reducedTerms.containsKey(n) && !holdsCode(n.info().type())) {
-            return;
-        }
         java.util.Collection<TypedSpec> stored = n instanceof com.legend.compiler.spec.typed.TypedNewInstance ni
                 ? ni.properties().values()
                 : n instanceof com.legend.compiler.spec.typed.TypedCopyInstance ci ? ci.overrides().values()
@@ -315,53 +373,40 @@ public final class UserCallInliner {
                 }
             }
         }
-        for (TypedSpec c : n.children()) {
-            collectHandedAsCode(c, out);
-        }
+    }
+
+    /** Whether {@code n} is the value an earlier {@code let} bound, standing by reference: it was placed where it was
+     *  bound, and is not this statement's code. A function value is, where it stands. */
+    private boolean boundEarlier(TypedSpec n) {
+        return reducedTerms.containsKey(n) && !holdsCode(n.info().type());
     }
 
     /** Whether {@code n}, a reduced statement, holds a boundary in code of its own (a value an earlier let bound stands
      *  by reference and was placed where it was bound); {@code handed} its queries handed as code. */
     private boolean holdsABoundary(TypedSpec n, java.util.Set<TypedSpec> handed) {
-        if (reducedTerms.containsKey(n) && !holdsCode(n.info().type())) {
-            return false;
-        }
-        if (isABoundary(n) || handed.contains(n)) {
-            return true;
-        }
-        for (TypedSpec c : n.children()) {
-            if (holdsABoundary(c, handed)) {
-                return true;
-            }
-        }
-        return false;
+        return n.anyNode(c -> !boundEarlier(c), c -> isABoundary(c) || handed.contains(c));
     }
 
     /** {@link #readsAStoreItself}, no boundary read into: what a boundary's query reads is the boundary's. */
     private boolean readsAStoreOutsideBoundaries(TypedSpec n, java.util.Set<TypedSpec> handed) {
-        if (reducedTerms.containsKey(n) && !holdsCode(n.info().type()) || isABoundary(n) || handed.contains(n)) {
-            return false;
-        }
-        if (isAStoreRead(n) || n instanceof com.legend.compiler.spec.typed.TypedUserCall
-                && StatementEffects.reaches(n, UserCallInliner::isAStoreRead, specs, storeReach)) {
-            return true;
-        }
-        for (TypedSpec c : n.children()) {
-            if (readsAStoreOutsideBoundaries(c, handed)) {
-                return true;
-            }
-        }
-        return false;
+        return n.anyNode(c -> !boundEarlier(c) && !isABoundary(c) && !handed.contains(c), this::reachesAStore);
+    }
+
+    private boolean reachesAStore(TypedSpec n) {
+        return isAStoreRead(n) || n instanceof com.legend.compiler.spec.typed.TypedUserCall
+                && StatementEffects.reaches(n, UserCallInliner::isAStoreRead, specs, storeReach);
     }
 
     /** {@link #stampOutside}, every boundary left as it is: its query is the store's. A node the walk leaves alone
      *  keeps its identity, so a frame's query pasted twice is still one query. */
     private TypedSpec stampAroundBoundaries(TypedSpec n, java.util.Set<TypedSpec> handed) {
-        if (isABoundary(n) || handed.contains(n) || reducedTerms.containsKey(n) && !holdsCode(n.info().type())) {
-            return n;
-        }
-        return com.legend.compiler.spec.edition.OutsideAStoreQuery.node(
-                n.mapChildren(c -> stampAroundBoundaries(c, handed)), specs.ctx());
+        return stamped(n, c -> !boundEarlier(c) && !isABoundary(c) && !handed.contains(c));
+    }
+
+    /** {@code n} with each call the walk reaches stamped; one {@code enter} refuses stays as it is, all of it. */
+    private TypedSpec stamped(TypedSpec n, java.util.function.Predicate<TypedSpec> enter) {
+        return n.rewriteNodes(enter, c -> enter.test(c)
+                ? com.legend.compiler.spec.edition.OutsideAStoreQuery.node(c, specs.ctx()) : c);
     }
 
     /** Whether {@code t} is a function's type, or holds one (a collection or a pair of functions). */
@@ -378,46 +423,19 @@ public final class UserCallInliner {
                         && c.children().stream().allMatch(UserCallInliner::isCodeAlone);
     }
 
-    private static boolean holds(TypedSpec n, java.util.function.Predicate<TypedSpec> what) {
-        if (what.test(n)) {
-            return true;
-        }
-        for (TypedSpec c : n.children()) {
-            if (holds(c, what)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Whether {@code n}, a reduced statement, reads a store in code of its own: a store read standing in it, or
      *  reached through a function it still calls. A value an earlier {@code let} bound stands by reference and is not
      *  this statement's code (it was read, or its {@code let} is a fragment, named); a function value is, where it
      *  stands here. */
     private boolean readsAStoreItself(TypedSpec n) {
-        if (reducedTerms.containsKey(n) && !holdsCode(n.info().type())) {
-            return false;
-        }
-        if (isAStoreRead(n) || n instanceof com.legend.compiler.spec.typed.TypedUserCall
-                && StatementEffects.reaches(n, UserCallInliner::isAStoreRead, specs, storeReach)) {
-            return true;
-        }
-        for (TypedSpec c : n.children()) {
-            if (readsAStoreItself(c)) {
-                return true;
-            }
-        }
-        return false;
+        return n.anyNode(c -> !boundEarlier(c), this::reachesAStore);
     }
 
     /** {@code n} with every call in it stamped. A value an earlier {@code let} bound is left as it was stamped when it
      *  was bound (it stands here by reference, and may read a store); a function value an earlier {@code let} holds is
      *  stamped here, a copy of its own, because its code runs where it is applied. */
     private TypedSpec stampOutside(TypedSpec n) {
-        if (reducedTerms.containsKey(n) && !holdsCode(n.info().type())) {
-            return n;
-        }
-        return com.legend.compiler.spec.edition.OutsideAStoreQuery.node(n.mapChildren(this::stampOutside), specs.ctx());
+        return stamped(n, c -> !boundEarlier(c));
     }
 
     public List<TypedSpec> inlineBody(List<TypedSpec> body) {
@@ -499,11 +517,37 @@ public final class UserCallInliner {
         }
     }
 
-    /** {@code n} with each comparison a function's body kept for its call ({@code TypedRunTimeComparison}) answered:
-     *  every function the query reaches stands in it now, each argument in its parameter's place, so the types the
-     *  comparison's sides have here are the types they have. */
+    /** {@code n} with each comparison a function's body kept for its call ({@code TypedRunTimeComparison}) answered,
+     *  and each pick of one value of a table or of its rows ({@link #tablesPicked}): every function the query reaches
+     *  stands in it now, each argument in its parameter's place, so the types a call's arguments have here are the
+     *  types they have. */
     private TypedSpec atTheCall(TypedSpec n) {
-        TypedSpec kids = n.mapChildren(this::atTheCall);
+        return tablesPicked(n.rewriteNodes(c -> true, this::answeredAtTheCall));
+    }
+
+    /** {@code code}, a statement or a mapping's or a class's code brought into one, with each pick of one value of a
+     *  table or of its rows answered ({@link CallNodes#picked}). The rows stay the view they are: this code may be
+     *  inlined into more, whose own picks ask which of the two it hands them. */
+    public static TypedSpec tablesPicked(TypedSpec code) {
+        return code.rewriteNodes(c -> true, CallNodes::picked);
+    }
+
+    /** {@code code}, a mapping's or a class's code brought into a statement, with each call that only the literal
+     *  unroll answers (an enumeration's values, as written) unrolled as the statement's own are. */
+    public static TypedSpec literalFormsUnrolled(TypedSpec code, com.legend.compiler.element.ModelContext ctx) {
+        return code.rewriteNodes(c -> true, n -> n instanceof TypedNativeCall call
+                && com.legend.builtin.NativeFn.LiteralForm.of(call.callee().id()).isPresent() ? LiteralUnroll.fold(n, ctx) : n);
+    }
+
+    /** {@code code}, which nothing more is inlined into, with the view of a table's rows read as the table
+     *  ({@link CallNodes#rowsAsTheirTable}): the store resolver's first step, on a statement and on the code of a mapping
+     *  or a class it brings in. */
+    public static TypedSpec rowsAsTheirTables(TypedSpec code) {
+        return code.rewriteNodes(c -> true, CallNodes::rowsAsTheirTable);
+    }
+
+    /** {@code kids}, a node whose children are answered. */
+    private TypedSpec answeredAtTheCall(TypedSpec kids) {
         // answered, it is still its author's: a function's, by the function it was written in, or the query's own where
         // it names none (an upcast side, a lambda the query handed to a generic function)
         if (!(kids instanceof com.legend.compiler.spec.typed.TypedRunTimeComparison c)) {
@@ -565,8 +609,7 @@ public final class UserCallInliner {
 
     /** The calls in {@code t} that draw afresh at each place they are written, into {@code out}. */
     private static void draws(TypedSpec t, List<TypedSpec> out) {
-        if (t instanceof TypedNativeCall c && (com.legend.builtin.Pure.AT_MATH_RANDOM.contains(c.callee().id())
-                || com.legend.builtin.Pure.AT_STRING_GENERATION_GENERATE_GUID.contains(c.callee().id()))) {
+        if (isADraw(t)) {
             out.add(t);
             return;
         }
@@ -595,16 +638,12 @@ public final class UserCallInliner {
 
     /** Whether {@code t} holds a call that draws afresh at each place it is written. */
     public static boolean drawsAfresh(TypedSpec t) {
-        if (t instanceof TypedNativeCall c && (com.legend.builtin.Pure.AT_MATH_RANDOM.contains(c.callee().id())
-                || com.legend.builtin.Pure.AT_STRING_GENERATION_GENERATE_GUID.contains(c.callee().id()))) {
-            return true;
-        }
-        for (TypedSpec k : t.children()) {
-            if (drawsAfresh(k)) {
-                return true;
-            }
-        }
-        return false;
+        return t.anyNode(UserCallInliner::isADraw);
+    }
+
+    static boolean isADraw(TypedSpec t) {
+        return t instanceof TypedNativeCall c && (com.legend.builtin.Pure.AT_MATH_RANDOM.contains(c.callee().id())
+                || com.legend.builtin.Pure.AT_STRING_GENERATION_GENERATE_GUID.contains(c.callee().id()));
     }
 
     /** The places {@code term} stands in {@code t} (by reference), and whether one is under a lambda. */
@@ -950,6 +989,10 @@ public final class UserCallInliner {
             List<TypedSpec> body;
             try {
                 body = specs.compile(call.callee()).body();
+            } catch (NotImplementedException gap) {
+                // the body is valid Pure lite cannot type yet: the query that reaches the call is refused with it
+                bodyGaps.add(gap);
+                throw gap;
             } catch (TypeInferenceException e) {
                 // the INLINE PATH names which caller demanded this body — a
                 // wall in a dead arm's callee reads as the arm, not as a
@@ -1004,6 +1047,9 @@ public final class UserCallInliner {
             }
             return reduced;
         } catch (NotImplementedException e) {
+            if (bodyGaps.contains(e)) {
+                throw e;   // a body's gap, this one's or a callee's: never a body that cannot beta-reduce
+            }
             // The body cannot β-reduce (a recursion cycle unwinding one
             // level, a non-let intermediate statement) — the CALL STANDS
             // with rewritten args. Channels that can run calls consume it
@@ -1352,7 +1398,7 @@ public final class UserCallInliner {
             return false;
         }
         java.util.ArrayDeque<com.legend.protocol.spec.ValueSpecification> work =
-                new java.util.ArrayDeque<>(fd.body());
+                new java.util.ArrayDeque<>(fd.statements());
         while (!work.isEmpty()) {
             var vs = work.poll();
             if (vs instanceof com.legend.protocol.spec.AppliedFunction af
@@ -1421,8 +1467,8 @@ public final class UserCallInliner {
         }
     }
 
-    /** &beta;-reduce {@code eval(<literal lambda>, args)}. */
-    private TypedSpec reduceEval(TypedEval ev, List<TypedSpec> args, TypedLambda lam) {
+    /** &beta;-reduce {@code eval(<literal lambda>, args)}, or an access point's function applied. */
+    private TypedSpec reduceEval(List<TypedSpec> args, TypedLambda lam) {
         if (lam.parameters().size() != args.size()) {
             throw new IllegalStateException("eval arity mismatch after inlining: "
                     + lam.parameters().size() + " parameter(s), " + args.size()
@@ -1469,7 +1515,8 @@ public final class UserCallInliner {
                 quotedFrames.pop();
             }
         }
-        if (!quotedFrames.isEmpty() || (stack.isEmpty() && !verdictSource)) {
+        if (!quotedFrames.isEmpty()
+                || (stack.isEmpty() && accessPointsDissolving.isEmpty() && !literalArmsAtRoot)) {
             return Optional.empty();
         }
         return switch (n) {
@@ -1690,20 +1737,7 @@ public final class UserCallInliner {
      * NormalizeFolds.foldInlined — engine parity keeps user-authored
      * query ifs; inlined platform plumbing folds). */
     private static TypedSpec deepFoldInlined(TypedSpec n) {
-        java.util.List<TypedSpec> kids = n.children();
-        if (!kids.isEmpty()) {
-            java.util.List<TypedSpec> out = new java.util.ArrayList<>(kids.size());
-            boolean changed = false;
-            for (TypedSpec k : kids) {
-                TypedSpec f = deepFoldInlined(k);
-                changed |= f != k;
-                out.add(f);
-            }
-            if (changed) {
-                n = n.withChildren(out);
-            }
-        }
-        return NormalizeFolds.foldInlined(n);
+        return n.rewriteNodes(c -> true, NormalizeFolds::foldInlined);
     }
 
     private TypedSpec rewrite(TypedSpec n) {
@@ -1740,6 +1774,14 @@ public final class UserCallInliner {
         return LiteralUnroll.fold(r, specs.ctx());
     }
 
+    /** {@code f} with the model connections of {@code runtime}, its runtime written as a value, read into its context:
+     *  here, where the functions that value calls stand in it and each parameter it is given by is bound. */
+    private TypedSpec readRuntime(com.legend.compiler.spec.typed.TypedFrom f, TypedSpec runtime) {
+        TypedSpec value = ofRuntimes(specs).inlineBody(List.of(runtime)).get(0);
+        return FromChecker.reader(specs.ctx()).read(((com.legend.compiler.spec.typed.TypedFrom)
+                f.withRuntimeValue(null).mapChildren(this::rewrite)).withRuntimeValue(value));
+    }
+
     private TypedSpec rewriteSwitch(TypedSpec n) {
         Optional<TypedSpec> quotedOrUnrolled = literalArms(n);
         if (quotedOrUnrolled.isPresent()) {
@@ -1768,11 +1810,14 @@ public final class UserCallInliner {
                                 src, pa.property(), pa.info());
             }
 
+            // #P{product.accessPoint}#: what is deployed for it, or its function applied, inlined as any call is
+            case com.legend.compiler.spec.typed.TypedAccessPointRead read -> accessPoint(read);
+
             case TypedEval ev -> {
                 TypedSpec fn = rewrite(ev.fn());
                 List<TypedSpec> args = list(ev.args());
                 yield fn instanceof TypedLambda lam
-                        ? reduceEval(ev, args, lam)
+                        ? reduceEval(args, lam)
                         : fn == ev.fn() && sameRefs(args, ev.args())
                                 ? ev
                                 : new TypedEval(fn, args, ev.info());
@@ -1940,6 +1985,11 @@ public final class UserCallInliner {
                 }
                 yield rebuilt;
             }
+            case com.legend.compiler.spec.typed.TypedFrom f when f.runtimeValue() != null && quotedFrames.isEmpty() ->
+                    readRuntime(f, f.runtimeValue());
+            // here, where a let or a call no longer stands between the serialize and its fetch
+            case com.legend.compiler.spec.typed.TypedSerialize sz when quotedFrames.isEmpty() ->
+                    ((com.legend.compiler.spec.typed.TypedSerialize) sz.mapChildren(this::rewrite)).overItsFetch();
             // Resolver OUTPUT vocabulary — never present pre-H; fails loud
             // here on a pipeline reordering rather than silently rebuilding.
             case TypedSerializeGraph sg -> throw new IllegalStateException(

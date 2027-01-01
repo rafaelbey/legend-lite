@@ -428,8 +428,8 @@ final class TestKinds implements ProgramKinds {
             throw com.legend.error.DataError.fileTooLarge(e.path(), e.bytes(), e.characters(), e.limitMegabytes(), e);
         }
         return new Resource(new com.legend.executionplan.DataRef(com.legend.executionplan.DataRef.Namespace.RESOURCE,
-                name, com.legend.executionplan.DataStores.sha256(bytes), bytes.length,
-                com.legend.executionplan.DataRef.Csv.DEFAULT));
+                name, java.util.HexFormat.of().formatHex(com.legend.executionplan.DataStores.sha256().digest(bytes)),
+                bytes.length, com.legend.executionplan.DataRef.Csv.DEFAULT));
     }
 
     /** A resource's reference: the bytes it digests are read by the run, verified there (B2b: the referee's copy is
@@ -680,12 +680,15 @@ final class TestKinds implements ProgramKinds {
         }
         SqlDialect dialect = program.dialect();
         List<String> executed = script.stream().map(EffectPlanner.Statement::executed).toList();
+        // the script first: a database that reads no script (Deephaven's, sent requests) refuses it by name before a
+        // statement is made of the text (PR #347's audit, should-fix 1, 2026-12-19)
+        ExecutionPlan.Effect.Script written = new ExecutionPlan.Effect.Script(executed, dialect.script(executed),
+                dialect.scriptAbort());
         // each statement ended by one ';': the dialect's own where it wrote one (a test's setup text read and written by
         // the dialect, the setup-SQL build), never a second (2026-12-06: it was ';;')
         ExecutionPlan.Effect effect = new ExecutionPlan.Effect(new ExecutionPlan.Sql(executed.stream()
                 .map(s -> s.endsWith(";") ? s : s + ";").collect(java.util.stream.Collectors.joining("\n")),
-                List.of(), program.target(), null, List.of()), new ExecutionPlan.Effect.Script(executed,
-                dialect.script(executed), dialect.scriptAbort()));
+                List.of(), program.target(), null, List.of()), written);
         program.add(effect);
         effects.put(effect, new TestDoor.Effect(script.stream()
                 .map(s -> new TestDoor.Recorded(s.recorded(), RawSql.isSingleQuery(s.executed()))).toList()));

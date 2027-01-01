@@ -18,6 +18,7 @@ Class core_book::Book
    name: String[1];
    parentBookId: String[0..1];
    baseCurrency: String[1];
+   legalEntityId: String[1];
    isActive: Boolean[1];
    openDate: StrictDate[1];
    closeDate: StrictDate[0..1];

@@ -93,8 +93,13 @@ class OneIndexTest {
         assertEquals(before, identities(knowledge(index)), "Phase E changed the index");
         assertEquals(functionsBefore, index.functions().count(), "Phase E added functions to the index");
         assertEquals(0, index.mappings().count(), "Phase E indexed a compiled mapping");
-        // and its products exist only on the normalized model
-        assertTrue(normalized.elements().stream().anyMatch(e -> e instanceof MappingDefinition));
+        // and its products exist only on the normalized model: the lifted body sites among its elements, the
+        // mapping as an expansion waiting for its first use (the normalizer on demand, 2026-12-16), which writes
+        // the compiled mapping when it runs
+        assertTrue(normalized.elements().stream().noneMatch(e -> e instanceof MappingDefinition));
+        assertEquals(List.of("w::M"), normalized.expansions().stream()
+                .map(com.legend.model.MappingExpansion::mappingFqn).toList());
+        assertTrue(normalized.expanded().elements().stream().anyMatch(e -> e instanceof MappingDefinition));
         assertTrue(normalized.elements().stream().anyMatch(e ->
                 e.qualifiedName().equals(SynthFqn.prop("w::Person", "greeting"))));
     }
@@ -115,9 +120,16 @@ class OneIndexTest {
         assertSame(personBefore, index.findClass("w::Person").orElseThrow());
         assertEquals(classOrderBefore, index.classes().map(PackageableElement::qualifiedName).toList());
         assertTrue(index.duplicateElements().isEmpty(), index.duplicateElements().toString());
-        // the products are in: the compiled mapping, the lifted functions
+        // the gate expands no mapping: the mapping waits for its first use (the normalizer on demand, 2026-12-16)
+        assertEquals(java.util.Set.of("w::M"), index.waitingMappings());
+        assertTrue(index.expandedMappings().isEmpty(), index.expandedMappings().toString());
+        assertTrue(ctx.hasMapping("w::M"));
+        assertTrue(index.expandedMappings().isEmpty(), "a check that a name is a mapping expanded it");
+        // the products are in: the compiled mapping, the lifted functions (the mapping's, written by its expansion
+        // when a listing of every mapping asks for it)
         assertEquals(1, index.mappings().count());
-        long lifted = normalized.elements().stream()
+        assertEquals(List.of("w::M"), List.copyOf(index.expandedMappings()));
+        long lifted = normalized.expanded().elements().stream()
                 .filter(e -> e instanceof com.legend.model.FunctionDefinition fd && fd.isSynthesized())
                 .count();
         assertEquals(functionsBefore + lifted, index.functions().count());
@@ -138,9 +150,12 @@ class OneIndexTest {
         MappingDefinition md = ctx.findMapping("w::M").orElseThrow();
         assertTrue(md.facts().poisons().isEmpty(), md.facts().poisons().toString());
         assertTrue(ctx.mappingPoison("w::M", "w::Person").isEmpty());
-        // an unmapped class-typed target is a USER-model error: a strict
-        // build rejects it (§6's line, step 6); a MODULE build stamps a
-        // per-class POISON under the class key, raised at use
+        // a binding to a property its class does not declare is a USER-model
+        // error: a strict build rejects it (§6's line, step 6); a MODULE build
+        // stamps a per-class POISON under the class key, raised at use (an
+        // unmapped class-typed target was this test's error until the
+        // normalizer on demand's amendment of 2026-12-18: a passthrough of
+        // the property's own class compiles, as legend-engine compiles it)
         ModelContext poisoned = Compiler.buildModule(Compiler.parseSources(List.of(
                 new Compiler.ModelSource("m.pure", """
                 Class w::Person { name: String[1]; firm: w::Firm[0..1]; }
@@ -153,24 +168,26 @@ class OneIndexTest {
                 )
                 ###Mapping
                 Mapping w::M2 (
-                  *w::Person : Pure { ~src w::Person name: $src.name, firm: $src.firm }
+                  *w::Person : Pure { ~src w::Person name: $src.name, nickname: $src.name }
                 )
                 """))).model()).context();
         String reason = poisoned.findMapping("w::M2").orElseThrow().facts().poisons()
-                .get(new com.legend.model.PoisonKey.ForClass("w::Person"));
-        assertTrue(reason != null && reason.contains("w::Firm"), String.valueOf(reason));
-        assertEquals(reason, poisoned.mappingPoison("w::M2", "w::Person").orElseThrow());
+                .get(new com.legend.model.PoisonKey.ForClass("w::Person")).reason();
+        assertTrue(reason != null && reason.contains("nickname"), String.valueOf(reason));
+        assertEquals(reason, poisoned.mappingPoison("w::M2", "w::Person").orElseThrow().reason());
     }
 
     @Test
     @DisplayName("P1-1: a non-root set's recorded reason is readable by its own key, and reaches the user")
     void perSetPoisonIsReadableByItsKey() {
         // audit 2026-09-15 P1-1: the per-set poison was written under a
-        // "class[setId]" string no reader composed. Person has two non-root
-        // sets; set b names a property Person does not declare, so the
-        // validation walls THAT set and the reason must be addressable by
-        // (class, set) — and the class key carries only the multi-set text,
-        // never a masked cause.
+        // "class[setId]" string no reader composed. Person has a root set and
+        // two non-root sets; set b names a property Person does not declare,
+        // so the validation walls THAT set and the reason must be addressable
+        // by (class, set) — and the class key carries only the multi-set text,
+        // never a masked cause. (Until 2026-12-19 the model had the two
+        // non-root sets alone: several sets and no root are the mapping's own
+        // error now, as both upstream compilers refuse them.)
         ModelContext ctx = Compiler.buildModule(Compiler.parseSources(List.of(
                 new Compiler.ModelSource("m.pure", """
                 Class w::Person { name: String[1]; firm: w::Firm[0..1]; }
@@ -183,19 +200,20 @@ class OneIndexTest {
                 )
                 ###Mapping
                 Mapping w::M3 (
+                  *w::Person[r] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME }
                   w::Person[a] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME }
                   w::Person[b] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME, nope: PERSON.NAME }
                 )
                 """))).model()).context();
         MappingDefinition md = ctx.findMapping("w::M3").orElseThrow();
         String setReason = md.facts().poisons()
-                .get(new com.legend.model.PoisonKey.ForSet("w::Person", "b"));
+                .get(new com.legend.model.PoisonKey.ForSet("w::Person", "b")).reason();
         assertTrue(setReason != null && setReason.contains("'nope'"), String.valueOf(setReason));
-        assertEquals(setReason, ctx.mappingSetPoison("w::M3", "w::Person", "b").orElseThrow(),
+        assertEquals(setReason, ctx.mappingSetPoison("w::M3", "w::Person", "b").orElseThrow().reason(),
                 "the context reads the per-set reason by the same key the writer used");
         assertTrue(ctx.mappingSetPoison("w::M3", "w::Person", "a").isEmpty(),
                 "set a synthesized: no reason recorded");
-        String classReason = ctx.mappingPoison("w::M3", "w::Person").orElseThrow();
+        String classReason = ctx.mappingPoison("w::M3", "w::Person").orElseThrow().reason();
         assertTrue(classReason.contains("multiple set IDs") && !classReason.contains("'nope'"),
                 "the class key carries the multi-set text; set b's cause lives under its own key: "
                         + classReason);

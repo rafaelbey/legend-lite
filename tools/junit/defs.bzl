@@ -25,7 +25,7 @@ JUnitMain lists every one it accepts, and any other argument fails the run.
 
 load("@rules_java//java:defs.bzl", "java_test")
 load("//tools/deps:pools.bzl", "check_pool_use")
-load("//tools/java:defs.bzl", "LEGEND_JAVACOPTS")
+load("//tools/java:defs.bzl", "LEGEND_JAVACOPTS", "WINDOWS_STACK_FLAGS")
 
 def junit_test(
         name,
@@ -89,7 +89,8 @@ def junit_test(
         main_class = "com.legend.tools.junit.JUnitMain",
         use_testrunner = False,
         args = args,
-        jvm_flags = flags,
+        # on Windows each thread's stack committed at its start (WINDOWS_STACK_FLAGS, tools/java/defs.bzl)
+        jvm_flags = flags + WINDOWS_STACK_FLAGS,
         tags = tags + ["resources:memory:%d" % memory_mb],
         data = inputs,
         deps = deps,

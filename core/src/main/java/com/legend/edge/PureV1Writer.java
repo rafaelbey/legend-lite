@@ -296,13 +296,19 @@ public final class PureV1Writer implements ResultSink {
     private long rows;
     private @com.legend.base.Nullable String firstObject;
 
+    /** What a graph fetch's objects are written between. */
+    private final String opens;
+    private final String closes;
+
     private PureV1Writer(Writer out, ExecutionPlan.TdsResult.Shape shape,
             java.util.function.Function<List<ExecutionPlan.Column>, Envelope> envelope,
-            java.util.@com.legend.base.Nullable UUID execution) {
+            java.util.@com.legend.base.Nullable UUID execution, String opens, String closes) {
         this.out = out;
         this.shape = shape;
         this.envelope = envelope;
         this.execution = execution;
+        this.opens = opens;
+        this.closes = closes;
     }
 
     /** A relation's answer, its envelope made from the columns the stream announces (a dynamic pivot's columns are
@@ -313,14 +319,14 @@ public final class PureV1Writer implements ResultSink {
     public static PureV1Writer relation(Writer out,
             java.util.function.Function<List<ExecutionPlan.Column>, Envelope> envelope,
             java.util.@com.legend.base.Nullable UUID execution) {
-        return new PureV1Writer(out, ExecutionPlan.TdsResult.Shape.RELATION, envelope, ran(execution));
+        return new PureV1Writer(out, ExecutionPlan.TdsResult.Shape.RELATION, envelope, ran(execution), "", "");
     }
 
     /** A value's answer (step 8's part B, item 8, 2026-11-30): the elements a statement answered, one a row, under
      *  {@code envelope} ({@link #valueEnvelope}), in a relation's frame, as legend-engine's default serializer writes a
      *  relational result of a {@code dataTypeBuilder}. */
     public static PureV1Writer value(Writer out, Envelope envelope, java.util.@com.legend.base.Nullable UUID execution) {
-        return new PureV1Writer(out, ExecutionPlan.TdsResult.Shape.VALUE, columns -> envelope, ran(execution));
+        return new PureV1Writer(out, ExecutionPlan.TdsResult.Shape.VALUE, columns -> envelope, ran(execution), "", "");
     }
 
     /** {@code execution}, refused by name where there is none: an answer's activity reports the execution that ran its
@@ -335,9 +341,18 @@ public final class PureV1Writer implements ResultSink {
 
     /** A graph fetch's answer: the objects, no builder of columns. */
     public static PureV1Writer objects(Writer out) {
+        return objects(out, "{\"builder\":{\"_type\":\"json\"},\"values\":", "}");
+    }
+
+    /** A graph fetch's answer in legend-engine's {@code RAW} and {@code PURE} formats: the objects alone. */
+    public static PureV1Writer rawObjects(Writer out) {
+        return objects(out, "", "");
+    }
+
+    private static PureV1Writer objects(Writer out, String opens, String closes) {
         return new PureV1Writer(out, ExecutionPlan.TdsResult.Shape.OBJECTS, columns -> {
             throw new IllegalStateException("not reached: a graph fetch's answer has no envelope of columns");
-        }, null);
+        }, null, opens, closes);
     }
 
     /** {@inheritDoc} The answer is of the execution this writer was made for, or of another, refused by name: one answer
@@ -390,7 +405,7 @@ public final class PureV1Writer implements ResultSink {
                     firstObject = object;
                 } else {
                     if (rows == 1) {
-                        out.write("{\"builder\":{\"_type\":\"json\"},\"values\":[" + firstObject);
+                        out.write(opens + "[" + firstObject);
                     }
                     out.write("," + object);
                 }
@@ -422,13 +437,12 @@ public final class PureV1Writer implements ResultSink {
     public void end() throws IOException {
         if (shape == ExecutionPlan.TdsResult.Shape.OBJECTS) {
             if (rows == 0) {
-                out.write("{\"builder\":{\"_type\":\"json\"},\"values\":[]}");
+                out.write(opens + "[]" + closes);
             } else if (rows == 1) {
                 // one object, bare (as Pure's serialize writes a one-element collection)
-                out.write("{\"builder\":{\"_type\":\"json\"},\"values\":"
-                        + Json.toCompact(Json.parse(java.util.Objects.requireNonNull(firstObject))) + "}");
+                out.write(opens + Json.toCompact(Json.parse(java.util.Objects.requireNonNull(firstObject))) + closes);
             } else {
-                out.write("]}");
+                out.write("]" + closes);
             }
             out.flush();
             return;

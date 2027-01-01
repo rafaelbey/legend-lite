@@ -20,7 +20,23 @@ export interface SdlcModule {
     handle(method: string, target: string, body: string): string;
     handleDepot(method: string, target: string, body: string): string;
     changes(): string;
+    /** A version the site releases (D5), by its coordinates: a call that reads its files before they are told is answered
+     *  `0` and the version. */
+    expect(groupId: string, artifactId: string, versionId: string): void;
+    /** Its files, `[{path, pureCode}]`: held in memory, never persisted; `""`, or why it is refused. */
+    release(groupId: string, artifactId: string, versionId: string, filesJson: string): string;
   };
+}
+
+/** A version a site releases (docs/ONE_CONNECTION_DESK_2026_10_28.md D5): its coordinates, and its files' text, fetched
+ *  when something first reads the version. */
+export interface ReleasedVersion {
+  readonly groupId: string;
+  readonly artifactId: string;
+  readonly versionId: string;
+  /** How the site names it to a person (its index's `title`): the apps' own, never the module's. */
+  readonly title?: string;
+  files(): Promise<readonly { readonly path: string; readonly pureCode: string }[]>;
 }
 
 /** One persisted record of the module's: its key and text. */
@@ -46,8 +62,19 @@ export interface WasmSdlc {
  * The page's SDLC over a loaded module: what `records` holds is loaded into it first, and every call's
  * changes are written back before the call answers (so a reload sees a save that was answered).
  */
-export async function wasmSdlcServer(module: SdlcModule, records: Records, user: { userId: string; name: string }): Promise<WasmSdlc> {
+export async function wasmSdlcServer(module: SdlcModule, records: Records, user: { userId: string; name: string },
+  released: readonly ReleasedVersion[] = []): Promise<WasmSdlc> {
   const e = module.exports;
+  // THE SITE'S RELEASED VERSIONS (D5): named to the module at every open, before anything reads it, and each one's files
+  // told once a call reads them (`one`) -- held in its memory beside the person's own, never written to the browser's
+  // storage, so a site's update is never shadowed by a copy
+  const site = new Map(released.map((v) => [`${v.groupId}:${v.artifactId}:${v.versionId}`, v]));
+  for (const v of released) e.expect(v.groupId, v.artifactId, v.versionId);
+  const tell = async (version: string): Promise<void> => {
+    const v = site.get(version)!;
+    const refused = e.release(v.groupId, v.artifactId, v.versionId, JSON.stringify(await v.files()));
+    if (refused !== '') throw new Error(`the site's version ${v.versionId} of ${v.groupId}:${v.artifactId} is not read: ${refused}`);
+  };
   /** The stamp of the records the module holds: every write moves it (see `one`). */
   let held: Kept | undefined;
   /** The module's memory made what the records hold, exactly. */
@@ -92,6 +119,13 @@ export async function wasmSdlcServer(module: SdlcModule, records: Records, user:
       if (!same(await records.get<Kept>(STAMP), held)) await restoreOrBreak();
       if (broken !== undefined) continue;
       answer = handle(request.method, target, sent);
+      if (answer.startsWith('0\n')) {
+        // it reads a version of the site's not told yet: what it did before that is let go, and it is asked again
+        await restoreOrBreak();
+        await tell(answer.slice(2));
+        attempt--;
+        continue;
+      }
       // the call's changes are stored together or not at all; if not, the module goes back to what IS stored, so its
       // memory never runs ahead of the records (a later save must not reference a commit that was never written)
       const changes: (readonly [string, Kept | null])[] = (JSON.parse(e.changes()) as [string, string | null][])

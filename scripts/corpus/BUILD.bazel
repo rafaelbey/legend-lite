@@ -1,16 +1,18 @@
 load("@bazel_lib//lib:run_binary.bzl", "run_binary")
+load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_python//python:py_test.bzl", "py_test")
 load("//core:stress.bzl", "LINKED_PROJECTS", "STRESS_GENERATED")
 load("//tools/guards:defs.bzl", "guards_package")
+load("//tools/jars:defs.bzl", "file_list")
 
-# THE STRESS-CORPUS GENERATORS (spike S5). Ten committed files in
-# core/src/test/resources/stress are their outputs; //core:update_stress_corpus writes them
-# back and diff-tests them. Every input is declared: the hand-written stress sources
-# (//core:stress_sources -- the generated eleven excluded), the linked projects, and the
-# hand-written queries 92 is generated from.
+# THE STRESS-CORPUS GENERATORS (spike S5). Twenty-seven committed files in
+# core/src/test/resources/stress are their outputs (core/stress.bzl's STRESS_GENERATED);
+# //core:update_stress_corpus writes them back and diff-tests them. Every input is declared: the
+# hand-written stress sources (//core:stress_sources -- the generated twenty-seven excluded), the
+# linked projects, and the hand-written queries 92 is generated from.
 
 # Every corpus module: the gates' library (the generators run on their own closures, below). Stdlib only, except
 # zoneinfo's data.
@@ -21,6 +23,7 @@ py_library(
         "aggregates.py",
         "battery.py",
         "checks.py",
+        "classmap.py",
         "combos.py",
         "deepstack.py",
         "dense_mapping.py",
@@ -28,9 +31,11 @@ py_library(
         "density.py",
         "emit.py",
         "emptiness.py",
+        "environments.py",
         "exactmath.py",
         "executed.py",
         "expand.py",
+        "features.py",
         "flat.py",
         "functest.py",
         "graphs.py",
@@ -38,8 +43,10 @@ py_library(
         "intraday.py",
         "literals.py",
         "m2m.py",
+        "m2m_cross.py",
         "mapping_tests.py",
         "model.py",
+        "nested.py",
         "oracle.py",
         "outer.py",
         "partition.py",
@@ -55,6 +62,7 @@ py_library(
         "spread.py",
         "stacking.py",
         "stacks.py",
+        "tape.py",
         "taxonomy.py",
         "tomany.py",
         "unreached.py",
@@ -76,15 +84,18 @@ _BUILD_MODULES = [
     "aggregates",
     "battery",
     "checks",
+    "classmap",
     "combos",
     "deepstack",
     "dense_mapping",
     "density",
     "emit",
     "emptiness",
+    "environments",
     "exactmath",
     "executed",
     "expand",
+    "features",
     "flat",
     "functest",
     "graphs",
@@ -92,8 +103,10 @@ _BUILD_MODULES = [
     "intraday",
     "literals",
     "m2m",
+    "m2m_cross",
     "mapping_tests",
     "model",
+    "nested",
     "oracle",
     "outer",
     "partition",
@@ -109,6 +122,7 @@ _BUILD_MODULES = [
     "spread",
     "stacking",
     "stacks",
+    "tape",
     "taxonomy",
     "tomany",
     "unreached",
@@ -131,7 +145,9 @@ _DENSE_MODULES = [
     "graphs",
     "literals",
     "m2m",
+    "m2m_cross",
     "model",
+    "nested",
     "oracle",
     "partition",
     "query",
@@ -141,6 +157,7 @@ _DENSE_MODULES = [
     "selective",
     "spines",
     "stacks",
+    "tape",
     "views",
 ]
 
@@ -150,6 +167,7 @@ _DIFFERENTIAL_MODULES = [
     "battery",
     "combos",
     "deepstack",
+    "emit",
     "emptiness",
     "exactmath",
     "expand",
@@ -157,7 +175,9 @@ _DIFFERENTIAL_MODULES = [
     "graphs",
     "literals",
     "m2m",
+    "m2m_cross",
     "model",
+    "nested",
     "oracle",
     "partition",
     "quarantine",
@@ -168,6 +188,7 @@ _DIFFERENTIAL_MODULES = [
     "selective",
     "spines",
     "stacks",
+    "tape",
     "views",
 ]
 
@@ -244,7 +265,7 @@ run_binary(
 )
 
 # build.py reads the dense generator's OUTPUTS, not the committed 59/60/64, so a dense change
-# reaches 92-98 in the same update.
+# reaches 92-99 in the same update.
 run_binary(
     name = "gen_stress",
     srcs = _SOURCES + [
@@ -325,6 +346,156 @@ _GATE_ENV = {
     main = gate + ".py",
     deps = [":corpus"],
 ) for gate in ["density", "executed", "stacking"]]
+
+# THE PARITY ROWS (docs/designs/2026-12-23-parity-program.md, step 1): the corpus's verdicts on lite
+# (//compatibility/test-runner:stress_verdicts, a run of every service suite on DuckDB) joined with legend-engine's
+# (quarantine.py) and the pair matrix's constructs into a line a test, and the features counted on those lines. Pinned
+# in parity/: `bazel run //scripts/corpus:update_parity` writes them, :parity_test holds a pull request to them, and
+# `bazel run //scripts/corpus:parity` prints the scoreboard and the work list from the pinned files.
+_PARITY = [
+    "stress-rows.tsv",
+    "features.tsv",
+]
+
+# legend-engine's engine model integration tests (EMIT), the program's floor: the models at the pin listed with their
+# files, and their verdicts on lite (//compatibility/test-runner:emit_verdicts) as rows of their own
+_EMIT_ROWS = "emit-rows.tsv"
+
+py_binary(
+    name = "emit_models",
+    testonly = True,
+    srcs = ["emit_models.py"],
+    deps = ["@pypi//pyyaml"],
+)
+
+# the models' files by their paths, in a file: on a command line they pass Windows' 32,767 characters
+file_list(
+    name = "emit_files",
+    testonly = True,
+    srcs = ["@legend_engine_src//:emit_models"],
+    exec_paths = True,
+)
+
+run_binary(
+    name = "emit_models_list",
+    testonly = True,
+    srcs = [
+        ":emit_files",
+        "@legend_engine_src//:emit_models",
+    ],
+    outs = ["emit_models.tsv"],
+    args = [
+        "$(execpath emit_models.tsv)",
+        "$(execpath :emit_files)",
+    ],
+    tool = ":emit_models",
+    visibility = ["//compatibility/test-runner:__pkg__"],
+)
+
+run_binary(
+    name = "emit_rows",
+    testonly = True,
+    srcs = [
+        "emit_models.tsv",
+        "//compatibility/test-runner:emit_verdicts",
+    ],
+    outs = ["parity_out/" + _EMIT_ROWS],
+    args = [
+        "--write-emit",
+        "$(execpath parity_out/%s)" % _EMIT_ROWS,
+        "$(execpath emit_models.tsv)",
+        "$(execpath //compatibility/test-runner:emit_verdicts)",
+    ],
+    tool = ":parity_write",
+)
+
+py_binary(
+    name = "parity_write",
+    testonly = True,
+    srcs = ["parity.py"],
+    main = "parity.py",
+    deps = [":corpus"],
+)
+
+run_binary(
+    name = "parity_files",
+    testonly = True,
+    srcs = _GATE_DATA + ["//compatibility/test-runner:stress_verdicts"],
+    outs = ["parity_out/" + f for f in _PARITY],
+    args = [
+        "--write",
+        "$(RULEDIR)/parity_out/stress-rows.tsv",
+        "$(RULEDIR)/parity_out/features.tsv",
+        "$(execpaths //compatibility/test-runner:stress_verdicts)",
+    ],
+    env = _GATE_ENV,
+    tool = ":parity_write",
+)
+
+write_source_files(
+    name = "update_parity",
+    testonly = True,
+    diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe parity rows moved (scripts/corpus/parity.py): in the diff, < is what the run gives now and > is the pinned line. A line that becomes `same` is the work: update the files. A line that LEAVES `same` is a test whose answer moved: fix it, or bring it to the user (AGENTS.md, the dev loop's step 6).",
+    files = {"parity/" + f: ":parity_out/" + f for f in _PARITY + [_EMIT_ROWS]},
+)
+
+test_suite(
+    name = "parity_test",
+    tests = [
+        ":refusals_test",
+        ":update_parity_tests",
+        ":update_pure_tests_tests",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+py_binary(
+    name = "parity",
+    srcs = ["parity.py"],
+    data = ["parity/" + f for f in _PARITY + [_EMIT_ROWS]],
+    main = "parity.py",
+)
+
+# THE PURE-TEST ROWS (the parity design's step 6): legend-engine's own Pure tests outside the relational corpus, a line a
+# test, pinned as the parity rows are. `bazel run //scripts/corpus:pure_tests` prints their counts and work list.
+py_binary(
+    name = "pure_tests",
+    srcs = ["pure_tests.py"],
+    data = ["parity/pure-rows.tsv"],
+)
+
+py_binary(
+    name = "pure_tests_write",
+    testonly = True,
+    srcs = ["pure_tests.py"],
+    main = "pure_tests.py",
+)
+
+run_binary(
+    name = "pure_rows",
+    testonly = True,
+    srcs = [
+        "//spec:mapping_feature_verdicts",
+        "//spec:model_to_model_verdicts",
+        "//spec:semi_structured_verdicts",
+    ],
+    outs = ["parity_out/pure-rows.tsv"],
+    args = [
+        "--write",
+        "$(execpath parity_out/pure-rows.tsv)",
+        "$(execpath //spec:mapping_feature_verdicts)",
+        "$(execpath //spec:semi_structured_verdicts)",
+        "$(execpath //spec:model_to_model_verdicts)",
+    ],
+    tool = ":pure_tests_write",
+)
+
+write_source_files(
+    name = "update_pure_tests",
+    testonly = True,
+    diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe Pure-test rows moved (scripts/corpus/pure_tests.py): in the diff, < is what the run gives now and > is the pinned line. A line that becomes `same` is the work: update the file. A line that LEAVES `same` is a test whose answer moved: fix it, or bring it to the user (AGENTS.md, the dev loop's step 6).",
+    files = {"parity/pure-rows.tsv": ":parity_out/pure-rows.tsv"},
+)
 
 # the engine-surface and function inventories' ratchets (Bazel workplan P2-04, D3 row 7): every construct the engine
 # can express is written by the corpus or recorded as blocked; every implemented function was run against the engine
@@ -427,7 +598,23 @@ py_test(
     deps = [":run_lib"],
 )
 
-# every quarantine and hang entry names a testable of the corpus (quarantine.stale_keys; no engine is run)
+# every quarantine and hang entry names a testable of the corpus (quarantine.stale_keys), and the engine's feed of the
+# corpus holds nothing only lite reads (run.engine_feed; no engine is run)
+# every feature a refusal of lite's may name is one of the catalog's
+py_test(
+    name = "refusals_test",
+    size = "small",
+    srcs = ["refusals_test.py"],
+    args = [
+        "$(rootpath //core:src/main/java/com/legend/error/CatalogFeature.java)",
+        "$(rootpath parity/features.tsv)",
+    ],
+    data = [
+        "parity/features.tsv",
+        "//core:src/main/java/com/legend/error/CatalogFeature.java",
+    ],
+)
+
 py_test(
     name = "quarantine_test",
     size = "small",
@@ -435,7 +622,7 @@ py_test(
     data = [
         "//core:src/test/resources/com/legend/integration/stress-layout.json",
         "//core:stress_files",
-    ],
+    ] + _LINKED,
     env = _GATE_ENV,
     main = "quarantine_test.py",
     deps = [":run_lib"],
@@ -500,7 +687,7 @@ run_binary(
     name = "gen_differential",
     testonly = True,
     # what the oracle reads (model.py): the hand-written stress files, the committed dense three, the layout, the
-    # queries and the linked projects; not the generated 92-98, which it leaves out
+    # queries and the linked projects; not the generated 92-99, which it leaves out
     srcs = [
         "queries.pure",
         "//core:src/test/resources/com/legend/integration/stress-layout.json",

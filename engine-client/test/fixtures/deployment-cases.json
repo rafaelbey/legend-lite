@@ -1,0 +1,5942 @@
+{
+  "_comment": "THE RUNNERS' SHARED CASES (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): deployments' commands run one after another on a database of each case's own, by every runner that runs a deployment's plan, each held to the same answers. A case's steps run in order. Its reader first deploys the case's deployment, or the one that 'deployed' names in its place, or none where that is null. A step's command is deployment/plan's, but that a load's file is said by its 'text', or by its bytes in 'base64': its reader works out the size and the SHA-256, and hands the runner that file, or the text in 'handed' where the step says another. The step's plan is asked of the reader's own build of the compiler. It then answers 'answer', a row for each dataset, view or access point, each cell as JSON, or is refused in words that hold 'refused', or a database's own in 'refusedOn'. 'next' says what the run then goes on to (docs/designs/2026-12-24-materialized-views-and-availability.md, step 3), in its order: each command that the plan's answer names, sent back as it stands, by its name, with its 'answer' or with words its failure holds ('refused'), a run that goes on to nothing where they have no order having those words alone; a step with no 'next' goes on to nothing and says so. 'failed' says that the run then ends as failed, what landed staying landed. 'tables' says what the database then holds: each query's rows, every cell a text or null. {CONNECTION} in the model is the reader's to fill: its database's type, specification and auth. A step may ask what breaks a data quality rule in place of a command (docs/designs/2026-12-24-data-quality-rules.md): 'check' names the rule, and up to how many of the rows that break each of its validations are asked for. 'breaks' says, for each, or for the one that a comparison of two relations is, its name, how many rows break it, and those rows by their ID, a comparison's by its source's, each beside its DQ_LOGICAL_DEFECT_ID. 'broken' says it of a rule on a class, which names its own place to run: of each constraint its name, how many objects break it, and those by their id, each beside every constraint it breaks. A case runs on 'deployment', the file's own unless it names one, and on every database but those its 'notOn' names. Java's runner is the one the others are held to.",
+  "model": "###Pure\nProfile lake::landing { tags: [keepAtLeast]; }\nClass feed::BatchInfo { businessDate: StrictDate[1]; note: String[0..1]; }\nClass feed::Order [ quantityIsPositive: $this.qty > 0, hasADesk: $this.desk->isNotEmpty() ]\n{ id: Integer[1]; desk: String[0..1]; qty: Integer[1]; }\nfunction feed::orders(): meta::pure::metamodel::relation::Relation<Any>[1] { #I{feed::Orders.ORDER}#->latest() }\n\n###Mapping\nMapping feed::OfTheOrders\n( *feed::Order: Relation { ~func feed::orders():Relation<Any>[1] id: ID, desk: DESK, qty: QTY } )\n\n###Lakehouse\nIngest feed::Trades Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly\n[ TRADE( ID: Varchar(20)[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1], PX: Decimal(18,4), AT: Timestamp ) pk=[ ID ]; ]\n\nIngest feed::Positions Snapshot<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[\n  POSITION( DAY: Date[1], SYMBOL: Varchar(12)[1], QTY: BigInt[1] ) pk=[ DAY, SYMBOL ] ingestPartitionColumns=[ DAY ];\n  LIMITS( DESK: Varchar(8)[1], MOST: Double ) pk=[ DESK ];\n]\n\nIngest feed::Quotes Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y']) writeMode=BatchMilestoned\n[ QUOTE( SYMBOL: Varchar(12)[1], BID: Decimal(18,4), OPEN: Boolean ) pk=[ SYMBOL ]; ]\n\nIngest feed::Marks Delta<Parquet> writeMode=AppendOnly\n[ MARK( ID: BigInt[1], N: BigInt ) pk=[ ID ]; ]\n\nIngest feed::Notes Delta<CSV(parseHeader=true, quoteCharacter='\"', escapeCharacter='\\\\')> writeMode=AppendOnly\n[ NOTE( ID: Varchar(20)[1], SAID: Varchar(80) ) pk=[ ID ]; ]\n\nIngest feed::Levels Delta<CSV(quoteCharacter='\"', headerRowsToSkipCount=1)> writeMode=AppendOnly\n[ LEVEL( DESK: Varchar(8)[1], LOW: BigInt ) pk=[ DESK ]; ]\n\nIngest feed::Views\n[\n  BY_SYMBOL( |#I{feed::Trades.TRADE}#->groupBy(~[SYMBOL], ~[TRADES: x | $x.ID : y | $y->count(), QTY: x | $x.QTY : y | $y->sum()]) )\n    pk=[ SYMBOL ] writeMode=BatchMilestoned;\n]\n\nIngest feed::Moves Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly autoTrigger=true\n[\n  MOVE( ID: Varchar(20)[1], SKU: Varchar(12)[1], QTY: BigInt[1] ) pk=[ ID ];\n  STOCK( |#I{feed::Moves.MOVE}#->groupBy(~[SKU], ~[QTY: x | $x.QTY : y | $y->sum()]) ) pk=[ SKU ] writeMode=BatchMilestoned;\n]\n\nIngest feed::Calls autoTrigger=true\n[ CALL( |#I{feed::Low.LOW}#->latest()->select(~[SKU]) ) pk=[ SKU ] writeMode=BatchMilestoned; ]\n\nIngest feed::Low autoTrigger=true\n[ LOW( |#I{feed::Moves.STOCK}#->latest()->filter(s|$s.QTY < 5)->select(~[SKU, QTY]) ) pk=[ SKU ] writeMode=BatchMilestoned; ]\n\nIngest feed::Busy autoTrigger=true\n[ MOVES( |#I{feed::Moves.MOVE}#->groupBy(~[SKU], ~[MOVES: x | $x.ID : y | $y->count()]) ) pk=[ SKU ] writeMode=BatchMilestoned; ]\n\nIngest feed::Rates Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly\n[ RATE( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::Left autoTrigger=true\n[\n  FROM_RATES( |#I{feed::Rates.RATE}#->filter(r|$r.N > 0) ) pk=[ ID ] writeMode=BatchMilestoned;\n  FROM_RIGHT( |#I{feed::Right.FROM_LEFT}#->latest()->select(~[ID, N]) ) pk=[ ID ] writeMode=BatchMilestoned;\n]\n\nIngest feed::Right autoTrigger=true\n[ FROM_LEFT( |#I{feed::Left.FROM_RATES}#->latest()->select(~[ID, N]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Fills Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly batchAttributesType=feed::BatchInfo\n[ FILL( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::Filled autoTrigger=true batchAttributesType=feed::BatchInfo\n[ FILLED( |#I{feed::Fills.FILL}#->select(~[ID, N]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Count autoTrigger=true\n[ COUNTED( |#I{feed::Filled.FILLED}#->latest()->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Lots Delta<CSV(parseHeader=true, quoteCharacter='\"')> businessTemporalField=AS_OF writeMode=BatchMilestonedBusinessTemporal\n[ LOT( ID: Varchar(8)[1], AS_OF: StrictDate[1], N: BigInt[1] ) pk=[ ID, AS_OF ]; ]\n\nIngest feed::Daily Snapshot<CSV(parseHeader=true, quoteCharacter='\"')> batchAttributesType=feed::BatchInfo businessTemporalField=businessDate writeMode=BatchMilestonedBusinessTemporal\n[ HOLDING( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::Buys Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly batchAttributesType=feed::BatchInfo\n[ BUY( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::Sells Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly batchAttributesType=feed::BatchInfo\n[ SELL( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::Net autoTrigger=true batchAttributesType=feed::BatchInfo barrier={latest |\n    $latest->filter(r | !$r.is_new || $r.batch_attributes->to(@feed::BatchInfo).businessDate->isEmpty())->size() == 0\n && $latest->extend(~DAY: r | $r.batch_attributes->to(@feed::BatchInfo).businessDate)->distinct(~[DAY])->size() == 1}\n[\n  BOUGHT( |#I{feed::Buys.BUY}#->select(~[ID, N]) ) pk=[ ID ] writeMode=BatchMilestoned;\n  NET( |#I{feed::Buys.BUY}#->select(~[ID, N])->concatenate(#I{feed::Sells.SELL}#->select(~[ID, N])) ) pk=[ ID ] writeMode=BatchMilestoned;\n]\n\nIngest feed::Seen autoTrigger=true\n[ SEEN( |#I{feed::Net.NET}#->latest()->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Memos Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly\n[ MEMO( ID: Varchar(8)[1], WORDS: Varchar(20)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::OnUnplanned autoTrigger=true\n[ OF_EDITED( |#I{feed::Unplanned.EDITED}#->latest()->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Unplanned autoTrigger=true\n[ EDITED( |#I{feed::Memos.MEMO}#->extend(~TO: n|$n.WORDS->regexpReplace('a', 'b', $n.N > 1)) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Noted autoTrigger=true\n[ LATER( |#I{feed::Memos.MEMO}#->filter(n|$n.N > 1)->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\n\nIngest feed::Ticks Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=AppendOnly\n[ TICK( ID: BigInt[1], SYMBOL: Varchar(8)[1], BID: BigInt[1] ) pk=[ ID ]; ]\n\nIngest feed::TickViews\n[\n  BEST( |#I{feed::Ticks.TICK|incoming}#->groupBy(~[SYMBOL], ~[BID: x | $x.BID : y | $y->max()]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned;\n  SEEN_TICK( |#I{feed::Ticks.TICK|incoming}#->select(~[ID, SYMBOL, BID]) ) pk=[ ID ] writeMode=AppendOnly;\n]\n\nIngest feed::Book Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[ BOOKED( DAY: Date[1], ID: Varchar(8)[1], N: BigInt ) pk=[ DAY, ID ] ingestPartitionColumns=[ DAY ]; ]\n\nIngest feed::Whole Snapshot<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[ WHOLE_SET( ID: Varchar(8)[1], N: BigInt ) pk=[ ID ] preprocessors=[ OverwriteOnSnapshot ]; ]\n\nIngest {lake::landing.keepAtLeast = '50%'} feed::Stock Snapshot<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[ STOCK( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ]; ]\n\nIngest {lake::landing.keepAtLeast = '50%', lake::landing.keepAtLeast = 'OWED 0%'} feed::Held autoTrigger=true\n[\n  HELD( |#I{feed::Stock.STOCK}#->latest()->select(~[ID, N]) ) pk=[ ID ] writeMode=BatchMilestoned;\n  OWED( |#I{feed::Stock.STOCK}#->latest()->filter(r | $r.N < 0)->select(~[ID, N]) ) pk=[ ID ] writeMode=BatchMilestoned;\n]\n\nIngest feed::Slips Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[ SLIP( ID: Varchar(8)[1], N: BigInt ) pk=[ ID ]; ]\n\nIngest {lake::landing.keepAtLeast = 'FEE 0%'} feed::Evening Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[\n  DEAL( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ];\n  PRICE( SKU: Varchar(8)[1], PX: Decimal(18,4) ) pk=[ SKU ];\n  FEE( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ];\n  FIXING( ID: Varchar(8)[1], N: BigInt[1] ) pk=[ ID ] writeMode=AppendOnly;\n]\n\nIngest feed::Regions Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[ REGION( ID: Varchar(8)[1], BOOK: Varchar(8), N: BigInt[1] ) pk=[ ID ]; ]\nIngest feed::SlipViews\n[ BY_N( |#I{feed::Slips.SLIP}#->latest()->groupBy(~[N], ~[SLIPS: x | $x.ID : y | $y->count()]) ) pk=[ N ] writeMode=BatchMilestoned; ]\n\nIngest feed::MoreSlips Delta<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[ SLIP( ID: Varchar(8)[1], VENUE: Varchar(10), N: BigInt, PX: Decimal(18,4) ) pk=[ ID ]; ]\n\nIngest feed::MoreSlipViews\n[\n  BY_N( |#I{feed::MoreSlips.SLIP}#->latest()->groupBy(~[N], ~[MOST: x | $x.PX : y | $y->max(), SLIPS: x | $x.ID : y | $y->count()]) )\n    pk=[ N ] writeMode=BatchMilestoned;\n]\n\nIngest feed::Orders Snapshot<CSV(parseHeader=true, quoteCharacter='\"')> writeMode=BatchMilestoned\n[\n  ORDER( ID: BigInt[1], DESK: Varchar(8), QTY: BigInt, PX: Decimal(18,4), RATIO: Double, DAY: Date, AT: Timestamp, OPEN: Boolean )\n    pk=[ ID ];\n]\n\nDeployment feed::Deployed\n{ deploys: [ feed::Trades, feed::Positions, feed::Quotes, feed::Notes, feed::Levels, feed::Views, feed::Moves, feed::Calls, feed::Low,\n    feed::Busy, feed::Rates, feed::Left, feed::Right, feed::Fills, feed::Filled, feed::Count, feed::Buys, feed::Sells,\n    feed::Net, feed::Seen, feed::Memos, feed::Noted, feed::desk ]; history: feed::History; }\nDeployment feed::OfMemos { deploys: [ feed::Memos, feed::OnUnplanned, feed::Unplanned, feed::Noted ]; history: feed::History; }\nDeployment feed::OfParquet { deploys: [ feed::Marks ]; history: feed::History; }\nDeployment feed::OfStock { deploys: [ feed::Stock, feed::Held ]; history: feed::History; }\nDeployment feed::OfLots { deploys: [ feed::Lots, feed::Daily ]; history: feed::History; }\nDeployment feed::OfTicks { deploys: [ feed::Ticks, feed::TickViews, feed::Book, feed::Whole ]; history: feed::History; }\nDeployment feed::OfEvenings { deploys: [ feed::Evening ]; history: feed::History; }\nDeployment feed::OfRegions { deploys: [ feed::Regions ]; history: feed::History; }\nDeployment feed::OfSlips { deploys: [ feed::Slips, feed::SlipViews ]; history: feed::History; }\nDeployment feed::OfMoreSlips { deploys: [ feed::MoreSlips, feed::MoreSlipViews ]; history: feed::History; }\nDeployment feed::OfOrders { deploys: [ feed::Orders ]; history: feed::History; }\n\n###DataQualityValidation\nDataQualityRelationValidation feed::OrderRules\n{\n  query: |#I{feed::Orders.ORDER}#->latest()->select(~[ID, DESK, QTY, PX, RATIO, DAY, AT, OPEN]);\n  validations: [\n    { name: 'quantityIsPositive'; assertion: row|$row.QTY > 0; type: ROW_LEVEL; },\n    { name: 'everyOrderHasADesk'; assertion: rel|$rel->rowsWithEmptyColumn(~DESK)->assertRelationEmpty(~[ID]); },\n    { name: 'thereAreOrders'; assertion: rel|$rel->assertRelationNotEmpty(); }\n  ];\n}\nDataQualityRelationComparison feed::SinceTheFirst\n{\n  source: |#I{feed::Orders.ORDER}#->forVectorJSON('{\"feed__Orders\": {\"batchId\": 1}}')\n    ->select(~[ID, DESK, QTY, PX, RATIO, DAY, AT, OPEN]);\n  target: |#I{feed::Orders.ORDER}#->latest()->select(~[ID, DESK, QTY, PX, RATIO, DAY, AT, OPEN]);\n  keys: [ID];\n  strategy: MD5Hash;\n}\nDataQualityValidation feed::OrderObjects\n{\n  context: fromMappingAndRuntime(feed::OfTheOrders, feed::OfOrders);\n  validationTree: $[ feed::Order<quantityIsPositive, hasADesk>{ id } ]$;\n}\n\n###DataProduct\nDataProduct feed::desk\n{\n  title: 'Desk'\n  accessPoints: [\n    tables ('Its tables') [\n      trades ('Every trade'): LH(|#I{feed::Trades.TRADE}#),\n      trades_of ('The trades of a symbol'): LH(symbol: String[1]|#I{feed::Trades.TRADE}#->filter(t|$t.SYMBOL == $symbol))\n    ]\n  ]\n}\n\n###Relational\nDatabase feed::DB ( )\n\n###Connection\nRelationalDatabaseConnection feed::History { store: feed::DB; {CONNECTION} }\n",
+  "deployment": "feed::Deployed",
+  "cases": [
+    {
+      "name": "appended deliveries: each adds its rows, one that comes again lands once, and its id with another file is refused",
+      "steps": [
+        {
+          "says": "two trades",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\na,AAPL,10,190.25,2026-12-22T09:30:00\nb,MSFT,5,,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same delivery again: nothing lands, and it is answered with the batch it was",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\na,AAPL,10,190.25,2026-12-22T09:30:00\nb,MSFT,5,,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              1,
+              true,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "its id with another file",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\nc,AAPL,7,191,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "refused": "the request eod-1 has landed with other files: another delivery needs an id of its own",
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the next delivery is the next batch, a comma and a quote in its values",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\nc,\"A,\"\"B\",7,191,\n"
+                }
+              ],
+              "request": "eod-2"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ],
+                [
+                  "c",
+                  "A,\"B",
+                  "7",
+                  "191.0000",
+                  null,
+                  "2"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ],
+                [
+                  "trade",
+                  "2",
+                  "eod-2"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "snapshots of two datasets land as one batch: a corrected day closes and adds its own rows alone, and an empty one is refused whole",
+      "steps": [
+        {
+          "says": "Monday and Tuesday",
+          "command": {
+            "load": {
+              "ingest": "feed::Positions",
+              "files": [
+                {
+                  "dataset": "POSITION",
+                  "name": "p1.csv",
+                  "text": "DAY,SYMBOL,QTY\n2026-12-21,A,1\n2026-12-22,A,3\n2026-12-22,B,4\n"
+                },
+                {
+                  "dataset": "LIMITS",
+                  "name": "l1.csv",
+                  "text": "DESK,MOST\nx,1.5\ny,\n"
+                }
+              ],
+              "request": "p-1"
+            }
+          },
+          "answer": [
+            [
+              "LIMITS",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ],
+            [
+              "POSITION",
+              1,
+              false,
+              3,
+              3,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(day AS VARCHAR), symbol, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM position ORDER BY 1, 2, 4",
+              "rows": [
+                [
+                  "2026-12-21",
+                  "A",
+                  "1",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "3",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "B",
+                  "4",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT desk, CAST(most AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM limits ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "1.5",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "y",
+                  null,
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a corrected Tuesday, and one limit fewer",
+          "command": {
+            "load": {
+              "ingest": "feed::Positions",
+              "files": [
+                {
+                  "dataset": "POSITION",
+                  "name": "p2.csv",
+                  "text": "DAY,SYMBOL,QTY\n2026-12-22,A,30\n2026-12-22,B,4\n"
+                },
+                {
+                  "dataset": "LIMITS",
+                  "name": "l2.csv",
+                  "text": "DESK,MOST\nx,1.5\n"
+                }
+              ],
+              "request": "p-2"
+            }
+          },
+          "answer": [
+            [
+              "LIMITS",
+              2,
+              false,
+              1,
+              0,
+              0,
+              1
+            ],
+            [
+              "POSITION",
+              2,
+              false,
+              2,
+              0,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(day AS VARCHAR), symbol, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM position ORDER BY 1, 2, 4",
+              "rows": [
+                [
+                  "2026-12-21",
+                  "A",
+                  "1",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "3",
+                  "1",
+                  "1"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "30",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "B",
+                  "4",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT desk, CAST(most AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM limits ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "1.5",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "y",
+                  null,
+                  "1",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a Wednesday whose limits are empty and were not said to be: neither dataset lands",
+          "command": {
+            "load": {
+              "ingest": "feed::Positions",
+              "files": [
+                {
+                  "dataset": "POSITION",
+                  "name": "p3.csv",
+                  "text": "DAY,SYMBOL,QTY\n2026-12-23,A,5\n"
+                },
+                {
+                  "dataset": "LIMITS",
+                  "name": "l3.csv",
+                  "text": "DESK,MOST\n"
+                }
+              ],
+              "request": "p-3"
+            }
+          },
+          "refused": "the file 'l3.csv' is empty: say that it may be",
+          "tables": [
+            {
+              "sql": "SELECT CAST(day AS VARCHAR), symbol, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM position ORDER BY 1, 2, 4",
+              "rows": [
+                [
+                  "2026-12-21",
+                  "A",
+                  "1",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "3",
+                  "1",
+                  "1"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "30",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "B",
+                  "4",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT desk, CAST(most AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM limits ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "1.5",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "y",
+                  null,
+                  "1",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same, said to be",
+          "command": {
+            "load": {
+              "ingest": "feed::Positions",
+              "files": [
+                {
+                  "dataset": "POSITION",
+                  "name": "p3.csv",
+                  "text": "DAY,SYMBOL,QTY\n2026-12-23,A,5\n"
+                },
+                {
+                  "dataset": "LIMITS",
+                  "name": "l3.csv",
+                  "text": "DESK,MOST\n"
+                }
+              ],
+              "mayBeEmpty": [
+                "LIMITS"
+              ],
+              "request": "p-3"
+            }
+          },
+          "answer": [
+            [
+              "LIMITS",
+              3,
+              false,
+              0,
+              0,
+              0,
+              1
+            ],
+            [
+              "POSITION",
+              3,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(day AS VARCHAR), symbol, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM position ORDER BY 1, 2, 4",
+              "rows": [
+                [
+                  "2026-12-21",
+                  "A",
+                  "1",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "3",
+                  "1",
+                  "1"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "30",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "B",
+                  "4",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-23",
+                  "A",
+                  "5",
+                  "3",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT desk, CAST(most AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM limits ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "1.5",
+                  "1",
+                  "2"
+                ],
+                [
+                  "y",
+                  null,
+                  "1",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "changes by key, of a file of JSON lines: one changed, one marked deleted, one new",
+      "steps": [
+        {
+          "says": "two quotes",
+          "command": {
+            "load": {
+              "ingest": "feed::Quotes",
+              "files": [
+                {
+                  "dataset": "QUOTE",
+                  "name": "q1.json",
+                  "text": "{\"SYMBOL\":\"A\",\"BID\":1.5,\"OPEN\":true}\n{\"BID\":\"2.25\",\"SYMBOL\":\"B\",\"other\":[1]}\n"
+                }
+              ],
+              "request": "q-1"
+            }
+          },
+          "answer": [
+            [
+              "QUOTE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0,
+              "the file 'q1.json' has no field GONE"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(bid AS VARCHAR), CAST(open AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM quote ORDER BY 1, 4",
+              "rows": [
+                [
+                  "A",
+                  "1.5000",
+                  "true",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "B",
+                  "2.2500",
+                  null,
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "their changes",
+          "command": {
+            "load": {
+              "ingest": "feed::Quotes",
+              "files": [
+                {
+                  "dataset": "QUOTE",
+                  "name": "q2.json",
+                  "text": "{\"SYMBOL\":\"A\",\"BID\":1.75,\"OPEN\":false}\n{\"SYMBOL\":\"B\",\"GONE\":\"Y\"}\n{\"SYMBOL\":\"C\",\"BID\":3}\n"
+                }
+              ],
+              "request": "q-2"
+            }
+          },
+          "answer": [
+            [
+              "QUOTE",
+              2,
+              false,
+              3,
+              1,
+              1,
+              1,
+              null
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(bid AS VARCHAR), CAST(open AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM quote ORDER BY 1, 4",
+              "rows": [
+                [
+                  "A",
+                  "1.5000",
+                  "true",
+                  "1",
+                  "1"
+                ],
+                [
+                  "A",
+                  "1.7500",
+                  "false",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "B",
+                  "2.2500",
+                  null,
+                  "1",
+                  "1"
+                ],
+                [
+                  "C",
+                  "3.0000",
+                  null,
+                  "2",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a Parquet file, its columns read by their names",
+      "deployment": "feed::OfParquet",
+      "notOn": [
+        "Postgres"
+      ],
+      "steps": [
+        {
+          "says": "two marks",
+          "command": {
+            "load": {
+              "ingest": "feed::Marks",
+              "files": [
+                {
+                  "dataset": "MARK",
+                  "name": "marks.parquet",
+                  "base64": "UEFSMRUEFSAVJEwVBBUAEgAAEDwBAAAAAAAAAAIAAAAAAAAAFQYVChUKXBUEFQAVBBUQFQQVABIcGAgCAAAAAAAAABgIAQAAAAAAAAAWACgIAgAAAAAAAAAYCAEAAAAAAAAAEREAAAAEAQEDAhUEFRAVFEwVAhUAEgAACBwKAAAAAAAAABUGFQoVClwVBBUAFQQVEBUEFQASHBgICgAAAAAAAAAYCAoAAAAAAAAAFgAoCAoAAAAAAAAAGAgKAAAAAAAAABERAAAABAEBBAAVBBk8NQAYBnNjaGVtYRUEABUEJQIYAklEABUEJQIYAU4AFgQZHBksJgAcFQQZNQAGEBkYAklEFQIWBBbOARbSASZIJggcGAgCAAAAAAAAABgIAQAAAAAAAAAWACgIAgAAAAAAAAAYCAEAAAAAAAAAEREAGSwVBBUAFQIAFQAVEBUCADwpBhkmAAQAAAAmABwVBBk1AAYQGRgBThUCFgQWvgEWwgEmigIm2gEcGAgKAAAAAAAAABgICgAAAAAAAAAWACgICgAAAAAAAAAYCAoAAAAAAAAAEREAGSwVBBUAFQIAFQAVEBUCADwpBhkmAAQAAAAWjAMWBCYIFpQDABkcGAxBUlJPVzpzY2hlbWEY7AEvLy8vLzZnQUFBQVFBQUFBQUFBS0FBd0FCZ0FGQUFnQUNnQUFBQUFCQkFBTUFBQUFDQUFJQUFBQUJBQUlBQUFBQkFBQUFBSUFBQUJFQUFBQUJBQUFBTlQvLy84QUFBRUNFQUFBQUJRQUFBQUVBQUFBQUFBQUFBRUFBQUJPQUFBQXhQLy8vd0FBQUFGQUFBQUFFQUFVQUFnQUJnQUhBQXdBQUFBUUFCQUFBQUFBQUFFQ0VBQUFBQndBQUFBRUFBQUFBQUFBQUFJQUFBQkpSQUFBQ0FBTUFBZ0FCd0FJQUFBQUFBQUFBVUFBQUFBPQAYIHBhcnF1ZXQtY3BwLWFycm93IHZlcnNpb24gMjcuMC4wGSwcAAAcAAAAKQIAAFBBUjE="
+                }
+              ],
+              "request": "m-1"
+            }
+          },
+          "answer": [
+            [
+              "MARK",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0,
+              null
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(id AS VARCHAR), CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM mark ORDER BY 1",
+              "rows": [
+                [
+                  "1",
+                  "10",
+                  "1"
+                ],
+                [
+                  "2",
+                  "10",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a view is refreshed from what has landed, once for each change, and the access points are deployed",
+      "steps": [
+        {
+          "says": "two trades",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\na,AAPL,10,190.25,2026-12-22T09:30:00\nb,MSFT,5,,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "the view of them",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Views"
+            }
+          },
+          "answer": [
+            [
+              "BY_SYMBOL",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0,
+              "feed::Trades 1"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(trades AS VARCHAR), CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM by_symbol ORDER BY 1, 4",
+              "rows": [
+                [
+                  "AAPL",
+                  "1",
+                  "10",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "MSFT",
+                  "1",
+                  "5",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "nothing has changed: nothing lands",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Views"
+            }
+          },
+          "answer": [
+            [
+              "BY_SYMBOL",
+              1,
+              true,
+              2,
+              2,
+              0,
+              0,
+              "feed::Trades 1"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(trades AS VARCHAR), CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM by_symbol ORDER BY 1, 4",
+              "rows": [
+                [
+                  "AAPL",
+                  "1",
+                  "10",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "MSFT",
+                  "1",
+                  "5",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "another trade",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\nc,AAPL,7,191,\n"
+                }
+              ],
+              "request": "eod-2"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "the view of it",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Views"
+            }
+          },
+          "answer": [
+            [
+              "BY_SYMBOL",
+              2,
+              false,
+              2,
+              0,
+              1,
+              0,
+              "feed::Trades 2"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(trades AS VARCHAR), CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM by_symbol ORDER BY 1, 4",
+              "rows": [
+                [
+                  "AAPL",
+                  "1",
+                  "10",
+                  "1",
+                  "1"
+                ],
+                [
+                  "AAPL",
+                  "2",
+                  "17",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "MSFT",
+                  "1",
+                  "5",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the access points",
+          "command": {
+            "deploy": {}
+          },
+          "answer": [
+            [
+              "feed::desk.trades",
+              "feed__desk.trades",
+              "view"
+            ],
+            [
+              "feed::desk.trades_of",
+              "feed__desk.trades_of",
+              "function"
+            ],
+            [
+              "feed::desk.refreshed",
+              "feed__desk.refreshed",
+              "view"
+            ],
+            [
+              "feed::desk.refreshed_from",
+              "feed__desk.refreshed_from",
+              "view"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT x.id FROM feed__desk.trades x ORDER BY 1",
+              "rows": [
+                [
+                  "a"
+                ],
+                [
+                  "b"
+                ],
+                [
+                  "c"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an incremental view reads the rows no refresh of it has read, and keeps what it had: one row a key, or every row",
+      "deployment": "feed::OfTicks",
+      "steps": [
+        {
+          "says": "two ticks",
+          "command": {
+            "load": {
+              "ingest": "feed::Ticks",
+              "files": [
+                {
+                  "dataset": "TICK",
+                  "name": "tick.csv",
+                  "text": "ID,SYMBOL,BID\n1,A,10\n2,B,20\n"
+                }
+              ],
+              "request": "t-1"
+            }
+          },
+          "answer": [
+            [
+              "TICK",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "the views of them",
+          "command": {
+            "refresh": {
+              "ingest": "feed::TickViews"
+            }
+          },
+          "answer": [
+            [
+              "BEST",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0,
+              "feed::Ticks 1"
+            ],
+            [
+              "SEEN_TICK",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0,
+              "feed::Ticks 1"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(bid AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM best ORDER BY 1, 3",
+              "rows": [
+                [
+                  "A",
+                  "10",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "B",
+                  "20",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "one more tick",
+          "command": {
+            "load": {
+              "ingest": "feed::Ticks",
+              "files": [
+                {
+                  "dataset": "TICK",
+                  "name": "tick.csv",
+                  "text": "ID,SYMBOL,BID\n3,A,11\n"
+                }
+              ],
+              "request": "t-2"
+            }
+          },
+          "answer": [
+            [
+              "TICK",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "the views read it alone",
+          "command": {
+            "refresh": {
+              "ingest": "feed::TickViews"
+            }
+          },
+          "answer": [
+            [
+              "BEST",
+              2,
+              false,
+              1,
+              0,
+              1,
+              0,
+              "feed::Ticks 2"
+            ],
+            [
+              "SEEN_TICK",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0,
+              "feed::Ticks 2"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT symbol, CAST(bid AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM best ORDER BY 1, 3",
+              "rows": [
+                [
+                  "A",
+                  "10",
+                  "1",
+                  "1"
+                ],
+                [
+                  "A",
+                  "11",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "B",
+                  "20",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT CAST(id AS VARCHAR), symbol, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM seen_tick ORDER BY 1",
+              "rows": [
+                [
+                  "1",
+                  "A",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2",
+                  "B",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "3",
+                  "A",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "changes by key within a day leave the other days as they are, and a snapshot that rewrites closes every row and adds every row",
+      "deployment": "feed::OfTicks",
+      "steps": [
+        {
+          "says": "two days",
+          "command": {
+            "load": {
+              "ingest": "feed::Book",
+              "files": [
+                {
+                  "dataset": "BOOKED",
+                  "name": "booked.csv",
+                  "text": "DAY,ID,N\n2026-12-21,A,1\n2026-12-22,A,3\n"
+                }
+              ],
+              "request": "b-1"
+            }
+          },
+          "answer": [
+            [
+              "BOOKED",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "one change of Tuesday's",
+          "command": {
+            "load": {
+              "ingest": "feed::Book",
+              "files": [
+                {
+                  "dataset": "BOOKED",
+                  "name": "booked.csv",
+                  "text": "DAY,ID,N\n2026-12-22,A,30\n"
+                }
+              ],
+              "request": "b-2"
+            }
+          },
+          "answer": [
+            [
+              "BOOKED",
+              2,
+              false,
+              1,
+              0,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(day AS VARCHAR), id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM booked ORDER BY 1, 2, 4",
+              "rows": [
+                [
+                  "2026-12-21",
+                  "A",
+                  "1",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "3",
+                  "1",
+                  "1"
+                ],
+                [
+                  "2026-12-22",
+                  "A",
+                  "30",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a whole set",
+          "command": {
+            "load": {
+              "ingest": "feed::Whole",
+              "files": [
+                {
+                  "dataset": "WHOLE_SET",
+                  "name": "whole_set.csv",
+                  "text": "ID,N\na,1\nb,2\n"
+                }
+              ],
+              "request": "w-1"
+            }
+          },
+          "answer": [
+            [
+              "WHOLE_SET",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "the whole set again, one row of it changed",
+          "command": {
+            "load": {
+              "ingest": "feed::Whole",
+              "files": [
+                {
+                  "dataset": "WHOLE_SET",
+                  "name": "whole_set.csv",
+                  "text": "ID,N\na,1\nb,3\n"
+                }
+              ],
+              "request": "w-2"
+            }
+          },
+          "answer": [
+            [
+              "WHOLE_SET",
+              2,
+              false,
+              2,
+              0,
+              2,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM whole_set ORDER BY 1, 3",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "a",
+                  "1",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "2",
+                  "1",
+                  "1"
+                ],
+                [
+                  "b",
+                  "3",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a delivery that is refused leaves nothing, and the next one takes the next number",
+      "steps": [
+        {
+          "says": "two trades",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\na,AAPL,10,190.25,2026-12-22T09:30:00\nb,MSFT,5,,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "a quantity that is no number",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "bad.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\nc,AAPL,7,191,\nd,AAPL,many,191,\n"
+                }
+              ],
+              "request": "eod-2"
+            }
+          },
+          "refused": "the file 'bad.csv', line 3: its column QTY is not a whole number the column holds",
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a header without one of its columns",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "other.csv",
+                  "text": "ID,SYMBOL,PX,AT\nc,AAPL,191,\n"
+                }
+              ],
+              "request": "eod-2"
+            }
+          },
+          "refused": "the file 'other.csv' has no column QTY",
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a file that is not the one it was planned for",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "changed.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\nc,AAPL,7,191,\n",
+                  "handed": "ID,SYMBOL,QTY,PX,AT\nc,AAPL,8,191,\n"
+                }
+              ],
+              "request": "eod-2"
+            }
+          },
+          "refused": "the plan's data 'changed.csv' is not the data it was planned against",
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the good one",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\nc,AAPL,7,191,\n"
+                }
+              ],
+              "request": "eod-2"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
+              "rows": [
+                [
+                  "a",
+                  "AAPL",
+                  "10",
+                  "190.2500",
+                  "2026-12-22 09:30:00",
+                  "1"
+                ],
+                [
+                  "b",
+                  "MSFT",
+                  "5",
+                  null,
+                  null,
+                  "1"
+                ],
+                [
+                  "c",
+                  "AAPL",
+                  "7",
+                  "191.0000",
+                  null,
+                  "2"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), ingest_request_id FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "trade",
+                  "1",
+                  "eod-1"
+                ],
+                [
+                  "trade",
+                  "2",
+                  "eod-2"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "files whose lines databases do not all read alike: each line checked, then landed as it is written, or the file refused",
+      "steps": [
+        {
+          "says": "an escape character before a quote and before itself",
+          "command": {
+            "load": {
+              "ingest": "feed::Notes",
+              "files": [
+                {
+                  "dataset": "NOTE",
+                  "name": "notes.csv",
+                  "text": "ID,SAID\na,\"he said \\\"hi\\\" at c:\\\\x\"\nb,\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "NOTE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, said FROM note ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "he said \"hi\" at c:\\x"
+                ],
+                [
+                  "b",
+                  null
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "one before another character, which some databases keep and others drop",
+          "command": {
+            "load": {
+              "ingest": "feed::Notes",
+              "files": [
+                {
+                  "dataset": "NOTE",
+                  "name": "notes.csv",
+                  "text": "ID,SAID\nc,d\ne,\"c:\\x\"\n"
+                }
+              ]
+            }
+          },
+          "refused": "the file 'notes.csv': line 3 has its escape character before a character that is neither a quote nor itself",
+          "tables": [
+            {
+              "sql": "SELECT id, said FROM note ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "he said \"hi\" at c:\\x"
+                ],
+                [
+                  "b",
+                  null
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a line left out at the top",
+          "command": {
+            "load": {
+              "ingest": "feed::Levels",
+              "files": [
+                {
+                  "dataset": "LEVEL",
+                  "name": "levels.csv",
+                  "text": "\"by hand, 2026-12-22\"\nrates,5\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "LEVEL",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT desk, CAST(low AS VARCHAR) FROM level ORDER BY 1",
+              "rows": [
+                [
+                  "rates",
+                  "5"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a line left out that ends inside its quotes, where some databases begin the rows and others do not",
+          "command": {
+            "load": {
+              "ingest": "feed::Levels",
+              "files": [
+                {
+                  "dataset": "LEVEL",
+                  "name": "levels.csv",
+                  "text": "\"by hand\n2026-12-22\"\nrates,5\n"
+                }
+              ]
+            }
+          },
+          "refused": "the file 'levels.csv': line 1 is left out, and has a line's end inside quotes",
+          "tables": [
+            {
+              "sql": "SELECT desk, CAST(low AS VARCHAR) FROM level ORDER BY 1",
+              "rows": [
+                [
+                  "rates",
+                  "5"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a load goes on to the marked ingests whose views read it, each after what it reads; one that is refused is named with what reads its views, and the rest go on",
+      "steps": [
+        {
+          "says": "its own ingest's view, what reads that, and what reads the delivery alone",
+          "command": {
+            "load": {
+              "ingest": "feed::Moves",
+              "files": [
+                {
+                  "dataset": "MOVE",
+                  "name": "moves.csv",
+                  "text": "ID,SKU,QTY\nm1,x,3\nm2,y,10\n"
+                }
+              ],
+              "request": "moves-1"
+            }
+          },
+          "answer": [
+            [
+              "MOVE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Moves",
+              "answer": [
+                [
+                  "STOCK",
+                  2,
+                  false,
+                  2,
+                  2,
+                  0,
+                  0,
+                  "feed::Moves 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Low",
+              "answer": [
+                [
+                  "LOW",
+                  1,
+                  false,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Moves 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Busy",
+              "answer": [
+                [
+                  "MOVES",
+                  1,
+                  false,
+                  2,
+                  2,
+                  0,
+                  0,
+                  "feed::Moves 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Calls",
+              "answer": [
+                [
+                  "CALL",
+                  1,
+                  false,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Low 1"
+                ]
+              ]
+            }
+          ],
+          "tables": [
+            {
+              "sql": "SELECT sku, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM low ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "3",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM call ORDER BY 1, 2",
+              "rows": [
+                [
+                  "x",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(moves AS VARCHAR) FROM moves WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "x",
+                  "1"
+                ],
+                [
+                  "y",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same delivery again: it had landed, and all that follows is current",
+          "command": {
+            "load": {
+              "ingest": "feed::Moves",
+              "files": [
+                {
+                  "dataset": "MOVE",
+                  "name": "moves.csv",
+                  "text": "ID,SKU,QTY\nm1,x,3\nm2,y,10\n"
+                }
+              ],
+              "request": "moves-1"
+            }
+          },
+          "answer": [
+            [
+              "MOVE",
+              1,
+              true,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Moves",
+              "answer": [
+                [
+                  "STOCK",
+                  2,
+                  true,
+                  2,
+                  2,
+                  0,
+                  0,
+                  "feed::Moves 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Low",
+              "answer": [
+                [
+                  "LOW",
+                  1,
+                  true,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Moves 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Busy",
+              "answer": [
+                [
+                  "MOVES",
+                  1,
+                  true,
+                  2,
+                  2,
+                  0,
+                  0,
+                  "feed::Moves 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Calls",
+              "answer": [
+                [
+                  "CALL",
+                  1,
+                  true,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Low 1"
+                ]
+              ]
+            }
+          ],
+          "tables": []
+        },
+        {
+          "says": "nothing is low any more, and a view of no rows is refused: what reads it is passed by, and the rest is refreshed",
+          "command": {
+            "load": {
+              "ingest": "feed::Moves",
+              "files": [
+                {
+                  "dataset": "MOVE",
+                  "name": "moves.csv",
+                  "text": "ID,SKU,QTY\nm3,x,9\n"
+                }
+              ],
+              "request": "moves-2"
+            }
+          },
+          "answer": [
+            [
+              "MOVE",
+              3,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Moves",
+              "answer": [
+                [
+                  "STOCK",
+                  4,
+                  false,
+                  2,
+                  0,
+                  1,
+                  0,
+                  "feed::Moves 4"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Low",
+              "refused": "the snapshot of LOW is empty"
+            },
+            {
+              "name": "feed::Busy",
+              "answer": [
+                [
+                  "MOVES",
+                  2,
+                  false,
+                  2,
+                  0,
+                  1,
+                  0,
+                  "feed::Moves 4"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Calls",
+              "refused": "feed::Low"
+            }
+          ],
+          "failed": true,
+          "tables": [
+            {
+              "sql": "SELECT sku, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM low ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "3",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM call ORDER BY 1, 2",
+              "rows": [
+                [
+                  "x",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(moves AS VARCHAR) FROM moves WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "x",
+                  "2"
+                ],
+                [
+                  "y",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the next delivery brings up what was left behind",
+          "command": {
+            "load": {
+              "ingest": "feed::Moves",
+              "files": [
+                {
+                  "dataset": "MOVE",
+                  "name": "moves.csv",
+                  "text": "ID,SKU,QTY\nm4,y,-8\n"
+                }
+              ],
+              "request": "moves-3"
+            }
+          },
+          "answer": [
+            [
+              "MOVE",
+              5,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Moves",
+              "answer": [
+                [
+                  "STOCK",
+                  6,
+                  false,
+                  2,
+                  0,
+                  1,
+                  0,
+                  "feed::Moves 6"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Low",
+              "answer": [
+                [
+                  "LOW",
+                  2,
+                  false,
+                  1,
+                  1,
+                  0,
+                  1,
+                  "feed::Moves 6"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Busy",
+              "answer": [
+                [
+                  "MOVES",
+                  3,
+                  false,
+                  2,
+                  0,
+                  1,
+                  0,
+                  "feed::Moves 6"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Calls",
+              "answer": [
+                [
+                  "CALL",
+                  2,
+                  false,
+                  1,
+                  1,
+                  0,
+                  1,
+                  "feed::Low 2"
+                ]
+              ]
+            }
+          ],
+          "tables": [
+            {
+              "sql": "SELECT sku, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM low ORDER BY 1, 3",
+              "rows": [
+                [
+                  "x",
+                  "3",
+                  "1",
+                  "1"
+                ],
+                [
+                  "y",
+                  "2",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM call ORDER BY 1, 2",
+              "rows": [
+                [
+                  "x",
+                  "1",
+                  "1"
+                ],
+                [
+                  "y",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(moves AS VARCHAR) FROM moves WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "x",
+                  "2"
+                ],
+                [
+                  "y",
+                  "2"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a load that reaches marked ingests which read each other lands, refreshes none of them, and ends as failed",
+      "steps": [
+        {
+          "says": "no order refreshes each once",
+          "command": {
+            "load": {
+              "ingest": "feed::Rates",
+              "files": [
+                {
+                  "dataset": "RATE",
+                  "name": "rates.csv",
+                  "text": "ID,N\na,1\nb,0\n"
+                }
+              ],
+              "request": "rates-1"
+            }
+          },
+          "answer": [
+            [
+              "RATE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "refused": "feed::Left and feed::Right"
+            }
+          ],
+          "failed": true,
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR) FROM rate ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1"
+                ],
+                [
+                  "b",
+                  "0"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a marked ingest whose view the planner refuses, whatever it raises, is named as any other that fails, and the rest go on",
+      "deployment": "feed::OfMemos",
+      "deployed": "feed::Deployed",
+      "steps": [
+        {
+          "says": "lite's SQL for the view is refused, not its typing",
+          "command": {
+            "load": {
+              "ingest": "feed::Memos",
+              "files": [
+                {
+                  "dataset": "MEMO",
+                  "name": "memos.csv",
+                  "text": "ID,WORDS,N\na,aa,1\nb,ab,2\n"
+                }
+              ],
+              "request": "memos-1"
+            }
+          },
+          "answer": [
+            [
+              "MEMO",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Unplanned",
+              "refused": "regexpReplace replaceAll must be literal"
+            },
+            {
+              "name": "feed::Noted",
+              "answer": [
+                [
+                  "LATER",
+                  1,
+                  false,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Memos 1"
+                ]
+              ]
+            },
+            {
+              "name": "feed::OnUnplanned",
+              "refused": "feed::Unplanned"
+            }
+          ],
+          "failed": true,
+          "tables": [
+            {
+              "sql": "SELECT id FROM later ORDER BY 1",
+              "rows": [
+                [
+                  "b"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "what a batch says of itself is kept in its record, goes on to the refreshes whose ingest names the same class, and is refused where it does not fit or the delivery landed with another",
+      "steps": [
+        {
+          "says": "kept for the delivery and the views of an ingest of its class, and not of one that names none",
+          "command": {
+            "load": {
+              "ingest": "feed::Fills",
+              "files": [
+                {
+                  "dataset": "FILL",
+                  "name": "fills.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "fills-1",
+              "attributes": {
+                "businessDate": "2026-12-24",
+                "note": "it's \"final\""
+              }
+            }
+          },
+          "answer": [
+            [
+              "FILL",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Filled",
+              "answer": [
+                [
+                  "FILLED",
+                  1,
+                  false,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Fills 1"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Count",
+              "answer": [
+                [
+                  "COUNTED",
+                  1,
+                  false,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Filled 1"
+                ]
+              ]
+            }
+          ],
+          "tables": [
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), (additional_metadata -> 'batch_attributes') ->> 'businessDate', (additional_metadata -> 'batch_attributes') ->> 'note' FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "counted",
+                  "1",
+                  null,
+                  null
+                ],
+                [
+                  "fill",
+                  "1",
+                  "2026-12-24",
+                  "it's \"final\""
+                ],
+                [
+                  "filled",
+                  "1",
+                  "2026-12-24",
+                  "it's \"final\""
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same delivery saying the same, in another order, had landed",
+          "command": {
+            "load": {
+              "ingest": "feed::Fills",
+              "files": [
+                {
+                  "dataset": "FILL",
+                  "name": "fills.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "fills-1",
+              "attributes": {
+                "note": "it's \"final\"",
+                "businessDate": "2026-12-24"
+              }
+            }
+          },
+          "answer": [
+            [
+              "FILL",
+              1,
+              true,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Filled",
+              "answer": [
+                [
+                  "FILLED",
+                  1,
+                  true,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Fills 1"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Count",
+              "answer": [
+                [
+                  "COUNTED",
+                  1,
+                  true,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Filled 1"
+                ]
+              ]
+            }
+          ],
+          "tables": []
+        },
+        {
+          "says": "the same delivery saying another day",
+          "command": {
+            "load": {
+              "ingest": "feed::Fills",
+              "files": [
+                {
+                  "dataset": "FILL",
+                  "name": "fills.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "fills-1",
+              "attributes": {
+                "businessDate": "2026-12-25",
+                "note": "it's \"final\""
+              }
+            }
+          },
+          "refused": "has landed with other batch attributes",
+          "tables": []
+        },
+        {
+          "says": "the same delivery saying nothing",
+          "command": {
+            "load": {
+              "ingest": "feed::Fills",
+              "files": [
+                {
+                  "dataset": "FILL",
+                  "name": "fills.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "fills-1"
+            }
+          },
+          "refused": "has landed with other batch attributes",
+          "tables": []
+        },
+        {
+          "says": "a day that is none",
+          "command": {
+            "load": {
+              "ingest": "feed::Fills",
+              "files": [
+                {
+                  "dataset": "FILL",
+                  "name": "fills.csv",
+                  "text": "ID,N\nb,2\n"
+                }
+              ],
+              "request": "fills-2",
+              "attributes": {
+                "businessDate": "24/12/2026"
+              }
+            }
+          },
+          "refused": "businessDate is \"24/12/2026\", which is no StrictDate",
+          "tables": []
+        },
+        {
+          "says": "an ingest that names no class takes none",
+          "command": {
+            "load": {
+              "ingest": "feed::Rates",
+              "files": [
+                {
+                  "dataset": "RATE",
+                  "name": "fills.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "rates-1",
+              "attributes": {
+                "businessDate": "2026-12-24",
+                "note": "it's \"final\""
+              }
+            }
+          },
+          "refused": "the ingest names no class for them (batchAttributesType=...)",
+          "tables": [
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), (additional_metadata -> 'batch_attributes') ->> 'businessDate', (additional_metadata -> 'batch_attributes') ->> 'note' FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "counted",
+                  "1",
+                  null,
+                  null
+                ],
+                [
+                  "fill",
+                  "1",
+                  "2026-12-24",
+                  "it's \"final\""
+                ],
+                [
+                  "filled",
+                  "1",
+                  "2026-12-24",
+                  "it's \"final\""
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a delivery need say nothing",
+          "command": {
+            "load": {
+              "ingest": "feed::Fills",
+              "files": [
+                {
+                  "dataset": "FILL",
+                  "name": "fills.csv",
+                  "text": "ID,N\nb,2\n"
+                }
+              ],
+              "request": "fills-2"
+            }
+          },
+          "answer": [
+            [
+              "FILL",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Filled",
+              "answer": [
+                [
+                  "FILLED",
+                  2,
+                  false,
+                  2,
+                  1,
+                  0,
+                  0,
+                  "feed::Fills 2"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Count",
+              "answer": [
+                [
+                  "COUNTED",
+                  2,
+                  false,
+                  2,
+                  1,
+                  0,
+                  0,
+                  "feed::Filled 2"
+                ]
+              ]
+            }
+          ],
+          "tables": []
+        },
+        {
+          "says": "a refresh by hand that lands nothing keeps nothing of what it is given",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Filled",
+              "attributes": {
+                "businessDate": "2026-12-24",
+                "note": "it's \"final\""
+              }
+            }
+          },
+          "answer": [
+            [
+              "FILLED",
+              2,
+              true,
+              2,
+              1,
+              0,
+              0,
+              "feed::Fills 2"
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Count",
+              "answer": [
+                [
+                  "COUNTED",
+                  2,
+                  true,
+                  2,
+                  1,
+                  0,
+                  0,
+                  "feed::Filled 2"
+                ]
+              ]
+            }
+          ],
+          "tables": [
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), (additional_metadata -> 'batch_attributes') ->> 'businessDate', (additional_metadata -> 'batch_attributes') ->> 'note' FROM batch_metadata ORDER BY 1, 2",
+              "rows": [
+                [
+                  "counted",
+                  "1",
+                  null,
+                  null
+                ],
+                [
+                  "counted",
+                  "2",
+                  null,
+                  null
+                ],
+                [
+                  "fill",
+                  "1",
+                  "2026-12-24",
+                  "it's \"final\""
+                ],
+                [
+                  "fill",
+                  "2",
+                  null,
+                  null
+                ],
+                [
+                  "filled",
+                  "1",
+                  "2026-12-24",
+                  "it's \"final\""
+                ],
+                [
+                  "filled",
+                  "2",
+                  null,
+                  null
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an ingest's views wait for its barrier, all of them, and the run is no failure; a refresh by hand is refused, and lands where it is told to ignore it",
+      "steps": [
+        {
+          "says": "one feed of two: both views wait, though one reads that feed alone, and what reads them waits too, there being nothing to read yet",
+          "command": {
+            "load": {
+              "ingest": "feed::Buys",
+              "files": [
+                {
+                  "dataset": "BUY",
+                  "name": "day.csv",
+                  "text": "ID,N\nb1,1\n"
+                }
+              ],
+              "request": "buys-24",
+              "attributes": {
+                "businessDate": "2026-12-24"
+              }
+            }
+          },
+          "answer": [
+            [
+              "BUY",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Net",
+              "answer": [
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Buys 1, new, saying {\"businessDate\":\"2026-12-24\"}"
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Sells, which has landed nothing"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Seen",
+              "answer": [
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Net.NET, which has landed nothing"
+                ]
+              ]
+            }
+          ],
+          "tables": [
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), batch_source_info ->> 'barrier_ignored' FROM batch_metadata WHERE table_name IN ('bought', 'net') ORDER BY 1, 2",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "by hand it is refused, and names what it waits for",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Net"
+            }
+          },
+          "refused": "their barrier does not hold over the last batches of feed::Buys and feed::Sells",
+          "tables": []
+        },
+        {
+          "says": "the other feed, of another day",
+          "command": {
+            "load": {
+              "ingest": "feed::Sells",
+              "files": [
+                {
+                  "dataset": "SELL",
+                  "name": "day.csv",
+                  "text": "ID,N\ns0,1\n"
+                }
+              ],
+              "request": "sells-23",
+              "attributes": {
+                "businessDate": "2026-12-23"
+              }
+            }
+          },
+          "answer": [
+            [
+              "SELL",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Net",
+              "answer": [
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Buys 1, new, saying {\"businessDate\":\"2026-12-24\"}"
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Sells 1, new, saying {\"businessDate\":\"2026-12-23\"}"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Seen",
+              "answer": [
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Net.NET, which has landed nothing"
+                ]
+              ]
+            }
+          ],
+          "tables": []
+        },
+        {
+          "says": "both of one day: both views land as one batch, which says the day",
+          "command": {
+            "load": {
+              "ingest": "feed::Sells",
+              "files": [
+                {
+                  "dataset": "SELL",
+                  "name": "day.csv",
+                  "text": "ID,N\ns1,2\n"
+                }
+              ],
+              "request": "sells-24",
+              "attributes": {
+                "businessDate": "2026-12-24"
+              }
+            }
+          },
+          "answer": [
+            [
+              "SELL",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Net",
+              "answer": [
+                [
+                  "BOUGHT",
+                  1,
+                  false,
+                  1,
+                  1,
+                  0,
+                  0,
+                  "feed::Buys 1",
+                  null
+                ],
+                [
+                  "NET",
+                  1,
+                  false,
+                  3,
+                  3,
+                  0,
+                  0,
+                  "feed::Buys 1, feed::Sells 2",
+                  null
+                ]
+              ]
+            },
+            {
+              "name": "feed::Seen",
+              "answer": [
+                [
+                  "SEEN",
+                  1,
+                  false,
+                  3,
+                  3,
+                  0,
+                  0,
+                  "feed::Net 1",
+                  null
+                ]
+              ]
+            }
+          ],
+          "tables": [
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), batch_source_info ->> 'barrier_ignored' FROM batch_metadata WHERE table_name IN ('bought', 'net') ORDER BY 1, 2",
+              "rows": [
+                [
+                  "bought",
+                  "1",
+                  null
+                ],
+                [
+                  "net",
+                  "1",
+                  null
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the next day's first feed",
+          "command": {
+            "load": {
+              "ingest": "feed::Buys",
+              "files": [
+                {
+                  "dataset": "BUY",
+                  "name": "day.csv",
+                  "text": "ID,N\nb2,3\n"
+                }
+              ],
+              "request": "buys-25",
+              "attributes": {
+                "businessDate": "2026-12-25"
+              }
+            }
+          },
+          "answer": [
+            [
+              "BUY",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Net",
+              "answer": [
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Buys 2, new, saying {\"businessDate\":\"2026-12-25\"}"
+                ],
+                [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "feed::Sells 2, read already, saying {\"businessDate\":\"2026-12-24\"}"
+                ]
+              ]
+            },
+            {
+              "name": "feed::Seen",
+              "answer": [
+                [
+                  "SEEN",
+                  1,
+                  true,
+                  3,
+                  3,
+                  0,
+                  0,
+                  "feed::Net 1",
+                  null
+                ]
+              ]
+            }
+          ],
+          "tables": []
+        },
+        {
+          "says": "by hand, its barrier ignored",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Net",
+              "barrier": "ignore"
+            }
+          },
+          "answer": [
+            [
+              "BOUGHT",
+              2,
+              false,
+              2,
+              1,
+              0,
+              0,
+              "feed::Buys 2"
+            ],
+            [
+              "NET",
+              2,
+              false,
+              4,
+              1,
+              0,
+              0,
+              "feed::Buys 2, feed::Sells 2"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT table_name, CAST(table_batch_id AS VARCHAR), batch_source_info ->> 'barrier_ignored' FROM batch_metadata WHERE table_name IN ('bought', 'net') ORDER BY 1, 2",
+              "rows": [
+                [
+                  "bought",
+                  "1",
+                  null
+                ],
+                [
+                  "bought",
+                  "2",
+                  "true"
+                ],
+                [
+                  "net",
+                  "1",
+                  null
+                ],
+                [
+                  "net",
+                  "2",
+                  "true"
+                ]
+              ]
+            }
+          ],
+          "next": [
+            {
+              "name": "feed::Seen",
+              "answer": [
+                [
+                  "SEEN",
+                  2,
+                  false,
+                  4,
+                  1,
+                  0,
+                  0,
+                  "feed::Net 2",
+                  null
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "an ingest with no barrier has none to ignore",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Filled",
+              "barrier": "ignore"
+            }
+          },
+          "refused": "was told to ignore its barrier, and it has none",
+          "tables": []
+        }
+      ]
+    },
+    {
+      "name": "an ingest keeps at least a share of its rows: a full load that would leave fewer is refused, both counts said, and so is a refresh; what is said to keep nothing may be empty, in a run too",
+      "deployment": "feed::OfStock",
+      "steps": [
+        {
+          "says": "four rows, none of them owed: a view that keeps nothing is rightly empty",
+          "command": {
+            "load": {
+              "ingest": "feed::Stock",
+              "files": [
+                {
+                  "dataset": "STOCK",
+                  "name": "monday.csv",
+                  "text": "ID,N\na,1\nb,2\nc,3\nd,4\n"
+                }
+              ],
+              "request": "stock-1"
+            }
+          },
+          "answer": [
+            [
+              "STOCK",
+              1,
+              false,
+              4,
+              4,
+              0,
+              0
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Held",
+              "answer": [
+                [
+                  "HELD",
+                  1,
+                  false,
+                  4,
+                  4,
+                  0,
+                  0,
+                  "feed::Stock 1"
+                ],
+                [
+                  "OWED",
+                  1,
+                  false,
+                  0,
+                  0,
+                  0,
+                  0,
+                  "feed::Stock 1"
+                ]
+              ]
+            }
+          ],
+          "tables": []
+        },
+        {
+          "says": "one of the four",
+          "command": {
+            "load": {
+              "ingest": "feed::Stock",
+              "files": [
+                {
+                  "dataset": "STOCK",
+                  "name": "tuesday.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "stock-2"
+            }
+          },
+          "refused": "the snapshot of STOCK would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM stock ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "c",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "d",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same, told that it may: it lands, and a view that would lose as many is refused, nobody having told it",
+          "command": {
+            "load": {
+              "ingest": "feed::Stock",
+              "files": [
+                {
+                  "dataset": "STOCK",
+                  "name": "tuesday.csv",
+                  "text": "ID,N\na,1\n"
+                }
+              ],
+              "request": "stock-2",
+              "mayBeEmpty": [
+                "STOCK"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "STOCK",
+              2,
+              false,
+              1,
+              0,
+              0,
+              3
+            ]
+          ],
+          "next": [
+            {
+              "name": "feed::Held",
+              "refused": "the snapshot of HELD would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may"
+            }
+          ],
+          "failed": true,
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM held ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "c",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "d",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT table_name, CAST(MAX(table_batch_id) AS VARCHAR) FROM batch_metadata GROUP BY 1 ORDER BY 1",
+              "rows": [
+                [
+                  "held",
+                  "1"
+                ],
+                [
+                  "owed",
+                  "1"
+                ],
+                [
+                  "stock",
+                  "2"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the view, told that it may",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Held",
+              "mayBeEmpty": [
+                "HELD"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "HELD",
+              2,
+              false,
+              1,
+              0,
+              0,
+              3,
+              "feed::Stock 2"
+            ],
+            [
+              "OWED",
+              2,
+              false,
+              0,
+              0,
+              0,
+              0,
+              "feed::Stock 2"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM held ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "1",
+                  "1"
+                ],
+                [
+                  "c",
+                  "1",
+                  "1"
+                ],
+                [
+                  "d",
+                  "1",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an evening's changes, one of whose files has no rows: refused by the file's name and nothing lands, but where the load or the ingest says that it may be empty",
+      "deployment": "feed::OfEvenings",
+      "steps": [
+        {
+          "says": "Monday, whose fees are empty, which their ingest says they may be",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deal-mon.csv",
+                  "text": "ID,N\na,1\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price-mon.csv",
+                  "text": "SKU,PX\nX,10\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee-mon.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-mon.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "FEE",
+              1,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(px AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM price ORDER BY 1, 3",
+              "rows": [
+                [
+                  "X",
+                  "10.0000",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM fixing ORDER BY 1",
+              "rows": [
+                [
+                  "f1",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "Tuesday with no prices: nobody is left with Tuesday's deals at Monday's prices",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deal-tue.csv",
+                  "text": "ID,N\na,2\nb,5\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price-tue.csv",
+                  "text": "SKU,PX\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee-tue.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-tue.csv",
+                  "text": "ID,N\nf2,2\n"
+                }
+              ]
+            }
+          },
+          "refused": "the file 'price-tue.csv' is empty: say that it may be",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(px AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM price ORDER BY 1, 3",
+              "rows": [
+                [
+                  "X",
+                  "10.0000",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM fixing ORDER BY 1",
+              "rows": [
+                [
+                  "f1",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same, its prices said to be empty",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deal-tue.csv",
+                  "text": "ID,N\na,2\nb,5\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price-tue.csv",
+                  "text": "SKU,PX\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee-tue.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-tue.csv",
+                  "text": "ID,N\nf2,2\n"
+                }
+              ],
+              "mayBeEmpty": [
+                "PRICE"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              2,
+              false,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              "FEE",
+              2,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              2,
+              false,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "a",
+                  "2",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "5",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(px AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM price ORDER BY 1, 3",
+              "rows": [
+                [
+                  "X",
+                  "10.0000",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM fixing ORDER BY 1",
+              "rows": [
+                [
+                  "f1",
+                  "1"
+                ],
+                [
+                  "f2",
+                  "2"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "Wednesday with nothing to append, which is asked too",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deal-wed.csv",
+                  "text": "ID,N\nc,7\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price-wed.csv",
+                  "text": "SKU,PX\nX,12\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee-wed.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-wed.csv",
+                  "text": "ID,N\n"
+                }
+              ]
+            }
+          },
+          "refused": "the file 'fixing-wed.csv' is empty: say that it may be",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "a",
+                  "2",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "5",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(px AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM price ORDER BY 1, 3",
+              "rows": [
+                [
+                  "X",
+                  "10.0000",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM fixing ORDER BY 1",
+              "rows": [
+                [
+                  "f1",
+                  "1"
+                ],
+                [
+                  "f2",
+                  "2"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same, said to be",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deal-wed.csv",
+                  "text": "ID,N\nc,7\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price-wed.csv",
+                  "text": "SKU,PX\nX,12\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee-wed.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-wed.csv",
+                  "text": "ID,N\n"
+                }
+              ],
+              "mayBeEmpty": [
+                "FIXING"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              3,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "FEE",
+              3,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              3,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              3,
+              false,
+              1,
+              0,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
+              "rows": [
+                [
+                  "a",
+                  "1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "a",
+                  "2",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "b",
+                  "5",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "c",
+                  "7",
+                  "3",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT sku, CAST(px AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM price ORDER BY 1, 3",
+              "rows": [
+                [
+                  "X",
+                  "10.0000",
+                  "1",
+                  "2"
+                ],
+                [
+                  "X",
+                  "12.0000",
+                  "3",
+                  "999999999"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM fixing ORDER BY 1",
+              "rows": [
+                [
+                  "f1",
+                  "1"
+                ],
+                [
+                  "f2",
+                  "2"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an evening's deals from three regions are one delivery: they land together or not at all, each file told by its name",
+      "deployment": "feed::OfEvenings",
+      "steps": [
+        {
+          "says": "one region's file has nothing in it",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ],
+              "rows": {
+                "DEAL": 4
+              }
+            }
+          },
+          "refused": "the file 'apac.csv' is empty: say that it may be",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "fewer rows than their sender says",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ],
+              "rows": {
+                "DEAL": 4
+              }
+            }
+          },
+          "refused": "the files of DEAL have 3 rows, and 4 were sent",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "a deal in two of them",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\np1,4\na1,9\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "refused": "the files 'amer.csv' and 'apac.csv' have rows with the same ID",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "one of them twice",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "refused": "of DEAL are the same file: give it once",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "all three, as many rows as were sent",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\np1,4\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ],
+              "rows": {
+                "DEAL": 4,
+                "FIXING": 1
+              }
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              1,
+              false,
+              4,
+              4,
+              0,
+              0
+            ],
+            [
+              "FEE",
+              1,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same in another order: nothing lands",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\np1,4\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              1,
+              true,
+              4,
+              4,
+              0,
+              0
+            ],
+            [
+              "FEE",
+              1,
+              true,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              1,
+              true,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              1,
+              true,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "two of one name, the second with a deal that is changed",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deals.csv",
+                  "text": "ID,N\ne1,5\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "deals.csv",
+                  "text": "ID,N\nn1,6\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-2.csv",
+                  "text": "ID,N\nf2,1\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              2,
+              false,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              "FEE",
+              2,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              2,
+              false,
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "5",
+                  "2"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "n1",
+                  "6",
+                  "2"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a file of the first evening among another: its rows have changed since",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "late.csv",
+                  "text": "ID,N\nz1,1\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-3.csv",
+                  "text": "ID,N\nf3,1\n"
+                }
+              ]
+            }
+          },
+          "refused": "landed before, and its rows or how it is read have changed since",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "5",
+                  "2"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "n1",
+                  "6",
+                  "2"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "files read by their columns' names: each in its own order, one more is told and not read, and one that a file lacks is refused, but where the load says that it may be missing",
+      "deployment": "feed::OfRegions",
+      "steps": [
+        {
+          "says": "three regions, one of which has a column more",
+          "command": {
+            "load": {
+              "ingest": "feed::Regions",
+              "files": [
+                {
+                  "dataset": "REGION",
+                  "name": "emea.csv",
+                  "text": "ID,BOOK,N\na,x,1\n"
+                },
+                {
+                  "dataset": "REGION",
+                  "name": "amer.csv",
+                  "text": "VENUE,N,ID,BOOK\nXNYS,2,b,y\n"
+                },
+                {
+                  "dataset": "REGION",
+                  "name": "apac.csv",
+                  "text": "ID,N,BOOK\nc,3,z\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "REGION",
+              1,
+              false,
+              3,
+              3,
+              0,
+              0,
+              "VENUE"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, COALESCE(book, 'none'), CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM region WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "x",
+                  "1",
+                  "1"
+                ],
+                [
+                  "b",
+                  "y",
+                  "2",
+                  "1"
+                ],
+                [
+                  "c",
+                  "z",
+                  "3",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a file with no BOOK",
+          "command": {
+            "load": {
+              "ingest": "feed::Regions",
+              "files": [
+                {
+                  "dataset": "REGION",
+                  "name": "emea.csv",
+                  "text": "ID,BOOK,N\na,x,5\n"
+                },
+                {
+                  "dataset": "REGION",
+                  "name": "amer.csv",
+                  "text": "ID,N\nb,6\n"
+                }
+              ]
+            }
+          },
+          "refused": "the file 'amer.csv' has no column BOOK: say that it may be missing",
+          "tables": [
+            {
+              "sql": "SELECT id, COALESCE(book, 'none'), CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM region WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "x",
+                  "1",
+                  "1"
+                ],
+                [
+                  "b",
+                  "y",
+                  "2",
+                  "1"
+                ],
+                [
+                  "c",
+                  "z",
+                  "3",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same, where it may be missing",
+          "command": {
+            "load": {
+              "ingest": "feed::Regions",
+              "files": [
+                {
+                  "dataset": "REGION",
+                  "name": "emea.csv",
+                  "text": "ID,BOOK,N\na,x,5\n"
+                },
+                {
+                  "dataset": "REGION",
+                  "name": "amer.csv",
+                  "text": "ID,N\nb,6\n"
+                }
+              ],
+              "mayBeMissing": [
+                "BOOK"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "REGION",
+              2,
+              false,
+              2,
+              0,
+              2,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, COALESCE(book, 'none'), CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM region WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "x",
+                  "5",
+                  "2"
+                ],
+                [
+                  "b",
+                  "none",
+                  "6",
+                  "2"
+                ],
+                [
+                  "c",
+                  "z",
+                  "3",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a column that every row has is never missing",
+          "command": {
+            "load": {
+              "ingest": "feed::Regions",
+              "files": [
+                {
+                  "dataset": "REGION",
+                  "name": "emea.csv",
+                  "text": "ID,BOOK\na,x\n"
+                }
+              ]
+            }
+          },
+          "refused": "the file 'emea.csv' has no column N, which the model says every row has",
+          "tables": [
+            {
+              "sql": "SELECT id, COALESCE(book, 'none'), CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM region WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "x",
+                  "5",
+                  "2"
+                ],
+                [
+                  "b",
+                  "none",
+                  "6",
+                  "2"
+                ],
+                [
+                  "c",
+                  "z",
+                  "3",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "changes that keep business dates: each is true from its day until the next one known, a correction of a day gone by splits what it falls in, and nothing is forgotten",
+      "deployment": "feed::OfLots",
+      "steps": [
+        {
+          "says": "a lot of the first of November",
+          "command": {
+            "load": {
+              "ingest": "feed::Lots",
+              "files": [
+                {
+                  "dataset": "LOT",
+                  "name": "p1.csv",
+                  "text": "ID,AS_OF,N\nP1,2026-11-01,100\n"
+                }
+              ],
+              "request": "p-1"
+            }
+          },
+          "answer": [
+            [
+              "LOT",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM lot ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "9999-12-31",
+                  "1",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "one of December",
+          "command": {
+            "load": {
+              "ingest": "feed::Lots",
+              "files": [
+                {
+                  "dataset": "LOT",
+                  "name": "p2.csv",
+                  "text": "ID,AS_OF,N\nP1,2026-12-01,150\n"
+                }
+              ],
+              "request": "p-2"
+            }
+          },
+          "answer": [
+            [
+              "LOT",
+              2,
+              false,
+              1,
+              1,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM lot ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "9999-12-31",
+                  "1",
+                  "1"
+                ],
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "2026-12-01",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "P1",
+                  "150",
+                  "2026-12-01",
+                  "9999-12-31",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a correction from the middle of November",
+          "command": {
+            "load": {
+              "ingest": "feed::Lots",
+              "files": [
+                {
+                  "dataset": "LOT",
+                  "name": "p3.csv",
+                  "text": "ID,AS_OF,N\nP1,2026-11-15,120\n"
+                }
+              ],
+              "request": "p-3"
+            }
+          },
+          "answer": [
+            [
+              "LOT",
+              3,
+              false,
+              1,
+              1,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM lot ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "9999-12-31",
+                  "1",
+                  "1"
+                ],
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "2026-12-01",
+                  "2",
+                  "2"
+                ],
+                [
+                  "P1",
+                  "150",
+                  "2026-12-01",
+                  "9999-12-31",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "2026-11-15",
+                  "3",
+                  "999999999"
+                ],
+                [
+                  "P1",
+                  "120",
+                  "2026-11-15",
+                  "2026-12-01",
+                  "3",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same delivery again had landed",
+          "command": {
+            "load": {
+              "ingest": "feed::Lots",
+              "files": [
+                {
+                  "dataset": "LOT",
+                  "name": "p3.csv",
+                  "text": "ID,AS_OF,N\nP1,2026-11-15,120\n"
+                }
+              ],
+              "request": "p-3"
+            }
+          },
+          "answer": [
+            [
+              "LOT",
+              3,
+              true,
+              1,
+              1,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM lot ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "9999-12-31",
+                  "1",
+                  "1"
+                ],
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "2026-12-01",
+                  "2",
+                  "2"
+                ],
+                [
+                  "P1",
+                  "150",
+                  "2026-12-01",
+                  "9999-12-31",
+                  "2",
+                  "999999999"
+                ],
+                [
+                  "P1",
+                  "100",
+                  "2026-11-01",
+                  "2026-11-15",
+                  "3",
+                  "999999999"
+                ],
+                [
+                  "P1",
+                  "120",
+                  "2026-11-15",
+                  "2026-12-01",
+                  "3",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "files of a day, the day said by the delivery: an empty Monday, a full Tuesday, an empty Wednesday, and Tuesday's bytes again on Thursday, none with an id",
+      "deployment": "feed::OfLots",
+      "steps": [
+        {
+          "says": "an empty Monday",
+          "command": {
+            "load": {
+              "ingest": "feed::Daily",
+              "files": [
+                {
+                  "dataset": "HOLDING",
+                  "name": "h.csv",
+                  "text": "ID,N\n"
+                }
+              ],
+              "attributes": {
+                "businessDate": "2026-11-02"
+              },
+              "mayBeEmpty": [
+                "HOLDING"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "HOLDING",
+              1,
+              false,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM holding ORDER BY 1, 5, 3",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "a full Tuesday",
+          "command": {
+            "load": {
+              "ingest": "feed::Daily",
+              "files": [
+                {
+                  "dataset": "HOLDING",
+                  "name": "h.csv",
+                  "text": "ID,N\nP1,5\n"
+                }
+              ],
+              "attributes": {
+                "businessDate": "2026-11-03"
+              }
+            }
+          },
+          "answer": [
+            [
+              "HOLDING",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM holding ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "5",
+                  "2026-11-03",
+                  "9999-12-31",
+                  "2",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "an empty Wednesday",
+          "command": {
+            "load": {
+              "ingest": "feed::Daily",
+              "files": [
+                {
+                  "dataset": "HOLDING",
+                  "name": "h.csv",
+                  "text": "ID,N\n"
+                }
+              ],
+              "attributes": {
+                "businessDate": "2026-11-04"
+              },
+              "mayBeEmpty": [
+                "HOLDING"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "HOLDING",
+              3,
+              false,
+              0,
+              0,
+              1,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM holding ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "5",
+                  "2026-11-03",
+                  "9999-12-31",
+                  "2",
+                  "2"
+                ],
+                [
+                  "P1",
+                  "5",
+                  "2026-11-03",
+                  "2026-11-04",
+                  "3",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "Tuesday's bytes on Thursday",
+          "command": {
+            "load": {
+              "ingest": "feed::Daily",
+              "files": [
+                {
+                  "dataset": "HOLDING",
+                  "name": "h.csv",
+                  "text": "ID,N\nP1,5\n"
+                }
+              ],
+              "attributes": {
+                "businessDate": "2026-11-05"
+              }
+            }
+          },
+          "answer": [
+            [
+              "HOLDING",
+              4,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(CAST(lake_from AS DATE) AS VARCHAR), CAST(CAST(lake_thru AS DATE) AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM holding ORDER BY 1, 5, 3",
+              "rows": [
+                [
+                  "P1",
+                  "5",
+                  "2026-11-03",
+                  "9999-12-31",
+                  "2",
+                  "2"
+                ],
+                [
+                  "P1",
+                  "5",
+                  "2026-11-03",
+                  "2026-11-04",
+                  "3",
+                  "999999999"
+                ],
+                [
+                  "P1",
+                  "5",
+                  "2026-11-05",
+                  "9999-12-31",
+                  "4",
+                  "999999999"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a data quality rule over what has landed: how many rows break each of its validations, and those asked for, each by the id it has everywhere, and of a class over the same rows how many objects break each constraint, and those; none once a snapshot puts them right, and one where a rule asks for rows and there are none",
+      "deployment": "feed::OfOrders",
+      "steps": [
+        {
+          "says": "five orders, three of them wrong",
+          "command": {
+            "load": {
+              "ingest": "feed::Orders",
+              "files": [
+                {
+                  "dataset": "ORDER",
+                  "name": "o1.csv",
+                  "text": "ID,DESK,QTY,PX,RATIO,DAY,AT,OPEN\n1,FX,10,190.25,1.5,2026-12-22,2026-12-22T09:30:00,true\n2,FX,-5,1.5,0.1,2026-12-22,2026-12-22T09:30:00.25,true\n3,,7,,,,,\n4,\"RATES, \"\"\",0,-0.01,-123456789012345678900,2026-12-22,2026-12-22T00:00:00,false\n6,,,,,,,\n"
+                }
+              ],
+              "request": "o-1"
+            }
+          },
+          "answer": [
+            [
+              "ORDER",
+              1,
+              false,
+              5,
+              5,
+              0,
+              0
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "how many break each",
+          "check": {
+            "rule": "feed::OrderRules"
+          },
+          "breaks": [
+            [
+              "quantityIsPositive",
+              3,
+              []
+            ],
+            [
+              "everyOrderHasADesk",
+              2,
+              []
+            ],
+            [
+              "thereAreOrders",
+              0,
+              []
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "and which",
+          "check": {
+            "rule": "feed::OrderRules",
+            "rows": 10
+          },
+          "breaks": [
+            [
+              "quantityIsPositive",
+              3,
+              [
+                [
+                  2,
+                  "df8046f4dd015af35ffe0dc038e8ec38"
+                ],
+                [
+                  4,
+                  "53b7c918ec85f121e23867ef59a2e36d"
+                ],
+                [
+                  6,
+                  "8aa4f2bc52fc33d6bd69fd5cb89a6bd6"
+                ]
+              ]
+            ],
+            [
+              "everyOrderHasADesk",
+              2,
+              [
+                [
+                  3,
+                  "e5999829dab15d7cf9a56b4046512bf1"
+                ],
+                [
+                  6,
+                  "ea6c4a37acd13f80386d4904b5b92dee"
+                ]
+              ]
+            ],
+            [
+              "thereAreOrders",
+              0,
+              []
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "how many objects break each constraint",
+          "check": {
+            "rule": "feed::OrderObjects"
+          },
+          "broken": [
+            [
+              "quantityIsPositive",
+              3,
+              []
+            ],
+            [
+              "hasADesk",
+              2,
+              []
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "and which",
+          "check": {
+            "rule": "feed::OrderObjects",
+            "rows": 10
+          },
+          "broken": [
+            [
+              "quantityIsPositive",
+              3,
+              [
+                [
+                  2,
+                  [
+                    "quantityIsPositive"
+                  ]
+                ],
+                [
+                  4,
+                  [
+                    "quantityIsPositive"
+                  ]
+                ],
+                [
+                  6,
+                  [
+                    "quantityIsPositive",
+                    "hasADesk"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "hasADesk",
+              2,
+              [
+                [
+                  3,
+                  [
+                    "hasADesk"
+                  ]
+                ],
+                [
+                  6,
+                  [
+                    "quantityIsPositive",
+                    "hasADesk"
+                  ]
+                ]
+              ]
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "two orders, both right",
+          "command": {
+            "load": {
+              "ingest": "feed::Orders",
+              "files": [
+                {
+                  "dataset": "ORDER",
+                  "name": "o2.csv",
+                  "text": "ID,DESK,QTY,PX,RATIO,DAY,AT,OPEN\n1,FX,10,190.25,1.5,2026-12-22,2026-12-22T09:30:00,true\n2,FX,5,1.5,0.1,2026-12-22,2026-12-22T09:30:00.25,true\n"
+                }
+              ],
+              "request": "o-2"
+            }
+          },
+          "answer": [
+            [
+              "ORDER",
+              2,
+              false,
+              2,
+              0,
+              1,
+              3
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "nothing breaks it now",
+          "check": {
+            "rule": "feed::OrderRules",
+            "rows": 10
+          },
+          "breaks": [
+            [
+              "quantityIsPositive",
+              0,
+              []
+            ],
+            [
+              "everyOrderHasADesk",
+              0,
+              []
+            ],
+            [
+              "thereAreOrders",
+              0,
+              []
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "nor an object any constraint",
+          "check": {
+            "rule": "feed::OrderObjects",
+            "rows": 10
+          },
+          "broken": [
+            [
+              "quantityIsPositive",
+              0,
+              []
+            ],
+            [
+              "hasADesk",
+              0,
+              []
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "what the second batch changed of the first: an order's quantity, and three orders gone",
+          "check": {
+            "rule": "feed::SinceTheFirst",
+            "rows": 10
+          },
+          "breaks": [
+            [
+              "SinceTheFirst",
+              4,
+              [
+                [
+                  2,
+                  "aad5166a75e61742586c740abc899ca9"
+                ],
+                [
+                  3,
+                  "66ff5c108eecf96477da9c27cd09c039"
+                ],
+                [
+                  4,
+                  "747c625950882352fe93ba8ec2166d56"
+                ],
+                [
+                  6,
+                  "0219cb4a5f8a8f668f12750f88f25b04"
+                ]
+              ]
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "no order",
+          "command": {
+            "load": {
+              "ingest": "feed::Orders",
+              "files": [
+                {
+                  "dataset": "ORDER",
+                  "name": "o3.csv",
+                  "text": "ID,DESK,QTY,PX,RATIO,DAY,AT,OPEN\n"
+                }
+              ],
+              "request": "o-3",
+              "mayBeEmpty": [
+                "ORDER"
+              ]
+            }
+          },
+          "answer": [
+            [
+              "ORDER",
+              3,
+              false,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "tables": []
+        },
+        {
+          "says": "a rule asks for some",
+          "check": {
+            "rule": "feed::OrderRules",
+            "rows": 10
+          },
+          "breaks": [
+            [
+              "quantityIsPositive",
+              0,
+              []
+            ],
+            [
+              "everyOrderHasADesk",
+              0,
+              []
+            ],
+            [
+              "thereAreOrders",
+              1,
+              [
+                [
+                  null,
+                  "6eda9d6c8af26fc1a17eb463514715a0"
+                ]
+              ]
+            ]
+          ],
+          "tables": []
+        }
+      ]
+    },
+    {
+      "name": "what lands before its deployment is deployed is refused by the table it has none of, and makes none; a deploy makes every table, and a deploy again leaves each and its rows",
+      "deployed": null,
+      "steps": [
+        {
+          "says": "a load",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\na,AAPL,10,190.25,2026-12-22T09:30:00\nb,MSFT,5,,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "refused": "feed::Trades has no table TRADE yet: deploy feed::Deployed first",
+          "tables": [
+            {
+              "sql": "SELECT table_name FROM information_schema.tables WHERE table_schema IN ('main', 'public')",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "a refresh",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Views"
+            }
+          },
+          "refused": "feed::Views has no table BY_SYMBOL yet: deploy feed::Deployed first",
+          "tables": [
+            {
+              "sql": "SELECT table_name FROM information_schema.tables WHERE table_schema IN ('main', 'public')",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "a deploy",
+          "command": {
+            "deploy": {}
+          },
+          "answer": [
+            [
+              "feed::desk.trades",
+              "feed__desk.trades",
+              "view"
+            ],
+            [
+              "feed::desk.trades_of",
+              "feed__desk.trades_of",
+              "function"
+            ],
+            [
+              "feed::desk.refreshed",
+              "feed__desk.refreshed",
+              "view"
+            ],
+            [
+              "feed::desk.refreshed_from",
+              "feed__desk.refreshed_from",
+              "view"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(count(*) AS VARCHAR) FROM trade",
+              "rows": [
+                [
+                  "0"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT CAST(count(*) AS VARCHAR) FROM by_symbol",
+              "rows": [
+                [
+                  "0"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the load again",
+          "command": {
+            "load": {
+              "ingest": "feed::Trades",
+              "files": [
+                {
+                  "dataset": "TRADE",
+                  "name": "trades.csv",
+                  "text": "ID,SYMBOL,QTY,PX,AT\na,AAPL,10,190.25,2026-12-22T09:30:00\nb,MSFT,5,,\n"
+                }
+              ],
+              "request": "eod-1"
+            }
+          },
+          "answer": [
+            [
+              "TRADE",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM trade ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1"
+                ],
+                [
+                  "b",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a deploy again",
+          "command": {
+            "deploy": {}
+          },
+          "answer": [
+            [
+              "feed::desk.trades",
+              "feed__desk.trades",
+              "view"
+            ],
+            [
+              "feed::desk.trades_of",
+              "feed__desk.trades_of",
+              "function"
+            ],
+            [
+              "feed::desk.refreshed",
+              "feed__desk.refreshed",
+              "view"
+            ],
+            [
+              "feed::desk.refreshed_from",
+              "feed__desk.refreshed_from",
+              "view"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM trade ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1"
+                ],
+                [
+                  "b",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the refresh again",
+          "command": {
+            "refresh": {
+              "ingest": "feed::Views"
+            }
+          },
+          "answer": [
+            [
+              "BY_SYMBOL",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0,
+              "feed::Trades 1"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(lake_in_id AS VARCHAR) FROM trade ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "1"
+                ],
+                [
+                  "b",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a table that lacks columns its model has: a load and a refresh say to deploy first and add none, and a deploy adds each",
+      "deployment": "feed::OfMoreSlips",
+      "deployed": "feed::OfSlips",
+      "steps": [
+        {
+          "says": "a load",
+          "command": {
+            "load": {
+              "ingest": "feed::MoreSlips",
+              "files": [
+                {
+                  "dataset": "SLIP",
+                  "name": "slips.csv",
+                  "text": "ID,VENUE,N,PX\na,XLON,1,1.5\nb,,1,\n"
+                }
+              ]
+            }
+          },
+          "refused": "deploy feed::OfMoreSlips first",
+          "refusedOn": {
+            "Postgres": "the table SLIP has no column VENUE, which the model declares: deploy feed::OfMoreSlips first",
+            "Snowflake": "the table SLIP has no column VENUE, which the model declares: deploy feed::OfMoreSlips first"
+          },
+          "tables": [
+            {
+              "sql": "SELECT CAST(count(*) AS VARCHAR) FROM slip",
+              "rows": [
+                [
+                  "0"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a refresh",
+          "command": {
+            "refresh": {
+              "ingest": "feed::MoreSlipViews"
+            }
+          },
+          "refused": "deploy feed::OfMoreSlips first",
+          "refusedOn": {
+            "Postgres": "the table BY_N has no column MOST, which the model declares: deploy feed::OfMoreSlips first",
+            "Snowflake": "the table BY_N has no column MOST, which the model declares: deploy feed::OfMoreSlips first"
+          },
+          "tables": [
+            {
+              "sql": "SELECT CAST(count(*) AS VARCHAR) FROM by_n",
+              "rows": [
+                [
+                  "0"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a deploy",
+          "command": {
+            "deploy": {}
+          },
+          "answer": [],
+          "tables": [
+            {
+              "sql": "SELECT CAST(count(venue) + count(px) AS VARCHAR) FROM slip",
+              "rows": [
+                [
+                  "0"
+                ]
+              ]
+            },
+            {
+              "sql": "SELECT CAST(count(most) AS VARCHAR) FROM by_n",
+              "rows": [
+                [
+                  "0"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the load again",
+          "command": {
+            "load": {
+              "ingest": "feed::MoreSlips",
+              "files": [
+                {
+                  "dataset": "SLIP",
+                  "name": "slips.csv",
+                  "text": "ID,VENUE,N,PX\na,XLON,1,1.5\nb,,1,\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "SLIP",
+              1,
+              false,
+              2,
+              2,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, venue, CAST(n AS VARCHAR) FROM slip ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "XLON",
+                  "1"
+                ],
+                [
+                  "b",
+                  null,
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the refresh again",
+          "command": {
+            "refresh": {
+              "ingest": "feed::MoreSlipViews"
+            }
+          },
+          "answer": [
+            [
+              "BY_N",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0,
+              "feed::MoreSlips 1"
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT CAST(n AS VARCHAR), CAST(slips AS VARCHAR), CASE WHEN most = 1.5 THEN 'most' END FROM by_n",
+              "rows": [
+                [
+                  "1",
+                  "2",
+                  "most"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a deploy again",
+          "command": {
+            "deploy": {}
+          },
+          "answer": [],
+          "tables": [
+            {
+              "sql": "SELECT id, venue, CAST(n AS VARCHAR) FROM slip ORDER BY 1",
+              "rows": [
+                [
+                  "a",
+                  "XLON",
+                  "1"
+                ],
+                [
+                  "b",
+                  null,
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

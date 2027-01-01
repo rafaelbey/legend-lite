@@ -86,6 +86,10 @@ public enum OrderView {
             com.legend.builtin.Pure.TO_ONE__T_MANY.qualifiedName(),
             com.legend.builtin.Pure.AT__T_MANY__INTEGER_1.qualifiedName(),
             com.legend.builtin.Pure.MAKE_STRING__ANY_MANY.qualifiedName(),
+            com.legend.builtin.Pure.PARSE_JSON__STRING_1.qualifiedName(),
+            com.legend.builtin.Pure.PARSE_JSON_LENIENTLY__STRING_1.qualifiedName(),
+            com.legend.builtin.Pure.TO_PRETTY_JSON_STRING.qualifiedName(),
+            com.legend.builtin.Pure.TO_COMPACT_JSON_STRING.qualifiedName(),
             // an edition's functions keep the order of the call they stand for (L4 of the one-edition program,
             // 2026-12-02): a join that writes a word for an empty cell, a Float's and a DateTime's text as the
             // database's, a toOne of an operand always empty or with no check
@@ -302,6 +306,22 @@ public enum OrderView {
             List<TypedSpec> ch = s.children();
             return ch.isEmpty() ? OrderView.DEFINED
                     : of(ch.get(0), lets, seen, hook);
+        }
+        // an if of one value answers its branch's: a text made of unordered rows is in no order either
+        if (s instanceof com.legend.compiler.spec.typed.TypedIf && oneValue(s)) {
+            for (TypedSpec branch : s.children().subList(1, s.children().size())) {
+                TypedSpec answer = branch;
+                List<TypedSpec> scope = lets;
+                if (branch instanceof com.legend.compiler.spec.typed.TypedLambda l && !l.body().isEmpty()) {
+                    answer = l.body().get(l.body().size() - 1);
+                    scope = new java.util.ArrayList<>(lets);
+                    scope.addAll(l.body().subList(0, l.body().size() - 1));
+                }
+                if (of(answer, scope, new java.util.HashSet<>(seen), hook) == OrderView.INCIDENTAL) {
+                    return OrderView.INCIDENTAL;
+                }
+            }
+            return OrderView.DEFINED;
         }
         // a node the rule does not name: as ordered as what it was made of
         return leastOrdered(s, s.children(), lets, seen, hook);

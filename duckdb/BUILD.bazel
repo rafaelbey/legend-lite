@@ -9,7 +9,7 @@ load("//tools/java:defs.bzl", "legend_java_library")
 load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/guards:defs.bzl", "guards_package")
 load("//warehouse:defs.bzl", "jar_entry")
-load("//tools/platforms:defs.bzl", "platform_select")
+load(":defs.bzl", "DUCKDB_LIBRARY", "DUCKDB_LIBRARY_COMPATIBLE")
 
 legend_java_library(
     name = "duckdb",
@@ -18,21 +18,14 @@ legend_java_library(
     deps = ["//base"],
 )
 
-# DuckDB's native library for this platform, out of the pinned JDBC jar core's DuckDB is on (1.5.6.0): the C API the
-# binding calls, loaded from a path it is given, never unpacked at run time (8f)
-_LIBRARY, _LIBRARY_COMPATIBLE = platform_select({
-    "macos_arm64": "libduckdb_java.so_osx_universal",
-    "macos_x86_64": "libduckdb_java.so_osx_universal",
-    "linux_x86_64": "libduckdb_java.so_linux_amd64",
-    "linux_aarch64": "libduckdb_java.so_linux_arm64",
-    "windows_x86_64": "libduckdb_java.so_windows_amd64",
-}, "native library in DuckDB's JDBC jar")
-
+# DuckDB's native library for this platform, out of the pinned JDBC jar (2.0.1.0): the C API the binding calls, loaded
+# from a path it is given, never unpacked at run time (8f). Core's, and the warehouse's server's and the DataCube
+# app's since 2026-12-20 (//warehouse:duckdb_library is this). The table of names is defs.bzl's.
 jar_entry(
     name = "library",
-    entry = _LIBRARY,
+    entry = DUCKDB_LIBRARY,
     jar = "@duckdb_jdbc//jar",
-    target_compatible_with = _LIBRARY_COMPATIBLE,
+    target_compatible_with = DUCKDB_LIBRARY_COMPATIBLE,
     visibility = ["//visibility:public"],
 )
 
@@ -43,12 +36,19 @@ junit_test(
     memory_mb = 512,
     srcs = glob(["src/test/java/com/legend/duckdb/*.java"]),
     # (its library, and the native access its downcalls need, every junit_test's: tools/junit/defs.bzl)
-    data = [":duckdb"],
-    jvm_flags = ["-Dduckdb.binding.jar=$(rlocationpath :duckdb)"],
+    data = [
+        ":duckdb",
+        "//engine-client:test/fixtures/clashes.json",
+    ],
+    jvm_flags = [
+        "-Dduckdb.binding.jar=$(rlocationpath :duckdb)",
+        "-Dlite.clashes=$(rlocationpath //engine-client:test/fixtures/clashes.json)",
+    ],
     select = ["--select-package=com.legend.duckdb"],
     deps = [
         ":duckdb",
         "//base",
+        "//json",
         "//testing",
         "@maven_test//:com_tngtech_archunit_archunit",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",

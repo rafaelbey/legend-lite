@@ -1,0 +1,749 @@
+What a mapping's line reads through a list: of a JSON document (J, R) and of tables (T).
+@@model J
+###Pure
+Class m::Arm { arm: String[1]; len: Integer[1]; }
+Class m::Firm { code: String[1]; nick: String[0..1]; size: Integer[1]; tags: String[*]; nums: Integer[*]; arms: m::Arm[*]; }
+Class m::Order { key: String[1]; n: Integer[1]; tags: String[*]; nums: Integer[*]; best: m::Firm[0..1]; firms: m::Firm[*]; }
+Class m::Out
+{
+  k: String[1];
+  nums_mapsum: Integer[1];
+  nums_inc: Integer[*];
+  nums_take: Integer[*];
+  bnums_inc: Integer[*];
+  bnums_text: String[1];
+  fnums_mapsum: Integer[1];
+  fnums_inc: Integer[*];
+  fnums_has: Boolean[1];
+  fnums_in: Boolean[1];
+  fnums_cat: Integer[*];
+  fsize_sum: Integer[1];
+  fsize_mapsum: Integer[1];
+  fsize_inc: Integer[*];
+  fsize_take: Integer[*];
+  blen_mapsum: Integer[1];
+  blen_inc: Integer[*];
+  flen_max: Integer[0..1];
+  flen_text: String[1];
+  flen_drop: Integer[*];
+  bsize_sum: Integer[1];
+  tags_bang: String[*];
+  tags_bangj: String[1];
+  btags_join: String[1];
+  btags_drop: String[*];
+  ftags_bang: String[*];
+  ftags_bangj: String[1];
+  fnick_bang: String[*];
+  fcode_bang: String[*];
+  barm_bang: String[*];
+  barm_dist: String[*];
+  farm_join: String[1];
+  farm_bangj: String[1];
+  and_: Boolean[1];
+  fand: Boolean[1];
+  mapot: String[*];
+  filto: String[*];
+  osize: Integer[1];
+  oempty: Boolean[1];
+  oat: String[0..1];
+  bmap: String[0..1];
+  bnest: Integer[0..1];
+  ltr: Integer[1];
+  ftr: Integer[1];
+}
+###Mapping
+Mapping m::M
+(
+  m::Out: Pure
+  {
+    ~src m::Order
+    k: $src.key,
+    nums_mapsum: $src.nums->map(v|$v + 1)->sum(),
+    nums_inc: $src.nums->map(v|$v + 1),
+    nums_take: $src.nums->take(2),
+    bnums_inc: $src.best.nums->map(v|$v + 1),
+    bnums_text: $src.best.nums->map(v|$v->toString())->joinStrings('+'),
+    fnums_mapsum: $src.firms.nums->map(v|$v + 1)->sum(),
+    fnums_inc: $src.firms.nums->map(v|$v + 1),
+    fnums_has: $src.firms.nums->contains(1),
+    fnums_in: 2->in($src.firms.nums),
+    fnums_cat: $src.firms.nums->concatenate([7]),
+    fsize_sum: $src.firms.size->sum(),
+    fsize_mapsum: $src.firms.size->map(v|$v + 1)->sum(),
+    fsize_inc: $src.firms.size->map(v|$v + 1),
+    fsize_take: $src.firms.size->take(2),
+    blen_mapsum: $src.best.arms.len->map(v|$v + 1)->sum(),
+    blen_inc: $src.best.arms.len->map(v|$v + 1),
+    flen_max: $src.firms.arms.len->max(),
+    flen_text: $src.firms.arms.len->map(v|$v->toString())->joinStrings('+'),
+    flen_drop: $src.firms.arms.len->drop(1),
+    bsize_sum: $src.best.size->sum(),
+    tags_bang: $src.tags->map(v|$v + '!'),
+    tags_bangj: $src.tags->map(v|$v + '!')->joinStrings(','),
+    btags_join: $src.best.tags->joinStrings(','),
+    btags_drop: $src.best.tags->drop(1),
+    ftags_bang: $src.firms.tags->map(v|$v + '!'),
+    ftags_bangj: $src.firms.tags->map(v|$v + '!')->joinStrings(','),
+    fnick_bang: $src.firms.nick->map(v|$v + '!'),
+    fcode_bang: $src.firms.code->map(v|$v + '!'),
+    barm_bang: $src.best.arms.arm->map(v|$v + '!'),
+    barm_dist: $src.best.arms.arm->distinct(),
+    farm_join: $src.firms.arms.arm->joinStrings(','),
+    farm_bangj: $src.firms.arms.arm->map(v|$v + '!')->joinStrings(','),
+    and_: $src.nums->map(v|$v > 1)->and(),
+    fand: $src.firms.size->map(v|$v > 1)->and(),
+    mapot: $src.firms->map(f|$f.code + '~'),
+    filto: $src.firms->filter(f|$f.size > 1).code,
+    osize: $src.firms->size(),
+    oempty: $src.firms->isEmpty(),
+    oat: $src.firms->at(0).code,
+    bmap: $src.best->map(b|$b.code + '~'),
+    bnest: $src.best->map(b|$b.nums->sum()),
+    ltr: $src.tags->map(t|$t->length())->sum(),
+    ftr: $src.firms.tags->map(t|$t->length())->sum()
+  }
+)
+###Relational
+Database m::DB ()
+###Connection
+RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [ m::M ]; connections: [ m::DB: [ c: m::C ], ModelStore: [ json: #{ JsonModelConnection { class: m::Order; url: 'data:application/json,[{"key":"a","n":1,"tags":["x","y","x"],"nums":[3,1,2],"best":{"code":"B","size":4,"tags":["b","c"],"nums":[5,1],"arms":[{"arm":"l","len":2},{"arm":"r","len":7}]},"firms":[{"code":"F","nick":"f","size":1,"tags":["m","n"],"nums":[1,2],"arms":[{"arm":"q","len":1}]},{"code":"G","size":5,"tags":["n"],"nums":[],"arms":[]}]},{"key":"b","n":2,"tags":[],"nums":[],"firms":[]},{"key":"c","n":3,"tags":null,"best":null},{"key":"d","n":4,"tags":["z"],"nums":[9],"best":{"code":"C","size":2,"tags":[],"nums":[]},"firms":[{"code":"H","size":3}]},{"key":"e","n":5,"nums":[2,2],"best":{"code":"D","size":6,"nums":[8]},"firms":[{"code":"I","nick":"i","size":0,"tags":["t","s","t"],"nums":[4,4]},{"code":"J","nick":"j","size":2}]}]'; } }# ] ]; }
+@@q J p_nums_inc m::RT
+m::Out.all()->project([x|$x.k, x|$x.nums_inc], ['k', 'p'])
+@@a
+[a, 2]
+[a, 3]
+[a, 4]
+[b, null]
+[c, null]
+[d, 10]
+[e, 3]
+[e, 3]
+@@q J f_bnums_inc m::RT
+m::Out.all()->graphFetch(#{m::Out{bnums_inc}}#)->serialize(#{m::Out{bnums_inc}}#)
+@@a
+[{"bnums_inc":[6,2]}]
+[{"bnums_inc":[9]}]
+[{"bnums_inc":[]}]
+[{"bnums_inc":[]}]
+[{"bnums_inc":[]}]
+@@q J f_fnums_inc m::RT
+m::Out.all()->graphFetch(#{m::Out{fnums_inc}}#)->serialize(#{m::Out{fnums_inc}}#)
+@@a
+[{"fnums_inc":[2,3]}]
+[{"fnums_inc":[5,5]}]
+[{"fnums_inc":[]}]
+[{"fnums_inc":[]}]
+[{"fnums_inc":[]}]
+@@q J p_fsize_inc m::RT
+m::Out.all()->project([x|$x.k, x|$x.fsize_inc], ['k', 'p'])
+@@a
+[a, 2]
+[a, 6]
+[b, null]
+[c, null]
+[d, 4]
+[e, 1]
+[e, 3]
+@@q J f_blen_inc m::RT
+m::Out.all()->graphFetch(#{m::Out{blen_inc}}#)->serialize(#{m::Out{blen_inc}}#)
+@@a
+[{"blen_inc":[3,8]}]
+[{"blen_inc":[]}]
+[{"blen_inc":[]}]
+[{"blen_inc":[]}]
+[{"blen_inc":[]}]
+@@q J p_tags_bang m::RT
+m::Out.all()->project([x|$x.k, x|$x.tags_bang], ['k', 'p'])
+@@a
+[a, x!]
+[a, x!]
+[a, y!]
+[b, null]
+[c, null]
+[d, z!]
+[e, null]
+@@q J p_ftags_bang m::RT
+m::Out.all()->project([x|$x.k, x|$x.ftags_bang], ['k', 'p'])
+@@a
+[a, m!]
+[a, n!]
+[a, n!]
+[b, null]
+[c, null]
+[d, null]
+[e, s!]
+[e, t!]
+[e, t!]
+@@q J f_fnick_bang m::RT
+m::Out.all()->graphFetch(#{m::Out{fnick_bang}}#)->serialize(#{m::Out{fnick_bang}}#)
+@@a
+[{"fnick_bang":["f!"]}]
+[{"fnick_bang":["i!","j!"]}]
+[{"fnick_bang":[]}]
+[{"fnick_bang":[]}]
+[{"fnick_bang":[]}]
+@@q J p_fnick_bang m::RT
+m::Out.all()->project([x|$x.k, x|$x.fnick_bang], ['k', 'p'])
+@@a
+[a, f!]
+[b, null]
+[c, null]
+[d, null]
+[e, i!]
+[e, j!]
+@@q J p_fcode_bang m::RT
+m::Out.all()->project([x|$x.k, x|$x.fcode_bang], ['k', 'p'])
+@@a
+[a, F!]
+[a, G!]
+[b, null]
+[c, null]
+[d, H!]
+[e, I!]
+[e, J!]
+@@q J f_barm_bang m::RT
+m::Out.all()->graphFetch(#{m::Out{barm_bang}}#)->serialize(#{m::Out{barm_bang}}#)
+@@a
+[{"barm_bang":["l!","r!"]}]
+[{"barm_bang":[]}]
+[{"barm_bang":[]}]
+[{"barm_bang":[]}]
+[{"barm_bang":[]}]
+@@q J f_bmap m::RT
+m::Out.all()->graphFetch(#{m::Out{bmap}}#)->serialize(#{m::Out{bmap}}#)
+@@a
+[{"bmap":"B~"}]
+[{"bmap":"C~"}]
+[{"bmap":"D~"}]
+[{"bmap":null}]
+[{"bmap":null}]
+@@q J p_bmap m::RT
+m::Out.all()->project([x|$x.k, x|$x.bmap], ['k', 'p'])
+@@a
+[a, B~]
+[b, null]
+[c, null]
+[d, C~]
+[e, D~]
+@@q J f_bnest m::RT
+m::Out.all()->graphFetch(#{m::Out{bnest}}#)->serialize(#{m::Out{bnest}}#)
+@@a
+[{"bnest":0}]
+[{"bnest":6}]
+[{"bnest":8}]
+[{"bnest":null}]
+[{"bnest":null}]
+@@q J f_fsize_sum m::RT
+m::Out.all()->graphFetch(#{m::Out{fsize_sum}}#)->serialize(#{m::Out{fsize_sum}}#)
+@@a
+[{"fsize_sum":0}]
+[{"fsize_sum":0}]
+[{"fsize_sum":2}]
+[{"fsize_sum":3}]
+[{"fsize_sum":6}]
+@@q J p_fnums_has m::RT
+m::Out.all()->project([x|$x.k, x|$x.fnums_has], ['k', 'p'])
+@@a
+[a, true]
+[b, false]
+[c, false]
+[d, false]
+[e, false]
+@@q J f_farm_join m::RT
+m::Out.all()->graphFetch(#{m::Out{farm_join}}#)->serialize(#{m::Out{farm_join}}#)
+@@a
+[{"farm_join":""}]
+[{"farm_join":""}]
+[{"farm_join":""}]
+[{"farm_join":""}]
+[{"farm_join":"q"}]
+@@q J p_flen_max m::RT
+m::Out.all()->project([x|$x.k, x|$x.flen_max], ['k', 'p'])
+@@a
+[a, 1]
+[b, null]
+[c, null]
+[d, null]
+[e, null]
+@@q J f_fnums_in m::RT
+m::Out.all()->graphFetch(#{m::Out{fnums_in}}#)->serialize(#{m::Out{fnums_in}}#)
+@@a
+[{"fnums_in":false}]
+[{"fnums_in":false}]
+[{"fnums_in":false}]
+[{"fnums_in":false}]
+[{"fnums_in":true}]
+@@q J p_btags_join m::RT
+m::Out.all()->project([x|$x.k, x|$x.btags_join], ['k', 'p'])
+@@a
+[a, b,c]
+[b, ]
+[c, ]
+[d, ]
+[e, ]
+@@q J f_fnums_cat m::RT
+m::Out.all()->graphFetch(#{m::Out{fnums_cat}}#)->serialize(#{m::Out{fnums_cat}}#)
+@@a
+[{"fnums_cat":[1,2,7]}]
+[{"fnums_cat":[4,4,7]}]
+[{"fnums_cat":[7]}]
+[{"fnums_cat":[7]}]
+[{"fnums_cat":[7]}]
+@@q J p_barm_dist m::RT
+m::Out.all()->project([x|$x.k, x|$x.barm_dist], ['k', 'p'])
+@@a
+[a, l]
+[a, r]
+[b, null]
+[c, null]
+[d, null]
+[e, null]
+@@q J p_oempty m::RT
+m::Out.all()->project([x|$x.k, x|$x.oempty], ['k', 'p'])
+@@a
+[a, false]
+[b, true]
+[c, true]
+[d, false]
+[e, false]
+@@q J f_mapot m::RT
+m::Out.all()->graphFetch(#{m::Out{mapot}}#)->serialize(#{m::Out{mapot}}#)
+@@a
+[{"mapot":["F~","G~"]}]
+[{"mapot":["H~"]}]
+[{"mapot":["I~","J~"]}]
+[{"mapot":[]}]
+[{"mapot":[]}]
+@@q J p_filto m::RT
+m::Out.all()->project([x|$x.k, x|$x.filto], ['k', 'p'])
+@@a
+[a, G]
+[b, null]
+[c, null]
+[d, H]
+[e, J]
+@@q J f_osize m::RT
+m::Out.all()->graphFetch(#{m::Out{osize}}#)->serialize(#{m::Out{osize}}#)
+@@a
+[{"osize":0}]
+[{"osize":0}]
+[{"osize":1}]
+[{"osize":2}]
+[{"osize":2}]
+@@seed T
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|7
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model T
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::T
+{
+  n: Integer[1];
+  c1: String[0..1];
+  c3: String[0..1];
+  c4: String[0..1];
+  c7: String[0..1];
+  c8: String[0..1];
+  c9: String[0..1];
+  d1: String[*];
+  d3: String[*];
+  d4: String[*];
+  d5: String[*];
+  d7: String[*];
+  d8: String[*];
+  e1: String[1];
+  e3: String[1];
+  g1: Integer[1];
+}
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, o[o]: [t::DB]@SO, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM }
+  *t::T: Pure
+  {
+    ~src t::S
+    n: $src.k,
+    c1: $src.o->map(o|$o.nm + '~'),
+    c3: $src.o->map(o|if($o.nm == 'p', |'yes', |'no')),
+    c4: $src.o->map(o|'k'),
+    c7: $src.o->map(o|$o.nm + '~')->map(v|$v + '-'),
+    c8: if($src.o->isEmpty(), |[], |$src.o->toOne().nm + '~'),
+    c9: $src.o->map(o|$o.id->toString() + $o.nm),
+    d1: $src.os->map(o|$o.nm + '~'),
+    d3: $src.os->map(o|if($o.nm == 'p', |'yes', |'no')),
+    d4: $src.os->map(o|'k'),
+    d5: $src.os.nm->map(v|'k'),
+    d7: $src.os->filter(o|$o.nm != 's')->map(o|$o.nm + '~'),
+    d8: $src.o->map(o|$o.nm + '~')->concatenate('z'),
+    e1: $src.os->map(o|$o.nm + '~')->joinStrings(','),
+    e3: $src.o->map(o|$o.nm + '~')->joinStrings(','),
+    g1: $src.os->map(o|$o.id * 2)->sum()
+  }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q T f_c1 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c1}}#)->serialize(#{t::T{n, c1}}#)
+@@a
+[{"n":1,"c1":"r~"}]
+[{"n":2,"c1":null}]
+[{"n":3,"c1":"r~"}]
+[{"n":4,"c1":null}]
+[{"n":5,"c1":null}]
+@@q T p_c1 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c1])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, r~]
+[2, null]
+[3, r~]
+[4, null]
+[5, null]
+@@q T k_c1 t::RT
+t::T.all()->filter(t|$t.c1->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[4]
+[5]
+@@q T f_c3 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c3}}#)->serialize(#{t::T{n, c3}}#)
+@@a
+[{"n":1,"c3":"no"}]
+[{"n":2,"c3":null}]
+[{"n":3,"c3":"no"}]
+[{"n":4,"c3":null}]
+[{"n":5,"c3":null}]
+@@q T f_c4 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c4}}#)->serialize(#{t::T{n, c4}}#)
+@@a
+[{"n":1,"c4":"k"}]
+[{"n":2,"c4":null}]
+[{"n":3,"c4":"k"}]
+[{"n":4,"c4":null}]
+[{"n":5,"c4":null}]
+@@q T p_c4 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c4])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[2, null]
+[3, k]
+[4, null]
+[5, null]
+@@q T k_c4 t::RT
+t::T.all()->filter(t|$t.c4->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[4]
+[5]
+@@q T p_c7 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c7])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, r~-]
+[2, null]
+[3, r~-]
+[4, null]
+[5, null]
+@@q T f_c8 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c8}}#)->serialize(#{t::T{n, c8}}#)
+@@a
+[{"n":1,"c8":"r~"}]
+[{"n":2,"c8":null}]
+[{"n":3,"c8":"r~"}]
+[{"n":4,"c8":null}]
+[{"n":5,"c8":null}]
+@@q T f_c9 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c9}}#)->serialize(#{t::T{n, c9}}#)
+@@a
+[{"n":1,"c9":"5r"}]
+[{"n":2,"c9":null}]
+[{"n":3,"c9":"5r"}]
+[{"n":4,"c9":null}]
+[{"n":5,"c9":null}]
+@@q T p_d1 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d1])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, p~]
+[1, s~]
+[2, null]
+[3, p~]
+[3, s~]
+[4, r~]
+[5, null]
+@@q T k_d1 t::RT
+t::T.all()->filter(t|$t.d1->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[5]
+@@q T p_d3 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d3])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, no]
+[1, yes]
+[2, null]
+[3, no]
+[3, yes]
+[4, no]
+[5, null]
+@@q T p_d5 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d5])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+[5, null]
+@@q T p_d7 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d7])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, p~]
+[2, null]
+[3, p~]
+[4, r~]
+[5, null]
+@@q T p_d8 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d8])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, r~]
+[1, z]
+[2, z]
+[3, r~]
+[3, z]
+[4, z]
+[5, z]
+@@q T f_e1 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, e1}}#)->serialize(#{t::T{n, e1}}#)
+@@a
+[{"n":1,"e1":"p~,s~"}]
+[{"n":2,"e1":""}]
+[{"n":3,"e1":"p~,s~"}]
+[{"n":4,"e1":"r~"}]
+[{"n":5,"e1":""}]
+@@q T f_e3 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, e3}}#)->serialize(#{t::T{n, e3}}#)
+@@a
+[{"n":1,"e3":"r~"}]
+[{"n":2,"e3":""}]
+[{"n":3,"e3":"r~"}]
+[{"n":4,"e3":""}]
+[{"n":5,"e3":""}]
+@@q T p_d4 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d4])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+[5, null]
+@@q T f_g1 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, g1}}#)->serialize(#{t::T{n, g1}}#)
+@@a
+[{"n":1,"g1":14}]
+[{"n":2,"g1":null}]
+[{"n":3,"g1":14}]
+[{"n":4,"g1":10}]
+[{"n":5,"g1":null}]
+@@model R
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; o: t::O[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::T
+{
+  n: Integer[1];
+  c1: String[0..1];
+  c3: String[0..1];
+  c4: String[0..1];
+  c7: String[0..1];
+  c9: String[0..1];
+  d1: String[*];
+  d2: String[*];
+  d4: String[*];
+  d5: String[*];
+  d8: String[*];
+  e3: String[1];
+  g2: Integer[1];
+}
+###Mapping
+Mapping t::M
+(
+  *t::T: Pure
+  {
+    ~src t::S
+    n: $src.k,
+    c1: $src.o->map(o|$o.nm + '~'),
+    c3: $src.o->map(o|if($o.nm == 'p', |'yes', |'no')),
+    c4: $src.o->map(o|'k'),
+    c7: $src.o->map(o|$o.nm + '~')->map(v|$v + '-'),
+    c9: $src.o->map(o|$o.id->toString() + $o.nm),
+    d1: $src.os->map(o|$o.nm + '~'),
+    d2: $src.os.nm->map(v|$v + '~'),
+    d4: $src.os->map(o|'k'),
+    d5: $src.os.nm->map(v|'k'),
+    d8: $src.o->map(o|$o.nm + '~')->concatenate('z'),
+    e3: $src.o->map(o|$o.nm + '~')->joinStrings(','),
+    g2: $src.os.id->map(v|$v * 2)->sum()
+  }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: t::S; url: 'data:application/json,[{"k":1,"name":"x","o":{"id":5,"nm":"r"},"os":[{"id":1,"nm":"p"},{"id":6,"nm":"s"}]},{"k":2,"name":"y","os":[]},{"k":3,"name":"z","o":{"id":5,"nm":"r"},"os":[{"id":1,"nm":"p"},{"id":6,"nm":"s"}]},{"k":4,"name":"x","os":[{"id":5,"nm":"r"}]},{"k":5,"name":"w","os":[]}]'; } }# ] ]; }
+@@q R f_c1 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c1}}#)->serialize(#{t::T{n, c1}}#)
+@@a
+[{"n":1,"c1":"r~"}]
+[{"n":2,"c1":null}]
+[{"n":3,"c1":"r~"}]
+[{"n":4,"c1":null}]
+[{"n":5,"c1":null}]
+@@q R p_c1 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c1])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, r~]
+[2, null]
+[3, r~]
+[4, null]
+[5, null]
+@@q R k_c1 t::RT
+t::T.all()->filter(t|$t.c1->isEmpty())->sortBy(t|$t.n).n
+@@a
+[2]
+[4]
+[5]
+@@q R p_c3 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c3])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, no]
+[2, null]
+[3, no]
+[4, null]
+[5, null]
+@@q R f_c4 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c4}}#)->serialize(#{t::T{n, c4}}#)
+@@a
+[{"n":1,"c4":"k"}]
+[{"n":2,"c4":null}]
+[{"n":3,"c4":"k"}]
+[{"n":4,"c4":null}]
+[{"n":5,"c4":null}]
+@@q R p_c4 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c4])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[2, null]
+[3, k]
+[4, null]
+[5, null]
+@@q R p_c7 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.c7])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, r~-]
+[2, null]
+[3, r~-]
+[4, null]
+[5, null]
+@@q R f_c9 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c9}}#)->serialize(#{t::T{n, c9}}#)
+@@a
+[{"n":1,"c9":"5r"}]
+[{"n":2,"c9":null}]
+[{"n":3,"c9":"5r"}]
+[{"n":4,"c9":null}]
+[{"n":5,"c9":null}]
+@@q R f_d2 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, d2}}#)->serialize(#{t::T{n, d2}}#)
+@@a
+[{"n":1,"d2":["p~","s~"]}]
+[{"n":2,"d2":[]}]
+[{"n":3,"d2":["p~","s~"]}]
+[{"n":4,"d2":["r~"]}]
+[{"n":5,"d2":[]}]
+@@q R p_d2 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d2])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, p~]
+[1, s~]
+[2, null]
+[3, p~]
+[3, s~]
+[4, r~]
+[5, null]
+@@q R p_d5 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d5])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+[5, null]
+@@q R f_d8 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, d8}}#)->serialize(#{t::T{n, d8}}#)
+@@a
+[{"n":1,"d8":["r~","z"]}]
+[{"n":2,"d8":["z"]}]
+[{"n":3,"d8":["r~","z"]}]
+[{"n":4,"d8":["z"]}]
+[{"n":5,"d8":["z"]}]
+@@q R f_e3 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, e3}}#)->serialize(#{t::T{n, e3}}#)
+@@a
+[{"n":1,"e3":"r~"}]
+[{"n":2,"e3":""}]
+[{"n":3,"e3":"r~"}]
+[{"n":4,"e3":""}]
+[{"n":5,"e3":""}]
+@@q R p_e3 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.e3])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, r~]
+[2, ]
+[3, r~]
+[4, ]
+[5, ]
+@@q R p_d1 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d1])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, p~]
+[1, s~]
+[2, null]
+[3, p~]
+[3, s~]
+[4, r~]
+[5, null]
+@@q R p_d4 t::RT
+t::T.all()->project(~[n: t|$t.n, v: t|$t.d4])->sort([~n->ascending(), ~v->ascending()])
+@@a
+[1, k]
+[1, k]
+[2, null]
+[3, k]
+[3, k]
+[4, k]
+[5, null]

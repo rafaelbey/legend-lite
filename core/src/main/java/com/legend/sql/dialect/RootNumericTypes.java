@@ -55,7 +55,7 @@ final class RootNumericTypes extends SqlRewriter {
         Map<String, Map<String, SqlExpr>> passed = new HashMap<>();
         labelled(s.from(), passed);
         List<SqlSelect.Projection> ps = new ArrayList<>();
-        Map<SqlExpr, SqlExpr> cast = new HashMap<>();
+        boolean cast = false;
         for (SqlSelect.Projection p : s.projections()) {
             String name = p.alias() != null ? p.alias() : p.outputName();
             SqlType label = name != null ? labels.get(name) : null;
@@ -64,27 +64,11 @@ final class RootNumericTypes extends SqlRewriter {
             if (t == null) {
                 ps.add(p);
             } else {
-                SqlExpr c = new SqlExpr.Cast(p.expr(), t, SqlExpr.Reason.DIALECT);
-                ps.add(new SqlSelect.Projection(c, name, p.out()));
-                cast.put(p.expr(), c);
+                ps.add(new SqlSelect.Projection(new SqlExpr.Cast(p.expr(), t, SqlExpr.Reason.DIALECT), name, p.out()));
+                cast = true;
             }
         }
-        if (cast.isEmpty()) {
-            return s;
-        }
-        // a DISTINCT select orders by its select list's expressions only (Postgres: "for SELECT DISTINCT, ORDER BY
-        // expressions must appear in select list"): a key that was a cast column's expression is the cast one now.
-        // The cast changes no value, so no order either (found by the SQL front end's randomized check, 2026-10-12)
-        List<SqlSelect.SortKey> order = s.orderBy();
-        if (s.distinct()) {
-            order = new ArrayList<>();
-            for (SqlSelect.SortKey k : s.orderBy()) {
-                SqlExpr c = cast.get(k.expr());
-                order.add(c == null ? k : new SqlSelect.SortKey(c, k.ascending(), k.nullOrder(), k.outputName()));
-            }
-        }
-        return new SqlSelect(ps, s.distinct(), s.from(), s.where(), s.groupBy(), s.having(), s.qualify(), order,
-                s.limit(), s.offset(), s.outputs());
+        return cast ? s.withColumnsAs(ps) : s;
     }
 
     /** The type a root column is cast to: its label's DECIMAL(p,s) or HUGEINT, unless already cast to
@@ -107,7 +91,7 @@ final class RootNumericTypes extends SqlRewriter {
         }
         // a table's own column is held as its store declares it (the StoredReads premise), precision and all; so is a
         // subselect's label that passes one on unchanged (a star the lowering narrowed to the columns read: each is the
-        // subselect's own label, and its reads are spelled so, SubselectPrune.relabeledReads, 2026-12-12)
+        // subselect's own label, and its reads are spelled so, SubselectPrune.restamped, 2026-12-12)
         boolean asDeclared = e instanceof SqlExpr.Cast c && c.target().equals(label)
                 || e instanceof SqlExpr.Column col && (stored(col)
                     || col.table() != null && passed.getOrDefault(col.table(), Map.of()).get(col.name())

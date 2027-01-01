@@ -80,6 +80,7 @@ legend_java_library(
     # not yet written to the null discipline (Bazel workplan P1-20: NullAway forced on everywhere, 2026-10-04, found 792 errors in the first wave)
     nullaway = False,
     srcs = [
+        "src/main/java/planner/PageFile.java",
         "src/main/java/planner/PreludeResources.java",
         "src/main/java/planner/TabExports.java",
     ],
@@ -210,9 +211,53 @@ java_run(
     deps = [":jvm_main"],
 )
 
+# The same of the commands on a deployment (deployment/plan): a load, a refresh and a deploy on each database lite keeps
+# history on, but BigQuery, and what is refused.
+java_run(
+    name = "jvm_command_answers",
+    testonly = True,
+    srcs = [
+        "corpus/commands.pure",
+        "corpus/commands.tsv",
+    ],
+    outs = ["jvm_command_answers.txt"],
+    arguments = [
+        "commands",
+        "$(execpath corpus/commands.pure)",
+        "$(execpath corpus/commands.tsv)",
+        "{OUT}",
+    ],
+    main_class = "planner.JvmMain",
+    visibility = ["//python:__pkg__"],
+    deps = [":jvm_main"],
+)
+
+# The same of files' lines, checked as a runner is about to send them: what passes and what is refused, for each database
+# lite keeps history on.
+java_run(
+    name = "jvm_file_answers",
+    testonly = True,
+    srcs = ["corpus/files.tsv"],
+    outs = ["jvm_file_answers.txt"],
+    arguments = [
+        "files",
+        "$(execpath corpus/files.tsv)",
+        "{OUT}",
+    ],
+    main_class = "planner.JvmMain",
+    visibility = ["//python:__pkg__"],
+    deps = [":jvm_main"],
+)
+
 # the corpus itself, for the native build's differential
 exports_files(
-    ["corpus/model.pure", "corpus/queries.tsv"],
+    [
+        "corpus/commands.pure",
+        "corpus/commands.tsv",
+        "corpus/files.tsv",
+        "corpus/model.pure",
+        "corpus/queries.tsv",
+    ],
     visibility = [
         "//python:__pkg__",
         "//tools/metrics:__pkg__",
@@ -227,9 +272,14 @@ node_test(
     size = "medium",
     data = [
         ":planner",
+        "corpus/commands.pure",
+        "corpus/commands.tsv",
+        "corpus/files.tsv",
         "corpus/model.pure",
         "corpus/queries.tsv",
         ":jvm_answers",
+        ":jvm_command_answers",
+        ":jvm_file_answers",
     ],
     entry_point = ":differential",
 )

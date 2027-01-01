@@ -1,0 +1,138 @@
+## mapped-read-on.txt
+@@q X cut_own t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).own.tag
+@@a
+[r!]
+[r!]
+@@q X dropped_own t::RT
+t::T.all()->sortBy(t|$t.n)->drop(3).own.tag
+@@a
+[r!]
+[r!]
+@@q X first_owns t::RT
+t::T.all()->sortBy(t|$t.n)->first().owns->sortBy(x|$x.tag).tag
+@@a
+[p!]
+[s!]
+@@q X cut_owns_sorted t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).owns->sortBy(x|$x.tag).tag
+@@a
+[p!]
+[p!]
+[s!]
+[s!]
+@@q X owns_kept t::RT
+t::T.all().owns->filter(x|$x.tag == 'p!').tag
+@@a
+[p!]
+[p!]
+[p!]
+[p!]
+@@q X rows_own t::RT
+t::T.all().own->project(~[i: x|$x.i, v: x|$x.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[5, r!]
+[5, r!]
+[5, r!]
+[5, r!]
+[null, null]
+[null, null]
+@@q X rows_owns t::RT
+t::T.all().owns->project(~[i: x|$x.i, v: x|$x.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p!]
+[1, p!]
+[1, p!]
+[1, p!]
+[5, r!]
+[6, s!]
+[6, s!]
+[6, s!]
+[6, s!]
+[null, null]
+@@q X cut_rows_owns t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).owns->project(~[i: x|$x.i, v: x|$x.tag])->sort([~i->ascending(), ~v->ascending()])
+@@a in order
+[1, p!]
+[1, p!]
+[6, s!]
+[6, s!]
+[null, null]
+@@q X grouped_owns t::RT
+t::T.all().owns->groupBy([x|$x.tag], [agg(x|$x.i, y|$y->sum())], ['a','b'])->sort('a')
+@@a in order
+[p!, 4]
+[r!, 5]
+[s!, 24]
+[null, null]
+@@q X cut_grouped_owns t::RT
+t::T.all()->sortBy(t|$t.n)->limit(3).owns->groupBy([x|$x.tag], [agg(x|$x.i, y|$y->sum())], ['a','b'])->sort('a')
+@@a in order
+[p!, 2]
+[s!, 12]
+[null, null]
+@@q R other_key_map t::RT
+t::T.all()->sortBy(t|$t.n).own->map(o|$o.tag + '?')
+@@a
+[p2!?]
+[r2!?]
+## behind-a-step.txt
+@@q D mapped_filtered_and_plain_after t::RT
+t::T.all()->map(x|$x.nxts)->project(~[k: n|$n.k, a: n|$n.nxt->filter(z|$z.k > 1).name, b: n|$n.nxt.name])
+@@a
+[1, b, b]
+[2, c, c]
+[3, null, a]
+@@q D mapped_two_filters_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, a: n|$n.nxts->filter(z|$z.k > 1).name, b: n|$n.nxts->filter(z|$z.k < 3).name])
+@@a
+[1, b, b]
+[2, c, null]
+[3, null, a]
+@@q D mapped_two_dates_after t::RT
+t::T.all()->map(x|$x.nxt)->project(~[k: n|$n.k, a: n|$n.vs(%2020-06-01).txt, b: n|$n.vs(%2024-06-01).txt])
+@@a
+[1, old, new]
+[2, two-old, two-new]
+[3, three-old, three-new]
+@@q D mapped_two_dates_of_a_link_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, a: n|$n.avs(%2020-06-01).txt, b: n|$n.avs(%2024-06-01).txt])
+@@a
+[1, old, new]
+[2, two-old, two-new]
+[3, three-old, three-new]
+@@q D mapped_two_dates_one_in_a_filter_after t::RT
+t::T.all()->map(x|$x.nxts)->filter(n|$n.vs(%2020-06-01).txt != 'zz')->project(~[k: n|$n.k, b: n|$n.vs(%2024-06-01).txt])
+@@a
+[1, new]
+[2, two-new]
+[3, three-new]
+@@q D mapped_its_own_date_of_a_link_after t::RT
+t::T.all()->map(x|$x.nxt)->project(~[k: n|$n.k, v: n|$n.avs($n.d).txt, w: n|$n.reports.name])
+@@a
+[1, old, c]
+[2, two-new, a]
+[3, three-old, b]
+@@q D mapped_another_steps_date_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, v: n|$n.vs($n.nxt.d->toOne()).txt])
+@@a
+[1, new]
+[2, two-old]
+[3, three-old]
+@@q D mapped_another_steps_date_of_a_link_after t::RT
+t::T.all()->map(x|$x.boss)->project(~[k: n|$n.k, v: n|$n.avs($n.nxt.d->toOne()).txt])
+@@a
+[1, new]
+[2, two-old]
+[3, three-old]
+@@q H mapped_a_step_to_a_table_set t::RT
+t::P.all().o->project(~[i: x|$x.id, n: x|$x.nm])
+@@a
+[1, p]
+[2, q]
+[3, r]
+@@q H mapped_a_step_to_a_table_set_from_a_cut t::RT
+t::P.all()->sortBy(x|-$x.k)->take(2).os.nm
+@@a
+[p]
+[r]

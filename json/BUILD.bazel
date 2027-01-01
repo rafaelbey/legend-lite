@@ -15,7 +15,8 @@ legend_java_library(
     deps = ["//base"],
     # //tools/engine-runner: the plan oracle's comparison writes legend-engine's answers as the pure/v1 net writes lite's
     # (slice R of the presentation program, 2026-11-18)
-    visibility = ["//compatibility/test-harness:__pkg__", "//compatibility/test-runner:__pkg__", "//core:__pkg__", "//datacube:__pkg__", "//depot-server:__pkg__", "//query-store:__pkg__", "//sdlc-server:__pkg__", "//test-runner:__pkg__", "//tools/engine-runner:__pkg__", "//warehouse:__pkg__", "//wasm:__pkg__"],
+    # //duckdb: its test alone, which reads the runners' shared cases of a clash (engine-client/test/fixtures/clashes.json)
+    visibility = ["//compatibility/test-harness:__pkg__", "//compatibility/test-runner:__pkg__", "//core:__pkg__", "//datacube:__pkg__", "//depot-server:__pkg__", "//duckdb:__pkg__", "//query-store:__pkg__", "//sdlc-server:__pkg__", "//test-runner:__pkg__", "//tools/engine-runner:__pkg__", "//warehouse:__pkg__", "//wasm:__pkg__"],
 )
 
 junit_test(

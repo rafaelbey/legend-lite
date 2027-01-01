@@ -1,0 +1,25 @@
+###Pure
+Class p::Firm
+{
+  name: String[1];
+}
+Class p::Src
+{
+  k: String[1];
+  firm: p::Firm[0..1];
+}
+Class p::Tgt
+{
+  k: String[1];
+  firm: p::Firm[0..1];
+}
+###Mapping
+Mapping p::M
+(
+  p::Tgt: Pure
+  {
+    ~src p::Src
+    k: $src.k,
+    firm: $src.firm
+  }
+)

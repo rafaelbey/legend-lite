@@ -4,6 +4,9 @@
 
 ---
 
+> Lite reads a JSON Binding's to-one properties (2026-12-24): see `normalizer/BoundDocument`. A to-many, an
+> enumeration, whether the object is there, and a graph fetch of it are refused. What follows is the study made before.
+
 ## What It Does
 
 Binding transformers deserialize semi-structured data (JSON, XML) stored in database columns into typed Pure objects. The `Binding` keyword in a property mapping tells the engine to parse the column value using a specific format binding.

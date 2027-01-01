@@ -1,9 +1,9 @@
-"""A PR'S TIER: THE AUDIT'S EFFORT FOLLOWS THE RISK (the merge flow, 2026-12-10:
-docs/decisions/merge-flow-2026-12-10.md, section 4, whose table this is).
+"""A PR'S TIER: THE RISK ITS PATHS CARRY (the merge flow, 2026-12-10: docs/decisions/merge-flow-2026-12-10.md,
+section 4, whose table this is). A review's record names a tier at least its PR's; every review runs at medium.
 
     python3 tiers.py <path>...    (prints the tier of each path, then the PR's: the highest)
 
-- tier 2 (xhigh):
+- tier 2:
   - `core/`;
   - the build and CI: every file at the repository's root but Markdown and `progress*.txt`, every `*.bzl`, and
     `.github/`, `gates/`, `tools/`, `third_party/`;
@@ -17,8 +17,8 @@ docs/decisions/merge-flow-2026-12-10.md, section 4, whose table this is).
     (`docs/BUILD.bazel`: "docs/ is prose, except for the committed LEDGERS some tests compare against");
   - the rules: `AGENTS.md`, `docs/decisions/`, `docs/register/`, `docs/designs/`, and every file `AGENTS.md` links or
     names by its own path;
-- tier 1 (high): every other path that is not a document (data under `docs/` included: tests read some of it);
-- tier 0 (medium): every other document. A document is Markdown, or the root's `progress*.txt`.
+- tier 1: every other path that is not a document (data under `docs/` included: tests read some of it);
+- tier 0: every other document. A document is Markdown, or the root's `progress*.txt`.
 
 The classes are a FLOOR (the merge flow's "Amended (2026-12-10): the tier table is a floor"): what can be read
 mechanically. A guard known only by reading it is the auditor's to raise. A new file in a class is in its tier with no
@@ -35,12 +35,12 @@ import re
 import sys
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-# each tier's effort: the most a change of those paths needs; a smaller change takes less (the merge flow, amended
-# 2026-12-12: an audit proportional to its change)
-EFFORT = {0: "medium", 1: "high", 2: "xhigh"}
+# each tier's review effort: one review at medium, whatever the tier; a second opinion, only when asked, at the effort
+# asked
+EFFORT = {0: "medium", 1: "medium", 2: "medium"}
 
-_TIER2_DIRS = ("core/", ".github/", "gates/", "tools/", "third_party/",
-               "docs/decisions/", "docs/register/", "docs/designs/")
+_RULES_DIRS = ("docs/decisions/", "docs/register/", "docs/designs/")
+_TIER2_DIRS = ("core/", ".github/", "gates/", "tools/", "third_party/") + _RULES_DIRS
 _GUARD = re.compile(r"^(?:.*(?:Guard|Ledger|Census|Ratchet|Architecture|Discipline).*Test\.(?:java|kt|py)|System\w*\.java)$")
 _LIST = re.compile(r"ratchet|ledger|census|allowlist|baseline", re.I)
 # Markdown whose text a test reads (//datacube:one_api_ledger_test reads this plan's register through copy_to_bin,
@@ -77,11 +77,16 @@ def is_document(path):
     return path.endswith(".md") or ("/" not in path and fnmatch.fnmatchcase(path, "progress*.txt"))
 
 
+def is_rule(path, named):
+    """The rules' text: `AGENTS.md`, a ruling, a register row, a design, and every file `AGENTS.md` links or names."""
+    return path == "AGENTS.md" or path in named or path.startswith(_RULES_DIRS)
+
+
 def tier(path, named, watch=frozenset(), archunit=frozenset()):
     """One path's tier. `named`: agents_docs() of the AGENTS.md the PR would land; `watch`: watched() of its
     shrink_only.py; `archunit`: the PR's paths whose text imports ArchUnit."""
     base = path.rsplit("/", 1)[-1]
-    if path == "AGENTS.md" or path in named or path in watch or path in archunit or path in READ_BY_TESTS or \
+    if is_rule(path, named) or path in watch or path in archunit or path in READ_BY_TESTS or \
             path.startswith(_TIER2_DIRS):
         return 2
     if _GUARD.match(base) or (_LIST.search(base) and not is_document(path)) or _DOCS_LEDGER.match(path):
@@ -114,7 +119,7 @@ def main(argv):
     for p in argv:
         print("%d %s" % (tier(p, named, watch, archunit), p))
     t = pr_tier(argv, named, watch, archunit)
-    print("tier %d (audit effort up to %s)" % (t, EFFORT[t]))
+    print("tier %d (review effort %s)" % (t, EFFORT[t]))
     return 0
 
 

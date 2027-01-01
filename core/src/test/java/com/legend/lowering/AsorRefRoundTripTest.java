@@ -73,7 +73,7 @@ class AsorRefRoundTripTest {
             """;
 
     /** Each item's primary key, as the reference's map spells it: the key columns in order, a string quoted -- the
-     *  rows in the order a graph fetch reads them, by their key. */
+     *  items by their id, as the fetch asks for them. */
     private static final List<String> KEYS = List.of(
             "{\"pk$_0\":1,\"pk$_1\":\"A\"}",
             "{\"pk$_0\":22,\"pk$_1\":\"bb\"}",
@@ -146,7 +146,7 @@ class AsorRefRoundTripTest {
      *  server's road (the project's database, its data the model's, loaded by the plan). */
     private static List<String> references(TestBackend backend) {
         Lean.Result r = Lean.service(MODEL.replace("CONNECTION", backend.connectionBody()), """
-                test::Item.all()
+                test::Item.all()->sortBy(i|$i.id)
                     ->graphFetch(#{test::Item {name}}#)
                     ->serialize(#{test::Item {name}}#,
                         meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true))

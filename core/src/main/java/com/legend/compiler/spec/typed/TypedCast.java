@@ -44,6 +44,12 @@ public record TypedCast(TypedSpec source, Type target, ExprType info,
         return com.legend.builtin.Pure.CAST_AS_DECLARED_WIRE.equals(function);
     }
 
+    /** Whether this is a cast the compiler makes of its own ({@link #PURE_CAST}), an object of a JSON source among them,
+     *  and not one a program writes as {@code to(@T)}. Read off the function the node is. */
+    public boolean pure() {
+        return PURE_CAST.equals(function);
+    }
+
     @Override
     public List<TypedSpec> children() {
         return List.of(source);

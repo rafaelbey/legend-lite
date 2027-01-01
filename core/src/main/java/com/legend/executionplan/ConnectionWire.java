@@ -45,16 +45,19 @@ public final class ConnectionWire {
 
         /** The record at {@code key}, which is present. */
         Fields object(String key);
+
+        /** The records at {@code key}, which is present. */
+        List<Fields> objects(String key);
     }
 
     /** The {@code _type} tags, one spelling for the writer and the reader: an exhaustive switch over each, an unknown
      *  tag refused by name ({@link #named}). */
     enum SpecificationTag { InMemory, LocalFile, LocalH2, EmbeddedH2, StaticDatasource, Trino, Snowflake, Spanner,
-        Databricks, BigQuery }
+        Databricks, BigQuery, Deephaven }
 
     enum AuthenticationTag { NoAuth, DefaultH2, TestAuth, GCPApplicationDefaultCredentials, UsernamePassword,
         DelegatedKerberos, VaultUserNamePassword, SnowflakePublic, ApiToken, MiddleTierUserNamePassword, OAuth,
-        GcpWorkloadIdentityFederation }
+        GcpWorkloadIdentityFederation, PreSharedKey }
 
     private static <E extends Enum<E>> E named(E[] family, String name, String what) {
         for (E e : family) {
@@ -79,6 +82,26 @@ public final class ConnectionWire {
         if (c.queryTimeOutInSeconds() != null) {
             o.put("queryTimeOutInSeconds", c.queryTimeOutInSeconds());
         }
+        if (!c.catalogs().isEmpty()) {
+            o.put("catalogs", c.catalogs().stream().map(ConnectionWire::catalog).toList());
+        }
+        return o;
+    }
+
+    private static Map<String, Object> catalog(Connection.Catalog c) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("name", c.name());
+        o.put("connection", c.connection());
+        o.put("uri", c.uri());
+        o.put("warehouse", c.warehouse());
+        o.put("authentication", authentication(c.authentication()));
+        o.put("signsIn", c.signsIn().stream().map(s -> {
+            Map<String, Object> way = new LinkedHashMap<>();
+            way.put("statement", s.statement());
+            way.put("values", s.values().stream().map(Enum::name).toList());
+            return way;
+        }).toList());
+        o.put("attach", c.attach());
         return o;
     }
 
@@ -147,6 +170,12 @@ public final class ConnectionWire {
                 o.put("projectId", x.projectId());
                 o.put("defaultDataset", x.defaultDataset());
             }
+            case ConnectionSpecification.Deephaven x -> {
+                o.put("_type", SpecificationTag.Deephaven.name());
+                o.put("host", x.host());
+                o.put("port", x.port());
+                o.put("useTls", x.useTls());
+            }
         }
         return o;
     }
@@ -202,6 +231,10 @@ public final class ConnectionWire {
                 o.put("serviceAccountEmail", x.serviceAccountEmail());
                 o.put("additionalGcpScopes", x.additionalGcpScopes());
             }
+            case AuthenticationSpec.PreSharedKey x -> {
+                o.put("_type", AuthenticationTag.PreSharedKey.name());
+                o.put("keyVaultReference", x.keyVaultReference());
+            }
         }
         return o;
     }
@@ -217,7 +250,13 @@ public final class ConnectionWire {
         return new Connection(f.string("name"), f.optionalString("store"),
                 databaseType(f.string("databaseType")), readSpecification(f.object("specification")),
                 readAuthentication(f.object("authentication")),
-                f.has("queryTimeOutInSeconds") ? f.whole("queryTimeOutInSeconds") : null);
+                f.has("queryTimeOutInSeconds") ? f.whole("queryTimeOutInSeconds") : null,
+                !f.has("catalogs") ? List.of() : f.objects("catalogs").stream().map(c -> new Connection.Catalog(
+                        c.string("name"), c.string("connection"), c.string("uri"), c.string("warehouse"),
+                        readAuthentication(c.object("authentication")), c.objects("signsIn").stream().map(s ->
+                                new Connection.SignIn(s.string("statement"), s.strings("values").stream().map(v ->
+                                        named(Connection.SignIn.Value.values(), v, "value of a sign-in")).toList()))
+                                .toList(), c.string("attach"))).toList());
     }
 
     /** The declared database type named {@code name}; an unknown one refused by name. */
@@ -248,6 +287,8 @@ public final class ConnectionWire {
                     o.string("protocol"), o.string("httpPath"));
             case BigQuery -> new ConnectionSpecification.BigQuery(o.string("projectId"),
                     o.string("defaultDataset"));
+            case Deephaven -> new ConnectionSpecification.Deephaven(o.string("host"), o.integer("port"),
+                    o.bool("useTls"));
         };
     }
 
@@ -273,6 +314,7 @@ public final class ConnectionWire {
             case OAuth -> new AuthenticationSpec.OAuth(o.string("oauthKey"), o.string("scopeName"));
             case GcpWorkloadIdentityFederation -> new AuthenticationSpec.GcpWorkloadIdentityFederation(
                     o.string("serviceAccountEmail"), o.strings("additionalGcpScopes"));
+            case PreSharedKey -> new AuthenticationSpec.PreSharedKey(o.string("keyVaultReference"));
         };
     }
 }

@@ -1,0 +1,167 @@
+@@seed D
+S|1|a
+S|2|b
+V|1|1|old|2020-01-01|2021-01-01|7
+V|2|1|new|2021-01-01|9999-12-31|8
+V|3|2|two|2020-01-01|9999-12-31|7
+W|7|w-old|2020-01-01|2021-01-01
+W|7|w-new|2021-01-01|9999-12-31
+W|8|w8|2020-01-01|9999-12-31
+E|1|1|x
+E|2|2|y
+@@model D
+###Pure
+Class t::Src { k: Integer[1]; name: String[1]; vs: t::SV[*]; es: t::SE[*]; }
+Class <<temporal.businesstemporal>> t::SV { id: Integer[1]; txt: String[1]; w: t::SW[0..1]; }
+Class <<temporal.businesstemporal>> t::SW { lab: String[1]; }
+Class t::SE { txt: String[1]; }
+Class t::T { k: Integer[1]; vs: t::V[*]; es: t::E[*]; now: String[*]; ever: String[*]; nowW: String[*]; nowObj: t::V[*]; }
+Class <<temporal.businesstemporal>> t::V { id: Integer[1]; txt: String[1]; w: t::W[*]; }
+Class <<temporal.businesstemporal>> t::W { lab: String[1]; }
+Class t::E { txt: String[1]; }
+Class <<temporal.businesstemporal>> t::DT { k: Integer[1]; vs: t::V[*]; es: t::E[*]; }
+Class <<temporal.businesstemporal>> t::DV { id: Integer[1]; txt: String[1]; w: t::W[*]; self: t::DV2[*]; }
+Class <<temporal.businesstemporal>> t::DV2 { id: Integer[1]; w: t::W[*]; }
+Class t::UV { id: Integer[1]; txt: String[1]; }
+Class t::UW { id: Integer[1]; lab: String[*]; labAt: String[*]; ws: t::E2[*]; }
+Class t::E2 { lab: String[1]; }
+Class <<temporal.businesstemporal>> t::RV { txt: String[1]; }
+Association t::A1 { dts: t::DT[*]; rvs: t::RV[*]; }
+Association t::A2 { ts: t::T[*]; rvs2: t::RV[*]; }
+Association t::A3 { dvs: t::DV[*]; rvs3: t::RV[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table V ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE, WID INTEGER )
+  Table W ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, LAB VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL)
+  Join SV (S.K = V.SK)
+  Join VW (V.WID = W.ID)
+  Join SE (S.K = E.KEY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Src: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, vs: [t::DB]@SV, es: [t::DB]@SE }
+  *t::SV: Relational { ~mainTable [t::DB]V id: [t::DB]V.ID, txt: [t::DB]V.TXT, w: [t::DB]@VW }
+  *t::SW: Relational { ~mainTable [t::DB]W lab: [t::DB]W.LAB }
+  *t::SE: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  *t::T: Pure { ~src t::Src k: $src.k, vsAllVersions[v]: $src.vsAllVersions, es: $src.es, now: $src.vs(%2020-06-01).txt, ever: $src.vsAllVersions.txt, nowW: $src.vs(%2020-06-01).w(%2021-06-01).lab, nowObjAllVersions[v]: $src.vs(%2020-06-01) }
+  *t::V[v]: Pure { ~src t::SV id: $src.id, txt: $src.txt, wAllVersions[w]: $src.wAllVersions }
+  *t::W[w]: Pure { ~src t::SW lab: $src.lab }
+  *t::E: Pure { ~src t::SE txt: $src.txt }
+  *t::DT[dt]: Pure { ~src t::Src k: $src.k, vsAllVersions[v]: $src.vsAllVersions, es: $src.es }
+  *t::DV[dv]: Pure { ~src t::SV id: $src.id, txt: $src.txt, wAllVersions[w]: $src.wAllVersions, selfAllVersions[dv2]: $src }
+  *t::DV2[dv2]: Pure { ~src t::SV id: $src.id, wAllVersions[w]: $src.wAllVersions }
+  *t::UV: Pure { ~src t::SV id: $src.id, txt: $src.txt }
+  *t::UW: Pure { ~src t::SV id: $src.id, lab: $src.wAllVersions.lab, labAt: $src.w(%2021-06-01).lab, ws: $src.wAllVersions }
+  *t::E2: Pure { ~src t::SW lab: $src.lab }
+  *t::RV[rv]: Relational { ~mainTable [t::DB]V +sk: Integer[1]: [t::DB]V.SK, txt: [t::DB]V.TXT }
+  t::A1: XStore { rvs[dt, rv]: $this.k == $that.sk }
+  t::A2: XStore { rvs2[t_T, rv]: $this.k == $that.sk }
+  t::A3: XStore { rvs3[dv, rv]: $this.id == $that.sk }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D dv_project t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, l: x|$x.w.lab])->sort(~i->ascending())
+@@a in order
+[1, w-old]
+[3, w-old]
+@@q D dv_project_dated t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, l: x|$x.w(%2021-06-01).lab])->sort(~i->ascending())
+@@a in order
+[1, w-new]
+[3, w-new]
+@@q D dv_project_all t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, l: x|$x.wAllVersions.lab])->sort([~i->ascending(), ~l->ascending()])
+@@a in order
+[1, w-new]
+[1, w-old]
+[3, w-new]
+[3, w-old]
+@@q D dv_business_date t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, d: x|$x.businessDate])->sort(~i->ascending())
+@@a in order
+[1, 2020-06-01]
+[3, 2020-06-01]
+@@q D dv_filter t::RT
+t::DV.all(%2020-06-01)->filter(x|$x.w.lab == 'w-old')->project(~[i: x|$x.id])->sort(~i->ascending())
+@@a in order
+[1]
+[3]
+@@q D dt_project t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.vs.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, old]
+[2, two]
+@@q D dt_project_dated t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.vs(%2021-06-01).txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, new]
+[2, two]
+@@q D dt_project_es t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.es.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, x]
+[2, y]
+@@q D dt_business_date t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, d: x|$x.businessDate])->sort(~k->ascending())
+@@a in order
+[1, 2020-06-01]
+[2, 2020-06-01]
+@@q D dt_assoc_project t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.rvs.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, old]
+[2, two]
+@@q D dt_assoc_project_dated t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.rvs(%2021-06-01).txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, new]
+[2, two]
+@@q D t_project_dated t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs(%2020-06-01).txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, old]
+[2, two]
+@@q D t_project_all t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vsAllVersions.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, new]
+[1, old]
+[2, two]
+@@q D t_project_dated_hop t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs(%2020-06-01).w(%2021-06-01).lab])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, w-new]
+[2, w-new]
+@@q D t_project_dated_passed t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs(%2020-06-01).w.lab])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, w-old]
+[2, w-old]
+@@q D t_project_now t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.now])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, old]
+[2, two]
+@@q D t_exists_dated t::RT
+t::T.all()->filter(x|$x.vs(%2020-06-01)->exists(v|$v.txt == 'old'))->project(~[k: x|$x.k])
+@@a
+[1]
+@@q D uw_project t::RT
+t::UW.all()->project(~[i: x|$x.id, l: x|$x.labAt])->sort([~i->ascending(), ~l->ascending()])
+@@a in order
+[1, w-new]
+[2, w8]
+[3, w-new]
+@@q D uv_project t::RT
+t::UV.all()->project(~[i: x|$x.id, l: x|$x.txt])->sort([~i->ascending(), ~l->ascending()])
+@@a in order
+[1, old]
+[2, new]
+[3, two]

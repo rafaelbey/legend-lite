@@ -360,11 +360,13 @@ final class NotNullColumns {
             }
             return null;
         }
-        if (bare instanceof SqlExpr.Cast c && c.target() == SqlType.Scalar.DOUBLE && SqlExpr.raisesNothing(c)
-                && c.value().type() instanceof TypeFact.Typed t && numeric(t.type())) {
-            return List.of(c.value());
-        }
-        return null;
+        return bare instanceof SqlExpr.Cast c && floatOf(c) instanceof SqlExpr number ? List.of(number) : null;
+    }
+
+    /** The number that {@code c} casts to a Float, NULL exactly where the cast is; null for any other cast. */
+    static @com.legend.base.Nullable SqlExpr floatOf(SqlExpr.Cast c) {
+        return c.target() == SqlType.Scalar.DOUBLE && SqlExpr.raisesNothing(c)
+                && c.value().type() instanceof TypeFact.Typed t && numeric(t.type()) ? c.value() : null;
     }
 
     /** The GREATEST under {@code e}'s casts to a Float; null where there is none. */

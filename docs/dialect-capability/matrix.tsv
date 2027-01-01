@@ -52,8 +52,9 @@ H2	H2	call	CBRT	spelled	cbrt		3
 H2	H2	call	EXP	spelled	exp		4
 H2	H2	call	LN	spelled	ln		3
 H2	H2	call	LOG10	spelled	log10		2
-H2	H2	call	POW	spelled	power		9
+H2	H2	call	POW	emulated	by its operands: CAST('1e' || … AS DOUBLE PRECISION) / …power		9
 H2	H2	call	PI	spelled	pi		1
+H2	H2	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 H2	H2	call	SIN	spelled	sin		3
 H2	H2	call	COS	spelled	cos		3
 H2	H2	call	TAN	spelled	tan		2
@@ -125,6 +126,7 @@ H2	H2	call	RANDOM	spelled	RAND		0
 H2	H2	call	EXTRACT	emulated	datePart, part: extract(… FROM …)		24
 H2	H2	call	TODAY	spelled	current_date		0
 H2	H2	call	NOW	spelled	now		0
+H2	H2	call	CLOCK	spelled	now		0
 H2	H2	call	DATE_TRUNC_DAY	emulated	castAs: DATE		4
 H2	H2	call	MAKE_DATE	spelled	make_date		2
 H2	H2	call	MAKE_TIMESTAMP	refused	a date-time constructor reached H2, which has no make_timestamp()		10
@@ -151,7 +153,9 @@ H2	H2	call	REPEAT_STR	spelled	repeat		4
 H2	H2	call	JARO_WINKLER	spelled	jaro_winkler_similarity		2
 H2	H2	call	DECODE_BASE64	refused	decodeBase64 reached H2, which has no from_base64()		4
 H2	H2	call	CURRENT_USER_FN	spelled	current_user		2
+H2	H2	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 H2	H2	call	LIST_LENGTH	emulated	listLength		27
+H2	H2	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 H2	H2	call	LIST_ZIP	refused	reached a dialect without a list encoding	via AnsiSqlRenderer.listCall	0
 H2	H2	call	LIST_DISTINCT	refused	reached a dialect without a list encoding	via AnsiSqlRenderer.listCall	0
 H2	H2	call	LIST_APPEND	refused	reached a dialect without a list encoding	via AnsiSqlRenderer.listCall	8
@@ -183,6 +187,7 @@ H2	H2	call	STRPTIME	spelled	parsedatetime		0
 H2	H2	call	PARSE_DATE	emulated	castAs: TIMESTAMP		4
 H2	H2	call	LIST_REVERSE	refused	reached a dialect without a list encoding	via AnsiSqlRenderer.listCall	4
 H2	H2	call	TYPEOF	refused	reached a dialect without a list encoding	via AnsiSqlRenderer.listCall	0
+H2	H2	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 H2	H2	call	ROUND_HALF_UP	spelled	ROUND		1
 H2	H2	call	ROUND_RAW	emulated	asGiven: ROUND, DECIMAL		0
 H2	H2	call	DECIMAL_RAW	emulated	asGiven: ROUND, DECIMAL		0
@@ -198,7 +203,7 @@ H2	H2	call	CELL_TEXT	not_here	renderer bug: is expanded before any dialect reads
 H2	H2	call	VARIANT_ELEMENTS	refused	variant navigation reached a dialect without JSON support	via AnsiSqlRenderer.variantElements	2
 H2	H2	call	VARIANT_GET	emulated	variantGet		14
 H2	H2	call	JSON_TYPE	emulated	jsonType		1
-H2	H2	call	JSON_ARRAY_LENGTH	spelled	json_array_length		0
+H2	H2	call	JSON_ARRAY_LENGTH	spelled	CARDINALITY		0
 H2	H2	call	JSON_PRETTY	spelled	json_pretty		0
 H2	H2	reducer	SUM	emulated	h2Aggregate: SUM		212
 H2	H2	reducer	COUNT	emulated	h2Aggregate: COUNT		14
@@ -212,7 +217,7 @@ H2	H2	reducer	VAR_SAMP	emulated	h2Aggregate: VAR_SAMP		2
 H2	H2	reducer	VAR_POP	emulated	h2Aggregate: VAR_POP		2
 H2	H2	reducer	MEDIAN	emulated	h2Aggregate: MEDIAN		6
 H2	H2	reducer	MODE	emulated	h2Aggregate: MODE		6
-H2	H2	reducer	STRING_AGG	emulated	h2Aggregate: STRING_AGG		506
+H2	H2	reducer	STRING_AGG	emulated	stringAgg		506
 H2	H2	reducer	LIST	emulated	by its operands: composed / …LIST		1
 H2	H2	reducer	QUANTILE_CONT	emulated	by its operands: …PERCENTILE_CONT / …QUANTILE_CONT		1
 H2	H2	reducer	QUANTILE_DISC	emulated	by its operands: …PERCENTILE_DISC / …QUANTILE_DISC		1
@@ -229,6 +234,7 @@ H2	H2	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the renderer		0
 H2	H2	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 H2	H2	reducer	VARIANCE	emulated	h2Aggregate: VARIANCE		0
 H2	H2	reducer	STDDEV	emulated	h2Aggregate: STDDEV		0
+H2	H2	reducer	EMA	refused	aggregate reached : no spelling yet		0
 H2	H2	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 H2	H2	reducer	RANK	not_here	is a window function: windowCall writes it		0
 H2	H2	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -290,8 +296,9 @@ Postgres	Postgres	call	CBRT	spelled	cbrt		3
 Postgres	Postgres	call	EXP	emulated	exp(CAST(… AS DOUBLE PRECISION))		4
 Postgres	Postgres	call	LN	emulated	ln(CAST(… AS DOUBLE PRECISION))		3
 Postgres	Postgres	call	LOG10	emulated	log10(CAST(… AS DOUBLE PRECISION))		2
-Postgres	Postgres	call	POW	emulated	power(CAST(… AS DOUBLE PRECISION), CAST(… AS DOUBLE PRECISION))		9
+Postgres	Postgres	call	POW	emulated	pow		9
 Postgres	Postgres	call	PI	spelled	pi		1
+Postgres	Postgres	call	ERF	spelled	erf		0
 Postgres	Postgres	call	SIN	spelled	sin		3
 Postgres	Postgres	call	COS	spelled	cos		3
 Postgres	Postgres	call	TAN	spelled	tan		2
@@ -361,8 +368,9 @@ Postgres	Postgres	call	SHA1	emulated	encode(digest(convert_to(…, 'UTF8'), 'sha
 Postgres	Postgres	call	SHA256	emulated	encode(sha256(convert_to(…, 'UTF8')), 'hex')		1
 Postgres	Postgres	call	RANDOM	spelled	random		0
 Postgres	Postgres	call	EXTRACT	emulated	extractArm		24
-Postgres	Postgres	call	TODAY	spelled	current_date		0
+Postgres	Postgres	call	TODAY	emulated	keptText: CAST((now() AT TIME ZONE 'UTC') AS DATE)current_date		0
 Postgres	Postgres	call	NOW	emulated	(now() AT TIME ZONE 'UTC')		0
+Postgres	Postgres	call	CLOCK	emulated	(clock_timestamp() AT TIME ZONE 'UTC')		0
 Postgres	Postgres	call	DATE_TRUNC_DAY	emulated	castAs: DATE		4
 Postgres	Postgres	call	MAKE_DATE	emulated	make_date(, CAST(… AS INTEGER))		2
 Postgres	Postgres	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -387,9 +395,11 @@ Postgres	Postgres	call	DEGREES	spelled	degrees		1
 Postgres	Postgres	call	INT_DIVIDE	emulated	CAST(div(…, …) AS BIGINT)		40
 Postgres	Postgres	call	REPEAT_STR	spelled	repeat		4
 Postgres	Postgres	call	JARO_WINKLER	emulated	jaroWinkler		2
-Postgres	Postgres	call	DECODE_BASE64	emulated	convert_from(decode(…, 'base64'), 'UTF8')		4
-Postgres	Postgres	call	CURRENT_USER_FN	spelled	current_user		2
+Postgres	Postgres	call	DECODE_BASE64	emulated	paddedBase64: convert_from(decode(…, 'base64'), 'UTF8')		4
+Postgres	Postgres	call	CURRENT_USER_FN	emulated	keptText: current_user		2
+Postgres	Postgres	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 Postgres	Postgres	call	LIST_LENGTH	emulated	listOf: cardinality(…)		27
+Postgres	Postgres	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 Postgres	Postgres	call	LIST_ZIP	refused	collections over the jsonb carrier are leg P4 reached Postgres:		0
 Postgres	Postgres	call	LIST_DISTINCT	emulated	unnest: (CASE WHEN … IS NULL THEN NULL ELSE ARRAY(SELECT FROM … WITH ORDINALITY AS __...	via Postgres.listCall	0
 Postgres	Postgres	call	LIST_APPEND	emulated	encode: array_append(…, …)	via Postgres.listCall	8
@@ -410,17 +420,18 @@ Postgres	Postgres	call	LIST_SLICE	emulated	(…)[…:…]	via Postgres.listCall	
 Postgres	Postgres	call	REPEAT_VALUE	emulated	array_fill(…, ARRAY[CAST(… AS INTEGER)])		0
 Postgres	Postgres	call	LIST_BOOL_AND	emulated	overReduce: …bool_and()	via Postgres.listCall	0
 Postgres	Postgres	call	LIST_BOOL_OR	emulated	overReduce: …bool_or()	via Postgres.listCall	0
-Postgres	Postgres	call	IS_DISTINCT_FROM	emulated	nullSafe		7
+Postgres	Postgres	call	IS_DISTINCT_FROM	emulated	sameOrBothMissing		7
 Postgres	Postgres	call	ALL_DISTINCT	emulated	allDistinct		0
-Postgres	Postgres	call	NULL_SAFE_EQUAL	emulated	nullSafe		3
-Postgres	Postgres	call	NULL_SAFE_NOT_EQUAL	emulated	nullSafe		10
-Postgres	Postgres	call	SAME_IN_ORDER	emulated	nullSafe		0
-Postgres	Postgres	call	SAME_IN_ANY_ORDER	emulated	nullSafe		0
+Postgres	Postgres	call	NULL_SAFE_EQUAL	emulated	sameOrBothMissing		3
+Postgres	Postgres	call	NULL_SAFE_NOT_EQUAL	emulated	sameOrBothMissing		10
+Postgres	Postgres	call	SAME_IN_ORDER	emulated	sameOrBothMissing		0
+Postgres	Postgres	call	SAME_IN_ANY_ORDER	emulated	sameOrBothMissing		0
 Postgres	Postgres	call	STRFTIME	emulated	strftime		193
 Postgres	Postgres	call	STRPTIME	refused	to_timestamp(text, fmt) is lenient and zone-bound; not yet probed against the reference reached Postgres:		0
 Postgres	Postgres	call	PARSE_DATE	emulated	castAs: TIMESTAMP		4
 Postgres	Postgres	call	LIST_REVERSE	emulated	overElements, held: …__o__o DESC	via Postgres.listCall	4
 Postgres	Postgres	call	TYPEOF	refused	collections over the jsonb carrier are leg P4 reached Postgres:		0
+Postgres	Postgres	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 Postgres	Postgres	call	ROUND_HALF_UP	emulated	rounds		1
 Postgres	Postgres	call	ROUND_RAW	emulated	rounds		0
 Postgres	Postgres	call	DECIMAL_RAW	emulated	rounds		0
@@ -467,6 +478,7 @@ Postgres	Postgres	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the 
 Postgres	Postgres	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 Postgres	Postgres	reducer	VARIANCE	spelled	VARIANCE		0
 Postgres	Postgres	reducer	STDDEV	spelled	STDDEV		0
+Postgres	Postgres	reducer	EMA	refused	aggregate reached : no spelling yet		0
 Postgres	Postgres	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 Postgres	Postgres	reducer	RANK	not_here	is a window function: windowCall writes it		0
 Postgres	Postgres	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -530,6 +542,7 @@ Snowflake	Snowflake	call	LN	spelled	ln		3
 Snowflake	Snowflake	call	LOG10	emulated	LOG(10, …)		2
 Snowflake	Snowflake	call	POW	spelled	power		9
 Snowflake	Snowflake	call	PI	spelled	pi		1
+Snowflake	Snowflake	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 Snowflake	Snowflake	call	SIN	spelled	sin		3
 Snowflake	Snowflake	call	COS	spelled	cos		3
 Snowflake	Snowflake	call	TAN	spelled	tan		2
@@ -599,8 +612,9 @@ Snowflake	Snowflake	call	SHA1	spelled	sha1		1
 Snowflake	Snowflake	call	SHA256	emulated	SHA2(…, 256)		1
 Snowflake	Snowflake	call	RANDOM	emulated	(UNIFORM(0, 9007199254740991, RANDOM()) / 9007199254740992::FLOAT)		0
 Snowflake	Snowflake	call	EXTRACT	emulated	extract		24
-Snowflake	Snowflake	call	TODAY	spelled	current_date		0
-Snowflake	Snowflake	call	NOW	emulated	CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)		0
+Snowflake	Snowflake	call	TODAY	emulated	anySession: CAST(SYSDATE() AS DATE)current_date		0
+Snowflake	Snowflake	call	NOW	emulated	anySession: SYSDATE()CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)		0
+Snowflake	Snowflake	call	CLOCK	emulated	anySession: SYSDATE()CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)		0
 Snowflake	Snowflake	call	DATE_TRUNC_DAY	emulated	castAs: DATE		4
 Snowflake	Snowflake	call	MAKE_DATE	spelled	date_from_parts		2
 Snowflake	Snowflake	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -626,8 +640,10 @@ Snowflake	Snowflake	call	INT_DIVIDE	emulated	intDivide		40
 Snowflake	Snowflake	call	REPEAT_STR	spelled	repeat		4
 Snowflake	Snowflake	call	JARO_WINKLER	emulated	jaroWinkler		2
 Snowflake	Snowflake	call	DECODE_BASE64	spelled	base64_decode_string		4
-Snowflake	Snowflake	call	CURRENT_USER_FN	spelled	CURRENT_USER		2
+Snowflake	Snowflake	call	CURRENT_USER_FN	emulated	COALESCE(SYS_CONTEXT('SNOWFLAKE$ORGANIZATION_SESSION','PRINCIPAL_NAME'), SYS_...		2
+Snowflake	Snowflake	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 Snowflake	Snowflake	call	LIST_LENGTH	spelled	array_size		52
+Snowflake	Snowflake	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 Snowflake	Snowflake	call	LIST_ZIP	refused	ARRAYS_ZIP names its fields $1, $2 (the IR's are 1, 2) reached Snowflake:	via Snowflake.list	0
 Snowflake	Snowflake	call	LIST_DISTINCT	emulated	ARRAY_DISTINCT(ARRAY_COMPACT(…))	via Snowflake.list	0
 Snowflake	Snowflake	call	LIST_APPEND	spelled	ARRAY_APPEND	via Snowflake.list	8
@@ -659,6 +675,7 @@ Snowflake	Snowflake	call	STRPTIME	emulated	strptime		0
 Snowflake	Snowflake	call	PARSE_DATE	emulated	CAST(CONVERT_TIMEZONE('UTC', TO_TIMESTAMP_TZ(…)) AS TIMESTAMP_NTZ)		4
 Snowflake	Snowflake	call	LIST_REVERSE	spelled	array_reverse		4
 Snowflake	Snowflake	call	TYPEOF	emulated	TYPEOF(TO_VARIANT(…))	via Snowflake.list	0
+Snowflake	Snowflake	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 Snowflake	Snowflake	call	ROUND_HALF_UP	emulated	roundHalfUp		1
 Snowflake	Snowflake	call	ROUND_RAW	emulated	asGiven: ROUND		0
 Snowflake	Snowflake	call	DECIMAL_RAW	emulated	asGiven: ROUND		0
@@ -688,7 +705,7 @@ Snowflake	Snowflake	reducer	VAR_SAMP	spelled	VAR_SAMP (unordered)		2
 Snowflake	Snowflake	reducer	VAR_POP	spelled	VAR_POP (unordered)		2
 Snowflake	Snowflake	reducer	MEDIAN	emulated	numericArg: …MEDIAN(…)		6
 Snowflake	Snowflake	reducer	MODE	spelled	MODE (unordered)		6
-Snowflake	Snowflake	reducer	STRING_AGG	emulated	listagg: (CASE WHEN COUNT(…) = 0 THEN NULL ELSE … END)		506
+Snowflake	Snowflake	reducer	STRING_AGG	emulated	joined: (CASE WHEN COUNT(, ) = 0 THEN NULL ELSE ,  END)		506
 Snowflake	Snowflake	reducer	LIST	emulated	arrayAgg		1
 Snowflake	Snowflake	reducer	QUANTILE_CONT	emulated	percentile: PERCENTILE_CONT		1
 Snowflake	Snowflake	reducer	QUANTILE_DISC	emulated	percentile: PERCENTILE_DISC		1
@@ -705,6 +722,7 @@ Snowflake	Snowflake	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached th
 Snowflake	Snowflake	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 Snowflake	Snowflake	reducer	VARIANCE	spelled	VARIANCE (unordered)		0
 Snowflake	Snowflake	reducer	STDDEV	spelled	STDDEV (unordered)		0
+Snowflake	Snowflake	reducer	EMA	refused	aggregate reached : no spelling yet		0
 Snowflake	Snowflake	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 Snowflake	Snowflake	reducer	RANK	not_here	is a window function: windowCall writes it		0
 Snowflake	Snowflake	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -766,8 +784,9 @@ Trino	Trino	call	CBRT	spelled	cbrt		3
 Trino	Trino	call	EXP	spelled	exp		4
 Trino	Trino	call	LN	spelled	ln		3
 Trino	Trino	call	LOG10	spelled	log10		2
-Trino	Trino	call	POW	spelled	power		9
+Trino	Trino	call	POW	emulated	by its operands: CAST('1e' || CAST(… AS VARCHAR) AS DOUBLE) / …power		9
 Trino	Trino	call	PI	spelled	pi		1
+Trino	Trino	call	ERF	emulated	erfByNormalCdf		0
 Trino	Trino	call	SIN	spelled	sin		3
 Trino	Trino	call	COS	spelled	cos		3
 Trino	Trino	call	TAN	spelled	tan		2
@@ -839,6 +858,7 @@ Trino	Trino	call	RANDOM	spelled	random		0
 Trino	Trino	call	EXTRACT	emulated	extract		24
 Trino	Trino	call	TODAY	spelled	current_date		0
 Trino	Trino	call	NOW	emulated	CAST(current_timestamp AS TIMESTAMP(6))		0
+Trino	Trino	call	CLOCK	emulated	CAST(current_timestamp AS TIMESTAMP(6))		0
 Trino	Trino	call	DATE_TRUNC_DAY	emulated	CAST(… AS DATE)		4
 Trino	Trino	call	MAKE_DATE	emulated	date_add('day', … - 1, date_add('month', … - 1, date_add('year', … - 1970, DA...		2
 Trino	Trino	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -863,9 +883,11 @@ Trino	Trino	call	DEGREES	spelled	degrees		1
 Trino	Trino	call	INT_DIVIDE	emulated	divisor: (… / …)		40
 Trino	Trino	call	REPEAT_STR	emulated	(CASE WHEN … IS NULL THEN NULL ELSE array_join(repeat(…, greatest(…, 0)), '')...		4
 Trino	Trino	call	JARO_WINKLER	emulated	jaroWinkler		2
-Trino	Trino	call	DECODE_BASE64	emulated	from_utf8(from_base64(…))		4
+Trino	Trino	call	DECODE_BASE64	emulated	paddedBase64: from_utf8(from_base64(…))		4
 Trino	Trino	call	CURRENT_USER_FN	spelled	current_user		2
+Trino	Trino	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 Trino	Trino	call	LIST_LENGTH	emulated	list: cardinality(…)		52
+Trino	Trino	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 Trino	Trino	call	LIST_ZIP	emulated	composed in a block	via Trino.listCall	0
 Trino	Trino	call	LIST_DISTINCT	emulated	present: array_distinct(…)	via Trino.listCall	0
 Trino	Trino	call	LIST_APPEND	emulated	list: concat(…, ARRAY[…])	via Trino.listCall	8
@@ -897,6 +919,7 @@ Trino	Trino	call	STRPTIME	emulated	strptime		0
 Trino	Trino	call	PARSE_DATE	emulated	CAST(… AS TIMESTAMP(9))		4
 Trino	Trino	call	LIST_REVERSE	spelled	reverse		4
 Trino	Trino	call	TYPEOF	spelled	typeof	via Trino.listCall	0
+Trino	Trino	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 Trino	Trino	call	ROUND_HALF_UP	emulated	roundHalfUp		1
 Trino	Trino	call	ROUND_RAW	emulated	asGiven: round		0
 Trino	Trino	call	DECIMAL_RAW	emulated	asGiven: round		0
@@ -943,6 +966,7 @@ Trino	Trino	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the render
 Trino	Trino	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 Trino	Trino	reducer	VARIANCE	spelled	VARIANCE (unordered)		0
 Trino	Trino	reducer	STDDEV	spelled	STDDEV (unordered)		0
+Trino	Trino	reducer	EMA	refused	aggregate reached : no spelling yet		0
 Trino	Trino	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 Trino	Trino	reducer	RANK	not_here	is a window function: windowCall writes it		0
 Trino	Trino	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -1006,6 +1030,7 @@ BigQuery	BigQuery	call	LN	emulated	LN(CAST(… AS FLOAT64))		3
 BigQuery	BigQuery	call	LOG10	emulated	LOG10(CAST(… AS FLOAT64))		2
 BigQuery	BigQuery	call	POW	emulated	POW(CAST(… AS FLOAT64), CAST(… AS FLOAT64))		9
 BigQuery	BigQuery	call	PI	emulated	ACOS(-1)		1
+BigQuery	BigQuery	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 BigQuery	BigQuery	call	SIN	spelled	SIN		3
 BigQuery	BigQuery	call	COS	spelled	COS		3
 BigQuery	BigQuery	call	TAN	spelled	TAN		2
@@ -1077,6 +1102,7 @@ BigQuery	BigQuery	call	RANDOM	spelled	RAND		0
 BigQuery	BigQuery	call	EXTRACT	emulated	extract		24
 BigQuery	BigQuery	call	TODAY	spelled	CURRENT_DATE		0
 BigQuery	BigQuery	call	NOW	emulated	typeOf: CURRENT_TIMESTAMP()CURRENT_DATETIME()		0
+BigQuery	BigQuery	call	CLOCK	emulated	typeOf: CURRENT_TIMESTAMP()CURRENT_DATETIME()		0
 BigQuery	BigQuery	call	DATE_TRUNC_DAY	emulated	castAs: DATE		4
 BigQuery	BigQuery	call	MAKE_DATE	emulated	DATE(, CAST(… AS INT64))		2
 BigQuery	BigQuery	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -1103,7 +1129,9 @@ BigQuery	BigQuery	call	REPEAT_STR	spelled	REPEAT		4
 BigQuery	BigQuery	call	JARO_WINKLER	refused	BigQuery has no Jaro-Winkler similarity reached BigQuery:		2
 BigQuery	BigQuery	call	DECODE_BASE64	emulated	CAST(FROM_BASE64(…) AS STRING)		4
 BigQuery	BigQuery	call	CURRENT_USER_FN	spelled	SESSION_USER		2
+BigQuery	BigQuery	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 BigQuery	BigQuery	call	LIST_LENGTH	spelled	ARRAY_LENGTH		36
+BigQuery	BigQuery	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 BigQuery	BigQuery	call	LIST_ZIP	refused	list_zip names its struct fields by position, unmeasured reached BigQuery:		0
 BigQuery	BigQuery	call	LIST_DISTINCT	emulated	unlessNull, param, elements: …ARRAY(SELECT __e FROM …__e__o WHERE __e IS NOT NULL GROUP BY __e ORDER BY MI...		0
 BigQuery	BigQuery	call	LIST_APPEND	emulated	listAppend		8
@@ -1135,6 +1163,7 @@ BigQuery	BigQuery	call	STRPTIME	emulated	strptime		0
 BigQuery	BigQuery	call	PARSE_DATE	emulated	DATETIME(CAST(… AS TIMESTAMP))		4
 BigQuery	BigQuery	call	LIST_REVERSE	spelled	ARRAY_REVERSE		4
 BigQuery	BigQuery	call	TYPEOF	refused	its type names are BigQuery's reached BigQuery:		0
+BigQuery	BigQuery	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 BigQuery	BigQuery	call	ROUND_HALF_UP	emulated	rounds		1
 BigQuery	BigQuery	call	ROUND_RAW	emulated	rounds		0
 BigQuery	BigQuery	call	DECIMAL_RAW	emulated	rounds		0
@@ -1181,6 +1210,7 @@ BigQuery	BigQuery	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the 
 BigQuery	BigQuery	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 BigQuery	BigQuery	reducer	VARIANCE	spelled	VARIANCE (unordered)		0
 BigQuery	BigQuery	reducer	STDDEV	spelled	STDDEV (unordered)		0
+BigQuery	BigQuery	reducer	EMA	refused	aggregate reached : no spelling yet		0
 BigQuery	BigQuery	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 BigQuery	BigQuery	reducer	RANK	not_here	is a window function: windowCall writes it		0
 BigQuery	BigQuery	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -1244,6 +1274,7 @@ Databricks	Databricks	call	LN	spelled	ln		3
 Databricks	Databricks	call	LOG10	spelled	log10		2
 Databricks	Databricks	call	POW	spelled	power		9
 Databricks	Databricks	call	PI	spelled	pi		1
+Databricks	Databricks	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 Databricks	Databricks	call	SIN	spelled	sin		3
 Databricks	Databricks	call	COS	spelled	cos		3
 Databricks	Databricks	call	TAN	spelled	tan		2
@@ -1315,6 +1346,7 @@ Databricks	Databricks	call	RANDOM	spelled	rand		0
 Databricks	Databricks	call	EXTRACT	emulated	extract		24
 Databricks	Databricks	call	TODAY	spelled	current_date		0
 Databricks	Databricks	call	NOW	spelled	current_timestamp		0
+Databricks	Databricks	call	CLOCK	spelled	current_timestamp		0
 Databricks	Databricks	call	DATE_TRUNC_DAY	emulated	castAs: DATE		4
 Databricks	Databricks	call	MAKE_DATE	spelled	make_date		2
 Databricks	Databricks	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -1341,7 +1373,9 @@ Databricks	Databricks	call	REPEAT_STR	spelled	repeat		4
 Databricks	Databricks	call	JARO_WINKLER	emulated	jaroWinkler		2
 Databricks	Databricks	call	DECODE_BASE64	emulated	CAST(unbase64(…) AS STRING)		4
 Databricks	Databricks	call	CURRENT_USER_FN	spelled	current_user		2
+Databricks	Databricks	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 Databricks	Databricks	call	LIST_LENGTH	emulated	list: array_size(…)		52
+Databricks	Databricks	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 Databricks	Databricks	call	LIST_ZIP	refused	list_zip reached Databricks: arrays_zip names its fields	via Databricks.listCall	0
 Databricks	Databricks	call	LIST_DISTINCT	emulated	list, param: array_distinct(filter(…, __x -> __x IS NOT NULL))	via Databricks.listCall	0
 Databricks	Databricks	call	LIST_APPEND	emulated	list: array_append(…, …)	via Databricks.listCall	8
@@ -1373,6 +1407,7 @@ Databricks	Databricks	call	STRPTIME	emulated	strptime		0
 Databricks	Databricks	call	PARSE_DATE	emulated	castAs: TIMESTAMP		4
 Databricks	Databricks	call	LIST_REVERSE	spelled	reverse		4
 Databricks	Databricks	call	TYPEOF	spelled	typeof	via Databricks.listCall	0
+Databricks	Databricks	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 Databricks	Databricks	call	ROUND_HALF_UP	spelled	ROUND		1
 Databricks	Databricks	call	ROUND_RAW	emulated	asGiven: ROUND		0
 Databricks	Databricks	call	DECIMAL_RAW	emulated	asGiven: ROUND		0
@@ -1419,6 +1454,7 @@ Databricks	Databricks	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached 
 Databricks	Databricks	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 Databricks	Databricks	reducer	VARIANCE	spelled	VARIANCE (unordered)		0
 Databricks	Databricks	reducer	STDDEV	spelled	STDDEV (unordered)		0
+Databricks	Databricks	reducer	EMA	refused	aggregate reached : no spelling yet		0
 Databricks	Databricks	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 Databricks	Databricks	reducer	RANK	not_here	is a window function: windowCall writes it		0
 Databricks	Databricks	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -1480,8 +1516,9 @@ DuckDb	DuckDB	call	CBRT	spelled	cbrt		3
 DuckDb	DuckDB	call	EXP	spelled	exp		4
 DuckDb	DuckDB	call	LN	spelled	ln		3
 DuckDb	DuckDB	call	LOG10	spelled	log10		2
-DuckDb	DuckDB	call	POW	spelled	power		9
+DuckDb	DuckDB	call	POW	emulated	by its operands: CAST('1e' || … AS DOUBLE) / …power		9
 DuckDb	DuckDB	call	PI	spelled	pi		1
+DuckDb	DuckDB	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 DuckDb	DuckDB	call	SIN	spelled	sin		3
 DuckDb	DuckDB	call	COS	spelled	cos		3
 DuckDb	DuckDB	call	TAN	spelled	tan		2
@@ -1502,7 +1539,7 @@ DuckDb	DuckDB	call	XOR	emulated	xorAsAndOr		8
 DuckDb	DuckDB	call	BIT_AND	spelled	an operator (&)	via DuckDb.bitOp	16
 DuckDb	DuckDB	call	BIT_OR	spelled	an operator (|)	via DuckDb.bitOp	16
 DuckDb	DuckDB	call	BIT_XOR	spelled	xor	via DuckDb.bitOp	16
-DuckDb	DuckDB	call	BIT_SHIFT_LEFT	spelled	an operator (<<)	via DuckDb.bitOp	10
+DuckDb	DuckDB	call	BIT_SHIFT_LEFT	emulated	shiftLeft	via DuckDb.bitOp	10
 DuckDb	DuckDB	call	BIT_SHIFT_RIGHT	spelled	an operator (>>)	via DuckDb.bitOp	10
 DuckDb	DuckDB	call	BIT_NOT	emulated	bitNot		15
 DuckDb	DuckDB	call	REGEXP_EXTRACT	spelled	regexp_extract		45
@@ -1550,9 +1587,10 @@ DuckDb	DuckDB	call	MD5	spelled	md5		1
 DuckDb	DuckDB	call	SHA1	spelled	sha1		1
 DuckDb	DuckDB	call	SHA256	spelled	sha256		1
 DuckDb	DuckDB	call	RANDOM	spelled	random		0
-DuckDb	DuckDB	call	EXTRACT	emulated	stringLit, datePart, part: date_part(…, …)		24
-DuckDb	DuckDB	call	TODAY	spelled	current_date		0
-DuckDb	DuckDB	call	NOW	emulated	CAST(now() AS TIMESTAMP)		0
+DuckDb	DuckDB	call	EXTRACT	emulated	by its operands: CAST(NULL AS BIGINT) / date_part(…, …)		24
+DuckDb	DuckDB	call	TODAY	emulated	keptText: CAST(make_timestamp(epoch_us(now())) AS DATE)current_date		0
+DuckDb	DuckDB	call	NOW	emulated	keptText: make_timestamp(epoch_us(now()))CAST(now() AS TIMESTAMP)		0
+DuckDb	DuckDB	call	CLOCK	emulated	keptText: make_timestamp(epoch_us(now()))CAST(now() AS TIMESTAMP)		0
 DuckDb	DuckDB	call	DATE_TRUNC_DAY	emulated	castAs: DATE		4
 DuckDb	DuckDB	call	MAKE_DATE	spelled	make_date		2
 DuckDb	DuckDB	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -1579,7 +1617,9 @@ DuckDb	DuckDB	call	REPEAT_STR	spelled	repeat		4
 DuckDb	DuckDB	call	JARO_WINKLER	spelled	jaro_winkler_similarity		2
 DuckDb	DuckDB	call	DECODE_BASE64	emulated	decodeBase64		4
 DuckDb	DuckDB	call	CURRENT_USER_FN	spelled	current_user		2
+DuckDb	DuckDB	call	ASKED_BEFORE	emulated	asked: CAST(getvariable('') AS BIGINT)		0
 DuckDb	DuckDB	call	LIST_LENGTH	spelled	len		52
+DuckDb	DuckDB	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 DuckDb	DuckDB	call	LIST_ZIP	spelled	list_zip	via DuckDb.listCall	0
 DuckDb	DuckDB	call	LIST_DISTINCT	spelled	list_distinct	via DuckDb.listCall	0
 DuckDb	DuckDB	call	LIST_APPEND	spelled	list_append	via DuckDb.listCall	8
@@ -1589,7 +1629,7 @@ DuckDb	DuckDB	call	LIST_MAX	spelled	list_max	via DuckDb.listCall	58
 DuckDb	DuckDB	call	LIST_AVG	spelled	list_avg	via DuckDb.listCall	3
 DuckDb	DuckDB	call	LIST_MEDIAN	spelled	list_median	via DuckDb.listCall	6
 DuckDb	DuckDB	call	LIST_MODE	emulated	list_aggregate(…, 'mode')	via DuckDb.listCall	6
-DuckDb	DuckDB	call	LIST_SORT	spelled	list_sort	via DuckDb.listCall	15
+DuckDb	DuckDB	call	LIST_SORT	emulated	by its operands: list_sort(…, 'ASC', 'NULLS LAST') / …list_sort	via DuckDb.listCall	15
 DuckDb	DuckDB	call	LIST_SORT_DESC	spelled	list_reverse_sort	via DuckDb.listCall	5
 DuckDb	DuckDB	call	LIST_TAIL	emulated	…[2:]	via DuckDb.listCall	1
 DuckDb	DuckDB	call	LIST_INIT	emulated	…[:-2]	via DuckDb.listCall	0
@@ -1597,7 +1637,7 @@ DuckDb	DuckDB	call	RANGE_FN	spelled	range	via DuckDb.listCall	33
 DuckDb	DuckDB	call	LIST_PRODUCT	emulated	list_aggregate(…, 'product')	via DuckDb.listCall	0
 DuckDb	DuckDB	call	LIST_REDUCE	spelled	list_reduce	via DuckDb.listCall	17
 DuckDb	DuckDB	call	LIST_SLICE	spelled	array_slice	via DuckDb.listCall	13
-DuckDb	DuckDB	call	REPEAT_VALUE	emulated	list_transform(range(…), _i -> …)	via DuckDb.listCall	0
+DuckDb	DuckDB	call	REPEAT_VALUE	emulated	list_transform(range(…), lambda _i: …)	via DuckDb.listCall	0
 DuckDb	DuckDB	call	LIST_BOOL_AND	emulated	list_aggregate(…, 'bool_and')	via DuckDb.listCall	0
 DuckDb	DuckDB	call	LIST_BOOL_OR	emulated	list_aggregate(…, 'bool_or')	via DuckDb.listCall	0
 DuckDb	DuckDB	call	IS_DISTINCT_FROM	emulated	nullSafe		0
@@ -1611,6 +1651,7 @@ DuckDb	DuckDB	call	STRPTIME	spelled	strptime		0
 DuckDb	DuckDB	call	PARSE_DATE	emulated	castAs: TIMESTAMP		4
 DuckDb	DuckDB	call	LIST_REVERSE	spelled	list_reverse	via DuckDb.listCall	4
 DuckDb	DuckDB	call	TYPEOF	spelled	typeof	via DuckDb.listCall	0
+DuckDb	DuckDB	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 DuckDb	DuckDB	call	ROUND_HALF_UP	spelled	ROUND		1
 DuckDb	DuckDB	call	ROUND_RAW	emulated	asGiven: ROUND, DECIMAL		0
 DuckDb	DuckDB	call	DECIMAL_RAW	emulated	asGiven: ROUND, DECIMAL		0
@@ -1640,7 +1681,7 @@ DuckDb	DuckDB	reducer	VAR_SAMP	spelled	VAR_SAMP		2
 DuckDb	DuckDB	reducer	VAR_POP	spelled	VAR_POP		2
 DuckDb	DuckDB	reducer	MEDIAN	spelled	MEDIAN		6
 DuckDb	DuckDB	reducer	MODE	spelled	MODE		6
-DuckDb	DuckDB	reducer	STRING_AGG	spelled	STRING_AGG		506
+DuckDb	DuckDB	reducer	STRING_AGG	emulated	joined: STRING_AGG		506
 DuckDb	DuckDB	reducer	LIST	spelled	LIST		3
 DuckDb	DuckDB	reducer	QUANTILE_CONT	spelled	QUANTILE_CONT		0
 DuckDb	DuckDB	reducer	QUANTILE_DISC	spelled	QUANTILE_DISC		0
@@ -1657,6 +1698,7 @@ DuckDb	DuckDB	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the rend
 DuckDb	DuckDB	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 DuckDb	DuckDB	reducer	VARIANCE	spelled	VARIANCE		0
 DuckDb	DuckDB	reducer	STDDEV	spelled	STDDEV		0
+DuckDb	DuckDB	reducer	EMA	not_here	is a window function: windowCall writes it		0
 DuckDb	DuckDB	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 DuckDb	DuckDB	reducer	RANK	not_here	is a window function: windowCall writes it		0
 DuckDb	DuckDB	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -1720,6 +1762,7 @@ ClickHouse	ClickHouse	call	LN	emulated	(log2(toFloat64(…)) / log2(e()))		3
 ClickHouse	ClickHouse	call	LOG10	spelled	log10		2
 ClickHouse	ClickHouse	call	POW	spelled	pow		9
 ClickHouse	ClickHouse	call	PI	spelled	pi		1
+ClickHouse	ClickHouse	call	ERF	emulated	erf(toFloat64(…))		0
 ClickHouse	ClickHouse	call	SIN	spelled	sin		3
 ClickHouse	ClickHouse	call	COS	spelled	cos		3
 ClickHouse	ClickHouse	call	TAN	spelled	tan		2
@@ -1791,6 +1834,7 @@ ClickHouse	ClickHouse	call	RANDOM	spelled	randCanonical		0
 ClickHouse	ClickHouse	call	EXTRACT	emulated	extract	via ClickHouse.temporal	24
 ClickHouse	ClickHouse	call	TODAY	refused	today() reached ClickHouse, which has no bare current_date		0
 ClickHouse	ClickHouse	call	NOW	emulated	now64(6, 'UTC')	via ClickHouse.temporal	0
+ClickHouse	ClickHouse	call	CLOCK	emulated	now64(6, 'UTC')	via ClickHouse.temporal	0
 ClickHouse	ClickHouse	call	DATE_TRUNC_DAY	spelled	toDate32	via ClickHouse.temporal	4
 ClickHouse	ClickHouse	call	MAKE_DATE	spelled	makeDate32	via ClickHouse.temporal	2
 ClickHouse	ClickHouse	call	MAKE_TIMESTAMP	emulated	composed in a block	via ClickHouse.temporal	10
@@ -1817,7 +1861,9 @@ ClickHouse	ClickHouse	call	REPEAT_STR	emulated	repeat(…, toUInt64(greatest(…
 ClickHouse	ClickHouse	call	JARO_WINKLER	spelled	jaroWinklerSimilarity		2
 ClickHouse	ClickHouse	call	DECODE_BASE64	spelled	base64Decode		4
 ClickHouse	ClickHouse	call	CURRENT_USER_FN	spelled	currentUser		2
+ClickHouse	ClickHouse	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 ClickHouse	ClickHouse	call	LIST_LENGTH	emulated	list: toInt64(length(…))		52
+ClickHouse	ClickHouse	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 ClickHouse	ClickHouse	call	LIST_ZIP	emulated	composed in a block	via ClickHouse.listCall	0
 ClickHouse	ClickHouse	call	LIST_DISTINCT	emulated	present: arrayDistinct(…)	via ClickHouse.listCall	0
 ClickHouse	ClickHouse	call	LIST_APPEND	emulated	list: arrayPushBack(…, …)	via ClickHouse.listCall	8
@@ -1849,6 +1895,7 @@ ClickHouse	ClickHouse	call	STRPTIME	emulated	composed in a block	via ClickHouse.
 ClickHouse	ClickHouse	call	PARSE_DATE	emulated	parseDateTime64BestEffort(…, 6, 'UTC')	via ClickHouse.temporal	4
 ClickHouse	ClickHouse	call	LIST_REVERSE	spelled	arrayReverse		4
 ClickHouse	ClickHouse	call	TYPEOF	emulated	replaceRegexpOne(toTypeName(…), '^Nullable\((.*)\)$', '\1')	via ClickHouse.listCall	0
+ClickHouse	ClickHouse	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 ClickHouse	ClickHouse	call	ROUND_HALF_UP	emulated	roundHalfUp		1
 ClickHouse	ClickHouse	call	ROUND_RAW	emulated	asGiven: round		0
 ClickHouse	ClickHouse	call	DECIMAL_RAW	emulated	asGiven: round		0
@@ -1895,6 +1942,7 @@ ClickHouse	ClickHouse	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached 
 ClickHouse	ClickHouse	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 ClickHouse	ClickHouse	reducer	VARIANCE	emulated	sampled: varSampStableOrNull		0
 ClickHouse	ClickHouse	reducer	STDDEV	emulated	sampled: stddevSampStableOrNull		0
+ClickHouse	ClickHouse	reducer	EMA	refused	aggregate reached : no spelling yet		0
 ClickHouse	ClickHouse	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 ClickHouse	ClickHouse	reducer	RANK	not_here	is a window function: windowCall writes it		0
 ClickHouse	ClickHouse	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -1956,8 +2004,9 @@ SQLite	SQLite	call	CBRT	emulated	(CASE WHEN … < 0 THEN -pow(-(…), 1.0 / 3) E
 SQLite	SQLite	call	EXP	spelled	exp		4
 SQLite	SQLite	call	LN	spelled	ln		3
 SQLite	SQLite	call	LOG10	spelled	log10		2
-SQLite	SQLite	call	POW	spelled	pow		9
+SQLite	SQLite	call	POW	emulated	by its operands: CAST('1e' || … AS REAL) / …pow		9
 SQLite	SQLite	call	PI	spelled	pi		1
+SQLite	SQLite	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 SQLite	SQLite	call	SIN	spelled	sin		3
 SQLite	SQLite	call	COS	spelled	cos		3
 SQLite	SQLite	call	TAN	spelled	tan		2
@@ -2029,6 +2078,7 @@ SQLite	SQLite	call	RANDOM	emulated	((random() & 9007199254740991) / 900719925474
 SQLite	SQLite	call	EXTRACT	emulated	extract		24
 SQLite	SQLite	call	TODAY	emulated	date('now')		0
 SQLite	SQLite	call	NOW	emulated	strftime('%Y-%m-%d %H:%M:%f', 'now')		0
+SQLite	SQLite	call	CLOCK	emulated	strftime('%Y-%m-%d %H:%M:%f', 'now')		0
 SQLite	SQLite	call	DATE_TRUNC_DAY	spelled	date		4
 SQLite	SQLite	call	MAKE_DATE	emulated	printf('%04d-%02d-%02d', …)		2
 SQLite	SQLite	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -2053,9 +2103,11 @@ SQLite	SQLite	call	DEGREES	spelled	degrees		1
 SQLite	SQLite	call	INT_DIVIDE	emulated	intDivide		40
 SQLite	SQLite	call	REPEAT_STR	emulated	replace(hex(zeroblob(max(…, 0))), '00', …)		4
 SQLite	SQLite	call	JARO_WINKLER	emulated	jaroWinkler		2
-SQLite	SQLite	call	DECODE_BASE64	emulated	base64Decoded		4
+SQLite	SQLite	call	DECODE_BASE64	emulated	base64Decoded, unpaddedBase64		4
 SQLite	SQLite	call	CURRENT_USER_FN	refused	SQLite has no users reached SQLite:		2
+SQLite	SQLite	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 SQLite	SQLite	call	LIST_LENGTH	spelled	json_array_length		27
+SQLite	SQLite	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 SQLite	SQLite	call	LIST_ZIP	emulated	zip	via SQLite.lists	0
 SQLite	SQLite	call	LIST_DISTINCT	emulated	unlessNull, jsonOf, listElement, elements: …(SELECT json_group_array(… ORDER BY ) FROM (SELECT , min() AS FROM …__e__o W...	via SQLite.lists	0
 SQLite	SQLite	call	LIST_APPEND	emulated	json: json_insert(coalesce(…, json_array()), '$[#]', …)	via SQLite.lists	8
@@ -2087,6 +2139,7 @@ SQLite	SQLite	call	STRPTIME	refused	SQLite parses ISO text only reached SQLite:	
 SQLite	SQLite	call	PARSE_DATE	emulated	parsedDate		4
 SQLite	SQLite	call	LIST_REVERSE	emulated	unlessNull, jsonOf, listElement, elements: …(SELECT json_group_array(… ORDER BY DESC) FROM …__e__o)	via SQLite.lists	4
 SQLite	SQLite	call	TYPEOF	refused	its type names are SQLite's storage classes reached SQLite:	via SQLite.lists	0
+SQLite	SQLite	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 SQLite	SQLite	call	ROUND_HALF_UP	emulated	roundHalfUp		1
 SQLite	SQLite	call	ROUND_RAW	emulated	asGiven: round		0
 SQLite	SQLite	call	DECIMAL_RAW	emulated	asGiven: round		0
@@ -2133,6 +2186,7 @@ SQLite	SQLite	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the rend
 SQLite	SQLite	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 SQLite	SQLite	reducer	VARIANCE	emulated	aggregateArgs: (CASE WHEN count(…) > 1 THEN variance(…) END)		0
 SQLite	SQLite	reducer	STDDEV	emulated	aggregateArgs: (CASE WHEN count(…) > 1 THEN stdev(…) END)		0
+SQLite	SQLite	reducer	EMA	refused	aggregate reached : no spelling yet		0
 SQLite	SQLite	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 SQLite	SQLite	reducer	RANK	not_here	is a window function: windowCall writes it		0
 SQLite	SQLite	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -2196,6 +2250,7 @@ MariaDb	MariaDB	call	LN	spelled	ln		3
 MariaDb	MariaDB	call	LOG10	spelled	log10		2
 MariaDb	MariaDB	call	POW	spelled	POW		9
 MariaDb	MariaDB	call	PI	emulated	(PI() + 0.0E0)		1
+MariaDb	MariaDB	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 MariaDb	MariaDB	call	SIN	spelled	sin		3
 MariaDb	MariaDB	call	COS	spelled	cos		3
 MariaDb	MariaDB	call	TAN	spelled	tan		2
@@ -2267,6 +2322,7 @@ MariaDb	MariaDB	call	RANDOM	spelled	RAND		0
 MariaDb	MariaDB	call	EXTRACT	emulated	extract		24
 MariaDb	MariaDB	call	TODAY	spelled	UTC_DATE		0
 MariaDb	MariaDB	call	NOW	emulated	UTC_TIMESTAMP(6)		0
+MariaDb	MariaDB	call	CLOCK	emulated	UTC_TIMESTAMP(6)		0
 MariaDb	MariaDB	call	DATE_TRUNC_DAY	spelled	DATE		4
 MariaDb	MariaDB	call	MAKE_DATE	emulated	STR_TO_DATE(CONCAT_WS('-', …), '%Y-%m-%d')		2
 MariaDb	MariaDB	call	MAKE_TIMESTAMP	emulated	makeTimestamp		10
@@ -2291,9 +2347,11 @@ MariaDb	MariaDB	call	DEGREES	spelled	degrees		1
 MariaDb	MariaDB	call	INT_DIVIDE	emulated	intDivide		40
 MariaDb	MariaDB	call	REPEAT_STR	emulated	…REPEAT(CAST(… AS CHAR), REPEAT(…, …)		4
 MariaDb	MariaDB	call	JARO_WINKLER	emulated	jaroWinkler		2
-MariaDb	MariaDB	call	DECODE_BASE64	emulated	CONVERT(FROM_BASE64(CONCAT(…, REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(…), 4), 4))...		4
+MariaDb	MariaDB	call	DECODE_BASE64	emulated	unpaddedBase64: CONVERT(FROM_BASE64(CONCAT(…, REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(…), 4), 4))...		4
 MariaDb	MariaDB	call	CURRENT_USER_FN	emulated	SUBSTRING_INDEX(CURRENT_USER(), '@', 1)		2
+MariaDb	MariaDB	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 MariaDb	MariaDB	call	LIST_LENGTH	spelled	JSON_LENGTH		27
+MariaDb	MariaDB	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 MariaDb	MariaDB	call	LIST_ZIP	emulated	zip	via MariaDb.lists	0
 MariaDb	MariaDB	call	LIST_DISTINCT	emulated	composed in a block	via MariaDb.lists	0
 MariaDb	MariaDB	call	LIST_APPEND	emulated	json: JSON_ARRAY_APPEND(coalesce(…, JSON_ARRAY()), '$', …)	via MariaDb.lists	8
@@ -2325,6 +2383,7 @@ MariaDb	MariaDB	call	STRPTIME	refused	a date parsed by a DuckDB format has no me
 MariaDb	MariaDB	call	PARSE_DATE	emulated	parsedDate		4
 MariaDb	MariaDB	call	LIST_REVERSE	emulated	unlessNull, arrayAgg, jsonOf, listElement, elements: …coalesce((SELECT … DESC FROM …__e__o), JSON_ARRAY())	via MariaDb.lists	4
 MariaDb	MariaDB	call	TYPEOF	refused	its type names are DuckDB's reached :	via MariaDb.lists	0
+MariaDb	MariaDB	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 MariaDb	MariaDB	call	ROUND_HALF_UP	emulated	roundHalfUp		1
 MariaDb	MariaDB	call	ROUND_RAW	emulated	asGiven: ROUND		0
 MariaDb	MariaDB	call	DECIMAL_RAW	emulated	asGiven: ROUND		0
@@ -2371,6 +2430,7 @@ MariaDb	MariaDB	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the re
 MariaDb	MariaDB	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 MariaDb	MariaDB	reducer	VARIANCE	emulated	aggregateArgs: VAR_SAMP(…)		0
 MariaDb	MariaDB	reducer	STDDEV	emulated	aggregateArgs: STDDEV_SAMP(…)		0
+MariaDb	MariaDB	reducer	EMA	refused	aggregate reached : no spelling yet		0
 MariaDb	MariaDB	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 MariaDb	MariaDB	reducer	RANK	not_here	is a window function: windowCall writes it		0
 MariaDb	MariaDB	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -2434,6 +2494,7 @@ MySql	MySQL	call	LN	spelled	ln	as MariaDb	3
 MySql	MySQL	call	LOG10	spelled	log10	as MariaDb	2
 MySql	MySQL	call	POW	spelled	POW	as MariaDb	9
 MySql	MySQL	call	PI	emulated	(PI() + 0.0E0)	as MariaDb	1
+MySql	MySQL	call	ERF	not_here	renderer bug: is expanded before any dialect reads it	as MariaDb	0
 MySql	MySQL	call	SIN	spelled	sin	as MariaDb	3
 MySql	MySQL	call	COS	spelled	cos	as MariaDb	3
 MySql	MySQL	call	TAN	spelled	tan	as MariaDb	2
@@ -2505,6 +2566,7 @@ MySql	MySQL	call	RANDOM	spelled	RAND	as MariaDb	0
 MySql	MySQL	call	EXTRACT	emulated	extract	as MariaDb	24
 MySql	MySQL	call	TODAY	spelled	UTC_DATE	as MariaDb	0
 MySql	MySQL	call	NOW	emulated	UTC_TIMESTAMP(6)	as MariaDb	0
+MySql	MySQL	call	CLOCK	emulated	UTC_TIMESTAMP(6)	as MariaDb	0
 MySql	MySQL	call	DATE_TRUNC_DAY	spelled	DATE	as MariaDb	4
 MySql	MySQL	call	MAKE_DATE	emulated	STR_TO_DATE(CONCAT_WS('-', …), '%Y-%m-%d')	as MariaDb	2
 MySql	MySQL	call	MAKE_TIMESTAMP	emulated	makeTimestamp	as MariaDb	10
@@ -2529,9 +2591,11 @@ MySql	MySQL	call	DEGREES	spelled	degrees	as MariaDb	1
 MySql	MySQL	call	INT_DIVIDE	emulated	intDivide	as MariaDb	40
 MySql	MySQL	call	REPEAT_STR	emulated	…REPEAT(CAST(… AS CHAR), REPEAT(…, …)	as MariaDb	4
 MySql	MySQL	call	JARO_WINKLER	emulated	jaroWinkler	as MariaDb	2
-MySql	MySQL	call	DECODE_BASE64	emulated	CONVERT(FROM_BASE64(CONCAT(…, REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(…), 4), 4))...	as MariaDb	4
+MySql	MySQL	call	DECODE_BASE64	emulated	unpaddedBase64: CONVERT(FROM_BASE64(CONCAT(…, REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(…), 4), 4))...	as MariaDb	4
 MySql	MySQL	call	CURRENT_USER_FN	emulated	SUBSTRING_INDEX(CURRENT_USER(), '@', 1)	as MariaDb	2
+MySql	MySQL	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far	as MariaDb	0
 MySql	MySQL	call	LIST_LENGTH	spelled	JSON_LENGTH	as MariaDb	27
+MySql	MySQL	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached	as MariaDb	0
 MySql	MySQL	call	LIST_ZIP	emulated	zip	as MariaDb, via MariaDb.lists	0
 MySql	MySQL	call	LIST_DISTINCT	emulated	composed in a block	as MariaDb, via MariaDb.lists	0
 MySql	MySQL	call	LIST_APPEND	emulated	json: JSON_ARRAY_APPEND(coalesce(…, JSON_ARRAY()), '$', …)	as MariaDb, via MariaDb.lists	8
@@ -2563,6 +2627,7 @@ MySql	MySQL	call	STRPTIME	refused	a date parsed by a DuckDB format has no measur
 MySql	MySQL	call	PARSE_DATE	emulated	parsedDate	as MariaDb	4
 MySql	MySQL	call	LIST_REVERSE	emulated	unlessNull, arrayAgg, jsonOf, listElement, elements: …coalesce((SELECT … DESC FROM …__e__o), JSON_ARRAY())	as MariaDb, via MariaDb.lists	4
 MySql	MySQL	call	TYPEOF	refused	its type names are DuckDB's reached :	as MariaDb, via MariaDb.lists	0
+MySql	MySQL	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it	as MariaDb	0
 MySql	MySQL	call	ROUND_HALF_UP	emulated	roundHalfUp	as MariaDb	1
 MySql	MySQL	call	ROUND_RAW	emulated	asGiven: ROUND	as MariaDb	0
 MySql	MySQL	call	DECIMAL_RAW	emulated	asGiven: ROUND	as MariaDb	0
@@ -2609,6 +2674,7 @@ MySql	MySQL	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the render
 MySql	MySQL	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer	as MariaDb	0
 MySql	MySQL	reducer	VARIANCE	emulated	aggregateArgs: VAR_SAMP(…)	as MariaDb	0
 MySql	MySQL	reducer	STDDEV	emulated	aggregateArgs: STDDEV_SAMP(…)	as MariaDb	0
+MySql	MySQL	reducer	EMA	refused	aggregate reached : no spelling yet	as MariaDb	0
 MySql	MySQL	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it	as MariaDb	0
 MySql	MySQL	reducer	RANK	not_here	is a window function: windowCall writes it	as MariaDb	0
 MySql	MySQL	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it	as MariaDb	0
@@ -2672,6 +2738,7 @@ MongoDb	MongoDB	call	LN	emulated	op1: $ln		0
 MongoDb	MongoDB	call	LOG10	emulated	op1: $log10		0
 MongoDb	MongoDB	call	POW	emulated	guarded: {"$pow": [{"$toDouble": , }, , ]}		0
 MongoDb	MongoDB	call	PI	emulated	{"$numberDouble": "3.141592653589793"}		0
+MongoDb	MongoDB	call	ERF	not_here	renderer bug: is expanded before any dialect reads it		0
 MongoDb	MongoDB	call	SIN	emulated	op1: $sin		0
 MongoDb	MongoDB	call	COS	emulated	op1: $cos		0
 MongoDb	MongoDB	call	TAN	emulated	op1: $tan		0
@@ -2743,6 +2810,7 @@ MongoDb	MongoDB	call	RANDOM	emulated	{"$rand": {}}		0
 MongoDb	MongoDB	call	EXTRACT	emulated	extract		0
 MongoDb	MongoDB	call	TODAY	emulated	{"$dateTrunc": {"date": "$$NOW", "unit": "day"}}		0
 MongoDb	MongoDB	call	NOW	emulated	"$$NOW"		0
+MongoDb	MongoDB	call	CLOCK	emulated	"$$NOW"		0
 MongoDb	MongoDB	call	DATE_TRUNC_DAY	emulated	dateTrunc		0
 MongoDb	MongoDB	call	MAKE_DATE	emulated	dateFromParts		0
 MongoDb	MongoDB	call	MAKE_TIMESTAMP	emulated	dateFromParts		0
@@ -2769,7 +2837,9 @@ MongoDb	MongoDB	call	REPEAT_STR	emulated	guarded: {"$reduce": {"input": {"$range
 MongoDb	MongoDB	call	JARO_WINKLER	emulated	guarded		0
 MongoDb	MongoDB	call	DECODE_BASE64	emulated	guarded: {"$convert": {"input":,  {"$convert": {"input": {"$concat": [, , {"$substrCP": ["==", 0, {"$mod":,  [{"$subtract": [4, {"$mod": [{"$strLenCP": , }, 4]}]}, 4]}]}]}, "to":,  "binData", "format": "base64"}}, "to": "string", "format": "utf8"}}		0
 MongoDb	MongoDB	call	CURRENT_USER_FN	refused	currentUserId reached MongoDb, whose pipeline names no user		0
+MongoDb	MongoDB	call	ASKED_BEFORE	refused	a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far		0
 MongoDb	MongoDB	call	LIST_LENGTH	emulated	guardedOp: $size		0
+MongoDb	MongoDB	call	LIST_HOLDS_OTHER	refused	whether a given list holds another value, in a statement that is no function's, reached		0
 MongoDb	MongoDB	call	LIST_ZIP	emulated	{"$zip": {"inputs": […]}}	via MongoDb.listCall	0
 MongoDb	MongoDB	call	LIST_DISTINCT	emulated	{"$setUnion": […]}	via MongoDb.listCall	0
 MongoDb	MongoDB	call	LIST_APPEND	emulated	{"$concatArrays": […, […]]}	via MongoDb.listCall	0
@@ -2801,6 +2871,7 @@ MongoDb	MongoDB	call	STRPTIME	emulated	{"$dateFromString": {"dateString": …, "
 MongoDb	MongoDB	call	PARSE_DATE	emulated	{"$dateFromString": {"dateString": …}}		0
 MongoDb	MongoDB	call	LIST_REVERSE	emulated	op1: $reverseArray	via MongoDb.listCall	0
 MongoDb	MongoDB	call	TYPEOF	emulated	op1: $type	via MongoDb.listCall	0
+MongoDb	MongoDB	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
 MongoDb	MongoDB	call	ROUND_HALF_UP	emulated	roundHalfUp		0
 MongoDb	MongoDB	call	ROUND_RAW	refused	the database's own function as given (): MongoDB has no SQL function of its own to answer as		0
 MongoDb	MongoDB	call	DECIMAL_RAW	refused	the database's own function as given (): MongoDB has no SQL function of its own to answer as		0
@@ -2847,6 +2918,7 @@ MongoDb	MongoDB	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the re
 MongoDb	MongoDB	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
 MongoDb	MongoDB	reducer	VARIANCE	emulated	pushed		0
 MongoDb	MongoDB	reducer	STDDEV	emulated	accumulate: $stdDevSamp		0
+MongoDb	MongoDB	reducer	EMA	refused	aggregate reached : no spelling yet		0
 MongoDb	MongoDB	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
 MongoDb	MongoDB	reducer	RANK	not_here	is a window function: windowCall writes it		0
 MongoDb	MongoDB	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
@@ -2858,3 +2930,247 @@ MongoDb	MongoDB	reducer	LEAD	not_here	is a window function: windowCall writes it
 MongoDb	MongoDB	reducer	FIRST_VALUE	not_here	is a window function: windowCall writes it		0
 MongoDb	MongoDB	reducer	LAST_VALUE	not_here	is a window function: windowCall writes it		0
 MongoDb	MongoDB	reducer	NTH_VALUE	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	call	AND	emulated	booleanValue		0
+Deephaven	Deephaven	call	OR	emulated	booleanValue		0
+Deephaven	Deephaven	call	NOT	emulated	booleanValue		0
+Deephaven	Deephaven	call	EQUAL	emulated	booleanValue		0
+Deephaven	Deephaven	call	NOT_EQUAL	emulated	booleanValue		0
+Deephaven	Deephaven	call	LESS	emulated	booleanValue		0
+Deephaven	Deephaven	call	LESS_EQUAL	emulated	booleanValue		0
+Deephaven	Deephaven	call	GREATER	emulated	booleanValue		0
+Deephaven	Deephaven	call	GREATER_EQUAL	emulated	booleanValue		0
+Deephaven	Deephaven	call	PLUS	emulated	infixArithmetic:  + 		0
+Deephaven	Deephaven	call	MINUS	emulated	infixArithmetic:  - 		0
+Deephaven	Deephaven	call	TIMES	emulated	infixArithmetic:  * 		0
+Deephaven	Deephaven	call	DIVIDE	emulated	infixArithmetic:  / 		0
+Deephaven	Deephaven	call	MOD	emulated	(((… % …) + …) % …)		0
+Deephaven	Deephaven	call	REM	spelled	an operator (%)		0
+Deephaven	Deephaven	call	NEGATE	emulated	(-…)		0
+Deephaven	Deephaven	call	ABS	emulated	by its operands: composed / …abs		0
+Deephaven	Deephaven	call	IS_NULL	emulated	booleanValue		0
+Deephaven	Deephaven	call	IS_NOT_NULL	emulated	booleanValue		0
+Deephaven	Deephaven	call	IN	emulated	booleanValue		0
+Deephaven	Deephaven	call	COALESCE	emulated	by its operands: composed / composed		0
+Deephaven	Deephaven	call	NULLIF	emulated	nullIf		0
+Deephaven	Deephaven	call	PARSE_INT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CAST_INT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CAST_FLOAT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CONCAT	emulated	concat		0
+Deephaven	Deephaven	call	LENGTH	emulated	length		0
+Deephaven	Deephaven	call	UPPER	emulated	stringMethod: toUpperCase		0
+Deephaven	Deephaven	call	LOWER	emulated	stringMethod: toLowerCase		0
+Deephaven	Deephaven	call	GREATEST	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LEAST	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CONCAT_JOIN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CONCAT_WS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_FILTER	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_TRANSFORM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_CONCAT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_GET	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_POSITION	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_AT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_EXISTS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_FOR_ALL	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	STRUCT_INSERT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	UNNEST	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_FLATTEN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	JSON_MERGE_PATCH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SQRT	emulated	function: sqrt		0
+Deephaven	Deephaven	call	CBRT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	EXP	emulated	function: exp		0
+Deephaven	Deephaven	call	LN	emulated	function: log		0
+Deephaven	Deephaven	call	LOG10	emulated	function: log10		0
+Deephaven	Deephaven	call	POW	emulated	function: pow		0
+Deephaven	Deephaven	call	PI	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ERF	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SIN	emulated	function: sin		0
+Deephaven	Deephaven	call	COS	emulated	function: cos		0
+Deephaven	Deephaven	call	TAN	emulated	function: tan		0
+Deephaven	Deephaven	call	ASIN	emulated	function: asin		0
+Deephaven	Deephaven	call	ACOS	emulated	function: acos		0
+Deephaven	Deephaven	call	ATAN	emulated	function: atan		0
+Deephaven	Deephaven	call	ATAN2	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SINH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	COSH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	TANH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ACOS_IN_DOMAIN	emulated	function: acos		0
+Deephaven	Deephaven	call	ASIN_IN_DOMAIN	emulated	function: asin		0
+Deephaven	Deephaven	call	CEILING	emulated	whole: ceil		0
+Deephaven	Deephaven	call	FLOOR	emulated	whole: floor		0
+Deephaven	Deephaven	call	ROUND	emulated	round		0
+Deephaven	Deephaven	call	SIGN	emulated	by its operands: …signum / composed		0
+Deephaven	Deephaven	call	XOR	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BIT_AND	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BIT_OR	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BIT_XOR	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BIT_SHIFT_LEFT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BIT_SHIFT_RIGHT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BIT_NOT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REGEXP_EXTRACT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REGEXP_EXTRACT_ALL	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REGEXP_REPLACE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REGEXP_FULL_MATCH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	IS_NUMERIC	emulated	isNumeric		0
+Deephaven	Deephaven	call	MAP_FROM_LISTS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAP_FROM_ENTRIES	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAP_EMPTY	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAP_EXTRACT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAP_KEYS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAP_VALUES	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAP_CONCAT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SUBSTRING	emulated	substring		0
+Deephaven	Deephaven	call	SUBSTRING_AS_GIVEN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	STRPOS	emulated	strpos		0
+Deephaven	Deephaven	call	STARTS_WITH	emulated	booleanValue		0
+Deephaven	Deephaven	call	ENDS_WITH	emulated	booleanValue		0
+Deephaven	Deephaven	call	MATCHES	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LEFT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	RIGHT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LPAD	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	RPAD	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	TRIM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LTRIM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	RTRIM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REPLACE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SPLIT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SPLIT_PART	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	TRANSLATE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	PURE_SPLIT_PART	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REVERSE_STRING	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ASCII_CODE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CHR	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	UC_FIRST	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LC_FIRST	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BINARY_COLLATE	refused	a text's binary order (BINARY_COLLATE) reached Deephaven: its comparison orders UTF-16 code units, and no code-point order is measured there		0
+Deephaven	Deephaven	call	ENCODE_BASE64	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LEVENSHTEIN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	GUID	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	FORMAT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	HASH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MD5	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SHA1	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SHA256	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	RANDOM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	EXTRACT	emulated	extract		0
+Deephaven	Deephaven	call	TODAY	refused	the time now () reached Deephaven: a live view's rows are filtered when they change, not again as time passes, so a filter on the time no...		0
+Deephaven	Deephaven	call	NOW	refused	the time now () reached Deephaven: a live view's rows are filtered when they change, not again as time passes, so a filter on the time no...		0
+Deephaven	Deephaven	call	CLOCK	refused	the time now () reached Deephaven: a live view's rows are filtered when they change, not again as time passes, so a filter on the time no...		0
+Deephaven	Deephaven	call	DATE_TRUNC_DAY	emulated	asDate: datePart		0
+Deephaven	Deephaven	call	MAKE_DATE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MAKE_TIMESTAMP	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DATE_TRUNC	emulated	dateTrunc		0
+Deephaven	Deephaven	call	ADD_INTERVAL	emulated	addInterval		0
+Deephaven	Deephaven	call	DATE_DIFF	emulated	dateDiff		0
+Deephaven	Deephaven	call	TIME_BUCKET	emulated	timeBucket		0
+Deephaven	Deephaven	call	TIMEZONE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DATE_AT_TIME	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	EPOCH_NS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	FROM_EPOCH_NS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ADD_INTERVAL_TEMPORAL	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	EPOCH_SECONDS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	EPOCH_MS	emulated	epochMillis		0
+Deephaven	Deephaven	call	FROM_EPOCH_SECONDS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	FROM_EPOCH_MS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DAYNAME	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	MONTHNAME	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	COT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	RADIANS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DEGREES	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	INT_DIVIDE	emulated	intDivide		0
+Deephaven	Deephaven	call	REPEAT_STR	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	JARO_WINKLER	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DECODE_BASE64	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	CURRENT_USER_FN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ASKED_BEFORE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_LENGTH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_HOLDS_OTHER	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_ZIP	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_DISTINCT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_APPEND	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_SUM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_MIN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_MAX	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_AVG	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_MEDIAN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_MODE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_SORT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_SORT_DESC	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_TAIL	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_INIT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	RANGE_FN	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_PRODUCT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_REDUCE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_SLICE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	REPEAT_VALUE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_BOOL_AND	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_BOOL_OR	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	IS_DISTINCT_FROM	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ALL_DISTINCT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	NULL_SAFE_EQUAL	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	NULL_SAFE_NOT_EQUAL	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SAME_IN_ORDER	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	SAME_IN_ANY_ORDER	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	STRFTIME	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	STRPTIME	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	PARSE_DATE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	LIST_REVERSE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	TYPEOF	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	JSON_DATE_TIME	not_here	renderer bug: is expanded before any dialect reads it		0
+Deephaven	Deephaven	call	ROUND_HALF_UP	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ROUND_RAW	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DECIMAL_RAW	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	ERROR	emulated	raise: a runtime error		0
+Deephaven	Deephaven	call	TO_VARIANT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	BOOL_TO_TEXT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DECIMAL_TO_TEXT	refused	a Decimal's text (DECIMAL_TO_TEXT) reached Deephaven: no column there holds a Decimal		0
+Deephaven	Deephaven	call	FLOAT_TO_TEXT	emulated	floatToText		0
+Deephaven	Deephaven	call	FLOAT_FULL_TEXT	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	DATETIME_TO_TEXT	not_here	renderer bug: is expanded before any dialect reads it		0
+Deephaven	Deephaven	call	DATETIME_CANON_TEXT	not_here	renderer bug: is expanded before any dialect reads it		0
+Deephaven	Deephaven	call	CELL_TEXT	not_here	renderer bug: is expanded before any dialect reads it		0
+Deephaven	Deephaven	call	VARIANT_ELEMENTS	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	VARIANT_GET	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	JSON_TYPE	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	JSON_ARRAY_LENGTH	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	call	JSON_PRETTY	refused	function reached Deephaven: no shape yet		0
+Deephaven	Deephaven	reducer	SUM	emulated	columns: {"sum": {}}		0
+Deephaven	Deephaven	reducer	COUNT	emulated	count		0
+Deephaven	Deephaven	reducer	AVG	emulated	columns: {"avg": {}}		0
+Deephaven	Deephaven	reducer	MIN	emulated	columns: {"min": {}}		0
+Deephaven	Deephaven	reducer	MAX	emulated	columns: {"max": {}}		0
+Deephaven	Deephaven	reducer	ANY_VALUE	emulated	columns: {"first": {}}		0
+Deephaven	Deephaven	reducer	STDDEV_SAMP	emulated	columns: {"std": {}}		0
+Deephaven	Deephaven	reducer	STDDEV_POP	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	VAR_SAMP	emulated	columns: {"var": {}}		0
+Deephaven	Deephaven	reducer	VAR_POP	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	MEDIAN	emulated	columns: {"median": {"averageEvenlyDivided": true}}		0
+Deephaven	Deephaven	reducer	MODE	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	STRING_AGG	refused	aggregate reached Deephaven: no shape yet		0
+Deephaven	Deephaven	reducer	LIST	refused	aggregate reached Deephaven: no shape yet		0
+Deephaven	Deephaven	reducer	QUANTILE_CONT	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	QUANTILE_DISC	refused	aggregate reached Deephaven: no shape yet		0
+Deephaven	Deephaven	reducer	CORR	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	COVAR_SAMP	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	COVAR_POP	not_here	aggregate reached Deephaven's aggregation, which DeephavenBatch computes after it		0
+Deephaven	Deephaven	reducer	ARG_MAX	emulated	sorted: sortedLast		0
+Deephaven	Deephaven	reducer	ARG_MIN	emulated	sorted: sortedFirst		0
+Deephaven	Deephaven	reducer	WAVG	not_here	lowering marker reached the renderer		0
+Deephaven	Deephaven	reducer	HASH_LIST	not_here	lowering marker reached the renderer		0
+Deephaven	Deephaven	reducer	BOOL_AND	refused	aggregate reached Deephaven: no shape yet		0
+Deephaven	Deephaven	reducer	BOOL_OR	refused	aggregate reached Deephaven: no shape yet		0
+Deephaven	Deephaven	reducer	IS_DISTINCT_MARK	not_here	lowering marker reached the renderer		0
+Deephaven	Deephaven	reducer	UNIQUE_VALUE_ONLY	not_here	lowering marker reached the renderer		0
+Deephaven	Deephaven	reducer	VARIANCE	emulated	columns: {"var": {}}		0
+Deephaven	Deephaven	reducer	STDDEV	emulated	columns: {"std": {}}		0
+Deephaven	Deephaven	reducer	EMA	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	ROW_NUMBER	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	RANK	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	DENSE_RANK	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	PERCENT_RANK	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	CUME_DIST	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	NTILE	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	LAG	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	LEAD	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	FIRST_VALUE	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	LAST_VALUE	not_here	is a window function: windowCall writes it		0
+Deephaven	Deephaven	reducer	NTH_VALUE	not_here	is a window function: windowCall writes it		0

@@ -1,4 +1,4 @@
-# the battery on duckdb, lite as legend-engine's audience against legend-engine's pinned answers (bazel run //pct:update_batteries): {AGREE=57, DIFFER=2}
+# the battery on duckdb, lite as legend-engine's audience against legend-engine's pinned answers (bazel run //pct:update_batteries): {AGREE=54, DIFFER=5}
 request	legend-engine	lite	verdict
 col.c01	ROWS:	ROWS:	AGREE
 col.c02	ROWS:	ROWS:	AGREE
@@ -22,13 +22,13 @@ col.s08	ROWS:	ROWS:	AGREE
 col.s09	ROWS:	ROWS:	AGREE
 col.s10	ROWS:	ROWS:	AGREE
 col.s11	ROWS:	ROWS:	AGREE
-col.s12	ROWS:	ROWS:	AGREE
-col.s13	ROWS:	ROWS:	AGREE
+col.s12	ROWS:[["Credit","Cr"],["Equity","Eq"],["FX","FX"],["Rates","Ra"]]	ROWS:[["Credit","C"],["Equity","E"],["FX",""],["Rates",""]]	DIFFER
+col.s13	ROWS:[["Credit","Cr"],["Equity","Eq"],["FX","FX"],["Rates","Ra"]]	ROWS:[["Credit",""],["Equity",""],["FX",""],["Rates",""]]	DIFFER
 col.s14	ROWS:	ROWS:	AGREE
 col.s15	ROWS:	ROWS:	AGREE
 col.s16	ROWS:	ROWS:	AGREE
 col.s17	ROWS:	ROWS:	AGREE
-col.s18	ROWS:	ROWS:	AGREE
+col.s18	ROWS:[["Credit","t"],["Equity","y"],["FX","FX"],["Rates","es"]]	ROWS:[["Credit","t"],["Equity","y"],["FX",""],["Rates","es"]]	DIFFER
 col.s19	ROWS:	ROWS:	AGREE
 lit.c01	ROWS:	ROWS:	AGREE
 lit.c02	ROWS:	ROWS:	AGREE

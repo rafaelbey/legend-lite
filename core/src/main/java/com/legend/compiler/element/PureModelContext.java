@@ -32,8 +32,10 @@ import java.util.Optional;
  * </ul>
  *
  * <p>One-shot and immutable after construction modulo the memo caches; the
- * backing {@link ModelBuilder} is read-only. Not thread-safe (plain maps);
- * a single compile is single-threaded.
+ * backing {@link ModelBuilder} is written only where its own lookups expand a
+ * waiting mapping or rebuild its two lazy indexes, and where this context's
+ * function tables first ask it for a moment ({@link ModelBuilder#functionsMet}).
+ * Not thread-safe (plain maps); a single compile is single-threaded.
  */
 public final class PureModelContext implements ModelContext {
 
@@ -53,8 +55,12 @@ public final class PureModelContext implements ModelContext {
 
     // Demand-driven materialization caches (Work; memoized).
     private final Map<String, TypedClass> classCache;
+    /** A typed class's own properties by name, made at the first read of one: a construction reads one a key. */
+    private final Map<String, Map<String, Property>> ownProperties;
     private final Map<String, TypedEnum> enumCache;
     private final Map<String, List<TypedFunction>> functionCache;
+    /** By the definition itself: a table is reached by several spellings and through includes. */
+    private final Map<com.legend.model.DatabaseDefinition.TableDefinition, TypedTable> tableCache;
     /** {@link #derived}: graph-lifetime facts, shared with overlays. */
     private final Map<Class<?>, Object> derivedCache;
     /** DRIVER-SUPPLIED execution elements (PHASE_K_EXECUTION.md §4):
@@ -65,6 +71,13 @@ public final class PureModelContext implements ModelContext {
     /** A door's connection data, every connection of this view carries it ({@link #withConnectionData}); null on
      *  ordinary contexts, each connection carrying its own. */
     private final com.legend.model.@com.legend.base.Nullable ConnectionData connectionData;
+    /** {@link #workingOut()}; none on any other context. */
+    private final java.util.List<String> workingOut;
+    /** The deployment this view reads as keeping history alone ({@link #onHistoryOf}); null on any other context. */
+    private final @com.legend.base.Nullable String onHistory;
+    /** What this view's {@link #withAssociations} finds; null on any other context. */
+    private final java.util.function.@com.legend.base.Nullable BiFunction<String, String,
+            java.util.Optional<com.legend.model.AssociationDefinition>> associations;
 
     public PureModelContext(ModelBuilder model, com.legend.platform.Registrations registrations) {
         this(model, null, registrations);
@@ -90,12 +103,17 @@ public final class PureModelContext implements ModelContext {
         this.functions = new FunctionCompiler(model, classifier);
         this.classes = new ClassCompiler(classifier, functions);
         this.classCache = new HashMap<>();
+        this.ownProperties = new HashMap<>();
         this.enumCache = new HashMap<>();
         this.functionCache = new HashMap<>();
+        this.tableCache = new java.util.IdentityHashMap<>();
         this.derivedCache = new java.util.concurrent.ConcurrentHashMap<>();
         this.overlayRuntime = null;
         this.overlayConnection = null;
         this.connectionData = null;
+        this.workingOut = java.util.List.of();
+        this.onHistory = null;
+        this.associations = null;
         // F.a + F.b: THE eager reference-safety pass — every reference every
         // element makes (types, realizers, mapping bindings, association ends)
         // is checked once, whole-model, before this context exists.
@@ -201,6 +219,11 @@ public final class PureModelContext implements ModelContext {
         // prepared elements; the pass-through structural elements are
         // already there and are skipped. Nothing is re-indexed.
         index.add(normalized.elements());
+        // the mappings whose expansion waits for the first lookup that needs it (the normalizer on demand,
+        // docs/designs/2026-12-16-normalizer-on-demand.md): the index runs each at most once
+        index.addExpansions(normalized.expansions());
+        // and every mapping's, run or waiting, for the compile route to read the functions it types from
+        index.addRecords(normalized.records());
         // the pre-Door-1 mapping surfaces ride as an ANALYSIS archive
         // (static lineage #44) — F+ compilation never reads them
         normalized.legacySurfaces().values()
@@ -361,17 +384,25 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public boolean isFunction(String fqn) {
+        return com.legend.compiler.NameResolver.platformUniverse().isFunction(fqn)
+                || !model.findFunction(fqn).isEmpty();
+    }
+
+    @Override
     public java.util.Set<String> elementFqns() {
         java.util.Set<String> out = new java.util.HashSet<>();
         model.classes().forEach(e -> out.add(e.qualifiedName()));
         model.enums().forEach(e -> out.add(e.qualifiedName()));
         model.measures().forEach(e -> out.add(e.qualifiedName()));
         model.associations().forEach(e -> out.add(e.qualifiedName()));
-        model.mappings().forEach(e -> out.add(e.qualifiedName()));
+        // the names, expanding nothing: a waiting mapping is named by its legacy record; its realizing functions,
+        // which no caller of the element names reads, are named once it is expanded
+        model.mappingsSoFar().forEach(e -> out.add(e.qualifiedName()));
         model.legacyMappings().forEach(e -> out.add(e.qualifiedName()));
         model.databases().forEach(e -> out.add(e.qualifiedName()));
         model.runtimes().forEach(e -> out.add(e.qualifiedName()));
-        model.functions().forEach(e -> out.add(e.qualifiedName()));
+        model.functionsSoFar().forEach(e -> out.add(e.qualifiedName()));
         // primitive extensions (Primitive X extends Integer) — without
         // this a simple @ExtendedInteger under a wildcard import never
         // qualifies, and findPrimitiveExtension's EXACT-FQN lookup
@@ -437,10 +468,18 @@ public final class PureModelContext implements ModelContext {
         if (tc.isEmpty()) {
             return Optional.empty();
         }
-        for (Property p : tc.get().properties()) {
-            if (p.name().equals(name)) {
-                return Optional.of(p);
+        Map<String, Property> own = ownProperties.get(classFqn);
+        if (own == null) {
+            own = new HashMap<>();
+            for (Property p : tc.get().properties()) {
+                // the first of a name, as the class declares them
+                own.putIfAbsent(p.name(), p);
             }
+            ownProperties.put(classFqn, own);
+        }
+        Property declared = own.get(name);
+        if (declared != null) {
+            return Optional.of(declared);
         }
         for (String superFqn : tc.get().superClassFqns()) {
             Optional<Property> inherited = findProperty(superFqn, name);
@@ -452,7 +491,7 @@ public final class PureModelContext implements ModelContext {
         // resolve at lookup time from the association index — never stored on
         // TypedClass (Property doc §5 discipline 3). Superclass-declared
         // associations are found through the recursion above.
-        return model.findAssociationEnd(classFqn, name).map(end ->
+        return findAssociationEnd(classFqn, name).map(end ->
                 new Property.Stored(end.propertyName(),
                         classifier.classify(end.targetClass(), java.util.List.of()),
                         TypeClassifier.multiplicity(end.multiplicity())));
@@ -496,6 +535,19 @@ public final class PureModelContext implements ModelContext {
         return model.findMapping(fqn);
     }
 
+    @Override
+    public boolean hasMapping(String fqn) {
+        Objects.requireNonNull(fqn, "fqn");
+        return model.hasMapping(fqn);
+    }
+
+    /** The mappings this model has expanded so far, in the order it did (the normalizer on demand,
+     *  docs/designs/2026-12-16-normalizer-on-demand.md: typing a query expands none, planning one expands the mappings
+     *  it reads, the compile check of every body expands none since the amendment of 2026-12-18). */
+    public java.util.Set<String> expandedMappings() {
+        return model.expandedMappings();
+    }
+
     /** T4.1 step 4b: the SURFACE facts Phase F reads off the compiled
      * mapping — an Operation union's member classes, a class-typed
      * property's routed target class — stamped at Phase E from the
@@ -534,13 +586,13 @@ public final class PureModelContext implements ModelContext {
      * ledger, mixed unions and key threads are read HERE, off the artifact
      * Phase E produced — never from a side channel on the index. */
     @Override
-    public java.util.Optional<String> mappingPoison(String mappingFqn, String classFqn) {
+    public java.util.Optional<com.legend.model.Withheld> mappingPoison(String mappingFqn, String classFqn) {
         return model.findMapping(mappingFqn)
                 .map(md -> md.facts().poisons().get(new com.legend.model.PoisonKey.ForClass(classFqn)));
     }
 
     @Override
-    public java.util.Optional<String> mappingSetPoison(String mappingFqn, String classFqn,
+    public java.util.Optional<com.legend.model.Withheld> mappingSetPoison(String mappingFqn, String classFqn,
             String setId) {
         return model.findMapping(mappingFqn)
                 .map(md -> md.facts().poisons().get(
@@ -548,7 +600,7 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
-    public java.util.Optional<String> mappingAssociationPoison(String mappingFqn,
+    public java.util.Optional<com.legend.model.Withheld> mappingAssociationPoison(String mappingFqn,
             String associationFqn) {
         return model.findMapping(mappingFqn)
                 .map(md -> md.facts().poisons().get(
@@ -566,9 +618,64 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.Optional<com.legend.model.ExecutionEnvironmentDefinition> findExecutionEnvironment(String fqn) {
+        return model.findExecutionEnvironment(fqn);
+    }
+
+    @Override
     public java.util.Optional<com.legend.model.DataDefinition> findData(String fqn) {
         Objects.requireNonNull(fqn, "fqn");
         return model.findData(fqn);
+    }
+
+    @Override
+    public java.util.Optional<com.legend.model.IngestDefinition> findIngest(String fqn) {
+        Objects.requireNonNull(fqn, "fqn");
+        return model.findIngest(fqn);
+    }
+
+    @Override
+    public java.util.Optional<com.legend.model.DeploymentDefinition> findDeployment(String fqn) {
+        Objects.requireNonNull(fqn, "fqn");
+        java.util.Optional<com.legend.model.DeploymentDefinition> found = model.findDeployment(fqn);
+        return fqn.equals(onHistory) ? found.map(d -> new com.legend.model.DeploymentDefinition(d.qualifiedName(),
+                d.deployment().withNames(d.deployment().deploys(), d.deployment().sources(), null,
+                        d.deployment().history()))) : found;
+    }
+
+    @Override
+    public boolean isOnHistoryOf(String deployment) {
+        return deployment.equals(onHistory);
+    }
+
+    @Override
+    public PureModelContext onHistoryOf(String deployment) {
+        return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData,
+                Objects.requireNonNull(deployment, "deployment"), associations, workingOut);
+    }
+
+    @Override
+    public PureModelContext workingOut(String accessPoint) {
+        return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData, onHistory, associations,
+                java.util.stream.Stream.concat(workingOut.stream(), java.util.stream.Stream.of(accessPoint)).toList());
+    }
+
+    @Override
+    public java.util.List<String> workingOut() {
+        return workingOut;
+    }
+
+    @Override
+    public PureModelContext withAssociations(java.util.function.BiFunction<String, String,
+            java.util.Optional<com.legend.model.AssociationDefinition>> more) {
+        return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData, onHistory,
+                associations == null ? more : (c, p) -> associations.apply(c, p).or(() -> more.apply(c, p)), workingOut);
+    }
+
+    @Override
+    public java.util.Optional<com.legend.model.DataProductDefinition> findDataProduct(String fqn) {
+        Objects.requireNonNull(fqn, "fqn");
+        return model.findDataProduct(fqn);
     }
 
     @Override
@@ -578,8 +685,19 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.Optional<com.legend.model.DataQualityDefinition> findDataQualityRule(String fqn) {
+        Objects.requireNonNull(fqn, "fqn");
+        return model.findDataQualityRule(fqn);
+    }
+
+    @Override
     public java.util.stream.Stream<com.legend.model.DataDefinition> dataElements() {
         return model.dataElements();
+    }
+
+    @Override
+    public java.util.stream.Stream<com.legend.model.DeploymentDefinition> deployments() {
+        return model.deployments();
     }
 
     /** Overlay view: SHARES the base context wholesale (model, compilers,
@@ -588,13 +706,29 @@ public final class PureModelContext implements ModelContext {
             com.legend.model.@com.legend.base.Nullable RuntimeDefinition runtime,
             com.legend.model.@com.legend.base.Nullable ConnectionDefinition connection,
             com.legend.model.@com.legend.base.Nullable ConnectionData connectionData) {
+        this(base, runtime, connection, connectionData, base.onHistory, base.associations, base.workingOut);
+    }
+
+    private PureModelContext(PureModelContext base,
+            com.legend.model.@com.legend.base.Nullable RuntimeDefinition runtime,
+            com.legend.model.@com.legend.base.Nullable ConnectionDefinition connection,
+            com.legend.model.@com.legend.base.Nullable ConnectionData connectionData,
+            @com.legend.base.Nullable String onHistory,
+            java.util.function.@com.legend.base.Nullable BiFunction<String, String,
+                    java.util.Optional<com.legend.model.AssociationDefinition>> associations,
+            java.util.List<String> workingOut) {
+        this.workingOut = workingOut;
+        this.onHistory = onHistory;
+        this.associations = associations;
         this.model = base.model;
         this.classifier = base.classifier;
         this.functions = base.functions;
         this.classes = base.classes;
         this.classCache = base.classCache;
+        this.ownProperties = base.ownProperties;
         this.enumCache = base.enumCache;
         this.functionCache = base.functionCache;
+        this.tableCache = base.tableCache;
         this.derivedCache = base.derivedCache;
         this.overlayRuntime = runtime;
         this.overlayConnection = connection;
@@ -637,7 +771,7 @@ public final class PureModelContext implements ModelContext {
         // not verify runtime refs): a typo'd mapping fails HERE by name,
         // never mid-query
         for (String m : runtime.mappings()) {
-            if (findMapping(m).isEmpty() && findLegacyMapping(m).isEmpty()) {
+            if (!hasMapping(m) && findLegacyMapping(m).isEmpty()) {
                 throw new IllegalArgumentException("execution overlay"
                         + " runtime '" + runtime.qualifiedName()
                         + "' names unknown mapping '" + m + "'");
@@ -654,11 +788,36 @@ public final class PureModelContext implements ModelContext {
         }
         com.legend.platform.DeclarationTable d = declarations;
         if (d == null) {
-            d = com.legend.platform.DeclarationTable.of(java.util.stream.Stream.concat(
-                    com.legend.builtin.Pure.all().stream(), model.functions()).toList());
+            // the declarations indexed so far, expanding nothing: a mapping's realizing function, which nothing
+            // registers a rule for, is a body whether or not it has a row (ImplementationTable.rowOf, the inliner).
+            // Answered when asked, as of now: a compile asks about the few functions its bodies call, and building
+            // the table whole cost a request 6 to 11 ms (2026-12-20, docs/records/compiler-perf-2026-12-19)
+            d = com.legend.platform.DeclarationTable.asked(com.legend.platform.DeclarationTable.catalog(),
+                    new IndexedDeclarations(model, model.functionsMet()));
             declarations = d;
         }
         return d;
+    }
+
+    /** A model's declarations as its table reads them, after the catalog's: the index's met before {@code met}, in
+     *  the order a whole table built at that moment meets them. */
+    private record IndexedDeclarations(ModelBuilder index, int met)
+            implements com.legend.platform.DeclarationTable.Source {
+
+        @Override
+        public List<? extends com.legend.model.Function> withId(com.legend.model.FunctionId id) {
+            return index.functionsWithId(id.qualified(), met);
+        }
+
+        @Override
+        public List<? extends com.legend.model.Function> at(String fqn) {
+            return index.functionsAt(fqn, met);
+        }
+
+        @Override
+        public List<? extends com.legend.model.Function> all() {
+            return index.functionsMetBefore(met);
+        }
     }
 
     @Override
@@ -668,7 +827,7 @@ public final class PureModelContext implements ModelContext {
         }
         com.legend.platform.ImplementationTable t = implementations;
         if (t == null) {
-            t = com.legend.platform.ImplementationTable.build(declarations(), registrations);
+            t = com.legend.platform.ImplementationTable.asked(declarations(), registrations);
             implementations = t;
         }
         return t;
@@ -694,6 +853,32 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.List<com.legend.model.JsonModelConnection> jsonConnections(
+            @com.legend.base.Nullable String runtimeFqn) {
+        var runtime = runtimeFqn == null ? null : findRuntime(runtimeFqn).orElse(null);
+        if (runtime == null) {
+            return java.util.List.of();
+        }
+        var out = new java.util.ArrayList<>(runtime.jsonConnections());
+        runtime.connectionBindings().values().stream().flatMap(java.util.List::stream).distinct()
+                .flatMap(c -> model.findModelConnection(c).stream())
+                .filter(c -> c.kind() == com.legend.model.ModelConnectionDefinition.Kind.JSON)
+                .forEach(c -> out.add(new com.legend.model.JsonModelConnection(c.className(), c.url())));
+        return out;
+    }
+
+    @Override
+    public java.util.List<java.util.List<String>> modelChains(@com.legend.base.Nullable String runtimeFqn) {
+        if (runtimeFqn == null) {
+            return java.util.List.of();
+        }
+        return findRuntime(runtimeFqn).stream()
+                .flatMap(rt -> rt.connectionBindings().values().stream()).flatMap(java.util.List::stream).distinct()
+                .flatMap(c -> model.findModelChainConnection(c).stream())
+                .map(com.legend.model.ModelChainConnectionDefinition::mappings).toList();
+    }
+
+    @Override
     public java.util.stream.Stream<com.legend.model.DatabaseDefinition> databases() {
         return model.databases();
     }
@@ -701,7 +886,11 @@ public final class PureModelContext implements ModelContext {
     @Override
     public java.util.Optional<com.legend.model.AssociationDefinition> findAssociationOf(
             String ownerClassFqn, String propName) {
-        return model.findAssociationOf(ownerClassFqn, propName);
+        return model.findAssociationOf(ownerClassFqn, propName).or(() -> made(ownerClassFqn, propName));
+    }
+
+    private java.util.Optional<com.legend.model.AssociationDefinition> made(String ownerClassFqn, String propName) {
+        return associations == null ? java.util.Optional.empty() : associations.apply(ownerClassFqn, propName);
     }
 
     @Override
@@ -710,15 +899,21 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.List<String> associationProperties(String classFqn) {
+        return model.associationProperties(classFqn);
+    }
+
+    @Override
     public java.util.Optional<com.legend.model.AssociationDefinition.AssociationEndDefinition>
             findAssociationEnd(String ownerClassFqn, String propName) {
-        return model.findAssociationEnd(ownerClassFqn, propName);
+        return model.findAssociationEnd(ownerClassFqn, propName).or(() -> made(ownerClassFqn, propName)
+                .map(a -> a.property1().propertyName().equals(propName) ? a.property1() : a.property2()));
     }
 
     @Override
     public boolean isExecutionContextElement(String fqn) {
         Objects.requireNonNull(fqn, "fqn");
-        return model.findMapping(fqn).isPresent()
+        return model.hasMapping(fqn)
                 || model.findLegacyMapping(fqn).isPresent()
                 || findRuntime(fqn).isPresent()
                 || findConnection(fqn).isPresent()
@@ -776,44 +971,43 @@ public final class PureModelContext implements ModelContext {
                 .flatMap(lift -> findFunction(lift.fqn()).stream().findFirst());
     }
 
+    /** {@code cd}'s supertypes checked as this phase checks them, the error about {@code cd}: for a hierarchy walk
+     *  that climbs to a supertype before this phase has checked the class. */
+    public static void checkSuperTypes(com.legend.model.ClassDefinition cd, ModelBuilder model) {
+        ModelIntegrity.withElement(cd.qualifiedName(),
+                () -> ModelIntegrity.checkSuperTypes(cd, new TypeClassifier(model)), null);
+    }
+
+    /** The type a set of the mapping {@code mappingFqn} maps checked as this phase checks it (a type, and a class),
+     *  the error about that mapping: for what reads a mapping's sets before this phase has checked the mapping. */
+    public static void checkMappedClass(String mappingFqn, String mapped, ModelBuilder model) {
+        ModelIntegrity.withElement(mappingFqn, () -> {
+            TypeClassifier classifier = new TypeClassifier(model);
+            classifier.classify(com.legend.protocol.TypeExpression.nameRef(mapped), List.of());
+            ModelIntegrity.requireMappedClass(mappingFqn, mapped, classifier);
+        }, null);
+    }
+
     @Override
-    public Optional<Type.RelationType> findTable(String dbFqn, String name) {
+    public Optional<TypedTable> findTable(String dbFqn, String name) {
         Objects.requireNonNull(dbFqn, "dbFqn");
         Objects.requireNonNull(name, "name");
-        return model.findTableDefinition(dbFqn, name).map(StoreCompiler::tableSchema);
+        return model.findTableDefinition(dbFqn, name).map(def -> {
+            TypedTable typed = tableCache.get(def);
+            if (typed == null) {
+                typed = StoreCompiler.table(def);
+                tableCache.put(def, typed);
+            }
+            return typed;
+        });
     }
 
     @Override
     public Optional<com.legend.model.DatabaseDefinition.TableDefinition.Milestoning>
             findTableMilestoning(String dbFqn, String name) {
-        return model.findDatabase(dbFqn)
-                .flatMap(db -> milestoningWithIncludes(db, name, new java.util.HashSet<>()));
-    }
-
-    /** The graph's [1]-over-nullable census: the union of every compiled
-     * mapping's stamped rows, bucket by bucket (memoized: the mappings are
-     * immutable once the gate has passed). */
-
-
-    private Optional<com.legend.model.DatabaseDefinition.TableDefinition.Milestoning>
-            milestoningWithIncludes(com.legend.model.DatabaseDefinition db,
-                    String name, java.util.Set<String> seen) {
-        var own = model.findOwnTableDefinition(db.qualifiedName(), name)
+        // the table the name is, its owner's own: one with no milestoning takes none from a later store's table
+        return model.findTableDefinition(dbFqn, name)
                 .map(com.legend.model.DatabaseDefinition.TableDefinition::milestoning);
-        if (own.isPresent() && own.get() != null) {
-            return Optional.of(own.get());
-        }
-        for (String include : db.includes()) {
-            if (!seen.add(include)) {
-                continue;
-            }
-            var inc = model.findDatabase(include)
-                    .flatMap(d -> milestoningWithIncludes(d, name, seen));
-            if (inc.isPresent()) {
-                return inc;
-            }
-        }
-        return Optional.empty();
     }
 
     /** The classifiers the metamodel store TRACKS (METAMODEL_STORE_HANDOFF.md
@@ -877,8 +1071,52 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.Set<String> declaredFunctionFqns() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        model.functionsSoFar().forEach(f -> {
+            com.legend.model.FunctionDefinition.Synthesized s =
+                    f instanceof com.legend.model.FunctionDefinition fd ? fd.synthesizedFrom() : null;
+            // a legacy mapping's functions are its expansion's (written at a lookup that needs them), never the
+            // model's; a clean-sheet mapping's are the user's own Pure, lifted into the model where it is normalized
+            boolean expansions = s != null
+                    && (s.hat() == com.legend.model.SynthHat.CLASS || s.hat() == com.legend.model.SynthHat.ASSOC)
+                    && model.expandsOnDemand(s.ownerFqn());
+            if (!expansions) {
+                out.add(f.qualifiedName());
+            }
+        });
+        return out;
+    }
+
+    @Override
+    public java.util.Optional<ModelBuilder> index() {
+        return java.util.Optional.of(model);
+    }
+
+    @Override
+    public TypedFunction signatureOf(com.legend.model.Function f) {
+        return functions.compile(f);
+    }
+
+    @Override
+    public java.util.Set<String> nameableFunctionFqns() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        model.functionsSoFar().forEach(f -> {
+            if (f.qualifiedName().indexOf('$') < 0) {
+                out.add(f.qualifiedName());
+            }
+        });
+        return out;
+    }
+
+    @Override
     public boolean isDatabase(String fqn) {
         return model.findDatabase(fqn).isPresent();
+    }
+
+    @Override
+    public boolean isBinding(String fqn) {
+        return model.isBinding(fqn);
     }
 
     @Override

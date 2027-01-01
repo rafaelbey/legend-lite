@@ -14,18 +14,21 @@
 
 import { QueryError } from './engine.ts';
 import { declaredSites } from './declared-raises.ts';
-import { RAISE, RAISE_FORMS } from './generated/lite-raise.ts';
+import { RAISE, RAISE_COUNTS, RAISE_FORMS, type RaiseForm } from './generated/lite-raise.ts';
 
 /** A product raise a plan's statement made: its kind, and its words, worded from its site, as its message. A
  *  QueryError, as every failure of a send is. (Its `where`, a site's fixed text, went with PlanJson v60, stage B's BE,
  *  2026-11-21: a site's facts are its operands.) */
 export class PlanRaise extends QueryError {
   readonly kind: string;
+  /** What its words are of, as its site and the database gave them. */
+  readonly operands: NonNullable<RaiseSiteFacts['operands']>;
 
-  constructor(kind: string, words: string, sql: string, options?: { cause?: unknown }) {
+  constructor(kind: string, words: string, sql: string, options?: { cause?: unknown }, operands: PlanRaise['operands'] = []) {
     super(words, sql, options);
     this.name = 'PlanRaise';
     this.kind = kind;
+    this.operands = operands;
   }
 }
 
@@ -39,38 +42,70 @@ export class DatabaseError extends QueryError {
 
 /** What a database's `message` holds of a raise, as Java's runner reads it (exec.RaisedErrors.unwrapped): the text
  *  between the first two sentinels, a source position before its separator dropped, a held quote restored; and the
- *  site's number where the text is a token. Undefined where it holds no raise. */
-export function raiseIn(message: string): { readonly site?: number; readonly text: string } | undefined {
+ *  site's number, then the counts sent behind it, where the text is a token. Undefined where it holds no raise. */
+export function raiseIn(message: string): { readonly site?: readonly [number, ...string[]]; readonly text: string } | undefined {
   const [, inner] = message.split(RAISE.SENTINEL, 3);
   if (inner === undefined || !message.includes(RAISE.SENTINEL, message.indexOf(RAISE.SENTINEL) + 1)) return undefined;
   const text = inner.split(RAISE.QUOTE_MARK).join("'").split(RAISE.POSITION_SEP).pop()!;
   const digits = text.startsWith(RAISE.TOKEN) ? text.slice(RAISE.TOKEN.length) : '';
-  return /^[1-9]\d{0,8}$/.test(digits) ? { site: +digits, text } : { text };
+  if (!/^[1-9]\d{0,8}(,\d{1,18})*$/.test(digits)) return { text };
+  const [site, ...counts] = digits.split(',');
+  return { site: [Number(site), ...counts], text };
 }
 
 /**
  * A send's failure (`message`, the database's words, already redacted) as the error the tab throws: a site's token
  * its planned words (a PlanRaise), any other raised text (a user's `fail` message) that text, a database's own error
- * its words -- each a QueryError of `sql`, `options` its cause. A token the statement `sql` does not declare is refused
- * by name, the database's error kept as its cause.
+ * its words -- each a QueryError of `sql`, `options` its cause. A token the statement `sql` does not declare, or one with
+ * other counts than its kind sends, is refused by name, the database's error kept as its cause. `sites`: the statement's
+ * own, where its plan gives them. `code`: what the database refused it with, a SQLSTATE or a number of its own, which one of
+ * the sites may be told by.
  */
-export function failure(message: string, sql: string, options: { cause?: unknown }): QueryError {
+export function failure(message: string, sql: string, options: { cause?: unknown }, sites = declaredSites(sql), code?: string): QueryError {
   const raise = raiseIn(message);
-  // no envelope: the database's own failure, its words verbatim
-  if (raise === undefined) return new DatabaseError(message, sql, options);
+  if (raise === undefined) {
+    const told = sites?.find((site) => site.codes?.some((one) => one === code || message.startsWith(one)));
+    // no envelope: the database's own failure, its words verbatim
+    if (told === undefined) return new DatabaseError(message, sql, options);
+    const operands = [...(told.operands ?? []).slice(0, -1), { string: message }];
+    return new PlanRaise(told.kind, sentence({ ...told, operands }), sql, options, operands);
+  }
   if (raise.site === undefined) return new QueryError(raise.text, sql, options);
-  // read through the sites the plans the tab read declare for this statement (declared-raises.ts), never a table of
-  // its own
-  const site = declaredSites(sql)?.[raise.site - 1];
-  if (!site) return new QueryError(`the database raised ${raise.text}, which the statement does not declare`, sql, options);
-  return new PlanRaise(site.kind, sentence(site), sql, options);
+  const [n, ...numbers] = raise.site;
+  const site = sites?.[n - 1];
+  const planned = site?.operands ?? [];
+  const counts = site ? RAISE_COUNTS[site.kind]?.[planned.length] ?? 0 : 0;
+  if (!site || numbers.length !== planned.filter((o) => 'oneOf' in o).length + counts) {
+    return new QueryError(`the database raised ${raise.text}, which the statement does not declare`, sql, options);
+  }
+  // the numbers a raise sent: the place of each operand that is one of several, then the counts, its site's last operands
+  const told = planned.slice(0, planned.length - counts).map((o) => ('oneOf' in o ? { string: (o['oneOf'] as readonly string[])[Number(numbers.shift()) - 1] } : o));
+  const operands = [...told, ...numbers.map((integer) => ({ integer }))];
+  return new PlanRaise(site.kind, sentence({ ...site, operands }), sql, options, operands);
 }
 
 /** A site of a plan's statement as the tab reads it (PlanJson v60): its kind and its operands, each one key -- a literal
- *  by its Pure kind (string, integer, float, decimal, boolean, date, dateTime) or computed. */
+ *  by its Pure kind (string, integer, float, decimal, boolean, date, dateTime), oneOf several texts, or computed. */
 export interface RaiseSiteFacts {
   readonly kind: string;
   readonly operands?: readonly Readonly<Record<string, unknown>>[];
+  /** Where the statement raises no token for it: what the database refuses the statement with then, a code or how its words
+   *  begin; its last operand is then the database's words. */
+  readonly codes?: readonly string[];
+}
+
+/** What goes on in spite of a refusal, as a command's document has it (error.Way.member). */
+const WAYS: Readonly<Record<NonNullable<RaiseForm['way']>, (of: string) => string>> = {
+  MAY_BE_EMPTY: (of) => `"mayBeEmpty": ["${of}"]`,
+  MAY_BE_MISSING: (of) => `"mayBeMissing": ["${of.replaceAll(', ', '", "')}"]`,
+  REQUEST: () => '"request"',
+  IGNORE_BARRIER: () => '"barrier": "ignore"',
+};
+
+/** `form`'s template over its values alone: what goes on in spite of it, which it names past them, spelled of the value it
+ *  is about. */
+export function asSaid({ template, arity, way, of = 0 }: RaiseForm): string {
+  return way === undefined ? template : template.replace(`%${arity + 1}$s`, () => WAYS[way](`%${of + 1}$s`));
 }
 
 /** A site's sentence, the one catalog's (error.ErrorKind's forms, generated: RAISE_FORMS): the first form that takes
@@ -83,11 +118,11 @@ export function sentence(site: RaiseSiteFacts): string {
   const empty = (i: number): boolean => ops[i]?.string === '';
   // a form takes the operands its sentence names, at least (result.RaiseWords refuses fewer by name, as here)
   const named = (t: string): number => Math.max(0, ...[...t.matchAll(/%(\d+)\$s/g)].map((m) => Number(m[1])));
-  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length >= named(f.template)
+  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length >= named(asSaid(f))
       && (f.emptySlot < 0 || (f.emptySlot < ops.length && empty(f.emptySlot))));
   if (form === undefined) throw new Error(`no sentence of ${site.kind} says ${ops.length} values`);
   const values = ops.map((o, i) => print(o, form.slots[i] ?? 'TEXT'));
-  return form.template.replace(/%(\d+)\$s/g, (_, n: string) => {
+  return asSaid(form).replace(/%(\d+)\$s/g, (_, n: string) => {
     const v = values[Number(n) - 1];
     if (v === undefined) throw new Error(`a sentence of ${site.kind} names value ${n}, which its site lacks`);
     return v;

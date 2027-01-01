@@ -88,7 +88,10 @@ class ObservabilityGuardrailTest {
     // 32 held (2026-12-12, the follow-up to #270, PR #273, its audit's should-fix 1): the scan takes every tree of
     // core/src/main, and the transport's line saying a stop's wait ran out (core/src/main/jetty, process-boundary
     // operational output, as the two above) counts; 32 measured over the system's sources, 31 before it
-    private static final int STDERR_PRINTS = 32;   // 34 -> 30 (2026-11-26, the edition program's step 9, slice 1, by the orchestrator's word: set to the measurement, a ceiling with slack hides the next growth -- the count was 31 before this slice, and one print left core/src/main with CompiledPureHostForms, moved to the edge's test harness)  // E4 census instrument removed at program close (was 33); re-pinned 2026-08-16 F1.2: harness left src/main (was 43)
+    // 32 -> 33 (2026-12-20, #405's third audit, S1): the shipped server's main says, as the server's refusal of an
+    // engine does, why it does not start on Windows in a JVM without each thread's stack committed as it starts
+    // (com.legend.server.jetty.WindowsStacks) -- process-boundary operational output, as the three above
+    private static final int STDERR_PRINTS = 33;   // 34 -> 30 (2026-11-26, the edition program's step 9, slice 1, by the orchestrator's word: set to the measurement, a ceiling with slack hides the next growth -- the count was 31 before this slice, and one print left core/src/main with CompiledPureHostForms, moved to the edge's test harness)  // E4 census instrument removed at program close (was 33); re-pinned 2026-08-16 F1.2: harness left src/main (was 43)
     // 111: ObjectRefs' extraction-plumbing recognizers (raw-AST harness
     // vocabulary — generateObjectReferences/decodePkMaps idioms match
     // engine test spellings structurally; reviewed)

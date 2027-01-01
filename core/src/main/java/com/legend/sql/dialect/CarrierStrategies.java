@@ -71,9 +71,18 @@ public final class CarrierStrategies extends SqlRewriter {
      * binary — SQLite/MariaDB have correlated explosion but no native
      * lists; H2 has neither; DuckDB has everything). Strategy rules
      * dispatch on these. Each dialect class holds its own row
-     * ({@link DuckDb#CAPS}, ...: the dialect program's Phase 1a). */
+     * ({@link DuckDb#CAPS}, ...: the dialect program's Phase 1a).
+     * {@code nativeAsOf}: an as-of join the dialect writes as its own
+     * operation though it has no native lists (Deephaven's aj and raj,
+     * docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md K7, 2026-10-25), so the
+     * emulation leaves it as it is; every other row's is false. */
     public record Caps(boolean nativeLists, boolean correlatedExplode,
-            boolean jsonCarrier, boolean nativeFullOuter) {
+            boolean jsonCarrier, boolean nativeFullOuter, boolean nativeAsOf) {
+
+        public Caps(boolean nativeLists, boolean correlatedExplode,
+                boolean jsonCarrier, boolean nativeFullOuter) {
+            this(nativeLists, correlatedExplode, jsonCarrier, nativeFullOuter, false);
+        }
     }
 
     private final Caps caps;
@@ -360,7 +369,7 @@ public final class CarrierStrategies extends SqlRewriter {
         }
         if (s instanceof com.legend.sql.SqlSource.Join aj
                 && aj.kind() == com.legend.sql.SqlSource.Join.Kind.ASOF_LEFT
-                && aj.on() != null) {
+                && aj.on() != null && !caps.nativeAsOf()) {
             com.legend.sql.SqlSource byWindow = asOfByWindow(aj);
             if (byWindow != null) {
                 return byWindow;
@@ -377,12 +386,10 @@ public final class CarrierStrategies extends SqlRewriter {
         }
         List<SqlSelect.Projection> ps = new ArrayList<>();
         List<SqlExpr> group = new ArrayList<>();
-        for (com.legend.sql.OutputCol oc : p.outputs()) {
-            if (!oc.name().contains("__|__")) {
-                SqlExpr g = SqlExpr.Column.of(p.source().alias(), oc);
-                group.add(g);
-                ps.add(new SqlSelect.Projection(g, oc.name(), oc));
-            }
+        for (com.legend.sql.OutputCol oc : p.groups()) {
+            SqlExpr g = p.ofSource(oc);
+            group.add(g);
+            ps.add(new SqlSelect.Projection(g, oc.name(), oc));
         }
         for (SqlExpr v : p.values()) {
             for (com.legend.sql.SqlSource.Pivot.Using u : p.usings()) {
@@ -1343,7 +1350,9 @@ public final class CarrierStrategies extends SqlRewriter {
      * (the ordering contract, never re-derived). */
     private static @com.legend.base.Nullable SqlExpr fuse(
             SqlExpr.ReduceCollection rc, boolean foldLiterals) {
-        SqlExpr coll = rc.collection();
+        // an aggregate over the collected rows passes over a missing value itself
+        SqlExpr coll = rc.collection() instanceof SqlExpr.CompactList present
+                && present.list() instanceof SqlExpr.ScalarSubquery rows ? rows : rc.collection();
         SqlExpr.Lambda transform = null;
         if (coll instanceof SqlExpr.Call c
                 && c.fn() == com.legend.sql.SqlFn.LIST_TRANSFORM

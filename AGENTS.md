@@ -54,7 +54,9 @@ pinned sources, never loaded from them.
 
 **The upstream-fidelity tenet: lite follows Pure** ([ruling](docs/decisions/upstream-fidelity-tenet.md)). A program
 means what legend-pure says; upstream's formats are matched at the edge. Where legend-engine departs from Pure, lite
-answers Pure's way, posted to the user case by case before it lands and recorded as a register row; upstream's answers
+answers Pure's way, posted to the user case by case before it lands and recorded as a register row; where the
+departure is no bug of legend-engine's, code of the `engine` edition keeps legend-engine's answer, held in the edition
+(amended 2026-12-24); upstream's answers
 are read from the pinned sources or the engine runner, never recalled or guessed. **A divergence that is not a row is a
 defect; a row the user did not rule is a defect too.** Where matching Pure needs disproportionate SQL (a CASE tree
 per dialect, a subquery per value, a table function; a cast or one native function per value is proportionate) for a
@@ -82,6 +84,12 @@ them as "tenet N of the six", never as "invariant N". Each has a test, a questio
 the type-checker reads it (`compiler.spec.edition`), turning each
 edition-dependent construct into ordinary typed calls; nothing after it sees it. Meaning follows the code; format
 follows the door.
+
+**Check what is asked** `[CONVENTION]` ([ruling](docs/decisions/check-what-is-asked.md)). A query checks only what it
+reaches; a compile checks everything. The edition decides what counts as an error at compile, never when checking
+happens: `engine` holds legend-engine's checks, `pure` legend-pure's, `lite` every check lite has (every body typed in
+full). Every edition refuses, at the first query that reaches it, anything lite cannot run correctly. Every element
+kind follows it alike; lite's own gaps fail no compile; there is no lint mode beside lite's edition.
 
 **The one-edition goal** `[CONVENTION until its guard, L1]` ([ruling](docs/decisions/one-edition-goal.md)). Every
 mechanism that makes behaviour differ by who is asking is deleted or moved to its kind's one home. A new mechanism
@@ -135,6 +143,16 @@ shrinks, and every report leads with the ledger.
 Java SQL lowering rule each), platform semantics (Java designed from the engine's Pure as spec) or programs (input to
 the compiler, never ported to Java). The unroll never computes a value. The platform ships declarations and views over
 its own system tables, no other Pure bodies; residue is named, never ported.
+
+**The roads rule** `[CONVENTION]` ([ruling](docs/decisions/roads-rule.md)). Every data source and every feature works
+through lite's server. A browser also goes straight to a database that can be reached so, with every feature a way can be
+found for, uploads too; one without a way is off there and says why, and nothing in a page assumes a server. Python does
+both in full: through the server, and by itself with the compiler inside it. *Test:* which roads have this feature, and
+what does a person see on the others?
+
+**The comment rule** `[CONVENTION]` ([ruling](docs/decisions/comment-rule.md)). A comment in new code is a short why,
+never history (no dates, PR numbers or "the user said"); a comment the code makes stale is deleted, never reworded;
+reviews ignore comments; old comments are not swept. A guard's dated notes are records, not comments, and stay.
 
 ## The map
 
@@ -195,7 +213,7 @@ entry point (`ArchitectureTest.PLANNER_ENTRIES_ONLY`, default-deny).
 | **Lexer** | text → tokens | anything else; it is JDK-only and stays that way |
 | **PmcdParser (ElementParser) / SpecParser** | tokens → `Protocol` records (the door makes them `model.PackageableElement`s), `protocol.spec.ValueSpecification` | type info, semantic decisions |
 | **NameResolver** | simple name → FQN over the parsed model | consulting the compiled model; type checking |
-| **ModelNormalizer** | legacy mapping DSL → synthesized `FunctionDefinition`s | mutating the model; running after the typer |
+| **ModelNormalizer** | legacy mapping DSL → a function for each set and each association, which the type-checker writes and types in one walk when it is first needed, with no Pure written in between; each mapping's record is checked in E ([design](docs/designs/2026-12-16-normalizer-on-demand.md)) | writing Pure for the type-checker to read; looking inside a typed node it built; mutating the model but by writing an expansion's own products; a model error after E (the record raises it) |
 | **PureModelContext** (phase F) | definitions → `TypedElement` in a `ModelContext` | type-checking bodies (that is G, on demand) |
 | **SpecCompiler / Typer** | `ValueSpecification` + model → `TypedSpec`; resolves overloads; computes types and multiplicities | mutating `ModelContext`; emitting MIR |
 | **StoreResolver** | logical `TypedSpec` → physical | re-running type checks |
@@ -220,7 +238,7 @@ the end. `[ENFORCED]` means a test fails if you break it; `[CONVENTION]` means n
 - **3. The dialect owns ALL SQL rendering** `[CONVENTION]`. Type names, keywords, function names and quirks live in
   the dialect (`SqlDialect`, base `AnsiSqlRenderer`, built by `com.legend.database.Databases`), written into ONE
   `SqlWriter` with each bound parameter at its `?`; a render method returns the writer, never a string a caller
-  pastes. Never edit rendered SQL; exec does exactly three things beyond
+  pastes. Never edit rendered SQL; exec does exactly four things beyond
   sending a plan's text (`docs/TENET_CHARTER.md` A3). `[ENFORCED]`: a session's statements take a `PlannedSql`, never
   a `String`. Render methods are switch expressions with **no `default ->` arm**; a variant a
   dialect cannot express gets an arm that throws.
@@ -238,6 +256,10 @@ the end. `[ENFORCED]` means a test fails if you break it; `[CONVENTION]` means n
   not survive phase H (`StoreResolver.assertNoStoreOnlyEscapees`).
 - **8. The wall** `[ENFORCED — ArchitectureTest, rule "THE WALL"]`. No `com.legend..` → `com.gs.legend..` dependency,
   ever; no `util/` package anywhere.
+- **9. A view and a data product read only what lite loads** `[ENFORCED — OnlyLoadedTablesTest]`. A materialized view's
+  function and an access point's read only tables that an ingest of the model makes, however they come to one: written,
+  in SQL, through a store's view, a function, another access point, a class, a link. Any other is refused by name ("the
+  table BOOK of desk::Store, which no ingest makes"). A query reads any table lite can reach.
 
 ## Where things are written down
 
@@ -289,9 +311,9 @@ with the user's words: [the ruling](docs/decisions/dev-loop-and-landing-2026-12-
   no gating job. **A PR never adds a known red** (the user, 2026-12-10), and nothing PRs run is ever one: it is fixed or
   reverted.
 - **The nightly** runs twice a day, everything afresh, and fills the cache; PRs never read it. Linux x86-64 runs every
-  lane (`//gates:lanes`); macOS, Windows and Linux arm64 run `//gates:lanes_every_platform` (all but the heavy and
-  browser lanes, for now: the user, 2026-12-11). A flaky test gets one retry everywhere, and every flaky test is
-  reported.
+  lane (`//gates:lanes`); macOS, Windows and Linux arm64 run `//gates:lanes_every_platform` (all but the heavy,
+  browser and Deephaven lanes, for now: the user, 2026-12-11; the Deephaven lane's by phase 2's design, 2026-12-18).
+  A flaky test gets one retry everywhere, and every flaky test is reported.
 - **What judges a change** is the tests' answers and the product's SQL size pins, which only go down. SQL text staying
   the same is not a goal.
 
@@ -304,17 +326,21 @@ with the user's words: [the ruling](docs/decisions/dev-loop-and-landing-2026-12-
 3. **Read the whole round before fixing anything:** group every failure of a CI run, fix them together, push once;
    read every regenerated golden diff against what the step predicted.
 4. **Never block on a run:** long runs go in the background; while Bazel builds, do what needs no Bazel.
-5. **An independent audit per PR, early and once.** Start it the moment the change's code is final, in parallel with
-   CI and any measurement, never after them; from the fixed brief `tools/ci/AUDIT_BRIEF.md` (its seven fields, nothing
-   else), at an effort proportional to the change (the user, 2026-12-12): its tier's (medium for Markdown, high for
-   other code, xhigh for `core/`, the build, CI, the guards and the rules) is the most it needs, and a small change
-   takes less (a rule's wording or a few lines: a quick audit, low); the auditor says so if it was too little. Fix
-   every finding in one pass. **An audit carries forward** across later commits that touch only
-   Markdown outside the rules (tier 0 by `tools/ci/tiers.py`: never `AGENTS.md`, `docs/decisions/`, `docs/designs/`,
-   `docs/register/` or a file `AGENTS.md` links) or are clean merges of `main` (the gate checks this); anything else
-   after it (code, a workflow, a build file, a merge that resolved a conflict) is re-audited, that diff alone. A third
-   round goes to the user. Its record line is posted on the PR. In full: [the merge flow, amended
-   2026-12-11](docs/decisions/merge-flow-2026-12-10.md).
+5. **One review per PR, about the code** (the gate's `independent audit`). Once the PR's CI is green, one review on Opus
+   (never Fable) at medium effort, `core/` included, from the brief `tools/ci/AUDIT_BRIEF.md` (its fields, nothing
+   else): the reviewer reads the diff and the code it touches and answers four questions (is it correct; the right
+   design in the right place, or a patch; the root cause fixed, and where else it is; anything needing the user's
+   decision), every finding showing a concrete failure. The author stops it at about 10 minutes (20 for `core/`) and
+   posts its report and cost on the PR; every finding is fixed in one pass. Fixes of must-fixes get a second look from
+   the same reviewer within the hour, after that from a new one given the first report and the new commits. **A passing
+   review carries forward** across later commits that each fix what it asked for or touch no product code, none touching
+   the rules' text, by the author's carry line; and across Markdown outside the rules and clean merges of `main` with no
+   line (the gate checks both); anything else after it is reviewed, that diff alone. A second opinion only when the
+   reviewer or the user asks. **A PR stacked on other open PRs** is reviewed at once on its own commits, and lands only
+   on `main`, after the PRs below it landed or closed and a merge of `main`, with a review of its whole diff (the user,
+   2026-12-19). **Before a third round, stop patching** (the user, 2026-12-18): step back, find the root cause and fix
+   that; the third round reads that fix. In full: [the merge flow, amended
+   2026-12-21](docs/decisions/merge-flow-2026-12-10.md).
 6. **Bring to the user,** unmerged, every test whose answer moves (what a program or query is expected to answer
    changes, or a test is deleted or skipped; not a red test turning green, a pin going down or a revert PR) and every
    new difference from legend-engine, with its register row.
@@ -337,20 +363,21 @@ text: [pushing to main](docs/decisions/pushing-to-main.md).
   own design. A PR adding or amending a design or a ruling lands on the user's word. **The user's go-ahead on a
   change, as described to them, is that word** for the plan, design or ruling text that records it; a new question
   arises only where the PR departs from what they approved.
-- **An agent merges its own PR when:** `gates green` holds through the merge queue; an independent audit at the PR's
-  tier passed for the head commit, or for an earlier one with only Markdown commits outside the rules or clean merges of
-  `main` after it (its record line on the PR); its design is signed off, or the auditor confirmed it needs none; and no
-  escalation is open. Someone else's PR needs the same and the user's approving review of its head; agents never approve
-  a PR. A landing of more than one change always goes through a PR; its CI is Linux, and the nightly checks the other
-  platforms.
-- **Until the user's switches** (the merge flow's section 6: a checks ruleset nobody bypasses, today's ruleset kept
-  for the approval), every merge bypasses the ruleset: the merging agent checks the conditions by hand, reading the
-  first as `gates green` on the PR's head (it reports on every PR: in about a minute for one that only adds or edits
-  Markdown no test reads), and the second by the `independent audit` status. With no queue yet, PRs each green alone
-  can still turn `main` red together.
+- **An agent merges its own PR when:** `gates green` holds through the merge queue; a review at the PR's tier passed for
+  the head commit, or for an earlier one that carries to it (step 5), its record line on the PR; its design is signed
+  off, or the reviewer confirmed it needs none; and no escalation is open. A stacked PR also needs every PR below it
+  landed or closed, `main` merged since, and then a passing review of its whole diff (step 5): the `independent audit`
+  status does not show which review passed. Someone else's PR needs the same and the user's approving review of its
+  head; agents never approve a PR. A landing of more than one change always goes through a PR; its CI is Linux, and the
+  nightly checks the other platforms.
+- **Until the user's switches** (the merge flow's section 6: a checks ruleset nobody bypasses, today's ruleset kept for
+  the approval), every merge bypasses the ruleset: the merging agent checks the conditions by hand, reading the first as
+  `gates green` on the PR's head (it reports on every PR: in about a minute for one that only adds or edits Markdown no
+  test reads), and the second by the `independent audit` status (and, for a stacked PR, by its whole diff's audit:
+  above). With no queue yet, PRs each green alone can still turn `main` red together.
 - **Escalate to the user, unmerged:** a test's answer moving (step 6); a new difference from upstream; a pin of
   `OneEqualityLedgerTest` or `OneSeamLedgerTest` rising; a test joining a known-red suite; drift from the design; a
-  must-fix the author disputes; a third audit round; anything irreversible or costly.
+  must-fix the author disputes; anything irreversible or costly. (A third audit round is no longer one: step 5.)
 - **Red on `main`:** whoever's merge or direct push turned it red rolls forward when the fix is simple (a fix PR
   through the same gates, within the hour); otherwise reverts at once, by a revert PR (the exact `git revert` of that
   commit, needing no audit). Tell the user either way.

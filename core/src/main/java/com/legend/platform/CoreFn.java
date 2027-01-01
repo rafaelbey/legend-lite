@@ -107,6 +107,15 @@ public enum CoreFn {
      *  {@code sliceAsTheDatabase}, the type-checker's choice for a list's slice in its edition (L4 of the one-edition
      *  program, 2026-12-02), is the same construct ({@code TypedSlice.function}). */
     SLICE("slice", "sliceAsTheDatabase"),
+    /** {@code latest()} &mdash; the current rows of a relation that keeps versions: a filter on the column its
+     *  versions close by. */
+    LATEST("latest"),
+    /** {@code forVectorJSON('{"pkg__Ingest": {"batchId": 102}}')} &mdash; a relation's datasets as they were at the
+     *  batch the vector gives each one's ingest: a filter on the columns a batch writes. */
+    FOR_VECTOR_JSON("forVectorJSON"),
+    /** {@code asOf(%2026-11-25)} &mdash; the rows of a relation that keeps business dates that hold on a day, as known
+     *  now ({@code IngestReads}). */
+    AS_OF("asOf"),
     /** Relation {@code extend(~newCol:x|…)} &mdash; adds computed columns ({@code T+Z}). */
     EXTEND("extend"),
     /** {@code groupBy(~keys, ~agg:map:reduce)} &mdash; grouped aggregation ({@code Z+R}); relation + class source. */
@@ -206,7 +215,25 @@ public enum CoreFn {
     /** {@code serialize(#{Class{…}}#)} &mdash; graph serialization; {@code String[1]}. */
     SERIALIZE("serialize"),
     /** {@code over(~partition [, asc(~key)…])} &mdash; a window definition ({@code _Window<T>[1]}). */
-    OVER("over");
+    OVER("over"),
+    /** What a data quality rule is written with, legend-engine's: each is typed as the calls it stands for ({@code
+     *  compiler.spec.DataQualityFunctions}) &mdash; a relation's number of rows against a number, its rows of which one
+     *  column holds or lacks something, and an assert of either. */
+    RELATION_EMPTY("relationEmpty"),
+    RELATION_NOT_EMPTY("relationNotEmpty"),
+    ROW_COUNT_EQUAL("rowCountEqual"),
+    ROW_COUNT_GREATER_THAN("rowCountGreaterThan"),
+    ROW_COUNT_GREATER_THAN_EQUAL("rowCountGreaterThanEqual"),
+    ROW_COUNT_LOWER_THAN("rowCountLowerThan"),
+    ROW_COUNT_LOWER_THAN_EQUAL("rowCountLowerThanEqual"),
+    ROWS_WITH_EMPTY_COLUMN("rowsWithEmptyColumn"),
+    ROWS_WITH_NON_EMPTY_COLUMN("rowsWithNonEmptyColumn"),
+    ROWS_WITH_NEGATIVE_VALUE("rowsWithNegativeValue"),
+    ROWS_WITH_VALUE_OUTSIDE_RANGE("rowsWithValueOutsideRange"),
+    ROWS_WITH_COLUMN_LONGER_THAN("rowsWithColumnLongerThan"),
+    ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN("rowsWithColumnDiffersFromPattern"),
+    ASSERT_RELATION_EMPTY("assertRelationEmpty"),
+    ASSERT_RELATION_NOT_EMPTY("assertRelationNotEmpty");
 
     private static final com.legend.base.Sealed.SealedMap<String, CoreFn> BY_NAME =
             com.legend.base.Sealed.map(new HashMap<>());
@@ -336,6 +363,12 @@ public enum CoreFn {
                 "meta::legend::lite::sliceAsTheDatabase",
                 "meta::pure::functions::collection::slice",
                 "meta::pure::functions::relation::slice"));
+        m.put(LATEST, java.util.Set.of(
+                "meta::external::catalog::dataProduct::transformation::latest"));
+        m.put(AS_OF, java.util.Set.of(
+                "meta::external::catalog::dataProduct::transformation::asOf"));
+        m.put(FOR_VECTOR_JSON, java.util.Set.of(
+                "meta::lakehouse::forVectorJSON"));
         m.put(EXTEND, java.util.Set.of(
                 "meta::pure::functions::relation::extend",
                 "meta::pure::tds::extend"));
@@ -431,6 +464,36 @@ public enum CoreFn {
                 "meta::pure::graphFetch::execution::serialize"));
         m.put(OVER, java.util.Set.of(
                 "meta::pure::functions::relation::over"));
+        m.put(RELATION_EMPTY, java.util.Set.of(
+                "meta::external::dataquality::relationEmpty"));
+        m.put(RELATION_NOT_EMPTY, java.util.Set.of(
+                "meta::external::dataquality::relationNotEmpty"));
+        m.put(ROW_COUNT_EQUAL, java.util.Set.of(
+                "meta::external::dataquality::rowCountEqual"));
+        m.put(ROW_COUNT_GREATER_THAN, java.util.Set.of(
+                "meta::external::dataquality::rowCountGreaterThan"));
+        m.put(ROW_COUNT_GREATER_THAN_EQUAL, java.util.Set.of(
+                "meta::external::dataquality::rowCountGreaterThanEqual"));
+        m.put(ROW_COUNT_LOWER_THAN, java.util.Set.of(
+                "meta::external::dataquality::rowCountLowerThan"));
+        m.put(ROW_COUNT_LOWER_THAN_EQUAL, java.util.Set.of(
+                "meta::external::dataquality::rowCountLowerThanEqual"));
+        m.put(ROWS_WITH_EMPTY_COLUMN, java.util.Set.of(
+                "meta::external::dataquality::rowsWithEmptyColumn"));
+        m.put(ROWS_WITH_NON_EMPTY_COLUMN, java.util.Set.of(
+                "meta::external::dataquality::rowsWithNonEmptyColumn"));
+        m.put(ROWS_WITH_NEGATIVE_VALUE, java.util.Set.of(
+                "meta::external::dataquality::rowsWithNegativeValue"));
+        m.put(ROWS_WITH_VALUE_OUTSIDE_RANGE, java.util.Set.of(
+                "meta::external::dataquality::rowsWithValueOutsideRange"));
+        m.put(ROWS_WITH_COLUMN_LONGER_THAN, java.util.Set.of(
+                "meta::external::dataquality::rowsWithColumnLongerThan"));
+        m.put(ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN, java.util.Set.of(
+                "meta::external::dataquality::rowsWithColumnDiffersFromPattern"));
+        m.put(ASSERT_RELATION_EMPTY, java.util.Set.of(
+                "meta::external::dataquality::assertRelationEmpty"));
+        m.put(ASSERT_RELATION_NOT_EMPTY, java.util.Set.of(
+                "meta::external::dataquality::assertRelationNotEmpty"));
         return java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(m));
     }
 

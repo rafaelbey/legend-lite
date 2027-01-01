@@ -7,6 +7,7 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
+import com.legend.sql.SqlSelect;
 import java.util.List;
 
 /**
@@ -363,6 +364,17 @@ public final class EqSame {
                 && !(decimal instanceof com.legend.compiler.spec.typed.TypedCDecimal);
     }
 
+    /** {@code a = b} of the plan's own bookkeeping, never of a program's values: a name or a number lite wrote, or a
+     *  delivered row's key or digest, beside the column that keeps it, the two of one type. */
+    public static SqlExpr ofThePlansOwn(SqlExpr a, SqlExpr b) {
+        return SqlExpr.Call.of(SqlFn.EQUAL, a, b);
+    }
+
+    /** {@link #ofThePlansOwn(SqlExpr, SqlExpr)} of {@code a} and the one column of some row of {@code rows}. */
+    public static SqlExpr ofThePlansOwn(SqlExpr a, SqlSelect rows) {
+        return new SqlExpr.InSubquery(a, rows);
+    }
+
     /** Two maps are the same when their entries are, in any order: each map as the list of its (key, value)
      *  entries, the two lists compared by the "same values in any order" instruction. */
     static SqlExpr sameMaps(SqlExpr left, SqlExpr right) {
@@ -380,5 +392,11 @@ public final class EqSame {
      *  arms after it), 2026-12-13. */
     static boolean isEquality(SqlExpr.Call c) {
         return c.fn() == com.legend.sql.SqlFn.EQUAL && c.args().size() == 2;
+    }
+
+    /** Whether {@code c} is a two-sided equality, or one in which no value equals no value: read, never written, by
+     *  what finds the rows a condition ties together (QuestionJoins). */
+    static boolean isEqualityOrNullSafe(SqlExpr.Call c) {
+        return isEquality(c) || c.fn() == com.legend.sql.SqlFn.NULL_SAFE_EQUAL && c.args().size() == 2;
     }
 }

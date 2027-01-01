@@ -62,6 +62,17 @@ public record AssociationDefinition(
         this(qualifiedName, property1, property2, List.of());
     }
 
+    /** This association as one of {@code owner}'s objects to {@code target}'s, its {@code property} an end {@code name}
+     *  first and the other end second. */
+    public AssociationDefinition between(String property, String name, String owner, String target) {
+        boolean first = property1.propertyName().equals(property);
+        return new AssociationDefinition(qualifiedName + "." + name,
+                new AssociationEndDefinition(name, TypeExpression.nameRef(target),
+                        (first ? property1 : property2).multiplicity()),
+                new AssociationEndDefinition(name + "_of", TypeExpression.nameRef(owner),
+                        (first ? property2 : property1).multiplicity()));
+    }
+
     /**
      * One end of an association &mdash; a property name plus the target class
      * and multiplicity. Multiplicity is stored flat as

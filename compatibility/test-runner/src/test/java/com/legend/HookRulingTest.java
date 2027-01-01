@@ -686,7 +686,27 @@ class HookRulingTest {
     /** A statement raising {@code kind} at {@code at}, the raise's message {@code ERROR}'s first argument, as the
      *  lowering writes one. */
     private static com.legend.sql.SqlSelect raising(com.legend.sql.RaiseKind kind, RaisePosition at) {
-        return raisingWith(new com.legend.sql.SqlExpr.RaiseText(kind, List.of()), at);
+        return raisingWith(new com.legend.sql.SqlExpr.RaiseText(kind, counts(kind)), at);
+    }
+
+    /** What a raise of {@code kind} counts, a number for each count its kind sends: none but SNAPSHOT_TOO_SMALL's two
+     *  (2026-12-26, register S389's one exception, ingest-keep-at-least; RaisedKindTest holds that no other sends any). */
+    private static List<com.legend.sql.SqlExpr> counts(com.legend.sql.RaiseKind kind) {
+        return java.util.stream.IntStream.rangeClosed(1, kind.counts(0)).<com.legend.sql.SqlExpr>mapToObj(
+                com.legend.sql.SqlExpr.IntLit::new).toList();
+    }
+
+    /** The whole message a raise of {@code kind} sends: its site's token, and behind it each count it sends. */
+    private static com.legend.sql.SqlExpr sent(com.legend.sql.RaiseKind kind) {
+        List<com.legend.sql.SqlExpr> text = new java.util.ArrayList<>(List.of(new com.legend.sql.SqlExpr.StringLit(
+                com.legend.sql.RaiseKind.token(1))));
+        for (com.legend.sql.SqlExpr count : counts(kind)) {
+            text.add(new com.legend.sql.SqlExpr.StringLit(","));
+            text.add(new com.legend.sql.SqlExpr.Cast(count, com.legend.sql.SqlType.Scalar.VARCHAR,
+                    com.legend.sql.SqlExpr.Reason.RAISE));
+        }
+        return text.size() == 1 ? text.getFirst() : com.legend.sql.SqlExpr.Call.of(com.legend.sql.SqlFn.CONCAT,
+                text.toArray(com.legend.sql.SqlExpr[]::new));
     }
 
     /** The same statement with {@code message} as the raise's first argument: with the site's bare token as a string
@@ -746,8 +766,7 @@ class HookRulingTest {
             // the statement exactly as with the site's bare token as a string literal (the review of 091b9bde36,
             // 2026-11-18, SHOULD-FIX 5: the token found somewhere passed concat(token, ' words') and a comment holding
             // it); the reference itself holds the quoted token, so it is no empty comparison
-            com.legend.sql.dialect.RenderedStatement reference = dialect.get().renderStatement(raisingWith(
-                    new com.legend.sql.SqlExpr.StringLit(com.legend.sql.RaiseKind.token(1)), at));
+            com.legend.sql.dialect.RenderedStatement reference = dialect.get().renderStatement(raisingWith(sent(kind), at));
             if (!QUOTED_TOKEN.matcher(reference.sql()).find()) {
                 throw new IllegalStateException(d.getClass().getName() + " writes the reference without its token: "
                         + reference.sql());

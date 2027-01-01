@@ -207,8 +207,8 @@ class EdgeOnlyMembersTest {
                     "2026-11-18: a query's execution target (U3), lite's own; the edge's appeal codec rebuilds and reads it"),
             Map.entry("com.legend.Compiler$Target#store()",
                     "2026-11-18: a query's execution target (U3), lite's own; the edge's appeal codec rebuilds and reads it"),
-            Map.entry("com.legend.TypedQuery#runtime(java.lang.String)",
-                    "2026-11-18: the runtime a query runs on, lite's one rule for every door"),
+            // (com.legend.TypedQuery#runtime(java.lang.String): the product's own since 2026-12-27, a data quality rule's place
+            // read from its query, planner.RuleCheck -- a shrink)
             Map.entry("com.legend.TypedQuery#target()",
                     "2026-11-18: the query's execution target (Compiler.Target), lite's own"),
             Map.entry("com.legend.arrowipc.ZstdFrame#of([B)",
@@ -251,6 +251,9 @@ class EdgeOnlyMembersTest {
             // statement's raise sites as the plan codec writes them, read by the edge's host answers
             Map.entry("com.legend.executionplan.PlanJson#sitesOf(com.legend.executionplan.ExecutionPlan, java.lang.String)",
                     "2026-11-18: a half of lite's own plan codec: a statement's raise sites (PlanJson's ruling, train 19)"),
+            // (JsonCursor#at(String, int, Json$Config): no longer the edge's alone, 2026-12-16, the one-pass reader's
+            // follow-ups -- lite's own routes read a request's fields from their places with it too (server.LiteV1Api);
+            // a shrink)
             // (ReprParts#cat, #dateLiteralText and #pureToString left 2026-12-03, L4 of the one-edition plan of record,
             // census C08: legend-pure's texts are the core's functions, lowering.PureTexts, which compose them; a shrink)
             Map.entry("com.legend.plan.EnumMappings#of(com.legend.compiler.element.ModelContext, java.lang.String, java.lang.String)",
@@ -317,6 +320,32 @@ class EdgeOnlyMembersTest {
             // printer half taking the lambda's JSON text
             Map.entry("com.legend.protocol.PureComposer#lambda(java.lang.String, com.legend.protocol.PureComposer$Style)",
                     "2026-11-18: a half of lite's protocol printer: a lambda's JSON as Pure text"),
+            // the same printer half taking a lambda's JSON tree, the edge's alone since 2026-12-16 (the one-pass
+            // reader's follow-ups, the user's "Let's do the fixes now too"): lite's query/print prints the lambda its
+            // request's reader read from its place, and legend-engine's batch route, whose request holds its lambdas as
+            // a tree, prints each with this half (its call a flag door OneSeamScoreboardTest pins)
+            Map.entry("com.legend.protocol.PureComposer#lambda(com.legend.json.Json$Obj, com.legend.protocol.PureComposer$Style)",
+                    "2026-12-16: a half of lite's protocol printer: a lambda's JSON tree as Pure text"),
+            // the protocol reader's entries over a request's text (2026-12-16, the one-pass reader,
+            // docs/designs/2026-12-16-pmcd-one-pass-reader.md, the user's "Yes let's do it"; re-keyed the same day,
+            // its amendment, the user's "build our expert one now": the text's index deleted, the request read by one
+            // cursor): legend-engine's routes read a request's body once, its model as the cursor meets it and its
+            // lambdas from their places (edge.EngineRequest), and a body that is a model's data from its text
+            // (jsonToGrammar's); the reader's own entries, as its entries over a tree, which the product reads
+            Map.entry("com.legend.protocol.ModelReader#read(java.lang.String)",
+                    "2026-12-16: lite's protocol reader's own entry: a model read from its JSON text"),
+            // (ProtocolReader#lambda(String, int, Json$Config): no longer the edge's alone, 2026-12-16, the one-pass
+            // reader's follow-ups -- lite's own routes read their query from its place with it too (server.LiteV1Api);
+            // a shrink)
+            // execute's parameter values bound on the records the reader reads (2026-12-16, PR #322's audit, M4: the
+            // routes read the lambda from its place in the request's text, and each value becomes the let the reader
+            // reads it as, from its place or from a tree the host answers' request holds); re-keyed the same day to
+            // take the request's depth limit, a value read from its place as deep as the request's tree reads it (the
+            // second audit's must-fix 4)
+            Map.entry("com.legend.protocol.ProtocolReader#let(java.lang.String, java.lang.String, int, com.legend.json.Json$Config)",
+                    "2026-12-16: lite's protocol reader's own entry: a parameter's value read as its let, from its place"),
+            Map.entry("com.legend.protocol.ProtocolReader#let(java.lang.String, com.legend.json.Json$Node)",
+                    "2026-12-16: lite's protocol reader's own entry: a parameter's value read as its let, from a tree"),
             // (SavedQueries$Refusal#kind: the product reads it again, train 19's host train -- SavedQueries' answer)
             Map.entry("com.legend.queries.SavedQueries$Refusal#operands()",
                     "2026-11-18: lite's saved-query refusal's own facts"),

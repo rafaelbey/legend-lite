@@ -1,0 +1,724 @@
+What the objects of a source have, where a line of a class mapped in Pure leads to them by less than one property of its own
+source: out of an object held in its owner's row, a `map` over a path, lists put together. The set each is read by maps
+`item` and `lost` and the root set of their class neither (`less`), or it neither and the root both (`more`); the third
+set maps `lost` alone. In `part` the owner's row holds an object's `item`, and a row of its own the rest. `w` writes every
+line, `u` none but the key's. A property the objects do not have is empty where no line gives it, and is refused where a
+line passes it on; in a graph it is empty.
+@@seed less
+S|1|10|7
+S|2|20|8
+O|10|1|opA|lA|1
+O|20|2|opB|lB|2
+O|21|2|opC|lC|2
+@@model less
+###Pure
+Class t::S { id: Integer[1]; e: t::E[0..1]; n: t::G[0..1]; o: t::O[0..1]; p: t::O[0..1]; r: t::O[0..1]; os: t::O[*]; }
+Class t::E { x: Integer[0..1]; y: Integer[0..1]; a: t::O[0..1]; f: t::F[0..1]; }
+Class t::F { x: Integer[0..1]; b: t::O[0..1]; }
+Class t::G { x: Integer[0..1]; c: t::O[0..1]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; s: t::S[0..1]; }
+Class t::K { it: String[0..1]; z: Integer[1]; }
+Class u::T { k: Integer[1]; embedded: u::N[0..1]; inner: u::N[0..1]; inlined: u::N[0..1]; mapped: u::N[*]; through: u::N[*]; both: u::N[*]; mixed: u::N[*]; o: u::N[0..1]; p: u::N[0..1]; r: u::N[0..1]; e: u::E[0..1]; }
+Class u::E { x: Integer[0..1]; o: u::N[0..1]; again: u::X[*]; }
+Class u::X { x: Integer[0..1]; y: Integer[0..1]; }
+Class u::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class u::L { it: String[0..1]; z: Integer[1]; }
+Association u::NL { ns: u::N[*]; l: u::L[0..1]; }
+Class w::T { k: Integer[1]; embedded: w::N[0..1]; inner: w::N[0..1]; inlined: w::N[0..1]; mapped: w::N[*]; through: w::N[*]; both: w::N[*]; mixed: w::N[*]; o: w::N[0..1]; p: w::N[0..1]; r: w::N[0..1]; e: w::E[0..1]; }
+Class w::E { x: Integer[0..1]; o: w::N[0..1]; again: w::X[*]; }
+Class w::X { x: Integer[0..1]; y: Integer[0..1]; }
+Class w::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class w::L { it: String[0..1]; z: Integer[1]; }
+Association w::NL { ns: w::N[*]; l: w::L[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (ID INTEGER PRIMARY KEY, OI INTEGER, BI INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, SID INTEGER, ITEM VARCHAR(20), LOST VARCHAR(20), K INTEGER)
+  Join SO (S.OI = O.ID)
+  Join SOS (S.ID = O.SID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S id: [t::DB]S.ID, e ( x: [t::DB]S.BI, a[o2]: [t::DB]@SO, f ( x: [t::DB]S.BI, b[o2]: [t::DB]@SO ) ), n () Inline[ei], o[o2]: [t::DB]@SO, p[o3]: [t::DB]@SO, r[o1]: [t::DB]@SO, os[o2]: [t::DB]@SOS }
+  *t::G[ei]: Relational { ~mainTable [t::DB]S x: [t::DB]S.BI, c[o2]: [t::DB]@SO }
+  *t::O[o1]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, s: [t::DB]@SOS }
+  t::O[o2]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, item: [t::DB]O.ITEM, lost: [t::DB]O.LOST, s: [t::DB]@SOS }
+  t::O[o3]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, lost: [t::DB]O.LOST }
+  *t::K: Relational { ~mainTable [t::DB]O it: [t::DB]O.ITEM, z: [t::DB]O.K }
+  *u::T: Pure { ~src t::S k: $src.id, embedded: $src.e.a, inner: $src.e.f.b, inlined: $src.n.c, mapped: $src.os->map(z|$z.s.o), through: $src.os->map(z|$z.s.e.a), both: $src.os->concatenate($src.o), mixed: $src.os->concatenate($src.p), o: $src.o, p: $src.p, r: $src.r, e: $src.e }
+  *u::E: Pure { ~src t::E x: $src.x, o: $src.a, again: $src }
+  *u::X: Pure { ~src t::E x: $src.x }
+  *u::N: Pure { ~src t::O i: $src.i }
+  *u::L: Pure { ~src t::K it: $src.it, z: $src.z }
+  u::NL: XStore { l[u_N, u_L]: $this.item == $that.it, ns[u_L, u_N]: $this.it == $that.item }
+  *w::T: Pure { ~src t::S k: $src.id, embedded: $src.e.a, inner: $src.e.f.b, inlined: $src.n.c, mapped: $src.os->map(z|$z.s.o), through: $src.os->map(z|$z.s.e.a), both: $src.os->concatenate($src.o), mixed: $src.os->concatenate($src.p), o: $src.o, p: $src.p, r: $src.r, e: $src.e }
+  *w::E: Pure { ~src t::E x: $src.x, o: $src.a, again: $src }
+  *w::X: Pure { ~src t::E x: $src.x, y: $src.y }
+  *w::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost }
+  *w::L: Pure { ~src t::K it: $src.it, z: $src.z }
+  w::NL: XStore { l[w_N, w_L]: $this.item == $that.it, ns[w_L, w_N]: $this.it == $that.item }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q less u_embedded_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,embedded{i,item,lost}}}#)->serialize(#{u::T{k,embedded{i,item,lost}}}#)
+@@a
+[{"k":1,"embedded":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"embedded":{"i":20,"item":"opB","lost":"lB"}}]
+@@q less u_embedded_item t::RT
+u::T.all()->project([x|$x.k,x|$x.embedded.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less u_embedded_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.embedded.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less u_inner_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,inner{i,item,lost}}}#)->serialize(#{u::T{k,inner{i,item,lost}}}#)
+@@a
+[{"k":1,"inner":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"inner":{"i":20,"item":"opB","lost":"lB"}}]
+@@q less u_inner_item t::RT
+u::T.all()->project([x|$x.k,x|$x.inner.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less u_inner_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.inner.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less u_inlined_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,inlined{i,item,lost}}}#)->serialize(#{u::T{k,inlined{i,item,lost}}}#)
+@@a
+[{"k":1,"inlined":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"inlined":{"i":20,"item":"opB","lost":"lB"}}]
+@@q less u_inlined_item t::RT
+u::T.all()->project([x|$x.k,x|$x.inlined.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less u_inlined_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.inlined.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less u_mapped_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,mapped{i,item,lost}}}#)->serialize(#{u::T{k,mapped{i,item,lost}}}#)
+@@a
+[{"k":1,"mapped":[{"i":10,"item":"opA","lost":"lA"}]}]
+[{"k":2,"mapped":[{"i":20,"item":"opB","lost":"lB"},{"i":20,"item":"opB","lost":"lB"}]}]
+@@q less u_mapped_item t::RT
+u::T.all()->project([x|$x.k,x|$x.mapped.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+[2, opB]
+@@q less u_mapped_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.mapped.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+[2, lB]
+@@q less u_through_item t::RT
+u::T.all()->project([x|$x.k,x|$x.through.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+[2, opB]
+@@q less u_through_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.through.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+[2, lB]
+@@q less u_both_item t::RT
+u::T.all()->project([x|$x.k,x|$x.both.item],['k','v'])
+@@a
+[1, opA]
+[1, opA]
+[2, opB]
+[2, opB]
+[2, opC]
+@@q less u_both_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.both.lost],['k','v'])
+@@a
+[1, lA]
+[1, lA]
+[2, lB]
+[2, lB]
+[2, lC]
+@@q less u_mixed_item t::RT
+u::T.all()->project([x|$x.k,x|$x.mixed.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 't::O' is not mapped
+@@q less u_mixed_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.mixed.lost],['k','v'])
+@@a
+[1, lA]
+[1, lA]
+[2, lB]
+[2, lB]
+[2, lC]
+@@q less u_e_o_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,e{o{i,item,lost}}}}#)->serialize(#{u::T{k,e{o{i,item,lost}}}}#)
+@@a
+[{"k":1,"e":{"o":{"i":10,"item":"opA","lost":"lA"}}}]
+[{"k":2,"e":{"o":{"i":20,"item":"opB","lost":"lB"}}}]
+@@q less u_e_o_item t::RT
+u::T.all()->project([x|$x.k,x|$x.e.o.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less u_e_o_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.e.o.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less u_joined_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.o->concatenate($x.p).lost],['k','v'])
+@@a
+[1, lA]
+[1, lA]
+[2, lB]
+[2, lB]
+@@q less u_link_o t::RT
+u::T.all()->project([x|$x.k,x|$x.o.l.z],['k','v'])
+@@a
+[1, 1]
+[2, 2]
+@@q less u_link_r t::RT
+u::T.all()->project([x|$x.k,x|$x.r.l.z],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q less u_links_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,o{i,l{z}},r{i,l{z}}}}#)->serialize(#{u::T{k,o{i,l{z}},r{i,l{z}}}}#)
+@@a
+[{"k":1,"o":{"i":10,"l":{"z":1}},"r":{"i":10,"l":null}}]
+[{"k":2,"o":{"i":20,"l":{"z":2}},"r":{"i":20,"l":null}}]
+@@q less u_again_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,e{x,again{x,y}}}}#)->serialize(#{u::T{k,e{x,again{x,y}}}}#)
+@@a
+[{"k":1,"e":{"x":7,"again":[{"x":7,"y":null}]}}]
+[{"k":2,"e":{"x":8,"again":[{"x":8,"y":null}]}}]
+@@q less w_embedded_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,embedded{i,item,lost}}}#)->serialize(#{w::T{k,embedded{i,item,lost}}}#)
+@@a
+[{"k":1,"embedded":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"embedded":{"i":20,"item":"opB","lost":"lB"}}]
+@@q less w_embedded_item t::RT
+w::T.all()->project([x|$x.k,x|$x.embedded.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less w_embedded_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.embedded.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less w_inner_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,inner{i,item,lost}}}#)->serialize(#{w::T{k,inner{i,item,lost}}}#)
+@@a
+[{"k":1,"inner":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"inner":{"i":20,"item":"opB","lost":"lB"}}]
+@@q less w_inner_item t::RT
+w::T.all()->project([x|$x.k,x|$x.inner.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less w_inner_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.inner.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less w_inlined_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,inlined{i,item,lost}}}#)->serialize(#{w::T{k,inlined{i,item,lost}}}#)
+@@a
+[{"k":1,"inlined":{"i":10,"item":"opA","lost":"lA"}}]
+[{"k":2,"inlined":{"i":20,"item":"opB","lost":"lB"}}]
+@@q less w_inlined_item t::RT
+w::T.all()->project([x|$x.k,x|$x.inlined.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less w_inlined_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.inlined.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less w_mapped_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,mapped{i,item,lost}}}#)->serialize(#{w::T{k,mapped{i,item,lost}}}#)
+@@a
+[{"k":1,"mapped":[{"i":10,"item":"opA","lost":"lA"}]}]
+[{"k":2,"mapped":[{"i":20,"item":"opB","lost":"lB"},{"i":20,"item":"opB","lost":"lB"}]}]
+@@q less w_mapped_item t::RT
+w::T.all()->project([x|$x.k,x|$x.mapped.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+[2, opB]
+@@q less w_mapped_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.mapped.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+[2, lB]
+@@q less w_through_item t::RT
+w::T.all()->project([x|$x.k,x|$x.through.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+[2, opB]
+@@q less w_through_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.through.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+[2, lB]
+@@q less w_both_item t::RT
+w::T.all()->project([x|$x.k,x|$x.both.item],['k','v'])
+@@a
+[1, opA]
+[1, opA]
+[2, opB]
+[2, opB]
+[2, opC]
+@@q less w_both_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.both.lost],['k','v'])
+@@a
+[1, lA]
+[1, lA]
+[2, lB]
+[2, lB]
+[2, lC]
+@@q less w_mixed_item t::RT
+w::T.all()->project([x|$x.k,x|$x.mixed.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 't::O' is not mapped
+@@q less w_mixed_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.mixed.lost],['k','v'])
+@@a
+[1, lA]
+[1, lA]
+[2, lB]
+[2, lB]
+[2, lC]
+@@q less w_e_o_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,e{o{i,item,lost}}}}#)->serialize(#{w::T{k,e{o{i,item,lost}}}}#)
+@@a
+[{"k":1,"e":{"o":{"i":10,"item":"opA","lost":"lA"}}}]
+[{"k":2,"e":{"o":{"i":20,"item":"opB","lost":"lB"}}}]
+@@q less w_e_o_item t::RT
+w::T.all()->project([x|$x.k,x|$x.e.o.item],['k','v'])
+@@a
+[1, opA]
+[2, opB]
+@@q less w_e_o_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.e.o.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q less w_joined_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.o->concatenate($x.p).lost],['k','v'])
+@@a
+[1, lA]
+[1, lA]
+[2, lB]
+[2, lB]
+@@q less w_link_o t::RT
+w::T.all()->project([x|$x.k,x|$x.o.l.z],['k','v'])
+@@a
+[1, 1]
+[2, 2]
+@@q less w_link_r t::RT
+w::T.all()->project([x|$x.k,x|$x.r.l.z],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q less w_again_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,e{x,again{x,y}}}}#)->serialize(#{w::T{k,e{x,again{x,y}}}}#)
+@@a
+[{"k":1,"e":{"x":7,"again":[{"x":7,"y":null}]}}]
+[{"k":2,"e":{"x":8,"again":[{"x":8,"y":null}]}}]
+@@seed more
+S|1|10|7
+S|2|20|8
+O|10|1|opA|lA|1
+O|20|2|opB|lB|2
+O|21|2|opC|lC|2
+@@model more
+###Pure
+Class t::S { id: Integer[1]; e: t::E[0..1]; n: t::G[0..1]; o: t::O[0..1]; p: t::O[0..1]; r: t::O[0..1]; os: t::O[*]; }
+Class t::E { x: Integer[0..1]; y: Integer[0..1]; a: t::O[0..1]; f: t::F[0..1]; }
+Class t::F { x: Integer[0..1]; b: t::O[0..1]; }
+Class t::G { x: Integer[0..1]; c: t::O[0..1]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; s: t::S[0..1]; }
+Class t::K { it: String[0..1]; z: Integer[1]; }
+Class u::T { k: Integer[1]; embedded: u::N[0..1]; inner: u::N[0..1]; inlined: u::N[0..1]; mapped: u::N[*]; through: u::N[*]; both: u::N[*]; mixed: u::N[*]; o: u::N[0..1]; p: u::N[0..1]; r: u::N[0..1]; e: u::E[0..1]; }
+Class u::E { x: Integer[0..1]; o: u::N[0..1]; again: u::X[*]; }
+Class u::X { x: Integer[0..1]; y: Integer[0..1]; }
+Class u::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class u::L { it: String[0..1]; z: Integer[1]; }
+Association u::NL { ns: u::N[*]; l: u::L[0..1]; }
+Class w::T { k: Integer[1]; embedded: w::N[0..1]; inner: w::N[0..1]; inlined: w::N[0..1]; mapped: w::N[*]; through: w::N[*]; both: w::N[*]; mixed: w::N[*]; o: w::N[0..1]; p: w::N[0..1]; r: w::N[0..1]; e: w::E[0..1]; }
+Class w::E { x: Integer[0..1]; o: w::N[0..1]; again: w::X[*]; }
+Class w::X { x: Integer[0..1]; y: Integer[0..1]; }
+Class w::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; }
+Class w::L { it: String[0..1]; z: Integer[1]; }
+Association w::NL { ns: w::N[*]; l: w::L[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (ID INTEGER PRIMARY KEY, OI INTEGER, BI INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, SID INTEGER, ITEM VARCHAR(20), LOST VARCHAR(20), K INTEGER)
+  Join SO (S.OI = O.ID)
+  Join SOS (S.ID = O.SID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S id: [t::DB]S.ID, e ( x: [t::DB]S.BI, a[o2]: [t::DB]@SO, f ( x: [t::DB]S.BI, b[o2]: [t::DB]@SO ) ), n () Inline[ei], o[o2]: [t::DB]@SO, p[o3]: [t::DB]@SO, r[o1]: [t::DB]@SO, os[o2]: [t::DB]@SOS }
+  *t::G[ei]: Relational { ~mainTable [t::DB]S x: [t::DB]S.BI, c[o2]: [t::DB]@SO }
+  *t::O[o1]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, item: [t::DB]O.ITEM, lost: [t::DB]O.LOST, s: [t::DB]@SOS }
+  t::O[o2]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, s: [t::DB]@SOS }
+  t::O[o3]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, lost: [t::DB]O.LOST }
+  *t::K: Relational { ~mainTable [t::DB]O it: [t::DB]O.ITEM, z: [t::DB]O.K }
+  *u::T: Pure { ~src t::S k: $src.id, embedded: $src.e.a, inner: $src.e.f.b, inlined: $src.n.c, mapped: $src.os->map(z|$z.s.o), through: $src.os->map(z|$z.s.e.a), both: $src.os->concatenate($src.o), mixed: $src.os->concatenate($src.p), o: $src.o, p: $src.p, r: $src.r, e: $src.e }
+  *u::E: Pure { ~src t::E x: $src.x, o: $src.a, again: $src }
+  *u::X: Pure { ~src t::E x: $src.x }
+  *u::N: Pure { ~src t::O i: $src.i }
+  *u::L: Pure { ~src t::K it: $src.it, z: $src.z }
+  u::NL: XStore { l[u_N, u_L]: $this.item == $that.it, ns[u_L, u_N]: $this.it == $that.item }
+  *w::T: Pure { ~src t::S k: $src.id, embedded: $src.e.a, inner: $src.e.f.b, inlined: $src.n.c, mapped: $src.os->map(z|$z.s.o), through: $src.os->map(z|$z.s.e.a), both: $src.os->concatenate($src.o), mixed: $src.os->concatenate($src.p), o: $src.o, p: $src.p, r: $src.r, e: $src.e }
+  *w::E: Pure { ~src t::E x: $src.x, o: $src.a, again: $src }
+  *w::X: Pure { ~src t::E x: $src.x, y: $src.y }
+  *w::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost }
+  *w::L: Pure { ~src t::K it: $src.it, z: $src.z }
+  w::NL: XStore { l[w_N, w_L]: $this.item == $that.it, ns[w_L, w_N]: $this.it == $that.item }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q more u_embedded_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,embedded{i,item,lost}}}#)->serialize(#{u::T{k,embedded{i,item,lost}}}#)
+@@a
+[{"k":1,"embedded":{"i":10,"item":null,"lost":null}}]
+[{"k":2,"embedded":{"i":20,"item":null,"lost":null}}]
+@@q more u_embedded_item t::RT
+u::T.all()->project([x|$x.k,x|$x.embedded.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_embedded_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.embedded.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_inner_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,inner{i,item,lost}}}#)->serialize(#{u::T{k,inner{i,item,lost}}}#)
+@@a
+[{"k":1,"inner":{"i":10,"item":null,"lost":null}}]
+[{"k":2,"inner":{"i":20,"item":null,"lost":null}}]
+@@q more u_inner_item t::RT
+u::T.all()->project([x|$x.k,x|$x.inner.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_inner_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.inner.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_inlined_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,inlined{i,item,lost}}}#)->serialize(#{u::T{k,inlined{i,item,lost}}}#)
+@@a
+[{"k":1,"inlined":{"i":10,"item":null,"lost":null}}]
+[{"k":2,"inlined":{"i":20,"item":null,"lost":null}}]
+@@q more u_inlined_item t::RT
+u::T.all()->project([x|$x.k,x|$x.inlined.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_inlined_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.inlined.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_mapped_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,mapped{i,item,lost}}}#)->serialize(#{u::T{k,mapped{i,item,lost}}}#)
+@@a
+[{"k":1,"mapped":[{"i":10,"item":null,"lost":null}]}]
+[{"k":2,"mapped":[{"i":20,"item":null,"lost":null},{"i":20,"item":null,"lost":null}]}]
+@@q more u_mapped_item t::RT
+u::T.all()->project([x|$x.k,x|$x.mapped.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_mapped_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.mapped.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_through_item t::RT
+u::T.all()->project([x|$x.k,x|$x.through.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_through_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.through.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_both_item t::RT
+u::T.all()->project([x|$x.k,x|$x.both.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_both_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.both.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_mixed_item t::RT
+u::T.all()->project([x|$x.k,x|$x.mixed.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_mixed_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.mixed.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 't::O' is not mapped
+@@q more u_e_o_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,e{o{i,item,lost}}}}#)->serialize(#{u::T{k,e{o{i,item,lost}}}}#)
+@@a
+[{"k":1,"e":{"o":{"i":10,"item":null,"lost":null}}}]
+[{"k":2,"e":{"o":{"i":20,"item":null,"lost":null}}}]
+@@q more u_e_o_item t::RT
+u::T.all()->project([x|$x.k,x|$x.e.o.item],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_e_o_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.e.o.lost],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_joined_lost t::RT
+u::T.all()->project([x|$x.k,x|$x.o->concatenate($x.p).lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 't::O' is not mapped
+@@q more u_link_o t::RT
+u::T.all()->project([x|$x.k,x|$x.o.l.z],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q more u_link_r t::RT
+u::T.all()->project([x|$x.k,x|$x.r.l.z],['k','v'])
+@@a
+[1, 1]
+[2, 2]
+@@q more u_links_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,o{i,l{z}},r{i,l{z}}}}#)->serialize(#{u::T{k,o{i,l{z}},r{i,l{z}}}}#)
+@@a
+[{"k":1,"o":{"i":10,"l":null},"r":{"i":10,"l":{"z":1}}}]
+[{"k":2,"o":{"i":20,"l":null},"r":{"i":20,"l":{"z":2}}}]
+@@q more u_again_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,e{x,again{x,y}}}}#)->serialize(#{u::T{k,e{x,again{x,y}}}}#)
+@@a
+[{"k":1,"e":{"x":7,"again":[{"x":7,"y":null}]}}]
+[{"k":2,"e":{"x":8,"again":[{"x":8,"y":null}]}}]
+@@q more w_embedded_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,embedded{i,item,lost}}}#)->serialize(#{w::T{k,embedded{i,item,lost}}}#)
+@@a
+[{"k":1,"embedded":{"i":10,"item":null,"lost":null}}]
+[{"k":2,"embedded":{"i":20,"item":null,"lost":null}}]
+@@q more w_embedded_item t::RT
+w::T.all()->project([x|$x.k,x|$x.embedded.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_embedded_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.embedded.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_inner_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,inner{i,item,lost}}}#)->serialize(#{w::T{k,inner{i,item,lost}}}#)
+@@a
+[{"k":1,"inner":{"i":10,"item":null,"lost":null}}]
+[{"k":2,"inner":{"i":20,"item":null,"lost":null}}]
+@@q more w_inner_item t::RT
+w::T.all()->project([x|$x.k,x|$x.inner.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_inner_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.inner.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_inlined_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,inlined{i,item,lost}}}#)->serialize(#{w::T{k,inlined{i,item,lost}}}#)
+@@a
+[{"k":1,"inlined":{"i":10,"item":null,"lost":null}}]
+[{"k":2,"inlined":{"i":20,"item":null,"lost":null}}]
+@@q more w_inlined_item t::RT
+w::T.all()->project([x|$x.k,x|$x.inlined.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_inlined_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.inlined.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_mapped_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,mapped{i,item,lost}}}#)->serialize(#{w::T{k,mapped{i,item,lost}}}#)
+@@a
+[{"k":1,"mapped":[{"i":10,"item":null,"lost":null}]}]
+[{"k":2,"mapped":[{"i":20,"item":null,"lost":null},{"i":20,"item":null,"lost":null}]}]
+@@q more w_mapped_item t::RT
+w::T.all()->project([x|$x.k,x|$x.mapped.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_mapped_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.mapped.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_through_item t::RT
+w::T.all()->project([x|$x.k,x|$x.through.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_through_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.through.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_both_item t::RT
+w::T.all()->project([x|$x.k,x|$x.both.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_both_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.both.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_mixed_item t::RT
+w::T.all()->project([x|$x.k,x|$x.mixed.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_mixed_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.mixed.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 't::O' is not mapped
+@@q more w_e_o_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,e{o{i,item,lost}}}}#)->serialize(#{w::T{k,e{o{i,item,lost}}}}#)
+@@a
+[{"k":1,"e":{"o":{"i":10,"item":null,"lost":null}}}]
+[{"k":2,"e":{"o":{"i":20,"item":null,"lost":null}}}]
+@@q more w_e_o_item t::RT
+w::T.all()->project([x|$x.k,x|$x.e.o.item],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_e_o_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.e.o.lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_joined_lost t::RT
+w::T.all()->project([x|$x.k,x|$x.o->concatenate($x.p).lost],['k','v'])
+@@a
+!! MappingResolutionException: property 'lost' of class 't::O' is not mapped
+@@q more w_link_o t::RT
+w::T.all()->project([x|$x.k,x|$x.o.l.z],['k','v'])
+@@a
+!! MappingResolutionException: property 'item' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q more w_link_r t::RT
+w::T.all()->project([x|$x.k,x|$x.r.l.z],['k','v'])
+@@a
+[1, 1]
+[2, 2]
+@@q more w_again_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,e{x,again{x,y}}}}#)->serialize(#{w::T{k,e{x,again{x,y}}}}#)
+@@a
+[{"k":1,"e":{"x":7,"again":[{"x":7,"y":null}]}}]
+[{"k":2,"e":{"x":8,"again":[{"x":8,"y":null}]}}]
+@@seed part
+S|1|10|pen
+S|2|20|ink
+O|10|lA
+O|20|lB
+@@model part
+###Pure
+Class t::S { id: Integer[1]; o: t::O[0..1]; }
+Class t::O { i: Integer[1]; item: String[0..1]; lost: String[0..1]; gone: String[0..1]; }
+Class u::T { k: Integer[1]; o: u::N[0..1]; }
+Class u::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; gone: String[0..1]; }
+Class w::T { k: Integer[1]; o: w::N[0..1]; }
+Class w::N { i: Integer[1]; item: String[0..1]; lost: String[0..1]; gone: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (ID INTEGER PRIMARY KEY, OI INTEGER, ITEM VARCHAR(20))
+  Table O (ID INTEGER PRIMARY KEY, LOST VARCHAR(20))
+  Join SO (S.OI = O.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S id: [t::DB]S.ID, o ( i: [t::DB]S.OI, item: [t::DB]S.ITEM ) Otherwise ([own]: [t::DB]@SO) }
+  *t::O[own]: Relational { ~mainTable [t::DB]O i: [t::DB]O.ID, lost: [t::DB]O.LOST }
+  *u::T: Pure { ~src t::S k: $src.id, o: $src.o }
+  *u::N: Pure { ~src t::O i: $src.i }
+  *w::T: Pure { ~src t::S k: $src.id, o: $src.o }
+  *w::N: Pure { ~src t::O i: $src.i, item: $src.item, lost: $src.lost, gone: $src.gone }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q part u_held t::RT
+u::T.all()->project([x|$x.k,x|$x.o.item],['k','v'])
+@@a
+[1, pen]
+[2, ink]
+@@q part u_own t::RT
+u::T.all()->project([x|$x.k,x|$x.o.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q part u_neither t::RT
+u::T.all()->project([x|$x.k,x|$x.o.gone],['k','v'])
+@@a
+[1, null]
+[2, null]
+@@q part u_own_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,o{i,lost,gone}}}#)->serialize(#{u::T{k,o{i,lost,gone}}}#)
+@@a
+[{"k":1,"o":{"i":10,"lost":"lA","gone":null}}]
+[{"k":2,"o":{"i":20,"lost":"lB","gone":null}}]
+@@q part u_held_fetch t::RT
+u::T.all()->graphFetch(#{u::T{k,o{i,item}}}#)->serialize(#{u::T{k,o{i,item}}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+@@q part w_held t::RT
+w::T.all()->project([x|$x.k,x|$x.o.item],['k','v'])
+@@a
+[1, pen]
+[2, ink]
+@@q part w_own t::RT
+w::T.all()->project([x|$x.k,x|$x.o.lost],['k','v'])
+@@a
+[1, lA]
+[2, lB]
+@@q part w_neither t::RT
+w::T.all()->project([x|$x.k,x|$x.o.gone],['k','v'])
+@@a
+!! MappingResolutionException: property 'gone' of class 'w::N' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q part w_own_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,o{i,lost,gone}}}#)->serialize(#{w::T{k,o{i,lost,gone}}}#)
+@@a
+[{"k":1,"o":{"i":10,"lost":"lA","gone":null}}]
+[{"k":2,"o":{"i":20,"lost":"lB","gone":null}}]
+@@q part w_held_fetch t::RT
+w::T.all()->graphFetch(#{w::T{k,o{i,item}}}#)->serialize(#{w::T{k,o{i,item}}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet

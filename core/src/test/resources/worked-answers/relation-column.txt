@@ -1,0 +1,756 @@
+A JSON document in a column of rows that a relation function makes, asked as a table's is (table-column). Rows that
+keep their table's key (kept) find their document by it. Rows with no key (keyless: the function selects none; some: it
+filters first; nokey: a table that declares none) find it by the document itself: rows that hold the same document hold
+the same lists, so each has them, and a row whose column is null has none. So do rows that repeat their table's key
+(joined: a join to several rows; twice: a concatenation), which the key does not tell apart, and rows whose key the
+function cuts out and whose name it gives to another column (named: by a rename; made: by a computed column). A key is
+its set's own rows' and no other's: followed through a rename (away) and kept beside a column the function adds (added,
+where a document that the line computes is found by it), and never the key that another set of the class declares
+(others; others_table: the same of a table's set). The whole document as a
+value is refused as it is of a table.
+@@seed keyless
+D|1|1|{"id":1,"first":"Ann","kind":"Co","tags":["x","y"],"firm":{"name":"Acme","kind":"Org","hq":{"city":"Rome"}},"orders":[{"item":"pen","qty":2,"at":{"city":"Oslo"}}]}
+D|2|1|{"id":2,"first":"Bob","tags":[],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|4|3|null
+D|5|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|6|2|{"id":3, "first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+@@model keyless
+###Pure
+Enum s::Kind { Co, Org }
+Class s::Person { id: Integer[1]; first: String[1]; kind: s::Kind[0..1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; kind: s::Kind[0..1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; qty: Integer[1]; at: s::Hq[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::P { k: Integer[1]; kind: s::Kind[0..1]; first: String[0..1]; items: String[*]; n: Integer[1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[BOSS, DOC]) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.id, kind: $src.doc.kind, first: $src.doc.first, items: $src.doc.orders.item, n: $src.doc.tags->size() }
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.BOSS->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q keyless single t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.firm.name, x|$x.doc.firm.hq.city],['k','a','b','c'])->sort(['k','a'])
+@@a
+[1, Ann, Acme, Rome]
+[1, Bob, null, null]
+[2, Cy, Bolt, null]
+[2, Cy, Bolt, null]
+[2, Cy, Bolt, null]
+[3, null, null, null]
+@@q keyless enumeration t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.kind, x|$x.doc.firm.kind],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, Co, Org]
+[1, Bob, null, null]
+[2, Cy, null, null]
+[2, Cy, null, null]
+[2, Cy, null, null]
+[3, null, null, null]
+@@q keyless values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.tags],['k','a'])->sort(['k','a'])
+@@a
+[1, null]
+[1, x]
+[1, y]
+[2, z]
+[2, z]
+[2, z]
+[3, null]
+@@q keyless objects t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item],['k','a'])->sort(['k','a'])
+@@a
+[1, null]
+[1, pen]
+[2, cup]
+[2, cup]
+[2, cup]
+[2, ink]
+[2, ink]
+[2, ink]
+[3, null]
+@@q keyless beside t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item, x|$x.doc.orders.qty],['k','a','b'])->sort(['k','a'])
+@@a
+[1, null, null]
+[1, pen, 2]
+[2, cup, 1]
+[2, cup, 1]
+[2, cup, 1]
+[2, ink, 5]
+[2, ink, 5]
+[2, ink, 5]
+[3, null, null]
+@@q keyless behind t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.at.city],['k','a'])->sort(['k','a'])
+@@a
+[1, Oslo]
+[1, null]
+[2, Kiel]
+[2, Kiel]
+[2, Kiel]
+[2, null]
+[2, null]
+[2, null]
+[3, null]
+@@q keyless sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.orders->size(), x|$x.doc.tags->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 1, 2]
+[1, Bob, 0, 0]
+[2, Cy, 2, 1]
+[2, Cy, 2, 1]
+[2, Cy, 2, 1]
+[3, null, 0, 0]
+@@q keyless joined t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.tags->joinStrings(',')],['k','a'])->sort(['k','a'])
+@@a
+[1, ]
+[1, x,y]
+[2, z]
+[2, z]
+[2, z]
+[3, ]
+@@q keyless rows_with_some t::RT
+s::Row.all()->filter(x|$x.doc.orders->exists(o|$o.qty > 1))->project([x|$x.id, x|$x.doc.first],['k','a'])->sort(['k','a'])
+@@a
+[1, Ann]
+[2, Cy]
+[2, Cy]
+[2, Cy]
+@@q keyless rows_by_value t::RT
+s::Row.all()->filter(x|$x.doc.firm.name == 'Acme')->project([x|$x.id, x|$x.doc.first],['k','a'])->sort(['k','a'])
+@@a
+[1, Ann]
+@@q keyless filtered_list t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders->filter(o|$o.qty > 1).item],['k','a'])->sort(['k','a'])
+@@a
+[1, null]
+[1, pen]
+[2, ink]
+[2, ink]
+[2, ink]
+[3, null]
+@@q keyless grouped t::RT
+s::Row.all()->groupBy([x|$x.doc.first], [agg(x|$x.doc.orders.qty, y|$y->sum())], ['f','q'])->sort(['f'])
+@@a
+[Ann, 2]
+[Bob, null]
+[Cy, 18]
+[null, null]
+@@q keyless line_values t::RT
+t::P.all()->project([x|$x.k, x|$x.first, x|$x.kind, x|$x.n],['k','f','a','n'])->sort(['k','f'])
+@@a
+[1, Ann, Co, 2]
+[1, Bob, null, 0]
+[2, Cy, null, 1]
+[2, Cy, null, 1]
+[2, Cy, null, 1]
+[3, null, null, 0]
+@@q keyless line_list t::RT
+t::P.all()->project([x|$x.k, x|$x.first, x|$x.items->joinStrings(',')],['k','f','a'])->sort(['k','f'])
+@@a
+[1, Ann, pen]
+[1, Bob, ]
+[2, Cy, cup,ink]
+[2, Cy, cup,ink]
+[2, Cy, cup,ink]
+[3, null, ]
+@@q keyless line_fetch t::RT
+t::P.all()->graphFetch(#{t::P{k, first, items}}#)->serialize(#{t::P{k, first, items}}#)
+@@a
+[{"k":1,"first":"Ann","items":["pen"]}]
+[{"k":1,"first":"Bob","items":[]}]
+[{"k":2,"first":"Cy","items":["cup","ink"]}]
+[{"k":2,"first":"Cy","items":["cup","ink"]}]
+[{"k":2,"first":"Cy","items":["cup","ink"]}]
+[{"k":3,"first":null,"items":[]}]
+@@q keyless whole t::RT
+s::Row.all()->graphFetch(#{s::Row{id, doc{first, tags, orders{item}}}}#)->serialize(#{s::Row{id, doc{first, tags, orders{item}}}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@seed kept
+D|1|1|{"id":1,"first":"Ann","kind":"Co","tags":["x","y"],"firm":{"name":"Acme","kind":"Org","hq":{"city":"Rome"}},"orders":[{"item":"pen","qty":2,"at":{"city":"Oslo"}}]}
+D|2|1|{"id":2,"first":"Bob","tags":[],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|4|3|null
+D|5|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|6|2|{"id":3, "first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+@@model kept
+###Pure
+Enum s::Kind { Co, Org }
+Class s::Person { id: Integer[1]; first: String[1]; kind: s::Kind[0..1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; kind: s::Kind[0..1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; qty: Integer[1]; at: s::Hq[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::P { k: Integer[1]; kind: s::Kind[0..1]; first: String[0..1]; items: String[*]; n: Integer[1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[ID, DOC]) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.id, kind: $src.doc.kind, first: $src.doc.first, items: $src.doc.orders.item, n: $src.doc.tags->size() }
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q kept single t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.firm.name, x|$x.doc.firm.hq.city],['k','a','b','c'])->sort(['k','a'])
+@@a
+[1, Ann, Acme, Rome]
+[2, Bob, null, null]
+[3, Cy, Bolt, null]
+[4, null, null, null]
+[5, Cy, Bolt, null]
+[6, Cy, Bolt, null]
+@@q kept enumeration t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.kind, x|$x.doc.firm.kind],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, Co, Org]
+[2, Bob, null, null]
+[3, Cy, null, null]
+[4, null, null, null]
+[5, Cy, null, null]
+[6, Cy, null, null]
+@@q kept objects t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item],['k','a'])->sort(['k','a'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[3, ink]
+[4, null]
+[5, cup]
+[5, ink]
+[6, cup]
+[6, ink]
+@@q kept beside t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item, x|$x.doc.orders.qty],['k','a','b'])->sort(['k','a'])
+@@a
+[1, pen, 2]
+[2, null, null]
+[3, cup, 1]
+[3, ink, 5]
+[4, null, null]
+[5, cup, 1]
+[5, ink, 5]
+[6, cup, 1]
+[6, ink, 5]
+@@q kept sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.orders->size(), x|$x.doc.tags->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 1, 2]
+[2, Bob, 0, 0]
+[3, Cy, 2, 1]
+[4, null, 0, 0]
+[5, Cy, 2, 1]
+[6, Cy, 2, 1]
+@@q kept rows_with_some t::RT
+s::Row.all()->filter(x|$x.doc.orders->exists(o|$o.qty > 1))->project([x|$x.id, x|$x.doc.first],['k','a'])->sort(['k','a'])
+@@a
+[1, Ann]
+[3, Cy]
+[5, Cy]
+[6, Cy]
+@@q kept line_list t::RT
+t::P.all()->project([x|$x.k, x|$x.first, x|$x.items->joinStrings(',')],['k','f','a'])->sort(['k','f'])
+@@a
+[1, Ann, pen]
+[2, Bob, ]
+[3, Cy, cup,ink]
+[4, null, ]
+[5, Cy, cup,ink]
+[6, Cy, cup,ink]
+@@q kept line_fetch t::RT
+t::P.all()->graphFetch(#{t::P{k, first, items}}#)->serialize(#{t::P{k, first, items}}#)
+@@a
+[{"k":1,"first":"Ann","items":["pen"]}]
+[{"k":2,"first":"Bob","items":[]}]
+[{"k":3,"first":"Cy","items":["cup","ink"]}]
+[{"k":4,"first":null,"items":[]}]
+[{"k":5,"first":"Cy","items":["cup","ink"]}]
+[{"k":6,"first":"Cy","items":["cup","ink"]}]
+@@seed some
+D|1|1|{"id":1,"first":"Ann","kind":"Co","tags":["x","y"],"firm":{"name":"Acme","kind":"Org","hq":{"city":"Rome"}},"orders":[{"item":"pen","qty":2,"at":{"city":"Oslo"}}]}
+D|2|1|{"id":2,"first":"Bob","tags":[],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|4|3|null
+D|5|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|6|2|{"id":3, "first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+@@model some
+###Pure
+Enum s::Kind { Co, Org }
+Class s::Person { id: Integer[1]; first: String[1]; kind: s::Kind[0..1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; kind: s::Kind[0..1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; qty: Integer[1]; at: s::Hq[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::P { k: Integer[1]; kind: s::Kind[0..1]; first: String[0..1]; items: String[*]; n: Integer[1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->filter(r|$r.ID > 1)->select(~[BOSS, DOC]) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.id, kind: $src.doc.kind, first: $src.doc.first, items: $src.doc.orders.item, n: $src.doc.tags->size() }
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.BOSS->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q some objects t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item],['k','a'])->sort(['k','a'])
+@@a
+[1, null]
+[2, cup]
+[2, cup]
+[2, cup]
+[2, ink]
+[2, ink]
+[2, ink]
+[3, null]
+@@q some sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.orders->size(), x|$x.doc.tags->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Bob, 0, 0]
+[2, Cy, 2, 1]
+[2, Cy, 2, 1]
+[2, Cy, 2, 1]
+[3, null, 0, 0]
+@@q some line_fetch t::RT
+t::P.all()->graphFetch(#{t::P{k, first, items}}#)->serialize(#{t::P{k, first, items}}#)
+@@a
+[{"k":1,"first":"Bob","items":[]}]
+[{"k":2,"first":"Cy","items":["cup","ink"]}]
+[{"k":2,"first":"Cy","items":["cup","ink"]}]
+[{"k":2,"first":"Cy","items":["cup","ink"]}]
+[{"k":3,"first":null,"items":[]}]
+@@seed nokey
+D|1|1|{"id":1,"first":"Ann","kind":"Co","tags":["x","y"],"firm":{"name":"Acme","kind":"Org","hq":{"city":"Rome"}},"orders":[{"item":"pen","qty":2,"at":{"city":"Oslo"}}]}
+D|2|1|{"id":2,"first":"Bob","tags":[],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|4|3|null
+D|5|2|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+D|6|2|{"id":3, "first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5,"at":{"city":"Kiel"}}]}
+@@model nokey
+###Pure
+Enum s::Kind { Co, Org }
+Class s::Person { id: Integer[1]; first: String[1]; kind: s::Kind[0..1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; kind: s::Kind[0..1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; qty: Integer[1]; at: s::Hq[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::P { k: Integer[1]; kind: s::Kind[0..1]; first: String[0..1]; items: String[*]; n: Integer[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.id, kind: $src.doc.kind, first: $src.doc.first, items: $src.doc.orders.item, n: $src.doc.tags->size() }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.BOSS, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q nokey enumeration t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.kind, x|$x.doc.firm.kind],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, Co, Org]
+[1, Bob, null, null]
+[2, Cy, null, null]
+[2, Cy, null, null]
+[2, Cy, null, null]
+[3, null, null, null]
+@@q nokey objects t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item],['k','a'])->sort(['k','a'])
+@@a
+[1, null]
+[1, pen]
+[2, cup]
+[2, cup]
+[2, cup]
+[2, ink]
+[2, ink]
+[2, ink]
+[3, null]
+@@q nokey beside t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item, x|$x.doc.orders.qty],['k','a','b'])->sort(['k','a'])
+@@a
+[1, null, null]
+[1, pen, 2]
+[2, cup, 1]
+[2, cup, 1]
+[2, cup, 1]
+[2, ink, 5]
+[2, ink, 5]
+[2, ink, 5]
+[3, null, null]
+@@q nokey sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.orders->size(), x|$x.doc.tags->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 1, 2]
+[1, Bob, 0, 0]
+[2, Cy, 2, 1]
+[2, Cy, 2, 1]
+[2, Cy, 2, 1]
+[3, null, 0, 0]
+@@q nokey line_list t::RT
+t::P.all()->project([x|$x.k, x|$x.first, x|$x.items->joinStrings(',')],['k','f','a'])->sort(['k','f'])
+@@a
+[1, Ann, pen]
+[1, Bob, ]
+[2, Cy, cup,ink]
+[2, Cy, cup,ink]
+[2, Cy, cup,ink]
+[3, null, ]
+@@seed joined
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+E|10|1
+E|11|1
+E|12|2
+@@model joined
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->join(#>{t::DB.E}#, meta::pure::functions::relation::JoinKind.INNER, {d,e|$d.ID == $e.DID})->select(~[ID, DOC]) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) Table E (K INTEGER PRIMARY KEY, DID INTEGER) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q joined values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','a'])
+@@a
+[1, Ann, x]
+[1, Ann, x]
+[1, Ann, y]
+[1, Ann, y]
+[2, Bob, q]
+@@q joined sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','a','b'])->sort(['k','a'])
+@@a
+[1, 2, 1]
+[1, 2, 1]
+[2, 1, 0]
+@@seed twice
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+E|10|1
+E|11|1
+E|12|2
+@@model twice
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[ID, DOC])->concatenate(#>{t::DB.D}#->select(~[ID, DOC])) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) Table E (K INTEGER PRIMARY KEY, DID INTEGER) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q twice values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','a'])
+@@a
+[1, Ann, x]
+[1, Ann, x]
+[1, Ann, y]
+[1, Ann, y]
+[2, Bob, q]
+[2, Bob, q]
+@@q twice sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','a','b'])->sort(['k','a'])
+@@a
+[1, 2, 1]
+[1, 2, 1]
+[2, 1, 0]
+[2, 1, 0]
+@@seed named
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":[],"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+@@model named
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[BOSS, DOC])->rename(~BOSS, ~ID) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q named values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','f','a'])
+@@a
+[1, Ann, x]
+[1, Ann, y]
+[1, Bob, q]
+[2, Cy, null]
+@@q named sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 2, 1]
+[1, Bob, 1, 0]
+[2, Cy, 0, 2]
+@@q named has t::RT
+s::Row.all()->filter(x|$x.doc.orders->exists(o|$o.item == 'pen'))->project([x|$x.id, x|$x.doc.first],['k','f'])
+@@a
+[1, Ann]
+@@seed made
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":[],"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+@@model made
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[BOSS, DOC])->extend(~ID: x|1) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q made values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','f','a'])
+@@a
+[1, Ann, x]
+[1, Ann, y]
+[1, Bob, q]
+[1, Cy, null]
+@@q made sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 2, 1]
+[1, Bob, 1, 0]
+[1, Cy, 0, 2]
+@@q made has t::RT
+s::Row.all()->filter(x|$x.doc.orders->exists(o|$o.item == 'pen'))->project([x|$x.id, x|$x.doc.first],['k','f'])
+@@a
+[1, Ann]
+@@seed away
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":[],"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+@@model away
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->rename(~ID, ~OLD) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.OLD->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q away values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','f','a'])
+@@a
+[1, Ann, x]
+[1, Ann, y]
+[2, Bob, q]
+[3, Cy, null]
+@@q away sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 2, 1]
+[2, Bob, 1, 0]
+[3, Cy, 0, 2]
+@@q away has t::RT
+s::Row.all()->filter(x|$x.doc.orders->exists(o|$o.item == 'pen'))->project([x|$x.id, x|$x.doc.first],['k','f'])
+@@a
+[1, Ann]
+@@seed others
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"firm":{"name":"Acme","sites":["Rome","Oslo"]},"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":[],"firm":{"name":"Bolt","sites":[]},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+E|1|x
+@@model others
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Firm { name: String[1]; sites: String[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; firm: s::Firm[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[BOSS, DOC]) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) Table E (BOSS INTEGER PRIMARY KEY, NOTE VARCHAR(10)) )
+###Mapping
+Mapping t::M
+(
+  s::Row[o]: Relational { ~primaryKey ([t::DB]E.BOSS) ~mainTable [t::DB]E id: [t::DB]E.BOSS }
+  *s::Row[r]: Relation { ~func s::rows():Relation<Any>[1] id: $src.BOSS->toOne(), doc: Binding s::Json : $src.DOC->toOne() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q others values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','f','a'])
+@@a
+[1, Ann, x]
+[1, Ann, y]
+[1, Bob, q]
+[2, Cy, null]
+@@q others sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 2, 1]
+[1, Bob, 1, 0]
+[2, Cy, 0, 2]
+@@seed others_table
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"firm":{"name":"Acme","sites":["Rome","Oslo"]},"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":[],"firm":{"name":"Bolt","sites":[]},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+E|1|x
+@@model others_table
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Firm { name: String[1]; sites: String[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; firm: s::Firm[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[BOSS, DOC]) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) Table E (BOSS INTEGER PRIMARY KEY, NOTE VARCHAR(10)) )
+###Mapping
+Mapping t::M
+(
+  s::Row[o]: Relational { ~primaryKey ([t::DB]E.BOSS) ~mainTable [t::DB]E id: [t::DB]E.BOSS }
+  *s::Row[r]: Relational { ~mainTable [t::DB]D id: [t::DB]D.BOSS, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q others_table values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','f','a'])
+@@a
+[1, Ann, x]
+[1, Ann, y]
+[1, Bob, q]
+[2, Cy, null]
+@@q others_table sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 2, 1]
+[1, Bob, 1, 0]
+[2, Cy, 0, 2]
+@@seed added
+D|1|1|{"id":1,"first":"Ann","tags":["x","y"],"firm":{"name":"Acme","sites":["Rome","Oslo"]},"orders":[{"item":"pen","qty":2}]}
+D|2|1|{"id":2,"first":"Bob","tags":["q"],"orders":[]}
+D|3|2|{"id":3,"first":"Cy","tags":[],"firm":{"name":"Bolt","sites":[]},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+E|1|x
+@@model added
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; orders: s::Order[*]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Firm { name: String[1]; sites: String[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; firm: s::Firm[0..1]; }
+function s::rows():meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::DB.D}#->select(~[ID, DOC])->extend(~X: x|1) }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, BOSS INTEGER, DOC SEMISTRUCTURED) Table E (BOSS INTEGER PRIMARY KEY, NOTE VARCHAR(10)) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne(), firm: Binding s::Json : $src.DOC->toOne()->get('firm') }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q added values t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags],['k','f','a'])->sort(['k','f','a'])
+@@a
+[1, Ann, x]
+[1, Ann, y]
+[2, Bob, q]
+[3, Cy, null]
+@@q added sizes t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.tags->size(), x|$x.doc.orders->size()],['k','f','a','b'])->sort(['k','f'])
+@@a
+[1, Ann, 2, 1]
+[2, Bob, 1, 0]
+[3, Cy, 0, 2]
+@@q added computed t::RT
+s::Row.all()->project([x|$x.id, x|$x.firm.name, x|$x.firm.sites->size()],['k','f','a'])->sort(['k'])
+@@a
+[1, Acme, 2]
+[2, null, 0]
+[3, Bolt, 0]
+@@q added computed_values t::RT
+s::Row.all()->project([x|$x.id, x|$x.firm.sites],['k','a'])->sort(['k','a'])
+@@a
+[1, Oslo]
+[1, Rome]
+[2, null]
+[3, null]

@@ -89,8 +89,10 @@ POST /sql/v1/statements/{id}/cancel   → {"statementId", "state": "cancelled"}
 
 DELETE /sql/v1/statements/{id}        → {"statementId", "closed": true}: the result freed now
 
-POST   /sql/v1/sessions       {"catalog": "main"}
+POST   /sql/v1/sessions       {"catalog": "main", "idleSeconds"?: 60}
   → {"sessionId", "catalog", "engine": "DuckDB", "engineVersion": "v1.5.5"}
+PUT    /sql/v1/sessions/{id}/files/{sha256}   the file's bytes
+  → {"path": "…"}
 DELETE /sql/v1/sessions/{id}
 
 GET  /sql/v1/history?limit=100         → the caller's own statements, newest first:
@@ -105,6 +107,13 @@ GET  /sql/v1/catalogs/{c}/objects      → [{"schema", "name", "kind": "table"|"
   tables and transactions carry over. A session reports the engine behind it
   (name and version as that engine's driver gives them): the SQL it accepts
   is that engine's.
+  **Amended 2026-12-25** (`docs/designs/2026-12-25-load-and-refresh-from-anywhere.md`,
+  step 11: a page's load). A session may say how long it is kept unused, never
+  longer than any is (30 minutes), so that a page that was closed holds nothing
+  open for long; one with a statement that waits for its turn is in use. An
+  owner may send a session a file, by the SHA-256 of its bytes:
+  the answer is the path the session's statements read it by, and it is gone when
+  the session is. Bytes of another SHA-256 are refused and not kept.
 - **`describeOnly: true`:** the statement is prepared, never run, and the
   result carries its columns and no rows (a compiler asking what a query
   returns; Snowflake's query API has the same flag).
@@ -121,7 +130,8 @@ GET  /sql/v1/catalogs/{c}/objects      → [{"schema", "name", "kind": "table"|"
 - **States:** `queued`, `running`, `succeeded`, `failed`, `cancelled`.
 - **Error codes:** a closed set:
   - `AUTH_REQUIRED`, `AUTH_INVALID`, `FORBIDDEN` (W2);
-  - `SQL_PARSE`, `SQL_BIND`, `SQL_EXECUTE`;
+  - `SQL_PARSE`, `SQL_BIND`, `SQL_EXECUTE`, and (2026-12-25) `CONFLICT`: refused
+    only because another transaction changed the same thing first;
   - `TIMEOUT`, `CANCELLED`, `QUEUE_FULL`, `NOT_FOUND`, `TOO_LARGE`.
 - **Types:** a closed list, one table mapping DuckDB type → API type →
   Arrow type → Pure primitive:

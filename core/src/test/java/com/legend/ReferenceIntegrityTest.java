@@ -125,6 +125,286 @@ class ReferenceIntegrityTest {
     }
 
     @Test
+    void aMappedClassWhoseSupertypeDoesNotExistIsRefusedAsAnyOther() {
+        // a mapping's pre-pass walks the hierarchy of the classes it maps before each class is checked: the walk
+        // raises the class's own error
+        refused("""
+                Class a::B extends a::Missing
+                {
+                  y: String[1];
+                }
+                ###Relational
+                Database a::DB
+                (
+                  Table T (ID VARCHAR(10) PRIMARY KEY, Y VARCHAR(10))
+                )
+                ###Mapping
+                Mapping a::M
+                (
+                  *a::B: Relational
+                  {
+                    ~mainTable [a::DB]T
+                    y: [a::DB]T.Y
+                  }
+                )
+                """, "Unknown type: 'a::Missing'");
+    }
+
+    @Test
+    void aModuleBuildWallsTheMappingOfAClassWithNoSuchSupertypeBesideTheClass() {
+        // the error is the class's, and the mapping is absent for it: both are walled, and the mapping beside it stands
+        Compiler.BuiltModule built = Compiler.buildModule(Compiler.parseSources(List.of(
+                new Compiler.ModelSource("m.pure", """
+                        Class a::B extends a::Missing
+                        {
+                          y: String[1];
+                        }
+                        Class a::C
+                        {
+                          y: String[1];
+                        }
+                        ###Relational
+                        Database a::DB
+                        (
+                          Table T (ID VARCHAR(10) PRIMARY KEY, Y VARCHAR(10))
+                        )
+                        ###Mapping
+                        Mapping a::M
+                        (
+                          *a::B: Relational
+                          {
+                            ~mainTable [a::DB]T
+                            y: [a::DB]T.Y
+                          }
+                        )
+                        Mapping a::N
+                        (
+                          *a::C: Relational
+                          {
+                            ~mainTable [a::DB]T
+                            y: [a::DB]T.Y
+                          }
+                        )
+                        """))).model());
+        String reason = "Unknown type: 'a::Missing' is not a known primitive, class, or enum";
+        assertEquals(reason, built.walls().get("a::B"), built.walls().toString());
+        assertEquals(reason, built.walls().get("a::M"), built.walls().toString());
+        assertTrue(built.context().findMapping("a::M").isEmpty());
+        assertTrue(built.context().findMapping("a::N").isPresent());
+        assertEquals(java.util.Set.of("a::B", "a::M"), built.walls().keySet());
+    }
+
+    @Test
+    void aMappedClassWhoseSupertypeIsNotAClassIsRefusedAsAnyOther() {
+        refused("""
+                Class a::B extends a::E
+                {
+                  y: String[1];
+                }
+                ###Relational
+                Database a::DB
+                (
+                  Table T (ID VARCHAR(10) PRIMARY KEY, Y VARCHAR(10))
+                )
+                ###Mapping
+                Mapping a::M
+                (
+                  *a::B: Relational
+                  {
+                    ~mainTable [a::DB]T
+                    y: [a::DB]T.Y
+                  }
+                )
+                """, "Invalid supertype: 'B' cannot extend 'a::E' as it is not a class.");
+    }
+
+    @Test
+    void theErrorOfAMappedClassWithNoSuchSupertypeIsAtTheClass() {
+        List<String> errors = Compiler.compileErrors("""
+                Class a::Other
+                {
+                  z: String[1];
+                }
+
+                Class a::B extends a::Missing
+                {
+                  y: String[1];
+                }
+                ###Relational
+                Database a::DB
+                (
+                  Table T (ID VARCHAR(10) PRIMARY KEY, Y VARCHAR(10))
+                )
+                ###Mapping
+                Mapping a::M
+                (
+                  *a::B: Relational
+                  {
+                    ~mainTable [a::DB]T
+                    y: [a::DB]T.Y
+                  }
+                )
+                """);
+        assertEquals(List.of("[6:1] Unknown type: 'a::Missing' is not a known primitive, class, or enum"), errors);
+    }
+
+    @Test
+    void aSetOfAClassThatDoesNotExistBesideAnAssociationIsRefused() {
+        // the association's end has no set of its own, so its check reads every set that embeds a property, one
+        // of a class the model does not have among them
+        refused("""
+                Class a::Firm
+                {
+                  name: String[1];
+                }
+                Class a::Person
+                {
+                  name: String[1];
+                }
+                Association a::Firm_Person
+                {
+                  firm: a::Firm[1];
+                  people: a::Person[*];
+                }
+                ###Relational
+                Database a::DB
+                (
+                  Table PERSON (ID VARCHAR(10) PRIMARY KEY, NAME VARCHAR(10), FIRM_ID VARCHAR(10), STREET VARCHAR(10))
+                  Table FIRM (ID VARCHAR(10) PRIMARY KEY, NAME VARCHAR(10))
+                  Join Firm_Person(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping a::M
+                (
+                  *a::Person: Relational
+                  {
+                    ~mainTable [a::DB]PERSON
+                    name: [a::DB]PERSON.NAME
+                  }
+                  *a::Gone: Relational
+                  {
+                    ~mainTable [a::DB]PERSON
+                    y: [a::DB]PERSON.NAME,
+                    address
+                    (
+                      street: [a::DB]PERSON.STREET
+                    )
+                  }
+                  a::Firm_Person: Relational
+                  {
+                    AssociationMapping
+                    (
+                      firm: [a::DB]@Firm_Person,
+                      people: [a::DB]@Firm_Person
+                    )
+                  }
+                )
+                """, "'a::Gone'");
+    }
+
+    /** A mapping whose association's end has no set of its own, so its check reads the sets of the mapping it
+     *  includes, one of which maps {@code a::Gone}: no type of the model. */
+    private static final String INCLUDED_SET = """
+            Class a::Firm
+            {
+              name: String[1];
+            }
+            Class a::Person
+            {
+              name: String[1];
+            }
+            Enum a::Kind
+            {
+              A, B
+            }
+            Association a::Firm_Person
+            {
+              firm: a::Firm[1];
+              people: a::Person[*];
+            }
+            ###Relational
+            Database a::DB
+            (
+              Table PERSON (ID VARCHAR(10) PRIMARY KEY, NAME VARCHAR(10), FIRM_ID VARCHAR(10), STREET VARCHAR(10))
+              Table FIRM (ID VARCHAR(10) PRIMARY KEY, NAME VARCHAR(10))
+              Join Firm_Person(PERSON.FIRM_ID = FIRM.ID)
+            )
+            ###Mapping
+            Mapping a::M
+            (
+              include a::Base
+              *a::Person: Relational
+              {
+                ~mainTable [a::DB]PERSON
+                name: [a::DB]PERSON.NAME
+              }
+              a::Firm_Person: Relational
+              {
+                AssociationMapping
+                (
+                  firm: [a::DB]@Firm_Person,
+                  people: [a::DB]@Firm_Person
+                )
+              }
+            )
+            Mapping a::Base
+            (
+              *a::Gone: Relational
+              {
+                ~mainTable [a::DB]PERSON
+                y: [a::DB]PERSON.NAME,
+                address
+                (
+                  street: [a::DB]PERSON.STREET
+                )
+              }
+            )
+            """;
+
+    @Test
+    void aSetOfATypeThatIsNoClassIsRefusedAtItsOwnMappingWhenAnotherIncludesIt() {
+        // the including mapping is checked first and reads the set: the error is the set's mapping's all the same
+        assertEquals(List.of("[43:1] Unknown type: 'a::Gone' is not a known primitive, class, or enum"),
+                Compiler.compileErrors(INCLUDED_SET));
+        assertEquals(List.of("[43:1] mapping 'a::Base' binds unknown class 'a::Kind'"),
+                Compiler.compileErrors(INCLUDED_SET.replace("*a::Gone:", "*a::Kind:")));
+        assertEquals(List.of("[43:1] mapping 'a::Base' binds unknown class 'meta::pure::metamodel::type::String'"),
+                Compiler.compileErrors(INCLUDED_SET.replace("*a::Gone:", "*String:")));
+    }
+
+    @Test
+    void aPrimitiveMappedAsAClassIsRefusedAsAnEnumerationIs() {
+        String mapped = """
+                ###Relational
+                Database a::DB
+                (
+                  Table T (ID VARCHAR(10) PRIMARY KEY, Y VARCHAR(10))
+                )
+                ###Mapping
+                Mapping a::M
+                (
+                  *a::E: Relational
+                  {
+                    ~mainTable [a::DB]T
+                    y: [a::DB]T.Y
+                  }
+                )
+                """;
+        refused(mapped, "mapping 'a::M' binds unknown class 'a::E'");
+        refused(mapped.replace("*a::E:", "*String:"),
+                "mapping 'a::M' binds unknown class 'meta::pure::metamodel::type::String'");
+    }
+
+    @Test
+    void anAssociationOfAnotherNumberOfPropertiesThanTwoIsRefused() {
+        // the engine's words (AssociationCompilerExtension, its first pass); until 2026-12-19 an IllegalStateException
+        // of the model's door, which left legend-engine's routes as a 500 (compile parity's two crash rows)
+        refused("Association a::One\n{\n  x: String[1];\n}\n", "Expected 2 properties for an association 'a::One'");
+        refused("Association a::Three\n{\n  x: String[1];\n  y: String[1];\n  z: String[1];\n}\n",
+                "Expected 2 properties for an association 'a::Three'");
+    }
+
+    @Test
     void aSupertypesArgumentsAreItsParametersWhereWritten() {
         // legend-pure counts a supertype's arguments where they are written (lite's dialect); the engine's grammar
         // drops them and its compiler resolves a supertype by its path alone, so a bare generic supertype -- the
@@ -210,6 +490,37 @@ class ReferenceIntegrityTest {
         refused(DB + "###Mapping\nMapping a::Base\n(\n)\nMapping a::M\n(\n  include a::Base[a::NoDb -> a::Db]\n)\n",
                 "The store 'a::NoDb' can't be found.");
         accepted(DB + "###Mapping\nMapping a::Base\n(\n)\nMapping a::M\n(\n  include a::Base\n)\n");
+    }
+
+    /** A data space over {@code a::Base} whose contexts and default are {@code body}, its runtime {@code a::R}. */
+    private static String space(String body) {
+        return "###Mapping\nMapping a::Base\n(\n)\n###Runtime\nRuntime a::R\n{\n  mappings:\n  [\n    a::Base\n  ];\n"
+                + "}\n###DataSpace\nDataSpace a::Ds\n{\n" + body + "}\n";
+    }
+
+    private static final String ONE_CONTEXT = "  executionContexts:\n  [\n    {\n      name: 'c';\n"
+            + "      mapping: a::Base;\n      defaultRuntime: a::R;\n    }\n  ];\n";
+
+    @Test
+    void aMappingsIncludedDataSpaceIsADataSpaceWithADefaultContext() {
+        // legend-engine's words (DataSpaceIncludedMappingHandler; DataSpaceCompilerExtension for the default's name),
+        // each run on the engine runner at the pin, 2026-12-20
+        refused("###Mapping\nMapping a::M\n(\n  include dataspace a::NoSpace\n)\n",
+                "Can't find the packageable element 'a::NoSpace'");
+        refused(space(ONE_CONTEXT) + "###Mapping\nMapping a::M\n(\n  include dataspace a::Ds\n)\n",
+                "Dataspace a::Ds has no default execution context and cannot be included as a mapping.");
+        refused(space(ONE_CONTEXT + "  defaultExecutionContext: 'nope';\n")
+                        + "###Mapping\nMapping a::M\n(\n  include dataspace a::Ds\n)\n",
+                "Default execution context 'nope' does not match any existing execution contexts");
+        // the path as written, no import resolving it (an imported short name is not found)
+        refused(space(ONE_CONTEXT + "  defaultExecutionContext: 'c';\n")
+                        + "###Mapping\nimport a::*;\nMapping a::M\n(\n  include dataspace Ds\n)\n",
+                "Can't find the packageable element 'Ds'");
+        // lite's own words: legend-engine fails with an internal ClassCastException
+        refused("###Mapping\nMapping a::Base\n(\n)\nMapping a::M\n(\n  include dataspace a::Base\n)\n",
+                "'a::Base' is not a data space, so a mapping cannot include it as one");
+        accepted(space(ONE_CONTEXT + "  defaultExecutionContext: 'c';\n")
+                + "###Mapping\nMapping a::M\n(\n  include dataspace a::Ds\n)\n");
     }
 
     @Test

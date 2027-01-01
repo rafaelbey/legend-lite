@@ -13,6 +13,7 @@ load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_python//python:py_test.bzl", "py_test")
 load("//tools/guards:defs.bzl", "guards_package")
 load("//tools/java_run:defs.bzl", "java_run")
+load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/lint:linters.bzl", "ruff_test", "ty_test")
 load(
     "//tools/platforms:defs.bzl",
@@ -102,7 +103,12 @@ _COMPILER_SRCS = glob(
         "legend_lite/page.py",
         # the host's doors over both sides (:host) -- C5-P, 2026-11-15
         "legend_lite/_host.py",
+        "legend_lite/_sessions.py",
+        "legend_lite/deployment.py",
         "legend_lite/projects.py",
+        "legend_lite/queries.py",
+        "legend_lite/rules.py",
+        "legend_lite/server.py",
         # the engine's seam for the edge's routes (:legend_lite's), and the edge itself (:edge) -- the edge program's
         # H5 groundwork, 2026-11-17
         "legend_lite/_edge_seam.py",
@@ -124,12 +130,19 @@ py_library(
 )
 
 # THE HOST'S DOORS OVER BOTH SIDES (C5-P, 2026-11-15): a host's named operations (_host.py) and a project's own database
-# (projects.py), each planned by the compiler, then handed to the run side
+# (projects.py), and a deployment's commands (deployment.py) and a query (queries.py), a data quality rule's too
+# (rules.py), on a session of their own (_sessions.py), each planned by the compiler, then handed to the run side; or both
+# asked of lite's server (server.py)
 py_library(
     name = "host",
     srcs = [
         "legend_lite/_host.py",
+        "legend_lite/_sessions.py",
+        "legend_lite/deployment.py",
         "legend_lite/projects.py",
+        "legend_lite/queries.py",
+        "legend_lite/rules.py",
+        "legend_lite/server.py",
     ],
     imports = ["."],
     deps = [
@@ -300,16 +313,26 @@ py_test(
     data = [
         "//engine-client:test/fixtures/lite-api-cases.json",
         "//native:compiler",
+        "//wasm:corpus/commands.pure",
+        "//wasm:corpus/commands.tsv",
+        "//wasm:corpus/files.tsv",
         "//wasm:corpus/model.pure",
         "//wasm:corpus/queries.tsv",
         "//wasm:jvm_answers",
+        "//wasm:jvm_command_answers",
+        "//wasm:jvm_file_answers",
     ],
     env = _ENV | {
         # lite API v1's conformance suite, one file every binding reads (the spec's §5, 2026-11-17)
         "LEGEND_LITE_API_CASES": "$(rlocationpath //engine-client:test/fixtures/lite-api-cases.json)",
+        "LEGEND_LITE_CORPUS_COMMANDS": "$(rlocationpath //wasm:corpus/commands.tsv)",
+        "LEGEND_LITE_CORPUS_COMMANDS_MODEL": "$(rlocationpath //wasm:corpus/commands.pure)",
+        "LEGEND_LITE_CORPUS_FILES": "$(rlocationpath //wasm:corpus/files.tsv)",
         "LEGEND_LITE_CORPUS_MODEL": "$(rlocationpath //wasm:corpus/model.pure)",
         "LEGEND_LITE_CORPUS_QUERIES": "$(rlocationpath //wasm:corpus/queries.tsv)",
         "LEGEND_LITE_JVM_ANSWERS": "$(rlocationpath //wasm:jvm_answers)",
+        "LEGEND_LITE_JVM_COMMAND_ANSWERS": "$(rlocationpath //wasm:jvm_command_answers)",
+        "LEGEND_LITE_JVM_FILE_ANSWERS": "$(rlocationpath //wasm:jvm_file_answers)",
     },
     main = "tests/main.py",
     target_compatible_with = _PLATFORMS,
@@ -348,6 +371,440 @@ py_test(
         "@pypi//pandas",
         "@pypi//polars",
         "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# a load, a refresh and a deploy from Python (legend_lite/deployment.py), held to the runners' shared cases
+py_test(
+    name = "deployment_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/test_deployment.py",
+    ],
+    args = ["test_deployment"],
+    data = [
+        "//engine-client:test/fixtures/clashes.json",
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "//native:compiler",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_CLASHES": "$(rlocationpath //engine-client:test/fixtures/clashes.json)",
+        "LEGEND_LITE_DEPLOYMENT_CASES": "$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# the same on the embedded Postgres 16, on psycopg connections of the test's own (tests/postgres_server.py starts it)
+py_test(
+    name = "deployment_postgres_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/postgres_server.py",
+        "tests/test_deployment.py",
+        "tests/test_deployment_postgres.py",
+    ],
+    args = ["test_deployment_postgres"],
+    data = [
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "//native:compiler",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_DEPLOYMENT_CASES": "$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)",
+        "LEGEND_LITE_POSTGRES_ROOT": "$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    # not on Windows, where Postgres runs under an administrator by pg_ctl alone
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# the same with their tables in a catalog of Iceberg tables, an embedded Polaris (tests/polaris_server.py starts it), on the
+# DuckDB file the model names, and on connections of the test's own
+py_test(
+    name = "deployment_iceberg_test",
+    size = "medium",
+    # 90 s alone, and 184 beside other work on the same four cores
+    timeout = "long",
+    srcs = [
+        "tests/main.py",
+        "tests/polaris_server.py",
+        "tests/test_deployment.py",
+        "tests/test_deployment_iceberg.py",
+    ],
+    args = ["test_deployment_iceberg"],
+    data = [
+        ":wheel_duckdb",
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "//native:compiler",
+        "//testing:polaris",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_DEPLOYMENT_CASES": "$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)",
+        "LEGEND_LITE_DUCKDB_EXTENSIONS": "$(rlocationpath :wheel_duckdb)",
+        "LEGEND_LITE_POLARIS": "$(rlocationpath //testing:polaris)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    # its tags go to how its sources are compiled too, and Bazel refuses two ways of compiling one that another test has
+    precompile = "disabled",
+    # each part starts a server of its own
+    shard_count = 2,
+    # no network but its own: DuckDB downloads an extension it is not given, and no test would say so. The server has 512 MB
+    tags = [
+        "block-network",
+        "resources:memory:1536",
+    ],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":legend_lite",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# a query from Python on its runtime's own database (legend_lite/queries.py), held to the values that every runner of one
+# answers alike: on DuckDB, then on the embedded Postgres 16; on a Snowflake account, deployment_snowflake_live_test
+_TYPED_ANSWERS = "//engine-client:test/fixtures/typed-answers.json"
+
+_TYPED_ANSWERS_ENV = {"LEGEND_LITE_TYPED_ANSWERS": "$(rlocationpath %s)" % _TYPED_ANSWERS}
+
+py_test(
+    name = "queries_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/test_queries.py",
+    ],
+    args = ["test_queries"],
+    data = [
+        _TYPED_ANSWERS,
+        "//native:compiler",
+    ],
+    env = _ENV | _TYPED_ANSWERS_ENV,
+    main = "tests/main.py",
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# lite's server asked from Python (legend_lite/server.py): the shipped one, held to the same values, and a stand-in for it
+py_test(
+    name = "server_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/test_queries.py",
+        "tests/test_server.py",
+    ],
+    args = ["test_server"],
+    data = [
+        _TYPED_ANSWERS,
+        "//core:server",
+        "//duckdb:library",
+        "//query-store:legend_server",
+    ],
+    env = _TYPED_ANSWERS_ENV | {
+        "LEGEND_LITE_SERVER": "$(rlocationpath //query-store:legend_server)",
+        "LEGEND_LITE_SERVER_DUCKDB": "$(rlocationpath //duckdb:library)",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONUTF8": "1",
+    },
+    main = "tests/main.py",
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# the same on Postgres as each person who asks, by their Kerberos ticket: the runners' shared cases of a deployment's
+# commands (//core:kerberos_python starts the company and, as alice, this program)
+py_binary(
+    name = "server_kerberos_program",
+    testonly = True,
+    srcs = [
+        "tests/main.py",
+        "tests/test_deployment.py",
+        "tests/test_server_kerberos.py",
+    ],
+    main = "tests/main.py",
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":legend_lite",
+        "@kerberos_postgres//:python",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+junit_test(
+    name = "server_kerberos_test",
+    memory_mb = 768,
+    size = "medium",
+    data = [
+        ":server_kerberos_program",
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    # the program's, which takes this test's environment
+    env = {"LEGEND_LITE_DEPLOYMENT_CASES": "$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)"},
+    jvm_flags = [
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+        "-Dpython.program=$(rlocationpath :server_kerberos_program)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosPythonPostgresTest"],
+    runtime_deps = ["//core:kerberos_python"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//gates:__pkg__"],
+)
+
+py_test(
+    name = "queries_postgres_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/postgres_server.py",
+        "tests/test_queries.py",
+        "tests/test_queries_postgres.py",
+    ],
+    args = ["test_queries_postgres"],
+    data = [
+        _TYPED_ANSWERS,
+        "//native:compiler",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _ENV | _TYPED_ANSWERS_ENV | {"LEGEND_LITE_POSTGRES_ROOT": "$(rlocationpath @embedded_postgres//:pg/PG_ROOT)"},
+    main = "tests/main.py",
+    # not on Windows, where Postgres runs under an administrator by pg_ctl alone
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# the same on Snowflake: what is sent, on a connection that stands in for its connector's
+py_test(
+    name = "deployment_snowflake_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/test_deployment.py",
+        "tests/test_deployment_snowflake.py",
+    ],
+    args = ["test_deployment_snowflake"],
+    data = [
+        "//engine-client:test/fixtures/deployment-cases.json",
+        "//native:compiler",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_DEPLOYMENT_CASES": "$(rlocationpath //engine-client:test/fixtures/deployment-cases.json)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@pypi//snowflake_connector_python",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# and on an account, in schemas of the test's own, dropped after it. Manual, in //gates:heavy: a run needs the account and
+# costs money
+py_test(
+    name = "deployment_snowflake_live_test",
+    size = "large",
+    srcs = [
+        "tests/main.py",
+        "tests/test_deployment_snowflake_live.py",
+        "tests/test_queries.py",
+    ],
+    args = ["test_deployment_snowflake_live"],
+    data = [
+        _TYPED_ANSWERS,
+        "//native:compiler",
+    ],
+    env = _ENV | _TYPED_ANSWERS_ENV,
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    main = "tests/main.py",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORMS,
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":legend_lite",
+        "@pypi//snowflake_connector_python",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# teams that use each other's data through data products (tests/teams.py), played through Python: on a DuckDB file
+py_test(
+    name = "teams_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/teams.py",
+        "tests/test_teams.py",
+    ],
+    args = ["test_teams"],
+    data = ["//native:compiler"],
+    env = _ENV | {"PYTHONTZPATH": ""},
+    main = "tests/main.py",
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@pypi//duckdb",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# on the embedded Postgres 16, each team an account of its own
+py_test(
+    name = "teams_postgres_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/postgres_server.py",
+        "tests/teams.py",
+        "tests/test_teams_postgres.py",
+    ],
+    args = ["test_teams_postgres"],
+    data = [
+        "//native:compiler",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_POSTGRES_ROOT": "$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    # not on Windows, where Postgres runs under an administrator by pg_ctl alone
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# teams whose products stand on each other's by graphs and orders that are made up (tests/graphs.py): what each view must hold
+# and who is behind worked out apart from lite, and compared after every step
+py_test(
+    name = "graphs_test",
+    size = "medium",
+    timeout = "long",
+    srcs = [
+        "tests/graphs.py",
+        "tests/main.py",
+        "tests/test_graphs.py",
+    ],
+    args = ["test_graphs"],
+    data = ["//native:compiler"],
+    env = _ENV | {"PYTHONTZPATH": ""},
+    main = "tests/main.py",
+    shard_count = 4,
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@pypi//duckdb",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# and on the embedded Postgres 16, where another team lands in the middle of a refresh too
+py_test(
+    name = "graphs_postgres_test",
+    size = "medium",
+    timeout = "long",
+    srcs = [
+        "tests/graphs.py",
+        "tests/main.py",
+        "tests/postgres_server.py",
+        "tests/test_graphs_postgres.py",
+    ],
+    args = ["test_graphs_postgres"],
+    data = [
+        "//native:compiler",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_POSTGRES_ROOT": "$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    shard_count = 4,
+    # not on Windows, where Postgres runs under an administrator by pg_ctl alone
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# and on a Snowflake account, by two of its user's roles. Manual, in //gates:heavy: a run needs the account and costs money
+py_test(
+    name = "teams_snowflake_live_test",
+    size = "large",
+    srcs = [
+        "tests/main.py",
+        "tests/teams.py",
+        "tests/test_deployment_snowflake_live.py",
+        "tests/test_queries.py",
+        "tests/test_teams_snowflake_live.py",
+    ],
+    args = ["test_teams_snowflake_live"],
+    data = [
+        _TYPED_ANSWERS,
+        "//native:compiler",
+    ],
+    env = _ENV | _TYPED_ANSWERS_ENV,
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    main = "tests/main.py",
+    # each case lands, refreshes and deploys over the network: in one part they pass the target's limit
+    shard_count = 4,
+    tags = ["manual"],
+    target_compatible_with = _PLATFORMS,
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":legend_lite",
+        "@pypi//snowflake_connector_python",
         "@rules_python//python/runfiles",
     ],
 )
@@ -764,7 +1221,7 @@ py_binary(
 # finds beside itself when nothing points elsewhere (_library.py, datacube.py): the compiler's library in _native/ and
 # DataCube's built site in _site/. Settled with the user (2026-10-08): macOS 14 and up (the library's minimum is pinned,
 # //native:compiler), Python 3.12 and up (the version it is tested on), Linux by the glibc the library is measured to
-# need (wheel_test reads it from the library itself). duckdb 1.5 and pyarrow as built against; pandas and polars are the
+# need (wheel_test reads it from the library itself). duckdb 2.0 and pyarrow as built against; pandas and polars are the
 # person's own (extras).
 copy_file(
     name = "wheel_library_macos",
@@ -850,7 +1307,7 @@ copy_to_directory(
 # which it reads an Iceberg table (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md G5) -- only when every file the table's
 # snapshot names is remote too, since its metadata names them by path (R4, engine.py).
 # Gunzipped by the Java action the warehouse's postgres extension uses (//warehouse:postgres_extension: Bazel 9.2's own
-# .gz unpacking fails on Windows), each into DuckDB's own extension folder layout (v1.5.5/<DuckDB's platform>/, the
+# .gz unpacking fails on Windows), each into DuckDB's own extension folder layout (v2.0.1/<DuckDB's platform>/, the
 # names DUCKDB_PLATFORMS gives: //tools/platforms), which Python points its DuckDB at (engine.py): DataCube's INSTALL
 # then finds each installed, and LOAD loads it.
 # ONE GUNZIP PER EXTENSION, its input this platform's own by select, as the warehouse's postgres extension (2026-12-11,
@@ -862,7 +1319,7 @@ _DUCKDB_EXTENSIONS = ["httpfs", "iceberg", "avro"]
 
 # where the extensions go in the folder, by platform (DuckDB's name for it), and where DuckDB publishes them
 _DUCKDB_FOLDER, _DUCKDB_CARRIED_COMPATIBLE = platform_select(
-    {bazel: {"duckdb_extensions/": "v1.5.5/" + duckdb + "/"} for bazel, duckdb in DUCKDB_PLATFORMS.items()},
+    {bazel: {"duckdb_extensions/": "v2.0.1/" + duckdb + "/"} for bazel, duckdb in DUCKDB_PLATFORMS.items()},
     "DuckDB's httpfs, iceberg and avro extensions (MODULE.bazel, duckdb_*_extension_*)",
 )
 
@@ -890,7 +1347,7 @@ _DUCKDB_FOLDER, _DUCKDB_CARRIED_COMPATIBLE = platform_select(
 ) for extension in _DUCKDB_EXTENSIONS]
 
 # the folder, as the package carries it (legend_lite/_duckdb) and as the tests are given it (LEGEND_LITE_DUCKDB_EXTENSIONS):
-# each gunzipped extension moved from duckdb_extensions/ to v1.5.5/<DuckDB's platform>/
+# each gunzipped extension moved from duckdb_extensions/ to v2.0.1/<DuckDB's platform>/
 copy_to_directory(
     name = "wheel_duckdb",
     srcs = [":duckdb_" + extension for extension in _DUCKDB_EXTENSIONS],
@@ -898,7 +1355,8 @@ copy_to_directory(
     replace_prefixes = _DUCKDB_FOLDER,
     root_paths = ["python"],
     target_compatible_with = _DUCKDB_CARRIED_COMPATIBLE,
-    visibility = ["//datacube:__pkg__"],
+    # and core's loading tests on Iceberg tables
+    visibility = ["//core:__pkg__", "//datacube:__pkg__"],
 )
 
 # DataCube's headless bundle (docs/DATACUBE_HEADLESS_PYTHON_DESIGN_2026_10_11.md, step 4), beside the package where
@@ -947,14 +1405,14 @@ py_wheel(
     # Linux wheels are manylinux_2_27, so DataCube needs glibc 2.27 where the compiler alone needs 2.17)
     extra_requires = {
         "datacube": [
-            "duckdb>=1.5.5",
+            "duckdb>=2.0.1",
             "mini-racer>=0.14.1",
             "pyarrow>=23.0.1",
         ],
         # the cube under a notebook's cell (legend_lite/notebook.py): DataCube's, and anywidget
         "notebook": [
             "anywidget>=0.11.0",
-            "duckdb>=1.5.5",
+            "duckdb>=2.0.1",
             "mini-racer>=0.14.1",
             "pyarrow>=23.0.1",
         ],
@@ -1138,11 +1596,18 @@ build_test(
 _PYTHON_TARGETS = [
     ":bindings_test",
     ":compiler",
+    ":deployment_iceberg_test",
+    ":deployment_postgres_test",
+    ":deployment_snowflake_live_test",
+    ":deployment_snowflake_test",
+    ":deployment_test",
     ":edge",
     ":edge_test",
     ":engine_package",
     ":engine_test",
     ":frames_test",
+    ":graphs_postgres_test",
+    ":graphs_test",
     ":headless",
     ":headless_test",
     ":host",
@@ -1156,10 +1621,17 @@ _PYTHON_TARGETS = [
     ":notebook_test",
     ":planned_guard_test",
     ":planned_test",
+    ":queries_postgres_test",
+    ":queries_test",
     ":repl",
     ":run",
     ":run_closure_test",
     ":seam",
+    ":server_kerberos_program",
+    ":server_test",
+    ":teams_postgres_test",
+    ":teams_snowflake_live_test",
+    ":teams_test",
     ":ts_builder_test",
     ":wheel_test",
 ]

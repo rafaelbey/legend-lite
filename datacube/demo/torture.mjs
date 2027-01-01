@@ -14,13 +14,16 @@
 // this process, and every pivot's values query is planned by the engine and run there -- the
 // product's own path (`levelWithValues`), never a key invented per type name.
 //
-// Run: bazel run //datacube:torture   (needs `bazel run //core:server`)
+// Run: bazel run //datacube:torture   (needs `bazel run //core:server -- --engine legend-engine`: the server
+// mounts legend-engine's API only when asked, and answers 404 without it)
 import { readFileSync } from 'node:fs';
-
-import { engineClientRequire } from '../../engine-client/src/node-require.ts';
 import path from 'node:path';
 
 import { DuckDbEngine } from '../../engine-client/src/duckdb.ts';
+import { inRun } from '../../engine-client/src/run-frame.ts';
+import { startNodeDuckDb } from '../../engine-client/test/node-database.ts';
+import { runfilesFromEnv } from '../../tools/js/runfiles.mts';
+import { LitePlanner } from '../src/lite-planner.ts';
 import { levelWithValues } from '../src/plan.ts';
 import { PlanError } from '../src/planner.ts';
 import { UpstreamPlanner } from '../src/edge/upstream-planner.ts';
@@ -95,26 +98,36 @@ const SRC = accessor('torture::DB', 'WEIRD');
 
 /** The WEIRD table as torture.pure declares it, in a DuckDB here, holding weird rows. */
 async function weirdTable() {
-  const duckdb = engineClientRequire('@duckdb/duckdb-wasm/blocking');
-  const dist = path.dirname(engineClientRequire.resolve('@duckdb/duckdb-wasm/blocking'));
-  const db = await duckdb.createDuckDB({
-    mvp: { mainModule: path.join(dist, 'duckdb-mvp.wasm'), mainWorker: path.join(dist, 'duckdb-node-mvp.worker.cjs') },
-    eh: { mainModule: path.join(dist, 'duckdb-eh.wasm'), mainWorker: path.join(dist, 'duckdb-node-eh.worker.cjs') },
-  }, new duckdb.VoidLogger(), duckdb.NODE_RUNTIME);
-  await db.instantiate();
+  // set up as the tab's database (engine-client's startNodeDuckDb: DuckDB 2.0.1's projection_pullup off, which loses rows
+  // of lite's SQL on DuckDB's defaults; #405's audit 4, 2026-12-20), by legend-lite's own planner of no model: the
+  // engine's API plans no host's operations
+  const setUp = new LitePlanner({
+    model: '',
+    runtime: '',
+    assetBaseUrl: new URL('./vendor/', import.meta.url).href,
+    cache: false,
+  });
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), setUp);
   const engine = new DuckDbEngine(db.connect());
-  await engine.run(`CREATE TABLE WEIRD (plain VARCHAR, "with space" VARCHAR, "quo'te" VARCHAR,
-    "Ünïcødé" VARCHAR, "select" VARCHAR, nulls VARCHAR, n_int INTEGER, n_float DOUBLE,
-    n_neg DOUBLE, "when" DATE, flag BOOLEAN)`, 0);
-  await engine.run(`INSERT INTO WEIRD VALUES
-    ('a', 'b c', 'it''s', 'Ünï', 'select', NULL, 1, 1.5, -2.5, DATE '2021-01-02', true),
-    ('', ' lead', '''', '%_\\', 'from', NULL, -7, 0.1, -0.0, DATE '0045-12-31', false),
-    (NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`, 0);
+  // the harness's own table, in a run of its own as a test sends its own statements: DuckDB's send primitives refuse a
+  // statement outside a run, on Node (run-frame.ts, the C5-T audit's item 7, 2026-11-15)
+  await inRun("torture's own table", async () => {
+    await engine.run(`CREATE TABLE WEIRD (plain VARCHAR, "with space" VARCHAR, "quo'te" VARCHAR,
+      "Ünïcødé" VARCHAR, "select" VARCHAR, nulls VARCHAR, n_int INTEGER, n_float DOUBLE,
+      n_neg DOUBLE, "when" DATE, flag BOOLEAN)`, 0);
+    await engine.run(`INSERT INTO WEIRD VALUES
+      ('a', 'b c', 'it''s', 'Ünï', 'select', NULL, 1, 1.5, -2.5, DATE '2021-01-02', true),
+      ('', ' lead', '''', '%_\\', 'from', NULL, -7, 0.1, -0.0, DATE '0045-12-31', false),
+      (NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`, 0);
+  });
   return engine;
 }
 const DUCK = await weirdTable();
-/** A pivot's values query: planned by the engine, run on the WEIRD table here. */
-const runValues = async (query) => DUCK.execute(await PLANNER.plan(query), 1);
+/** A pivot's values query: planned by the engine, then run on the WEIRD table here, in a run of its own. */
+const runValues = async (query) => {
+  const plan = await PLANNER.plan(query);
+  return inRun("torture's values query", () => DUCK.execute(plan, 1));
+};
 
 const base = {
   source: { query: SRC },

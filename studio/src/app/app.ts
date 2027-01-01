@@ -8,7 +8,7 @@ import { openDuckDbInTab } from '../../../engine-client/src/doors/tab-duckdb.ts'
 import type { QueryEngine } from '../../../engine-client/src/query-engine.ts';
 import { TabEngine } from '../../../engine-client/src/legend/browser-engine.ts';
 import { LiteServer } from '../../../engine-client/src/doors/lite-server.ts';
-import { TabTables } from '../../../engine-client/src/tab-data.ts';
+import { TabTables, type Model } from '../../../engine-client/src/tab-data.ts';
 import { ProjectDoor, projectRunner } from '../../../engine-client/src/doors/project-data.ts';
 import { WasmGrammar } from '../../../engine-client/src/legend/wasm-grammar.ts';
 import { Compiler, WorkerPort } from '../backend/planner.ts';
@@ -147,9 +147,9 @@ function inTabSession(grammar: WasmGrammar, duckdbVendor: string, user: string):
       const tab = await start();
       return { execution: { kind: 'duckdb-wasm', user }, engine: tab.engine, planner: grammar, cubeRows: { kind: 'sql', engine: tab.sql }, user };
     },
-    async loadData(model, text) {
+    async loadData(text, model) {
       // the model's own rows, but a table a person's file fills keeps that file's (the Data panel)
-      await (await start()).tables.load({ text, elements: model.elements as Parameters<TabTables['load']>[0]['elements'] });
+      await (await start()).tables.load({ text, elements: async () => (await model()).elements as Model['elements'] });
     },
     tabTables: async () => (await start()).tables,
   };

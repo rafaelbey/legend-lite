@@ -91,12 +91,10 @@ final class Pivots {
         // the engine produces 3). Pre-filter the source when values are
         // pinned and the key is a single column.
         if (!in.isEmpty() && on.size() == 1) {
-            // the filter references the key UNQUALIFIED — the wrapper has
-            // exactly one source, and the original alias does not survive
-            // H2's staticized-pivot restructuring (G7 caught the stale
-            // qualifier: Column "_tds0.year" not found)
-            SqlExpr key = on.get(0) instanceof SqlExpr.Column kc
-                    ? SqlExpr.Column.derived(null, kc.name())
+            // the filter has one source, so the key goes without its name; but for a stored table's, by which a dialect
+            // finds the columns that it reads by their stored type
+            SqlExpr key = on.get(0) instanceof SqlExpr.Column kc && !(inner instanceof SqlSource.Table)
+                    ? new SqlExpr.Column(null, kc.name(), com.legend.sql.SqlTyping.UNKNOWN, kc.origin())
                     : on.get(0);
             SqlSelect filtered = SqlSelect.starOf(inner)
                     .withWhere(new SqlExpr.Membership(key,

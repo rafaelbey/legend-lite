@@ -7,7 +7,7 @@
 // must, in one query whose rows arrive as more than one chunk -- streamed, not accumulated.
 
 import assert from 'node:assert/strict';
-import { startNodeDuckDb } from '../../../engine-client/src/node-require.ts';
+import { startNodeDuckDb } from '../../../engine-client/test/node-database.ts';
 import { before, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
@@ -98,7 +98,8 @@ class Counted implements QueryEngine {
 }
 
 before(async () => {
-  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  planner = new LitePlanner({ model: MODEL, runtime: 'j::RT', assetBaseUrl: MODULE_DIR, cache: false });
+  const db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner);
   conn = db.connect() as ArrowishConnection;
   const local = new DuckDbEngine(conn);
   await asTest(local).run(unplanned('CREATE TABLE T (id INTEGER, doc JSON)'), 0);
@@ -111,7 +112,6 @@ before(async () => {
     (1, '{"customer":{"tier":"gold","contact":{"email":"a@x"},"addresses":[{"kind":"billing","city":"Paris"},{"kind":"shipping","city":"Tokyo"}]},"items":[{"sku":"A","q":2},{"sku":"B","q":1}]}'),
     (2, '{"customer":{"tier":"silver","contact":{"email":"b@x"},"addresses":[{"kind":"billing","city":"Paris"}]},"items":[{"sku":"C","q":5}]}'),
     (3, '{"customer":{"tier":"gold","contact":{"email":"c@x"},"addresses":[{"kind":"billing","city":"London"}]},"items":[{"sku":"A","q":1}]}')`), 0);
-  planner = new LitePlanner({ model: MODEL, runtime: 'j::RT', assetBaseUrl: MODULE_DIR, cache: false });
 });
 
 /** Wait until `test` holds, or fail after a while. */

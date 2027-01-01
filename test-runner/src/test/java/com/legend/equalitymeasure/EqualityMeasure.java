@@ -1530,21 +1530,24 @@ public final class EqualityMeasure {
      * THE COMPARISONS A MAPPING WRITES (phase 1, 2026-11-29; the burn-down list's B5): a mapping's join and a
      * mapping's filter over two columns of the store's table, written in the store's own language ({@code R.I =
      * R.F}), each asked as the ids of the rows it holds for. Two columns of one kind, or an Integer and a Decimal:
-     * the rows the equality is true for, less those where both hold nothing (the database's own comparison). Two
+     * the rows the equality is true for. A filter's are all of them, two columns that both hold nothing being equal
+     * as {@code [] == []} is; a join's leave those out (the database's own comparison). Two
      * kinds that are never equal by the rule are the mapping author's comparison in the database's language: not
      * plain from the rule, to rule. Not asked: a milestoned class's date filter, a graph fetch's parent-to-child
      * match and an object compared by its primary key (each needs a store of its own).
      */
     private static List<StoreSides> mappedSidesList() {
-        String[][] pairs = {{"i_i2", "two Integer columns", "1"}, {"i_d", "an Integer and a Decimal column", "1"},
-                {"s_s2", "two String columns", "1"}, {"i_f", "an Integer and a Float column", "?"},
-                {"day_at", "a day and a date-time column", "?"}};
+        // the join's name, the two columns, the rows a join holds for, the rows a filter does
+        String[][] pairs = {{"i_i2", "two Integer columns", "1", "1,5"},
+                {"i_d", "an Integer and a Decimal column", "1", "1,5"},
+                {"s_s2", "two String columns", "1", "1,5"}, {"i_f", "an Integer and a Float column", "?", "?"},
+                {"day_at", "a day and a date-time column", "?", "?"}};
         String[] filtered = {"Fii", "Fid", "Fss", "Fif", "Fda"};
         List<StoreSides> out = new ArrayList<>();
         for (int i = 0; i < pairs.length; i++) {
             out.add(new StoreSides("mapping join: " + pairs[i][1], pairs[i][2], "{|t::R.all()->filter(r | $r.j_"
                     + pairs[i][0] + "->isNotEmpty())->project([r | $r.id], ['id'])}", ""));
-            out.add(new StoreSides("mapping filter: " + pairs[i][1], pairs[i][2], "{|t::" + filtered[i]
+            out.add(new StoreSides("mapping filter: " + pairs[i][1], pairs[i][3], "{|t::" + filtered[i]
                     + ".all()->project([r | $r.id], ['id'])}", ""));
         }
         return out;

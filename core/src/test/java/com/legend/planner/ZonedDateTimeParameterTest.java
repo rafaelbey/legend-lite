@@ -49,7 +49,7 @@ class ZonedDateTimeParameterTest {
             List<com.legend.sql.SqlExpr.PlanParam> slots = typed.parameters().stream()
                     .map(QueryParameters.Declared::slot).toList();
             com.legend.sql.SqlQuery q = Lowered.lowerInZone(typed, zone, slots,
-                    com.legend.database.Databases.dialect(type).floatLiteralKind());
+                    com.legend.database.Databases.dialect(type).facts());
             ExecutionPlan.TdsResult t = (ExecutionPlan.TdsResult) plan.root();
             plan = ExecutionPlan.reading(plan.parameters(), new ExecutionPlan.TdsResult(t.shape(), t.columns(),
                     PlanMaker.sql(q, com.legend.database.Databases.dialect(type), t.sql().target())));

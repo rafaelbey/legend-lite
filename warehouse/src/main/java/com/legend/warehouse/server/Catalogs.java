@@ -30,8 +30,11 @@ public final class Catalogs implements AutoCloseable {
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9_]{0,62}");
 
     private final Path dataDir;
-    /** The one directory the catalogs read files from: {@code --import DIR}, or {@code <data>/import}. */
+    /** The one directory of the owners' own that the catalogs read files from: {@code --import DIR}, or
+     *  {@code <data>/import}. */
     private final Path importDir;
+    /** The one other: the server's own, what the API's sessions were sent, a folder each ({@link Sessions#keep}). */
+    private final Path sentDir;
     private final Map<String, Database> databases = new TreeMap<>();
     private final Map<String, Attachment> attached = new HashMap<>();
 
@@ -57,6 +60,7 @@ public final class Catalogs implements AutoCloseable {
         } else {
             this.importDir = fenced(importDir, dataDir);
         }
+        sentDir = Files.createDirectories(dataDir.resolve("sent"));
         try {
             for (String n : names) open(n);
             for (Map.Entry<String, Attach> e : attach.entrySet()) {
@@ -194,7 +198,7 @@ public final class Catalogs implements AutoCloseable {
     private void open(String name) throws DuckException {
         claim(name);
         Database db = Database.open(dataDir.resolve(name + ".duckdb"));
-        db.lockDown(importDir());
+        db.lockDown(importDir, sentDir);
         databases.put(name, db);
     }
 
@@ -209,7 +213,7 @@ public final class Catalogs implements AutoCloseable {
         Database db = Database.open(null);
         try {
             db.attach(extension, connection, Attachment.ALIAS, kind.duckdbType);
-            db.lockDown(null);
+            db.lockDown();
             try (Conn c = db.connect(Statements.SERVER)) {
                 kind.requireSupported(name, c);
             }
@@ -256,9 +260,14 @@ public final class Catalogs implements AutoCloseable {
         return attached.get(catalog);
     }
 
-    /** Where an owner puts files to load: the one directory a catalog may read files from. */
+    /** Where an owner puts files to load. */
     public Path importDir() {
         return importDir;
+    }
+
+    /** Where the files sent for a session are, in a folder of its id. */
+    Path sentDir() {
+        return sentDir;
     }
 
     public synchronized List<String> names() {

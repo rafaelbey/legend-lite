@@ -346,11 +346,8 @@ final class HostAsserts implements TestDoor.Asserts {
             HostSides.PlannedCheck pc = HostSides.planChecked(assertion.name(), assertion.check(), before, specs,
                     sidesAt, written);
             sides = pc.planned();
-            if (pc.check() != assertion.check()) {
-                // a caller's message the planner cannot plan: raised where the assert fails (HostSides.planChecked)
-                assertion = new AssertVerdicts.HostAssert(assertion.listenerName(), assertion.family(),
-                        assertion.wantEqual(), pc.check(), assertion.beforeTheArm());
-            }
+            assertion = new AssertVerdicts.HostAssert(assertion.listenerName(), assertion.family(),
+                    assertion.wantEqual(), pc.check(), assertion.beforeTheArm());
         } catch (RuntimeException e) {
             // a side's planning raised: raised at the assert's turn, once its family is counted (the walk plans the
             // sides there, after the asserts before it ran)

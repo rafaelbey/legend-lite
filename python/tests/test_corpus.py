@@ -4,6 +4,7 @@ held to as well (//wasm:differential_test). Three builds of one source, one answ
 
 import os
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -45,6 +46,43 @@ class Corpus(unittest.TestCase):
         self.assertEqual(differ, [], "\n".join(differ))
         self.assertGreater(refusals, 0, "the corpus holds refusals too: none came back as one")
         print(f"{len(queries)} answers identical to the JVM, {refusals} of them refusals")
+
+    def test_every_command_on_a_deployment_is_planned_as_the_jvm_plans_it(self):
+        # deployment/plan: each line a request but its model, a load, a refresh, a deploy or a refusal
+        model = Path(os.environ["LEGEND_LITE_CORPUS_COMMANDS_MODEL"]).read_text()
+        commands = [
+            l.split("\t", 1) for l in Path(os.environ["LEGEND_LITE_CORPUS_COMMANDS"]).read_text().split("\n") if l
+        ]
+        jvm = dict(
+            re.findall(
+                r"<<<([^>]+)>>>\n([\s\S]*?)\n<<<END>>>\n",
+                Path(os.environ["LEGEND_LITE_JVM_COMMAND_ANSWERS"]).read_text(),
+            )
+        )
+        self.assertEqual([name for name, _ in commands], list(jvm))
+        self.assertEqual({"OK", "ERR"}, {a.split("\n", 1)[0] for a in jvm.values()})
+        for name, command in commands:
+            with self.subTest(name):
+                request = _json.dumps({"model": model, **_json.loads(command)})
+                self.assertEqual(library().call("lite_deployment_plan", request), jvm[name])
+
+    def test_every_files_lines_are_checked_as_the_jvm_checks_them(self):
+        # a file about to be sent: each line its plan's step and its text, passed or refused in the same words
+        files = [l.split("\t") for l in Path(os.environ["LEGEND_LITE_CORPUS_FILES"]).read_text().split("\n") if l]
+        jvm = dict(
+            re.findall(
+                r"<<<([^>]+)>>>\n([\s\S]*?)\n<<<END>>>\n",
+                Path(os.environ["LEGEND_LITE_JVM_FILE_ANSWERS"]).read_text(),
+            )
+        )
+        self.assertEqual([name for name, _, _ in files], list(jvm))
+        self.assertEqual({"OK", "ERR"}, {a.split("\n", 1)[0] for a in jvm.values()})
+        with tempfile.TemporaryDirectory() as folder:
+            held = Path(folder, "a file.csv")
+            for name, request, text in files:
+                with self.subTest(name):
+                    held.write_bytes(_json.loads(text).encode())
+                    self.assertEqual(library().call("lite_file_lines", request, str(held)), jvm[name])
 
     def test_every_answer_over_the_model_held_is_the_jvms(self):
         # a DataCube planner's held plan, as the headless host answers it (lite_query_plan_held over

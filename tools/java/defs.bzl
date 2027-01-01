@@ -19,6 +19,25 @@ LEGEND_JAVACOPTS = [
     "-Xep:DefaultLocale:ERROR",
 ]
 
+# Every JVM that loads DuckDB, on Windows (the warehouse's crash M7, 2026-12-20): junit_test, legend_java_binary and
+# java_run add these. HotSpot's compiled code checks for stack room by touching 32 KB below its stack pointer, and on
+# Windows that can land below the thread's guard page, in stack not yet committed; HotSpot's fault handler then commits
+# the pages itself (os_windows.cpp: "If it's a legal stack address map the entire region in"), leaving Windows' record
+# of the stack's end (the TEB's StackLimit) where it was and the guard page gone. A C++ exception DuckDB throws on that
+# thread deeper than the stale record is a corrupt stack to Windows (0xC0000028), and the process ends. Pretouched, a
+# thread's stack is committed when it starts, page by page through the guard page, so Windows' record is its true end.
+# It covers the threads the JVM starts: not the launcher's main thread, nor a thread DuckDB starts and calls Java on (the
+# warehouse's identity function). Elsewhere no stack grows through a guard page this way. Core's shipped server, which
+# `java -jar` starts with no flags of its own, refuses to start on Windows without them (com.legend.server.jetty's
+# WindowsStacks, which names them).
+WINDOWS_STACK_FLAGS = select({
+    "@platforms//os:windows": [
+        "-XX:+UnlockDiagnosticVMOptions",
+        "-XX:+AlwaysPreTouchStacks",
+    ],
+    "//conditions:default": [],
+})
+
 def legend_java_library(name, nullaway = True, visibility = ["//visibility:private"], javacopts = [], plugins = [], **kwargs):
     """A java_library with the repository's javac options and, unless `nullaway = False`, the null gate.
 
@@ -52,7 +71,7 @@ def legend_java_binary(name, javacopts = [], data = [], jvm_flags = [], **kwargs
         name: the target.
         javacopts: added after the shared options.
         data: the binary's data; DuckDB's library is added.
-        jvm_flags: after the library's property and the downcalls' permission.
+        jvm_flags: after the library's property and the downcalls' permission; Windows' stack flags come last.
         **kwargs: everything else java_binary takes.
     """
     check_pool_use(name, kwargs.get("deps", []), kwargs.get("runtime_deps", []))
@@ -63,6 +82,6 @@ def legend_java_binary(name, javacopts = [], data = [], jvm_flags = [], **kwargs
         jvm_flags = [
             "-Dlegend.duckdb.library=$(rootpath //duckdb:library)",
             "--enable-native-access=ALL-UNNAMED",
-        ] + jvm_flags,
+        ] + jvm_flags + WINDOWS_STACK_FLAGS,
         **kwargs
     )

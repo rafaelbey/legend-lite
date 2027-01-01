@@ -1,0 +1,709 @@
+@@seed Fl
+S|1|5|1
+S|2|null|null
+S|3|5|6
+S|4|9|5
+S|5|7|4
+S|6|8|7
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|w
+O|7|8|z
+O|4|7|y
+Q|1|1|a
+Q|2|1|b
+Q|3|5|a
+Q|4|6|c
+Q|5|7|a
+Q|6|5|d
+@@model Fl
+###Pure
+Class s::S { k: Integer[1]; o: s::O[0..1]; os: s::O[*]; }
+Class s::O { id: Integer[1]; nm: String[1]; qs: s::Q[*]; }
+Class s::Q { id: Integer[1]; nm: String[1]; }
+Class r::S { k: Integer[1]; o: r::O[0..1]; os: r::O[*]; }
+Class r::O { id: Integer[1]; nm: String[1]; qs: r::Q[*]; }
+Class r::Q { id: Integer[1]; nm: String[1]; }
+Class u::S { k: Integer[1]; o: u::O[0..1]; os: u::O[*]; }
+Class u::O { id: Integer[1]; nm: String[1]; qs: u::Q[*]; }
+Class u::Q { id: Integer[1]; nm: String[1]; }
+Class m::S { k: Integer[1]; o: m::O[0..1]; os: m::O[*]; }
+Class m::O { id: Integer[1]; nm: String[1]; qs: m::Q[*]; }
+Class m::Q { id: Integer[1]; nm: String[1]; }
+Class w::S { k: Integer[1]; o: w::O[0..1]; os: w::O[*]; }
+Class w::O { id: Integer[1]; nm: String[1]; qs: w::Q[*]; }
+Class w::Q { id: Integer[1]; nm: String[1]; }
+Class b::S { k: Integer[1]; o: b::O[0..1]; os: b::O[*]; }
+Class b::O { id: Integer[1]; nm: String[1]; qs: b::Q[*]; }
+Class b::Q { id: Integer[1]; nm: String[1]; }
+Class v::S { k: Integer[1]; o: v::O[0..1]; os: v::O[*]; }
+Class v::O { id: Integer[1]; nm: String[1]; qs: v::Q[*]; }
+Class v::Q { id: Integer[1]; nm: String[1]; }
+Class o::S { k: Integer[1]; me: o::Me[0..1]; }
+Class o::Me { k: Integer[1]; os: o::O[*]; }
+Class o::O { id: Integer[1]; nm: String[1]; }
+Class e::S { k: Integer[1]; o: e::O[0..1]; }
+Class e::O { id: Integer[1]; h: e::H[0..1]; }
+Class e::H { nm: String[1]; qs: e::Q[*]; }
+Class e::Q { id: Integer[1]; nm: String[1]; }
+Class h::S { k: Integer[1]; o: h::O[0..1]; }
+Class h::O { id: Integer[1]; h: h::H[0..1]; }
+Class h::H { nm: String[1]; qs: h::Q[*]; }
+Class h::Q { id: Integer[1]; nm: String[1]; }
+Class c::S { k: Integer[1]; os: s::O[*]; isP: Boolean[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, KY INTEGER, KO INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Table Q (ID INTEGER PRIMARY KEY, OREF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+  Join SO(O.ID = S.KO)
+  Join QO(Q.OREF = O.ID)
+  Filter F1(O.ID < 6)
+  Filter F2(Q.ID <> 3)
+)
+###Mapping
+Mapping t::M
+(
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, o: [t::DB]@SO, os: [t::DB]@OS }
+  *s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM, qs: [t::DB]@QO }
+  *s::Q: Relational { ~mainTable [t::DB]Q id: [t::DB]Q.ID, nm: [t::DB]Q.NM }
+  *r::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, o: [t::DB]@SO, os: [t::DB]@OS }
+  *r::O: Relational { ~filter [t::DB]F1 ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM, qs: [t::DB]@QO }
+  *r::Q: Relational { ~filter [t::DB]F2 ~mainTable [t::DB]Q id: [t::DB]Q.ID, nm: [t::DB]Q.NM }
+  *u::S: Pure { ~src s::S k: $src.k, o: $src.o, os: $src.os }
+  *u::O: Pure { ~src s::O ~filter $src.id < 6 id: $src.id, nm: $src.nm, qs: $src.qs }
+  *u::Q: Pure { ~src s::Q ~filter $src.id != 3 id: $src.id, nm: $src.nm }
+  *m::S: Pure { ~src s::S k: $src.k, o: $src.o, os: $src.os }
+  *m::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(low, high) }
+  m::O[low]: Pure { ~src s::O ~filter $src.id < 3 id: $src.id, nm: $src.nm, qs: $src.qs }
+  m::O[high]: Pure { ~src s::O ~filter ($src.id >= 3) && ($src.id < 6) id: $src.id, nm: $src.nm, qs: $src.qs }
+  *m::Q: Pure { ~src s::Q id: $src.id, nm: $src.nm }
+  *w::S: Pure { ~src s::S k: $src.k, o: $src.o->filter(o|$o.id < 6)->first(), os: $src.os->filter(o|$o.id < 6) }
+  *w::O: Pure { ~src s::O id: $src.id, nm: $src.nm, qs: $src.qs }
+  *w::Q: Pure { ~src s::Q id: $src.id, nm: $src.nm }
+  *b::S: Pure { ~src s::S k: $src.k, o: $src.o, os: $src.os }
+  *b::O: Pure { ~src s::O id: $src.id, nm: $src.nm, qs: $src.qs }
+  *b::Q: Pure { ~src s::Q id: $src.id, nm: $src.nm }
+  *v::S: Pure { ~src b::S k: $src.k, o: $src.o, os: $src.os }
+  *v::O: Pure { ~src b::O ~filter $src.id < 6 id: $src.id, nm: $src.nm, qs: $src.qs }
+  *v::Q: Pure { ~src b::Q id: $src.id, nm: $src.nm }
+  *o::S: Pure { ~src s::S k: $src.k, me: $src }
+  *o::Me: Pure { ~src s::S ~filter $src.k > 1 k: $src.k, os: $src.os }
+  *o::O: Pure { ~src s::O id: $src.id, nm: $src.nm }
+  *e::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, o: [t::DB]@SO }
+  *e::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, h ( nm: [t::DB]O.NM, qs: [t::DB]@QO ) }
+  *e::Q: Relational { ~mainTable [t::DB]Q id: [t::DB]Q.ID, nm: [t::DB]Q.NM }
+  *h::S: Pure { ~src e::S k: $src.k, o: $src.o }
+  *h::O: Pure { ~src e::O id: $src.id, h: $src.h }
+  *h::H: Pure { ~src e::H ~filter $src.nm != 'p' nm: $src.nm, qs: $src.qs }
+  *h::Q: Pure { ~src e::Q id: $src.id, nm: $src.nm }
+  *c::S: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(few, more) }
+  c::S[few]: Pure { ~src s::S ~filter $src.k < 3 k: $src.k, os: $src.os, isP: $src.os.nm == 'p' }
+  c::S[more]: Pure { ~src s::S ~filter $src.k >= 3 k: $src.k, os: $src.os, isP: $src.os.nm == 'p' }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q Fl r_not t::RT
+r::S.all()->filter(x|!($x.os.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[4]
+[5]
+[6]
+@@q Fl r_differs t::RT
+r::S.all()->filter(x|$x.os.nm != 'p')->project([x|$x.k],['k'])
+@@a
+[2]
+[4]
+[5]
+[6]
+@@q Fl r_not_or t::RT
+r::S.all()->filter(x|!($x.os.nm == 'p') || ($x.k == 1))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[4]
+[5]
+[6]
+@@q Fl r_is_fetch t::RT
+r::S.all()->filter(x|$x.os.nm == 'p')->graphFetch(#{r::S{k}}#)->serialize(#{r::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl r_not_fetch t::RT
+r::S.all()->filter(x|!($x.os.nm == 'p'))->graphFetch(#{r::S{k}}#)->serialize(#{r::S{k}}#)
+@@a
+[{"k":2}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl u_not t::RT
+u::S.all()->filter(x|!($x.os.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[4]
+[5]
+[6]
+@@q Fl u_differs t::RT
+u::S.all()->filter(x|$x.os.nm != 'p')->project([x|$x.k],['k'])
+@@a
+[2]
+[4]
+[5]
+[6]
+@@q Fl u_not_or t::RT
+u::S.all()->filter(x|!($x.os.nm == 'p') || ($x.k == 1))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[4]
+[5]
+[6]
+@@q Fl u_is_fetch t::RT
+u::S.all()->filter(x|$x.os.nm == 'p')->graphFetch(#{u::S{k}}#)->serialize(#{u::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl u_not_fetch t::RT
+u::S.all()->filter(x|!($x.os.nm == 'p'))->graphFetch(#{u::S{k}}#)->serialize(#{u::S{k}}#)
+@@a
+[{"k":2}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl m_not t::RT
+m::S.all()->filter(x|!($x.os.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[4]
+[5]
+[6]
+@@q Fl m_differs t::RT
+m::S.all()->filter(x|$x.os.nm != 'p')->project([x|$x.k],['k'])
+@@a
+[2]
+[4]
+[5]
+[6]
+@@q Fl m_not_or t::RT
+m::S.all()->filter(x|!($x.os.nm == 'p') || ($x.k == 1))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[4]
+[5]
+[6]
+@@q Fl m_is_fetch t::RT
+m::S.all()->filter(x|$x.os.nm == 'p')->graphFetch(#{m::S{k}}#)->serialize(#{m::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl m_not_fetch t::RT
+m::S.all()->filter(x|!($x.os.nm == 'p'))->graphFetch(#{m::S{k}}#)->serialize(#{m::S{k}}#)
+@@a
+[{"k":2}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl s_one_not t::RT
+s::S.all()->filter(x|!($x.o->filter(o|$o.id < 6).nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl r_one_not t::RT
+r::S.all()->filter(x|!($x.o.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl r_sorted_fetch t::RT
+r::S.all()->filter(x|$x.o.nm->isNotEmpty())->sortBy(x|$x.o.nm->toOne())->graphFetch(#{r::S{k}}#)->serialize(#{r::S{k}}#)
+@@a in order
+[{"k":1}]
+[{"k":4}]
+[{"k":5}]
+@@q Fl u_one_not t::RT
+u::S.all()->filter(x|!($x.o.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl u_sorted_fetch t::RT
+u::S.all()->filter(x|$x.o.nm->isNotEmpty())->sortBy(x|$x.o.nm->toOne())->graphFetch(#{u::S{k}}#)->serialize(#{u::S{k}}#)
+@@a in order
+[{"k":1}]
+[{"k":4}]
+[{"k":5}]
+@@q Fl m_one_not t::RT
+m::S.all()->filter(x|!($x.o.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl m_sorted_fetch t::RT
+m::S.all()->filter(x|$x.o.nm->isNotEmpty())->sortBy(x|$x.o.nm->toOne())->graphFetch(#{m::S{k}}#)->serialize(#{m::S{k}}#)
+@@a in order
+[{"k":1}]
+[{"k":4}]
+[{"k":5}]
+@@q Fl w_one_not t::RT
+w::S.all()->filter(x|!($x.o.nm == 'p'))->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl r_beside_fetch t::RT
+r::S.all()->filter(x|($x.os.nm == 'p') && ($x.os->filter(o|$o.id < 3)->size() == 1))->graphFetch(#{r::S{k}}#)->serialize(#{r::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl r_beside_not_fetch t::RT
+r::S.all()->filter(x|!($x.os.nm == 'p') && $x.os->filter(o|$o.id < 3)->isEmpty())->graphFetch(#{r::S{k}}#)->serialize(#{r::S{k}}#)
+@@a
+[{"k":2}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl u_beside_fetch t::RT
+u::S.all()->filter(x|($x.os.nm == 'p') && ($x.os->filter(o|$o.id < 3)->size() == 1))->graphFetch(#{u::S{k}}#)->serialize(#{u::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl u_beside_not_fetch t::RT
+u::S.all()->filter(x|!($x.os.nm == 'p') && $x.os->filter(o|$o.id < 3)->isEmpty())->graphFetch(#{u::S{k}}#)->serialize(#{u::S{k}}#)
+@@a
+[{"k":2}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl m_beside_fetch t::RT
+m::S.all()->filter(x|($x.os.nm == 'p') && ($x.os->filter(o|$o.id < 3)->size() == 1))->graphFetch(#{m::S{k}}#)->serialize(#{m::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl m_beside_not_fetch t::RT
+m::S.all()->filter(x|!($x.os.nm == 'p') && $x.os->filter(o|$o.id < 3)->isEmpty())->graphFetch(#{m::S{k}}#)->serialize(#{m::S{k}}#)
+@@a
+[{"k":2}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl s_last_not t::RT
+s::S.all()->filter(x|!($x.os.qs->filter(q|$q.id != 3).nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[1]
+[2]
+[3]
+[3]
+[4]
+[5]
+@@q Fl r_both_not t::RT
+r::S.all()->filter(x|!($x.os.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl r_both_not_fetch t::RT
+r::S.all()->filter(x|!($x.os.qs.nm == 'a'))->graphFetch(#{r::S{k}}#)->serialize(#{r::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":2}]
+[{"k":3}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl u_both_not t::RT
+u::S.all()->filter(x|!($x.os.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl u_both_not_fetch t::RT
+u::S.all()->filter(x|!($x.os.qs.nm == 'a'))->graphFetch(#{u::S{k}}#)->serialize(#{u::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":2}]
+[{"k":3}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl m_first_not t::RT
+m::S.all()->filter(x|!($x.os.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl m_first_not_fetch t::RT
+m::S.all()->filter(x|!($x.os.qs.nm == 'a'))->graphFetch(#{m::S{k}}#)->serialize(#{m::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":2}]
+[{"k":3}]
+[{"k":4}]
+[{"k":5}]
+[{"k":6}]
+@@q Fl s_behind t::RT
+s::S.all()->project([x|$x.k, x|$x.o->filter(o|$o.id < 6).qs.nm],['k','n'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, null]
+[4, a]
+[4, d]
+[5, null]
+[6, null]
+@@q Fl s_behind_size t::RT
+s::S.all()->project([x|$x.k, x|$x.o->filter(o|$o.id < 6).qs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 2]
+[5, 0]
+[6, 0]
+@@q Fl s_behind_none t::RT
+s::S.all()->filter(x|$x.o->filter(o|$o.id < 6).qs->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[5]
+[6]
+@@q Fl s_behind_exists t::RT
+s::S.all()->filter(x|$x.o->filter(o|$o.id < 6).qs->exists(q|$q.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[4]
+@@q Fl s_behind_not t::RT
+s::S.all()->filter(x|!($x.o->filter(o|$o.id < 6).qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl r_behind t::RT
+r::S.all()->project([x|$x.k, x|$x.o.qs.nm],['k','n'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, null]
+[4, d]
+[5, null]
+[6, null]
+@@q Fl r_behind_size t::RT
+r::S.all()->project([x|$x.k, x|$x.o.qs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 1]
+[5, 0]
+[6, 0]
+@@q Fl r_behind_none t::RT
+r::S.all()->filter(x|$x.o.qs->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[5]
+[6]
+@@q Fl r_behind_exists t::RT
+r::S.all()->filter(x|$x.o.qs->exists(q|$q.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+@@q Fl r_behind_not t::RT
+r::S.all()->filter(x|!($x.o.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl r_behind_fetch t::RT
+r::S.all()->filter(x|$x.o.qs->isNotEmpty())->graphFetch(#{r::S{k,o{nm,qs{nm}}}}#)->serialize(#{r::S{k,o{nm,qs{nm}}}}#)
+@@a
+[{"k":1,"o":{"nm":"p","qs":[{"nm":"a"},{"nm":"b"}]}}]
+[{"k":4,"o":{"nm":"r","qs":[{"nm":"d"}]}}]
+@@q Fl u_behind t::RT
+u::S.all()->project([x|$x.k, x|$x.o.qs.nm],['k','n'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, null]
+[4, d]
+[5, null]
+[6, null]
+@@q Fl u_behind_size t::RT
+u::S.all()->project([x|$x.k, x|$x.o.qs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 1]
+[5, 0]
+[6, 0]
+@@q Fl u_behind_none t::RT
+u::S.all()->filter(x|$x.o.qs->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[5]
+[6]
+@@q Fl u_behind_exists t::RT
+u::S.all()->filter(x|$x.o.qs->exists(q|$q.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+@@q Fl u_behind_not t::RT
+u::S.all()->filter(x|!($x.o.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl u_behind_fetch t::RT
+u::S.all()->filter(x|$x.o.qs->isNotEmpty())->graphFetch(#{u::S{k,o{nm,qs{nm}}}}#)->serialize(#{u::S{k,o{nm,qs{nm}}}}#)
+@@a
+[{"k":1,"o":{"nm":"p","qs":[{"nm":"a"},{"nm":"b"}]}}]
+[{"k":4,"o":{"nm":"r","qs":[{"nm":"d"}]}}]
+@@q Fl m_behind t::RT
+m::S.all()->project([x|$x.k, x|$x.o.qs.nm],['k','n'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, null]
+[4, a]
+[4, d]
+[5, null]
+[6, null]
+@@q Fl m_behind_size t::RT
+m::S.all()->project([x|$x.k, x|$x.o.qs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 2]
+[5, 0]
+[6, 0]
+@@q Fl m_behind_none t::RT
+m::S.all()->filter(x|$x.o.qs->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[5]
+[6]
+@@q Fl m_behind_exists t::RT
+m::S.all()->filter(x|$x.o.qs->exists(q|$q.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[4]
+@@q Fl m_behind_not t::RT
+m::S.all()->filter(x|!($x.o.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl m_behind_fetch t::RT
+m::S.all()->filter(x|$x.o.qs->isNotEmpty())->graphFetch(#{m::S{k,o{nm,qs{nm}}}}#)->serialize(#{m::S{k,o{nm,qs{nm}}}}#)
+@@a
+[{"k":1,"o":{"nm":"p","qs":[{"nm":"a"},{"nm":"b"}]}}]
+[{"k":4,"o":{"nm":"r","qs":[{"nm":"a"},{"nm":"d"}]}}]
+@@q Fl v_behind t::RT
+v::S.all()->project([x|$x.k, x|$x.o.qs.nm],['k','n'])
+@@a
+[1, a]
+[1, b]
+[2, null]
+[3, null]
+[4, a]
+[4, d]
+[5, null]
+[6, null]
+@@q Fl v_behind_size t::RT
+v::S.all()->project([x|$x.k, x|$x.o.qs->size()],['k','n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 2]
+[5, 0]
+[6, 0]
+@@q Fl v_behind_none t::RT
+v::S.all()->filter(x|$x.o.qs->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+[3]
+[5]
+[6]
+@@q Fl v_behind_exists t::RT
+v::S.all()->filter(x|$x.o.qs->exists(q|$q.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[4]
+@@q Fl v_behind_not t::RT
+v::S.all()->filter(x|!($x.o.qs.nm == 'a'))->project([x|$x.k],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+[5]
+[6]
+@@q Fl v_behind_fetch t::RT
+v::S.all()->filter(x|$x.o.qs->isNotEmpty())->graphFetch(#{v::S{k,o{nm,qs{nm}}}}#)->serialize(#{v::S{k,o{nm,qs{nm}}}}#)
+@@a
+[{"k":1,"o":{"nm":"p","qs":[{"nm":"a"},{"nm":"b"}]}}]
+[{"k":4,"o":{"nm":"r","qs":[{"nm":"a"},{"nm":"d"}]}}]
+@@q Fl own_behind t::RT
+o::S.all()->project([x|$x.k, x|$x.me.os.nm],['k','n'])
+@@a
+!! NotImplementedException: property 'os' of 'o::Me' is not supported: its transform in 't::M' reads a list of an object that its set's filter may leave out
+@@q Fl held_behind t::RT
+h::O.all()->project([x|$x.id, x|$x.h.qs.nm],['i','n'])
+@@a
+!! NotImplementedException: property 'qs' of 'h::H' is not supported: its transform in 't::M' reads a list of an object that its set's filter may leave out
+@@q Fl held_behind_a_step t::RT
+h::S.all()->project([x|$x.k, x|$x.o.h.qs.nm],['k','n'])
+@@a
+!! NotImplementedException: property 'qs' of 'h::H' is not supported: its transform in 't::M' reads a list of an object that its set's filter may leave out
+@@q Fl two_cut_size t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->filter(x|$x.os->size() == 2)->project([x|$x.k],['k'])
+@@a
+[1]
+[3]
+@@q Fl two_cut_none t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|-$x.k)->take(5)->filter(x|$x.os->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+@@q Fl two_cut_exists_fetch t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->filter(x|$x.os->exists(o|$o.nm == 'p'))->graphFetch(#{s::S{k}}#)->serialize(#{s::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl two_cut_sorted t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->sortBy(x|10 * $x.os->size() + $x.k)->project([x|$x.k, x|$x.os->size()],['k','n'])
+@@a in order
+[2, 0]
+[4, 1]
+[1, 2]
+[3, 2]
+@@q Fl two_cut_grouped t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->groupBy([x|$x.os->size()],[agg(x|$x.k,y|$y->sum())],['n','k'])
+@@a
+[0, 2]
+[1, 4]
+[2, 4]
+@@q Fl two_cut_counted t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->filter(x|$x.os->size() == 2)->size()
+@@a
+[2]
+@@q Fl two_cut_twice t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->filter(x|$x.os->size() == 2)->drop(1)->project([x|$x.k],['k'])
+@@a
+[3]
+@@q Fl two_cut_test t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->filter(x|$x.os.nm == 'p')->project([x|$x.k],['k'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl two_cut_test_cut t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->filter(x|$x.os.nm == 'p')->take(9)->project([x|$x.k],['k'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl two_cut_values t::RT
+s::S.all()->filter(x|$x.k < 3)->concatenate(s::S.all()->filter(x|$x.k >= 3))->sortBy(x|$x.k)->take(4)->project([x|$x.k, x|$x.os.nm],['k','n'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl c_cut_size t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.os->size() == 2)->project([x|$x.k],['k'])
+@@a
+[1]
+[3]
+@@q Fl c_cut_none t::RT
+c::S.all()->sortBy(x|-$x.k)->take(5)->filter(x|$x.os->isEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+@@q Fl c_cut_exists_fetch t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.os->exists(o|$o.nm == 'p'))->graphFetch(#{c::S{k}}#)->serialize(#{c::S{k}}#)
+@@a
+[{"k":1}]
+[{"k":3}]
+@@q Fl c_cut_sorted t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->sortBy(x|10 * $x.os->size() + $x.k)->project([x|$x.k, x|$x.os->size()],['k','n'])
+@@a in order
+[2, 0]
+[4, 1]
+[1, 2]
+[3, 2]
+@@q Fl c_cut_grouped t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->groupBy([x|$x.os->size()],[agg(x|$x.k,y|$y->sum())],['n','k'])
+@@a
+[0, 2]
+[1, 4]
+[2, 4]
+@@q Fl c_cut_counted t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.os->size() == 2)->size()
+@@a
+[2]
+@@q Fl c_cut_twice t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.os->size() == 2)->drop(1)->project([x|$x.k],['k'])
+@@a
+[3]
+@@q Fl c_cut_test t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.os.nm == 'p')->project([x|$x.k],['k'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl c_cut_test_cut t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.os.nm == 'p')->take(9)->project([x|$x.k],['k'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl c_cut_values t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->project([x|$x.k, x|$x.os.nm],['k','n'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl c_cut_line t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->project([x|$x.k, x|$x.isP],['k','p'])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl c_cut_line_test t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->filter(x|$x.isP->toOne())->size()
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q Fl c_cut_line_fetch t::RT
+c::S.all()->sortBy(x|$x.k)->take(4)->graphFetch(#{c::S{k,isP}}#)->serialize(#{c::S{k,isP}}#)
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet

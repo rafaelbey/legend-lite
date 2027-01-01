@@ -237,6 +237,8 @@ public final class SqlPostProcessors {
             java.util.function.UnaryOperator<String> m) {
         return switch (src) {
             case SqlSource.Cte c -> c;   // a statement's own CTE: no store to replace
+            case SqlSource.Held h -> h;   // a table its session holds: no store to replace
+            case SqlSource.Deployed d -> d.with(e -> expr(e, m));   // no store's either
             case SqlSource.Table t -> {
                 String nn = m.apply(t.name());
                 yield nn.equals(t.name()) ? t
@@ -252,6 +254,8 @@ public final class SqlPostProcessors {
             case SqlSource.Catalog c -> c;   // a leaf
             case SqlSource.Subselect sub -> new SqlSource.Subselect(
                     apply(sub.inner(), m), sub.alias(), sub.frameName());
+            case SqlSource.Unpivot up -> new SqlSource.Unpivot(apply(up.rows(), m), up.column(), up.value(), up.name(),
+                    up.alias());
             // TOTAL by construction — a Pivot's INNER source and a Values
             // row expression rename like any other (the old default arm
             // silently skipped both)

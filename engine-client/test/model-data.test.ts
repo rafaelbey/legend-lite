@@ -8,14 +8,15 @@ import { afterEach, before, describe, it } from 'node:test';
 
 import { DuckDbEngine, type ArrowishConnection } from '../src/duckdb.ts';
 import { runLoad } from '../src/plan-runner.ts';
-import type { WasmGrammar } from '../src/legend/wasm-grammar.ts';
+import { WasmGrammar } from '../src/legend/wasm-grammar.ts';
 import type { HostOperation } from '../src/host-operations.ts';
-import { loadPlanner } from './planner.ts';
+import { loadPlanner, loadPlannerPort } from './planner.ts';
 import { dataTables } from '../src/model-data.ts';
 import { ProjectDoor } from '../src/doors/project-data.ts';
 import { ProjectRunner } from '../src/project-data.ts';
 import { TabTables, type Model } from '../src/tab-data.ts';
-import { startNodeDuckDb, type NodeDuckDb } from '../src/node-require.ts';
+import type { NodeDuckDb } from '../src/node-require.ts';
+import { startNodeDuckDb } from './node-database.ts';
 import { runfilesFromEnv } from '../../tools/js/runfiles.mts';
 import { unplanned } from './unplanned.ts';
 import { inRun } from '../src/run-frame.ts';
@@ -88,7 +89,7 @@ const DESK = 'ID,NAME,COUNTRY\n5,Rates Desk,US\n';
 
 before(async () => {
   planner = await loadPlanner();
-  db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'));
+  db = await startNodeDuckDb(runfilesFromEnv('DUCKDB_EXTENSIONS'), planner);
   engine = new DuckDbEngine(db.connect() as ArrowishConnection);
 });
 
@@ -404,6 +405,39 @@ describe("a table's rows from a person's file (plan A2)", () => {
     assert.deepEqual((await tabs.tables(both)).map((t) => [t.table, t.source.kind]), [['PARTY', 'test'], ['DESK', 'file']]);
   });
 
+  it("a load reads the model's elements only where a person's file is put again", async () => {
+    const v1 = await version(V1);
+    const v2 = await version(V2);
+    let asked = 0;
+    const unread = (m: Model) => ({ text: m.text, elements: () => { asked++; return Promise.resolve(m.elements); } });
+    const tabs = tables();
+    // no file: the database is made from the planner's statements alone, and made again for another model
+    await tabs.load(unread(v1));
+    await tabs.load(unread(v2));
+    await tabs.load(unread(v2));
+    assert.equal(asked, 0);
+    assert.deepEqual(await rows(), [[3, 'Corvid Partners', 'FR']]);
+    // a file on a table: a load of the database there asks nothing; one that makes it again reads the file's table
+    await tabs.put(v2, 'PARTY', 'PARTY', { name: 'parties.csv', bytes: enc('ID,NAME,COUNTRY\n7,Osprey Fund,NZ\n') });
+    await tabs.load(unread(v2));
+    assert.equal(asked, 0);
+    await tabs.load(unread(v1));
+    assert.equal(asked, 1);
+    assert.deepEqual(await rows(), [[7, 'Osprey Fund', 'NZ']]);
+  });
+
+  it("fails a load that cannot read the model's elements where a person's file is put again", async () => {
+    const v1 = await version(V1);
+    const v2 = await version(V2);
+    const tabs = tables();
+    await tabs.load(v2);
+    await tabs.put(v2, 'PARTY', 'PARTY', { name: 'parties.csv', bytes: enc('ID,NAME,COUNTRY\n7,Osprey Fund,NZ\n') });
+    const unreadable = { text: v1.text, elements: () => Promise.reject(new Error('no rule for this element')) };
+    await assert.rejects(tabs.load(unreadable), /no rule for this element/);
+    // the file's rows stay where a run reads them: the model's test rows never took their place
+    assert.deepEqual(await rows(), [[7, 'Osprey Fund', 'NZ']]);
+  });
+
   it('fills a table from a CSV, kept over the test data until reset', async () => {
     const v1 = await version(V1);
     const tabs = tables();
@@ -658,5 +692,24 @@ describe("a project's own database (C5), the planner's statements run in DuckDB-
 
   it('is refused by name on a database without it', async () => {
     await assert.rejects(planner.projectData(partyText(V1), 'Postgres'), /a project's own database on Postgres is not built/);
+  });
+
+  it("a model's database and a query's type are asked of the one model the planner holds for the text", async () => {
+    const asked: string[] = [];
+    const port = await loadPlannerPort();
+    const counted = new WasmGrammar({ ask: (r) => { asked.push(r.kind); return port.ask(r); } });
+    const text = partyText(V1);
+    const query = await counted.queryParse('|#>{demo::party::PartyDB.PARTY.PARTY}#->select(~[NAME])');
+    asked.length = 0;
+    const first = await counted.projectData(text, 'DuckDB');
+    assert.deepEqual((await counted.queryType(text, query)).map((c) => c.name), ['NAME']);
+    assert.equal((await counted.projectData(text, 'DuckDB')).name, first.name);
+    assert.deepEqual(asked, ['hold', 'projectData', 'queryTypeHeld', 'projectData']);
+    // a model that does not compile is refused by its error, and nothing holds it: asked again, it is compiled again
+    const broken = `${text}\n###Pure\nClass demo::party::Broken { missing: demo::party::Nowhere[1]; }\n`;
+    asked.length = 0;
+    await assert.rejects(counted.projectData(broken, 'DuckDB'), /Nowhere/);
+    await assert.rejects(counted.queryType(broken, query), /Nowhere/);
+    assert.deepEqual(asked, ['hold', 'hold']);
   });
 });

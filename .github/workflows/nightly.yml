@@ -1,13 +1,14 @@
 # THE NIGHTLY (the CI clean sheet, 2026-12-07; rebuilt simple, 2026-12-09: docs/records/ci-clean-sheet-2026-12-07/
 # NIGHTLY-SIMPLE.md, the design of record). Twice a day on main, 12 hours apart, each platform's suite runs afresh
-# (tools/ci/platform_suites.bzl: every lane on Linux x86-64; the others all but the heavy and browser lanes) -- each
-# test step builds from the cache first, then runs its tests with no cached result and uploads them
+# (tools/ci/platform_suites.bzl: every lane on Linux x86-64; the others all but the heavy, browser and Deephaven
+# lanes) -- each test step builds from the cache first, then runs its tests with no cached result and uploads them
 # (.bazelrc's test:nightly), so the PRs that follow find them in the cache -- with Linux x86's extra lanes (the
 # measurements and the scale tests, which PRs run only by the label run-heavy) and the cloud databases. Since 2026-12-10
 # the PR lanes hold the heavy correctness tests (CI where Bazel judges, PR 5), which Linux x86's map runs with every
 # other lane; since 2026-12-11 macOS's, Windows' and Linux arm64's maps run the lanes of //gates:lanes_every_platform,
-# every lane but those and the browser harnesses' (tools/ci/platform_suites.bzl; the user: "Yes keep heavy to Linux for
-# now"). PRS NEVER READ THE NIGHT: the cache is the one link between them.
+# every lane but those, the browser harnesses' and, since 2026-12-18, the Deephaven server's (tools/ci/
+# platform_suites.bzl; the user: "Yes keep heavy to Linux for now"). PRS NEVER READ THE NIGHT: the cache is the one
+# link between them.
 #
 # BAZEL JUDGES (CI where Bazel judges, 2026-12-10: docs/records/ci-bazel-judges-2026-12-10/PLAN.md): every test job is
 # Bazel's exit code. The known reds are not in any of them: gates/BUILD.bazel's known-red suites run in the two
@@ -335,11 +336,11 @@ jobs:
       step-timeout: 100
       job-timeout: 120
 
-  # THE CLOUD (the repository's credentials; a red to the night's issue alone, never to a PR): each database's PCT,
-  # channels A and B, in four jobs; Snowflake's #TS tests in two (gates/BUILD.bazel's cloud groups say which); each job's
+  # THE CLOUD (the repository's credentials; a red to the night's issue alone, never to a PR): the jobs' suites of
+  # gates/BUILD.bazel's cloud groups; each job's
   # tests at once (the warehouse is billed while it is up, and the tests wait on it, not the runner: the cloud jobs
-  # within eight minutes, 2026-12-11). Starts at once: it reads no piece of any build stage. Its own cap, outside
-  # NIGHT_SLOTS: its fourteen jobs.
+  # within eight minutes, 2026-12-11). Starts at once: the two pieces of a build stage it reads, the page's planner and
+  # Python's library, it builds itself. Its own cap, outside NIGHT_SLOTS.
   cloud:
     needs: [when]
     if: ${{ needs.when.outputs.run == 'true' && contains(fromJSON('["all","cloud"]'), inputs.platforms || 'all') }}
@@ -349,10 +350,10 @@ jobs:
       runs-on: ${{ inputs.linux_runner || vars.NIGHT_RUNNER_LINUX || 'ubuntu-24.04' }}
       platform: linux
       mode: suites
-      suites: cloud_snowflake_ts_island,cloud_snowflake_ts_replay,cloud_snowflake_essential,cloud_snowflake_grammar_unclassified,cloud_snowflake_relation,cloud_snowflake_standard,cloud_databricks_essential,cloud_databricks_grammar_unclassified,cloud_databricks_relation,cloud_databricks_standard,cloud_bigquery_essential,cloud_bigquery_grammar_unclassified,cloud_bigquery_relation,cloud_bigquery_standard
+      suites: cloud_snowflake_ts_island,cloud_snowflake_ts_replay,cloud_snowflake_history,cloud_snowflake_iceberg,cloud_snowflake_essential,cloud_snowflake_grammar_unclassified,cloud_snowflake_relation,cloud_snowflake_standard,cloud_databricks_essential,cloud_databricks_grammar_unclassified,cloud_databricks_history,cloud_databricks_relation,cloud_databricks_standard,cloud_bigquery_history_loads,cloud_bigquery_history_milestoned,cloud_bigquery_essential,cloud_bigquery_grammar_unclassified,cloud_bigquery_relation,cloud_bigquery_standard
       nightly: true
-      max-parallel: 14
-      test-jobs: 12
+      max-parallel: 19
+      test-jobs: 28
       # a step cut by its timeout is never re-run here (auto-rerun.yml)
       step-timeout: 100
       job-timeout: 120

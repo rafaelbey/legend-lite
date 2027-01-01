@@ -243,7 +243,7 @@ final class Scalars {
                 if (chain != null) {
                     return chain;
                 }
-                return emptyAs(SqlFn.LIST_SUM, Numerics.numList(args.get(0)), n, 0);
+                return emptyAs(sum(args.get(0)), n, 0);
             });
         }
         for (com.legend.model.FunctionId f : Pure.AT_MATH_TIMES) {
@@ -265,7 +265,7 @@ final class Scalars {
                 if (n.info().type() == Type.Primitive.INTEGER) {
                     return integerProduct(Numerics.numList(args.get(0)));
                 }
-                return emptyAs(SqlFn.LIST_PRODUCT, Numerics.numList(args.get(0)), n, 1);
+                return emptyAs(SqlExpr.Call.of(SqlFn.LIST_PRODUCT, Numerics.numList(args.get(0))), n, 1);
             });
         }
         for (com.legend.model.FunctionId f : Pure.AT_MATH_TIMES) {
@@ -367,18 +367,15 @@ final class Scalars {
                     if (!checked(n)) {
                         return shifted;
                     }
-                    SqlExpr boundError = SqlExpr.Call.of(SqlFn.ERROR,
-                            new SqlExpr.RaiseText(com.legend.sql.RaiseKind.SHIFT_OUT_OF_RANGE, List.of()));
                     if (args.get(1) instanceof SqlExpr.IntLit sh) {
-                        return sh.value() < 0 || sh.value() > 62 ? boundError : shifted;
+                        return sh.value() < 0 || sh.value() > 62 ? SqlExpr.Call.of(SqlFn.ERROR,
+                                new SqlExpr.RaiseText(com.legend.sql.RaiseKind.SHIFT_OUT_OF_RANGE, List.of())) : shifted;
                     }
-                    // non-literal shift: bound guards AT RUNTIME in SQL
-                    // (deep-audit H4 — the laundering pct remap is deleted)
-                    return new SqlExpr.Case(List.of(new SqlExpr.Case.When(
-                            SqlExpr.Call.of(SqlFn.AND,
-                                    SqlExpr.Call.of(SqlFn.GREATER_EQUAL, args.get(1), new SqlExpr.IntLit(0)),
-                                    SqlExpr.Call.of(SqlFn.LESS_EQUAL, args.get(1), new SqlExpr.IntLit(62))),
-                            shifted)), boundError, SqlExpr.Reason.OPERATOR);
+                    // the test is of the counts it refuses, so a count that is absent shifts to nothing
+                    return guarded(SqlExpr.Call.of(SqlFn.OR,
+                            SqlExpr.Call.of(SqlFn.LESS, args.get(1), new SqlExpr.IntLit(0)),
+                            SqlExpr.Call.of(SqlFn.GREATER, args.get(1), new SqlExpr.IntLit(62))),
+                            new SqlExpr.RaiseText(com.legend.sql.RaiseKind.SHIFT_OUT_OF_RANGE, List.of()), shifted);
                 });
             }
         }
@@ -445,7 +442,7 @@ final class Scalars {
             RULES.put(f, (n, args) -> overCells(n)
                     ? args.stream().<SqlExpr>map(c -> SqlExpr.Call.of(SqlFn.IS_NULL, c))
                             .reduce((a, b) -> SqlExpr.Call.of(SqlFn.AND, a, b)).orElseThrow()
-                    : emptiness(n.args().get(0), args.get(0)));
+                    : emptiness(n.args().get(0), elements(n, args)));
         }
         for (com.legend.model.FunctionId f : Pure.AT_COLLECTION_IS_NOT_EMPTY) {
             RULES.put(f, (n, args) -> overCells(n)
@@ -456,7 +453,7 @@ final class Scalars {
                     : listValued(n.args().get(0))
                     ? new SqlExpr.Call(SqlFn.GREATER, List.of(
                             SqlExpr.Call.of(SqlFn.COALESCE,
-                                    SqlExpr.Call.of(SqlFn.LIST_LENGTH, args.get(0)),
+                                    SqlExpr.Call.of(SqlFn.LIST_LENGTH, elements(n, args)),
                                     new SqlExpr.IntLit(0)),
                             new SqlExpr.IntLit(0)))
                     : new SqlExpr.Call(SqlFn.IS_NOT_NULL, args));
@@ -507,7 +504,7 @@ final class Scalars {
                 Map.entry(Pure.AT_MATH_EXP, SqlFn.EXP),
                 // (log: its domain guard's rule, with sqrt's below)
                 Map.entry(Pure.AT_MATH_LOG10, SqlFn.LOG10), Map.entry(Pure.AT_MATH_POW, SqlFn.POW),
-                Map.entry(Pure.AT_MATH_PI, SqlFn.PI),
+                Map.entry(Pure.AT_MATH_PI, SqlFn.PI), Map.entry(Pure.AT_LEGEND_LITE_ERF, SqlFn.ERF),
                 Map.entry(Pure.AT_MATH_SIN, SqlFn.SIN), Map.entry(Pure.AT_MATH_COS, SqlFn.COS),
                 Map.entry(Pure.AT_MATH_TAN, SqlFn.TAN),
                 // (acos and asin: their domain guard's rule, with sqrt's below)
@@ -540,6 +537,8 @@ final class Scalars {
                 Map.entry(Pure.AT_STRING_GENERATION_GENERATE_GUID, SqlFn.GUID),
                 Map.entry(Pure.AT_HASH_HASH, SqlFn.HASH), Map.entry(Pure.AT_HASH_HASH_CODE, SqlFn.HASH),
                 Map.entry(Pure.AT_FLOW_COALESCE, SqlFn.COALESCE),
+                // orElse(maybe, dflt) is upstream's coalesce(maybe, dflt) (langExtension.pure:25)
+                Map.entry(Pure.AT_LANG_OR_ELSE, SqlFn.COALESCE),
                 // Temporal
                 Map.entry(Pure.AT_DATE_TODAY, SqlFn.TODAY), Map.entry(Pure.AT_DATE_NOW, SqlFn.NOW),
                 Map.entry(Pure.AT_MATH_RANDOM, SqlFn.RANDOM),
@@ -978,6 +977,14 @@ final class Scalars {
                         : makeString(n, own, cell);
             });
         }
+        // the store's array_to_string and array_sum: nothing over no element, as the database aggregates
+        for (com.legend.model.FunctionId f : Pure.AT_LEGEND_LITE_ARRAY_TO_STRING) {
+            RULES.put(f, (n, args) -> new SqlExpr.ReduceCollection(SqlAgg.Fn.STRING_AGG,
+                    PureSql.typedList(args.get(0), n.args().get(0).info().type()), List.of(args.get(1))));
+        }
+        for (com.legend.model.FunctionId f : Pure.AT_LEGEND_LITE_ARRAY_SUM) {
+            RULES.put(f, (n, args) -> sum(args.get(0)));
+        }
         // joinStrings over a LIST value: (list), (list, sep), or
         // (list, prefix, sep, suffix).
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS)) {
@@ -1232,7 +1239,7 @@ final class Scalars {
         for (com.legend.model.FunctionId f : Pure.AT_MATH_SUM) {
             RULES.put(f, (n, args) -> isToOne(n.args().get(0))
                     ? args.get(0)
-                    : emptyAs(SqlFn.LIST_SUM, Numerics.numList(args.get(0)), n, 0));
+                    : emptyAs(sum(args.get(0)), n, 0));
         }
         // round(Number[1]) RETURNS Integer (real pure) — banker's round,
         // then the integral cast the signature promises; round(x, scale)
@@ -1297,7 +1304,7 @@ final class Scalars {
                 }
                 SqlExpr.TaggedList mixed = asTaggedList(n.args().get(0), args.get(0));   // track L
                 return mixed != null ? TaggedLists.first(mixed)
-                        : new SqlExpr.Call(SqlFn.LIST_GET, List.of(args.get(0), new SqlExpr.IntLit(1)));
+                        : new SqlExpr.Call(SqlFn.LIST_GET, List.of(elements(n, args), new SqlExpr.IntLit(1)));
             });
         }
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_RELATION_LAST, Pure.AT_COLLECTION_LAST)) {
@@ -1307,7 +1314,7 @@ final class Scalars {
                 }
                 SqlExpr.TaggedList mixed = asTaggedList(n.args().get(0), args.get(0));   // track L
                 return mixed != null ? TaggedLists.last(mixed)
-                        : new SqlExpr.Call(SqlFn.LIST_GET, List.of(args.get(0), new SqlExpr.IntLit(-1)));
+                        : new SqlExpr.Call(SqlFn.LIST_GET, List.of(elements(n, args), new SqlExpr.IntLit(-1)));
             });
         }
         // (the DuckDB start-clamp stays SubstringClamp, that dialect's own rewrite pass over SqlFn.SUBSTRING)
@@ -1490,9 +1497,7 @@ final class Scalars {
             if (!(args.get(1) instanceof SqlExpr.StringLit lit)) {
                 throw new IllegalStateException("isKind: the kind must be a string literal, was " + args.get(1));
             }
-            SqlExpr type = SqlExpr.Call.of(SqlFn.JSON_TYPE, args.get(0));
-            java.util.function.Function<com.legend.sql.JsonKind, SqlExpr> is = k -> SqlExpr.Call.of(SqlFn.EQUAL,
-                    type, new SqlExpr.JsonKindLit(k));
+            java.util.function.Function<com.legend.sql.JsonKind, SqlExpr> is = k -> isOfKind(args.get(0), k);
             return switch (lit.value()) {
                 case "string" -> is.apply(com.legend.sql.JsonKind.STRING);
                 case "boolean" -> is.apply(com.legend.sql.JsonKind.BOOLEAN);
@@ -1505,6 +1510,8 @@ final class Scalars {
                 default -> throw new IllegalStateException("isKind: no JSON kind named " + lit.value());
             };
         });
+        RULES.put(com.legend.model.FunctionId.of(Pure.VALUES_IN__VARIANT_0_1__T_1__ANY_Z),
+                (n, args) -> ListEncodings.valuesIn(n, args.get(0)));
         // collection::distinct IS removeDuplicates (legend-engine's distinct.pure is defined over it): ONE rule, so
         // a mixed list's elements are compared by kind and value under both (until 2026-11-29 this was a copy of
         // removeDuplicates' rule without its mixed-list reading, and [1, 1D]->distinct() held two elements)
@@ -1810,13 +1817,13 @@ final class Scalars {
             RULES.put(f, (n, args) -> args.get(0) instanceof SqlExpr.NullLit
                     || (isToOne(n.args().get(0)))
                     ? new SqlExpr.NullLit()
-                    : new SqlExpr.Call(SqlFn.LIST_TAIL, args));
+                    : SqlExpr.Call.of(SqlFn.LIST_TAIL, elements(n, args)));
         }
         for (com.legend.model.FunctionId f : Pure.AT_COLLECTION_INIT) {
             RULES.put(f, (n, args) -> args.get(0) instanceof SqlExpr.NullLit
                     || (isToOne(n.args().get(0)))
                     ? new SqlExpr.NullLit()
-                    : new SqlExpr.Call(SqlFn.LIST_INIT, args));
+                    : SqlExpr.Call.of(SqlFn.LIST_INIT, elements(n, args)));
         }
         // reverse(T[*]): the list reversed; a to-one value is its own reverse.
         for (com.legend.model.FunctionId f : Pure.AT_COLLECTION_REVERSE) {
@@ -2268,24 +2275,16 @@ final class Scalars {
             // legend-engine's own form per database is its edition's isNumericAsTheDatabase (L4; its table's row from 2026-11-26)
             RULES.put(f, (n, args) -> SqlExpr.Call.of(SqlFn.IS_NUMERIC, args.get(0)));
         }
-        // convertTimeZone(dt, tz, fmt): the input is UTC, printed in the
-        // target zone (engine H2 UDF: utcTime.withZoneSameInstant(target)).
-        // DuckDB's timezone(tz, naive_ts) goes the OTHER way (interprets
-        // the naive value as tz-local), so pin the instant first:
-        // timezone('UTC', dt) tags the naive value AS UTC, then
-        // timezone(tz, ...) renders that instant in the target zone.
-        for (com.legend.model.FunctionId f : Pure.AT_LEGEND_LITE_CONVERT_TIME_ZONE_FORMAT) {
+        // convertTimeZone(time, zone, format) is upstream's format('%t{[zone]format}', time): the one zoned text; an
+        // unquoted T, which legend-engine takes and %t does not, is text
+        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_DATE_CONVERT_TIME_ZONE,
+                Pure.AT_LEGEND_LITE_CONVERT_TIME_ZONE_FORMAT)) {
             RULES.put(f, (n, args) -> {
                 if (!(args.get(2) instanceof SqlExpr.StringLit fmt)) {
                     throw new NotImplementedException(
                             "convertTimeZone needs a LITERAL format string");
                 }
-                SqlExpr asUtc = new SqlExpr.Call(SqlFn.TIMEZONE,
-                        List.of(new SqlExpr.StringLit("UTC"), args.get(0)));
-                SqlExpr shifted = new SqlExpr.Call(SqlFn.TIMEZONE,
-                        List.of(args.get(1), asUtc));
-                return new SqlExpr.Call(SqlFn.STRFTIME, List.of(shifted,
-                        new SqlExpr.FormatLit(DateFormats.pureToParts(fmt.value()))));
+                return zonedText(args.get(1), DateFormats.quotingT(fmt.value()), args.get(0), fmt.value());
             });
         }
         // sqlNull() — the relational store's NULL literal dynafunction
@@ -2480,6 +2479,14 @@ final class Scalars {
             // singletons let the trial reach the reducer — the contract
             // belongs here, not to the accident (witness
             // testSubAggregationWithDeepAndOverlap).
+            if (Aggregates.reducerOrNull(call.callee()) == com.legend.sql.SqlAgg.Fn.EMA) {
+                // lite's ema folds an ordered window's values: outside a window (a list, a single value) it has no
+                // spelling (refused by name, not the trial's signal, which nothing claims for it: PR #244's audits)
+                throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
+                        "ema folds an ordered window's values; outside a window (a list, a single value) it has no"
+                                + " spelling yet -- write it in a window: over(~partition, ~key->ascending(),"
+                                + " rows(unbounded(), 0))");
+            }
             if (Aggregates.reducerOrNull(call.callee()) != null) {
                 com.legend.builtin.DecisionProbe.pick(call.callee().definition(), "REDUCER-IN-SCALAR");
                 throw new Resolvers.UnfoldableRef("aggregate '"
@@ -2866,6 +2873,11 @@ final class Scalars {
             com.legend.protocol.@com.legend.base.Nullable SourceInfo pos) {
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(cond,
                 PureSql.raise(msg, pos))), value, SqlExpr.Reason.RAISE);
+    }
+
+    /** Whether {@code json} holds a value of {@code kind}, the database's JSON kind test. */
+    static SqlExpr isOfKind(SqlExpr json, com.legend.sql.JsonKind kind) {
+        return SqlExpr.Call.of(SqlFn.EQUAL, SqlExpr.Call.of(SqlFn.JSON_TYPE, json), new SqlExpr.JsonKindLit(kind));
     }
 
     static SqlExpr str(SqlExpr x) {
@@ -3276,7 +3288,9 @@ final class Scalars {
         List<TypedSpec> typedElems =
                 n.args().get(1) instanceof TypedCollection tc
                         ? tc.elements() : List.of(n.args().get(1));
-        SqlExpr argColl = args.get(1);
+        // written slots are places, not a list's values: each keeps its own, whether it holds one or not
+        SqlExpr argColl = n.args().get(1) instanceof TypedCollection && args.get(1) instanceof SqlExpr.CompactList kept
+                ? kept.list() : args.get(1);
         if (argColl instanceof SqlExpr.TaggedList tla) {
             // a MIXED argument list is a tagged list (track L): each argument its own value, in its kind
             List<SqlExpr.Tagged.Candidate> elements = tla.literalElements();
@@ -3297,8 +3311,11 @@ final class Scalars {
         } else {
             spread.add(argColl);
         }
-        if (spread.get(0) instanceof SqlExpr.StringLit fmt) {
-            rewriteFormatDirectives(fmt.value(), spread, typedElems, dateTimes);
+        int places = spread.get(0) instanceof SqlExpr.StringLit fmt
+                ? rewriteFormatDirectives(fmt.value(), spread, typedElems, dateTimes) : 1;
+        if (typedElems.size() > places && typedElems.stream().anyMatch(CollectionLanes::underACondition)) {
+            throw new com.legend.error.NotImplementedException("format of a filtered list of more values than it has places"
+                    + " for: not lowered (which value takes which place depends on what the filter keeps)");
         }
         return new SqlExpr.Call(SqlFn.FORMAT, spread);
     }
@@ -3307,8 +3324,9 @@ final class Scalars {
      * Scans a LITERAL printf format string for the pure-only directives,
      * rewriting each to %s and wrapping the matching spread argument
      * (spread = [fmt, arg1, ...]; directive order maps to argument order).
+     * Answers how many arguments the format has a place for.
      */
-    private static void rewriteFormatDirectives(String fmt, List<SqlExpr> spread,
+    private static int rewriteFormatDirectives(String fmt, List<SqlExpr> spread,
             List<TypedSpec> typedElems, DateTimeText dateTimes) {
         StringBuilder out = new StringBuilder();
         int argIdx = 1;
@@ -3403,6 +3421,7 @@ final class Scalars {
             i += 2;
         }
         spread.set(0, new SqlExpr.StringLit(out.toString()));
+        return argIdx - 1;
     }
 
     /**
@@ -3417,20 +3436,24 @@ final class Scalars {
                     new SqlExpr.FormatLit(DateFormats.javaDateToParts(pattern)));
         }
         int zb = pattern.indexOf(']');
-        String zone = pattern.substring(1, zb);
-        String pat = pattern.substring(zb + 1);
+        return zonedText(new SqlExpr.StringLit(pattern.substring(1, zb)), pattern.substring(zb + 1), arg, pattern);
+    }
+
+    /** {@code arg}, an instant in UTC, as {@code pat} writes its wall time in {@code zone}; {@code written}: the pattern
+     *  as the query writes it, for a refusal. */
+    private static SqlExpr zonedText(SqlExpr zone, String pat, SqlExpr arg, String written) {
         // the offset is an UNQUOTED Z: a quoted one is text, as in pure (C5-J item 5, 2026-11-15)
         boolean offsetSuffix = pat.endsWith("Z") && DateFormats.unquoted(pat, 'Z').contains(pat.length() - 1);
         if (offsetSuffix) {
             pat = pat.substring(0, pat.length() - 1);
         }
-        if (!DateFormats.unquoted(pat, 'Z').isEmpty()) {
+        if (!DateFormats.unquoted(pat, 'Z').isEmpty() || !DateFormats.unquoted(pat, 'X').isEmpty()) {
             // a construct not implemented, refused by name as DateFormats refuses an unsupported token (the C4 final fix
             // round's B4, 2026-11-14: until then a bare IllegalStateException, which the server answered 500 as a bug)
             throw new NotImplementedException(
-                    "a zone-shifted date pattern supports Z only as a suffix: " + pattern);
+                    "a zone-shifted date pattern supports Z only as a suffix: " + written + " (and no X)");
         }
-        SqlExpr wall = SqlExpr.Call.of(SqlFn.TIMEZONE, new SqlExpr.StringLit(zone),
+        SqlExpr wall = SqlExpr.Call.of(SqlFn.TIMEZONE, zone,
                 SqlExpr.Call.of(SqlFn.TIMEZONE, new SqlExpr.StringLit("UTC"), arg));
         SqlExpr shifted = SqlExpr.Call.of(SqlFn.STRFTIME, wall,
                 new SqlExpr.FormatLit(DateFormats.javaDateToParts(pat)));
@@ -3449,7 +3472,15 @@ final class Scalars {
         SqlExpr sign = new SqlExpr.Case(List.of(new SqlExpr.Case.When(
                 SqlExpr.Call.of(SqlFn.LESS, off, new SqlExpr.IntLit(0)),
                 new SqlExpr.StringLit("-"))), new SqlExpr.StringLit("+"), SqlExpr.Reason.PRINT);
-        return cat(shifted, sign, hh, mm);
+        SqlExpr text = cat(shifted, sign, hh, mm);
+        // (no time or no zone, no text: the join of texts reads a NULL as an empty one, and would answer the sign
+        // alone; the text reads nothing else that may be absent)
+        List<SqlExpr> there = java.util.stream.Stream.of(arg, zone)
+                .filter(read -> !(read.type() instanceof com.legend.sql.TypeFact.Typed held && !held.nullable()))
+                .<SqlExpr>map(read -> SqlExpr.Call.of(SqlFn.IS_NOT_NULL, read)).toList();
+        return there.isEmpty() ? text : new SqlExpr.Case(List.of(new SqlExpr.Case.When(
+                there.size() == 1 ? there.get(0) : new SqlExpr.Call(SqlFn.AND, there), text)), null,
+                SqlExpr.Reason.OPERATOR);
     }
 
 
@@ -3588,17 +3619,27 @@ final class Scalars {
                                         SqlExpr.Column.param("_tb", list)))), SqlExpr.Reason.OPERATOR);
     }
 
-    private static SqlExpr emptyAs(SqlFn agg, SqlExpr list, TypedNativeCall n, long unit) {
+    /** A list's sum, nothing over no element. */
+    private static SqlExpr sum(SqlExpr list) {
+        return SqlExpr.Call.of(SqlFn.LIST_SUM, Numerics.numList(list));
+    }
+
+    private static SqlExpr emptyAs(SqlExpr reduced, TypedNativeCall n, long unit) {
         if (!(n.info().type() instanceof Type.Primitive p) || !p.isNumeric()) {
             // numeric returns only (E8); the string form of plus has its own path
-            return SqlExpr.Call.of(agg, list);
+            return reduced;
         }
         SqlExpr zero = n.info().type() == Type.Primitive.FLOAT
                 ? new SqlExpr.FloatLit(unit)
                 : n.info().type() == Type.Primitive.DECIMAL
                         ? new SqlExpr.DecimalLit(java.math.BigDecimal.valueOf(unit))
                         : new SqlExpr.IntLit(unit);
-        return SqlExpr.Call.of(SqlFn.COALESCE, SqlExpr.Call.of(agg, list), zero);
+        return SqlExpr.Call.of(SqlFn.COALESCE, reduced, zero);
+    }
+
+    /** The list {@code n} reads, its first argument: its elements alone. */
+    private static SqlExpr elements(TypedNativeCall n, List<SqlExpr> args) {
+        return CollectionLanes.withoutEmptySlots(n.args().get(0), args.get(0));
     }
 
     static boolean isToOne(TypedSpec arg) {

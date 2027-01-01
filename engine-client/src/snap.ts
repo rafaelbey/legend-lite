@@ -335,7 +335,7 @@ export class SnapManager implements Snaps {
       // the plan's own transaction -- never the pull's statement handed back to the planner
       if (typeof host.snapCopy !== 'function') throw new SnapRefusal('this cube\u2019s planner plans no copy of a pull: it cannot be snapped');
       const plan = await host.snapCopy({ databaseType: engine.databaseType, ...options.pull, ...(schema ? { schema } : {}), table: bare });
-      await store.exclusive((held) => runPlan(plan, { databaseType: engine.databaseType, run: (sql, params) => held.rows(sql, params) }));
+      await store.exclusive((held) => runPlan(plan, { databaseType: engine.databaseType, run: held.rows }));
     }
     // the copy made to hold what its model declares, and what reads it: the app's (SnapTable.landed); refused, it goes
     let source: ValueSpecification;

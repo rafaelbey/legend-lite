@@ -1,7 +1,7 @@
 ###Mapping
 // The risk mapping.
 //
-// It INCLUDES both dependencies' mappings, which is what lets a property typed
+// It INCLUDES its dependencies' mappings, which is what lets a property typed
 // core_instrument::Instrument or core_price::CprConsensusPrice resolve to the upstream set
 // that already maps it -- [ciBase] and [cprConsensus] respectively. Nothing upstream is
 // re-mapped.
@@ -24,6 +24,7 @@ Mapping risk_core::Mapping
 (
    include core_instrument::Mapping
    include core_price::Mapping
+   include market_data::Mapping
 
    // ---- the factor master ----
    // The root set: every row of RSK_RISK_FACTOR, whatever type it turns out to be.
@@ -66,7 +67,8 @@ Mapping risk_core::Mapping
       curveConvention: [risk_core::Store]RSK_RISK_FACTOR.CURVE_CONVENTION,
       compounding: [risk_core::Store]RSK_RISK_FACTOR.COMPOUNDING,
       indexTenor: [risk_core::Store]RSK_RISK_FACTOR.INDEX_TENOR,
-      isOvernightIndex: [risk_core::Store]RSK_RISK_FACTOR.IS_OVERNIGHT_INDEX
+      isOvernightIndex: [risk_core::Store]RSK_RISK_FACTOR.IS_OVERNIGHT_INDEX,
+      curves[mdCurve]: [risk_core::Store]@Rsk_FactorCurve
    }
 
    risk_core::RskCreditSpreadFactor[rskCreditSpreadFactor] extends [rskFactor]: Relational
@@ -448,20 +450,55 @@ Mapping risk_core::Mapping
       results[rskStressResult]: [risk_core::Store]@Rsk_ScenarioResult
    }
 
+   risk_core::RskValuation[rskValuation]: Relational
+   {
+      ~primaryKey ( [risk_core::Store]RSK_VALUATION.VALUATION_ID )
+      ~mainTable [risk_core::Store]RSK_VALUATION
+      valuationId: [risk_core::Store]RSK_VALUATION.VALUATION_ID,
+      marketId: [risk_core::Store]RSK_VALUATION.MARKET_ID,
+      valuationTs: [risk_core::Store]RSK_VALUATION.VALUATION_TS,
+      market[mdMarket]: [risk_core::Store]@Rsk_ValuationMarket
+   }
+
+   risk_core::RskScenarioSet[rskScenarioSet]: Relational
+   {
+      ~primaryKey ( [risk_core::Store]RSK_SCENARIO_SET.SCENARIO_SET_ID )
+      ~mainTable [risk_core::Store]RSK_SCENARIO_SET
+      scenarioSetId: [risk_core::Store]RSK_SCENARIO_SET.SCENARIO_SET_ID,
+      setName: [risk_core::Store]RSK_SCENARIO_SET.SET_NAME,
+      baseScenarioId: [risk_core::Store]RSK_SCENARIO_SET.BASE_SCENARIO_ID,
+      baseScenario[rskScenario]: [risk_core::Store]@Rsk_SetBaseScenario,
+      members[rskScenarioSetMember]: [risk_core::Store]@Rsk_SetMember
+   }
+
+   risk_core::RskScenarioSetMember[rskScenarioSetMember]: Relational
+   {
+      ~primaryKey
+      (
+         [risk_core::Store]RSK_SCENARIO_SET_MEMBER.SCENARIO_SET_ID,
+         [risk_core::Store]RSK_SCENARIO_SET_MEMBER.SCENARIO_ID
+      )
+      ~mainTable [risk_core::Store]RSK_SCENARIO_SET_MEMBER
+      scenarioSetId: [risk_core::Store]RSK_SCENARIO_SET_MEMBER.SCENARIO_SET_ID,
+      scenarioId: [risk_core::Store]RSK_SCENARIO_SET_MEMBER.SCENARIO_ID,
+      scenario[rskScenario]: [risk_core::Store]@Rsk_MemberScenario
+   }
+
    risk_core::RskScenarioShock[rskScenarioShock]: Relational
    {
       ~primaryKey
       (
          [risk_core::Store]RSK_SCENARIO_SHOCK.SCENARIO_ID,
-         [risk_core::Store]RSK_SCENARIO_SHOCK.FACTOR_ID
+         [risk_core::Store]RSK_SCENARIO_SHOCK.FACTOR_ID,
+         [risk_core::Store]RSK_SCENARIO_SHOCK.PILLAR
       )
       ~mainTable [risk_core::Store]RSK_SCENARIO_SHOCK
       scenarioId: [risk_core::Store]RSK_SCENARIO_SHOCK.SCENARIO_ID,
       factorId: [risk_core::Store]RSK_SCENARIO_SHOCK.FACTOR_ID,
+      pillar: [risk_core::Store]RSK_SCENARIO_SHOCK.PILLAR,
       shockType: [risk_core::Store]RSK_SCENARIO_SHOCK.SHOCK_TYPE,
       shockValue: [risk_core::Store]RSK_SCENARIO_SHOCK.SHOCK_VALUE,
       shockUnit: [risk_core::Store]RSK_SCENARIO_SHOCK.SHOCK_UNIT,
-      isRelative: [risk_core::Store]RSK_SCENARIO_SHOCK.IS_RELATIVE,
       scenario[rskScenario]: [risk_core::Store]@Rsk_ScenarioShock,
       factor[rskFactor]: [risk_core::Store]@Rsk_ShockFactor
    }

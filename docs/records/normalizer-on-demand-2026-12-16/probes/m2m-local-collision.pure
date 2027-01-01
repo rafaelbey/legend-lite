@@ -1,0 +1,20 @@
+###Pure
+Class p::Src
+{
+  k: String[1];
+}
+Class p::Tgt
+{
+  k: String[1];
+  localTag: String[0..1];
+}
+###Mapping
+Mapping p::M
+(
+  p::Tgt: Pure
+  {
+    ~src p::Src
+    k: $src.k,
+    +localTag: String[0..1]: 'from-m2m'
+  }
+)

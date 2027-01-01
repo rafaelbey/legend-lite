@@ -2651,7 +2651,7 @@ class RelationalMappingIntegrationTest {
                         emp_id: EMPLOYEES.ID PRIMARY KEY,
                         emp_name: EMPLOYEES.NAME
                     )
-                    Join EmpDept(EMPLOYEES.DEPT_ID = EMPLOYEES.ID)
+                    Join EmpDept(EMPLOYEES.DEPT_ID = {target}.ID)
                 )
                 ###Mapping
                 import store::*;

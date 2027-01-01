@@ -13,6 +13,7 @@ load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@npm_engine_client//:defs.bzl", "npm_link_all_packages")
 load("//tools/js:esbuild.bzl", "esbuild_bundle")
 load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/runfiles:defs.bzl", "executable_of")
 load("//tools/java_run:defs.bzl", "java_run")
 
 npm_link_all_packages(name = "node_modules")
@@ -34,9 +35,12 @@ exports_files(["pnpm-lock.yaml", "package.json"])
 # - edge: legend-engine's API in TypeScript (H11, 2026-11-17) -- its wire shapes, its refusal, its Grammar and Engine,
 #   their HTTP clients and their tab bindings -- over the layers above; no product layer and no app reaches it.
 _RECORDS = [
+    "src/answer-end.ts",
     # the raises the plans declare (phase D's option (D), 2026-11-15): a plan reader of either side declares them, the
     # run side words a failure from them -- no send, no plan
     "src/declared-raises.ts",
+    "src/exact-cells.ts",
+    "src/exact-json.ts",
     "src/generated/lite-facts.ts",
     # a product raise's envelope marks (#104's M2(b)): facts both sides may read
     "src/generated/lite-raise.ts",
@@ -46,6 +50,13 @@ _RECORDS = [
     "src/legend/pmcd.ts",
     "src/legend/wire.ts",
     "src/locale.ts",
+    # 2026-11-17 (claude/deephaven-3-browser, main's app rule //tools/deps:app_runs_test; on main 2026-12-18): a column
+    # a page makes, a shape an app names without reaching arrow-ipc.ts, which writes it
+    "src/made-columns.ts",
+    "src/nothing-landed.ts",
+    # a request deeper than the tab's stack, said as the server says a StackOverflowError: both modules' glue reads it
+    # (the one-pass reader's follow-ups, 2026-12-16)
+    "src/out-of-stack.ts",
     "src/plan-guard.ts",
     "src/plan-params.ts",
     "src/planned-sql.ts",
@@ -54,6 +65,11 @@ _RECORDS = [
     "src/requests.ts",
     "src/result.ts",
     "src/sha256.ts",
+    # who a page asks Snowflake as: the shapes a page's own sign-in fills
+    "src/snowflake-person.ts",
+    # 2026-11-16 (claude/deephaven-3-browser; on main 2026-12-18): a step's time, measured where it ran and read by the
+    # page that shows it -- no send, no plan
+    "src/timeline.ts",
     "src/types.ts",
     "src/values.ts",
 ]
@@ -72,16 +88,56 @@ _ENGINE_API = [
 _RUN = [
     "src/arrow-ipc.ts",
     "src/connection-settings.ts",
+    # 2026-12-18 (phase 3 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, unit 1, the engine and the live reader; on
+    # claude/deephaven-3-browser since 2026-11-16): the Deephaven server as the tab's engine, a run module -- a plan
+    # sent by its session, its rows read back typed by the plan, and every result a view read followed live; it takes
+    # the live reader's library loaded (doors/deephaven-api.ts) and no planner
+    "src/deephaven-engine.ts",
+    # 2026-12-18 (phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its third unit; on claude/deephaven-3-browser
+    # since 2026-11-15): what a runtime's server must hold when it connects, a run module -- each table the planner
+    # names read once by its request and checked (DH16), any refused refusing the whole by name; it asks no planner
+    "src/deephaven-held.ts",
+    # lite's own reader of a Deephaven server's ordinary answer (2026-12-17 on claude/deephaven-3-browser; on main
+    # 2026-12-19 with unit 3 (#346), the reader's, of phase 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): Arrow
+    # Flight's messages laid out as a stream and its columns found (deephaven-ipc.ts: the run-end encoded and
+    # dictionary-encoded columns Deephaven writes from 43, which the apache-arrow library does not read), and the rows
+    # typed by the plan (deephaven-rows.ts). Run modules that send nothing: the session below reads a result's rows
+    # with deephaven-ipc.ts, and its caller types them with deephaven-rows.ts
+    "src/deephaven-ipc.ts",
+    # the same unit as the engine (2026-12-18, phase 3, unit 1): the live reader, a run module -- it follows a result a
+    # session published, with Deephaven's own JS library, which its door hands it loaded from the user's server; no
+    # copy of that library is in lite's tree or in any artifact
+    "src/deephaven-live.ts",
+    # the planner's request as a session fills and reads it (2026-11-17 on claude/deephaven-3-browser; on main
+    # 2026-12-19 with unit 4 (#348), the browser's session, of phase 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md) --
+    # the places filled, the answers read, the declared tables checked (DH16); it encodes no statement
+    # (docs/designs/2026-12-17-deephaven-statement-request.md, amended 2026-12-18)
+    "src/deephaven-requests.ts",
+    "src/deephaven-rows.ts",
+    # the same unit: the tab's Deephaven session, a run module -- it signs in, sends a plan's request with its places
+    # filled, and writes its protocol's own messages (a result's rows read, a table let go, a result published for the
+    # live reader); given no planner, it asks none. Its callers: the engine above (phase 3, unit 1, 2026-12-18), its
+    # witness and the real-server lanes' pages
+    "src/deephaven.ts",
+    # 2026-11-16 (claude/deephaven-3-browser; on main 2026-12-18): the live DuckDB engine, a run module -- it takes its
+    # statements
+    "src/duckdb-live.ts",
     "src/duckdb-tab.ts",
     "src/duckdb-wasm.ts",
     "src/duckdb.ts",
     "src/engine.ts",
     "src/host-operations.ts",
+    "src/live.ts",
     "src/model-data.ts",
     "src/plan-runner.ts",
     "src/project-data.ts",
+    "src/raise-told.ts",
     # a send's failure worded (#104's M2(b)): the run side's
     "src/raised.ts",
+    # which code a database refused a statement with, by its words: the run side's
+    "src/refusals.ts",
+    # Snowflake's SQL API, sent a plan whole by the person signed in, and its values read
+    "src/snowflake.ts",
     "src/warehouse.ts",
 ]
 
@@ -332,6 +388,27 @@ exports_files(
     visibility = ["//core:__pkg__", "//python:__pkg__"],
 )
 
+# the runners' shared cases (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): loads, refreshes and deploys, each
+# with what it answers and what the database then holds -- Java's runner (//core:deployment_cases_test) and the others'
+exports_files(
+    ["test/fixtures/deployment-cases.json"],
+    visibility = ["//core:__pkg__", "//python:__pkg__"],
+)
+
+# the runners' shared cases of a clash, a change refused only because another came first (docs/TENET_CHARTER.md A3): what is
+# one, and how often a plan is then run again -- Java's (//duckdb:duckdb_test, //core:core_tests_exec) and the others'
+exports_files(
+    ["test/fixtures/clashes.json"],
+    visibility = ["//core:__pkg__", "//duckdb:__pkg__", "//python:__pkg__"],
+)
+
+# the values that every runner of a query answers alike (docs/designs/2026-12-26-query-from-anywhere.md): a page's and
+# Python's own DuckDB, lite's server, Python on Postgres, and a page and Python on Snowflake
+exports_files(
+    ["test/fixtures/typed-answers.json"],
+    visibility = ["//python:__pkg__"],
+)
+
 # The host's plan runner as a source the census reads (P7 of docs/DATA_IN_THE_PLAN_2026_11_09.md, 2026-11-09: its plan
 # version equals the Java planner's, PlanVersionsAgreeTest)
 filegroup(
@@ -439,9 +516,168 @@ node_test(
         ":engine_client",
         ":node_modules/@duckdb/duckdb-wasm",
         "test/planner.ts",
+        "test/node-database.ts",
     ],
     entry_point = "test/model-data.test.ts",
     wasm = True,
+)
+
+# a load, a refresh and a deploy on the page's own DuckDB (doors/deployment.ts), held to the runners' shared cases
+node_test(
+    name = "deployment_cases_test",
+    size = "medium",
+    data = [
+        "test/deployment-cases.ts",
+        "test/fixtures/deployment-cases.json",
+        "test/unplanned.ts",
+        ":engine_client",
+        ":node_modules/@duckdb/duckdb-wasm",
+        "test/planner.ts",
+        "test/node-database.ts",
+    ],
+    entry_point = "test/deployment-cases.test.ts",
+    env = {"DEPLOYMENT_CASES": "$(rlocationpath test/fixtures/deployment-cases.json)"},
+    wasm = True,
+)
+
+# the same on lite's warehouse, by its HTTP API (doors/warehouse-deployment.ts): the native server, as DataCube's
+# live_snap_test starts it
+node_test(
+    name = "warehouse_deployment_test",
+    size = "medium",
+    data = [
+        "test/deployment-cases.ts",
+        "test/fixtures/deployment-cases.json",
+        "test/fixtures/typed-answers.json",
+        "test/planner.ts",
+        "test/typed-answers.ts",
+        "test/unplanned.ts",
+        ":engine_client",
+        "//warehouse:duckdb_library",
+        "//warehouse:server_native",
+        "//warehouse:sqlapi_page_dir",
+    ],
+    entry_point = "test/warehouse-deployment.test.ts",
+    env = {
+        "DEPLOYMENT_CASES": "$(rlocationpath test/fixtures/deployment-cases.json)",
+        "SQLAPI_PAGE": "$(rlocationpath //warehouse:sqlapi_page_dir)",
+        "TYPED_ANSWERS": "$(rlocationpath test/fixtures/typed-answers.json)",
+        "WAREHOUSE_BINARY": "$(rlocationpath //warehouse:server_native)",
+        "WAREHOUSE_DUCKDB_LIBRARY": "$(rlocationpath //warehouse:duckdb_library)",
+    },
+    wasm = True,
+)
+
+# the same asked of lite's server (doors/server-deployment.ts), a stand-in for it
+node_test(
+    name = "server_deployment_test",
+    size = "medium",
+    data = [
+        ":engine_client",
+        "test/planner.ts",
+    ],
+    entry_point = "test/server-deployment.test.ts",
+    wasm = True,
+)
+
+# a query, a load, a refresh and a deploy on Snowflake from a page (doors/snowflake.ts), each plan sent whole to a stand-in
+# for its SQL API
+node_test(
+    name = "snowflake_commands_test",
+    size = "medium",
+    data = [
+        "test/fixtures/deployment-cases.json",
+        "test/fixtures/typed-answers.json",
+        ":engine_client",
+        "test/planner.ts",
+        "test/typed-answers.ts",
+    ],
+    entry_point = "test/snowflake-commands.test.ts",
+    env = {
+        "DEPLOYMENT_CASES": "$(rlocationpath test/fixtures/deployment-cases.json)",
+        "TYPED_ANSWERS": "$(rlocationpath test/fixtures/typed-answers.json)",
+    },
+    wasm = True,
+)
+
+# a page that does the same signed in by the person's Kerberos ticket, through a company's token service
+# (docs/designs/2026-12-24-server-auth-delegation.md, "Snowflake"): what //core:snowflake_exchange_test opens in Firefox
+esbuild_bundle(
+    name = "snowflake_exchange_page",
+    testonly = True,
+    srcs = [
+        "test/snowflake-exchange-page.ts",
+        ":engine_client",
+    ],
+    outs = ["snowflake-exchange-page.js"],
+    args = [
+        "test/snowflake-exchange-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--outfile=snowflake-exchange-page.js",
+    ],
+    visibility = ["//core:__pkg__"],
+)
+
+# the same sent to a Snowflake account, in schemas of the test's own, dropped after it. Manual, in //gates:heavy: a run
+# needs the account and costs money. No tag about the network or the sandbox, which has the network: rules_js copies the
+# test's files under the target's own tags, and the same files copied under others are a conflict
+node_test(
+    name = "snowflake_live_test",
+    size = "large",
+    data = [
+        "test/fixtures/typed-answers.json",
+        "test/typed-answers.ts",
+        "test/unplanned.ts",
+        ":engine_client",
+        "test/planner.ts",
+        "test/snowflake-account.ts",
+    ],
+    entry_point = "test/snowflake-live.test.ts",
+    env = {"TYPED_ANSWERS": "$(rlocationpath test/fixtures/typed-answers.json)"},
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    tags = ["manual"],
+    visibility = ["//gates:__pkg__"],
+    wasm = True,
+)
+
+# the same through lite's server, by a token made for the run and taken away by it. Manual, in //gates:heavy, as the one above
+node_test(
+    name = "snowflake_server_live_test",
+    size = "large",
+    data = [
+        "test/fixtures/typed-answers.json",
+        "test/typed-answers.ts",
+        ":engine_client",
+        ":snowflake_server",
+        "test/planner.ts",
+        "test/snowflake-account.ts",
+        "//core:server_with_snowflake",
+        "//duckdb:library",
+        "//query-store:lite_server",
+    ],
+    entry_point = "test/snowflake-server-live.test.ts",
+    env = {
+        "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
+        "LEGEND_SERVER": "$(rlocationpath :snowflake_server)",
+        "TYPED_ANSWERS": "$(rlocationpath test/fixtures/typed-answers.json)",
+        # a server whose own clock is not UTC's: no answer reads it
+        "TZ": "America/New_York",
+    },
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    tags = ["manual"],
+    visibility = ["//gates:__pkg__"],
+    wasm = True,
+)
+
+# lite's server with Snowflake's driver beside it: its launcher, for a test to start
+executable_of(
+    name = "snowflake_server",
+    testonly = True,
+    binary = "//core:server_with_snowflake",
+    visibility = ["//datacube:__pkg__"],
 )
 
 # rows a page makes, as Arrow (arrow-ipc.ts arrowIpcStream: DataCube's demo trades), read back by DuckDB-WASM's own
@@ -453,11 +689,119 @@ node_test(
         "test/unplanned.ts",
         ":engine_client",
         ":node_modules/@duckdb/duckdb-wasm",
+        "test/planner.ts",
+        "test/node-database.ts",
     ],
     entry_point = "test/arrow-ipc.test.ts",
+    # the planner sets up the database, as the tab's door does (test/node-database.ts startNodeDuckDb, 2026-12-20)
+    wasm = True,
 )
 
-# DuckDB in a Node test (src/node-require.ts startNodeDuckDb): the pinned extensions only, none fetched (node_test gives
+# a Deephaven server's rows (deephaven-rows.ts, docs/DEEPHAVEN_PLAN_2026_10_22.md DH23): an answer a 42.7 server sent,
+# recorded, laid out and read as a planned query's result, and instants the Arrow library's own writer wrote (the
+# latest the server holds, and before the epoch, at the top level and inside a struct) -- no server here
+node_test(
+    name = "deephaven_rows_test",
+    size = "small",
+    data = [
+        ":engine_client",
+        ":node_modules/apache-arrow",
+        "test/deephaven/doget-answer.hex",
+        # 2026-11-17: the test's plan is typed by name (test/unplanned.ts), as its siblings' are
+        "test/unplanned.ts",
+    ],
+    entry_point = "test/deephaven-rows.test.ts",
+    env = {"DOGET_ANSWER": "$(rlocationpath test/deephaven/doget-answer.hex)"},
+)
+
+# lite's own loader of a Deephaven answer's Arrow stream (deephaven-ipc.ts; its design,
+# docs/designs/2026-12-17-deephaven-answer-loader.md): the 42.7 answer against the Arrow library's reader, three
+# answers a 43.1 server sent -- run-end encoded and dictionary-encoded columns, which the library does not read --
+# against the values pyarrow reads (the .json beside each .hex), and what it refuses -- no server here
+node_test(
+    name = "deephaven_ipc_test",
+    size = "small",
+    data = [
+        ":engine_client",
+        ":node_modules/apache-arrow",
+        "test/deephaven/doget-answer.hex",
+    ] + ["test/deephaven/answer-43-%s.%s" % (answer, kind) for answer in [
+        "dictionaries",
+        "runs",
+        "runs-of-dictionary",
+    ] for kind in [
+        "hex",
+        "json",
+    ]],
+    entry_point = "test/deephaven-ipc.test.ts",
+    env = {
+        "ANSWER_43_DICTIONARIES": "$(rlocationpath test/deephaven/answer-43-dictionaries.hex)",
+        "ANSWER_43_RUNS": "$(rlocationpath test/deephaven/answer-43-runs.hex)",
+        "ANSWER_43_RUNS_OF_DICTIONARY": "$(rlocationpath test/deephaven/answer-43-runs-of-dictionary.hex)",
+        "DOGET_ANSWER": "$(rlocationpath test/deephaven/doget-answer.hex)",
+    },
+)
+
+# what a runtime's Deephaven server must hold when it connects (deephaven-held.ts, docs/DEPLOYMENT_DESIGN_2026_11_14.md
+# §9 step 3; 2026-12-18, phase 4 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its third unit): every table tried, any
+# refused refusing the whole by name, each read's request read as a plan's -- no server here
+node_test(
+    name = "deephaven_held_test",
+    size = "small",
+    data = [":engine_client"],
+    entry_point = "test/deephaven-held.test.ts",
+)
+
+# WHAT A DEEPHAVEN SESSION SENDS IS THE PLAN'S (deephaven.ts, deephaven-requests.ts;
+# docs/designs/2026-12-17-deephaven-statement-request.md; on main with unit 4 (#348), the browser's session): a
+# capturing stand-in for the server, the planner's plan of a read, the bytes sent compared with the plan's, a recorded
+# answer's rows read back, and the text engines' refusal of a plan that carries a request -- no server here
+node_test(
+    name = "deephaven_session_test",
+    size = "small",
+    data = [
+        # the server's stand-in and the planned read, the engine's test's too (2026-12-18, phase 3's unit 1)
+        "test/deephaven-stand-in.ts",
+        "test/deephaven/doget-answer.hex",
+        "test/planner.ts",
+        "test/unplanned.ts",
+        ":engine_client",
+        ":node_modules/apache-arrow",
+    ],
+    entry_point = "test/deephaven-session.test.ts",
+    env = {"DOGET_ANSWER": "$(rlocationpath test/deephaven/doget-answer.hex)"},
+    # the planner's WebAssembly run by V8's baseline compiler alone (2026-12-20): since #379 the file plans three more
+    # queries with the planner (five in all), and the process then waited, before it exited, on V8's optimizing compiles
+    # of the planner's hot functions: 2 s of cases in a file of 20 to 41 s on CI's linux machines and 45 to 59 s on
+    # linux-arm, Windows and macOS, past small's 60 s on two of them (the night of 2026-12-20). Measured here: 23.9 s as
+    # it was, 21.7 s with node:test's forced exit (the wait is the process's, after its last test), 18.2 s with V8's
+    # tiering eager, 3.6 s with Liftoff alone (PR #401's audit, S1)
+    node_options = ["--liftoff-only"],
+    wasm = True,
+)
+
+# A DEEPHAVEN SERVER AS THE TAB'S ENGINE (deephaven-engine.ts, deephaven-live.ts; 2026-12-18, phase 3 of
+# docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, unit 1): the session test's stand-in for the server and a stand-in for
+# Deephaven's JS library (what the live reader names of it, no copy of it) -- a plan's rows read and typed, a view
+# published by the driver's own message and answered live with nothing sent, each grid's own view, a window, the live
+# side's end and signing in again -- no server here
+node_test(
+    name = "deephaven_engine_test",
+    size = "small",
+    data = [
+        "test/deephaven-stand-in.ts",
+        "test/deephaven/doget-answer.hex",
+        "test/planner.ts",
+        "test/unplanned.ts",
+        ":engine_client",
+        ":node_modules/apache-arrow",
+    ],
+    entry_point = "test/deephaven-engine.test.ts",
+    env = {"DOGET_ANSWER": "$(rlocationpath test/deephaven/doget-answer.hex)"},
+    wasm = True,
+)
+
+# DuckDB in a Node test (src/node-require.ts, test/node-database.ts): the pinned extensions only, none fetched (node_test gives
 # a test that takes DuckDB-WASM the pinned files)
 node_test(
     name = "node_duckdb_test",
@@ -465,8 +809,29 @@ node_test(
     data = [
         ":engine_client",
         ":node_modules/@duckdb/duckdb-wasm",
+        "test/planner.ts",
+        "test/node-database.ts",
     ],
     entry_point = "test/node-duckdb.test.ts",
+    # the planner sets up the database, as the tab's door does (test/node-database.ts startNodeDuckDb, 2026-12-20)
+    wasm = True,
+)
+
+# The live DuckDB (src/duckdb-live.ts, docs/DUCKDB_LIVE_2026_10_25.md L1): a streaming engine's concepts on the tab's
+# DuckDB -- streams, keyed tables, followed results run again at each emit, a reader told when they change
+node_test(
+    name = "duckdb_live_test",
+    size = "small",
+    data = [
+        "test/unplanned.ts",
+        ":engine_client",
+        ":node_modules/@duckdb/duckdb-wasm",
+        "test/planner.ts",
+        "test/node-database.ts",
+    ],
+    entry_point = "test/duckdb-live.test.ts",
+    # the planner writes every statement it runs (D5)
+    wasm = True,
 )
 
 # Snap's engine half (plan A6, moved from DataCube): freezing rows into the tab's DuckDB, the stamp, the refusals
@@ -479,6 +844,7 @@ node_test(
         ":engine_client",
         ":node_modules/@duckdb/duckdb-wasm",
         "test/planner.ts",
+        "test/node-database.ts",
     ],
     entry_point = "test/snap.test.ts",
     wasm = True,
@@ -506,6 +872,30 @@ js_library(
     visibility = ["//datacube:__pkg__"],
     # a test's own statements sent in the test's own run (`asTest`: run-frame.ts inRun, a record)
     deps = [":records"],
+)
+
+# the Snowflake account a run by hand is sent to (test/snowflake-account.ts): DataCube's trip of a file by S3 signs in with it
+js_library(
+    name = "snowflake_account",
+    testonly = True,
+    srcs = ["test/snowflake-account.ts"],
+    visibility = ["//datacube:__pkg__"],
+    deps = [":doors"],
+)
+
+# A TEST'S DUCKDB IN NODE, set up as the tab's (test/node-database.ts): the planner's databaseSetup, sent through DuckDB's
+# one choke point in a run of its own (2026-12-20, #405); DataCube's tests start theirs with it
+js_library(
+    name = "node_database",
+    testonly = True,
+    srcs = ["test/node-database.ts"],
+    visibility = ["//datacube:__pkg__"],
+    deps = [
+        ":node_host",
+        ":planner",
+        ":records",
+        ":run",
+    ],
 )
 
 # THE RUN FRAME (run-frame.ts, the witness, 2026-11-13): a planner entry inside a run of its own flow refused by name,
@@ -540,7 +930,10 @@ node_test(
         "test/fixtures/run-load-conformance.json",
         "test/fixtures/keyed-expansion.json",
         "test/fixtures/raise-envelopes.json",
+        "test/fixtures/typed-answers.json",
+        "test/typed-answers.ts",
         "test/planner.ts",
+        "test/node-database.ts",
         # legend-engine's routes, the engine module's (the user's K2 ruling, 2026-11-18)
         "test/engine.ts",
     ],
@@ -550,6 +943,8 @@ node_test(
         "RUN_LOAD_FIXTURE": "$(rlocationpath test/fixtures/run-load-conformance.json)",
         "KEYED_FIXTURE": "$(rlocationpath test/fixtures/keyed-expansion.json)",
         "RAISE_FIXTURE": "$(rlocationpath test/fixtures/raise-envelopes.json)",
+        # the values that every runner of a query answers alike: the tab's
+        "TYPED_ANSWERS": "$(rlocationpath test/fixtures/typed-answers.json)",
     },
     wasm = True,
     # the tab's pure/v1 execute asks the engine module beside the planner (the user's K2 ruling, 2026-11-18)
@@ -570,6 +965,32 @@ node_test(
     engine = True,
 )
 
+# A REQUEST DEEPER THAN THE TAB'S STACK (out-of-stack.ts; the one-pass reader's follow-ups, 2026-12-16): both modules'
+# glue answers the browser's overflow as the server answers a StackOverflowError, and asks the same module the next
+node_test(
+    name = "out_of_stack_test",
+    size = "small",
+    data = [
+        ":edge",
+        ":engine_client",
+        "test/planner.ts",
+    ],
+    entry_point = "test/out-of-stack.test.ts",
+    wasm = True,
+    engine = True,
+)
+
+# an answer cut short, as each client says it: lite's failed ending read, legend-engine's cut said in words
+node_test(
+    name = "cut_answer_test",
+    size = "small",
+    data = [
+        ":edge",
+        ":engine_client",
+    ],
+    entry_point = "test/cut-answer.test.ts",
+)
+
 # LITE API V1'S CONFORMANCE SUITE, THE SERVER BINDING (docs/records/lite-api-v1-2026-11-17.md §5, the user's go of
 # 2026-11-17): each case of the one cases file asked of legend-lite's server (//core:server, started for the file by
 # query-store's booter) over /api/lite/v1/<op>, its answer held to the case's
@@ -580,6 +1001,8 @@ node_test(
     data = [
         ":engine_client",
         "test/fixtures/lite-api-cases.json",
+        "test/fixtures/typed-answers.json",
+        "test/typed-answers.ts",
         "//query-store:lite_server",
         "//query-store:legend_server",
         "//duckdb:library",
@@ -589,6 +1012,7 @@ node_test(
         "LITE_API_CASES": "$(rlocationpath test/fixtures/lite-api-cases.json)",
         "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
         "LEGEND_SERVER": "$(rlocationpath //query-store:legend_server)",
+        "TYPED_ANSWERS": "$(rlocationpath test/fixtures/typed-answers.json)",
     },
 )
 
@@ -626,10 +1050,10 @@ _DUCKDB_EXTENSIONS = [
     "parquet",
 ]
 
-# The DuckDB version this DuckDB-WASM asks a repository for (package.json's @duckdb/duckdb-wasm 1.33.1-dev57.0 is
-# DuckDB v1.5.4): MODULE.bazel's URLs spell it too, and move with it (a .bzl file cannot be loaded there). A stale one
-# fails loudly: the tab asks for another folder, and ICU's load fails every page's start.
-_DUCKDB_VERSION = "v1.5.4"
+# The DuckDB version this DuckDB-WASM asks a repository for (package.json's @duckdb/duckdb-wasm 1.33.1-dev136.0 is
+# DuckDB v2.0.1, since 2026-12-20): MODULE.bazel's URLs spell it too, and move with it (a .bzl file cannot be loaded
+# there). A stale one fails loudly: the tab asks for another folder, and ICU's load fails every page's start.
+_DUCKDB_VERSION = "v2.0.1"
 
 # one per extension, for the one browser build the apps ship -- DuckDB's with WebAssembly exception handling (wasm_eh;
 # duckdb-tab.ts refuses a browser without it) -- where DuckDB-WASM asks for it
@@ -663,19 +1087,34 @@ test_suite(
     name = "tests",
     tests = [
         ":arrow_ipc_test",
+        ":cut_answer_test",
+        # lite's own reader of a Deephaven answer (2026-12-18, phase 2 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md)
+        # the engine and the live reader, no server (2026-12-18, phase 3 of the same plan, unit 1)
+        ":deephaven_engine_test",
+        # what a runtime's server must hold when it connects, no server (2026-12-18, phase 4 of the same plan, unit 3)
+        ":deephaven_held_test",
+        ":deephaven_ipc_test",
+        ":deephaven_rows_test",
+        ":deephaven_session_test",
+        ":deployment_cases_test",
+        ":duckdb_live_test",
         # the engine module, opt-in (K2), and lite API v1's server binding: found in no lane by CI's lane guard on PR #118
         # (PR #118 fix round, 2026-11-18)
         ":engine_module_test",
         ":lite_api_server_test",
         ":model_data_test",
         ":node_duckdb_test",
+        ":out_of_stack_test",
         ":plan_runner_test",
         ":planned_sql_test",
         ":run_frame_test",
         ":snap_test",
+        ":server_deployment_test",
+        ":snowflake_commands_test",
         # two generated sources since 2026-11-15 (lite-raise.ts, #104's raise envelope): one diff test each, their suite
         ":update_generated_tests",
         ":warehouse_corpus_test",
+        ":warehouse_deployment_test",
     ],
 )
 guards_package()

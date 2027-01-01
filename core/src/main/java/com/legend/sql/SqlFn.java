@@ -66,7 +66,7 @@ public enum SqlFn {
     LIST_FLATTEN,
     JSON_MERGE_PATCH,   // json_merge_patch(obj, patch) — null patch keys DROP (RFC 7386)
     // Math (ROUND is HALF-EVEN — Pure's banker's rounding — per the contract)
-    SQRT, CBRT, EXP, LN, LOG10, POW, PI,
+    SQRT, CBRT, EXP, LN, LOG10, POW, PI, ERF,
     SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, SINH, COSH, TANH,
     /** acos and asin of a value the statement's own guard holds within [-1, 1] (the lowering's rule raises outside it,
      *  as legend-pure does: register S119): the database's function alone, with none of the dialect's own handling of
@@ -113,7 +113,11 @@ public enum SqlFn {
      *  of the call, not of the data, read once per row it is spelled in. */
     RANDOM,
     // Temporal: EXTRACT takes a part-name literal first (one entry, all parts)
-    EXTRACT, TODAY, NOW, DATE_TRUNC_DAY, MAKE_DATE, MAKE_TIMESTAMP,
+    EXTRACT, TODAY, NOW,
+    /** The time in UTC as the statement runs, where {@link #NOW} may be when its transaction began (Postgres): when a
+     *  batch is recorded, which may have waited for another. */
+    CLOCK,
+    DATE_TRUNC_DAY, MAKE_DATE, MAKE_TIMESTAMP,
     // Temporal (part-literal-first like EXTRACT): truncation, arithmetic,
     // bucketing, epoch conversion, calendar names
     DATE_TRUNC, ADD_INTERVAL, DATE_DIFF, TIME_BUCKET, TIMEZONE,
@@ -139,7 +143,13 @@ public enum SqlFn {
     REPEAT_STR, JARO_WINKLER, DECODE_BASE64,
     // Runtime
     CURRENT_USER_FN,
+    /** The number that the statement asked before this one as the {@code n}th answered, which its connection keeps
+     *  ({@code sql.dialect.BatchLanding#asking}); no value where it answered none. */
+    ASKED_BEFORE,
     LIST_LENGTH,
+    /** Whether a list a function is given holds a value that is none of the texts written after it, a missing one too; no
+     *  value for no list. */
+    LIST_HOLDS_OTHER,
     // Lists (beyond the lambda family)
     LIST_ZIP, LIST_DISTINCT, LIST_APPEND, LIST_SUM, LIST_MIN, LIST_MAX,
     LIST_AVG, LIST_MEDIAN, LIST_MODE, LIST_SORT, LIST_SORT_DESC,
@@ -159,6 +169,10 @@ public enum SqlFn {
     /** {@link #SAME_IN_ORDER} in any order: the two sides as multisets. */
     SAME_IN_ANY_ORDER,
     STRFTIME, STRPTIME, PARSE_DATE, LIST_REVERSE, TYPEOF,
+    /** {@code (text)}: the date-time a JSON document's text spells, in UTC, as Pure reads one; a text whose offset Pure
+     *  does not read, or with a digit of a second the database would cut, raises. Expanded before every other pass by
+     *  the base renderer ({@code dialect.JsonDateTime}). */
+    JSON_DATE_TIME,
     ROUND_HALF_UP,
     /** ROUND_RAW(x[, places]): the database's OWN ROUND over the arguments as given (the edition program's step
      *  5, 2026-11-26): every relational dialect writes it as its plain ROUND, whatever that database's ROUND does with
@@ -261,7 +275,7 @@ public enum SqlFn {
      *  GUID): never moved out of a branch (the dialect's CommonSubexpressions), never dropped unread (the lowering's
      *  SubselectPrune) but those of {@link #BEYOND_CAPACITY} ({@link SqlExpr#droppableUnread}). */
     public static final java.util.Set<SqlFn> RAISING = java.util.Collections.unmodifiableSet(java.util.EnumSet.of(ERROR,
-            PARSE_INT, CAST_INT, CAST_FLOAT, DECIMAL_RAW, PARSE_DATE, ACOS, ASIN, ACOS_IN_DOMAIN, ASIN_IN_DOMAIN,
+            PARSE_INT, CAST_INT, CAST_FLOAT, DECIMAL_RAW, PARSE_DATE, JSON_DATE_TIME, ACOS, ASIN, ACOS_IN_DOMAIN, ASIN_IN_DOMAIN,
             ADD_INTERVAL, ADD_INTERVAL_TEMPORAL, STRPTIME, GUID, TIMEZONE, MAKE_DATE, MAKE_TIMESTAMP));
 
     /** Of {@link #RAISING}, the functions that raise only where the database cannot hold the value Pure computes: a
@@ -311,7 +325,7 @@ public enum SqlFn {
                     VARIANT_GET,
                     // a Float's and a DateTime's text, branching on the value's magnitude and kind (D's W3, its
                     // instrument, and S312's form, 2026-11-16; found by MaySkipCensusTest at the merge of PR1's head)
-                    FLOAT_TO_TEXT, DATETIME_CANON_TEXT, DATETIME_TO_TEXT,
+                    FLOAT_TO_TEXT, DATETIME_CANON_TEXT, DATETIME_TO_TEXT, JSON_DATE_TIME,
                     // a Float's full-precision text: SQLite keeps a NULL by a CASE around printf, Snowflake picks its
                     // DECFLOAT cast or its plain cast by a CASE (toCSV's Float cell, 2026-11-25)
                     FLOAT_FULL_TEXT,

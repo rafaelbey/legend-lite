@@ -428,6 +428,23 @@ class TestDataRoutesTest {
         assertTrue(missing.json().contains("Missing external parameter(s): name:String[1]"), missing.json());
     }
 
+    /** A parameter that may be empty and is given no value is empty, as legend-engine's plan takes it: the seed's keys
+     *  are those the query reaches with it empty. */
+    @Test
+    void aParameterThatMayBeEmpty_givenNoValue_isEmpty() {
+        String query = "{name: String[0..1]|model::Person.all()->filter(p|$name->isEmpty() || $p.name != $name)"
+                + "->project([p|$p.name], ['name'])}";
+        LiteV1Api.Answer leftOut = route("execution/testDataGeneration/generateTestData_WithDefaultSeed",
+                input(query, ""));
+        assertEquals(200, leftOut.status(), leftOut.json());
+        assertEquals("default\nPERSON\nID,NAME\n1,Ann\n2,Bob\n3,Cy\n4,Di\n-----\n", leftOut.json());
+        String bob = ",\"parameterValues\":[{\"name\":\"name\",\"value\":{\"_type\":\"string\",\"value\":\"Bob\"}}]";
+        LiteV1Api.Answer given = route("execution/testDataGeneration/generateTestData_WithDefaultSeed",
+                input(query, bob));
+        assertEquals(200, given.status(), given.json());
+        assertEquals("default\nPERSON\nID,NAME\n1,Ann\n3,Cy\n4,Di\n-----\n", given.json());
+    }
+
     /** A table entry with no {@code rowIdentifiers} field reads as an empty list -- no filter, the table's rows by
      *  key, at most 20 -- as upstream's reader makes it ({@code HelperTestDataGenerationBuilder}: a null list an empty
      *  one; then {@code orFilters([])}). The B2d.3 audit's L3, 2026-11-12: read in the pinned sources, lite already

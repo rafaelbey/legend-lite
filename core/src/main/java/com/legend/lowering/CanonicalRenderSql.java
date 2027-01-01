@@ -335,7 +335,7 @@ public final class CanonicalRenderSql {
     }
 
     /** The empty list of {@code list}'s type (a dialect that types every list literal reads it), else untyped. */
-    private static SqlExpr emptyLike(SqlExpr list) {
+    static SqlExpr emptyLike(SqlExpr list) {
         return list.type() instanceof com.legend.sql.TypeFact.Typed t && t.type() instanceof SqlType.Array
                 ? new SqlExpr.Cast(emptyArray(), t.type(), SqlExpr.Reason.PRINT) : emptyArray();
     }

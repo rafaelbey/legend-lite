@@ -9,10 +9,11 @@ import com.legend.parser.PmcdParser;
 import com.legend.protocol.ModelReader;
 import com.legend.protocol.ProtocolEmitter;
 import com.legend.protocol.ProtocolReader;
-import com.legend.protocol.ProtocolUpgrade;
 import com.legend.protocol.SourceInformation;
 import com.legend.testing.TestOutputs;
 import org.finos.legend.engine.language.pure.grammar.from.domain.DomainParser;
+import org.finos.legend.engine.protocol.pure.m3.function.LambdaFunction;
+import org.finos.legend.engine.protocol.pure.v1.model.context.PureModelContextData;
 import org.finos.legend.engine.shared.core.ObjectMapperFactory;
 import org.junit.jupiter.api.Test;
 
@@ -204,7 +205,7 @@ class ModelReaderParityTest {
         String actual = stripped ? canonical(emitted) : emitted;
         if (actual.equals(json)) {
             counts[0]++;
-        } else if (upgradedTo(json, actual)) {
+        } else if (convertedAsTheEngineConverts(json, actual, Shape.ELEMENT)) {
             counts[3]++;
         } else {
             counts[1]++;
@@ -212,16 +213,35 @@ class ModelReaderParityTest {
         }
     }
 
+    /** What a judged JSON is, for the engine's read of it. */
+    private enum Shape { ELEMENT, LAMBDA, DOCUMENT }
+
     /**
-     * The reader brings older wire forms current on read, as upstream's converters do
-     * ({@code ProtocolUpgrade}): where the upgrade changes J, the reader's contract is the UPGRADED model, so
-     * {@code emit(read(J))} is compared with {@code upgrade(J)} as a JSON tree (the upgrade builds its nodes in
-     * its own key order). Counted apart, as "upgraded".
+     * The reader brings older wire forms current on read, as upstream's converters do (a {@code Result} with no type
+     * argument is the corpus's one case): where {@code emit(read(J))} is not J, the referee is legend-engine itself,
+     * which reads J with its own converters and writes it back. Lite's answer must be the engine's, compared as JSON
+     * trees (the two write keys in their own orders), and the engine's must differ from J (a conversion, not a
+     * difference of lite's own). Counted apart, as "upgraded". Until 2026-12-16 the referee was a copy of lite's
+     * former upgrade walk (lite judged by its own old code), deleted that day, the user: "I'm worried if we keep a
+     * copy we will always be tempted to use it as a fallback instead of fixing root cause".
      */
-    private static boolean upgradedTo(String json, String actual) {
-        Json.Node original = Json.parse(json, DEEP);
-        Json.Node upgraded = ProtocolUpgrade.upgrade(original);
-        return !upgraded.equals(original) && upgraded.equals(Json.parse(actual, DEEP));
+    private boolean convertedAsTheEngineConverts(String json, String actual, Shape shape) {
+        Json.Node engine;
+        try {
+            engine = switch (shape) {
+                case ELEMENT -> {
+                    Json.Obj model = (Json.Obj) Json.parse(mapper.writeValueAsString(mapper.readValue(
+                            "{\"_type\":\"data\",\"elements\":[" + json + "]}", PureModelContextData.class)), DEEP);
+                    yield ((Json.Arr) model.fields().get("elements")).items().get(0);
+                }
+                case LAMBDA -> Json.parse(mapper.writeValueAsString(mapper.readValue(json, LambdaFunction.class)), DEEP);
+                case DOCUMENT -> Json.parse(mapper.writeValueAsString(mapper.readValue(json, PureModelContextData.class)),
+                        DEEP);
+            };
+        } catch (IOException | RuntimeException | LinkageError engineCannotRead) {
+            return false;
+        }
+        return !engine.equals(Json.parse(json, DEEP)) && engine.equals(Json.parse(actual, DEEP));
     }
 
     /** One lambda: {@code ProtocolReader.lambda}, then {@code ProtocolEmitter.emitLambda}, compared. */
@@ -242,7 +262,7 @@ class ModelReaderParityTest {
         String actual = stripped ? canonical(emitted) : emitted;
         if (actual.equals(json)) {
             counts[0]++;
-        } else if (upgradedTo(json, actual)) {
+        } else if (convertedAsTheEngineConverts(json, actual, Shape.LAMBDA)) {
             counts[3]++;
         } else {
             counts[1]++;
@@ -268,7 +288,7 @@ class ModelReaderParityTest {
         String actual = stripped ? canonical(emitted) : emitted;
         if (actual.equals(doc)) {
             counts[0]++;
-        } else if (upgradedTo(doc, actual)) {
+        } else if (convertedAsTheEngineConverts(doc, actual, Shape.DOCUMENT)) {
             counts[3]++;
         } else {
             counts[1]++;

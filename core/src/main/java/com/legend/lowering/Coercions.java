@@ -5,7 +5,9 @@ package com.legend.lowering;
 
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.Multiplicity;
+import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 
@@ -65,8 +67,7 @@ final class Coercions {
                         .multiplicity().requireBounded("toOne operand");
                 // STATICALLY empty ([] literal): pure raises — size 0
                 if (m.upper() != null && m.upper() == 0) {
-                    return SqlExpr.Call.of(SqlFn.ERROR, SqlExpr.RaiseText.placed(
-                            com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]"));
+                    return ofNoValue();
                 }
                 if (args.get(0) instanceof SqlExpr.TaggedList mixed) {
                     // the one element of a list whose elements carry their kinds: the element at its one position,
@@ -75,24 +76,18 @@ final class Coercions {
                             Scalars.exactSize(n.args().get(0))));
                 }
                 // VALUE-LANE collections raise pure's size error in the
-                // database. Lane from the TYPED OPERAND (CollectionLanes
-                // — audit §1a); the guard counts the COMPACTED carrier;
-                // scalar-carried ifs FLOW (no list to count).
-                if (m.isMany() && CollectionLanes.valueLane(n.args().get(0))
-                        && !CollectionLanes.scalarCarriedIf(
-                                n.args().get(0))) {
-                    return new SqlExpr.CheckedOne(
-                            new SqlExpr.CompactList(args.get(0)), false, false,
-                            Scalars.exactSize(n.args().get(0)));
-                }
-                // a LIST-producing call over the relation lane (a raw grid's
-                // rows.values — getH2Versions): the SQL value IS a list, so
-                // toOne is its one element, checked
-                if (m.isMany() && args.get(0) instanceof SqlExpr.Call lc
-                        && lc.fn().producesList()) {
-                    return new SqlExpr.CheckedOne(
-                            new SqlExpr.CompactList(args.get(0)), false, false,
-                            Scalars.exactSize(n.args().get(0)));
+                // database (CollectionLanes, audit §1a; a scalar-carried
+                // if FLOWS, no list to count), and so does any operand
+                // whose SQL is a list (a group's values, an if with a
+                // list on a side, a raw grid's rows.values): toOne is
+                // its one element. The guard counts the COMPACTED carrier
+                if (m.isMany() && (CollectionLanes.valueLane(n.args().get(0))
+                                && !CollectionLanes.scalarCarriedIf(n.args().get(0))
+                                && !CollectionLanes.oneOrItsDefault(n.args().get(0))
+                        || args.get(0) instanceof SqlExpr.Call lc && lc.fn().producesList()
+                        || Equalities.aList(args.get(0)))) {
+                    return new SqlExpr.CheckedOne(args.get(0) instanceof SqlExpr.CompactList ? args.get(0)
+                            : new SqlExpr.CompactList(args.get(0)), false, false, Scalars.exactSize(n.args().get(0)));
                 }
                 // VALUE-LANE [0..1] (user ruling 2026-08-26, "if not
                 // relational, follow the type system literally"): a
@@ -108,7 +103,8 @@ final class Coercions {
                         && CollectionLanes.valueLane(n.args().get(0))
                         && !CollectionLanes.scalarCarriedIf(
                                 n.args().get(0))) {
-                    return Scalars.guarded(n,
+                    return args.get(0) instanceof SqlExpr.NullLit && Scalars.checked(n) ? ofNoValue()
+                            : Scalars.guarded(n,
                             new SqlExpr.Call(SqlFn.IS_NULL,
                                     List.of(args.get(0))),
                             SqlExpr.RaiseText.placed(com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]"),
@@ -147,11 +143,7 @@ final class Coercions {
                 }
                 com.legend.sql.RaiseKind k = com.legend.sql.RaiseKind.valueOf(kind.value());
                 // its operands: the two types, or a match's value's type alone
-                com.legend.sql.SqlExpr raised = PureSql.raise(new com.legend.sql.SqlExpr.RaiseText(k,
-                        List.of(from, to)), n.pos());
-                return n.info().type() instanceof com.legend.compiler.element.type.Type.Primitive p && p != com.legend.compiler.element.type.Type.Primitive.BOOLEAN
-                        ? new com.legend.sql.SqlExpr.Cast(raised, PureSql.type(p), com.legend.sql.SqlExpr.Reason.RAISE)
-                        : raised;
+                return raisedAs(PureSql.raise(new com.legend.sql.SqlExpr.RaiseText(k, List.of(from, to)), n.pos()), n);
             });
         }
         // assertRaise -- an in-body assert's failure with no message of its caller's (Lite.ASSERT_RAISE, item 3's S6,
@@ -165,11 +157,7 @@ final class Coercions {
                         && k != com.legend.sql.RaiseKind.ASSERT_NOT_EMPTY) {
                     throw new IllegalStateException("assertRaise's argument is the guard's assert kind: " + args);
                 }
-                com.legend.sql.SqlExpr raised = PureSql.raise(new com.legend.sql.SqlExpr.RaiseText(k, List.of()),
-                        n.pos());
-                return n.info().type() instanceof com.legend.compiler.element.type.Type.Primitive p && p != com.legend.compiler.element.type.Type.Primitive.BOOLEAN
-                        ? new com.legend.sql.SqlExpr.Cast(raised, PureSql.type(p), com.legend.sql.SqlExpr.Reason.RAISE)
-                        : raised;
+                return raisedAs(PureSql.raise(new com.legend.sql.SqlExpr.RaiseText(k, List.of()), n.pos()), n);
             });
         }
         for (com.legend.model.FunctionId f : Pure.AT_LEGEND_LITE_CELL_TEXT) {
@@ -187,12 +175,12 @@ final class Coercions {
                     return SqlExpr.Call.of(SqlFn.ERROR, SqlExpr.RaiseText.placed(
                             com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1..*]"));
                 }
-                // TYPED-operand lane — exactly as toOne above
-                if (m.isMany() && CollectionLanes.valueLane(n.args().get(0))
-                        && !CollectionLanes.scalarCarriedIf(
-                                n.args().get(0))) {
-                    return new SqlExpr.CheckedOne(
-                            new SqlExpr.CompactList(args.get(0)), false,
+                // TYPED-operand lane, as toOne above; and a group's values
+                if (m.isMany() && (CollectionLanes.valueLane(n.args().get(0))
+                                && !CollectionLanes.scalarCarriedIf(n.args().get(0))
+                        || compacted(args.get(0)))) {
+                    return new SqlExpr.CheckedOne(args.get(0) instanceof SqlExpr.CompactList ? args.get(0)
+                            : new SqlExpr.CompactList(args.get(0)), false,
                             true /* at least one */, Scalars.exactSize(n.args().get(0)));
                 }
                 if (m.isMany()) {
@@ -203,5 +191,30 @@ final class Coercions {
                 return new SqlExpr.ArrayLit(List.of(args.get(0)));
             });
         }
+    }
+
+    /** The error of a {@code toOne()} of no value. */
+    private static SqlExpr ofNoValue() {
+        return SqlExpr.Call.of(SqlFn.ERROR, SqlExpr.RaiseText.placed(
+                com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]"));
+    }
+
+    /** {@code argument}, what a function reads of {@code n}: an error is typed as the value it stands for, for DuckDB
+     *  answers a function of an error of no type with no value, and raises nothing. */
+    static SqlExpr asRead(SqlExpr argument, TypedSpec n) {
+        return argument instanceof SqlExpr.Call c && c.fn() == SqlFn.ERROR ? raisedAs(argument, n) : argument;
+    }
+
+    /** {@code raised}, an error, typed as the value {@code n} gives. */
+    private static SqlExpr raisedAs(SqlExpr raised, TypedSpec n) {
+        return n.info().type() instanceof Type.Primitive p && p != Type.Primitive.BOOLEAN
+                ? new SqlExpr.Cast(raised, PureSql.type(p), SqlExpr.Reason.RAISE) : raised;
+    }
+
+    /** A list in place that the lowering has dropped the empty slots of, a group's values ({@link GroupLists}), or a
+     *  list function over one: its size is Pure's. Not a subquery's rows, nor a list as a column holds it. */
+    private static boolean compacted(SqlExpr e) {
+        return e instanceof SqlExpr.CompactList list && !(list.list() instanceof SqlExpr.ScalarSubquery)
+                || e instanceof SqlExpr.Call c && c.fn().producesList() && compacted(c.args().get(0));
     }
 }

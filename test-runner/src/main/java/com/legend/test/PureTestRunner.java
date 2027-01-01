@@ -103,6 +103,9 @@ public final class PureTestRunner implements AutoCloseable {
     private final List<String> sharedSetups;
     private final Map<String, List<String>> setupsByPackage;
     private final TestObserver observer;
+    /** What the model's build said of each element it had a remark on, by the element's key: read only to say why
+     *  a test's function could not be taken, never to decide that it cannot run. */
+    private final Map<String, String> walls;
 
     private com.legend.exec.Sessions.@com.legend.base.Nullable Session sessionConn;
     private @com.legend.base.Nullable String sessionPkg;
@@ -133,6 +136,15 @@ public final class PureTestRunner implements AutoCloseable {
     public PureTestRunner(ModelContext ctx, String runtimeFqn, Sessions sessions,
             List<String> sharedSetups, Map<String, List<String>> setupsByPackage, TestObserver observer,
             ExecuteOptions judging) {
+        this(ctx, runtimeFqn, sessions, sharedSetups, setupsByPackage, observer, judging, Map.of());
+    }
+
+    /** @param walls the model's build's remarks ({@code Compiler.BuiltModule.walls()}): where the model cannot
+     *               give a test's function, the failure says the build's remark on it */
+    public PureTestRunner(ModelContext ctx, String runtimeFqn, Sessions sessions,
+            List<String> sharedSetups, Map<String, List<String>> setupsByPackage, TestObserver observer,
+            ExecuteOptions judging, Map<String, String> walls) {
+        this.walls = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(walls));
         this.ctx = ctx;
         this.runtimeFqn = runtimeFqn;
         this.sessions = sessions;
@@ -303,6 +315,19 @@ public final class PureTestRunner implements AutoCloseable {
         return bodyShapes.get(fqn);
     }
 
+    /** Why the model could not give {@code t}'s function. The build's own remark on the function leads, where it
+     *  made one: a function whose names did not resolve stays as written, and what the model then says of it is
+     *  about that text. The model's own words follow, since the build's remark may be of something else that did not
+     *  stop the function (a profile the model does not hold). */
+    private String notCompiled(PureTests.TestCase t, RuntimeException e) {
+        String wall = walls.get(com.legend.model.ParsedModel.keyOf(t.fn()));
+        if (wall == null) {
+            wall = walls.get(t.fqn());
+        }
+        String said = String.valueOf(e.getMessage());
+        return wall == null || wall.equals(said) ? said : wall + " (taking it from the model: " + said + ")";
+    }
+
     /** Run one test: its package session (opened on demand), its setups once,
      *  its body through the platform, one result. */
     public Result run(PureTests.TestCase t) {
@@ -312,16 +337,19 @@ public final class PureTestRunner implements AutoCloseable {
         if (!t.pkg().equals(sessionPkg)) {
             beginSession(t.pkg());
         }
-        List<ValueSpecification> body = t.fn().body();
         // the platform's facts about the program decide the session: a test
         // that seeds inline CSV data gets a private workspace
         ValueSpecification resolved;
         com.legend.TypedQuery admitted;
         com.legend.testexecutionplan.BodyFacts facts;
+        List<ValueSpecification> body = null;
         try {
+            body = PureTests.body(ctx, t);
             resolved = Compiler.resolveQuery(List.copyOf(body), t.imports(), ctx);
         } catch (RuntimeException e) {
-            return new Result(t.fqn(), Status.FAIL, List.of(), "resolve: " + whole(e.getMessage()));
+            // with no body, it is the model that could not give the function
+            return new Result(t.fqn(), Status.FAIL, List.of(),
+                    "resolve: " + whole(body == null ? notCompiled(t, e) : e.getMessage()));
         }
         try {
             // the body's facts as the test planner states them, data: the record its plan carries (C5-J item 2,

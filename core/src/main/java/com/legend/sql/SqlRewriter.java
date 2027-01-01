@@ -17,6 +17,12 @@ import java.util.List;
  */
 public abstract class SqlRewriter {
 
+    /** A select before its parts are walked, which is walked as this answers it: {@link #select} is called for it when they have
+     *  been. Default: identity. */
+    protected SqlSelect enter(SqlSelect s) {
+        return s;
+    }
+
     // ---- hooks (post-children; default identity) ----
 
     protected SqlQuery select(SqlSelect s) {
@@ -33,12 +39,23 @@ public abstract class SqlRewriter {
         return w;
     }
 
+    /** One common table expression, its query rewritten: called before what reads it is walked, so a pass can carry the
+     *  expression's columns to its readers. Default: identity. */
+    protected SqlWith.Cte cte(SqlWith.Cte c) {
+        return c;
+    }
+
     protected SqlSource source(SqlSource s) {
         return s;
     }
 
     protected SqlExpr expr(SqlExpr e) {
         return e;
+    }
+
+    /** The rows, rewritten, that {@code value}, rewritten, is looked for among or compared with. Default: identity. */
+    protected SqlQuery among(SqlExpr value, SqlQuery rows) {
+        return rows;
     }
 
     /** Entry point for the RENDERER'S pass loop: sees the statement
@@ -53,7 +70,8 @@ public abstract class SqlRewriter {
 
     public final SqlQuery rewrite(SqlQuery q) {
         return switch (q) {
-            case SqlSelect s -> {
+            case SqlSelect entered -> {
+                SqlSelect s = enter(entered);
                 List<SqlSelect.Projection> ps = mapList(s.projections(), p -> {
                     SqlExpr e2 = rewriteExpr(p.expr());
                     return e2 == p.expr() ? p
@@ -85,7 +103,7 @@ public abstract class SqlRewriter {
             case SqlWith w -> {
                 List<SqlWith.Cte> cs = mapList(w.ctes(), c -> {
                     SqlQuery q2 = rewrite(c.query());
-                    return q2 == c.query() ? c : new SqlWith.Cte(c.name(), q2, c.materialized());
+                    return cte(q2 == c.query() ? c : new SqlWith.Cte(c.name(), q2, c.materialized()));
                 });
                 SqlQuery b2 = rewrite(w.body());
                 yield with(cs == w.ctes() && b2 == w.body() ? w : w.with(cs, b2));
@@ -98,6 +116,8 @@ public abstract class SqlRewriter {
             case SqlSource.Dual d -> d;
             case SqlSource.Table t -> t;
             case SqlSource.Cte c -> c;
+            case SqlSource.Held h -> h;   // a table the session holds: a leaf
+            case SqlSource.Deployed d -> d.with(this::rewriteExpr);
             case SqlSource.SourceUrl u -> u;
             case SqlSource.RawSql r -> r;   // carried text: a leaf
             // a raw grid's report: its grid is a lowered query, rewritten as any subselect is (the seam program's
@@ -111,6 +131,11 @@ public abstract class SqlRewriter {
                 SqlQuery i = rewrite(sub.inner());
                 yield i == sub.inner() ? sub
                         : new SqlSource.Subselect(i, sub.alias(), sub.frameName());
+            }
+            case SqlSource.Unpivot up -> {
+                SqlQuery rows = rewrite(up.rows());
+                yield rows == up.rows() ? up
+                        : new SqlSource.Unpivot(rows, up.column(), up.value(), up.name(), up.alias());
             }
             case SqlSource.ListElements le -> {
                 SqlExpr list = rewriteExpr(le.list());
@@ -246,12 +271,12 @@ public abstract class SqlRewriter {
             }
             case SqlExpr.InSubquery i -> {
                 SqlExpr v = rewriteExpr(i.value());
-                SqlQuery sub = rewrite(i.subquery());
+                SqlQuery sub = among(v, rewrite(i.subquery()));
                 yield v == i.value() && sub == i.subquery() ? i : new SqlExpr.InSubquery(v, sub);
             }
             case SqlExpr.Quantified q -> {
                 SqlExpr v = rewriteExpr(q.value());
-                SqlQuery sub = rewrite(q.subquery());
+                SqlQuery sub = among(v, rewrite(q.subquery()));
                 yield v == q.value() && sub == q.subquery() ? q
                         : new SqlExpr.Quantified(v, q.comparison(), q.quantifier(), sub);
             }
@@ -292,7 +317,7 @@ public abstract class SqlRewriter {
                     cs.add(x);
                 }
                 // its kind kept, its operands rewritten (its words as data went with B2b's S7a, 2026-11-25)
-                yield same ? r : new SqlExpr.RaiseText(r.kind(), cs);
+                yield same ? r : new SqlExpr.RaiseText(r.kind(), cs, r.among());
             }
             case SqlExpr.Tagged t -> {
                 java.util.List<SqlExpr> cs = new java.util.ArrayList<>();
@@ -329,10 +354,10 @@ public abstract class SqlRewriter {
             }
             case SqlExpr.JsonArrayAgg ja -> {
                 SqlExpr v = rewriteExpr(ja.value());
-                List<SqlExpr.JsonArrayAgg.Key> ks = mapList(ja.orderKeys(), k -> {
+                List<SqlSelect.SortKey> ks = mapList(ja.orderKeys(), k -> {
                     SqlExpr e2 = rewriteExpr(k.expr());
-                    return e2 == k.expr() ? k
-                            : new SqlExpr.JsonArrayAgg.Key(e2, k.desc());
+                    return e2 == k.expr() ? k : new SqlSelect.SortKey(
+                            e2, k.ascending(), k.nullOrder(), k.outputName());
                 });
                 yield v == ja.value() && ks == ja.orderKeys() ? ja
                         : new SqlExpr.JsonArrayAgg(v, ks);
@@ -402,7 +427,7 @@ public abstract class SqlRewriter {
     }
 
     /** Element-wise map preserving LIST identity when nothing changed. */
-    private static <T> List<T> mapList(List<T> xs,
+    protected static <T> List<T> mapList(List<T> xs,
             java.util.function.UnaryOperator<T> f) {
         List<T> out = null;
         for (int i = 0; i < xs.size(); i++) {

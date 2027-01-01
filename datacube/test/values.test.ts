@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  dayText, decimalText, exactInteger, exactSum, parseExact, timeText, timestampFromText, timestampText,
+  byNumber, dayText, decimalText, exactInteger, exactSum, heldIn, timeText, timestampFromText, timestampText,
 } from '../../engine-client/src/values.ts';
+import { parseExact } from '../../engine-client/src/exact-json.ts';
+import { exactCells } from '../../engine-client/src/exact-cells.ts';
 
 describe('calendar days and timestamps, exactly', () => {
   it('a day is its calendar day: year 45 stays year 45, and before the epoch is fine', () => {
@@ -48,6 +50,38 @@ describe('numbers, exactly', () => {
     assert.equal(exactSum(['12345678901234567.89', '1.01']), '12345678901234568.90');
     assert.equal(exactSum([9007199254740993n, 1]), '9007199254740994');
     assert.equal(exactSum([0.1, 0.2]), '0.3');
+  });
+
+  it('puts numbers in order by all their digits, a decimal its text', () => {
+    const inOrder = (...cells: unknown[]): unknown[] => cells.sort(byNumber);
+    assert.deepEqual(inOrder('10.5', '9.5', '-1.25', '100'), ['-1.25', '9.5', '10.5', '100']);
+    assert.deepEqual(inOrder('12345678901234567.90', '12345678901234567.89', 9007199254740993n, 9007199254740992),
+      [9007199254740992, 9007199254740993n, '12345678901234567.89', '12345678901234567.90']);
+    assert.deepEqual(inOrder(2.5e-7, 1, -3.5e-7, 0.5), [-3.5e-7, 2.5e-7, 0.5, 1]);
+    assert.deepEqual(inOrder(3, NaN, 1, 'NaN', Infinity, 2, -Infinity), [-Infinity, 1, 2, 3, Infinity, NaN, 'NaN']);
+    assert.equal(byNumber('1.50', '1.5'), 0);
+  });
+
+  it("has a Decimal column's cells as their text, a whole one too, and a Number column's whole ones as whole numbers", () => {
+    // an enumeration's column is typed by its path
+    const columns = [{ type: 'Decimal' }, { type: 'Integer' }, { type: 'Number' }, { type: 'trading::Side' }];
+    assert.deepEqual(exactCells(columns, [[7, 7, 7, 'BUY'], ['7.50', 9007199254740993n, '7.50', '7'], [9007199254740993n, 1, 0.5, null], [null, null, null, null],
+      ['7', 1, '-7', 'SELL'], ['0', 0, '9007199254740993', '']]),
+      [['7', 7, 7, 'BUY'], ['7.50', 9007199254740993n, '7.50', '7'], ['9007199254740993', 1, 0.5, null], [null, null, null, null],
+        ['7', 1, -7, 'SELL'], ['0', 0, 9007199254740993n, '']]);
+    const other = [{ type: 'Integer' }];
+    const rows = [[1]];
+    assert.equal(exactCells(other, rows), rows);
+  });
+
+  it('reads what a cell holds that is said by its JSON', () => {
+    const held: [string, unknown][] = [
+      ['"say \\"a\\""', 'say "a"'], ['""', ''], ['"1"', '1'], ['true', true], ['false', false], ['null', null],
+      ['7', 7], ['-7', -7], ['9007199254740993', 9007199254740993n], ['2.50', 2.5], ['-0.5', -0.5], ['-0.0', -0], ['120.0', 120],
+      ['1.5e-7', 1.5e-7], ['0.00000015', 1.5e-7], ['2.500000000000000e+00', 2.5], ['100000000000000000000.5', '100000000000000000000.5'],
+      ['NaN', 'NaN'], ['"NaN"', 'NaN'], ['-Infinity', '-Infinity'], ['{"a":1}', '{"a":1}'], ['[1,"b"]', '[1,"b"]'],
+    ];
+    assert.deepEqual(held.map(([json]) => heldIn(json)), held.map(([, value]) => value));
   });
 
   it('JSON keeps every digit: a big integer is a bigint, a long decimal its text', () => {

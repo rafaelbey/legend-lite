@@ -493,7 +493,7 @@ public final class DatabaseJudge {
         BodyDriver.WrappedSide w = pv.side() != null ? pv.side()
                 : constantSide(pv.answered(), s, rider, false, env, env);
         if (w == null) {
-            return new SideRows(null, rider, "host-value side: " + describe(pv.answered()));
+            return new SideRows(null, null, rider, "host-value side: " + describe(pv.answered()));
         }
         if (needCanon && (rider.declined() != null || w.shape() == com.legend.plan.ResultShape.GRAPH)) {
             // a decline is the database judge's own word only for a side the database could run: a side the dialect
@@ -502,10 +502,10 @@ public final class DatabaseJudge {
             // UNJUDGED where the host judge, and the ledger, read the dialect's UNNEST refusal); planning only, a
             // render with nothing sent
             env.dialect().renderStatement(env.read(w.plan()));
-            return new SideRows(w, rider, rider.declined() != null ? "side: " + rider.declined()
+            return new SideRows(w, pv.root(), rider, rider.declined() != null ? "side: " + rider.declined()
                     : "graph AssertVerdicts.side (leg 3.2)");
         }
-        return new SideRows(w, rider, null);
+        return new SideRows(w, pv.root(), rider, null);
     }
 
     /** Whether a side is a Map or a List: a value with no identity on any carrier ({@code eq}'s refusal). */
@@ -867,7 +867,7 @@ public final class DatabaseJudge {
 
     /** A planned side for the predicate forms, or a reason it could not be. */
     public record SideRows(BodyDriver.@com.legend.base.Nullable WrappedSide side,
-            @com.legend.base.Nullable CanonRider rider,
+            @com.legend.base.Nullable TypedSpec root, @com.legend.base.Nullable CanonRider rider,
             @com.legend.base.Nullable String why) {
         /** The environment a statement over this side runs in: the side's own
          * session when it reads a store, the body's otherwise. */
@@ -1127,20 +1127,12 @@ public final class DatabaseJudge {
     };
 
     /** {@code assertJsonStringsEqual(golden, actual)}: the document the database built against
-     * the golden's canonical text (compact, keys sorted on both sides), the engine's root
-     * {@code [x] ≡ x} applied to the golden at compile time when the query root is
-     * many-valued; an unsorted many-valued root is a MULTISET of root objects. */
+     * the golden's canonical text (compact, keys sorted on both sides, each array with no order
+     * of its own in one fixed order: {@link JsonArrayOrder}); an unsorted many-valued root is a
+     * MULTISET of root objects. */
     static TypedSide jsonStringsEqual(String name, List<TypedSpec> args,
             List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
             @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-        // bucket 3: the document the database built against the
-        // golden's CANONICAL text — compact, keys sorted on both
-        // sides (the verdict plan's objects through JsonKeyOrder),
-        // the engine's root [x] ≡ x applied to the golden at
-        // compile time when the query root is many-valued; bytes
-        // decide. Measured first (2026-09-19): 81 byte-equal as
-        // built, 69 key order, 15 root envelope, 9 whitespace, 1
-        // root order (unsorted chain — the collections leg).
         // the golden, through its let and the pretty-print natives
         // (identity up to whitespace), to the literal chain
         String goldenText = com.legend.compiler.spec.AssertConditions
@@ -1162,11 +1154,8 @@ public final class DatabaseJudge {
         }
         TypedSpec actualJson = com.legend.compiler.spec.AssertConditions
                 .throughJsonPrettyPrint(AssertVerdicts.chaseLets(args.get(1), letPrefix));
-        // TYPED (item 3's S4, the last families): the document built with its keys sorted against the golden's canonical
-        // text (the user's ruling, 2026-11-03: no [x] for x -- a document serialized otherwise than the engine
-        // serializes it is the serializer's to fix); a root the query does not order is a MULTISET of root objects, the
-        // golden's root elements against the document's, under the host's own test (HostJudgments.jsonOf: the actual's
-        // OrderView INCIDENTAL), the document as its plan writes it riding the failure
+        // no [x] for x (the user's ruling, 2026-11-03): a document serialized otherwise than the engine serializes it is
+        // the serializer's to fix. The document as its plan writes it rides the failure
         // a literal actual is read and canonicalized at planning as the golden is (a constant folded; the audit of
         // 946d16f2: its keys were compared in their written order); a computed one the database builds keys sorted
         TypedSpec writtenActual = actualJson;
@@ -1178,11 +1167,13 @@ public final class DatabaseJudge {
         }
         SideRows ja = planSide(actualJson, false, false, true, letPrefix, specs, env, hook);
         SideRows jw = planSide(writtenActual, false, false, false, letPrefix, specs, env, hook);
-        SideRows je = planSide(com.legend.compiler.spec.AssertConditions.canonicalJsonGolden(goldenRead), true, false,
+        com.legend.testexecutionplan.JsonOrder root = JsonArrayOrder.root(
+                com.legend.compiler.spec.OrderView.of(args.get(1), letPrefix, hook));
+        com.legend.testexecutionplan.JsonOrder all = JsonArrayOrder.below(root, ja.root());
+        Object golden = JsonArrayOrder.fixed(goldenRead, all);
+        SideRows je = planSide(com.legend.compiler.spec.AssertConditions.canonicalJsonGolden(golden), true, false,
                 false, letPrefix, specs, env, hook);
-        boolean unordered = com.legend.compiler.spec.OrderView.of(args.get(1), letPrefix)
-                == com.legend.compiler.spec.OrderView.INCIDENTAL;
-        TypedSpec elements = unordered ? com.legend.compiler.spec.AssertConditions.jsonRootElements(goldenRead) : null;
+        TypedSpec elements = root.free() ? com.legend.compiler.spec.AssertConditions.jsonRootElements(golden) : null;
         SideRows jr = elements == null ? null : planSide(elements, true, false, false, letPrefix, specs, env, hook);
         BodyDriver.WrappedSide a = ja.side();
         BodyDriver.WrappedSide w = jw.side();
@@ -1211,8 +1202,6 @@ public final class DatabaseJudge {
             return unjudged(name, "json: a side with no typed value column");
         }
         com.legend.testexecutionplan.VerdictCensus.sqlRoute(name, "json-typed");
-        return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(unordered
-                ? com.legend.testexecutionplan.RootLoop.Family.JSON_UNORDERED_ROOT
-                : com.legend.testexecutionplan.RootLoop.Family.JSON, true, null, null, null, -1), ja.on(env));
+        return runTyped(name, typed, com.legend.testexecutionplan.RootLoop.Report.ofJson(all), ja.on(env));
     }
 }

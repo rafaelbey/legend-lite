@@ -35,7 +35,8 @@ class RefusalsNotCrashesTest {
     }
 
     private static String poison(Compiler.BuiltModule module, String mapping, String classFqn) {
-        return module.context().mappingPoison(mapping, classFqn).orElseThrow();
+        // (main e1ec68ff6f: a Withheld, the reason and the feature it is of; the reason is what was asked)
+        return module.context().mappingPoison(mapping, classFqn).orElseThrow().reason();
     }
 
     // ---- RelOpTranslator: a lambda argument, and its parameter, in a relational expression ----

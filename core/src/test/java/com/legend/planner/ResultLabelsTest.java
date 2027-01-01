@@ -109,8 +109,9 @@ class ResultLabelsTest {
         return out;
     }
 
-    /** The labels the database reports for {@code statement}'s columns, described before it runs. */
+    /** The labels the database reports for {@code statement}'s columns, as it answers them when it runs (described
+     *  before it ran until 2026-12-20: DuckDB 2 names a PIVOT's columns only when it runs it). */
     private static List<String> labels(Sessions.Session c, String statement) {
-        return Fixture.on(c).labels(statement);
+        return Fixture.on(c).answeredLabels(statement);
     }
 }

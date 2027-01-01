@@ -46,6 +46,27 @@ class SqlApiCallsTest {
         assertTrue(exchanges >= 15, "the corpus is read: " + exchanges);
     }
 
+    /** A session's calls, which the page's driver alone makes ({@code engine-client/test/warehouse-deployment.test.ts} has
+     *  it make them to a server): each statement of one names it, and a file's bytes are the driver's to add. */
+    @Test
+    void aSessionIsOpenedSentFilesAndStatementsAndClosed() {
+        assertEquals("{\"method\":\"POST\",\"path\":\"/sql/v1/sessions\",\"headers\":{\"Authorization\":\"Bearer t\","
+                + "\"Content-Type\":\"application/json\"},\"body\":\"{\\\"catalog\\\":\\\"main\\\",\\\"idleSeconds\\\":60}\"}",
+                SqlApiCalls.call("openSession", "{\"catalog\":\"main\",\"idleSeconds\":60,\"token\":\"t\"}"));
+        assertEquals("s1", Json.parseObject(SqlApiCalls.read("openSession", 200, "{\"sessionId\":\"s1\",\"catalog\":\"main\","
+                + "\"engine\":\"DuckDB\",\"engineVersion\":\"v2\"}")).getString("sessionId"));
+        Json.Obj submit = Json.parseObject(SqlApiCalls.call("submit",
+                "{\"sql\":\"SELECT 1\",\"catalog\":\"main\",\"sessionId\":\"s1\",\"token\":\"t\"}"));
+        assertEquals("s1", Json.parseObject(submit.getString("body")).getString("sessionId"));
+        assertEquals("{\"method\":\"PUT\",\"path\":\"/sql/v1/sessions/s1/files/ab\",\"headers\":{\"Authorization\":\"Bearer t\","
+                + "\"Content-Type\":\"application/octet-stream\"},\"body\":null}",
+                SqlApiCalls.call("sendFile", "{\"sessionId\":\"s1\",\"digest\":\"ab\",\"token\":\"t\"}"));
+        assertEquals("{\"path\":\"/data/sent/s1/ab\"}", SqlApiCalls.read("sendFile", 200, "{\"path\":\"/data/sent/s1/ab\"}"));
+        assertEquals("DELETE", Json.parseObject(SqlApiCalls.call("closeSession", "{\"sessionId\":\"s1\",\"token\":\"t\"}"))
+                .getString("method"));
+        assertEquals("{}", SqlApiCalls.read("closeSession", 200, "{\"sessionId\":\"s1\"}"));
+    }
+
     @Test
     void wrongArgumentsAndAnAnswerNotTheApisAreRefusalsNeverThrown() {
         assertEquals("BAD_REQUEST", error(SqlApiCalls.call("login", "{\"user\":1}")).getString("code"));

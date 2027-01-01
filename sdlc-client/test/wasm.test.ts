@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { SdlcClient } from '../src/client.ts';
 import { MemoryRecords, type Guard } from '../src/records.ts';
-import { WASM_API, wasmSdlcServer, type SdlcModule } from '../src/wasm-server.ts';
+import { WASM_API, WASM_DEPOT_API, wasmSdlcServer, type SdlcModule } from '../src/wasm-server.ts';
 import { conformance } from './conformance.ts';
 import { runfileDirUrl } from '../../tools/js/runfiles.mts';
 
@@ -107,6 +107,41 @@ describe("the page's SDLC, compiled from Java: what a page asks", () => {
     });
     const reloaded = new SdlcClient(WASM_API, (await wasmSdlcServer(await load(), records, user)).fetch);
     assert.deepEqual((await reloaded.projects()).map((x) => x.projectId), ['org.finos.lite.page:gone']);
+  });
+
+  it('fetches a version the site releases when something first reads it, once (D5)', async () => {
+    const fetched: string[] = [];
+    let served = false;
+    const released = (artifactId: string, pureCode: string) => ({ groupId: 'site', artifactId, versionId: '1.0.0', files: async () => {
+      fetched.push(artifactId);
+      if (artifactId === 'late' && !served) throw new Error('late.pure is not served');
+      return [{ path: `${artifactId}.pure`, pureCode }];
+    } });
+    const desk = 'Class demo::Desk\n{\n  name: String[1];\n}\n';
+    const page = await wasmSdlcServer(await load(), new MemoryRecords(), user,
+      [released('desk', desk), released('other', 'Class demo::Other {}\n'), released('late', 'Class demo::Late {}\n')]);
+    const files = async (artifactId: string): Promise<unknown> => (await page.depotFetch(`${WASM_DEPOT_API}/projects/dependencies/pure`, {
+      method: 'POST', body: JSON.stringify([{ groupId: 'site', artifactId, versionId: '1.0.0' }]),
+    })).json();
+    const known = await (await page.depotFetch(`${WASM_DEPOT_API}/project-configurations`)).json() as { artifactId: string; latestVersion: string }[];
+    assert.deepEqual(known.map((p) => [p.artifactId, p.latestVersion]), [['desk', '1.0.0'], ['other', '1.0.0'], ['late', '1.0.0']]);
+    assert.deepEqual(fetched, [], 'their names alone fetch none');
+    for (let i = 0; i < 2; i++) {
+      assert.deepEqual(await files('desk'), [{ groupId: 'site', artifactId: 'desk', versionId: '1.0.0', files: [{ path: 'desk.pure', pureCode: desk }] }]);
+    }
+    assert.deepEqual(fetched, ['desk'], 'the one read, once');
+    // the SDLC's call that reads one waits for it too: a workspace started from it, its elements its first commit
+    const sdlc = new SdlcClient(WASM_API, page.fetch);
+    const started = await page.fetch(`${WASM_API}/projects/${encodeURIComponent('site:other')}/workspaces/w`,
+      { method: 'POST', body: JSON.stringify({ releasedVersion: '1.0.0' }) });
+    assert.equal(started.status, 200, await started.clone().text());
+    assert.deepEqual((await sdlc.pure({ project: 'site:other', workspace: 'w' })).map((f) => f.path).length, 1);
+    assert.deepEqual(fetched, ['desk', 'other']);
+    // one that cannot be fetched is said to who asked, and asked for again by the next
+    await assert.rejects(files('late'), /late\.pure is not served/);
+    served = true;
+    assert.equal(((await files('late')) as { files: unknown[] }[])[0]!.files.length, 1);
+    assert.deepEqual(fetched, ['desk', 'other', 'late', 'late']);
   });
 
   it('two tabs over one store: each sees the other\'s saves, and neither writes over them (re-review C)', async () => {

@@ -1,0 +1,2089 @@
+@@seed U
+S|1|a|10
+S|2|b|20
+S|3|c|30
+R|2|rb|21
+R|9|rz|5
+E|1|1|x
+E|2|2|y
+E|3|9|z
+@@model U
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::R { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::SE { txt: String[1]; }
+Class t::T { k: Integer[1]; name: String[0..1]; only: String[0..1]; own: t::O[0..1]; parts: t::P[*]; twice() { $this.k * 2 }: Integer[1]; onlyUp() { $this.only->toOne()->toUpper() }: String[1]; }
+Class t::O { loud: String[1]; }
+Class t::P { txt: String[1]; }
+Class t::MT { k: Integer[1]; own: t::O[0..1]; parts: t::P[*]; }
+Class t::GT { k: Integer[1]; own: t::O[0..1]; name: String[0..1]; }
+Class t::CT [ big: $this.k > 1 ] { k: Integer[1]; own: t::O[0..1]; }
+Class t::Holder { k: Integer[1]; t: t::T[*]; m: t::MT[*]; }
+Class t::Sup { k: Integer[1]; own: t::O[0..1]; }
+Class t::SubA extends t::Sup { a: String[1]; }
+Class t::SubB extends t::Sup { b: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table R (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+  Join RE (R.K = E.KEY)
+  Join RO (R.K = {target}.K)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE }
+  *t::R: Relational { ~mainTable [t::DB]R k: [t::DB]R.K, name: [t::DB]R.NAME, amt: [t::DB]R.AMT, es: [t::DB]@RE }
+  *t::SE: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  t::T[ta]: Pure { ~src t::S k: $src.k, name: $src.name, only: $src.name, own[oa]: $src, parts[pa]: $src.es }
+  t::T[tb]: Pure { ~src t::R k: $src.k, name: $src.name, own[ob]: $src, parts[pb]: $src.es }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(ta, tb) }
+  t::MT[ma]: Pure { ~src t::S k: $src.k, own[oa]: $src, parts[pa]: $src.es }
+  t::MT[mb]: Relational { ~mainTable [t::DB]R k: [t::DB]R.K, own[or]: [t::DB]@RO, parts[pr]: [t::DB]@RE }
+  *t::MT: Operation { meta::pure::router::operations::special_union_OperationSetImplementation_1__SetImplementation_MANY_(ma, mb) }
+  t::GT[ga]: Pure { ~src t::S k: $src.k, own[oa]: $src }
+  t::GT[gb]: Pure { ~src t::R k: $src.k, name: $src.name }
+  *t::GT: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([ga, gb], {ga: t::S[1], gb: t::R[1] | $ga.k == $gb.k}) }
+  t::CT[ca]: Pure { ~src t::S k: $src.k, own[oa]: $src }
+  t::CT[cb]: Pure { ~src t::R k: $src.k, own[ob]: $src }
+  *t::CT: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(ca, cb) }
+  *t::O[oa]: Pure { ~src t::S loud: $src.name->toUpper() }
+  t::O[ob]: Pure { ~src t::R loud: 'r' + $src.name }
+  t::O[or]: Relational { ~mainTable [t::DB]R loud: [t::DB]R.NAME }
+  *t::P[pa]: Pure { ~src t::SE txt: 'a' + $src.txt }
+  t::P[pb]: Pure { ~src t::SE txt: 'b' + $src.txt }
+  t::P[pr]: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  *t::Holder: Pure { ~src t::S k: $src.k }
+  t::SubA[sa]: Pure { ~src t::S k: $src.k, own[oa]: $src, a: $src.name }
+  t::SubB[sb]: Pure { ~src t::R k: $src.k, own[ob]: $src, b: $src.name }
+  *t::Sup: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q U leaf t::RT
+t::T.all()->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[{"k":1,"name":"a"}]
+[{"k":2,"name":"b"}]
+[{"k":2,"name":"rb"}]
+[{"k":3,"name":"c"}]
+[{"k":9,"name":"rz"}]
+@@q U leaf_only t::RT
+t::T.all()->graphFetch(#{t::T{k,only}}#)->serialize(#{t::T{k,only}}#)
+@@a
+[{"k":1,"only":"a"}]
+[{"k":2,"only":"b"}]
+[{"k":2,"only":null}]
+[{"k":3,"only":"c"}]
+[{"k":9,"only":null}]
+@@q U derived t::RT
+t::T.all()->graphFetch(#{t::T{k,twice()}}#)->serialize(#{t::T{k,twice()}}#)
+@@a
+[{"k":1,"twice()":2}]
+[{"k":2,"twice()":4}]
+[{"k":2,"twice()":4}]
+[{"k":3,"twice()":6}]
+[{"k":9,"twice()":18}]
+@@q U derived_left_out t::RT
+t::T.all()->graphFetch(#{t::T{k,onlyUp()}}#)->serialize(#{t::T{k,onlyUp()}}#)
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q U own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[{"k":1,"own":{"loud":"A"}}]
+[{"k":2,"own":{"loud":"B"}}]
+[{"k":2,"own":{"loud":"rrb"}}]
+[{"k":3,"own":{"loud":"C"}}]
+[{"k":9,"own":{"loud":"rrz"}}]
+@@q U parts t::RT
+t::T.all()->graphFetch(#{t::T{k,parts{txt}}}#)->serialize(#{t::T{k,parts{txt}}}#)
+@@a
+[{"k":1,"parts":[{"txt":"ax"}]}]
+[{"k":2,"parts":[{"txt":"ay"}]}]
+[{"k":2,"parts":[{"txt":"by"}]}]
+[{"k":3,"parts":[]}]
+[{"k":9,"parts":[{"txt":"bz"}]}]
+@@q U own_filter t::RT
+t::T.all()->filter(t|$t.k == 2)->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[{"k":2,"own":{"loud":"B"}}]
+[{"k":2,"own":{"loud":"rrb"}}]
+@@q U own_filter_only t::RT
+t::T.all()->filter(t|$t.only == 'a')->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[{"k":1,"own":{"loud":"A"}}]
+@@q U leaf_filter_only t::RT
+t::T.all()->filter(t|$t.only == 'a')->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@a
+[{"k":1}]
+@@q U leaf_filter_only_empty t::RT
+t::T.all()->filter(t|$t.only->isEmpty())->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@a
+[{"k":2}]
+[{"k":9}]
+@@q U leaf_sort t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[{"k":1,"name":"a"}]
+[{"k":2,"name":"b"}]
+[{"k":2,"name":"rb"}]
+[{"k":3,"name":"c"}]
+[{"k":9,"name":"rz"}]
+@@q U own_sort t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[{"k":1,"own":{"loud":"A"}}]
+[{"k":2,"own":{"loud":"B"}}]
+[{"k":2,"own":{"loud":"rrb"}}]
+[{"k":3,"own":{"loud":"C"}}]
+[{"k":9,"own":{"loud":"rrz"}}]
+@@q U leaf_limit t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[{"k":1,"name":"a"}]
+[{"k":2,"name":"b"}]
+@@q U own_limit t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[{"k":1,"own":{"loud":"A"}}]
+[{"k":2,"own":{"loud":"B"}}]
+@@q U limit_filter t::RT
+t::T.all()->limit(4)->filter(t|$t.k == 2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[{"k":2,"name":"b"}]
+[{"k":2,"name":"rb"}]
+@@q U checked t::RT
+t::CT.all()->graphFetchChecked(#{t::CT{k}}#)->serialize(#{t::CT{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"k":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":3}},"value":{"k":3}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":9}},"value":{"k":9}}]
+[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"source":{"defects":[],"value":{"k":1}},"value":{"k":1}}]
+@@q U checked_own t::RT
+t::CT.all()->graphFetchChecked(#{t::CT{k,own{loud}}}#)->serialize(#{t::CT{k,own{loud}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"k":2,"name":"b"}},"value":{"k":2,"own":{"loud":"B"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2,"name":"rb"}},"value":{"k":2,"own":{"loud":"rrb"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":3,"name":"c"}},"value":{"k":3,"own":{"loud":"C"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":9,"name":"rz"}},"value":{"k":9,"own":{"loud":"rrz"}}}]
+[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"source":{"defects":[],"value":{"k":1,"name":"a"}},"value":{"k":1,"own":{"loud":"A"}}}]
+@@q U mixed_leaf t::RT
+t::MT.all()->graphFetch(#{t::MT{k}}#)->serialize(#{t::MT{k}}#)
+@@a
+[{"k":1}]
+[{"k":2}]
+[{"k":2}]
+[{"k":3}]
+[{"k":9}]
+@@q U mixed_own t::RT
+t::MT.all()->graphFetch(#{t::MT{k,own{loud}}}#)->serialize(#{t::MT{k,own{loud}}}#)
+@@a
+[{"k":1,"own":{"loud":"A"}}]
+[{"k":2,"own":{"loud":"B"}}]
+[{"k":2,"own":{"loud":"rb"}}]
+[{"k":3,"own":{"loud":"C"}}]
+[{"k":9,"own":{"loud":"rz"}}]
+@@q U mixed_parts t::RT
+t::MT.all()->graphFetch(#{t::MT{k,parts{txt}}}#)->serialize(#{t::MT{k,parts{txt}}}#)
+@@a
+[{"k":1,"parts":[{"txt":"ax"}]}]
+[{"k":2,"parts":[{"txt":"ay"}]}]
+[{"k":2,"parts":[{"txt":"y"}]}]
+[{"k":3,"parts":[]}]
+[{"k":9,"parts":[{"txt":"z"}]}]
+@@q U project t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.name])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[1, a]
+[2, b]
+[2, rb]
+[3, c]
+[9, rz]
+@@q U project_only t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.only])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[1, a]
+[2, b]
+[2, null]
+[3, c]
+[9, null]
+@@q U project_own t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.own.loud])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[1, A]
+[2, B]
+[2, rrb]
+[3, C]
+[9, rrz]
+@@q U project_parts t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.parts.txt])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[1, ax]
+[2, ay]
+[2, by]
+[3, null]
+[9, bz]
+@@q U count t::RT
+t::T.all()->size()
+@@a
+[5]
+@@q U groupby t::RT
+t::T.all()->groupBy([t|$t.name], [agg(t|$t.k, y|$y->sum())], ['n', 's'])->sort('n')
+@@a
+[a, 1]
+[b, 2]
+[c, 3]
+[rb, 2]
+[rz, 9]
+@@q U first t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->first()->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[{"k":1,"name":"a"}]
+@@seed R
+S|1|a|10
+S|2|b|20
+S|3|c|30
+R|2|rb|21
+R|9|rz|5
+E|1|1|x
+E|2|2|y
+E|3|9|z
+@@model R
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::R { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::SE { txt: String[1]; s: t::S[0..1]; }
+Class t::T { k: Integer[1]; name: String[0..1]; only: String[0..1]; own: t::O[0..1]; parts: t::P[*]; twice() { $this.k * 2 }: Integer[1]; onlyUp() { $this.only->toOne()->toUpper() }: String[1]; }
+Class t::O { loud: String[1]; }
+Class t::P { txt: String[1]; }
+Class t::MT { k: Integer[1]; own: t::O[0..1]; parts: t::P[*]; }
+Class t::GT { k: Integer[1]; own: t::O[0..1]; name: String[0..1]; }
+Class t::CT [ big: $this.k > 1 ] { k: Integer[1]; own: t::O[0..1]; }
+Class t::Holder { k: Integer[1]; t: t::T[*]; m: t::MT[*]; }
+Class t::Box { k: Integer[1]; one: t::V[0..1]; all: t::V[*]; }
+Class t::V { k: Integer[1]; way: String[0..1]; only: String[0..1]; own: t::O[0..1]; parts: t::P[*]; }
+Class t::Box2 { k: Integer[1]; one: t::W[0..1]; all: t::W[*]; }
+Class t::W { k: Integer[1]; way: String[0..1]; }
+Class t::Box3 { k: Integer[1]; one: t::X[0..1]; }
+Class t::X { k: Integer[1]; way: String[0..1]; }
+Class t::BoxT { k: Integer[1]; t: t::T[0..1]; m: t::MT[0..1]; }
+Class t::Sup { k: Integer[1]; own: t::O[0..1]; }
+Class t::SubA extends t::Sup { a: String[1]; }
+Class t::SubB extends t::Sup { b: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table R (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+  Join RE (R.K = E.KEY)
+  Join RO (R.K = {target}.K)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE }
+  *t::R: Relational { ~mainTable [t::DB]R k: [t::DB]R.K, name: [t::DB]R.NAME, amt: [t::DB]R.AMT, es: [t::DB]@RE }
+  *t::SE: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT, s: [t::DB]@SE }
+  t::T[ta]: Pure { ~src t::S k: $src.k, name: $src.name, only: $src.name, own[oa]: $src, parts[pa]: $src.es }
+  t::T[tb]: Pure { ~src t::R k: $src.k, name: $src.name, own[ob]: $src, parts[pb]: $src.es }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(ta, tb) }
+  t::MT[ma]: Pure { ~src t::S k: $src.k, own[oa]: $src, parts[pa]: $src.es }
+  t::MT[mb]: Relational { ~mainTable [t::DB]R k: [t::DB]R.K, own[or]: [t::DB]@RO, parts[pr]: [t::DB]@RE }
+  *t::MT: Operation { meta::pure::router::operations::special_union_OperationSetImplementation_1__SetImplementation_MANY_(ma, mb) }
+  t::GT[ga]: Pure { ~src t::S k: $src.k, own[oa]: $src }
+  t::GT[gb]: Pure { ~src t::R k: $src.k, name: $src.name }
+  *t::GT: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([ga, gb], {ga: t::S[1], gb: t::R[1] | $ga.k == $gb.k}) }
+  t::CT[ca]: Pure { ~src t::S k: $src.k, own[oa]: $src }
+  t::CT[cb]: Pure { ~src t::R k: $src.k, own[ob]: $src }
+  *t::CT: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(ca, cb) }
+  *t::O[oa]: Pure { ~src t::S loud: $src.name->toUpper() }
+  t::O[ob]: Pure { ~src t::R loud: 'r' + $src.name }
+  t::O[or]: Relational { ~mainTable [t::DB]R loud: [t::DB]R.NAME }
+  *t::P[pa]: Pure { ~src t::SE txt: 'a' + $src.txt }
+  t::P[pb]: Pure { ~src t::SE txt: 'b' + $src.txt }
+  t::P[pr]: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  // two members that keep different objects of one class, their lines different
+  t::V[va]: Pure { ~src t::S ~filter $src.name == 'a' k: $src.k, way: 'A' + $src.name, only: $src.name, own[oa]: $src, parts[pa]: $src.es }
+  t::V[vb]: Pure { ~src t::S ~filter $src.name == 'b' k: $src.k * 10, way: 'B' + $src.name, own[oa]: $src, parts[pa]: $src.es }
+  *t::V: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(va, vb) }
+  // two members that both keep an object
+  t::W[wa]: Pure { ~src t::S k: $src.k, way: 'A' + $src.name }
+  t::W[wb]: Pure { ~src t::S ~filter $src.k > 1 k: $src.k, way: 'B' + $src.name }
+  *t::W: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(wa, wb) }
+  // two members apart by a comparison no literal shows
+  t::X[xa]: Pure { ~src t::S ~filter $src.k > 1 k: $src.k, way: 'A' + $src.name }
+  t::X[xb]: Pure { ~src t::S ~filter $src.k <= 1 k: $src.k, way: 'B' + $src.name }
+  *t::X: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(xa, xb) }
+  *t::Box: Pure { ~src t::SE k: $src.txt->length(), one: $src.s, all: $src.s }
+  *t::Box2: Pure { ~src t::SE k: $src.txt->length(), one: $src.s, all: $src.s }
+  *t::Box3: Pure { ~src t::SE k: $src.txt->length(), one: $src.s }
+  *t::BoxT: Pure { ~src t::S k: $src.k, t: $src, m: $src }
+  *t::Holder: Pure { ~src t::S k: $src.k }
+  t::SubA[sa]: Pure { ~src t::S k: $src.k, own[oa]: $src, a: $src.name }
+  t::SubB[sb]: Pure { ~src t::R k: $src.k, own[ob]: $src, b: $src.name }
+  *t::Sup: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q R sort_project t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->project(~[k: t|$t.k, n: t|$t.name])
+@@a
+[1, a]
+[2, b]
+[2, rb]
+[3, c]
+[9, rz]
+@@q R cut_project t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(4)->project(~[k: t|$t.k, n: t|$t.name])
+@@a
+[1, a]
+[2, b]
+[2, rb]
+[3, c]
+@@q R cut_filter_project t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(4)->filter(t|$t.k == 2)->project(~[k: t|$t.k, o: t|$t.own.loud])
+@@a
+[2, B]
+[2, rrb]
+@@q R cut_parts t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(4)->project(~[k: t|$t.k, p: t|$t.parts.txt])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q R cut_count t::RT
+t::T.all()->limit(4)->size()
+@@a
+[4]
+@@q R filter_count t::RT
+t::T.all()->filter(t|$t.k == 2)->size()
+@@a
+[2]
+@@q R cut_groupby t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(4)->groupBy([t|$t.k], [agg(t|$t, y|$y->count())], ['k','n'])->sort('k')
+@@a
+[1, 1]
+[2, 2]
+[3, 1]
+@@q R groupby_own t::RT
+t::T.all()->groupBy([t|$t.own.loud], [agg(t|$t.k, y|$y->sum())], ['o','s'])->sort('o')
+@@a
+[A, 1]
+[B, 2]
+[C, 3]
+[rrb, 2]
+[rrz, 9]
+@@q R sort_two t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->sortBy(t|$t.k)->project(~[k: t|$t.k, n: t|$t.name])
+@@a
+[1, a]
+[2, b]
+[2, rb]
+[3, c]
+[9, rz]
+@@q R drop_fetch t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->drop(3)->graphFetch(#{t::T{k,parts{txt}}}#)->serialize(#{t::T{k,parts{txt}}}#)
+@@a
+[{"k":2,"parts":[{"txt":"by"}]}]
+[{"k":9,"parts":[{"txt":"bz"}]}]
+@@q R slice_fetch t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->slice(1,3)->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@a
+[{"k":2}]
+[{"k":3}]
+@@q R sort_reverse t::RT
+t::T.all()->sortByReversed(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[{"k":2,"name":"rb"}]
+[{"k":9,"name":"rz"}]
+@@q R hop t::RT
+t::T.all().parts->project(~[x: p|$p.txt])->sort(~x->ascending())
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'parts' leads to as its rows, which is not supported yet
+@@q R hop_fetch t::RT
+t::T.all().own->graphFetch(#{t::O{loud}}#)->serialize(#{t::O{loud}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 't::T', reads the objects that 'own' leads to as its rows, which is not supported yet
+@@q R names t::RT
+t::T.all().name
+@@a
+[a]
+[b]
+[c]
+[rb]
+[rz]
+@@q R map t::RT
+t::T.all()->map(t|$t.k + 1)
+@@a
+[10]
+[2]
+[3]
+[3]
+[4]
+@@q R empty t::RT
+t::T.all()->filter(t|$t.k == 77)->isEmpty()
+@@a
+[true]
+@@q R then_relation t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.name])->filter(r|$r.k > 1)->groupBy(~k, ~c: r|$r.n: y|$y->count())->sort(~k->ascending())
+@@a
+[2, 2]
+[3, 1]
+[9, 1]
+@@q R exists_filter t::RT
+t::T.all()->filter(t|$t.parts->exists(p|$p.txt == 'by'))->project(~[k: t|$t.k])
+@@a
+[2]
+@@q R mixed_project t::RT
+t::MT.all()->project(~[k: t|$t.k, o: t|$t.own.loud])->sort([~k->ascending(), ~o->ascending()])
+@@a
+[1, A]
+[2, B]
+[2, rb]
+[3, C]
+[9, rz]
+@@q R mixed_count t::RT
+t::MT.all()->size()
+@@a
+[5]
+@@q R mixed_filter_own t::RT
+t::MT.all()->filter(t|$t.own.loud == 'rb')->project(~[k: t|$t.k])
+@@a
+[2]
+@@q R nav_way t::RT
+t::Box.all()->graphFetch(#{t::Box{k,one{k,way}}}#)->serialize(#{t::Box{k,one{k,way}}}#)
+@@a
+[{"k":1,"one":null}]
+[{"k":1,"one":{"k":1,"way":"Aa"}}]
+[{"k":1,"one":{"k":20,"way":"Bb"}}]
+@@q R nav_all t::RT
+t::Box.all()->graphFetch(#{t::Box{k,all{k,way,only}}}#)->serialize(#{t::Box{k,all{k,way,only}}}#)
+@@a
+[{"k":1,"all":[]}]
+[{"k":1,"all":[{"k":1,"way":"Aa","only":"a"}]}]
+[{"k":1,"all":[{"k":20,"way":"Bb","only":null}]}]
+@@q R nav_project t::RT
+t::Box.all()->project(~[k: b|$b.k, w: b|$b.one.way, o: b|$b.one.only])
+@@a
+[1, Aa, a]
+[1, Bb, null]
+[1, null, null]
+@@q R nav_filter t::RT
+t::Box.all()->filter(b|$b.one.way == 'Bb')->project(~[w: b|$b.one.k])
+@@a
+[20]
+@@q R nav_size t::RT
+t::Box.all()->project(~[k: b|$b.k, n: b|$b.all->size()])
+@@a
+[1, 0]
+[1, 1]
+[1, 1]
+@@q R nav_own t::RT
+t::Box.all()->graphFetch(#{t::Box{k,one{k,own{loud},parts{txt}}}}#)->serialize(#{t::Box{k,one{k,own{loud},parts{txt}}}}#)
+@@a
+[{"k":1,"one":null}]
+[{"k":1,"one":{"k":1,"own":{"loud":"A"},"parts":[{"txt":"ax"}]}}]
+[{"k":1,"one":{"k":20,"own":{"loud":"B"},"parts":[{"txt":"ay"}]}}]
+@@q R nav_checked t::RT
+t::Box.all()->graphFetchChecked(#{t::Box{k,one{k,way}}}#)->serialize(#{t::Box{k,one{k,way}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"txt":"x","s":{"k":1,"name":"a"}}},"value":{"k":1,"one":{"k":1,"way":"Aa"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"txt":"y","s":{"k":2,"name":"b"}}},"value":{"k":1,"one":{"k":20,"way":"Bb"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"txt":"z","s":null}},"value":{"k":1,"one":null}}]
+@@q R nav_both_project t::RT
+t::Box2.all()->project(~[k: b|$b.k, w: b|$b.all.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, Aa]
+[1, Ab]
+[1, Bb]
+[1, null]
+@@q R nav_compare t::RT
+t::Box3.all()->graphFetch(#{t::Box3{k,one{k,way}}}#)->serialize(#{t::Box3{k,one{k,way}}}#)
+@@a
+[{"k":1,"one":null}]
+[{"k":1,"one":{"k":1,"way":"Ba"}}]
+[{"k":1,"one":{"k":2,"way":"Ab"}}]
+@@q R root_apart t::RT
+t::V.all()->graphFetch(#{t::V{k,way}}#)->serialize(#{t::V{k,way}}#)
+@@a
+[{"k":1,"way":"Aa"}]
+[{"k":20,"way":"Bb"}]
+@@q R root_both t::RT
+t::W.all()->graphFetch(#{t::W{k,way}}#)->serialize(#{t::W{k,way}}#)
+@@a
+[{"k":1,"way":"Aa"}]
+[{"k":2,"way":"Ab"}]
+[{"k":2,"way":"Bb"}]
+[{"k":3,"way":"Ac"}]
+[{"k":3,"way":"Bc"}]
+@@seed UA
+S|1
+S|2
+S|3
+I|1|1|i1
+I|2|1|i2
+I|3|2|i3
+O|1|1|o1
+O|2|3|o3
+@@model UA
+###Pure
+Class s::S { k: Integer[1]; items: s::I[*]; others: s::O[*]; }
+Class s::I { name: String[1]; }
+Class s::O { name: String[1]; }
+Class t::T { k: Integer[1]; way: String[1]; kids: t::K[*]; }
+Class t::K { name: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY)
+  Table I (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Table O (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Join SI (S.K = I.SK)
+  Join SO (S.K = O.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, items: [t::DB]@SI, others: [t::DB]@SO }
+  *s::I: Relational { ~mainTable [t::DB]I name: [t::DB]I.NAME }
+  *s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME }
+  *t::T[u]: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src s::S  k: $src.k, way: 'a', kids[ka]: $src.items }
+  t::T[b]: Pure { ~src s::S k: $src.k, way: 'b', kids[kb]: $src.others }
+  *t::K[ka]: Pure { ~src s::I name: $src.name }
+  t::K[kb]: Pure { ~src s::O name: $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UA names t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids.name])->sort([~k->ascending(), ~w->ascending(), ~n->ascending()])
+@@a
+[1, a, i1]
+[1, a, i2]
+[1, b, o1]
+[2, a, i3]
+[2, b, null]
+[3, a, null]
+[3, b, o3]
+@@q UA size t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->size()])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a, 2]
+[1, b, 1]
+[2, a, 1]
+[2, b, 0]
+[3, a, 0]
+[3, b, 1]
+@@q UA exists t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->exists(c|$c.name == 'o1')])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a, false]
+[1, b, true]
+[2, a, false]
+[2, b, false]
+[3, a, false]
+[3, b, false]
+@@q UA fsize t::RT
+t::T.all()->filter(x|$x.kids->size() > 0)->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a]
+[1, b]
+[2, a]
+[3, b]
+@@q UA fexists t::RT
+t::T.all()->filter(x|$x.kids->exists(c|$c.name == 'o1'))->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b]
+@@q UA fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,way,kids{name}}}#)->serialize(#{t::T{k,way,kids{name}}}#)
+@@a
+[{"k":1,"way":"a","kids":[{"name":"i1"},{"name":"i2"}]}]
+[{"k":1,"way":"b","kids":[{"name":"o1"}]}]
+[{"k":2,"way":"a","kids":[{"name":"i3"}]}]
+[{"k":2,"way":"b","kids":[]}]
+[{"k":3,"way":"a","kids":[]}]
+[{"k":3,"way":"b","kids":[{"name":"o3"}]}]
+@@q UA plain t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a]
+[1, b]
+[2, a]
+[2, b]
+[3, a]
+[3, b]
+@@seed UB
+S|1
+S|2
+S|3
+I|1|1|i1
+I|2|1|i2
+I|3|2|i3
+O|1|1|o1
+O|2|3|o3
+@@model UB
+###Pure
+Class s::S { k: Integer[1]; items: s::I[*]; others: s::O[*]; }
+Class s::I { name: String[1]; }
+Class s::O { name: String[1]; }
+Class t::T { k: Integer[1]; way: String[1]; kids: t::K[*]; }
+Class t::K { name: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY)
+  Table I (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Table O (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Join SI (S.K = I.SK)
+  Join SO (S.K = O.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, items: [t::DB]@SI, others: [t::DB]@SO }
+  *s::I: Relational { ~mainTable [t::DB]I name: [t::DB]I.NAME }
+  *s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME }
+  *t::T[u]: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src s::S  k: $src.k, way: 'a', kids[ka]: $src.items }
+  t::T[b]: Pure { ~src s::S ~filter $src.others->isEmpty() || $src.k == 3 k: $src.k, way: 'b', kids[kb]: $src.others }
+  *t::K[ka]: Pure { ~src s::I name: $src.name }
+  t::K[kb]: Pure { ~src s::O name: $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UB names t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids.name])->sort([~k->ascending(), ~w->ascending(), ~n->ascending()])
+@@a
+[1, a, i1]
+[1, a, i2]
+[2, a, i3]
+[2, b, null]
+[3, a, null]
+[3, b, o3]
+@@q UB size t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->size()])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a, 2]
+[2, a, 1]
+[2, b, 0]
+[3, a, 0]
+[3, b, 1]
+@@q UB exists t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->exists(c|$c.name == 'o1')])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a, false]
+[2, a, false]
+[2, b, false]
+[3, a, false]
+[3, b, false]
+@@q UB fsize t::RT
+t::T.all()->filter(x|$x.kids->size() > 0)->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a]
+[2, a]
+[3, b]
+@@q UB fexists t::RT
+t::T.all()->filter(x|$x.kids->exists(c|$c.name == 'o1'))->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+@@q UB fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,way,kids{name}}}#)->serialize(#{t::T{k,way,kids{name}}}#)
+@@a
+[{"k":1,"way":"a","kids":[{"name":"i1"},{"name":"i2"}]}]
+[{"k":2,"way":"a","kids":[{"name":"i3"}]}]
+[{"k":2,"way":"b","kids":[]}]
+[{"k":3,"way":"a","kids":[]}]
+[{"k":3,"way":"b","kids":[{"name":"o3"}]}]
+@@q UB plain t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a]
+[2, a]
+[2, b]
+[3, a]
+[3, b]
+@@seed UC
+S|1
+S|2
+S|3
+I|1|1|i1
+I|2|1|i2
+I|3|2|i3
+O|1|1|o1
+O|2|3|o3
+@@model UC
+###Pure
+Class s::S { k: Integer[1]; items: s::I[*]; others: s::O[*]; }
+Class s::I { name: String[1]; }
+Class s::O { name: String[1]; }
+Class t::T { k: Integer[1]; way: String[1]; kids: t::K[*]; }
+Class t::K { name: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY)
+  Table I (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Table O (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Join SI (S.K = I.SK)
+  Join SO (S.K = O.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, items: [t::DB]@SI, others: [t::DB]@SO }
+  *s::I: Relational { ~mainTable [t::DB]I name: [t::DB]I.NAME }
+  *s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME }
+  *t::T[u]: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src s::S ~filter $src.k > 1 || 1 == 2 k: $src.k, way: 'a', kids[ka]: $src.items }
+  t::T[b]: Pure { ~src s::S ~filter $src.k < 3 || $src.items->isEmpty() k: $src.k, way: 'b', kids[kb]: $src.others }
+  *t::K[ka]: Pure { ~src s::I name: $src.name }
+  t::K[kb]: Pure { ~src s::O name: $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UC names t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids.name])->sort([~k->ascending(), ~w->ascending(), ~n->ascending()])
+@@a
+[1, b, o1]
+[2, a, i3]
+[2, b, null]
+[3, a, null]
+[3, b, o3]
+@@q UC size t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->size()])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b, 1]
+[2, a, 1]
+[2, b, 0]
+[3, a, 0]
+[3, b, 1]
+@@q UC exists t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->exists(c|$c.name == 'o1')])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b, true]
+[2, a, false]
+[2, b, false]
+[3, a, false]
+[3, b, false]
+@@q UC fsize t::RT
+t::T.all()->filter(x|$x.kids->size() > 0)->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b]
+[2, a]
+[3, b]
+@@q UC fexists t::RT
+t::T.all()->filter(x|$x.kids->exists(c|$c.name == 'o1'))->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b]
+@@q UC fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,way,kids{name}}}#)->serialize(#{t::T{k,way,kids{name}}}#)
+@@a
+[{"k":1,"way":"b","kids":[{"name":"o1"}]}]
+[{"k":2,"way":"a","kids":[{"name":"i3"}]}]
+[{"k":2,"way":"b","kids":[]}]
+[{"k":3,"way":"a","kids":[]}]
+[{"k":3,"way":"b","kids":[{"name":"o3"}]}]
+@@q UC plain t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b]
+[2, a]
+[2, b]
+[3, a]
+[3, b]
+@@seed UM
+S|1
+S|2
+S|3
+I|1|1|i1
+I|2|1|i2
+I|3|2|i3
+O|1|1|o1
+O|2|3|o3
+@@model UM
+###Pure
+Class s::S { k: Integer[1]; items: s::I[*]; others: s::O[*]; }
+Class s::I { name: String[1]; }
+Class s::O { name: String[1]; }
+Class t::T { k: Integer[1]; way: String[1]; kids: t::K[*]; }
+Class t::K { name: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY)
+  Table I (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Table O (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, NAME VARCHAR(20) NOT NULL)
+  Join SI (S.K = I.SK)
+  Join SO (S.K = O.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, items: [t::DB]@SI, others: [t::DB]@SO }
+  *s::I: Relational { ~mainTable [t::DB]I name: [t::DB]I.NAME }
+  *s::O: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME }
+  *t::T[u]: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src s::S  k: $src.k, way: 'a', kids[ka]: $src.items }
+  t::T[b]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, way: 'b', kids[kr]: [t::DB]@SO }
+  *t::K[ka]: Pure { ~src s::I name: $src.name }
+  t::K[kr]: Relational { ~mainTable [t::DB]O name: [t::DB]O.NAME }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q UM names t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids.name])->sort([~k->ascending(), ~w->ascending(), ~n->ascending()])
+@@a
+[1, a, i1]
+[1, a, i2]
+[1, b, o1]
+[2, a, i3]
+[2, b, null]
+[3, a, null]
+[3, b, o3]
+@@q UM size t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->size()])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a, 2]
+[1, b, 1]
+[2, a, 1]
+[2, b, 0]
+[3, a, 0]
+[3, b, 1]
+@@q UM exists t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way, n: x|$x.kids->exists(c|$c.name == 'o1')])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a, false]
+[1, b, true]
+[2, a, false]
+[2, b, false]
+[3, a, false]
+[3, b, false]
+@@q UM fsize t::RT
+t::T.all()->filter(x|$x.kids->size() > 0)->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a]
+[1, b]
+[2, a]
+[3, b]
+@@q UM fexists t::RT
+t::T.all()->filter(x|$x.kids->exists(c|$c.name == 'o1'))->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, b]
+@@q UM fetch t::RT
+t::T.all()->graphFetch(#{t::T{k,way,kids{name}}}#)->serialize(#{t::T{k,way,kids{name}}}#)
+@@a
+[{"k":1,"way":"a","kids":[{"name":"i1"},{"name":"i2"}]}]
+[{"k":1,"way":"b","kids":[{"name":"o1"}]}]
+[{"k":2,"way":"a","kids":[{"name":"i3"}]}]
+[{"k":2,"way":"b","kids":[]}]
+[{"k":3,"way":"a","kids":[]}]
+[{"k":3,"way":"b","kids":[{"name":"o3"}]}]
+@@q UM plain t::RT
+t::T.all()->project(~[k: x|$x.k, w: x|$x.way])->sort([~k->ascending(), ~w->ascending()])
+@@a
+[1, a]
+[1, b]
+[2, a]
+[2, b]
+[3, a]
+[3, b]
+@@seed N
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|5
+S|6|v|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+@@model N
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; ss: t::S[*]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; twice: Integer[1]; opt: String[0..1]; }
+Class t::Own { id: Integer[1]; ts: t::T[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM, ss[s]: [t::DB]@OS }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 4 n: $src.k, label: $src.name, made: $src.name + '?', twice: $src.k * 2, opt: if($src.k > 1, |$src.name, |[]) }
+  t::T[b]: Pure { ~src t::S ~filter $src.k > 3 n: $src.k, label: $src.name, made: $src.name + '#', twice: $src.k * 3, opt: $src.name }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ts: $src.ss }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q N size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->size()])->sort(~i->ascending())
+@@a
+[1, 4]
+[2, 0]
+[5, 1]
+@@q N size_kept t::RT
+t::Own.all()->filter(o|$o.ts->size() == 4)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->count()])->sort(~i->ascending())
+@@a
+[1, 4]
+[2, 0]
+[5, 1]
+@@q N count_kept t::RT
+t::Own.all()->filter(o|$o.ts->count() == 4)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N empty t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->isEmpty()])->sort(~i->ascending())
+@@a
+[1, false]
+[2, true]
+[5, false]
+@@q N empty_kept t::RT
+t::Own.all()->filter(o|$o.ts->isEmpty())->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[2]
+@@q N some t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->isNotEmpty()])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, true]
+@@q N some_kept t::RT
+t::Own.all()->filter(o|$o.ts->isNotEmpty())->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+[5]
+@@q N exists t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->exists(z|$z.label == 'x')])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, true]
+@@q N exists_kept t::RT
+t::Own.all()->filter(o|$o.ts->exists(z|$z.label == 'x'))->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+[5]
+@@q N exists_made t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->exists(z|$z.made == 'w#')])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, false]
+@@q N exists_made_kept t::RT
+t::Own.all()->filter(o|$o.ts->exists(z|$z.made == 'w#'))->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N exists_opt t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->exists(z|$z.opt->isEmpty())])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, false]
+@@q N exists_opt_kept t::RT
+t::Own.all()->filter(o|$o.ts->exists(z|$z.opt->isEmpty()))->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N kept_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1)->size()])->sort(~i->ascending())
+@@a
+[1, 3]
+[2, 0]
+[5, 1]
+@@q N kept_size_kept t::RT
+t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1)->size() == 3)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N kept_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1).twice->sum()])->sort(~i->ascending())
+@@a
+[1, 39]
+[2, null]
+[5, 12]
+@@q N kept_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1).twice->sum() == 39)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N map_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->map(z|$z.n + 1)->sum()])->sort(~i->ascending())
+@@a
+[1, 19]
+[2, null]
+[5, 5]
+@@q N map_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts->map(z|$z.n + 1)->sum() == 19)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N label_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.label->size()])->sort(~i->ascending())
+@@a
+[1, 4]
+[2, 0]
+[5, 1]
+@@q N label_size_kept t::RT
+t::Own.all()->filter(o|$o.ts.label->size() == 4)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N made_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->size()])->sort(~i->ascending())
+@@a
+[1, 4]
+[2, 0]
+[5, 1]
+@@q N made_size_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->size() == 4)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N opt_count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.opt->count()])->sort(~i->ascending())
+@@a
+[1, 3]
+[2, 0]
+[5, 1]
+@@q N opt_count_kept t::RT
+t::Own.all()->filter(o|$o.ts.opt->count() == 3)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N twice_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
+@@a
+[1, 41]
+[2, null]
+[5, 12]
+@@q N twice_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->sum() == 41)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N twice_max t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->max()])->sort(~i->ascending())
+@@a
+[1, 18]
+[2, null]
+[5, 12]
+@@q N twice_max_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->max() == 18)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N joined_length t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')->length()])->sort(~i->ascending())
+@@a
+[1, 11]
+[2, null]
+[5, 2]
+@@q N joined_length_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->joinStrings(',')->length() == 11)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q N rows t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.label])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[1, v]
+[1, w]
+[1, x]
+[1, z]
+[2, null]
+[5, x]
+@@q N rows_made t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[1, v#]
+[1, w#]
+[1, x?]
+[1, z?]
+[2, null]
+[5, x#]
+@@q N rows_two t::RT
+t::Own.all()->project(~[i: o|$o.id, a: o|$o.ts.made, b: o|$o.ts.twice])->sort([~i->ascending(), ~a->ascending()])
+@@a
+[1, v#, 18]
+[1, w#, 15]
+[1, x?, 2]
+[1, z?, 6]
+[2, null, null]
+[5, x#, 12]
+@@q N rows_kept t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1).made])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[1, v#]
+[1, w#]
+[1, z?]
+[2, null]
+[5, x#]
+@@q N sorted t::RT
+t::Own.all()->sortBy(o|$o.ts->size())->project(~[i: o|$o.id])
+@@a
+[1]
+[2]
+[5]
+@@q N grouped t::RT
+t::Own.all()->groupBy([o|$o.ts.label],[agg(o|$o.id,y|$y->count())],['l','c'])->sort([~l->ascending()])
+@@a
+[null, 1]
+[v, 1]
+[w, 1]
+[x, 2]
+[z, 1]
+@@seed V
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+S|5|w|5
+S|6|v|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+@@model V
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; ss: t::S[*]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; twice: Integer[1]; opt: String[0..1]; }
+Class t::Own { id: Integer[1]; ts: t::T[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM, ss[s]: [t::DB]@OS }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 4 n: $src.k, label: $src.name, made: $src.name + '?', twice: $src.k * 2, opt: if($src.k > 1, |$src.name, |[]) }
+  t::T[b]: Pure { ~src t::S ~filter $src.k > 2 n: $src.k, label: $src.name, made: $src.name + '#', twice: $src.k * 3, opt: $src.name }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ts: $src.ss }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q V size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->size()])->sort(~i->ascending())
+@@a
+[1, 5]
+[2, 0]
+[5, 1]
+@@q V size_kept t::RT
+t::Own.all()->filter(o|$o.ts->size() == 5)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->count()])->sort(~i->ascending())
+@@a
+[1, 5]
+[2, 0]
+[5, 1]
+@@q V count_kept t::RT
+t::Own.all()->filter(o|$o.ts->count() == 5)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V empty t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->isEmpty()])->sort(~i->ascending())
+@@a
+[1, false]
+[2, true]
+[5, false]
+@@q V empty_kept t::RT
+t::Own.all()->filter(o|$o.ts->isEmpty())->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[2]
+@@q V some t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->isNotEmpty()])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, true]
+@@q V some_kept t::RT
+t::Own.all()->filter(o|$o.ts->isNotEmpty())->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+[5]
+@@q V exists t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->exists(z|$z.label == 'x')])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, true]
+@@q V exists_kept t::RT
+t::Own.all()->filter(o|$o.ts->exists(z|$z.label == 'x'))->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+[5]
+@@q V exists_made t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->exists(z|$z.made == 'w#')])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, false]
+@@q V exists_made_kept t::RT
+t::Own.all()->filter(o|$o.ts->exists(z|$z.made == 'w#'))->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V exists_opt t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->exists(z|$z.opt->isEmpty())])->sort(~i->ascending())
+@@a
+[1, true]
+[2, false]
+[5, false]
+@@q V exists_opt_kept t::RT
+t::Own.all()->filter(o|$o.ts->exists(z|$z.opt->isEmpty()))->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V kept_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1)->size()])->sort(~i->ascending())
+@@a
+[1, 4]
+[2, 0]
+[5, 1]
+@@q V kept_size_kept t::RT
+t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1)->size() == 4)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V kept_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1).twice->sum()])->sort(~i->ascending())
+@@a
+[1, 48]
+[2, null]
+[5, 12]
+@@q V kept_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts->filter(z|$z.n > 1).twice->sum() == 48)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V map_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->map(z|$z.n + 1)->sum()])->sort(~i->ascending())
+@@a
+[1, 23]
+[2, null]
+[5, 5]
+@@q V map_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts->map(z|$z.n + 1)->sum() == 23)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V label_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.label->size()])->sort(~i->ascending())
+@@a
+[1, 5]
+[2, 0]
+[5, 1]
+@@q V label_size_kept t::RT
+t::Own.all()->filter(o|$o.ts.label->size() == 5)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V made_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->size()])->sort(~i->ascending())
+@@a
+[1, 5]
+[2, 0]
+[5, 1]
+@@q V made_size_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->size() == 5)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V opt_count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.opt->count()])->sort(~i->ascending())
+@@a
+[1, 4]
+[2, 0]
+[5, 1]
+@@q V opt_count_kept t::RT
+t::Own.all()->filter(o|$o.ts.opt->count() == 4)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V twice_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
+@@a
+[1, 50]
+[2, null]
+[5, 12]
+@@q V twice_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->sum() == 50)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V twice_max t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->max()])->sort(~i->ascending())
+@@a
+[1, 18]
+[2, null]
+[5, 12]
+@@q V twice_max_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->max() == 18)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V joined_length t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')->length()])->sort(~i->ascending())
+@@a
+[1, 14]
+[2, null]
+[5, 2]
+@@q V joined_length_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->joinStrings(',')->length() == 14)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[1]
+@@q V rows t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.label])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[1, v]
+[1, w]
+[1, x]
+[1, z]
+[1, z]
+[2, null]
+[5, x]
+@@q V rows_made t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[1, v#]
+[1, w#]
+[1, x?]
+[1, z#]
+[1, z?]
+[2, null]
+[5, x#]
+@@q V rows_two t::RT
+t::Own.all()->project(~[i: o|$o.id, a: o|$o.ts.made, b: o|$o.ts.twice])->sort([~i->ascending(), ~a->ascending()])
+@@a
+[1, v#, 18]
+[1, w#, 15]
+[1, x?, 2]
+[1, z#, 9]
+[1, z?, 6]
+[2, null, null]
+[5, x#, 12]
+@@q V rows_kept t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(z|$z.n > 1).made])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[1, v#]
+[1, w#]
+[1, z#]
+[1, z?]
+[2, null]
+[5, x#]
+@@q V sorted t::RT
+t::Own.all()->sortBy(o|$o.ts->size())->project(~[i: o|$o.id])
+@@a
+[1]
+[2]
+[5]
+@@q V grouped t::RT
+t::Own.all()->groupBy([o|$o.ts.label],[agg(o|$o.id,y|$y->count())],['l','c'])->sort([~l->ascending()])
+@@a
+[null, 1]
+[v, 1]
+[w, 1]
+[x, 2]
+[z, 2]
+@@seed TWO
+S|1|x|5|1.50|2024-05-06
+S|2|y|null|null|null
+S|3|z|2|0.25|2023-01-02
+S|4|w|9|3.00|null
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model TWO
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; f: Float[0..1]; amt: Decimal[0..1]; day: StrictDate[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; key: Integer[0..1]; f: Float[0..1]; opt: String[0..1]; req: String[1]; amt: Decimal[0..1]; day: StrictDate[0..1]; more: String[*]; os: t::O[*]; one: t::O[0..1]; shout() { $this.opt->toOne()->toUpper() }: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER, F DECIMAL(10,2), D DATE)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS (O.REF = S.KY)
+  Filter SMALL (S.K < 3)
+  Filter BIG (S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, f: [t::DB]S.F, amt: [t::DB]S.F, day: [t::DB]S.D, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 3 n: $src.k, label: $src.name, key: $src.key, f: $src.f, opt: 'o' + $src.name, req: $src.name, amt: $src.amt, day: $src.day, more: $src.os.nm, os: $src.os }
+  t::T[b]: Pure { ~src t::S ~filter $src.k >= 3 +own: Integer[0..1]: $src.key, n: $src.k, label: $src.name, key: $src.key, f: $src.f, os: $src.os }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q TWO rows t::RT
+t::T.all()->project(~[n: t|$t.n, l: t|$t.label, k: t|$t.key])
+@@a
+[1, x, 5]
+[2, y, null]
+[3, z, 2]
+[4, w, 9]
+@@q TWO whole_objects t::RT
+t::T.all()
+@@a
+[{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.5,"day":"2024-05-06","more":["p","s"]}]
+[{"n":2,"label":"y","key":null,"f":null,"opt":"oy","req":"y","amt":null,"day":null,"more":[]}]
+[{"n":3,"label":"z","key":2,"f":0.25,"opt":null,"req":null,"amt":0.25,"day":"2023-01-02","more":[]}]
+[{"n":4,"label":"w","key":9,"f":3.0,"opt":null,"req":null,"amt":3.0,"day":null,"more":[]}]
+@@q TWO left_out t::RT
+t::T.all()->project(~[n: t|$t.n, o: t|$t.opt])
+@@a
+[1, ox]
+[2, oy]
+[3, null]
+[4, null]
+@@q TWO left_out_though_required t::RT
+t::T.all()->project(~[n: t|$t.n, r: t|$t.req])
+@@a
+[1, x]
+[2, y]
+[3, null]
+[4, null]
+@@q TWO where_left_out t::RT
+t::T.all()->filter(t|$t.opt->isEmpty())->project(~[n: t|$t.n])
+@@a
+[3]
+[4]
+@@q TWO left_out_compared t::RT
+t::T.all()->project(~[n: t|$t.n, a: t|$t.opt == 'ox', b: t|$t.opt != 'ox', c: t|$t.opt->toOne()->startsWith('o'), d: t|$t.opt->in(['ox','oz'])])
+@@a
+[1, true, false, true, true]
+[2, false, true, true, false]
+[3, false, true, false, false]
+[4, false, true, false, false]
+@@q TWO left_out_as_one t::RT
+t::T.all()->project(~[n: t|$t.n, u: t|$t.opt->toOne()->toUpper(), l: t|$t.opt->toOne()->length(), p: t|$t.opt->toOne() + '!'])
+@@a
+[1, OX, 2, ox!]
+[2, OY, 2, oy!]
+[3, null, null, !]
+[4, null, null, !]
+@@q TWO left_out_decimal t::RT
+t::T.all()->project(~[n: t|$t.n, a: t|$t.amt])
+@@a
+[1, 1.50]
+[2, null]
+[3, 0.25]
+[4, 3.00]
+@@q TWO left_out_date t::RT
+t::T.all()->project(~[n: t|$t.n, d: t|$t.day, y: t|$t.day->toOne()->year()])
+@@a
+[1, 2024-05-06, 2024]
+[2, null, null]
+[3, 2023-01-02, 2023]
+[4, null, null]
+@@q TWO left_out_in_a_computed_one t::RT
+t::T.all()->project(~[n: t|$t.n, s: t|$t.shout()])
+@@a
+[1, OX]
+[2, OY]
+[3, null]
+[4, null]
+@@q TWO left_out_in_a_fetched_one t::RT
+t::T.all()->graphFetch(#{t::T{n,shout()}}#)->serialize(#{t::T{n,shout()}}#)
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q TWO nothing_taken_as_one t::RT
+t::T.all()->project(~[n: t|$t.n, s: t|[]->cast(@String)->toOne()->toUpper()])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q TWO two_lists_taken_as_many t::RT
+t::T.all()->concatenate(t::T.all())->toOneMany()->size()
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads 'meta::pure::functions::multiplicity::toOneMany', which is not supported yet
+@@q TWO left_out_list t::RT
+t::T.all()->project(~[n: t|$t.n, c: t|$t.more->size()])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q TWO left_out_by_all t::RT
+t::T.all()->project(~[n: t|$t.n, o: t|$t.one.nm])
+@@a
+[1, null]
+[2, null]
+[3, null]
+[4, null]
+@@q TWO left_out_fetched t::RT
+t::T.all()->graphFetch(#{t::T{n,opt,req,more}}#)->serialize(#{t::T{n,opt,req,more}}#)
+@@a
+[{"n":1,"opt":"ox","req":"x","more":["p","s"]}]
+[{"n":2,"opt":"oy","req":"y","more":[]}]
+[{"n":3,"opt":null,"req":null,"more":[]}]
+[{"n":4,"opt":null,"req":null,"more":[]}]
+@@q TWO values t::RT
+t::T.all().f
+@@a
+[0.25]
+[1.5]
+[3.0]
+@@q TWO values_by_a_function t::RT
+t::T.all()->map(t|$t.key)
+@@a
+[2]
+[5]
+[9]
+@@q TWO values_one_set_gives t::RT
+t::T.all().opt
+@@a
+[ox]
+[oy]
+@@q TWO how_many t::RT
+t::T.all()->size()
+@@a
+[4]
+@@q TWO how_many_values t::RT
+t::T.all().f->count()
+@@a
+[3]
+@@q TWO how_many_values_kept t::RT
+t::T.all()->filter(t|$t.n > 1).key->size()
+@@a
+[2]
+@@q TWO how_many_rows_of_a_column t::RT
+t::T.all()->project(~[f: t|$t.f])->size()
+@@a
+[3]
+@@q TWO sum t::RT
+t::T.all().f->sum()
+@@a
+[4.75]
+@@q TWO by_group t::RT
+t::T.all()->groupBy([t|$t.n > 1], [agg(t|$t.key, y|$y->sum())], ['big', 'c'])
+@@a
+[false, 5]
+[true, 11]
+@@q TWO by_group_of_rows t::RT
+t::T.all()->project(~[big: t|$t.n > 1, k: t|$t.key])->groupBy(~[big], ~[c: x|$x.k : y|$y->sum()])
+@@a
+[false, 5]
+[true, 11]
+@@q TWO sorted_by_an_empty_key t::RT
+t::T.all()->sortBy(t|$t.key)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[3, 2]
+[1, 5]
+[4, 9]
+[2, null]
+@@q TWO sorted_down_by_an_empty_key t::RT
+t::T.all()->sortByReversed(t|$t.key)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[2, null]
+[4, 9]
+[1, 5]
+[3, 2]
+@@q TWO sorted_and_cut t::RT
+t::T.all()->sortByReversed(t|$t.n)->take(3)->project(~[n: t|$t.n, f: t|$t.f])
+@@a in order
+[4, 3.0]
+[3, 0.25]
+[2, null]
+@@q TWO sorted_cut_and_fetched t::RT
+t::T.all()->sortByReversed(t|$t.n)->drop(1)->graphFetch(#{t::T{n,label}}#)->serialize(#{t::T{n,label}}#)
+@@a in order
+[{"n":3,"label":"z"}]
+[{"n":2,"label":"y"}]
+[{"n":1,"label":"x"}]
+@@q TWO sorted_and_fetched_with_a_list t::RT
+t::T.all()->sortBy(t|$t.label)->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a in order
+[{"n":4,"os":[{"nm":"r"}]}]
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":2,"os":[]}]
+[{"n":3,"os":[]}]
+@@q TWO values_of_sorted_ones t::RT
+t::T.all()->sortByReversed(t|$t.n).f
+@@a in order
+[3.0]
+[0.25]
+[1.5]
+@@q TWO kept_after_a_sort t::RT
+t::T.all()->sortByReversed(t|$t.n)->filter(t|$t.n != 3).label
+@@a in order
+[w]
+[y]
+[x]
+@@q TWO a_list_beside t::RT
+t::T.all()->project(~[n: t|$t.n, o: t|$t.os.nm])
+@@a
+[1, p]
+[1, s]
+[2, null]
+[3, null]
+[4, r]
+@@q TWO a_list_s_size t::RT
+t::T.all()->project(~[n: t|$t.n, c: t|$t.os->size()])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 1]
+@@q TWO where_a_list_has t::RT
+t::T.all()->filter(t|$t.os->exists(o|$o.nm == 's'))->project(~[n: t|$t.n])
+@@a
+[1]
+@@q TWO fetched_with_a_list t::RT
+t::T.all()->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":2,"os":[]}]
+[{"n":3,"os":[]}]
+[{"n":4,"os":[{"nm":"r"}]}]
+@@q TWO two_lists t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->project(~[n: t|$t.n])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q TWO two_lists_values t::RT
+t::T.all()->concatenate(t::T.all()).label->distinct()
+@@a
+[w]
+[x]
+[y]
+[z]
+@@q TWO two_lists_how_many t::RT
+t::T.all()->concatenate(t::T.all()->filter(t|$t.n > 1))->size()
+@@a
+[7]
+@@q TWO two_lists_how_many_values t::RT
+t::T.all()->concatenate(t::T.all()).f->size()
+@@a
+[6]
+@@q TWO two_lists_how_many_rows t::RT
+t::T.all()->concatenate(t::T.all())->project(~[f: t|$t.f])->size()
+@@a
+[8]
+@@q TWO two_lists_sorted t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.n)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[1, 5]
+[2, null]
+[3, 2]
+[4, 9]
+@@q TWO two_lists_cut t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.n)->take(3)->size()
+@@a
+[3]
+@@q TWO two_lists_fetched t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.label)->take(3)->graphFetch(#{t::T{n,label}}#)->serialize(#{t::T{n,label}}#)
+@@a in order
+[{"n":4,"label":"w"}]
+[{"n":1,"label":"x"}]
+[{"n":2,"label":"y"}]
+@@q TWO two_lists_with_a_list t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 2))->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":3,"os":[]}]
+[{"n":4,"os":[{"nm":"r"}]}]
+@@q TWO two_lists_values_joined t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 2)).label->joinStrings(',')
+@@a
+[z,w,x]
+@@seed MIX
+S|1|x|5|1.50|2024-05-06
+S|2|y|null|null|null
+S|3|z|2|0.25|2023-01-02
+S|4|w|9|3.00|null
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model MIX
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; f: Float[0..1]; amt: Decimal[0..1]; day: StrictDate[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; key: Integer[0..1]; f: Float[0..1]; opt: String[0..1]; req: String[1]; amt: Decimal[0..1]; day: StrictDate[0..1]; more: String[*]; os: t::O[*]; one: t::O[0..1]; shout() { $this.opt->toOne()->toUpper() }: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER, F DECIMAL(10,2), D DATE)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS (O.REF = S.KY)
+  Filter SMALL (S.K < 3)
+  Filter BIG (S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, f: [t::DB]S.F, amt: [t::DB]S.F, day: [t::DB]S.D, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Pure { ~src t::S ~filter $src.k < 3 n: $src.k, label: $src.name, key: $src.key, f: $src.f, opt: 'o' + $src.name, req: $src.name, amt: $src.amt, day: $src.day, more: $src.os.nm, os: $src.os }
+  t::T[b]: Relational { ~filter [t::DB]BIG ~mainTable [t::DB]S +own: Integer[0..1]: [t::DB]S.KY, n: [t::DB]S.K, label: [t::DB]S.NAME, key: [t::DB]S.KY, f: [t::DB]S.F, os[o]: [t::DB]@OS }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q MIX rows t::RT
+t::T.all()->project(~[n: t|$t.n, l: t|$t.label, k: t|$t.key])
+@@a
+[1, x, 5]
+[2, y, null]
+[3, z, 2]
+[4, w, 9]
+@@q MIX whole_objects t::RT
+t::T.all()
+@@a
+[{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.5,"day":"2024-05-06","more":["p","s"]}]
+[{"n":2,"label":"y","key":null,"f":null,"opt":"oy","req":"y","amt":null,"day":null,"more":[]}]
+[{"n":3,"label":"z","key":2,"f":0.25,"opt":null,"req":null,"amt":null,"day":null,"more":[]}]
+[{"n":4,"label":"w","key":9,"f":3.0,"opt":null,"req":null,"amt":null,"day":null,"more":[]}]
+@@q MIX left_out t::RT
+t::T.all()->project(~[n: t|$t.n, o: t|$t.opt])
+@@a
+[1, ox]
+[2, oy]
+[3, null]
+[4, null]
+@@q MIX left_out_though_required t::RT
+t::T.all()->project(~[n: t|$t.n, r: t|$t.req])
+@@a
+[1, x]
+[2, y]
+[3, null]
+[4, null]
+@@q MIX where_left_out t::RT
+t::T.all()->filter(t|$t.opt->isEmpty())->project(~[n: t|$t.n])
+@@a
+[3]
+[4]
+@@q MIX left_out_compared t::RT
+t::T.all()->project(~[n: t|$t.n, a: t|$t.opt == 'ox', b: t|$t.opt != 'ox', c: t|$t.opt->toOne()->startsWith('o'), d: t|$t.opt->in(['ox','oz'])])
+@@a
+[1, true, false, true, true]
+[2, false, true, true, false]
+[3, false, true, false, false]
+[4, false, true, false, false]
+@@q MIX left_out_as_one t::RT
+t::T.all()->project(~[n: t|$t.n, u: t|$t.opt->toOne()->toUpper(), l: t|$t.opt->toOne()->length(), p: t|$t.opt->toOne() + '!'])
+@@a
+[1, OX, 2, ox!]
+[2, OY, 2, oy!]
+[3, null, null, !]
+[4, null, null, !]
+@@q MIX left_out_decimal t::RT
+t::T.all()->project(~[n: t|$t.n, a: t|$t.amt])
+@@a
+[1, 1.50]
+[2, null]
+[3, null]
+[4, null]
+@@q MIX left_out_date t::RT
+t::T.all()->project(~[n: t|$t.n, d: t|$t.day, y: t|$t.day->toOne()->year()])
+@@a
+[1, 2024-05-06, 2024]
+[2, null, null]
+[3, null, null]
+[4, null, null]
+@@q MIX left_out_in_a_computed_one t::RT
+t::T.all()->project(~[n: t|$t.n, s: t|$t.shout()])
+@@a
+[1, OX]
+[2, OY]
+[3, null]
+[4, null]
+@@q MIX left_out_in_a_fetched_one t::RT
+t::T.all()->graphFetch(#{t::T{n,shout()}}#)->serialize(#{t::T{n,shout()}}#)
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q MIX nothing_taken_as_one t::RT
+t::T.all()->project(~[n: t|$t.n, s: t|[]->cast(@String)->toOne()->toUpper()])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q MIX two_lists_taken_as_many t::RT
+t::T.all()->concatenate(t::T.all())->toOneMany()->size()
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads 'meta::pure::functions::multiplicity::toOneMany', which is not supported yet
+@@q MIX left_out_list t::RT
+t::T.all()->project(~[n: t|$t.n, c: t|$t.more->size()])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q MIX left_out_fetched t::RT
+t::T.all()->graphFetch(#{t::T{n,opt,req,more}}#)->serialize(#{t::T{n,opt,req,more}}#)
+@@a
+[{"n":1,"opt":"ox","req":"x","more":["p","s"]}]
+[{"n":2,"opt":"oy","req":"y","more":[]}]
+[{"n":3,"opt":null,"req":null,"more":[]}]
+[{"n":4,"opt":null,"req":null,"more":[]}]
+@@q MIX values t::RT
+t::T.all().f
+@@a
+[0.25]
+[1.5]
+[3.0]
+@@q MIX values_by_a_function t::RT
+t::T.all()->map(t|$t.key)
+@@a
+[2]
+[5]
+[9]
+@@q MIX values_one_set_gives t::RT
+t::T.all().opt
+@@a
+[ox]
+[oy]
+@@q MIX how_many t::RT
+t::T.all()->size()
+@@a
+[4]
+@@q MIX how_many_values t::RT
+t::T.all().f->count()
+@@a
+[3]
+@@q MIX how_many_values_kept t::RT
+t::T.all()->filter(t|$t.n > 1).key->size()
+@@a
+[2]
+@@q MIX how_many_rows_of_a_column t::RT
+t::T.all()->project(~[f: t|$t.f])->size()
+@@a
+[3]
+@@q MIX sum t::RT
+t::T.all().f->sum()
+@@a
+[4.75]
+@@q MIX by_group t::RT
+t::T.all()->groupBy([t|$t.n > 1], [agg(t|$t.key, y|$y->sum())], ['big', 'c'])
+@@a
+[false, 5]
+[true, 11]
+@@q MIX by_group_of_rows t::RT
+t::T.all()->project(~[big: t|$t.n > 1, k: t|$t.key])->groupBy(~[big], ~[c: x|$x.k : y|$y->sum()])
+@@a
+[false, 5]
+[true, 11]
+@@q MIX sorted_by_an_empty_key t::RT
+t::T.all()->sortBy(t|$t.key)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[3, 2]
+[1, 5]
+[4, 9]
+[2, null]
+@@q MIX sorted_down_by_an_empty_key t::RT
+t::T.all()->sortByReversed(t|$t.key)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[2, null]
+[4, 9]
+[1, 5]
+[3, 2]
+@@q MIX sorted_and_cut t::RT
+t::T.all()->sortByReversed(t|$t.n)->take(3)->project(~[n: t|$t.n, f: t|$t.f])
+@@a in order
+[4, 3.0]
+[3, 0.25]
+[2, null]
+@@q MIX sorted_cut_and_fetched t::RT
+t::T.all()->sortByReversed(t|$t.n)->drop(1)->graphFetch(#{t::T{n,label}}#)->serialize(#{t::T{n,label}}#)
+@@a in order
+[{"n":3,"label":"z"}]
+[{"n":2,"label":"y"}]
+[{"n":1,"label":"x"}]
+@@q MIX sorted_and_fetched_with_a_list t::RT
+t::T.all()->sortBy(t|$t.label)->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a in order
+[{"n":4,"os":[{"nm":"r"}]}]
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":2,"os":[]}]
+[{"n":3,"os":[]}]
+@@q MIX values_of_sorted_ones t::RT
+t::T.all()->sortByReversed(t|$t.n).f
+@@a in order
+[3.0]
+[0.25]
+[1.5]
+@@q MIX kept_after_a_sort t::RT
+t::T.all()->sortByReversed(t|$t.n)->filter(t|$t.n != 3).label
+@@a in order
+[w]
+[y]
+[x]
+@@q MIX a_list_beside t::RT
+t::T.all()->project(~[n: t|$t.n, o: t|$t.os.nm])
+@@a
+[1, p]
+[1, s]
+[2, null]
+[3, null]
+[4, r]
+@@q MIX a_list_s_size t::RT
+t::T.all()->project(~[n: t|$t.n, c: t|$t.os->size()])
+@@a
+[1, 2]
+[2, 0]
+[3, 0]
+[4, 1]
+@@q MIX where_a_list_has t::RT
+t::T.all()->filter(t|$t.os->exists(o|$o.nm == 's'))->project(~[n: t|$t.n])
+@@a
+[1]
+@@q MIX fetched_with_a_list t::RT
+t::T.all()->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":2,"os":[]}]
+[{"n":3,"os":[]}]
+[{"n":4,"os":[{"nm":"r"}]}]
+@@q MIX a_list_after_a_cut t::RT
+t::T.all()->sortBy(t|$t.n)->take(2)->project(~[n: t|$t.n, o: t|$t.os.nm])
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads a list of the objects a cut leaves, which is not supported yet
+@@q MIX two_lists t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->project(~[n: t|$t.n])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q MIX two_lists_values t::RT
+t::T.all()->concatenate(t::T.all()).label->distinct()
+@@a
+[w]
+[x]
+[y]
+[z]
+@@q MIX two_lists_how_many t::RT
+t::T.all()->concatenate(t::T.all()->filter(t|$t.n > 1))->size()
+@@a
+[7]
+@@q MIX two_lists_how_many_values t::RT
+t::T.all()->concatenate(t::T.all()).f->size()
+@@a
+[6]
+@@q MIX two_lists_how_many_rows t::RT
+t::T.all()->concatenate(t::T.all())->project(~[f: t|$t.f])->size()
+@@a
+[8]
+@@q MIX two_lists_sorted t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.n)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[1, 5]
+[2, null]
+[3, 2]
+[4, 9]
+@@q MIX two_lists_cut t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.n)->take(3)->size()
+@@a
+[3]
+@@q MIX two_lists_fetched t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.label)->take(3)->graphFetch(#{t::T{n,label}}#)->serialize(#{t::T{n,label}}#)
+@@a in order
+[{"n":4,"label":"w"}]
+[{"n":1,"label":"x"}]
+[{"n":2,"label":"y"}]
+@@q MIX two_lists_with_a_list t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 2))->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":3,"os":[]}]
+[{"n":4,"os":[{"nm":"r"}]}]
+@@q MIX two_lists_values_joined t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 2)).label->joinStrings(',')
+@@a
+[z,w,x]
+@@seed TAB
+S|1|x|5|1.50|2024-05-06
+S|2|y|null|null|null
+S|3|z|2|0.25|2023-01-02
+S|4|w|9|3.00|null
+O|1|5|p
+O|2|null|q
+O|5|9|r
+O|6|5|s
+@@model TAB
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; f: Float[0..1]; amt: Decimal[0..1]; day: StrictDate[0..1]; os: t::O[*]; }
+Class t::O { id: Integer[1]; nm: String[1]; }
+Class t::T { n: Integer[1]; label: String[1]; key: Integer[0..1]; f: Float[0..1]; opt: String[0..1]; req: String[1]; amt: Decimal[0..1]; day: StrictDate[0..1]; more: String[*]; os: t::O[*]; one: t::O[0..1]; shout() { $this.opt->toOne()->toUpper() }: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER, F DECIMAL(10,2), D DATE)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS (O.REF = S.KY)
+  Filter SMALL (S.K < 3)
+  Filter BIG (S.K >= 3)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY, f: [t::DB]S.F, amt: [t::DB]S.F, day: [t::DB]S.D, os[o]: [t::DB]@OS }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::T[a]: Relational { ~filter [t::DB]SMALL ~mainTable [t::DB]S n: [t::DB]S.K, label: [t::DB]S.NAME, key: [t::DB]S.KY, f: [t::DB]S.F, opt: concat('o', [t::DB]S.NAME), req: [t::DB]S.NAME, amt: [t::DB]S.F, day: [t::DB]S.D, os[o]: [t::DB]@OS }
+  t::T[b]: Relational { ~filter [t::DB]BIG ~mainTable [t::DB]S +own: Integer[0..1]: [t::DB]S.KY, n: [t::DB]S.K, label: [t::DB]S.NAME, key: [t::DB]S.KY, f: [t::DB]S.F, os[o]: [t::DB]@OS }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q TAB nothing_taken_as_one t::RT
+t::T.all()->project(~[n: t|$t.n, s: t|[]->cast(@String)->toOne()->toUpper()])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q TAB two_lists_taken_as_many t::RT
+t::T.all()->concatenate(t::T.all())->toOneMany()->size()
+@@a
+!! NotImplementedException: a query over several lists of objects put together reads 'meta::pure::functions::multiplicity::toOneMany', which is not supported yet
+@@q TAB two_lists_how_many_values t::RT
+t::T.all()->concatenate(t::T.all()).f->size()
+@@a
+[6]
+@@q TAB two_lists_sorted t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.n)->project(~[n: t|$t.n, k: t|$t.key])
+@@a in order
+[1, 5]
+[2, null]
+[3, 2]
+[4, 9]
+@@q TAB two_lists_cut t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.n)->take(3)->size()
+@@a
+[3]
+@@q TAB two_lists_fetched t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 3))->sortBy(t|$t.label)->take(3)->graphFetch(#{t::T{n,label}}#)->serialize(#{t::T{n,label}}#)
+@@a in order
+[{"n":4,"label":"w"}]
+[{"n":1,"label":"x"}]
+[{"n":2,"label":"y"}]
+@@q TAB two_lists_with_a_list t::RT
+t::T.all()->filter(t|$t.n > 2)->concatenate(t::T.all()->filter(t|$t.n < 2))->graphFetch(#{t::T{n,os{nm}}}#)->serialize(#{t::T{n,os{nm}}}#)
+@@a
+[{"n":1,"os":[{"nm":"p"},{"nm":"s"}]}]
+[{"n":3,"os":[]}]
+[{"n":4,"os":[{"nm":"r"}]}]

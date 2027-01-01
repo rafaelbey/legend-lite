@@ -86,6 +86,28 @@ public interface DatabaseConnector {
      *  rule 1, the orchestrator's check of 2026-11-10). Each connector answers. */
     boolean takesTransactions();
 
+    /** Whether {@code refusal}, what the database said of a statement it refused, says that the statement, which has then
+     *  changed nothing, lost only to another program changing the same table: on a database that has such a statement wait
+     *  for no other, the runner waits, and sends it again ({@code JdbcStatements}). No, by default: the database has it
+     *  wait. */
+    default boolean lostItsTurn(String refusal) {
+        return false;
+    }
+
+    /** Whether a statement this database has been sent may be told to stop (JDBC's {@code cancel}), as a run's stop
+     *  tells it. No where a stopped statement leaves a transaction of its own open, which nothing then ends: the run
+     *  then reads its stop once the statement has ended. Yes, by default. */
+    default boolean stopsAStatement() {
+        return true;
+    }
+
+    /** Whether its driver answers the rows of a statement that is a text of several, made after the changes the others
+     *  make, only to JDBC's {@code execute}, after their counts: a read of typed rows is then sent so, and reads the first
+     *  answer of rows. No, by default: its {@code executeQuery} answers them. */
+    default boolean answersRowsAfterCounts() {
+        return false;
+    }
+
     /** The rows a read of typed rows asks this database's driver to hold at a time ({@code Statement.setFetchSize}),
      *  where asking is what makes the driver read an answer as a cursor, row by row, rather than whole into memory
      *  before its first row; 0 where it is not asked: its driver reads as a cursor already, asking changes nothing, or
@@ -126,12 +148,20 @@ public interface DatabaseConnector {
     }
 
     /** The unit a result column holds a timestamp in, where the driver names the column's type {@code typeName}
-     *  (upper case): the column's own unit as this database answers it (the serving path's D20, ruled 2026-12-15),
-     *  which the batch's column is held in. A connector that names one says too that its driver reads that type as
-     *  a {@code java.time.LocalDateTime} exactly, from the first row ({@code JdbcDecode.Reader}). Null where this
-     *  connector names none: the column's cells are then its carriers. */
+     *  (upper case; empty where it is not asked, {@link #namesResultTypes}): the column's own unit as this database
+     *  answers it (the serving path's D20, ruled 2026-12-15), which the batch's column is held in. A connector that names
+     *  one says too that its driver reads that type exactly, from the first row, as a {@code java.time.LocalDateTime} or,
+     *  where it re-reads none ({@link #decoding}), as a {@code Timestamp} ({@code JdbcDecode.Reader}). Null where this
+     *  connector names none: the column's cells are then its carriers, which an answer in Arrow counts in nanoseconds, of
+     *  the years 1678 to 2261 alone. */
     default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName) {
         return null;
+    }
+
+    /** The months of which this database's driver gives some day for another: a cell of one is refused by name ({@code
+     *  JdbcDecode.Reader}). None, by default. */
+    default java.util.List<java.time.YearMonth> monthsMisread() {
+        return java.util.List.of();
     }
 
     /** {@link #decoding}'s six facts, the reader's five in the order it reads them, then the binder's (the
@@ -146,47 +176,126 @@ public interface DatabaseConnector {
      *  reports as {@code BIGINT}, and what a timestamp's unit is named by ({@link #timestampUnit}). No where the
      *  driver answers a name by a statement of its own to the database, which is not the plan's (the execution
      *  tenet: exec sends only the plan's statements): the connector then says that every column its driver reports
-     *  {@code BIGINT} holds a signed 64-bit integer, and it names no timestamp unit. Yes, by default. */
+     *  {@code BIGINT} holds a signed 64-bit integer, and names one unit for all its timestamps or none. Yes, by
+     *  default. */
     default boolean namesResultTypes() {
         return true;
     }
 
     /** Whether a database FILE this connector's opening names ({@link Sessions.Opening.Url}) is kept open across
-     *  sessions ({@code Keeper}, the serving path's D27, ruled 2026-12-13): held by one connection from its first
-     *  session until idle, every session's own connection beside it. No, by default: such a URL is opened anew for each
-     *  session and closed with it. */
+     *  requests ({@link #keepFile}) in the process's {@link ConnectionPool}, each request's session a connection of its
+     *  own on it, and closed when idle. No, by default: such a URL is opened anew for each session and closed with
+     *  it. */
     default boolean keepsFiles() {
         return false;
     }
 
-    /** A kept file's holder ({@link #keepsFiles}): the database file {@code path} opened read-write where
-     *  {@code writable}, else read-only, whose engine every session beside it shares ({@link Keeper.Holder}). */
-    default Keeper.Holder keepFile(String path, boolean writable) {
+    /** A catalog of tables that a session's statements read and change beside its own database, and who signs in to it: the
+     *  plan's statement that says so, and the values it takes, in order. */
+    record Catalog(com.legend.executionplan.Connection.Catalog at, com.legend.executionplan.Connection.SignIn way,
+            java.util.List<String> values) {
+        @Override
+        public String toString() {
+            return at.name();
+        }
+    }
+
+    /** A database file open in this process. */
+    interface OpenFile {
+        /** Tells the open database of {@code catalog}, for every session on it: a file opened again is told again. A
+         *  failure is a {@link com.legend.error.DataError}. */
+        void attach(Catalog catalog);
+
+        /** A session of its own on the file, which stays open for it even once this is closed: one that reads,
+         *  whose database refuses it a change, or one that {@code writes}. */
+        Sessions.Session connect(boolean writes);
+
+        /** The file let go, once no session is on it. */
+        void close();
+    }
+
+    /** The database file {@code path} opened to be kept ({@link #keepsFiles}): read-write, or read-only where this
+     *  process may not write it. One that is not there is made for a session that {@code writes}, and refused for one
+     *  that reads. A failure is a {@link com.legend.error.DataError}. */
+    default OpenFile keepFile(String path, boolean writes) {
         throw new IllegalStateException(type() + " keeps no database file open across sessions (keepsFiles)");
     }
 
+    /** How long a server may take to answer a connection's open before it fails, by {@link #serverAccess}. */
+    static final java.time.Duration OPENS_WITHIN = java.time.Duration.ofSeconds(10);
+
+    /** How a server that is gone is told from one still working on a query, which sends nothing either: a connection
+     *  silent for this long is asked for a sign of life (a TCP keepalive), which the server's system answers. */
+    static final java.time.Duration ASKED_AFTER = java.time.Duration.ofSeconds(10);
+
+    /** How long one that did not answer is given before it is asked again. */
+    static final java.time.Duration ASKED_EVERY = java.time.Duration.ofSeconds(5);
+
+    /** How many go unanswered before the connection is lost, and a read on it fails. A network that is out for as long
+     *  as they span, 25 seconds, and comes back loses no query: fewer would find a dead server sooner, and end healthy
+     *  queries in a shorter outage. */
+    static final int UNANSWERED = 6;
+
     /** The driver's properties a connection to a SERVER database this connector's opening names ({@link
      *  Sessions.Opening.Url}) is opened with, pooled or not (the serving path's step 6, pooling): the bounds of its
-     *  open. None, by default: the driver's own. */
+     *  open and its keepalive, which many drivers leave unbounded and off ({@code DriverTimeoutsTest} holds each to
+     *  both). None, by default: the driver's own. */
     default java.util.Properties serverAccess() {
         return new java.util.Properties();
     }
 
     /** Who a connection to a SERVER database this connector opens by URL opens as (the serving path's end-to-end
      *  design, the database contract's "who is asking": nothing kept or pooled is lent from one identity to another):
-     *  the user its {@link #serverAccess} names, or none of its own, the process's, where it names none. A declared
-     *  connection carries no credential today ({@code Sessions.openingFor} refuses one), so every connector answers
-     *  none; a pool's key holds the answer ({@link Keeper#borrow}), so two identities never share a pool when one
-     *  does. */
+     *  the user its {@link #serverAccess} names, or none of its own, the process's, where it names none. A pool's key
+     *  holds the answer ({@link ConnectionPool#borrow}), so two identities never share a pool. */
     default String identity() {
         String user = serverAccess().getProperty("user");
         return user == null ? "" : user;
     }
 
+    /** The driver's properties that sign in to a SERVER database this connector opens by URL as {@code auth} says, each
+     *  secret {@code secret}'s of the name the model gives it. Null, by default: no session signs in to this database so. */
+    default java.util.@com.legend.base.Nullable Properties signsIn(com.legend.executionplan.AuthenticationSpec auth,
+            java.util.function.UnaryOperator<String> secret) {
+        return null;
+    }
+
+    /** The driver's properties a session is opened with as the person asking, by the Kerberos ticket on the opening
+     *  thread, but for their name; in place of {@link #serverAccess}'s. Null, by default: none opens so. */
+    default java.util.@com.legend.base.Nullable Properties callerAccess() {
+        return null;
+    }
+
+    /** The kinds of token a person signs in to this database with, as its driver names them. Where it names any, a session a
+     *  request opens is the asking person's, by a token of theirs, whatever the connection's {@code auth} says. None, by
+     *  default. */
+    default java.util.List<String> tokenKinds() {
+        return java.util.List.of();
+    }
+
+    /** The driver's properties a session is opened with as the person whose {@code token} it is, beside {@link
+     *  #serverAccess}'s: of a database that names {@link #tokenKinds}. */
+    default java.util.Properties tokenAccess(com.legend.caller.DatabaseToken token) {
+        throw new IllegalStateException(type() + " is signed in to with no token");
+    }
+
+    /** Whether an open with {@link #tokenAccess} that failed with the driver's {@code errorCode} is this database's refusal of
+     *  who asks. */
+    default boolean refusesWhoAsks(int errorCode) {
+        return false;
+    }
+
+    /** The name the server database {@code def} declares has at a company's login server ({@code postgres/its-host}),
+     *  where a session is opened with {@link #callerAccess}. */
+    default String callerService(com.legend.executionplan.Connection def) {
+        throw new IllegalStateException(type() + " opens no session as the person asking");
+    }
+
     /** Whether a connection to a SERVER database this connector opens by URL is kept in a pool between requests
-     *  ({@link Keeper#borrow}; the serving path's step 6, pooling): where a request leaves nothing on its connection but
-     *  what its transaction held, and its target's session statements hold once run as the connection opens. No, by
-     *  default: a connection opened for each session and closed after it. */
+     *  ({@link ConnectionPool#borrow}, as {@link Sessions#SERVER_CONNECTIONS}; the serving path's step 6, pooling):
+     *  where a request leaves nothing on its connection but what its transaction held, and its target's session
+     *  statements hold once run as the connection opens. No, by default: a connection opened for each session and
+     *  closed after it. */
     default boolean pooled() {
         return false;
     }

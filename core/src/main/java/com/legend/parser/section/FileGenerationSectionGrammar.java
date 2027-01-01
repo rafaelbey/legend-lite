@@ -65,9 +65,7 @@ public final class FileGenerationSectionGrammar
         List<Protocol.PConfigProperty> props = new ArrayList<>();
         while (!c.atEnd() && c.peek() != TokenType.BRACE_CLOSE) {
             int keyStart = c.pos();
-            // a quoted property name keeps its QUOTES on the wire
-            String key = c.peek() == TokenType.STRING
-                    ? SectionParse.rawStringToken(c) : c.parseIdentifier();
+            String key = propertyName(c);
             // NAMED fields are once-only (engine validateAndExtract...;
             // sectioned negative pins #4/#6); arbitrary CONFIG properties
             // accumulate and may repeat
@@ -122,6 +120,17 @@ public final class FileGenerationSectionGrammar
         return new Protocol.PFileGeneration(pkg, name,
                 SectionParse.lowerFirst(kind), typeSpan, outputPath,
                 scopeElements, props, c.spanOf(declStart, c.pos() - 1));
+    }
+
+    /** A property's name, one or several joined by dots ({@code generator.version}), a quoted one kept with its
+     *  quotes as the wire keeps it. */
+    private static String propertyName(TokenStreamCursor c) {
+        StringBuilder name = new StringBuilder();
+        do {
+            name.append(name.isEmpty() ? "" : ".")
+                    .append(c.peek() == TokenType.STRING ? SectionParse.rawStringToken(c) : c.parseIdentifier());
+        } while (c.match(TokenType.DOT));
+        return name.toString();
     }
 
     private static Protocol.PConfigValue parseConfigValue(TokenStreamCursor c) {

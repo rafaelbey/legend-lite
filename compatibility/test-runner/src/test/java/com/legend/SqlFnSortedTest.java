@@ -53,7 +53,7 @@ class SqlFnSortedTest {
     // (DATETIME_PRINT gone 2026-11-17 with train 7's B12 close, a8b7e2e32e: legend-pure's DateTime print the edge's
     // dialects' over the product's DATETIME_TO_TEXT, no MIR function of its own)
 
-    /** Every other function, the product's: 189, sorted 2026-11-17 by the measured list (a new one is sorted here; IS_NUMERIC
+    /** Every other function, the product's: 190, sorted 2026-11-17 by the measured list (a new one is sorted here; IS_NUMERIC
      *  2026-11-18, J20; SUBSTRING_AS_GIVEN 2026-11-19, A3 of the compatibility program, the user's ruling ~21:10 "Yes to
      *  all three for substring": written by Scalars, the product's, and rendered by every dialect -- not EDGE_ONLY, which
      *  is the product's dialects refusing it by name; SAME_IN_ORDER and SAME_IN_ANY_ORDER 2026-11-22, item 3's S4, by the
@@ -65,7 +65,8 @@ class SqlFnSortedTest {
      *  function only product code writes is sorted PRODUCT with a dated note and reported): written by NullSemantics (a Variant's ==) and
      *  SameValuesForm (two lists of Variants), DuckDB's VARIANT and Postgres's jsonb writing it, every other dialect
      *  refusing it by name) -- its entry gone the same day: register S401 ruled by the user 2026-11-23 ("Okay"), two whole
-     *  Variants refused by name at planning, so no plan compares two JSON documents. */
+     *  Variants refused by name at planning, so no plan compares two JSON documents; ERF 2026-12-22, register: erf:
+     *  meta::legend::lite::erf, written by Scalars). */
     static final Set<String> PRODUCT = Set.of(
             "ABS", "ACOS",
             // ACOS_IN_DOMAIN, ASIN_IN_DOMAIN (2026-11-26; the user's ruling of 2026-11-25 that acos and asin raise outside
@@ -73,17 +74,25 @@ class SqlFnSortedTest {
             // guard, written by lowering.Scalars -- product code alone writes them: PRODUCT, by the standing rule
             "ACOS_IN_DOMAIN",
             "ADD_INTERVAL", "ADD_INTERVAL_TEMPORAL", "ALL_DISTINCT", "AND", "ASCII_CODE", "ASIN", "ASIN_IN_DOMAIN",
+            // ASKED_BEFORE (2026-12-28, Iceberg tables with DuckDB, docs/designs/2026-12-27-iceberg-tables.md, point 5): the
+            // last batch asked ahead of a question, written by planner.HistoryPlanner -- product code alone writes it:
+            // PRODUCT, by the user's standing rule of 2026-11-23 (dated here and reported)
+            "ASKED_BEFORE",
             "ATAN", "ATAN2", "BINARY_COLLATE", "BIT_AND", "BIT_NOT", "BIT_OR", "BIT_SHIFT_LEFT", "BIT_SHIFT_RIGHT",
             "BIT_XOR", "BOOL_TO_TEXT",
             // CAST_INT, CAST_FLOAT (2026-11-26, the edition program's step 5): the database's own cast of a text, written
             // by the lowering's named rules for the plain parses (NamedRules, which a door's table names) -- product
             // code alone writes them: PRODUCT, by the user's standing rule of 2026-11-23 (dated here and reported)
             "CAST_FLOAT", "CAST_INT",
-            "CBRT", "CEILING", "CELL_TEXT", "CHR", "COALESCE", "CONCAT", "CONCAT_JOIN",
+            "CBRT", "CEILING", "CELL_TEXT", "CHR",
+            // CLOCK (2026-12-26, bitemporal milestoning's step 1, docs/designs/2026-12-26-bitemporal-milestoning.md): when a
+            // batch is recorded, written by planner.HistoryPlanner -- product code alone writes it: PRODUCT, by the
+            // user's standing rule of 2026-11-23 (dated here and reported)
+            "CLOCK", "COALESCE", "CONCAT", "CONCAT_JOIN",
             "CONCAT_WS", "COS", "COSH", "COT", "CURRENT_USER_FN", "DATETIME_CANON_TEXT", "DATETIME_TO_TEXT",
             "DATE_AT_TIME", "DATE_DIFF", "DATE_TRUNC", "DATE_TRUNC_DAY", "DAYNAME", "DECIMAL_TO_TEXT",
             "DECODE_BASE64", "DEGREES", "DIVIDE", "ENCODE_BASE64", "ENDS_WITH", "EPOCH_MS", "EPOCH_NS",
-            "EPOCH_SECONDS", "EQUAL", "ERROR", "EXP", "EXTRACT", "FLOAT_TO_TEXT",
+            "EPOCH_SECONDS", "EQUAL", "ERF", "ERROR", "EXP", "EXTRACT", "FLOAT_TO_TEXT",
             // FLOAT_FULL_TEXT added 2026-11-25 (B2b, toCSV's Float cell exact; the user's ruling "okay make exact" and
             // B3's (B) the same day, under the standing rule that a new function only product code writes is sorted
             // PRODUCT with a dated note and reported): the database's own full-precision text of a double, written by
@@ -96,10 +105,15 @@ class SqlFnSortedTest {
             // product's real numeric check, written by ProductLoweringForms (measured); legend-engine's H2 lower = upper
             // the edge's forms', which write no function of their own
             "IS_NUMERIC",
-            "JARO_WINKLER", "JSON_ARRAY_LENGTH", "JSON_MERGE_PATCH", "JSON_PRETTY", "JSON_TYPE", "LC_FIRST", "LEAST",
+            "JARO_WINKLER", "JSON_ARRAY_LENGTH", "JSON_DATE_TIME", "JSON_MERGE_PATCH", "JSON_PRETTY", "JSON_TYPE", "LC_FIRST", "LEAST",
             "LEFT", "LENGTH", "LESS", "LESS_EQUAL", "LEVENSHTEIN", "LIST_APPEND", "LIST_AT", "LIST_AVG",
             "LIST_BOOL_AND", "LIST_BOOL_OR", "LIST_CONCAT", "LIST_DISTINCT", "LIST_EXISTS", "LIST_FILTER",
-            "LIST_FLATTEN", "LIST_FOR_ALL", "LIST_GET", "LIST_INIT", "LIST_LENGTH", "LIST_MAX", "LIST_MEDIAN",
+            "LIST_FLATTEN", "LIST_FOR_ALL", "LIST_GET",
+            // LIST_HOLDS_OTHER (2026-12-27, a deployed function's list of an enumeration's values,
+            // docs/designs/2026-12-23-access-points-as-views.md): written by planner.AccessPointPlanner -- product code
+            // alone writes it: PRODUCT, by the user's standing rule of 2026-11-23 (dated here and reported)
+            "LIST_HOLDS_OTHER",
+            "LIST_INIT", "LIST_LENGTH", "LIST_MAX", "LIST_MEDIAN",
             "LIST_MIN", "LIST_MODE", "LIST_POSITION", "LIST_PRODUCT", "LIST_REDUCE", "LIST_REVERSE", "LIST_SLICE",
             "LIST_SORT", "LIST_SORT_DESC", "LIST_SUM", "LIST_TAIL", "LIST_TRANSFORM", "LIST_ZIP", "LN", "LOG10",
             "LOWER", "LPAD", "LTRIM", "MAKE_DATE", "MAKE_TIMESTAMP", "MAP_CONCAT", "MAP_EMPTY", "MAP_EXTRACT",
@@ -188,8 +202,10 @@ class SqlFnSortedTest {
      *  2026-11-17; a writer added moves one out (delete its pin), and a writer on the edge alone makes it EDGE_ONLY. */
     // (2026-11-29, a shrink: EPOCH_SECONDS joins -- assertTdsEquivalent's date columns are the product's dateDiff in
     // seconds, AssertConditions.cellsAlike; the checker's own difference of two instants in seconds went)
+    // (2026-12-27, a shrink: JSON_ARRAY_LENGTH goes -- model to model over nested JSON: lowering.ListEncodings asks how
+    // many values a record's list has, where one is read of it)
     static final Set<String> NO_WRITER = Set.of("DAYNAME", "EPOCH_SECONDS", "FROM_EPOCH_MS", "FROM_EPOCH_SECONDS",
-            "JSON_ARRAY_LENGTH", "MONTHNAME", "TRANSLATE");
+            "MONTHNAME", "TRANSLATE");
 
     /** The functions both sides write, measured 2026-11-17: a function the edge writes and a product class only
      *  compares lands here as a new entry (the review of C.13: a comparison reads as a write). */
@@ -238,9 +254,25 @@ class SqlFnSortedTest {
             // deleted; a list prints Pure's [a, b] in every edition, written by the core's TaggedLists.print and
             // Scalars.bracketed, and the product's writers keep theirs)
             Map.entry("CONCAT", Set.of(
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 2): an access point's digest, its
+                    // own logic's with that of each other team's it reads, joined and hashed by the database
+                    "com.legend.planner.RefreshedView",
+                    // 2026-12-27 (docs/designs/2026-12-23-access-points-as-views.md, amended that day): it names the functions a
+                    // Snowflake statement may hold and go without its session's settings (a reader, never a writer of one); the list
+                    // stood in AnsiSqlRenderer, a renderer, which this does not read
+                    "com.legend.sql.dialect.SnowflakeLoneStatements",
+                    // 2026-12-25, the same page's step 4: an ingest's barrier -- what a refresh waits for, one text a batch, joined by the database
+                    "com.legend.planner.IngestBarrier",
                     "com.legend.lowering.PureTexts",   // 2026-12-03, L4 (census C08): legend-pure's texts as the core's functions, moved from the edge's EdgePureOnlyTexts as they stood
                     "com.legend.testplan.CanonWrapSql",   // 2026-11-30, step 9's S10: the canon wrap (wrapWithCanon and its kin) moved from lowering.CanonicalRenderSql to the test planner, a path move
                     "com.legend.lowering.Equalities",   // 2026-11-27, step 6: see COALESCE above
+                    // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): a key's columns as the one
+                    // text whose digest batch_dates keeps, compared with itself alone
+                    "com.legend.planner.Timeline",
+                    // 2026-12-24, phase 6's step 4 (docs/designs/2026-12-24-materialized-views-and-availability.md, step
+                    // 2): a refresh's answer says the batch each view read of each ingest as one text, "md::Ticks 3",
+                    // the names lite's own and each batch a number its record holds, joined by the database
+                    "com.legend.planner.HistoryPlanner",
                     "com.legend.lowering.SideEqualities",   // 2026-11-27, the edition program's step 6: the judge's comparison of two sides is the product's equality, moved from VerdictSql as it stood
                     "com.legend.lowering.AsorReaders", "com.legend.lowering.CanonicalRenderSql",
                     "com.legend.lowering.DateCtorRule", "com.legend.lowering.DateShifts", "com.legend.lowering.LiteralSpelling",
@@ -281,6 +313,21 @@ class SqlFnSortedTest {
             // IS_NULL: + lowering.AsWritten (2026-11-28, step 6B's slice 7, as EQUAL above): a door's equality against
             // the written [] is the other side's absence, a line that stood in the shared equality rule
             Map.entry("IS_NULL", Set.of(
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 2): the row that stands for none
+                    // of a kept view's
+                    "com.legend.planner.OthersRead",
+                    // 2026-12-30 (the same page): the row of an access point's state that is its own, and not of one behind it
+                    "com.legend.planner.RefreshedView",
+                    // 2026-12-30 (docs/designs/2026-12-30-and-or-in-order.md): a reader, never a writer of one -- a
+                    // guard that is a test of a NULL is TRUE or FALSE on every row, and its CASE writes it once
+                    "com.legend.lowering.SidesInOrder",
+                    // 2026-12-27, as CONCAT above: a reader, never a writer of one
+                    "com.legend.sql.dialect.SnowflakeLoneStatements",
+                    // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): a day of a file that no kept
+                    // period holds, a join's missing side
+                    "com.legend.planner.Timeline",
+                    // 2026-12-25, the same page's step 4: an ingest's barrier -- a feed that has landed no batch, or that no refresh has read
+                    "com.legend.planner.IngestBarrier",
                     "com.legend.testplan.CanonWrapSql",   // 2026-11-30, step 9's S10: the canon wrap (wrapWithCanon and its kin) moved from lowering.CanonicalRenderSql to the test planner, a path move
                     "com.legend.lowering.EqNot",   // 2026-11-29, phase 3: != and not(==) moved whole from NullSemantics to the equality classes
                     "com.legend.lowering.EqOverRows",   // 2026-11-29: one value against a list of Decimals bound from rows (oneBesideAList)
@@ -300,6 +347,7 @@ class SqlFnSortedTest {
                     "com.legend.testplan.VerdictSql", "com.legend.sql.dialect.AsOfAsPick",
                     "com.legend.sql.dialect.CarrierStrategies", "com.legend.sql.dialect.CellTexts",
                     "com.legend.sql.dialect.FrameGuard", "com.legend.sql.dialect.LateralExplodeToUnion",
+                    "com.legend.sql.dialect.LookupsAsJoins",   // 2026-12-23, PR #456: a key that is itself looked up may have found no row, and its error asks so
                     "com.legend.testdatagen.LitePrinting", "com.legend.testdatagen.TestDataPlanner")),
             // (LENGTH: both sides' no more, 2026-11-25, a shrink -- edge.RelationTextLowering, which wrote it,
             // went with stage B's B2b S5c (a TDS's csv refused by name in the product until the user's ruling of 2026-11-25, S405, a last step's printed by the doors' Java
@@ -335,6 +383,8 @@ class SqlFnSortedTest {
             // okay": the test-data generator's timestamp to the second, written by legend-engine's and legend-pure's
             // code, a fact of its edition -- the edge's EnginePlans wrote it until then)
             Map.entry("STRFTIME", Set.of(
+                    // 2026-12-27, as CONCAT above: a reader, never a writer of one
+                    "com.legend.sql.dialect.SnowflakeLoneStatements",
                     "com.legend.lowering.DateCtorRule", "com.legend.lowering.DateShifts", "com.legend.lowering.Fold",
                     "com.legend.lowering.LiteralSpelling", "com.legend.lowering.Scalars",
                     "com.legend.sql.dialect.DateTimeCanonText", "com.legend.sql.dialect.DateTimeText",

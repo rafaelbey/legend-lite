@@ -1,0 +1,129 @@
+@@seed G
+S|1|5
+S|2|null
+S|3|5
+S|4|9
+O|1|5|3
+O|2|null|4
+O|5|9|5
+O|6|5|6
+@@model G
+###Pure
+Class s::S { k: Integer[1]; os: s::O[*]; }
+Class s::O { id: Integer[1]; n: Integer[1]; }
+###Relational
+Database t::DB (
+  Table S (K INTEGER PRIMARY KEY, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, N INTEGER NOT NULL)
+  Join OS (O.REF = S.KY)
+)
+###Mapping
+Mapping t::M (
+  *s::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, os: [t::DB]@OS }
+  *s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, n: [t::DB]O.N }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q G size t::RT
+s::S.all()->groupBy([x|$x.os->size()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|$r.getInteger('n') > 1)
+@@a
+[2, 2]
+@@q G max t::RT
+s::S.all()->groupBy([x|$x.os.n->max()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|$r.isNotNull('n'))
+@@a
+[5, 1]
+[6, 2]
+@@q G both t::RT
+s::S.all()->groupBy([x|$x.os->size()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|($r.getInteger('c') > 1) && ($r.getInteger('n') > 0))
+@@a
+[2, 2]
+@@q G empty t::RT
+s::S.all()->groupBy([x|$x.os->isEmpty()],[agg(x|$x.k,y|$y->count())],['n','c'])->filter(r|$r.getBoolean('n') == false)
+@@a
+[false, 3]
+@@seed Q
+F|1|a
+F|2|b
+F|3|c
+P|1|1|p1|5
+P|2|1|p2|6
+P|3|2|p3|7
+G|1|5
+G|2|7
+G|3|null
+@@model Q
+###Pure
+Class s::F { id: Integer[1]; name: String[1]; people: s::P[*]; ceo: s::P[0..1]; via: s::P[*]; }
+Class s::P { pid: Integer[1]; pn: String[1]; age: Integer[1]; f: s::F[0..1]; }
+###Relational
+Database t::DX (
+  Table F (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table P ("P.ID" INTEGER PRIMARY KEY, "D.FIRM" INTEGER, "P.N" VARCHAR(20), "A..GE" INTEGER)
+  Table G ("G.F" INTEGER PRIMARY KEY, "G.AGE" INTEGER)
+  Join FP (F.ID = P."D.FIRM")
+  Join FG (F.ID = G."G.F")
+  Join GP (G."G.AGE" = P."A..GE")
+)
+###Mapping
+Mapping t::MX (
+  *s::F: Relational { ~mainTable [t::DX]F id: [t::DX]F.ID, name: [t::DX]F.NAME, people: [t::DX]@FP, via: [t::DX]@FG > [t::DX]@GP, ceo: [t::DX]@FG > [t::DX]@GP }
+  *s::P: Relational { ~mainTable [t::DX]P pid: [t::DX]P."P.ID", pn: [t::DX]P."P.N", age: [t::DX]P."A..GE", f: [t::DX]@FP }
+)
+###Connection
+RelationalDatabaseConnection t::CX { store: t::DX; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RX { mappings: [t::MX]; connections: [ t::DX: [ c: t::CX ] ]; }
+@@q Q people.asked t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->size(), m: f|$f.people.age->max(), j: f|$f.people.pn->sort()->joinStrings(',')])
+@@a
+[1, 2, 6, p1,p2]
+[2, 1, 7, p3]
+[3, 0, null, null]
+@@q Q people.any t::RX
+s::F.all()->filter(f|$f.people->exists(p|$p.age > 6))->project(~[i: f|$f.id])
+@@a
+[2]
+@@q Q via.asked t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.via->size(), m: f|$f.via.age->max()])
+@@a
+[1, 1, 5]
+[2, 1, 7]
+[3, 0, null]
+@@q Q ceo t::RX
+s::F.all()->project(~[i: f|$f.id, q: f|$f.ceo->map(p|$p.pn + '?')])
+@@a
+[1, p1?]
+[2, p3?]
+[3, null]
+@@q Q f.people.size t::RX
+s::P.all()->project(~[i: p|$p.pid, n: p|$p.f.people->size()])
+@@a
+[1, 2]
+[2, 2]
+[3, 1]
+@@q Q joined.size t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->size()])
+@@a
+[1, 3]
+[2, 2]
+[3, 0]
+@@q Q joined.ages t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people.age->concatenate($f.via.age)->distinct()->size()])
+@@a
+[1, 2]
+[2, 1]
+[3, 0]
+@@q Q joined.distinct t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->distinct()->size()])
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet
+@@q Q joined.sorted t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->sortBy(p|$p.age).pn->joinStrings(',')])
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet
+@@q Q joined.cut t::RX
+s::F.all()->project(~[i: f|$f.id, n: f|$f.people->concatenate($f.via)->limit(1)->size()])
+@@a
+!! NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or cut together, is not supported yet

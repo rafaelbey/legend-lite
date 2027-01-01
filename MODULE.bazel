@@ -132,13 +132,25 @@ maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 # http_jar fetches each, pinned by sha256, with no Maven resolution (tools/deps/jars_table.bzl, the one table;
 # docs/BUILD_REBUILD_DESIGN_2026_10_05.md, section 5b).
 product_jars = use_extension("//tools/deps:jars.bzl", "product_jars")
-use_repo(product_jars, "bigquery_jdbc", "bson", "bson_record_codec", "clickhouse_jdbc", "databricks_jdbc", "duckdb_jdbc", "duckdb_jdbc_warehouse", "h2", "h2_engine", "jetty_http", "jetty_io", "jetty_server", "jetty_util", "mariadb_jdbc", "mongodb_driver_core", "mongodb_driver_sync", "postgresql", "slf4j_api", "snowflake_jdbc", "sqlite_jdbc", "trino_jdbc")
+use_repo(product_jars, "bigquery_jdbc", "bson", "bson_record_codec", "clickhouse_jdbc", "commons_pool2", "databricks_jdbc", "duckdb_jdbc", "h2", "h2_engine", "jetty_http", "jetty_io", "jetty_server", "jetty_util", "kerb_admin", "kerb_client", "kerb_common", "kerb_core", "kerb_crypto", "kerb_identity", "kerb_server", "kerb_simplekdc", "kerb_util", "kerby_asn1", "kerby_config", "kerby_pkix", "kerby_token_provider", "kerby_util", "kerby_xdr", "mariadb_jdbc", "mongodb_driver_core", "mongodb_driver_sync", "postgresql", "slf4j_api", "snowflake_jdbc", "sqlite_jdbc", "trino_jdbc")
 
 # THE POSTGRES the Postgres lanes run on (tools/postgres/postgres.bzl): pinned Postgres 16 binaries, one
 # repository per platform, unpacked by Bazel -- no Docker, no jar on a classpath -- and the hub
 # @embedded_postgres that selects this platform's (Bazel workplan P1-15).
 embedded_postgres = use_extension("//tools/postgres:extensions.bzl", "embedded_postgres")
 use_repo(embedded_postgres, "embedded_postgres")
+
+# The Postgres with Kerberos, for the one test that signs in by it (tools/postgres/kerberos.bzl).
+kerberos_postgres = use_extension("//tools/postgres:kerberos.bzl", "kerberos_postgres")
+use_repo(kerberos_postgres, "kerberos_postgres")
+
+# The login server that acts for people towards listed services alone (tools/postgres/mit_kerberos.bzl).
+mit_kerberos = use_extension("//tools/postgres:mit_kerberos.bzl", "mit_kerberos")
+use_repo(mit_kerberos, "mit_kerberos")
+
+# Firefox, for the same feature's browser caller (tools/browser/firefox.bzl).
+firefox = use_extension("//tools/browser:firefox.bzl", "firefox")
+use_repo(firefox, "firefox_linux64")
 
 # THE MARIADB the MariaDB lanes run on (tools/mariadb/mariadb.bzl): MariaDB's own pinned server tarball, unpacked and
 # trimmed by Bazel -- no Docker -- and the hub @embedded_mariadb (Linux x86_64 only: MariaDB's one bintar platform).
@@ -154,6 +166,17 @@ use_repo(embedded_mysql, "embedded_mysql")
 # and the memory connector -- no Docker -- in @embedded_trino (every platform: the server is Java).
 embedded_trino = use_extension("//tools/trino:extensions.bzl", "embedded_trino")
 use_repo(embedded_trino, "embedded_trino")
+
+# THE CATALOG the Iceberg loading tests keep their tables in (tools/polaris/polaris.bzl): Apache Polaris's pinned server
+# tarball, trimmed by Bazel to the server -- no Docker -- in @embedded_polaris (every platform: the server is Java).
+embedded_polaris = use_extension("//tools/polaris:extensions.bzl", "embedded_polaris")
+use_repo(embedded_polaris, "embedded_polaris")
+
+# THE DEEPHAVEN the Deephaven tests run on (tools/deephaven/deephaven.bzl): Deephaven Community's pinned server tarball,
+# trimmed by Bazel to its jars and JVM options -- no Docker -- in @embedded_deephaven (every platform: the server is
+# Java). A test input only, under the Deephaven Community License: nothing the build ships carries it.
+embedded_deephaven = use_extension("//tools/deephaven:extensions.bzl", "embedded_deephaven")
+use_repo(embedded_deephaven, "embedded_deephaven")
 
 # THE CLICKHOUSE the ClickHouse lanes run on (tools/clickhouse/clickhouse.bzl): ClickHouse's pinned static build, its one
 # binary kept -- no Docker -- in @embedded_clickhouse (Linux x86_64 only: the build pinned).
@@ -506,44 +529,57 @@ http_archive(
     ("service_jar", "legend-showcase-project2", "34dd0cb9586190b486207ff5f74304ec87e4712e", "00b41f274ea77e4b6aa908cc3b05ec4c2a1455c8c6a7ef5501ad54be42a93419"),
 ]]
 
-# DuckDB's postgres extension for the warehouse's DuckDB (1.5.5; it must match the library's version
-# exactly), one per platform, pinned by content. `bazel run //warehouse:serve` puts it beside the server.
+# DuckDB's postgres extension for the warehouse's DuckDB (2.0.1 since 2026-12-20, core's, //duckdb:library; it must
+# match the library's version exactly), one per platform, pinned by content. `bazel run //warehouse:serve` puts it
+# beside the server.
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 [http_file(
     name = "duckdb_postgres_extension_" + platform,
     integrity = sha,
-    urls = ["https://extensions.duckdb.org/v1.5.5/" + platform + "/postgres_scanner.duckdb_extension.gz"],
+    urls = ["https://extensions.duckdb.org/v2.0.1/" + platform + "/postgres_scanner.duckdb_extension.gz"],
 ) for platform, sha in {
-    "osx_arm64": "sha256-T7UHnmewDmZD5u6RVFo1UBAATR2tULQ/HAYN4Mt4nI4=",
-    "osx_amd64": "sha256-uHZO1Ja+Y1+6w+Xmpsjj48Lb/KqGLOBCLCHK1vzGw1M=",
-    "linux_amd64": "sha256-4PYxpVNfFlRovIogUB+LwUkK28h304/N/y+NBVMeHls=",
-    "linux_arm64": "sha256-WYSeikvgD6DsjE2w0mcHmZBh0QO5Ar8yMi+lzeH8OT0=",
-    "windows_amd64": "sha256-ZbMfACxwrF+BLSk7hVK5d9HA5nUtChEnF2RUyBhO0AE=",
+    "osx_arm64": "sha256-Ew/pHxQGtInwbQ1uPpiZC+V/ZMX9vKEkQHRP/xBYOh0=",
+    "osx_amd64": "sha256-jZGU9Z4QeupY3l+iuzyoeV7yqqWKicR6bFhsul60RKU=",
+    "linux_amd64": "sha256-6OvltOpcDNpZpYvyz3EJ0MserSVrKd9uSDKnmuVFbbw=",
+    "linux_arm64": "sha256-uCivkeng57MrQ6O7yOfxer7AFdrDBh2C7YRlkD6Z/5M=",
+    "windows_amd64": "sha256-h/VRrHlDOVDezUtqxgSlc2syeqmlKuZJ3rk14cH+ops=",
 }.items()]
 
-# DuckDB's httpfs extension for Python's DuckDB (1.5.5, as duckdb's Python wheel is pinned: pyproject.toml;
-# it must match exactly), one per platform, pinned by content. Pinned 2026-10-12 on the user's ruling that day: httpfs
-# hermetic in the build (never downloaded where legend-lite runs, CI reading remote files offline), and Python reading
-# only remote URL schemes. A page on Python reads a remote file through it
+# DEEPHAVEN'S PROTOCOL DEFINITIONS (docs/DEEPHAVEN_PLAN_2026_10_22.md DH11): the .proto files in Deephaven 43.1's
+# protocol jar, what //core:deephaven_messages_test checks lite's wire table against. Apache 2.0 from 43.x (the jar's
+# POM; deephaven-core's proto/proto-backplane-grpc/LICENSE), where 42.7's was the Deephaven Community License: lite
+# reads a Deephaven server over its Apache 2.0 protocol only (docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, ruling 4). A
+# test input only, read as a zip and never on a classpath; nothing lite ships links it.
+http_file(
+    name = "deephaven_proto_jar",
+    downloaded_file_path = "deephaven-proto-backplane-grpc-43.1.jar",
+    sha256 = "a33d489aa87e61a8b4af3e6b294a0b9e93270791e3cf3b1f2407a6f68bf4479e",
+    urls = ["https://repo1.maven.org/maven2/io/deephaven/deephaven-proto-backplane-grpc/43.1/deephaven-proto-backplane-grpc-43.1.jar"],
+)
+
+# DuckDB's httpfs extension for Python's DuckDB (2.0.1 since 2026-12-20, as duckdb's Python wheel is pinned:
+# pyproject.toml; it must match exactly), one per platform, pinned by content. Pinned 2026-10-12 on the user's ruling
+# that day: httpfs hermetic in the build (never downloaded where legend-lite runs, CI reading remote files offline), and
+# Python reading only remote URL schemes. A page on Python reads a remote file through it
 # (docs/DATACUBE_ONE_APP_DESIGN_2026_10_11.md, step 2b). The wheel carries it (//python:wheel_duckdb); nothing is
 # downloaded where it runs.
 [http_file(
     name = "duckdb_httpfs_extension_" + platform,
     integrity = sha,
-    urls = ["https://extensions.duckdb.org/v1.5.5/" + platform + "/httpfs.duckdb_extension.gz"],
+    urls = ["https://extensions.duckdb.org/v2.0.1/" + platform + "/httpfs.duckdb_extension.gz"],
 ) for platform, sha in {
-    "osx_arm64": "sha256-dYrMCwxPvwlQbzh/9vUoJrEDi3toSd7TmSjS+ZKUUjA=",
-    "osx_amd64": "sha256-9EXCaS+GO/+CYJxwYebic6TZ/TtmleVqbrwYvVAu1GQ=",
-    "linux_amd64": "sha256-fN1SoxNTiHGIhKm3HjmHunIwAhIejp3jmcTtYZ2CSgU=",
-    "linux_arm64": "sha256-CCDgtbdO+qI2CMI53450SmiUMxjVMLSDpSnqzhnLVHU=",
-    "windows_amd64": "sha256-u0qfJyHENDkAbm53Y2SnSNJGn5Lf5eXr42XtEOK+Dng=",
+    "osx_arm64": "sha256-YtJ8e6clmBUfiWKNkP+TID21lLubIuhT0nYOrMjHK0M=",
+    "osx_amd64": "sha256-9/UStxpbzsWFQrJ+CZqbuTQJZXDlSfm43kh8AXWTdPI=",
+    "linux_amd64": "sha256-yIqWhjNrk9LN4+9XStcQHxx75TlqKvim61PJytHbLcI=",
+    "linux_arm64": "sha256-jsWrymU2hVGXQ+u2vEgLaTsUhgxJvxvKlgMQiug3qt0=",
+    "windows_amd64": "sha256-7mfT0j7ThpAEQNQ1iLOqC+N0eC1oj69sHsG4M5cUtqI=",
 }.items()]
 
-# DuckDB's extensions for the TAB's DuckDB (DuckDB-WASM, @duckdb/duckdb-wasm 1.33.1-dev57.0 = DuckDB v1.5.4, which asks
-# for exactly this version), for the one browser build the apps ship -- DuckDB's with WebAssembly exception handling
-# (wasm_eh; engine-client's duckdb-tab.ts refuses a browser without it, 2026-10-15) -- pinned by content and served from
-# each site's vendor/ (//engine-client:duckdb_extensions). Unpinned, DuckDB-WASM fetched each from extensions.duckdb.org as a page first
+# DuckDB's extensions for the TAB's DuckDB (DuckDB-WASM, @duckdb/duckdb-wasm 1.33.1-dev136.0 = DuckDB v2.0.1 since
+# 2026-12-20, which asks for exactly this version), for the one browser build the apps ship -- DuckDB's with
+# WebAssembly exception handling (wasm_eh; engine-client's duckdb-tab.ts refuses a browser without it, 2026-10-15) --
+# pinned by content and served from each site's vendor/ (//engine-client:duckdb_extensions). Unpinned, DuckDB-WASM fetched each from extensions.duckdb.org as a page first
 # needed it: ICU for the session's time zone (engine-client's setUpSession: SET TimeZone='UTC'), JSON for a JSON file,
 # Parquet for a Parquet file, httpfs for a remote one (the Compiler Rewrite line's finding, 2026-10-13: a desk's gate
 # and the apps needed that site up). Pinned 2026-10-13, as the user's rule for Python's extensions (hermetic in the
@@ -555,41 +591,41 @@ http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_
     name = "duckdb_wasm_" + extension + "_extension_wasm_eh",
     downloaded_file_path = extension + ".duckdb_extension.wasm",
     integrity = sha,
-    urls = ["https://extensions.duckdb.org/v1.5.4/wasm_eh/" + extension + ".duckdb_extension.wasm"],
+    urls = ["https://extensions.duckdb.org/v2.0.1/wasm_eh/" + extension + ".duckdb_extension.wasm"],
 ) for extension, sha in {
     # the session's time zone
-    "icu": "sha256-7Nu7KTMfchA7jrIn21eS8YaxkaT3o1nbjdqZGbCnNt4=",
+    "icu": "sha256-OhgKXClIx6bYThr6PJyy3xwPW1jjkmLlSD52iPMBsRA=",
     # a JSON file read in the tab (upload.ts read_json), and JSON's functions
-    "json": "sha256-mTsZ95KcwwWyUpxUjyhC6OelsRLRyI8xyEeYtRkByhY=",
+    "json": "sha256-AaGxiYOjUV5gaGPIzyhOye6Yjnp/V429HvnIPFsJY4k=",
     # a Parquet file read in the tab, remote or picked
-    "parquet": "sha256-SEVwW71p/JrVKHjZalBcc8rkpsUJgiB5zCQT5etDf5U=",
+    "parquet": "sha256-+oikOqc2bzrDttDqazoCksjaRbBgcKq81W2hIzB4688=",
     # a remote file read in the tab (remote.ts: http(s) and S3 URLs)
-    "httpfs": "sha256-V2chdW3QG4bN/c8TA+zcyXdpKf0hw+O4b91DoiWa7Fs=",
+    "httpfs": "sha256-CBrh8hQXmDr4c7yHD4Y7IKTCdb12LeVkba1g8UjYdSM=",
 }.items()]
 
 # DuckDB's iceberg extension for Python's DuckDB, and the avro extension it reads an Iceberg table's manifests with, as
-# httpfs above (1.5.5, matching exactly; one per platform, pinned by content; the wheel carries them, nothing is
-# downloaded where it runs). Pinned 2026-10-13 on the user's ruling of 2026-10-12, "ship the iceberg extension"
+# httpfs above (2.0.1 since 2026-12-20, matching exactly; one per platform, pinned by content; the wheel carries them,
+# nothing is downloaded where it runs). Pinned 2026-10-13 on the user's ruling of 2026-10-12, "ship the iceberg extension"
 # (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md G5): a page on Python reads an Iceberg table only when every file its
 # snapshot names is remote (engine.py), as a remote file is.
 [http_file(
     name = "duckdb_" + extension + "_extension_" + platform,
     integrity = sha,
-    urls = ["https://extensions.duckdb.org/v1.5.5/" + platform + "/" + extension + ".duckdb_extension.gz"],
+    urls = ["https://extensions.duckdb.org/v2.0.1/" + platform + "/" + extension + ".duckdb_extension.gz"],
 ) for extension, shas in {
     "iceberg": {
-        "osx_arm64": "sha256-ub3asCJoQ03N70nxa719eNOjW+rnTLecTs27FD4QbIo=",
-        "osx_amd64": "sha256-PGfkenjIfRCAYnw3vHkplga9ed1K2pqTE0XK3Tf9w6o=",
-        "linux_amd64": "sha256-JYjLAEbbDvFfDxjHhDQXkGLDckgyqwDctDVnvigw7dQ=",
-        "linux_arm64": "sha256-l0XQGON2T9nurkwGKXX7X17VhAhdhfKX1Utdc4xa3ks=",
-        "windows_amd64": "sha256-XxSrB2XOqirZAyV/GxpYNYLkRGgz2dPl677ux1MHh/E=",
+        "osx_arm64": "sha256-U/4NYsdDU7+GD5zKuMVLwqwIWa2rSLI6d378a/UKjmk=",
+        "osx_amd64": "sha256-8AIEC3LVf/BVAd0baSnRaXYtWN2xfIwAAiAn2ZjL2qo=",
+        "linux_amd64": "sha256-pWF0fh8ZSo8eRtDqBX92XODxDTo7uzPnWT2Z/MZF8U0=",
+        "linux_arm64": "sha256-E8J8d6vGLUekSFb65qn4gYc7wsheAyxKbbXvpuYD5OY=",
+        "windows_amd64": "sha256-PGP2k/LvxPf9JVW2kdfZ2DND1WQfv8e6FWAcFVSB9Uk=",
     },
     "avro": {
-        "osx_arm64": "sha256-VTHiQY1VOwab9Mw25t3vrf/QHxeZFbEAfOXXeLu64iA=",
-        "osx_amd64": "sha256-O4zm/TMb/9ZkIEieHc1TK3S6Sl0V09u6hQD0ixvC1Qc=",
-        "linux_amd64": "sha256-tnx7j1Q+G4JBZ/dI5XpistYZoDx0x2gXrnM0DrwukGg=",
-        "linux_arm64": "sha256-72CG6pbmogs5bgrs6I4R/WoKMt7Qp1E02zDM2mtAmD8=",
-        "windows_amd64": "sha256-SYdNsYedcdkvdvaByHZaF/bxl5jYYfA15fLUoU7udTs=",
+        "osx_arm64": "sha256-+ArA6HWNtXj1e8VmoZh00IaB623IlL75Jiwi7lz5sGw=",
+        "osx_amd64": "sha256-yozMowAW7BWzTSW5MSFL9ntWoFEMbUpfSehc3zL1W7E=",
+        "linux_amd64": "sha256-HqLq3MFjyOZJm2NibJTgM/CMkX3FY7c0tspgn6WFi0E=",
+        "linux_arm64": "sha256-rQNlh8+Khb1VVQducXzMxwqxOPoM/sByWeZ23jI1TDQ=",
+        "windows_amd64": "sha256-NGZjNZ3nopASuwYET8gsMGBKgK+qieTiJo2qTgTIXDQ=",
     },
 }.items() for platform, sha in shas.items()]
 

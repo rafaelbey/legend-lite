@@ -120,15 +120,12 @@ export class App {
         const p = app.project(r.gav);
         const ds = p.graph.dataSpaces.get(r.path);
         if (!ds) throw new Error(`no data space ${r.path} in ${r.gav}`);
-        const ctxName = r.context ?? ds.defaultExecutionContext;
-        const ec = ds.executionContexts.find((c) => c.name === ctxName);
-        if (!ec?.mapping || !ec.defaultRuntime) throw new Error(`the data space has no execution context '${ctxName}' with a mapping and runtime`);
-        recent.dataSpace(p.gav, r.path, ctxName);
-        const cls = r.class ?? p.graph.mappedClasses(ec.mapping.path)[0];
-        if (!cls) throw new Error(`the mapping ${ec.mapping.path} maps no class`);
+        const { context, mapping, runtime } = p.graph.executionOf(ds, r.context);
+        recent.dataSpace(p.gav, r.path, context);
+        const cls = r.class ?? p.graph.mappedClasses(mapping)[0];
+        if (!cls) throw new Error(`the mapping ${mapping} maps no class`);
         const source: ClassSource = {
-          kind: 'class', class: cls, mapping: ec.mapping.path, runtime: r.runtime ?? ec.defaultRuntime.path,
-          dataSpace: { path: r.path, context: ctxName },
+          kind: 'class', class: cls, mapping, runtime: r.runtime ?? runtime, dataSpace: { path: r.path, context },
         };
         this.#edit(new Session(p, queryOn(p.graph, source)));
         return;
@@ -139,9 +136,8 @@ export class App {
         const execs = ds?.executables ?? [];
         const e = execs.find((x) => x.id === r.template) ?? execs[Number(r.template)];
         if (!ds || !e || e._type !== 'dataSpaceTemplateExecutable') throw new Error(`no curated query '${r.template}' in ${r.path}`);
-        const ctxName = e.executionContextKey ?? ds.defaultExecutionContext;
-        const ec = ds.executionContexts.find((c) => c.name === ctxName)!;
-        this.#edit(sessionFrom(p, e.query, { mapping: ec.mapping!.path, runtime: ec.defaultRuntime!.path, dataSpace: { path: r.path, context: ctxName } }));
+        const { context, mapping, runtime } = p.graph.executionOf(ds, e.executionContextKey);
+        this.#edit(sessionFrom(p, e.query, { mapping, runtime, dataSpace: { path: r.path, context } }));
         return;
       }
       case 'manual': {

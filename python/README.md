@@ -26,6 +26,151 @@ One isolate per process. Each thread attaches itself on first use and stays atta
 kilobytes once it has exited), so call from a thread pool rather than a thread per request. Not
 across `os.fork`: start child processes with multiprocessing's `spawn` method.
 
+## Loading a deployment
+
+```python
+ll.deploy(model_text, "trades::OnDuckDb")  # its tables, and its access points as views any tool that speaks SQL reads
+ll.load(model_text, "trades::OnDuckDb", "trades::Trades", {"TRADES": "trades.csv"}, request="eod-2026-12-22",
+        attributes={"businessDate": "2026-12-22"})  # of the class its ingest names (batchAttributesType), or none
+ll.refresh(model_text, "trades::OnDuckDb", "trades::Views")  # its materialized views, from what has landed
+```
+
+A dataset's files are given as a list, and are one delivery: it lands whole or not at all, and one that is empty, or holds
+a key that another has, is refused by its name. `rows=` says how many rows were sent, which the database counts and compares;
+`may_be_empty=` that a file with no rows is meant:
+
+```python
+ll.load(model_text, "trades::OnDuckDb", "trades::Evening", {"TRADES": ["emea.csv", "amer.csv", "apac.csv"], "PRICES": "prices.csv"},
+        rows={"TRADES": 240}, may_be_empty=["PRICES"])
+```
+
+Each runs the plan that the server's `deploy`, `load` and `refresh` commands run, all of it or nothing, and answers a
+row for each access point, dataset or view. A deploy comes first: it makes each table that is missing, and the other two
+make none. A load or a refresh then refreshes the ingests marked `autoTrigger=true`
+whose views read what it landed, each a refresh of its own, and their rows follow. Where one of them fails, what has
+landed stays: `ll.NotRefreshed` is raised once the rest has run, with the rows that landed (`rows`) and why each of the
+others is not refreshed (`failed`). One whose ingest's barrier does not hold waits, which is no failure: its rows say in
+`waits_for` which batches it was given; `ll.refresh(..., ignore_barrier=True)` lands it all the same.
+
+On DuckDB (`pip install 'legend-lite[datacube]'` brings it) the file the model names is opened for each of them and
+closed after; hand `opens=` a function that opens a DuckDB connection of its own each time to use another.
+
+On Postgres, `opens=` opens the connection, as whoever runs the command: Postgres's own grants say what they may do, and
+lite holds no password. It takes [psycopg](https://www.psycopg.org) 3 connections (`pip install 'psycopg[binary]'`), a
+new one for the command and for each refresh that follows it, each closed after:
+
+```python
+ll.refresh(model_text, "trades::OnPostgres", "trades::Views", opens=lambda: psycopg.connect("host=lake.example dbname=lake"))
+```
+
+On Snowflake, `opens=` opens a connection of [Snowflake's own connector](https://pypi.org/project/snowflake-connector-python/)
+in the same way; sending it a file needs the connector's version 5.3 or later. A file that Snowflake can read where it is, on a
+stage for one, is named by its address in place of a path, and its load by an id of yours:
+
+```python
+ll.load(model_text, "trades::OnSnowflake", "trades::Trades", addresses={"TRADES": "@LANDING/2026-12-22/trades.csv"},
+        request="eod-2026-12-22", opens=lambda: snowflake.connector.connect(connection_name="lake"))
+```
+
+On a deployment whose tables are Iceberg ones in a catalog (`history: trades::Duck as Iceberg(catalog=trades::Lake, namespace='desk');`),
+the call is the same as on any DuckDB file. legend-lite opens the file the model names and signs it in to the catalog with an id
+and a secret, each in the environment variable that the model names (`auth: UserNamePassword { userNameVaultReference: 'LAKE_ID';
+passwordVaultReference: 'LAKE_SECRET'; };`):
+
+```python
+ll.load(model_text, "trades::OnDuckDB", "trades::Trades", {"TRADES": "trades.csv"})
+```
+
+A variable that is not set is refused by its name, before anything is opened. `opens=` still takes a DuckDB connection of your
+own: it is signed in the same way where it is not signed in already, and refused where it has something else attached by the
+catalog's name. DuckDB downloads what it needs for such tables the first time (its `iceberg` extension and two more). Once a
+load has landed, DuckDB compacts a table that has gathered twenty small files, rewriting them as fewer, larger ones; where it
+cannot, the load stands, and a Python warning says which table and why.
+
+Any other database is refused by name: the server's commands run those.
+
+What each account needs a right to is listed before anything is deployed, on Postgres and Snowflake, and no database is
+asked:
+
+```python
+for account in ll.rights(model_text, "trades::OnPostgres")["accounts"]:
+    account["account"], account["by"], account["when"]  # "loads trades::Trades", who gives it its rights, and when
+    [right["statement"] for right in account["rights"]]  # each with its "object", its "right" and "why"
+```
+
+An administrator or an entitlements service runs the statements: legend-lite never does. In a statement
+`<loads trades::Trades>` is where that account's name goes.
+
+## Asking a database a query
+
+```python
+rows = ll.run_query(model_text, "|#I{trades::Trades.TRADES}#->latest()->filter(t|$t.DESK == 'FX')", "trades::OnPostgres",
+                    opens=lambda: psycopg.connect("host=lake.example dbname=lake"))
+rows[0]["QTY"]  # an int of any size, a Decimal with its digits, a date, a datetime in UTC, a document as its JSON
+
+ll.run_query(model_text, "{desk: String[1], day: StrictDate[1]|#I{trades::Trades.TRADES}#->latest()->filter(t|($t.DESK == $desk) && ($t.DAY == $day))}",
+             "trades::OnPostgres", {"desk": "FX", "day": date(2026, 12, 26)}, opens=...)
+```
+
+`opens=` is the same as a load's, and so is the way to tables in a catalog.
+
+Another team's product is asked by the name of the data space that its team publishes, with nothing written and no deployment
+named: the query runs where the product is deployed.
+
+```python
+ll.run_query(model_text, "|desk::Position.all()->project(~[symbol: p|$p.symbol, value: p|$p.value])->from(desk::Positions)", opens=...)
+```
+
+Where it is deployed in more than one database, as test and production, that is refused, and the name of a deployment says which.
+
+Give lite's server in place of a connection, and it plans and runs each of these itself, in any database it reaches, as
+whoever asks. This package then needs no database driver:
+
+```python
+lite = ll.LiteServer("https://lite.example.com", signs_in=ticket)
+ll.run_query(model_text, "|#I{trades::Trades.TRADE}#->latest()", "trades::OnPostgres", server=lite)
+ll.load(model_text, "trades::OnPostgres", "trades::Trades", {"TRADE": "trades.csv"}, server=lite)
+
+# on Snowflake, as whoever their own token says they are
+lite = ll.LiteServer("https://lite.example.com", snowflake=lambda: ("PROGRAMMATIC_ACCESS_TOKEN", token))
+ll.run_query(model_text, query, "trades::OnSnowflake", server=lite)
+```
+
+`ticket` is a function of yours that answers the `Authorization` header of one request, which says who you are.
+`help(legend_lite.server)` has one for Kerberos.
+
+It runs on the database that the deployment or the runtime names, by a connection opened as for a load: DuckDB's file, which
+is opened to be read alone, and Postgres or Snowflake as whoever asks, so their own grants and row policies say what comes
+back. The query is Pure text or a protocol tree.
+
+What a query takes is given by name after the runtime, each value as an answer has one of its type, or as its text. It goes to
+the database beside the query and is never written into it: to Postgres by psycopg 3.2 or later, to Snowflake by its connector's
+version 5 or later. A pivot may leave its columns to the data: it is two queries then, which on DuckDB and Postgres read as of
+one moment, and on Snowflake one after the other.
+
+## Checking a data quality rule
+
+```python
+for each in ll.check_rule(model_text, "trades::TradeRules", "trades::OnPostgres", rows=10,
+                          opens=lambda: psycopg.connect("host=lake.example dbname=lake")):
+    each["rule"], each["breaks"], each["rows"]  # a validation, how many rows break it, and up to 10 of them
+```
+
+A rule is a query as any other, so it runs wherever `ll.run_query` does: on the file the model names, by `opens=`, or on
+lite's server (`server=lite`). A row's `DQ_LOGICAL_DEFECT_ID` is the same whenever the rule is checked. The deployment is
+the one that holds what the rule's query reads; a rule whose query says where it runs (`->from(...)`) is given none.
+
+A comparison of two relations is checked by its own name. A row is what either side holds of it: the keys and the compared
+columns (`QTY_SOURCE`, `QTY_TARGET`), the digest of each, and how many rows each side has (`ROWS_SOURCE`, `ROWS_TARGET`).
+
+A rule on a class says where it runs itself. It is checked by each constraint it names, and `rows` are objects: each its
+`value`, and its `defects`, every constraint that it or an object it holds breaks:
+
+```python
+for each in ll.check_rule(model_text, "trades::TradeObjects", rows=10):
+    [(broken["value"]["id"], [defect["id"] for defect in broken["defects"]]) for broken in each["rows"]]
+```
+
 ## Dataframes as Legend tables
 
 ```python
@@ -50,7 +195,11 @@ are at a moment, Snap the grid: its query's result is copied, and the grid reads
 A frame's name is a plain identifier, one name whatever its case (as in DuckDB). Registering it again
 replaces its table, and the old handle stops working; `unregister(name)` and `close()` take tables
 out. Frames never replaces a table it did not make, and it sets the connection's session as the
-planner's SQL expects (UTC), on a connection it opens or one it is given. A pandas frame's index is
+planner's SQL expects (UTC), on a connection it opens or one it is given. A connection it is given
+(`ll.Frames(connection)`) must have DuckDB 2's `projection_pullup` optimizer off, as every database
+Frames opens has, since it loses rows of queries lite writes: Frames refuses one without it and changes
+nothing of it (`SET disabled_optimizers = 'projection_pullup'` on it first, or
+`duckdb.connect(config={"disabled_optimizers": "projection_pullup"})`). A pandas frame's index is
 not a column (`reset_index()` keeps it as one).
 
 ## DataCube on a dataframe

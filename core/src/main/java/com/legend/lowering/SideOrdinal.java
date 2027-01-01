@@ -302,7 +302,7 @@ public final class SideOrdinal {
 
     /** Whether {@code e} is a literal that is never NULL: a written value, or a struct whose every field is one or a
      *  NULL of its declared type (a struct is never NULL itself). */
-    private static boolean literal(SqlExpr e) {
+    static boolean literal(SqlExpr e) {
         return switch (e) {
             case SqlExpr.StructLit st -> st.fields().stream().allMatch(f -> literal(f.value())
                     || f.value() instanceof SqlExpr.NullLit && f.declared() != null);
@@ -419,6 +419,7 @@ public final class SideOrdinal {
             case SqlSource.Table t -> t.alias() != null && out.add(t.alias());
             case SqlSource.Subselect sub -> sub.alias() != null && out.add(sub.alias());
             case SqlSource.Values v -> v.alias() != null && out.add(v.alias());
+            case SqlSource.Deployed d -> out.add(d.alias());
             default -> false;
         };
     }

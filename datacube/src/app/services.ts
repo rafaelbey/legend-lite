@@ -7,10 +7,11 @@
 // Types only: a host's services are built by the host (src/services/browser.ts for the tab, src/services/python-host.ts
 // for Python's tab and notebook widget).
 
-import type { TsItemAnswer } from '../lite-planner.ts';
+import type { ProjectTable, TsItemAnswer } from '../lite-planner.ts';
 import type { HeldConnection } from '../../../engine-client/src/query-engine.ts';
 import type { ModelHome } from '../../../depot-client/src/model-home.ts';
 import type { QueryEngine } from '../../../engine-client/src/query-engine.ts';
+import type { LiteRuns } from '../../../engine-client/src/doors/runs.ts';
 import type { ProjectDoor } from '../../../engine-client/src/doors/project-data.ts';
 import type { CatalogObject, LiveWarehouse, WarehouseSession } from '../../../engine-client/src/warehouse-session.ts';
 import type { Lambda, ValueSpecification } from '../../../pure-protocol/src/index.ts';
@@ -25,6 +26,7 @@ import type { FileHandles } from '../file-handles.ts';
 import type { InferredModel, TableModels } from '../infer.ts';
 import type { JoinHow, JoinSide } from '../join-how.ts';
 import type { JoinSummaryCounts } from '../join.ts';
+import type { LiveSource } from '../live-in-tab.ts';
 import type { PageDocument } from '../page-document.ts';
 import type { PageCommand } from '../page-commands.ts';
 import type { GridCommand } from '../grid-commands.ts';
@@ -86,8 +88,50 @@ export interface PlaneService {
  * never SQL (a Python host: R4).
  */
 export type GridRows =
-  | { readonly planner: Planner; readonly engine: QueryEngine; readonly runner?: undefined }
-  | { readonly runner: PlanAndRun; readonly planner?: undefined; readonly engine?: undefined };
+  | { readonly planner: Planner; readonly engine: QueryEngine; readonly runner?: undefined; readonly live?: undefined; readonly capped?: undefined }
+  | {
+    readonly runner: PlanAndRun;
+    /** Its rows come from a database outside the page: a new grid opens on the first of them, up to the row limit. */
+    readonly capped?: true;
+    /** Rows that change under the grid: each grid made over them (a copy too) takes its own (`LiveGrid`). */
+    readonly live?: () => LiveGrid;
+    readonly planner?: undefined;
+    readonly engine?: undefined;
+  };
+
+/**
+ * A GRID'S OWN ROWS THAT CHANGE UNDER IT (a live engine's: the tab's live DuckDB, docs/DUCKDB_LIVE_2026_10_25.md; a
+ * Deephaven server's, src/deephaven-grids.ts; the trading desk, docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md): its runner
+ * -- its own reader of the engine, which follows what this grid reads and no other's -- and what says when those rows
+ * changed. Made for each grid, let go with it.
+ */
+export interface LiveGrid {
+  readonly runner: PlanAndRun;
+  readonly rows: LiveRows;
+  /**
+   * The grid made and not read yet, `base` what its first view reads first: its base as its queries send it (cube.ts
+   * `toWarm`: the `let`, after its page's lens), asked when its host makes it ready on its server, by then with the
+   * lens its page set, no row read (a Deephaven server's: the grid's base made, docs/designs/2026-12-18-deephaven-
+   * landing-phase-5.md) -- a page's sheets not shown made once the sheet shown is drawn, so a sheet, when opened, reads
+   * what is made. Absent: nothing to make ahead.
+   */
+  readonly warm?: (base: () => Lambda) => void;
+}
+
+/**
+ * ROWS THAT CHANGE UNDER THE GRID: the host follows what each of the grid's views read, and says when those rows changed
+ * -- the grid then runs again as it is (CubeApp.tick), or whole once the host's connection is back (CubeApp.refresh).
+ */
+export interface LiveRows {
+  /** The grid's view landed, its snapshot at `epoch`: what it read is followed from now. */
+  viewed(epoch: number): void;
+  /** Where the grid is told: a tick when its rows changed -- its run, landed, or nothing while no sheet shown shows the
+   *  grid (it runs once one does) -- and a refresh once the host's connection is back, or it holds a table a query of
+   *  the grid's was refused for. */
+  onChange(grid: { tick(): Promise<unknown> | undefined; refresh(): void }): void;
+  /** The grid let go: what follows its rows goes with it. */
+  close(): void;
+}
 
 /**
  * WHAT THE MODEL ACTIONS NEED OF A HOST (Create a Class…, Create an Association…, Create a Data Space…;
@@ -110,9 +154,22 @@ export interface ModelWriting {
  */
 export interface QueryReading {
   parse(text: string): Promise<Lambda>;
-  elements(text: string): Promise<unknown[]>;
+  /** The model's elements, of `kinds` alone where given (each a protocol `_type`). */
+  elements(text: string, kinds?: readonly string[]): Promise<unknown[]>;
+  /** What a project's model offers a grid; absent on a host that reads no deployment. */
+  readonly project?: ProjectReading;
+  /** The page's ways to a database outside it; absent on a host that runs its grids itself. */
+  readonly roads?: Roads;
   /** A timeseries series' #TS text, read by core (A3 step 3: the one reader): its canonical text and tree, or why not. */
   tsItem(text: string): Promise<TsItemAnswer>;
+}
+
+/** What a project's model offers a grid (project-sources.ts), as the compiler reads it. */
+export interface ProjectReading {
+  /** Its tables, each with the deployments that load it. */
+  tables(model: string): Promise<readonly ProjectTable[]>;
+  /** The properties of the class `objects` reads (`t::Order.all()`) that `mapping` maps, its queries run on `runtime`. */
+  mapped(model: string, mapping: string, runtime: string, objects: Lambda): Promise<readonly string[]>;
 }
 
 /** Where queries are planned and run, and where data comes in. */
@@ -136,22 +193,44 @@ export interface EngineService {
   readonly local?: LocalEngine;
 }
 
+/** The ways a page has to a database outside it, as its settings say (config.json): where lite's server and lite's
+ *  warehouse are, each empty where it names none; `by`, the one each database goes by, where it says; and what gives the
+ *  page a token of the person's for a database it reaches by itself, where it says. */
+export interface Roads {
+  readonly legendLite: string;
+  /** Whether a link to the page named it (page-config.ts `linked`). */
+  readonly linked?: boolean | undefined;
+  readonly warehouse: string;
+  readonly by: Readonly<Record<string, string>>;
+  readonly signIn: Readonly<Record<string, string>>;
+}
+
 /** The page's own planner and database (the tab's: its module or a server, and DuckDB-WASM). */
 export interface LocalEngine {
   /** The page's planner: the sample's, and the one a saved query's text is read by. */
   readonly planner: Planner;
   /** A planner over another source's model (a page's grids share no model), on the same worker or server. */
   another(model: string, runtime: string, how?: ModelOptions): Planner;
-  /** A model's elements as the compiler reads them: a saved query's project (data spaces, enumerations). */
-  elements(text: string): Promise<unknown[]>;
+  /** A model's elements as the compiler reads them, of `kinds` alone where given: a saved query's project (data spaces,
+   *  enumerations). */
+  elements(text: string, kinds?: readonly string[]): Promise<unknown[]>;
   /** legend-lite's model writer for a table of the host's database, whichever planner plans it (infer.ts). */
   readonly tables: TableModels;
   /** A project's own databases in the host's (C5, engine-client's project-data.ts): a saved query's rows by name. */
   projects(): Promise<ProjectDoor>;
+  /** What runs on `deployment` of `model`, where this page runs what a person asks of one beside its queries: a load, a
+   *  refresh, a deploy. Undefined where it does not. */
+  runs(model: string, deployment: string): Promise<LiteRuns | undefined>;
   /** Where a grid over one of the database's tables runs, its database type the model's connection names. */
   readonly engine: QueryEngine & { readonly databaseType: string; run(sql: PlannedSql, epoch: number): Promise<unknown>;
     /** The database held for a write alone, one transaction (engine-client duckdb.ts exclusive: a table Output's). */
     exclusive?<T>(work: (held: HeldConnection) => Promise<T>): Promise<T> };
+  /**
+   * The runtimes and deployments a source has made live in the database (live-in-tab.ts;
+   * docs/ONE_CONNECTION_DESK_2026_10_28.md step 5): one served here has its grids follow the live engine, each its own
+   * reader.
+   */
+  readonly live: { serve(source: LiveSource): void };
 }
 
 /**
@@ -364,28 +443,14 @@ export interface LivePage {
 
 // ------------------------------------------------------------------------------------------------------- the queries
 
-/**
- * A project a saved query can belong to, as the host's configuration names it: what it compiles against (`models`,
- * Pure text joined in order). Its rows are its Data elements', in a database of its own where the host runs it (C5).
- */
-export interface ConfiguredProject {
-  readonly groupId: string;
-  readonly artifactId: string;
-  readonly versionId: string;
-  readonly title: string;
-  readonly models: readonly string[];
-}
-
-/** Where saved queries are (upstream's query store API), and the projects the host configured for them. */
+/** Where saved queries are (upstream's query store API). Their projects are the model home's
+ *  (docs/ONE_CONNECTION_DESK_2026_10_28.md D5): `ModelHomeService`. */
 export interface QueryService {
   readonly store: () => Promise<QueryReader>;
   /** Said where they are: "in this browser", "on host:port". */
   readonly where: string;
   /** Told when another app on the host saves one (the browser's own store), when the host can say. */
   readonly watch?: (changed: () => void) => () => void;
-  readonly projects: readonly ConfiguredProject[];
-  /** A file of a configured project (a model, a seed), by its URL. */
-  fetchText(url: string): Promise<string>;
 }
 
 // ----------------------------------------------------------------------------------------------------- the model home
@@ -438,6 +503,8 @@ export interface BrowserService {
   writeSettings(values: Record<string, unknown>): void;
   /** This page's address, which a share link opens; absent where no one else can open it, and no link is offered. */
   readonly address?: () => string;
+  /** Opens `url` in a tab of its own; absent where the page is not a tab of its own (a notebook's view). */
+  readonly openTab?: (url: string) => void;
   /** The page's own tab's title (its name, and whether it changed); absent where the page is not a tab of its own. */
   readonly title?: { readonly base: string; set(text: string): void };
 }

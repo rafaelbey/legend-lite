@@ -37,7 +37,8 @@ class ConnectionWireTest {
             new ConnectionSpecification.Snowflake("DB", "acct", "wh", "us-east-1", null, "aws", true, null, "ROLE"),
             new ConnectionSpecification.Spanner("p", "i", "d"),
             new ConnectionSpecification.Databricks("host", "443", "https", "/sql/1"),
-            new ConnectionSpecification.BigQuery("p", "ds"));
+            new ConnectionSpecification.BigQuery("p", "ds"),
+            new ConnectionSpecification.Deephaven("dh.example", 10000, true));
 
     private static final List<AuthenticationSpec> AUTHENTICATIONS = List.of(
             new AuthenticationSpec.NoAuth(), new AuthenticationSpec.DefaultH2(), new AuthenticationSpec.TestAuth(),
@@ -48,17 +49,27 @@ class ConnectionWireTest {
             new AuthenticationSpec.SnowflakePublic("u", "vault/k", "vault/pp"),
             new AuthenticationSpec.ApiToken("t"), new AuthenticationSpec.MiddleTierUserNamePassword("vault/m"),
             new AuthenticationSpec.OAuth("k", "s"),
-            new AuthenticationSpec.GcpWorkloadIdentityFederation("sa@x", List.of("scope")));
+            new AuthenticationSpec.GcpWorkloadIdentityFederation("sa@x", List.of("scope")),
+            new AuthenticationSpec.PreSharedKey("vault/dh"));
 
     @Test
     void everyConnectionSpecificationAndAuthenticationReadsBack() {
-        for (DatabaseType type : DatabaseType.values()) {
+        // every database a plan runs on: a topic store's brokers (Kafka) are none (Databases.answersQueries)
+        for (DatabaseType type : java.util.Arrays.stream(DatabaseType.values())
+                .filter(com.legend.database.Databases::answersQueries).toList()) {
             for (ConnectionSpecification spec : SPECIFICATIONS) {
                 for (AuthenticationSpec auth : AUTHENTICATIONS) {
                     Target t = new Target(new Database.Declared(com.legend.planner.ConnectionPlans.of(new ConnectionDefinition("store::Conn", "store::DB",
                             type, spec, auth)), null), List.of(), List.of(), null, null, null);
+                    // a database that is sent requests is sent each statement as its own request, and no other
+                    // database's statement carries one (ExecutionPlan.Sql): the least request, its one operation
+                    // exported where its first four bytes are
+                    ExecutionPlan.Request request = !t.database().type().sentRequests() ? null
+                            : new ExecutionPlan.Request("AAAAAAAA", List.of(new ExecutionPlan.Request.Export(0, 0, null)),
+                                    1, "0".repeat(64));
                     ExecutionPlan plan = ExecutionPlan.reading(List.of(), new TdsResult(TdsResult.Shape.RELATION, List.of(),
-                            new Sql("select 1", List.of(), t, null)));
+                            new Sql("select 1", List.of(), t, null, List.of(), null, java.util.Map.of(), List.of(),
+                                    request)));
                     assertEquals(plan, PlanJson.read(PlanJson.write(plan)), type + " / " + spec + " / " + auth);
                 }
             }

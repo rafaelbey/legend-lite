@@ -47,6 +47,27 @@ Class surface::OpCode
    listed: Boolean[0..1];
 }
 
+// One arm of a `case` or an `if` the store's sqlNull(), the first and the last, over each kind of value; and a property
+// that is sqlNull() in every row.
+Enum surface::OpArmKind { CHOSEN, OTHER }
+
+Class surface::OpArm
+{
+   k: String[1];
+   numElse: Integer[0..1];
+   numThen: Integer[0..1];
+   noteElse: String[0..1];
+   noteThen: String[0..1];
+   dayElse: StrictDate[0..1];
+   dayThen: StrictDate[0..1];
+   kindElse: surface::OpArmKind[0..1];
+   kindThen: surface::OpArmKind[0..1];
+   numIf: Integer[0..1];
+   numNested: Integer[0..1];
+   never: String[0..1];
+   label: String[0..1];
+}
+
 // The two joins of the store as one chain: a row of OP_A to the OP_B its NEXT_K names, and on to the OP_C sharing
 // that key; and the same chain ending in an expression, evaluated on the row it lands on.
 Class <<surface::OpGovernance.audited>> surface::OpLink
@@ -65,6 +86,7 @@ Database surface::OpDB
    Table OP_C ( K VARCHAR(64) PRIMARY KEY, V VARCHAR(64) )
    Table OP_CAR ( K VARCHAR(64) PRIMARY KEY, LABEL VARCHAR(64), DOORS INTEGER )
    Table OP_TRUCK ( K VARCHAR(64) PRIMARY KEY, LABEL VARCHAR(64), PAYLOAD INTEGER )
+   Table OP_ARM ( K VARCHAR(64) PRIMARY KEY, CODE VARCHAR(8), NUM INTEGER, NOTE VARCHAR(64), DAY DATE )
    Join opA_opB(OP_A.NEXT_K = OP_B.K)
    Join opB_opC(OP_B.K = OP_C.K)
 )
@@ -113,6 +135,33 @@ Mapping surface::OperationSurface
    }
 )
 
+Mapping surface::ArmSurface
+(
+   *surface::OpArm[opArm]: Relational
+   {
+      ~mainTable [surface::OpDB]OP_ARM
+      k: [surface::OpDB]OP_ARM.K,
+      numElse: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), [surface::OpDB]OP_ARM.NUM, sqlNull()),
+      numThen: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), sqlNull(), [surface::OpDB]OP_ARM.NUM),
+      noteElse: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), [surface::OpDB]OP_ARM.NOTE, sqlNull()),
+      noteThen: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), sqlNull(), [surface::OpDB]OP_ARM.NOTE),
+      dayElse: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), [surface::OpDB]OP_ARM.DAY, sqlNull()),
+      dayThen: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), sqlNull(), [surface::OpDB]OP_ARM.DAY),
+      kindElse: EnumerationMapping OpArmKindMap: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), 'a', sqlNull()),
+      kindThen: EnumerationMapping OpArmKindMap: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), sqlNull(), 'b'),
+      numIf: if(equal([surface::OpDB]OP_ARM.CODE, 'A'), [surface::OpDB]OP_ARM.NUM, sqlNull()),
+      numNested: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), 1, case(equal([surface::OpDB]OP_ARM.CODE, 'B'), 2, sqlNull())),
+      never: sqlNull(),
+      label: case(equal([surface::OpDB]OP_ARM.CODE, 'A'), 'known', equal([surface::OpDB]OP_ARM.CODE, 'B'), 'known', sqlNull())
+   }
+
+   surface::OpArmKind: EnumerationMapping OpArmKindMap
+   {
+      CHOSEN: ['a'],
+      OTHER: ['b']
+   }
+)
+
 Mapping surface::InheritanceSurface
 (
    *surface::OpCar[iCar]: Relational
@@ -154,6 +203,18 @@ Runtime surface::OpRT
    mappings:
    [
       surface::OperationSurface
+   ];
+   connections:
+   [
+      surface::OpDB: [ opEnv: surface::OpConn ]
+   ];
+}
+
+Runtime surface::ArmRT
+{
+   mappings:
+   [
+      surface::ArmSurface
    ];
    connections:
    [

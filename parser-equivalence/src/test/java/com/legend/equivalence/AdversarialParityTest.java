@@ -414,4 +414,23 @@ class AdversarialParityTest {
                 new Row("path arg slash in string", cls + "function f::f(): Any[*]\n{\n  #/a::T/p('a/b')#\n}\n")),
                 0);
     }
+
+    /** A relation's rows where a function's test, a data element and a mapping's test write them, each line blank, ended
+     *  or closed every way: a blank line is a row, and so is the one a {@code ;} of its own line stands on. */
+    @Test
+    void relationRowsLineByLine() {
+        String[] texts = {"ID,NAME\n1,Ann;", "ID,NAME\n1,Ann\n;", "ID,NAME\n1,Ann\n  ;", "ID,NAME\n1,Ann\n\n;",
+                "ID,NAME\n1,Ann\n\n\n  ;", "ID,NAME\n\n1,Ann;", "ID,NAME\n1,Ann\n\n2,Bob;", "ID,NAME\n1,Ann\n   \n2,Bob\n;",
+                "\nID,NAME\n1,Ann;", "ID,NAME;", "ID,NAME\n;", "ID,NAME\n\n;", "ID\n1\n\n2\n;", "ID,NAME\r\n1,Ann\r\n;",
+                "ID,NAME\r\n1,Ann\r\n\r\n2,Bob;"};
+        List<Row> rows = new ArrayList<>();
+        for (String text : texts) {
+            String data = "Relation\n#{\nS.T:\n" + text + "\n}#";
+            String label = text.replace("\n", "\\n").replace("\r", "\\r");
+            rows.add(new Row("function " + label, "function a::f(): Integer[1] { 1 }\n{\n  s ( a::db: " + data
+                    + "; t | f() => 1; )\n}\n"));
+            rows.add(new Row("data " + label, "###Data\nData a::d\n{\n  " + data + "\n}\n"));
+        }
+        runFamily("relation rows", rows, 0);
+    }
 }

@@ -570,6 +570,23 @@ public interface TokenStreamCursor {
                 && !(peek() == TokenType.INTEGER && intLeadsIdentifier())) {
             throw error("expected type name, got " + peek());
         }
+        TokenStream ts = tokens();
+        int first = pos();
+        if (peek() != TokenType.STRING && peek() != TokenType.INTEGER) {
+            // a name written without a gap, each segment a plain one, is the source's own characters: taken whole
+            int last = first;
+            while (last + 2 < ts.count() && ts.type(last + 1) == TokenType.PATH_SEPARATOR
+                    && ts.end(last) == ts.start(last + 1) && ts.end(last + 1) == ts.start(last + 2)
+                    && isFqnSegmentToken(ts.type(last + 2)) && ts.type(last + 2) != TokenType.STRING) {
+                last += 2;
+            }
+            if (last + 1 >= ts.count() || ts.type(last + 1) != TokenType.PATH_SEPARATOR) {
+                String name = ts.name(ts.start(first), ts.end(last));
+                setPos(last);
+                advance();
+                return name;
+            }
+        }
         StringBuilder sb = new StringBuilder(fqnSegmentText());
         while (peek() == TokenType.PATH_SEPARATOR) {
             advance();
@@ -898,16 +915,11 @@ public interface TokenStreamCursor {
                     // '''...''' tagged-value VALUE (4.138, ZMissedRowsProbe):
                     // shared strip rule; the tv span ends by the token's
                     // single-line column arithmetic
-                    int dTok = pos();
                     String raw = text();
                     value = docStringValue(raw);
                     multiLine = isTextBlock(raw);
                     advance();
-                    com.legend.protocol.SourceInfo d = docStringSpan(dTok);
-                    com.legend.protocol.SourceInfo s = spanOf(tS, tS);
-                    tvSpan = new com.legend.protocol.SourceInfo(
-                            s.sourceId(), s.startLine(), s.startColumn(),
-                            d.endLine(), d.endColumn());
+                    tvSpan = spanOf(tS, pos() - 1);
                 } else {
                     String quoted = text();
                     expect(TokenType.STRING);
@@ -1121,7 +1133,7 @@ public interface TokenStreamCursor {
      *  engine's {@code documentationSourceInformation}: it always spans
      *  lines and always ends on {@code '''}. (A tagged value's own
      *  {@code '''} VALUE keeps the shared single-line arithmetic of
-     *  {@link #docStringSpan} — the engine's helper does, and its suites
+     *  {@link #spanOf} — the engine's helper does, and its suites
      *  pin those coordinates.) */
     default com.legend.protocol.SourceInfo documentationSpan(int tok, String raw) {
         TokenStream ts = tokens();
@@ -1201,32 +1213,41 @@ public interface TokenStreamCursor {
     }
 
 
-    /** The engine's span for a {@code '''...'''} token: SINGLE-LINE column
-     *  arithmetic over the raw length — endLine stays the start line and
-     *  endColumn = startColumn + rawLength - 1 (ZMissedRowsProbe: 3:15-3:41
-     *  over a three-line literal). */
-    default com.legend.protocol.SourceInfo docStringSpan(int tok) {
-        TokenStream ts = tokens();
-        int rawLen = ts.end(tok) - ts.start(tok);
-        return new com.legend.protocol.SourceInfo(spanSourceId(),
-                ts.startLine(tok), ts.startColumn(tok),
-                ts.startLine(tok), ts.startColumn(tok) + rawLen - 1);
-    }
-
+    /** The tokens' span, its end the engine's own arithmetic: on the line the last token starts on, at that token's
+     *  column plus its length, over several lines too (a multi-line string, a path literal). An island is several
+     *  tokens of the engine's lexer, so one ends where its last character stands. */
     default com.legend.protocol.SourceInfo spanOf(int fromTok, int toTok) {
         TokenStream ts = tokens();
-        if (ts.type(toTok) == TokenType.PATH_LITERAL) {
-            // a path literal is ONE token of the engine's lexer (NAVIGATION_PATH_BLOCK), and a span the
-            // engine ends at a token ends on that token's start line, its column the token's start
-            // column plus its raw length -- over several lines too (as docStringSpan's; legend-engine
-            // 4.145.0 probed: a let ending at a two-line path literal, the protocol program's leg 5)
-            return new com.legend.protocol.SourceInfo(spanSourceId(),
-                    ts.startLine(fromTok), ts.startColumn(fromTok),
-                    ts.startLine(toTok), ts.startColumn(toTok) + ts.end(toTok) - ts.start(toTok) - 1);
-        }
+        boolean island = ts.type(toTok) == TokenType.TDS_LITERAL || ts.type(toTok) == TokenType.ISLAND_CONTENT;
         return new com.legend.protocol.SourceInfo(spanSourceId(),
                 ts.startLine(fromTok), ts.startColumn(fromTok),
-                ts.endLine(toTok), ts.endColumn(toTok));
+                island ? ts.endLine(toTok) : ts.startLine(toTok),
+                island ? ts.endColumn(toTok) : ts.startColumn(toTok) + ts.end(toTok) - ts.start(toTok) - 1);
+    }
+
+    /** The joins at the cursor, {@code [(TYPE)] @J [> [(TYPE)] [[db]] @K]*} (the grammar's {@code joinSequence}), each
+     *  in the database written last before it, {@code db} at first (null: none written); at least one. */
+    default java.util.List<com.legend.protocol.Protocol.PJoinPtr> parseJoinSequence(@com.legend.base.Nullable String db) {
+        java.util.List<com.legend.protocol.Protocol.PJoinPtr> joins = new java.util.ArrayList<>();
+        String curDb = db;
+        do {
+            String type = null;
+            if (peek() == TokenType.PAREN_OPEN) {
+                advance();
+                type = parseIdentifier();
+                validateJoinType(type);
+                expect(TokenType.PAREN_CLOSE);
+            }
+            if (!joins.isEmpty() && peek() == TokenType.BRACKET_OPEN) {
+                advance();
+                curDb = com.legend.protocol.Protocol.unquotePath(parseQualifiedName());
+                expect(TokenType.BRACKET_CLOSE);
+            }
+            int at = pos();   // a pointer's span is its '@' and its name
+            expect(TokenType.AT);
+            joins.add(new com.legend.protocol.Protocol.PJoinPtr(curDb, type, parseIdentifier(), spanOf(at, pos() - 1)));
+        } while (match(TokenType.GREATER_THAN));
+        return joins;
     }
 
     /** Engine rule (RelationalParseTreeWalker:1036): a join-pointer TYPE

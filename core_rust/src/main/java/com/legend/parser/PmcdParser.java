@@ -33,11 +33,16 @@ public final class PmcdParser {
     private static final GrammarLevel LEVEL = GrammarLevel.LEGEND_ENGINE;
 
     /**
-     * A text parsed at a dialect: its records (every element in section order, then the section index), and the
+     * A text parsed at a dialect: its records (every element in section order, then the section index), the
      * sections no grammar claims, which the platform dialect records instead of refusing (the engine's and lite's
-     * refuse them by name).
+     * refuse them by name), and where each line of the text starts (a line's offset, -1 for a line the text has
+     * not). Main's shape at e1ec68ff6f (stage R; ruling 65: {@code door.ModelFromText} reads {@code lineStart()}).
+     * {@code lineStart} is a function of the text alone: the Rust answer does not carry it, the shim's reader
+     * computes it from the text this class handed over ({@code FrontRead.lineStart}), as main's {@code
+     * TokenStream.lineStart} over the whole text's lex.
      */
-    public record Parsed(Protocol.PureModelContextData model, List<UnclaimedSection> unclaimed) {
+    public record Parsed(Protocol.PureModelContextData model, List<UnclaimedSection> unclaimed,
+            java.util.function.IntUnaryOperator lineStart) {
     }
 
     /** A {@code ###} section no registered grammar claims, recorded and counted (the platform dialect), never
@@ -154,6 +159,17 @@ public final class PmcdParser {
         return sourceInformation ? json : com.legend.protocol.SourceInformation.stripAll(json);
     }
 
+    /** The elements of {@code source} at {@code dialect} as a JSON array, their spans in it (main's
+     *  {@code ProtocolEmitter.emitElements}, which is not shadowed): of the kinds in {@code kinds} alone, or every one
+     *  where it is null. Main's member at e1ec68ff6f (stage R; ruling 65: {@code door.Parse.elementsJson} calls it):
+     *  main's form, {@link #parse}'s records -- the Rust library's -- emitted by main's emitter. Main's third
+     *  argument is the room its writer starts with (a count of its own lex's tokens: an allocation hint, no part of
+     *  the answer); there is no Java lex here, so the writer starts with none and grows. */
+    public static String parseElements(String source, GrammarLevel dialect,
+            @com.legend.base.Nullable java.util.Set<String> kinds) {
+        return ProtocolEmitter.emitElements(parse(source, dialect).model().elements(), kinds, 0);
+    }
+
     /**
      * Parse {@code source} into the typed protocol records (text to records, the protocol program's parse
      * leg): every element in section order, then the section index the engine appends.
@@ -221,6 +237,6 @@ public final class PmcdParser {
         }
         elements.add(new Protocol.PSectionIndex(index.pkg(), index.name(), sections));
         return new Parsed(new Protocol.PureModelContextData(elements, parsed.model().serializer(),
-                parsed.model().origin()), parsed.unclaimed());
+                parsed.model().origin()), parsed.unclaimed(), parsed.lineStart());
     }
 }

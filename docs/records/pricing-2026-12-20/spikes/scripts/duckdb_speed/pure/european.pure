@@ -1,0 +1,7 @@
+// paths: a European call; the paths numbered in blocks, which the threads share
+{|#>{e::DB.one}#->lateral(t|range(0, 500)->flatten(~block))->select(~[block])->distinct()->project(~[start:x|$x.block->toOne() * 2000])
+  ->lateral(t|range($t.start, $t.start + 2000)->flatten(~n))->project(~[n:x|$x.n->toOne()])
+  ->extend(~y:x|0.5 + (($x.n + 1)->toFloat() * (1.0 / 1.618033988749895)))
+  ->extend(~z:x|e::ppnd16($x.y - floor($x.y)->toFloat()))
+  ->aggregate(~[p:x|max((100.0 * exp(((0.05 - 0.02) - (0.5 * (0.3 * 0.3))) + (0.3 * $x.z))) - 100.0, 0.0):y|$y->average()])
+  ->project(~[p:x|exp(0.0 - 0.05) * $x.p->toOne()]);}

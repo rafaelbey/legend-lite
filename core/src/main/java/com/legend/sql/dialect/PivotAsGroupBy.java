@@ -29,12 +29,10 @@ final class PivotAsGroupBy extends com.legend.sql.SqlRewriter {
         }
         List<SqlSelect.Projection> ps = new ArrayList<>();
         List<SqlExpr> group = new ArrayList<>();
-        for (com.legend.sql.OutputCol oc : p.outputs()) {
-            if (!oc.name().contains("__|__")) {
-                SqlExpr g = SqlExpr.Column.of(p.source().alias(), oc);
-                group.add(g);
-                ps.add(new SqlSelect.Projection(g, oc.name(), oc));
-            }
+        for (com.legend.sql.OutputCol oc : p.groups()) {
+            SqlExpr g = p.ofSource(oc);
+            group.add(g);
+            ps.add(new SqlSelect.Projection(g, oc.name(), oc));
         }
         for (SqlExpr v : p.values()) {
             for (SqlSource.Pivot.Using u : p.usings()) {

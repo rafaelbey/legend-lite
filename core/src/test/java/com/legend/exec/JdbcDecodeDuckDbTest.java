@@ -457,13 +457,15 @@ class JdbcDecodeDuckDbTest {
 
     private static final String ANY = "meta::pure::metamodel::type::Any";
 
-    /** Every kind of column DuckDB 1.5.6 answers (its C library's type ids, each at least once), with the values
-     *  at each kind's ends. */
+    /** Every kind of column DuckDB 2.0.1 answers (its C library's type ids, each at least once), with the values
+     *  at each kind's ends: a bare NULL is DuckDB 2's all-NULL column ("NULL", type id 36; 1.5 answered an INTEGER),
+     *  and a zoned timestamp in nanoseconds its type id 42. */
     private static final List<Kind> KINDS = List.of(
             new Kind("true", "Boolean", "BOOLEAN"), new Kind("NULL", "Integer", "INTEGER"),
-            new Kind("-128::TINYINT", "Integer", "TINYINT"), new Kind("-32768::SMALLINT", "Integer", "SMALLINT"),
-            new Kind("-2147483648::INTEGER", "Integer", "INTEGER"),
-            new Kind("-9223372036854775808::BIGINT", "Integer", "BIGINT"),
+            // each kind's least value in parentheses: DuckDB 2 reads -128::TINYINT as -(128::TINYINT), which overflows
+            new Kind("(-128)::TINYINT", "Integer", "TINYINT"), new Kind("(-32768)::SMALLINT", "Integer", "SMALLINT"),
+            new Kind("(-2147483648)::INTEGER", "Integer", "INTEGER"),
+            new Kind("(-9223372036854775808)::BIGINT", "Integer", "BIGINT"),
             new Kind("255::UTINYINT", "Integer", "SMALLINT"), new Kind("65535::USMALLINT", "Integer", "INTEGER"),
             new Kind("4294967295::UINTEGER", "Integer", "BIGINT"),
             new Kind("18446744073709551615::UBIGINT", "Integer", "UBIGINT"),
@@ -493,6 +495,7 @@ class JdbcDecodeDuckDbTest {
             new Kind("TIMESTAMP_NS '2024-01-02 10:30:00.123456789'", "DateTime", "TIMESTAMP"),
             new Kind("TIMESTAMP_NS '1969-12-31 23:59:59.999999999'", "DateTime", "TIMESTAMP"),
             new Kind("TIMESTAMPTZ '2024-01-02 10:30:00+02'", "DateTime", "TIMESTAMP"),
+            new Kind("TIMESTAMPTZ_NS '2024-01-02 10:30:00.123456789+02'", ANY, null),
             new Kind("INTERVAL '1' DAY", "String", "VARCHAR"),
             new Kind("'6ba7b810-9dad-11d1-80b4-00c04fd430c8'::UUID", "String", "VARCHAR"),
             new Kind("'b'::ENUM('a','b')", "String", "VARCHAR"), new Kind("'101'::BIT", "String", "VARCHAR"),
@@ -553,9 +556,9 @@ class JdbcDecodeDuckDbTest {
      * WHERE THE PRODUCT'S READ DOES NOT ANSWER WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED, each by name: the column
      * and the way it is declared, and what the product's read answers there. Every one is a refusal by name of what
      * that driver answered in a form of its own: its text of a list, a struct or a map under a text slot; a UNION's
-     * member and a VARIANT's value read as the column; a GEOMETRY as its text (and, where that driver refused a
-     * GEOMETRY for its kind, the refusal in other words). A row here the two reads agree on fails the test, as does
-     * a difference that is no row.
+     * member and a VARIANT's value read as the column; a GEOMETRY, and DuckDB 2's zoned timestamp in nanoseconds
+     * (TIMESTAMPTZ_NS), as its text (and, where that driver refused one for its kind, the refusal in other words). A
+     * row here the two reads agree on fails the test, as does a difference that is no row.
      */
     private static final Map<String, String> DIFFERENCES = Map.ofEntries(
             Map.entry("[1, NULL, 3]::BIGINT[] as text", "REFUSED NotImplementedException: DuckDB's BIGINT[] cell is"
@@ -583,7 +586,13 @@ class JdbcDecodeDuckDbTest {
             Map.entry("1::VARIANT as Float", NOT_READ.formatted("VARIANT")),
             Map.entry("'POINT(0 0)'::GEOMETRY as text", NOT_READ.formatted("GEOMETRY")),
             Map.entry("'POINT(0 0)'::GEOMETRY as Integer", NOT_READ.formatted("GEOMETRY")),
-            Map.entry("'POINT(0 0)'::GEOMETRY as Float", NOT_READ.formatted("GEOMETRY")));
+            Map.entry("'POINT(0 0)'::GEOMETRY as Float", NOT_READ.formatted("GEOMETRY")),
+            Map.entry("TIMESTAMPTZ_NS '2024-01-02 10:30:00.123456789+02' as text",
+                    NOT_READ.formatted("TIMESTAMPTZ_NS")),
+            Map.entry("TIMESTAMPTZ_NS '2024-01-02 10:30:00.123456789+02' as Integer",
+                    NOT_READ.formatted("TIMESTAMPTZ_NS")),
+            Map.entry("TIMESTAMPTZ_NS '2024-01-02 10:30:00.123456789+02' as Float",
+                    NOT_READ.formatted("TIMESTAMPTZ_NS")));
 
     /**
      * THE PRODUCT'S READ ANSWERS WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED (the serving path's phase 6, 2026-12-15:

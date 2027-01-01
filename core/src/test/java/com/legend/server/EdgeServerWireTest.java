@@ -19,6 +19,7 @@ import java.util.Map;
 import static com.legend.server.Wire.request;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * WHAT THE SHIPPED SERVER SENDS FOR LEGEND-ENGINE'S ROUTES, AS A CLIENT'S SOCKET READS IT (the serving path's step 0,
@@ -44,6 +45,8 @@ final class EdgeServerWireTest {
     private static final String LAMBDA = "/api/pure/v1/grammar/grammarToJson/lambda";
 
     private static final String EXECUTE = "/api/pure/v1/execution/execute";
+
+    private static final String RETURN_TYPE = "/api/pure/v1/compilation/lambdaReturnType";
 
     @BeforeAll
     static void start() throws IOException {
@@ -180,5 +183,29 @@ final class EdgeServerWireTest {
                 post("/api/pure/v1/query", query).allowed(), get("/api/pure/v1/query/q1"),
                 get("/api/lite/v1/queries/q1"), get("/api/pure/v1/query/nope"),
                 get("/api/pure/v1/query/%2E%2E%2Fq1"), request("DELETE", "/api/pure/v1/query/q1").allowed());
+    }
+
+    /** A {@code lambdaReturnType} request for a lambda of {@code calls} calls nested in one another,
+     *  {@code not(not(...not(true)))}, with a model of no elements. */
+    private static String nested(int calls) {
+        return "{\"model\":{\"_type\":\"data\",\"elements\":[]},\"lambda\":{\"_type\":\"lambda\",\"body\":["
+                + "{\"_type\":\"func\",\"function\":\"not\",\"parameters\":[".repeat(calls)
+                + "{\"_type\":\"boolean\",\"value\":true}" + "]}".repeat(calls) + "],\"parameters\":[]}}";
+    }
+
+    @Test
+    @DisplayName("a lambda as deep as a request may be is read and typed on the transport's thread, which has a route's"
+            + " stack (Transport.STACK); one call deeper is refused by the reader")
+    void aLambdaAsDeepAsARequestMayBe() throws IOException {
+        // 2,046 calls: the request's object, the lambda's, its body's array, an object and an array a call and the
+        // innermost value are 4096 levels of JSON, the most a request may have (EngineRequest). Typed on a thread with
+        // the JVM's default stack, a lambda this deep ran out of it, at about 600 calls (Transport.STACK)
+        Wire.Answer typed = post(RETURN_TYPE, nested(2046)).send(server.getPort());
+        assertEquals("200 OK", typed.head().split(" \\| ")[0], typed.head());
+        assertEquals("{\"returnType\":\"Boolean\"}", new String(typed.body(), StandardCharsets.UTF_8));
+        Wire.Answer deeper = post(RETURN_TYPE, nested(2047)).send(server.getPort());
+        String refused = new String(deeper.body(), StandardCharsets.UTF_8);
+        assertEquals("500 Server Error", deeper.head().split(" \\| ")[0], refused);
+        assertTrue(refused.contains("Nesting depth exceeds limit of 4096"), refused);
     }
 }

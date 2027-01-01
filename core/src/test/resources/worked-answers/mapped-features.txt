@@ -1,0 +1,1710 @@
+The features of model to model, basic to advanced, from tables (T) and from a JSON document (J), as columns and as nested
+JSON: docs/records/parity-program-2026-12-23/MODEL-TO-MODEL-PLAN.md. What lite does not answer yet is held as refused.
+@@seed T
+P|1|Ann|Lee|30|O|1990-01-02|1|null
+P|2|Bob|Ray|null|C|null|1|1
+P|3|Cy|Fox|50|O|1970-05-06|2|1
+P|4|Di|Kay|41|C|1985-07-08|null|2
+F|1|Acme|Rome
+F|2|Bolt|Oslo
+O|11|1|pen|2|1.5
+O|12|1|ink|1|4.0
+O|13|3|cup|3|2.0
+O|14|4|pen|1|1.5
+@@model T
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class rename::P { k: Integer[1]; v: String[1]; }
+Class text::P { k: Integer[1]; v: String[1]; }
+Class math::P { k: Integer[1]; v: Integer[1]; }
+Class const::P { k: Integer[1]; v: String[1]; }
+Class ifelse::P { k: Integer[1]; v: String[1]; }
+Class optional::P { k: Integer[1]; v: Integer[0..1]; }
+Class fallback::P { k: Integer[1]; v: Integer[1]; }
+Class date::P { k: Integer[1]; v: StrictDate[0..1]; }
+Class enum::P { k: Integer[1]; v: enum::St[1]; }
+Enum enum::St { OPEN, CLOSED }
+Class srccomp::P { k: Integer[1]; v: String[1]; }
+Class func::P { k: Integer[1]; v: String[1]; }
+Class mfilter::P { k: Integer[1]; v: String[1]; }
+Class tgtcomp::P { k: Integer[1]; a: String[1]; b: String[1]; v() {$this.a + '-' + $this.b}: String[1]; }
+Class one::P { k: Integer[1]; o: one::F[0..1]; }
+Class one::F { nm: String[1]; }
+Class list::P { k: Integer[1]; o: list::O[*]; }
+Class list::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class through::P { k: Integer[1]; v: String[0..1]; }
+Class values::P { k: Integer[1]; v: String[*]; }
+Class count::P { k: Integer[1]; v: Integer[1]; }
+Class sum::P { k: Integer[1]; v: Integer[0..1]; }
+Class joined::P { k: Integer[1]; v: String[0..1]; }
+Class exists::P { k: Integer[1]; v: Boolean[1]; }
+Class some::P { k: Integer[1]; o: some::O[*]; }
+Class some::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class first::P { k: Integer[1]; o: first::O[0..1]; }
+Class first::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class self::P { k: Integer[1]; o: self::N[1]; }
+Class self::N { a: String[1]; b: String[1]; }
+Class new::P { k: Integer[1]; o: new::F[1]; }
+Class new::F { nm: String[1]; }
+Class same::P { k: Integer[1]; n: String[1]; o: same::P[0..1]; }
+Class qfilter::P { k: Integer[1]; n: String[1]; s: String[1]; f: qfilter::F[0..1]; os: qfilter::O[*]; }
+Class qfilter::F { nm: String[1]; }
+Class qfilter::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qthrough::P { k: Integer[1]; n: String[1]; s: String[1]; f: qthrough::F[0..1]; os: qthrough::O[*]; }
+Class qthrough::F { nm: String[1]; }
+Class qthrough::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qexists::P { k: Integer[1]; n: String[1]; s: String[1]; f: qexists::F[0..1]; os: qexists::O[*]; }
+Class qexists::F { nm: String[1]; }
+Class qexists::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qempty::P { k: Integer[1]; n: String[1]; s: String[1]; f: qempty::F[0..1]; os: qempty::O[*]; }
+Class qempty::F { nm: String[1]; }
+Class qempty::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qtop::P { k: Integer[1]; n: String[1]; s: String[1]; f: qtop::F[0..1]; os: qtop::O[*]; }
+Class qtop::F { nm: String[1]; }
+Class qtop::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qcut::P { k: Integer[1]; n: String[1]; s: String[1]; f: qcut::F[0..1]; os: qcut::O[*]; }
+Class qcut::F { nm: String[1]; }
+Class qcut::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qgroup::P { k: Integer[1]; n: String[1]; s: String[1]; f: qgroup::F[0..1]; os: qgroup::O[*]; }
+Class qgroup::F { nm: String[1]; }
+Class qgroup::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qgrouplist::P { k: Integer[1]; n: String[1]; s: String[1]; f: qgrouplist::F[0..1]; os: qgrouplist::O[*]; }
+Class qgrouplist::F { nm: String[1]; }
+Class qgrouplist::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qdistinct::P { k: Integer[1]; n: String[1]; s: String[1]; f: qdistinct::F[0..1]; os: qdistinct::O[*]; }
+Class qdistinct::F { nm: String[1]; }
+Class qdistinct::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qcount::P { k: Integer[1]; n: String[1]; s: String[1]; f: qcount::F[0..1]; os: qcount::O[*]; }
+Class qcount::F { nm: String[1]; }
+Class qcount::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qrelation::P { k: Integer[1]; n: String[1]; s: String[1]; f: qrelation::F[0..1]; os: qrelation::O[*]; }
+Class qrelation::F { nm: String[1]; }
+Class qrelation::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class gall::P { k: Integer[1]; n: String[1]; s: String[1]; f: gall::F[0..1]; os: gall::O[*]; }
+Class gall::F { nm: String[1]; }
+Class gall::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class gfilter::P { k: Integer[1]; n: String[1]; s: String[1]; f: gfilter::F[0..1]; os: gfilter::O[*]; }
+Class gfilter::F { nm: String[1]; }
+Class gfilter::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class gcut::P { k: Integer[1]; n: String[1]; s: String[1]; f: gcut::F[0..1]; os: gcut::O[*]; }
+Class gcut::F { nm: String[1]; }
+Class gcut::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class chain_up::P { k: Integer[1]; n: String[1]; os: chain_up::O[*]; }
+Class chain_up::O { i: Integer[1]; it: String[1]; }
+Class chain::P { k: Integer[1]; v: String[1]; os: chain::O[*]; }
+Class chain::O { it: String[1]; }
+Class byid::P { k: Integer[1]; o: byid::F[0..1]; }
+Class byid::F { nm: String[1]; }
+Class assoc::P { k: Integer[1]; }
+Class assoc::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Association assoc::PO { who: assoc::P[0..1]; os: assoc::O[*]; }
+Class union::P { k: Integer[1]; v: String[1]; os: union::O[*]; }
+Class union::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class xstore::P { k: Integer[1]; }
+Class xstore::W { w: Integer[1]; wn: String[1]; }
+Association xstore::PW { p: xstore::P[*]; w: xstore::W[0..1]; }
+Class checked::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+Class checkedchild::P { k: Integer[1]; os: checkedchild::O[*]; }
+Class checkedchild::O [ few: $this.q < 3 ] { it: String[1]; q: Integer[1]; }
+Class lines::P { k: Integer[1]; os: lines::O[*]; }
+Class lines::O { it: String[1]; }
+Class explode::P { k: Integer[1]; v: String[1]; }
+Class merge::P { k: Integer[1]; v: String[0..1]; w: String[0..1]; }
+Class unlined::P { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class unlinedchild::P { k: Integer[1]; o: unlinedchild::O[*]; }
+Class unlinedchild::O { i: Integer[1]; item: String[1]; }
+Class handed::P { k: Integer[1]; f: s::Firm[0..1]; }
+Class handedlist::P { k: Integer[1]; os: s::Order[*]; }
+function s::nice(x: String[1]): String[1] { 'Mr ' + $x }
+###Relational
+Database t::DB
+(
+  Table P (ID INTEGER PRIMARY KEY, FNM VARCHAR(20) NOT NULL, LNM VARCHAR(20) NOT NULL, AGE INTEGER, ST VARCHAR(5) NOT NULL, DOB DATE, FIRM INTEGER, BOSS INTEGER)
+  Table F (ID INTEGER PRIMARY KEY, NM VARCHAR(20) NOT NULL, CITY VARCHAR(20) NOT NULL)
+  Table O (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20) NOT NULL, QTY INTEGER NOT NULL, PRICE DOUBLE NOT NULL)
+  Join PF(P.FIRM = F.ID)
+  Join PO(P.ID = O.PID)
+  Join PB(P.BOSS = {target}.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Person[sp]: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, first: [t::DB]P.FNM, last: [t::DB]P.LNM, age: [t::DB]P.AGE, st: [t::DB]P.ST, dob: [t::DB]P.DOB, firm: [t::DB]@PF, orders: [t::DB]@PO, boss: [t::DB]@PB }
+  *s::Firm[sf]: Relational { ~mainTable [t::DB]F id: [t::DB]F.ID, name: [t::DB]F.NM, city: [t::DB]F.CITY }
+  *s::Order[so]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, item: [t::DB]O.ITEM, qty: [t::DB]O.QTY, price: [t::DB]O.PRICE }
+  *rename::P: Pure { ~src s::Person k: $src.id, v: $src.first }
+  *text::P: Pure { ~src s::Person k: $src.id, v: $src.first + ' ' + $src.last }
+  *math::P: Pure { ~src s::Person k: $src.id, v: ($src.id * 10) + 1 }
+  *const::P: Pure { ~src s::Person k: $src.id, v: 'x' }
+  *ifelse::P: Pure { ~src s::Person k: $src.id, v: if($src.st == 'O', |'open', |'closed') }
+  *optional::P: Pure { ~src s::Person k: $src.id, v: $src.age }
+  *fallback::P: Pure { ~src s::Person k: $src.id, v: if($src.age->isEmpty(), |0, |$src.age->toOne()) }
+  *date::P: Pure { ~src s::Person k: $src.id, v: $src.dob }
+  *enum::P: Pure { ~src s::Person k: $src.id, v: EnumerationMapping enum_E: $src.st }
+  enum::St: EnumerationMapping enum_E { OPEN: 'O', CLOSED: 'C' }
+  *srccomp::P: Pure { ~src s::Person k: $src.id, v: $src.full() }
+  *func::P: Pure { ~src s::Person k: $src.id, v: s::nice($src.first) }
+  *mfilter::P: Pure { ~src s::Person ~filter $src.st == 'O' k: $src.id, v: $src.first }
+  *tgtcomp::P: Pure { ~src s::Person k: $src.id, a: $src.first, b: $src.last }
+  *one::P: Pure { ~src s::Person k: $src.id, o: $src.firm }
+  *one::F: Pure { ~src s::Firm nm: $src.name }
+  *list::P: Pure { ~src s::Person k: $src.id, o: $src.orders }
+  *list::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *through::P: Pure { ~src s::Person k: $src.id, v: $src.firm.city }
+  *values::P: Pure { ~src s::Person k: $src.id, v: $src.orders.item }
+  *count::P: Pure { ~src s::Person k: $src.id, v: $src.orders->size() }
+  *sum::P: Pure { ~src s::Person k: $src.id, v: $src.orders.qty->sum() }
+  *joined::P: Pure { ~src s::Person k: $src.id, v: $src.orders->sortBy(o|$o.id).item->joinStrings(',') }
+  *exists::P: Pure { ~src s::Person k: $src.id, v: $src.orders->exists(o|$o.qty > 1) }
+  *some::P: Pure { ~src s::Person k: $src.id, o: $src.orders->filter(o|$o.qty > 1) }
+  *some::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *first::P: Pure { ~src s::Person k: $src.id, o: $src.orders->sortBy(o|$o.qty)->first() }
+  *first::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *self::P: Pure { ~src s::Person k: $src.id, o: $src }
+  *self::N: Pure { ~src s::Person a: $src.first, b: $src.last }
+  *new::P: Pure { ~src s::Person k: $src.id, o: ^new::F(nm = $src.first) }
+  *same::P: Pure { ~src s::Person k: $src.id, n: $src.first, o: $src.boss }
+  *qfilter::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qfilter::F: Pure { ~src s::Firm nm: $src.name }
+  *qfilter::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qthrough::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qthrough::F: Pure { ~src s::Firm nm: $src.name }
+  *qthrough::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qexists::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qexists::F: Pure { ~src s::Firm nm: $src.name }
+  *qexists::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qempty::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qempty::F: Pure { ~src s::Firm nm: $src.name }
+  *qempty::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qtop::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qtop::F: Pure { ~src s::Firm nm: $src.name }
+  *qtop::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qcut::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qcut::F: Pure { ~src s::Firm nm: $src.name }
+  *qcut::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qgroup::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qgroup::F: Pure { ~src s::Firm nm: $src.name }
+  *qgroup::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qgrouplist::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qgrouplist::F: Pure { ~src s::Firm nm: $src.name }
+  *qgrouplist::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qdistinct::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qdistinct::F: Pure { ~src s::Firm nm: $src.name }
+  *qdistinct::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qcount::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qcount::F: Pure { ~src s::Firm nm: $src.name }
+  *qcount::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qrelation::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qrelation::F: Pure { ~src s::Firm nm: $src.name }
+  *qrelation::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *gall::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *gall::F: Pure { ~src s::Firm nm: $src.name }
+  *gall::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *gfilter::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *gfilter::F: Pure { ~src s::Firm nm: $src.name }
+  *gfilter::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *gcut::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *gcut::F: Pure { ~src s::Firm nm: $src.name }
+  *gcut::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *chain_up::P: Pure { ~src s::Person k: $src.id, n: $src.first + '!', os: $src.orders }
+  *chain_up::O: Pure { ~src s::Order i: $src.id, it: $src.item }
+  *chain::P: Pure { ~src chain_up::P k: $src.k, v: $src.n + '?', os: $src.os }
+  *chain::O: Pure { ~src chain_up::O it: $src.it + '.' }
+  *byid::P: Pure { ~src s::Person k: $src.id, o[byid_b]: $src.firm }
+  *byid::F[byid_a]: Pure { ~src s::Firm nm: $src.name }
+  byid::F[byid_b]: Pure { ~src s::Firm nm: $src.city }
+  *assoc::P: Pure { ~src s::Person k: $src.id, os: $src.orders }
+  *assoc::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *union::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(union_a, union_b) }
+  union::P[union_a]: Pure { ~src s::Person ~filter $src.st == 'O' k: $src.id, v: 'o' + $src.first, os: $src.orders }
+  union::P[union_b]: Pure { ~src s::Person ~filter $src.st == 'C' k: $src.id, v: 'c' + $src.first, os: $src.orders }
+  *union::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *xstore::P[xstore_p]: Pure { ~src s::Person +j: Integer[1]: $src.id, k: $src.id }
+  *xstore::W[xstore_w]: Pure { ~src s::Person ~filter $src.st == 'O' w: $src.id, wn: $src.first }
+  xstore::PW: XStore { p[xstore_w, xstore_p]: $this.w == $that.j, w[xstore_p, xstore_w]: $this.j == $that.w }
+  *checked::P: Pure { ~src s::Person k: $src.id, v: $src.first }
+  *checkedchild::P: Pure { ~src s::Person k: $src.id, os: $src.orders }
+  *checkedchild::O: Pure { ~src s::Order it: $src.item, q: $src.qty }
+  *lines::P: Pure { ~src s::Person k: $src.id, os[lines_o1]: $src.orders, os[lines_o2]: $src.firm }
+  *lines::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(lines_o1, lines_o2) }
+  lines::O[lines_o1]: Pure { ~src s::Order it: $src.item }
+  lines::O[lines_o2]: Pure { ~src s::Firm it: $src.name }
+  *explode::P: Pure { ~src s::Person k*: $src.orders.id, v*: $src.orders.item }
+  *merge::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([merge_a, merge_b], {a: s::Person[1], b: s::Person[1] | $a.id == $b.id}) }
+  merge::P[merge_a]: Pure { ~src s::Person k: $src.id, v: $src.first }
+  merge::P[merge_b]: Pure { ~src s::Person w: $src.last }
+  *unlined::P: Pure { ~src s::Person k: $src.id }
+  *unlinedchild::P: Pure { ~src s::Person k: $src.id, o: $src.orders }
+  *unlinedchild::O: Pure { ~src s::Order i: $src.id }
+  *handed::P: Pure { ~src s::Person k: $src.id, f: $src.firm }
+  *handedlist::P: Pure { ~src s::Person k: $src.id, os: $src.orders }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q T rename_columns t::RT
+rename::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q T rename_fetch t::RT
+rename::P.all()->graphFetch(#{rename::P{k,v}}#)->serialize(#{rename::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":"Bob"}]
+[{"k":3,"v":"Cy"}]
+[{"k":4,"v":"Di"}]
+@@q T text_columns t::RT
+text::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Kay]
+@@q T text_fetch t::RT
+text::P.all()->graphFetch(#{text::P{k,v}}#)->serialize(#{text::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann Lee"}]
+[{"k":2,"v":"Bob Ray"}]
+[{"k":3,"v":"Cy Fox"}]
+[{"k":4,"v":"Di Kay"}]
+@@q T math_columns t::RT
+math::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 11]
+[2, 21]
+[3, 31]
+[4, 41]
+@@q T math_fetch t::RT
+math::P.all()->graphFetch(#{math::P{k,v}}#)->serialize(#{math::P{k,v}}#)
+@@a
+[{"k":1,"v":11}]
+[{"k":2,"v":21}]
+[{"k":3,"v":31}]
+[{"k":4,"v":41}]
+@@q T const_columns t::RT
+const::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, x]
+[2, x]
+[3, x]
+[4, x]
+@@q T const_fetch t::RT
+const::P.all()->graphFetch(#{const::P{k,v}}#)->serialize(#{const::P{k,v}}#)
+@@a
+[{"k":1,"v":"x"}]
+[{"k":2,"v":"x"}]
+[{"k":3,"v":"x"}]
+[{"k":4,"v":"x"}]
+@@q T ifelse_columns t::RT
+ifelse::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, open]
+[2, closed]
+[3, open]
+[4, closed]
+@@q T ifelse_fetch t::RT
+ifelse::P.all()->graphFetch(#{ifelse::P{k,v}}#)->serialize(#{ifelse::P{k,v}}#)
+@@a
+[{"k":1,"v":"open"}]
+[{"k":2,"v":"closed"}]
+[{"k":3,"v":"open"}]
+[{"k":4,"v":"closed"}]
+@@q T optional_columns t::RT
+optional::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 30]
+[2, null]
+[3, 50]
+[4, 41]
+@@q T optional_fetch t::RT
+optional::P.all()->graphFetch(#{optional::P{k,v}}#)->serialize(#{optional::P{k,v}}#)
+@@a
+[{"k":1,"v":30}]
+[{"k":2,"v":null}]
+[{"k":3,"v":50}]
+[{"k":4,"v":41}]
+@@q T fallback_columns t::RT
+fallback::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 30]
+[2, 0]
+[3, 50]
+[4, 41]
+@@q T fallback_fetch t::RT
+fallback::P.all()->graphFetch(#{fallback::P{k,v}}#)->serialize(#{fallback::P{k,v}}#)
+@@a
+[{"k":1,"v":30}]
+[{"k":2,"v":0}]
+[{"k":3,"v":50}]
+[{"k":4,"v":41}]
+@@q T date_columns t::RT
+date::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 1990-01-02]
+[2, null]
+[3, 1970-05-06]
+[4, 1985-07-08]
+@@q T date_fetch t::RT
+date::P.all()->graphFetch(#{date::P{k,v}}#)->serialize(#{date::P{k,v}}#)
+@@a
+[{"k":1,"v":"1990-01-02"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"1970-05-06"}]
+[{"k":4,"v":"1985-07-08"}]
+@@q T enum_columns t::RT
+enum::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, OPEN]
+[2, CLOSED]
+[3, OPEN]
+[4, CLOSED]
+@@q T enum_fetch t::RT
+enum::P.all()->graphFetch(#{enum::P{k,v}}#)->serialize(#{enum::P{k,v}}#)
+@@a
+[{"k":1,"v":"OPEN"}]
+[{"k":2,"v":"CLOSED"}]
+[{"k":3,"v":"OPEN"}]
+[{"k":4,"v":"CLOSED"}]
+@@q T srccomp_columns t::RT
+srccomp::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Kay]
+@@q T srccomp_fetch t::RT
+srccomp::P.all()->graphFetch(#{srccomp::P{k,v}}#)->serialize(#{srccomp::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann Lee"}]
+[{"k":2,"v":"Bob Ray"}]
+[{"k":3,"v":"Cy Fox"}]
+[{"k":4,"v":"Di Kay"}]
+@@q T func_columns t::RT
+func::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Mr Ann]
+[2, Mr Bob]
+[3, Mr Cy]
+[4, Mr Di]
+@@q T func_fetch t::RT
+func::P.all()->graphFetch(#{func::P{k,v}}#)->serialize(#{func::P{k,v}}#)
+@@a
+[{"k":1,"v":"Mr Ann"}]
+[{"k":2,"v":"Mr Bob"}]
+[{"k":3,"v":"Mr Cy"}]
+[{"k":4,"v":"Mr Di"}]
+@@q T mfilter_columns t::RT
+mfilter::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[3, Cy]
+@@q T mfilter_fetch t::RT
+mfilter::P.all()->graphFetch(#{mfilter::P{k,v}}#)->serialize(#{mfilter::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":3,"v":"Cy"}]
+@@q T tgtcomp_columns t::RT
+tgtcomp::P.all()->project([x|$x.k, x|$x.v()],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann-Lee]
+[2, Bob-Ray]
+[3, Cy-Fox]
+[4, Di-Kay]
+@@q T tgtcomp_fetch t::RT
+tgtcomp::P.all()->graphFetch(#{tgtcomp::P{k,v()}}#)->serialize(#{tgtcomp::P{k,v()}}#)
+@@a
+[{"k":1,"v()":"Ann-Lee"}]
+[{"k":2,"v()":"Bob-Ray"}]
+[{"k":3,"v()":"Cy-Fox"}]
+[{"k":4,"v()":"Di-Kay"}]
+@@q T one_columns t::RT
+one::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q T one_fetch t::RT
+one::P.all()->graphFetch(#{one::P{k,o{nm}}}#)->serialize(#{one::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Acme"}}]
+[{"k":2,"o":{"nm":"Acme"}}]
+[{"k":3,"o":{"nm":"Bolt"}}]
+[{"k":4,"o":null}]
+@@q T list_columns t::RT
+list::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T list_fetch t::RT
+list::P.all()->graphFetch(#{list::P{k,o{i,it,q}}}#)->serialize(#{list::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"o":[{"i":14,"it":"pen","q":1}]}]
+@@q T through_columns t::RT
+through::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Rome]
+[2, Rome]
+[3, Oslo]
+[4, null]
+@@q T through_fetch t::RT
+through::P.all()->graphFetch(#{through::P{k,v}}#)->serialize(#{through::P{k,v}}#)
+@@a
+[{"k":1,"v":"Rome"}]
+[{"k":2,"v":"Rome"}]
+[{"k":3,"v":"Oslo"}]
+[{"k":4,"v":null}]
+@@q T values_columns t::RT
+values::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T values_fetch t::RT
+values::P.all()->graphFetch(#{values::P{k,v}}#)->serialize(#{values::P{k,v}}#)
+@@a
+[{"k":1,"v":["pen","ink"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["cup"]}]
+[{"k":4,"v":["pen"]}]
+@@q T count_columns t::RT
+count::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T count_fetch t::RT
+count::P.all()->graphFetch(#{count::P{k,v}}#)->serialize(#{count::P{k,v}}#)
+@@a
+[{"k":1,"v":2}]
+[{"k":2,"v":0}]
+[{"k":3,"v":1}]
+[{"k":4,"v":1}]
+@@q T sum_columns t::RT
+sum::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 3]
+[2, null]
+[3, 3]
+[4, 1]
+@@q T sum_fetch t::RT
+sum::P.all()->graphFetch(#{sum::P{k,v}}#)->serialize(#{sum::P{k,v}}#)
+@@a
+[{"k":1,"v":3}]
+[{"k":2,"v":null}]
+[{"k":3,"v":3}]
+[{"k":4,"v":1}]
+@@q T joined_columns t::RT
+joined::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, pen,ink]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T joined_fetch t::RT
+joined::P.all()->graphFetch(#{joined::P{k,v}}#)->serialize(#{joined::P{k,v}}#)
+@@a
+[{"k":1,"v":"pen,ink"}]
+[{"k":2,"v":""}]
+[{"k":3,"v":"cup"}]
+[{"k":4,"v":"pen"}]
+@@q T exists_columns t::RT
+exists::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, true]
+[2, false]
+[3, true]
+[4, false]
+@@q T exists_fetch t::RT
+exists::P.all()->graphFetch(#{exists::P{k,v}}#)->serialize(#{exists::P{k,v}}#)
+@@a
+[{"k":1,"v":true}]
+[{"k":2,"v":false}]
+[{"k":3,"v":true}]
+[{"k":4,"v":false}]
+@@q T some_columns t::RT
+some::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@q T some_fetch t::RT
+some::P.all()->graphFetch(#{some::P{k,o{i,it,q}}}#)->serialize(#{some::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"it":"pen","q":2}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"o":[]}]
+@@q T first_columns t::RT
+first::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T first_fetch t::RT
+first::P.all()->graphFetch(#{first::P{k,o{i,it,q}}}#)->serialize(#{first::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":{"i":12,"it":"ink","q":1}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"i":13,"it":"cup","q":3}}]
+[{"k":4,"o":{"i":14,"it":"pen","q":1}}]
+@@q T self_columns t::RT
+self::P.all()->project([x|$x.k, x|$x.o.a],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q T self_fetch t::RT
+self::P.all()->graphFetch(#{self::P{k,o{a,b}}}#)->serialize(#{self::P{k,o{a,b}}}#)
+@@a
+[{"k":1,"o":{"a":"Ann","b":"Lee"}}]
+[{"k":2,"o":{"a":"Bob","b":"Ray"}}]
+[{"k":3,"o":{"a":"Cy","b":"Fox"}}]
+[{"k":4,"o":{"a":"Di","b":"Kay"}}]
+@@q T new_columns t::RT
+new::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q T new_fetch t::RT
+new::P.all()->graphFetch(#{new::P{k,o{nm}}}#)->serialize(#{new::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Ann"}}]
+[{"k":2,"o":{"nm":"Bob"}}]
+[{"k":3,"o":{"nm":"Cy"}}]
+[{"k":4,"o":{"nm":"Di"}}]
+@@q T same_columns t::RT
+same::P.all()->project([x|$x.k, x|$x.o.n],['k','v'])->sort(['k','v'])
+@@a in order
+[1, null]
+[2, Ann]
+[3, Ann]
+[4, Bob]
+@@q T same_fetch t::RT
+same::P.all()->graphFetch(#{same::P{k,o{n}}}#)->serialize(#{same::P{k,o{n}}}#)
+@@a
+[{"k":1,"o":null}]
+[{"k":2,"o":{"n":"Ann"}}]
+[{"k":3,"o":{"n":"Ann"}}]
+[{"k":4,"o":{"n":"Bob"}}]
+@@q T qfilter_columns t::RT
+qfilter::P.all()->filter(x|$x.n == 'Cy')->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[3]
+@@q T qthrough_columns t::RT
+qthrough::P.all()->filter(x|$x.f.nm == 'Acme')->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[1]
+[2]
+@@q T qexists_columns t::RT
+qexists::P.all()->filter(x|$x.os->exists(o|$o.it == 'pen'))->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[1]
+[4]
+@@q T qempty_columns t::RT
+qempty::P.all()->filter(x|$x.os->isEmpty())->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[2]
+@@q T qtop_columns t::RT
+qtop::P.all()->project([x|$x.k, x|$x.n],['k','n'])->sort(desc('n'))->take(2)
+@@a in order
+[4, Di]
+[3, Cy]
+@@q T qcut_columns t::RT
+qcut::P.all()->sortBy(x|$x.k)->take(2)->project([x|$x.k, x|$x.f.nm],['k','n'])
+@@a
+[1, Acme]
+[2, Acme]
+@@q T qgroup_columns t::RT
+qgroup::P.all()->groupBy([x|$x.s],[agg(x|$x.k, y|$y->sum())],['s','n'])->sort('s')
+@@a in order
+[C, 6]
+[O, 4]
+@@q T qgrouplist_columns t::RT
+qgrouplist::P.all()->groupBy([x|$x.s],[agg(x|$x.os.q, y|$y->sum())],['s','n'])->sort('s')
+@@a in order
+[C, 1]
+[O, 6]
+@@q T qdistinct_columns t::RT
+qdistinct::P.all()->project([x|$x.s],['s'])->distinct()->sort('s')
+@@a in order
+[C]
+[O]
+@@q T qcount_columns t::RT
+qcount::P.all()->size()
+@@a
+[4]
+@@q T qrelation_columns t::RT
+qrelation::P.all()->project(~[k: x|$x.k, n: x|$x.f.nm])->sort(~k->ascending())
+@@a in order
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q T gall_fetch t::RT
+gall::P.all()->graphFetch(#{gall::P{k,f{nm},os{i,it,q}}}#)->serialize(#{gall::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"},"os":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"f":{"nm":"Acme"},"os":[]}]
+[{"k":3,"f":{"nm":"Bolt"},"os":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"f":null,"os":[{"i":14,"it":"pen","q":1}]}]
+@@q T gfilter_fetch t::RT
+gfilter::P.all()->filter(x|$x.f.nm == 'Acme')->graphFetch(#{gfilter::P{k,f{nm},os{i,it,q}}}#)->serialize(#{gfilter::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"},"os":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"f":{"nm":"Acme"},"os":[]}]
+@@q T gcut_fetch t::RT
+gcut::P.all()->sortByReversed(x|$x.k)->take(2)->graphFetch(#{gcut::P{k,f{nm},os{i,it,q}}}#)->serialize(#{gcut::P{k,f{nm},os{i,it,q}}}#)
+@@a in order
+[{"k":4,"f":null,"os":[{"i":14,"it":"pen","q":1}]}]
+[{"k":3,"f":{"nm":"Bolt"},"os":[{"i":13,"it":"cup","q":3}]}]
+@@q T chain_columns0 t::RT
+chain::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann!?]
+[2, Bob!?]
+[3, Cy!?]
+[4, Di!?]
+@@q T chain_columns1 t::RT
+chain::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink.]
+[1, pen.]
+[2, null]
+[3, cup.]
+[4, pen.]
+@@q T chain_fetch t::RT
+chain::P.all()->graphFetch(#{chain::P{k,v,os{it}}}#)->serialize(#{chain::P{k,v,os{it}}}#)
+@@a
+[{"k":1,"v":"Ann!?","os":[{"it":"pen."},{"it":"ink."}]}]
+[{"k":2,"v":"Bob!?","os":[]}]
+[{"k":3,"v":"Cy!?","os":[{"it":"cup."}]}]
+[{"k":4,"v":"Di!?","os":[{"it":"pen."}]}]
+@@q T byid_columns t::RT
+byid::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Rome]
+[2, Rome]
+[3, Oslo]
+[4, null]
+@@q T byid_fetch t::RT
+byid::P.all()->graphFetch(#{byid::P{k,o{nm}}}#)->serialize(#{byid::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Rome"}}]
+[{"k":2,"o":{"nm":"Rome"}}]
+[{"k":3,"o":{"nm":"Oslo"}}]
+[{"k":4,"o":null}]
+@@q T assoc_columns t::RT
+assoc::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T assoc_fetch t::RT
+assoc::P.all()->graphFetch(#{assoc::P{k,os{it}}}#)->serialize(#{assoc::P{k,os{it}}}#)
+@@a
+[{"k":1,"os":[{"it":"pen"},{"it":"ink"}]}]
+[{"k":2,"os":[]}]
+[{"k":3,"os":[{"it":"cup"}]}]
+[{"k":4,"os":[{"it":"pen"}]}]
+@@q T union_columns0 t::RT
+union::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, oAnn]
+[2, cBob]
+[3, oCy]
+[4, cDi]
+@@q T union_columns1 t::RT
+union::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T union_fetch t::RT
+union::P.all()->graphFetch(#{union::P{k,v,os{it}}}#)->serialize(#{union::P{k,v,os{it}}}#)
+@@a
+[{"k":1,"v":"oAnn","os":[{"it":"pen"},{"it":"ink"}]}]
+[{"k":2,"v":"cBob","os":[]}]
+[{"k":3,"v":"oCy","os":[{"it":"cup"}]}]
+[{"k":4,"v":"cDi","os":[{"it":"pen"}]}]
+@@q T xstore_columns t::RT
+xstore::P.all()->project([x|$x.k, x|$x.w.wn],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, null]
+@@q T xstore_fetch t::RT
+xstore::P.all()->graphFetch(#{xstore::P{k,w{wn}}}#)->serialize(#{xstore::P{k,w{wn}}}#)
+@@a
+[{"k":1,"w":{"wn":"Ann"}}]
+[{"k":2,"w":null}]
+[{"k":3,"w":{"wn":"Cy"}}]
+[{"k":4,"w":null}]
+@@q T checked_fetch t::RT
+checked::P.all()->graphFetchChecked(#{checked::P{k,v}}#)->serialize(#{checked::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Di","id":4}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+@@q T checkedchild_fetch t::RT
+checkedchild::P.all()->graphFetchChecked(#{checkedchild::P{k,os{it,q}}}#)->serialize(#{checkedchild::P{k,os{it,q}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4,"orders":[{"item":"pen","qty":1}]}},"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checkedchild::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup","qty":3}]}},"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
+@@q T lines_columns t::RT
+lines::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: property 'os' of 'lines::P' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@q T lines_fetch t::RT
+lines::P.all()->graphFetch(#{lines::P{k,os{it}}}#)->serialize(#{lines::P{k,os{it}}}#)
+@@a
+!! NotImplementedException: property 'os' of 'lines::P' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@q T explode_columns t::RT
+explode::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: class 'explode::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+@@q T explode_fetch t::RT
+explode::P.all()->graphFetch(#{explode::P{k,v}}#)->serialize(#{explode::P{k,v}}#)
+@@a
+!! MappingResolutionException: class 'explode::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+@@q T merge_columns t::RT
+merge::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: class 'merge::P' is not mapped in mapping 't::M' (class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q T merge_fetch t::RT
+merge::P.all()->graphFetch(#{merge::P{k,v,w}}#)->serialize(#{merge::P{k,v,w}}#)
+@@a
+!! MappingResolutionException: class 'merge::P' is not mapped in mapping 't::M' (class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q T unlined_columns t::RT
+unlined::P.all()->project([x|$x.k, x|$x.first, x|$x.age],['k','f','a'])->sort(['k'])
+@@a in order
+[1, Ann, 30]
+[2, Bob, null]
+[3, Cy, 50]
+[4, Di, 41]
+@@q T unlined_fetch t::RT
+unlined::P.all()->graphFetch(#{unlined::P{k,first,age}}#)->serialize(#{unlined::P{k,first,age}}#)
+@@a
+[{"k":1,"first":"Ann","age":30}]
+[{"k":2,"first":"Bob","age":null}]
+[{"k":3,"first":"Cy","age":50}]
+[{"k":4,"first":"Di","age":41}]
+@@q T unlinedchild_columns t::RT
+unlinedchild::P.all()->project([x|$x.k, x|$x.o.item],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T unlinedchild_fetch t::RT
+unlinedchild::P.all()->graphFetch(#{unlinedchild::P{k,o{i,item}}}#)->serialize(#{unlinedchild::P{k,o{i,item}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"item":"pen"},{"i":12,"item":"ink"}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"item":"cup"}]}]
+[{"k":4,"o":[{"i":14,"item":"pen"}]}]
+@@q T handed_columns t::RT
+handed::P.all()->project([x|$x.k, x|$x.f.name],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q T handed_fetch t::RT
+handed::P.all()->graphFetch(#{handed::P{k,f{name,city}}}#)->serialize(#{handed::P{k,f{name,city}}}#)
+@@a
+[{"k":1,"f":{"name":"Acme","city":"Rome"}}]
+[{"k":2,"f":{"name":"Acme","city":"Rome"}}]
+[{"k":3,"f":{"name":"Bolt","city":"Oslo"}}]
+[{"k":4,"f":null}]
+@@q T handedlist_columns t::RT
+handedlist::P.all()->project([x|$x.k, x|$x.os.item],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q T handedlist_fetch t::RT
+handedlist::P.all()->graphFetch(#{handedlist::P{k,os{id,item}}}#)->serialize(#{handedlist::P{k,os{id,item}}}#)
+@@a
+[{"k":1,"os":[{"id":11,"item":"pen"},{"id":12,"item":"ink"}]}]
+[{"k":2,"os":[]}]
+[{"k":3,"os":[{"id":13,"item":"cup"}]}]
+[{"k":4,"os":[{"id":14,"item":"pen"}]}]
+@@model J
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class rename::P { k: Integer[1]; v: String[1]; }
+Class text::P { k: Integer[1]; v: String[1]; }
+Class math::P { k: Integer[1]; v: Integer[1]; }
+Class const::P { k: Integer[1]; v: String[1]; }
+Class ifelse::P { k: Integer[1]; v: String[1]; }
+Class optional::P { k: Integer[1]; v: Integer[0..1]; }
+Class fallback::P { k: Integer[1]; v: Integer[1]; }
+Class date::P { k: Integer[1]; v: StrictDate[0..1]; }
+Class enum::P { k: Integer[1]; v: enum::St[1]; }
+Enum enum::St { OPEN, CLOSED }
+Class srccomp::P { k: Integer[1]; v: String[1]; }
+Class func::P { k: Integer[1]; v: String[1]; }
+Class mfilter::P { k: Integer[1]; v: String[1]; }
+Class tgtcomp::P { k: Integer[1]; a: String[1]; b: String[1]; v() {$this.a + '-' + $this.b}: String[1]; }
+Class one::P { k: Integer[1]; o: one::F[0..1]; }
+Class one::F { nm: String[1]; }
+Class list::P { k: Integer[1]; o: list::O[*]; }
+Class list::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class through::P { k: Integer[1]; v: String[0..1]; }
+Class values::P { k: Integer[1]; v: String[*]; }
+Class count::P { k: Integer[1]; v: Integer[1]; }
+Class sum::P { k: Integer[1]; v: Integer[0..1]; }
+Class joined::P { k: Integer[1]; v: String[0..1]; }
+Class exists::P { k: Integer[1]; v: Boolean[1]; }
+Class some::P { k: Integer[1]; o: some::O[*]; }
+Class some::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class first::P { k: Integer[1]; o: first::O[0..1]; }
+Class first::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class self::P { k: Integer[1]; o: self::N[1]; }
+Class self::N { a: String[1]; b: String[1]; }
+Class new::P { k: Integer[1]; o: new::F[1]; }
+Class new::F { nm: String[1]; }
+Class same::P { k: Integer[1]; n: String[1]; o: same::P[0..1]; }
+Class qfilter::P { k: Integer[1]; n: String[1]; s: String[1]; f: qfilter::F[0..1]; os: qfilter::O[*]; }
+Class qfilter::F { nm: String[1]; }
+Class qfilter::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qthrough::P { k: Integer[1]; n: String[1]; s: String[1]; f: qthrough::F[0..1]; os: qthrough::O[*]; }
+Class qthrough::F { nm: String[1]; }
+Class qthrough::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qexists::P { k: Integer[1]; n: String[1]; s: String[1]; f: qexists::F[0..1]; os: qexists::O[*]; }
+Class qexists::F { nm: String[1]; }
+Class qexists::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qempty::P { k: Integer[1]; n: String[1]; s: String[1]; f: qempty::F[0..1]; os: qempty::O[*]; }
+Class qempty::F { nm: String[1]; }
+Class qempty::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qtop::P { k: Integer[1]; n: String[1]; s: String[1]; f: qtop::F[0..1]; os: qtop::O[*]; }
+Class qtop::F { nm: String[1]; }
+Class qtop::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qcut::P { k: Integer[1]; n: String[1]; s: String[1]; f: qcut::F[0..1]; os: qcut::O[*]; }
+Class qcut::F { nm: String[1]; }
+Class qcut::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qgroup::P { k: Integer[1]; n: String[1]; s: String[1]; f: qgroup::F[0..1]; os: qgroup::O[*]; }
+Class qgroup::F { nm: String[1]; }
+Class qgroup::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qgrouplist::P { k: Integer[1]; n: String[1]; s: String[1]; f: qgrouplist::F[0..1]; os: qgrouplist::O[*]; }
+Class qgrouplist::F { nm: String[1]; }
+Class qgrouplist::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qdistinct::P { k: Integer[1]; n: String[1]; s: String[1]; f: qdistinct::F[0..1]; os: qdistinct::O[*]; }
+Class qdistinct::F { nm: String[1]; }
+Class qdistinct::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qcount::P { k: Integer[1]; n: String[1]; s: String[1]; f: qcount::F[0..1]; os: qcount::O[*]; }
+Class qcount::F { nm: String[1]; }
+Class qcount::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class qrelation::P { k: Integer[1]; n: String[1]; s: String[1]; f: qrelation::F[0..1]; os: qrelation::O[*]; }
+Class qrelation::F { nm: String[1]; }
+Class qrelation::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class gall::P { k: Integer[1]; n: String[1]; s: String[1]; f: gall::F[0..1]; os: gall::O[*]; }
+Class gall::F { nm: String[1]; }
+Class gall::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class gfilter::P { k: Integer[1]; n: String[1]; s: String[1]; f: gfilter::F[0..1]; os: gfilter::O[*]; }
+Class gfilter::F { nm: String[1]; }
+Class gfilter::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class gcut::P { k: Integer[1]; n: String[1]; s: String[1]; f: gcut::F[0..1]; os: gcut::O[*]; }
+Class gcut::F { nm: String[1]; }
+Class gcut::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class chain_up::P { k: Integer[1]; n: String[1]; os: chain_up::O[*]; }
+Class chain_up::O { i: Integer[1]; it: String[1]; }
+Class chain::P { k: Integer[1]; v: String[1]; os: chain::O[*]; }
+Class chain::O { it: String[1]; }
+Class byid::P { k: Integer[1]; o: byid::F[0..1]; }
+Class byid::F { nm: String[1]; }
+Class assoc::P { k: Integer[1]; }
+Class assoc::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Association assoc::PO { who: assoc::P[0..1]; os: assoc::O[*]; }
+Class union::P { k: Integer[1]; v: String[1]; os: union::O[*]; }
+Class union::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class xstore::P { k: Integer[1]; }
+Class xstore::W { w: Integer[1]; wn: String[1]; }
+Association xstore::PW { p: xstore::P[*]; w: xstore::W[0..1]; }
+Class checked::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+Class checkedchild::P { k: Integer[1]; os: checkedchild::O[*]; }
+Class checkedchild::O [ few: $this.q < 3 ] { it: String[1]; q: Integer[1]; }
+Class lines::P { k: Integer[1]; os: lines::O[*]; }
+Class lines::O { it: String[1]; }
+Class explode::P { k: Integer[1]; v: String[1]; }
+Class merge::P { k: Integer[1]; v: String[0..1]; w: String[0..1]; }
+Class unlined::P { k: Integer[1]; first: String[1]; age: Integer[0..1]; }
+Class unlinedchild::P { k: Integer[1]; o: unlinedchild::O[*]; }
+Class unlinedchild::O { i: Integer[1]; item: String[1]; }
+Class handed::P { k: Integer[1]; f: s::Firm[0..1]; }
+Class handedlist::P { k: Integer[1]; os: s::Order[*]; }
+function s::nice(x: String[1]): String[1] { 'Mr ' + $x }
+###Relational
+Database t::DB
+(
+  Table P (ID INTEGER PRIMARY KEY, FNM VARCHAR(20) NOT NULL, LNM VARCHAR(20) NOT NULL, AGE INTEGER, ST VARCHAR(5) NOT NULL, DOB DATE, FIRM INTEGER, BOSS INTEGER)
+  Table F (ID INTEGER PRIMARY KEY, NM VARCHAR(20) NOT NULL, CITY VARCHAR(20) NOT NULL)
+  Table O (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20) NOT NULL, QTY INTEGER NOT NULL, PRICE DOUBLE NOT NULL)
+  Join PF(P.FIRM = F.ID)
+  Join PO(P.ID = O.PID)
+  Join PB(P.BOSS = {target}.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *rename::P: Pure { ~src s::Person k: $src.id, v: $src.first }
+  *text::P: Pure { ~src s::Person k: $src.id, v: $src.first + ' ' + $src.last }
+  *math::P: Pure { ~src s::Person k: $src.id, v: ($src.id * 10) + 1 }
+  *const::P: Pure { ~src s::Person k: $src.id, v: 'x' }
+  *ifelse::P: Pure { ~src s::Person k: $src.id, v: if($src.st == 'O', |'open', |'closed') }
+  *optional::P: Pure { ~src s::Person k: $src.id, v: $src.age }
+  *fallback::P: Pure { ~src s::Person k: $src.id, v: if($src.age->isEmpty(), |0, |$src.age->toOne()) }
+  *date::P: Pure { ~src s::Person k: $src.id, v: $src.dob }
+  *enum::P: Pure { ~src s::Person k: $src.id, v: EnumerationMapping enum_E: $src.st }
+  enum::St: EnumerationMapping enum_E { OPEN: 'O', CLOSED: 'C' }
+  *srccomp::P: Pure { ~src s::Person k: $src.id, v: $src.full() }
+  *func::P: Pure { ~src s::Person k: $src.id, v: s::nice($src.first) }
+  *mfilter::P: Pure { ~src s::Person ~filter $src.st == 'O' k: $src.id, v: $src.first }
+  *tgtcomp::P: Pure { ~src s::Person k: $src.id, a: $src.first, b: $src.last }
+  *one::P: Pure { ~src s::Person k: $src.id, o: $src.firm }
+  *one::F: Pure { ~src s::Firm nm: $src.name }
+  *list::P: Pure { ~src s::Person k: $src.id, o: $src.orders }
+  *list::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *through::P: Pure { ~src s::Person k: $src.id, v: $src.firm.city }
+  *values::P: Pure { ~src s::Person k: $src.id, v: $src.orders.item }
+  *count::P: Pure { ~src s::Person k: $src.id, v: $src.orders->size() }
+  *sum::P: Pure { ~src s::Person k: $src.id, v: $src.orders.qty->sum() }
+  *joined::P: Pure { ~src s::Person k: $src.id, v: $src.orders->sortBy(o|$o.id).item->joinStrings(',') }
+  *exists::P: Pure { ~src s::Person k: $src.id, v: $src.orders->exists(o|$o.qty > 1) }
+  *some::P: Pure { ~src s::Person k: $src.id, o: $src.orders->filter(o|$o.qty > 1) }
+  *some::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *first::P: Pure { ~src s::Person k: $src.id, o: $src.orders->sortBy(o|$o.qty)->first() }
+  *first::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *self::P: Pure { ~src s::Person k: $src.id, o: $src }
+  *self::N: Pure { ~src s::Person a: $src.first, b: $src.last }
+  *new::P: Pure { ~src s::Person k: $src.id, o: ^new::F(nm = $src.first) }
+  *same::P: Pure { ~src s::Person k: $src.id, n: $src.first, o: $src.boss }
+  *qfilter::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qfilter::F: Pure { ~src s::Firm nm: $src.name }
+  *qfilter::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qthrough::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qthrough::F: Pure { ~src s::Firm nm: $src.name }
+  *qthrough::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qexists::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qexists::F: Pure { ~src s::Firm nm: $src.name }
+  *qexists::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qempty::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qempty::F: Pure { ~src s::Firm nm: $src.name }
+  *qempty::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qtop::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qtop::F: Pure { ~src s::Firm nm: $src.name }
+  *qtop::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qcut::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qcut::F: Pure { ~src s::Firm nm: $src.name }
+  *qcut::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qgroup::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qgroup::F: Pure { ~src s::Firm nm: $src.name }
+  *qgroup::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qgrouplist::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qgrouplist::F: Pure { ~src s::Firm nm: $src.name }
+  *qgrouplist::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qdistinct::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qdistinct::F: Pure { ~src s::Firm nm: $src.name }
+  *qdistinct::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qcount::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qcount::F: Pure { ~src s::Firm nm: $src.name }
+  *qcount::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *qrelation::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *qrelation::F: Pure { ~src s::Firm nm: $src.name }
+  *qrelation::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *gall::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *gall::F: Pure { ~src s::Firm nm: $src.name }
+  *gall::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *gfilter::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *gfilter::F: Pure { ~src s::Firm nm: $src.name }
+  *gfilter::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *gcut::P: Pure { ~src s::Person k: $src.id, n: $src.first, s: $src.st, f: $src.firm, os: $src.orders }
+  *gcut::F: Pure { ~src s::Firm nm: $src.name }
+  *gcut::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *chain_up::P: Pure { ~src s::Person k: $src.id, n: $src.first + '!', os: $src.orders }
+  *chain_up::O: Pure { ~src s::Order i: $src.id, it: $src.item }
+  *chain::P: Pure { ~src chain_up::P k: $src.k, v: $src.n + '?', os: $src.os }
+  *chain::O: Pure { ~src chain_up::O it: $src.it + '.' }
+  *byid::P: Pure { ~src s::Person k: $src.id, o[byid_b]: $src.firm }
+  *byid::F[byid_a]: Pure { ~src s::Firm nm: $src.name }
+  byid::F[byid_b]: Pure { ~src s::Firm nm: $src.city }
+  *assoc::P: Pure { ~src s::Person k: $src.id, os: $src.orders }
+  *assoc::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *union::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(union_a, union_b) }
+  union::P[union_a]: Pure { ~src s::Person ~filter $src.st == 'O' k: $src.id, v: 'o' + $src.first, os: $src.orders }
+  union::P[union_b]: Pure { ~src s::Person ~filter $src.st == 'C' k: $src.id, v: 'c' + $src.first, os: $src.orders }
+  *union::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *xstore::P[xstore_p]: Pure { ~src s::Person +j: Integer[1]: $src.id, k: $src.id }
+  *xstore::W[xstore_w]: Pure { ~src s::Person ~filter $src.st == 'O' w: $src.id, wn: $src.first }
+  xstore::PW: XStore { p[xstore_w, xstore_p]: $this.w == $that.j, w[xstore_p, xstore_w]: $this.j == $that.w }
+  *checked::P: Pure { ~src s::Person k: $src.id, v: $src.first }
+  *checkedchild::P: Pure { ~src s::Person k: $src.id, os: $src.orders }
+  *checkedchild::O: Pure { ~src s::Order it: $src.item, q: $src.qty }
+  *lines::P: Pure { ~src s::Person k: $src.id, os[lines_o1]: $src.orders, os[lines_o2]: $src.firm }
+  *lines::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(lines_o1, lines_o2) }
+  lines::O[lines_o1]: Pure { ~src s::Order it: $src.item }
+  lines::O[lines_o2]: Pure { ~src s::Firm it: $src.name }
+  *explode::P: Pure { ~src s::Person k*: $src.orders.id, v*: $src.orders.item }
+  *merge::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([merge_a, merge_b], {a: s::Person[1], b: s::Person[1] | $a.id == $b.id}) }
+  merge::P[merge_a]: Pure { ~src s::Person k: $src.id, v: $src.first }
+  merge::P[merge_b]: Pure { ~src s::Person w: $src.last }
+  *unlined::P: Pure { ~src s::Person k: $src.id }
+  *unlinedchild::P: Pure { ~src s::Person k: $src.id, o: $src.orders }
+  *unlinedchild::O: Pure { ~src s::Order i: $src.id }
+  *handed::P: Pure { ~src s::Person k: $src.id, f: $src.firm }
+  *handedlist::P: Pure { ~src s::Person k: $src.id, os: $src.orders }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Person; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}},{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}},{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}},{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}]'; } }# ] ]; }
+@@q J rename_columns t::RT
+rename::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q J rename_fetch t::RT
+rename::P.all()->graphFetch(#{rename::P{k,v}}#)->serialize(#{rename::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":"Bob"}]
+[{"k":3,"v":"Cy"}]
+[{"k":4,"v":"Di"}]
+@@q J text_columns t::RT
+text::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Kay]
+@@q J text_fetch t::RT
+text::P.all()->graphFetch(#{text::P{k,v}}#)->serialize(#{text::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann Lee"}]
+[{"k":2,"v":"Bob Ray"}]
+[{"k":3,"v":"Cy Fox"}]
+[{"k":4,"v":"Di Kay"}]
+@@q J math_columns t::RT
+math::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 11]
+[2, 21]
+[3, 31]
+[4, 41]
+@@q J math_fetch t::RT
+math::P.all()->graphFetch(#{math::P{k,v}}#)->serialize(#{math::P{k,v}}#)
+@@a
+[{"k":1,"v":11}]
+[{"k":2,"v":21}]
+[{"k":3,"v":31}]
+[{"k":4,"v":41}]
+@@q J const_columns t::RT
+const::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, x]
+[2, x]
+[3, x]
+[4, x]
+@@q J const_fetch t::RT
+const::P.all()->graphFetch(#{const::P{k,v}}#)->serialize(#{const::P{k,v}}#)
+@@a
+[{"k":1,"v":"x"}]
+[{"k":2,"v":"x"}]
+[{"k":3,"v":"x"}]
+[{"k":4,"v":"x"}]
+@@q J ifelse_columns t::RT
+ifelse::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, open]
+[2, closed]
+[3, open]
+[4, closed]
+@@q J ifelse_fetch t::RT
+ifelse::P.all()->graphFetch(#{ifelse::P{k,v}}#)->serialize(#{ifelse::P{k,v}}#)
+@@a
+[{"k":1,"v":"open"}]
+[{"k":2,"v":"closed"}]
+[{"k":3,"v":"open"}]
+[{"k":4,"v":"closed"}]
+@@q J optional_columns t::RT
+optional::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 30]
+[2, null]
+[3, 50]
+[4, 41]
+@@q J optional_fetch t::RT
+optional::P.all()->graphFetch(#{optional::P{k,v}}#)->serialize(#{optional::P{k,v}}#)
+@@a
+[{"k":1,"v":30}]
+[{"k":2,"v":null}]
+[{"k":3,"v":50}]
+[{"k":4,"v":41}]
+@@q J fallback_columns t::RT
+fallback::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 30]
+[2, 0]
+[3, 50]
+[4, 41]
+@@q J fallback_fetch t::RT
+fallback::P.all()->graphFetch(#{fallback::P{k,v}}#)->serialize(#{fallback::P{k,v}}#)
+@@a
+[{"k":1,"v":30}]
+[{"k":2,"v":0}]
+[{"k":3,"v":50}]
+[{"k":4,"v":41}]
+@@q J date_columns t::RT
+date::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 1990-01-02]
+[2, null]
+[3, 1970-05-06]
+[4, 1985-07-08]
+@@q J date_fetch t::RT
+date::P.all()->graphFetch(#{date::P{k,v}}#)->serialize(#{date::P{k,v}}#)
+@@a
+[{"k":1,"v":"1990-01-02"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"1970-05-06"}]
+[{"k":4,"v":"1985-07-08"}]
+@@q J enum_columns t::RT
+enum::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, OPEN]
+[2, CLOSED]
+[3, OPEN]
+[4, CLOSED]
+@@q J enum_fetch t::RT
+enum::P.all()->graphFetch(#{enum::P{k,v}}#)->serialize(#{enum::P{k,v}}#)
+@@a
+[{"k":1,"v":"OPEN"}]
+[{"k":2,"v":"CLOSED"}]
+[{"k":3,"v":"OPEN"}]
+[{"k":4,"v":"CLOSED"}]
+@@q J srccomp_columns t::RT
+srccomp::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Kay]
+@@q J srccomp_fetch t::RT
+srccomp::P.all()->graphFetch(#{srccomp::P{k,v}}#)->serialize(#{srccomp::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann Lee"}]
+[{"k":2,"v":"Bob Ray"}]
+[{"k":3,"v":"Cy Fox"}]
+[{"k":4,"v":"Di Kay"}]
+@@q J func_columns t::RT
+func::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Mr Ann]
+[2, Mr Bob]
+[3, Mr Cy]
+[4, Mr Di]
+@@q J func_fetch t::RT
+func::P.all()->graphFetch(#{func::P{k,v}}#)->serialize(#{func::P{k,v}}#)
+@@a
+[{"k":1,"v":"Mr Ann"}]
+[{"k":2,"v":"Mr Bob"}]
+[{"k":3,"v":"Mr Cy"}]
+[{"k":4,"v":"Mr Di"}]
+@@q J mfilter_columns t::RT
+mfilter::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[3, Cy]
+@@q J mfilter_fetch t::RT
+mfilter::P.all()->graphFetch(#{mfilter::P{k,v}}#)->serialize(#{mfilter::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":3,"v":"Cy"}]
+@@q J tgtcomp_columns t::RT
+tgtcomp::P.all()->project([x|$x.k, x|$x.v()],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann-Lee]
+[2, Bob-Ray]
+[3, Cy-Fox]
+[4, Di-Kay]
+@@q J tgtcomp_fetch t::RT
+tgtcomp::P.all()->graphFetch(#{tgtcomp::P{k,v()}}#)->serialize(#{tgtcomp::P{k,v()}}#)
+@@a
+[{"k":1,"v()":"Ann-Lee"}]
+[{"k":2,"v()":"Bob-Ray"}]
+[{"k":3,"v()":"Cy-Fox"}]
+[{"k":4,"v()":"Di-Kay"}]
+@@q J one_columns t::RT
+one::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q J one_fetch t::RT
+one::P.all()->graphFetch(#{one::P{k,o{nm}}}#)->serialize(#{one::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Acme"}}]
+[{"k":2,"o":{"nm":"Acme"}}]
+[{"k":3,"o":{"nm":"Bolt"}}]
+[{"k":4,"o":null}]
+@@q J list_columns t::RT
+list::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J list_fetch t::RT
+list::P.all()->graphFetch(#{list::P{k,o{i,it,q}}}#)->serialize(#{list::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"o":[{"i":14,"it":"pen","q":1}]}]
+@@q J through_columns t::RT
+through::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Rome]
+[2, Rome]
+[3, Oslo]
+[4, null]
+@@q J through_fetch t::RT
+through::P.all()->graphFetch(#{through::P{k,v}}#)->serialize(#{through::P{k,v}}#)
+@@a
+[{"k":1,"v":"Rome"}]
+[{"k":2,"v":"Rome"}]
+[{"k":3,"v":"Oslo"}]
+[{"k":4,"v":null}]
+@@q J values_columns t::RT
+values::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J values_fetch t::RT
+values::P.all()->graphFetch(#{values::P{k,v}}#)->serialize(#{values::P{k,v}}#)
+@@a
+[{"k":1,"v":["pen","ink"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["cup"]}]
+[{"k":4,"v":["pen"]}]
+@@q J count_columns t::RT
+count::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q J count_fetch t::RT
+count::P.all()->graphFetch(#{count::P{k,v}}#)->serialize(#{count::P{k,v}}#)
+@@a
+[{"k":1,"v":2}]
+[{"k":2,"v":0}]
+[{"k":3,"v":1}]
+[{"k":4,"v":1}]
+@@q J sum_columns t::RT
+sum::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, 3]
+[2, 0]
+[3, 3]
+[4, 1]
+@@q J sum_fetch t::RT
+sum::P.all()->graphFetch(#{sum::P{k,v}}#)->serialize(#{sum::P{k,v}}#)
+@@a
+[{"k":1,"v":3}]
+[{"k":2,"v":0}]
+[{"k":3,"v":3}]
+[{"k":4,"v":1}]
+@@q J joined_columns t::RT
+joined::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, pen,ink]
+[2, ]
+[3, cup]
+[4, pen]
+@@q J joined_fetch t::RT
+joined::P.all()->graphFetch(#{joined::P{k,v}}#)->serialize(#{joined::P{k,v}}#)
+@@a
+[{"k":1,"v":"pen,ink"}]
+[{"k":2,"v":""}]
+[{"k":3,"v":"cup"}]
+[{"k":4,"v":"pen"}]
+@@q J exists_columns t::RT
+exists::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, true]
+[2, false]
+[3, true]
+[4, false]
+@@q J exists_fetch t::RT
+exists::P.all()->graphFetch(#{exists::P{k,v}}#)->serialize(#{exists::P{k,v}}#)
+@@a
+[{"k":1,"v":true}]
+[{"k":2,"v":false}]
+[{"k":3,"v":true}]
+[{"k":4,"v":false}]
+@@q J some_columns t::RT
+some::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@q J some_fetch t::RT
+some::P.all()->graphFetch(#{some::P{k,o{i,it,q}}}#)->serialize(#{some::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"it":"pen","q":2}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"o":[]}]
+@@q J first_columns t::RT
+first::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J first_fetch t::RT
+first::P.all()->graphFetch(#{first::P{k,o{i,it,q}}}#)->serialize(#{first::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":{"i":12,"it":"ink","q":1}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"i":13,"it":"cup","q":3}}]
+[{"k":4,"o":{"i":14,"it":"pen","q":1}}]
+@@q J self_columns t::RT
+self::P.all()->project([x|$x.k, x|$x.o.a],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q J self_fetch t::RT
+self::P.all()->graphFetch(#{self::P{k,o{a,b}}}#)->serialize(#{self::P{k,o{a,b}}}#)
+@@a
+[{"k":1,"o":{"a":"Ann","b":"Lee"}}]
+[{"k":2,"o":{"a":"Bob","b":"Ray"}}]
+[{"k":3,"o":{"a":"Cy","b":"Fox"}}]
+[{"k":4,"o":{"a":"Di","b":"Kay"}}]
+@@q J new_columns t::RT
+new::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q J new_fetch t::RT
+new::P.all()->graphFetch(#{new::P{k,o{nm}}}#)->serialize(#{new::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Ann"}}]
+[{"k":2,"o":{"nm":"Bob"}}]
+[{"k":3,"o":{"nm":"Cy"}}]
+[{"k":4,"o":{"nm":"Di"}}]
+@@q J same_columns t::RT
+same::P.all()->project([x|$x.k, x|$x.o.n],['k','v'])->sort(['k','v'])
+@@a in order
+[1, null]
+[2, Ann]
+[3, Ann]
+[4, Bob]
+@@q J same_fetch t::RT
+same::P.all()->graphFetch(#{same::P{k,o{n}}}#)->serialize(#{same::P{k,o{n}}}#)
+@@a
+[{"k":1,"o":null}]
+[{"k":2,"o":{"n":"Ann"}}]
+[{"k":3,"o":{"n":"Ann"}}]
+[{"k":4,"o":{"n":"Bob"}}]
+@@q J qfilter_columns t::RT
+qfilter::P.all()->filter(x|$x.n == 'Cy')->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[3]
+@@q J qthrough_columns t::RT
+qthrough::P.all()->filter(x|$x.f.nm == 'Acme')->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[1]
+[2]
+@@q J qexists_columns t::RT
+qexists::P.all()->filter(x|$x.os->exists(o|$o.it == 'pen'))->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[1]
+[4]
+@@q J qempty_columns t::RT
+qempty::P.all()->filter(x|$x.os->isEmpty())->project([x|$x.k],['k'])->sort('k')
+@@a in order
+[2]
+@@q J qtop_columns t::RT
+qtop::P.all()->project([x|$x.k, x|$x.n],['k','n'])->sort(desc('n'))->take(2)
+@@a in order
+[4, Di]
+[3, Cy]
+@@q J qcut_columns t::RT
+qcut::P.all()->sortBy(x|$x.k)->take(2)->project([x|$x.k, x|$x.f.nm],['k','n'])
+@@a
+[1, Acme]
+[2, Acme]
+@@q J qgroup_columns t::RT
+qgroup::P.all()->groupBy([x|$x.s],[agg(x|$x.k, y|$y->sum())],['s','n'])->sort('s')
+@@a in order
+[C, 6]
+[O, 4]
+@@q J qgrouplist_columns t::RT
+qgrouplist::P.all()->groupBy([x|$x.s],[agg(x|$x.os.q, y|$y->sum())],['s','n'])->sort('s')
+@@a in order
+[C, 1]
+[O, 6]
+@@q J qdistinct_columns t::RT
+qdistinct::P.all()->project([x|$x.s],['s'])->distinct()->sort('s')
+@@a in order
+[C]
+[O]
+@@q J qcount_columns t::RT
+qcount::P.all()->size()
+@@a
+[4]
+@@q J qrelation_columns t::RT
+qrelation::P.all()->project(~[k: x|$x.k, n: x|$x.f.nm])->sort(~k->ascending())
+@@a in order
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q J gall_fetch t::RT
+gall::P.all()->graphFetch(#{gall::P{k,f{nm},os{i,it,q}}}#)->serialize(#{gall::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"},"os":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"f":{"nm":"Acme"},"os":[]}]
+[{"k":3,"f":{"nm":"Bolt"},"os":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"f":null,"os":[{"i":14,"it":"pen","q":1}]}]
+@@q J gfilter_fetch t::RT
+gfilter::P.all()->filter(x|$x.f.nm == 'Acme')->graphFetch(#{gfilter::P{k,f{nm},os{i,it,q}}}#)->serialize(#{gfilter::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"},"os":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"f":{"nm":"Acme"},"os":[]}]
+@@q J gcut_fetch t::RT
+gcut::P.all()->sortByReversed(x|$x.k)->take(2)->graphFetch(#{gcut::P{k,f{nm},os{i,it,q}}}#)->serialize(#{gcut::P{k,f{nm},os{i,it,q}}}#)
+@@a in order
+[{"k":4,"f":null,"os":[{"i":14,"it":"pen","q":1}]}]
+[{"k":3,"f":{"nm":"Bolt"},"os":[{"i":13,"it":"cup","q":3}]}]
+@@q J chain_columns0 t::RT
+chain::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann!?]
+[2, Bob!?]
+[3, Cy!?]
+[4, Di!?]
+@@q J chain_columns1 t::RT
+chain::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink.]
+[1, pen.]
+[2, null]
+[3, cup.]
+[4, pen.]
+@@q J chain_fetch t::RT
+chain::P.all()->graphFetch(#{chain::P{k,v,os{it}}}#)->serialize(#{chain::P{k,v,os{it}}}#)
+@@a
+[{"k":1,"v":"Ann!?","os":[{"it":"pen."},{"it":"ink."}]}]
+[{"k":2,"v":"Bob!?","os":[]}]
+[{"k":3,"v":"Cy!?","os":[{"it":"cup."}]}]
+[{"k":4,"v":"Di!?","os":[{"it":"pen."}]}]
+@@q J byid_columns t::RT
+byid::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Rome]
+[2, Rome]
+[3, Oslo]
+[4, null]
+@@q J byid_fetch t::RT
+byid::P.all()->graphFetch(#{byid::P{k,o{nm}}}#)->serialize(#{byid::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Rome"}}]
+[{"k":2,"o":{"nm":"Rome"}}]
+[{"k":3,"o":{"nm":"Oslo"}}]
+[{"k":4,"o":null}]
+@@q J assoc_columns t::RT
+assoc::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J assoc_fetch t::RT
+assoc::P.all()->graphFetch(#{assoc::P{k,os{it}}}#)->serialize(#{assoc::P{k,os{it}}}#)
+@@a
+[{"k":1,"os":[{"it":"pen"},{"it":"ink"}]}]
+[{"k":2,"os":[]}]
+[{"k":3,"os":[{"it":"cup"}]}]
+[{"k":4,"os":[{"it":"pen"}]}]
+@@q J union_columns0 t::RT
+union::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a in order
+[1, oAnn]
+[2, cBob]
+[3, oCy]
+[4, cDi]
+@@q J union_columns1 t::RT
+union::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J union_fetch t::RT
+union::P.all()->graphFetch(#{union::P{k,v,os{it}}}#)->serialize(#{union::P{k,v,os{it}}}#)
+@@a
+[{"k":1,"v":"oAnn","os":[{"it":"pen"},{"it":"ink"}]}]
+[{"k":2,"v":"cBob","os":[]}]
+[{"k":3,"v":"oCy","os":[{"it":"cup"}]}]
+[{"k":4,"v":"cDi","os":[{"it":"pen"}]}]
+@@q J xstore_columns t::RT
+xstore::P.all()->project([x|$x.k, x|$x.w.wn],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, null]
+@@q J xstore_fetch t::RT
+xstore::P.all()->graphFetch(#{xstore::P{k,w{wn}}}#)->serialize(#{xstore::P{k,w{wn}}}#)
+@@a
+[{"k":1,"w":{"wn":"Ann"}}]
+[{"k":2,"w":null}]
+[{"k":3,"w":{"wn":"Cy"}}]
+[{"k":4,"w":null}]
+@@q J checked_fetch t::RT
+checked::P.all()->graphFetchChecked(#{checked::P{k,v}}#)->serialize(#{checked::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"st\":\"O\",\"orders\":[{\"id\":13,\"item\":\"cup\",\"qty\":3,\"price\":2.0}],\"age\":50,\"dob\":\"1970-05-06\",\"firm\":{\"id\":2,\"name\":\"Bolt\",\"city\":\"Oslo\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Kay\",\"st\":\"C\",\"orders\":[{\"id\":14,\"item\":\"pen\",\"qty\":1,\"price\":1.5}],\"age\":41,\"dob\":\"1985-07-08\",\"boss\":{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"first":"Di","id":4}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+@@q J checkedchild_fetch t::RT
+checkedchild::P.all()->graphFetchChecked(#{checkedchild::P{k,os{it,q}}}#)->serialize(#{checkedchild::P{k,os{it,q}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Kay\",\"st\":\"C\",\"orders\":[{\"id\":14,\"item\":\"pen\",\"qty\":1,\"price\":1.5}],\"age\":41,\"dob\":\"1985-07-08\",\"boss\":{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"id":4,"orders":[{"item":"pen","qty":1}]}},"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checkedchild::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"st\":\"O\",\"orders\":[{\"id\":13,\"item\":\"cup\",\"qty\":3,\"price\":2.0}],\"age\":50,\"dob\":\"1970-05-06\",\"firm\":{\"id\":2,\"name\":\"Bolt\",\"city\":\"Oslo\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"id":3,"orders":[{"item":"cup","qty":3}]}},"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
+@@q J lines_columns t::RT
+lines::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: property 'os' of 'lines::P' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@q J lines_fetch t::RT
+lines::P.all()->graphFetch(#{lines::P{k,os{it}}}#)->serialize(#{lines::P{k,os{it}}}#)
+@@a
+!! NotImplementedException: property 'os' of 'lines::P' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@q J explode_columns t::RT
+explode::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: class 'explode::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+@@q J explode_fetch t::RT
+explode::P.all()->graphFetch(#{explode::P{k,v}}#)->serialize(#{explode::P{k,v}}#)
+@@a
+!! MappingResolutionException: class 'explode::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+@@q J merge_columns t::RT
+merge::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: class 'merge::P' is not mapped in mapping 't::M' (class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q J merge_fetch t::RT
+merge::P.all()->graphFetch(#{merge::P{k,v,w}}#)->serialize(#{merge::P{k,v,w}}#)
+@@a
+!! MappingResolutionException: class 'merge::P' is not mapped in mapping 't::M' (class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q J unlined_columns t::RT
+unlined::P.all()->project([x|$x.k, x|$x.first, x|$x.age],['k','f','a'])->sort(['k'])
+@@a in order
+[1, Ann, 30]
+[2, Bob, null]
+[3, Cy, 50]
+[4, Di, 41]
+@@q J unlined_fetch t::RT
+unlined::P.all()->graphFetch(#{unlined::P{k,first,age}}#)->serialize(#{unlined::P{k,first,age}}#)
+@@a
+[{"k":1,"first":"Ann","age":30}]
+[{"k":2,"first":"Bob","age":null}]
+[{"k":3,"first":"Cy","age":50}]
+[{"k":4,"first":"Di","age":41}]
+@@q J unlinedchild_columns t::RT
+unlinedchild::P.all()->project([x|$x.k, x|$x.o.item],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J unlinedchild_fetch t::RT
+unlinedchild::P.all()->graphFetch(#{unlinedchild::P{k,o{i,item}}}#)->serialize(#{unlinedchild::P{k,o{i,item}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"item":"pen"},{"i":12,"item":"ink"}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"item":"cup"}]}]
+[{"k":4,"o":[{"i":14,"item":"pen"}]}]
+@@q J handed_columns t::RT
+handed::P.all()->project([x|$x.k, x|$x.f.name],['k','v'])->sort(['k','v'])
+@@a in order
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q J handed_fetch t::RT
+handed::P.all()->graphFetch(#{handed::P{k,f{name,city}}}#)->serialize(#{handed::P{k,f{name,city}}}#)
+@@a
+[{"k":1,"f":{"name":"Acme","city":"Rome"}}]
+[{"k":2,"f":{"name":"Acme","city":"Rome"}}]
+[{"k":3,"f":{"name":"Bolt","city":"Oslo"}}]
+[{"k":4,"f":null}]
+@@q J handedlist_columns t::RT
+handedlist::P.all()->project([x|$x.k, x|$x.os.item],['k','v'])->sort(['k','v'])
+@@a in order
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q J handedlist_fetch t::RT
+handedlist::P.all()->graphFetch(#{handedlist::P{k,os{id,item}}}#)->serialize(#{handedlist::P{k,os{id,item}}}#)
+@@a
+[{"k":1,"os":[{"id":11,"item":"pen"},{"id":12,"item":"ink"}]}]
+[{"k":2,"os":[]}]
+[{"k":3,"os":[{"id":13,"item":"cup"}]}]
+[{"k":4,"os":[{"id":14,"item":"pen"}]}]

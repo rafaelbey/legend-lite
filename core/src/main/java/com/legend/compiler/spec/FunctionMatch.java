@@ -45,9 +45,11 @@ final class FunctionMatch implements Comparable<FunctionMatch> {
     private final List<TypeFit> types;
     private final List<MultFit> multiplicities;
 
+    /** Keeps the two lists uncopied: the one caller, {@code InferenceKernel.match}, builds them for this match and
+     *  never touches them again. */
     FunctionMatch(List<TypeFit> types, List<MultFit> multiplicities) {
-        this.types = List.copyOf(types);
-        this.multiplicities = List.copyOf(multiplicities);
+        this.types = types;
+        this.multiplicities = multiplicities;
     }
 
     @Override

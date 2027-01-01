@@ -155,6 +155,65 @@ public sealed interface HostOperation {
         }
     }
 
+    /** A source that is the whole set (an ingest's {@code Snapshot}: docs/DEPLOYMENT_DESIGN_2026_11_14.md §5), or, with
+     *  {@code partitions}, columns of the target and of the source alike, the whole set of each partition it has a row
+     *  in, saying nothing of the others. */
+    record Whole(List<String> partitions) {
+        public Whole {
+            partitions = List.copyOf(partitions);
+        }
+    }
+
+    /** The rows of a table that a {@code whole} source stands for, removed: a snapshot's landing in an appended table,
+     *  before its rows are put in {@code from}. */
+    record Clear(Name target, Whole whole, Source.Relation from) implements HostOperation {
+    }
+
+    /**
+     * Rows put into a batch milestoned table kept current, from a table of the database (an ingest's landing on a
+     * live target, {@code planner.IngestPlanner}; docs/DEPLOYMENT_DESIGN_2026_11_14.md §5): of the source's rows of one
+     * {@code key} -- the target's primary key -- its last is the key's version, replacing the one the table holds, with
+     * upstream's three columns after its own: {@code LAKE_DIGEST} a hash of its own values, {@code LAKE_IN_ID} the
+     * table's next batch (its largest plus one: one batch a landing), {@code LAKE_OUT_ID} the open batch id. A last row
+     * the {@code delete} indicator marks removes its key instead. {@code whole}: the source is the whole set, so a key
+     * it does not hold is removed too -- the table, or each partition of it the source has a row in, is what the source
+     * holds, every row of this batch (no ingest names both today: a delete indicator is a {@code Delta}'s; the
+     * statements are written for both). The database computes every value; the operation holds none. Each target column
+     * from the source's column {@link Column#from}, the key's columns among them.
+     */
+    record Upsert(Name target, List<Column> columns, List<String> key, Source.Relation from, Milestones milestones,
+            @com.legend.base.Nullable DeleteWhen delete, @com.legend.base.Nullable Whole whole)
+            implements HostOperation {
+        public Upsert {
+            columns = List.copyOf(columns);
+            key = List.copyOf(key);
+            if (key.isEmpty()) {
+                throw new IllegalArgumentException("an upsert names its table's key");
+            }
+            for (String k : key) {
+                if (columns.stream().noneMatch(c -> c.target().equals(k))) {
+                    throw new IllegalArgumentException("an upsert puts in its key's column " + k);
+                }
+            }
+        }
+    }
+
+    /** A milestoned table's three columns after its own, and the open version's batch id (the planner's, from the
+     *  ingest's words: upstream's {@code LAKE_DIGEST}, {@code LAKE_IN_ID}, {@code LAKE_OUT_ID}, {@code 999999999}). */
+    record Milestones(String digest, String batchIn, String batchOut, long openBatch) {
+    }
+
+    /** A delete indicator's test of a row: its {@code field}, read as text, among {@code values} (an ingest's
+     *  {@code DeleteIndicator(deleteField=..., deleteValues=[...])}, upstream's {@code V1_IngestDeleteIndicator}). */
+    record DeleteWhen(String field, List<String> values) {
+        public DeleteWhen {
+            values = List.copyOf(values);
+            if (values.isEmpty()) {
+                throw new IllegalArgumentException("a delete indicator names at least one value");
+            }
+        }
+    }
+
     /**
      * Rows the database GENERATES into a table (the test-data generator's SYNTHESIZE, its simple slice: the user's
      * ruling of 2026-11-12, "Let's do the most simple thing that will work on duckdb for now - can extend later";
@@ -168,6 +227,20 @@ public sealed interface HostOperation {
             if (count < 0 || count > Formula.MOST_ROWS) {
                 throw new IllegalArgumentException("a synthesized table's row count is " + count + ", not 0 to "
                         + Formula.MOST_ROWS);
+            }
+        }
+    }
+
+    /**
+     * A table's rows past its retention deleted (an ingest's keep, {@code planner.IngestPlanner}; docs/DESK_DATA_ROADMAP
+     * _2026_10_29.md C0): those older, by ARRIVAL, than its latest {@code rows} -- arrival the table's own row order,
+     * which its database keeps as rows are appended (DuckDB renumbers its rows at a checkpoint and never reorders them:
+     * measured 2026-11-14, the roadmap's C0).
+     */
+    record Bound(Name target, long rows) implements HostOperation {
+        public Bound {
+            if (rows < 1) {
+                throw new IllegalArgumentException("a table keeps at least one row, not " + rows);
             }
         }
     }
@@ -334,6 +407,12 @@ public sealed interface HostOperation {
         public enum Step { BEGIN, COMMIT, ROLLBACK }
     }
 
+    /** A database of its own inside the host's, by {@code name}: made empty, a connection pointed at it, or dropped with
+     *  everything in it ({@link HostOperations#openDatabase}). */
+    record OwnDatabase(Step step, String name) implements HostOperation {
+        public enum Step { OPEN, USE, CLOSE }
+    }
+
     /** How many relations of {@code name}, whatever its case, the database's own schemas and its temporary ones hold:
      *  one row, one column {@code n}. */
     record NameTaken(String name) implements HostOperation {
@@ -358,6 +437,31 @@ public sealed interface HostOperation {
 
     /** The platform the database names its extensions by: one row, one column {@code platform}. */
     record Platform() implements HostOperation {
+    }
+
+    /**
+     * What a database a host makes for itself runs once, as it is made, before anything is asked of it: the settings
+     * the database holds for every connection of it, which no plan carries (the user, 2026-12-20: set on the database
+     * as it opens, never in a plan). A host that opens its database with settings ({@code DuckDatabase.FIXED_SETTINGS},
+     * Python's {@code connect}) needs none of it; the tab, whose DuckDB-WASM opens with none of DuckDB's own, runs it.
+     */
+    record DatabaseSetup() implements HostOperation {
+    }
+
+    /**
+     * Whether what {@link DatabaseSetup} sets holds on a database a host did not make (a connection a person hands
+     * Python's Frames, which it refuses where not: the user, 2026-12-20, "If yes then refuse without setting"): one row,
+     * one column {@code n}, 1 where every setting holds, else 0.
+     */
+    record DatabaseSetupHeld() implements HostOperation {
+    }
+
+    /**
+     * Each database a session has attached, one row each: columns {@code name}, {@code type}, {@code path}, and
+     * {@code endpoint}, the address of the catalog it is in, where it is in one. No other setting of it is asked, since one
+     * may be a secret.
+     */
+    record AttachedDatabases() implements HostOperation {
     }
 
     /** An Iceberg table's manifest lists, one row each, column {@code path}. */

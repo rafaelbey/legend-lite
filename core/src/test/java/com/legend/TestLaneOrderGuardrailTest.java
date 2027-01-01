@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Tag;
 /**
  * THE ORDER RULING, PINNED (user, 2026-09-20): product SQL carries NO
  * ordering the query did not ask for — general queries are never slowed
- * down for tests that lean on H2's insertion order.
+ * down for tests that lean on H2's insertion order. A graph fetch's
+ * statements are read for it by {@code integration.GraphFetchOrderTest}.
  *
  * <p>Two pins, each an exact set so a drift in either direction is loud:
  * <ol>

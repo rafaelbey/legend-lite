@@ -1,0 +1,837 @@
+default
+TC_TRADE
+TRADE_ID,TRADE_VERSION,SIDE,STATUS,QUANTITY,PRICE,NOTIONAL,CURRENCY,TRADE_DATE,EXECUTION_TIME,CAPTURE_TIME,IS_BLOCK,IS_CANCELLED,INSTRUMENT_ID
+In a book not on file,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Faces nobody on file,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A quantity below zero,1,BUY,NEW,-1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A side not known,1,LEND,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A status not known,1,BUY,LOST,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A fee lost,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A fee not counted,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A price and no payment,1,BUY,NEW,1,101.5,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A fee lost and one twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A fee lost and one corrected but not closed,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Cancelled and faces nobody on file,1,BUY,CANCELLED,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Cancelled with a fee lost,1,BUY,CANCELLED,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A payment no curve reaches,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+No row,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Every row closed,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Its rows leave the day out,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Its first days missing,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Its first days put back later,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+A payment with no curve,1,BUY,NEW,1,0,0,CHF,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+In force twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+In a book on file twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Faces someone on file twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+No collateral terms,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+Two collateral terms,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At 3 percent
+No terms,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,NOWHERE
+Terms in force twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Terms in force twice
+A term the tables do not hold,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A term the tables do not hold
+A leg lost,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A leg lost
+A leg twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A leg twice
+A leg lost and one twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A leg lost and one twice
+A leg lost and a paid one twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A leg lost and a paid one twice
+A leg lost and terms twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A leg lost and terms twice
+A contract of no rows,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A contract of no rows
+A kind not known,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A kind not known
+Terms held twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Terms held twice
+Terms missing,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Terms missing
+A direction not known,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A direction not known
+A convention not known,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A convention not known
+Months and no roll,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Months and no roll
+Dates off the roll,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Dates off the roll
+One period with an odd start,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,One period with an odd start
+A day count not known,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A day count not known
+An Australian FRA,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An Australian FRA
+An FRA not fixed,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An FRA not fixed
+A timing not known,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A timing not known
+Fixed and floating,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Fixed and floating
+No fixing offset,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,No fixing offset
+An odd rate between two tenors,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An odd rate between two tenors
+An odd rate not said,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An odd rate not said
+Compounding not said,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Compounding not said
+An averaged rate,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An averaged rate
+A method not known,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A method not known
+A lookback,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A lookback
+A shift over no days,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A shift over no days
+A shift before its calendar,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A shift before its calendar
+An amount in yen,1,BUY,NEW,1,0,0,JPY,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An amount in yen
+An index with no conventions,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An index with no conventions
+An index with a convention not known,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An index with a convention not known
+An index with no curve,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An index with no curve
+An index with two rows,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An index with two rows
+An index with two curves,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An index with two curves
+A currency with no curve,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A currency with no curve
+A currency with two curves,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A currency with two curves
+A calendar with no days,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A calendar with no days
+A calendar with a day lost,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A calendar with a day lost
+A calendar with a day twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A calendar with a day twice
+A calendar filled in two parts,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A calendar filled in two parts
+A calendar with one day lost and one twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A calendar with one day lost and one twice
+Pays on a calendar with a day lost,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Pays on a calendar with a day lost
+Pays on a calendar with no days,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Pays on a calendar with no days
+Fixes on a calendar with a day lost,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Fixes on a calendar with a day lost
+Fixes on a calendar with no days,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Fixes on a calendar with no days
+Fixes before its calendar,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Fixes before its calendar
+Starts before its calendar,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Starts before its calendar
+Ends past its calendar,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Ends past its calendar
+Pays past its calendar,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Pays past its calendar
+A fixing missing,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A fixing missing
+A fixing there twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A fixing there twice
+A fixing there twice today,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A fixing there twice today
+An overnight fixing there twice today,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An overnight fixing there twice today
+An overnight fixing there twice,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An overnight fixing there twice
+An overnight fixing missing,1,BUY,NEW,1,0,0,USD,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,An overnight fixing missing
+Wrong in many ways,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Wrong in many ways
+Read from indices half stated,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Read from indices half stated
+Read from broken curves,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Read from broken curves
+At its par rate,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,At its par rate
+A cashflow not counted,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A cashflow not counted
+A cashflow twice,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,A cashflow twice
+Paid on broken curves,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Paid on broken curves
+Booked in many wrong ways,1,BUY,NEW,1,0,0,EUR,2026-06-01,2026-06-01 09:00:00,2026-06-01 09:00:00,0,0,Booked in many wrong ways
+-
+default
+TC_TRADE_VERSION
+TRADE_ID,FROM_Z,THRU_Z,IN_Z,OUT_Z,VERSION_NUMBER,VERSION_STATUS,INSTRUMENT_ID,SIDE,VERSION_QUANTITY,VERSION_PRICE,PAYMENT_COUNT,BOOK_ID,COUNTERPARTY_ID,SIDE_LETTER_CSA,CHANGED_BY
+In a book not on file,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,ROME,CLIENT,,feed
+Faces nobody on file,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,NOBODY,,feed
+A quantity below zero,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,-1,0,0,RATES,CLIENT,,feed
+A side not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,LEND,1,0,0,RATES,CLIENT,,feed
+A status not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,LOST,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+A fee lost,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,1,RATES,CLIENT,,feed
+A fee not counted,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+A price and no payment,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,101.5,0,RATES,CLIENT,,feed
+A fee lost and one twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,2,RATES,CLIENT,,feed
+A fee lost and one corrected but not closed,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,2,RATES,CLIENT,,feed
+Cancelled and faces nobody on file,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,CANCELLED,At 3 percent,BUY,1,0,0,RATES,NOBODY,,feed
+Cancelled with a fee lost,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,CANCELLED,At 3 percent,BUY,1,0,1,RATES,CLIENT,,feed
+A payment no curve reaches,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,1,RATES,CLIENT,,feed
+Every row closed,2026-06-01,9999-12-31,2026-06-01 09:00:00,2026-12-10 15:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+Its rows leave the day out,2026-06-01,2026-12-10,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+Its first days missing,2027-01-04,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+Its first days put back later,2026-06-01,9999-12-31,2026-06-01 09:00:00,2026-12-10 15:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+Its first days put back later,2027-01-04,9999-12-31,2026-12-10 15:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+Its first days put back later,2026-06-01,2027-01-04,2026-12-30 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+A payment with no curve,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,1,RATES,CLIENT,,feed
+In force twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,CLIENT,,feed
+In force twice,2026-07-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,2,NEW,At 3.5 percent,BUY,1,0,0,RATES,CLIENT,,feed
+In a book on file twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,TWIN,CLIENT,,feed
+Faces someone on file twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,TWIN,,feed
+No collateral terms,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,STRANGER,,feed
+Two collateral terms,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,At 3 percent,BUY,1,0,0,RATES,TWICE,,feed
+No terms,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,NOWHERE,BUY,1,0,0,RATES,CLIENT,,feed
+Terms in force twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Terms in force twice,BUY,1,0,0,RATES,CLIENT,,feed
+A term the tables do not hold,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A term the tables do not hold,BUY,1,0,0,RATES,CLIENT,,feed
+A leg lost,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A leg lost,BUY,1,0,0,RATES,CLIENT,,feed
+A leg twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A leg twice,BUY,1,0,0,RATES,CLIENT,,feed
+A leg lost and one twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A leg lost and one twice,BUY,1,0,0,RATES,CLIENT,,feed
+A leg lost and a paid one twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A leg lost and a paid one twice,BUY,1,0,0,RATES,CLIENT,,feed
+A leg lost and terms twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A leg lost and terms twice,BUY,1,0,0,RATES,CLIENT,,feed
+A contract of no rows,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A contract of no rows,BUY,1,0,0,RATES,CLIENT,,feed
+A kind not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A kind not known,BUY,1,0,0,RATES,CLIENT,,feed
+Terms held twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Terms held twice,BUY,1,0,0,RATES,CLIENT,,feed
+Terms missing,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Terms missing,BUY,1,0,0,RATES,CLIENT,,feed
+A direction not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A direction not known,BUY,1,0,0,RATES,CLIENT,,feed
+A convention not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A convention not known,BUY,1,0,0,RATES,CLIENT,,feed
+Months and no roll,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Months and no roll,BUY,1,0,0,RATES,CLIENT,,feed
+Dates off the roll,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Dates off the roll,BUY,1,0,0,RATES,CLIENT,,feed
+One period with an odd start,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,One period with an odd start,BUY,1,0,0,RATES,CLIENT,,feed
+A day count not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A day count not known,BUY,1,0,0,RATES,CLIENT,,feed
+An Australian FRA,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An Australian FRA,BUY,1,0,0,RATES,CLIENT,,feed
+An FRA not fixed,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An FRA not fixed,BUY,1,0,0,RATES,CLIENT,,feed
+A timing not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A timing not known,BUY,1,0,0,RATES,CLIENT,,feed
+Fixed and floating,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Fixed and floating,BUY,1,0,0,RATES,CLIENT,,feed
+No fixing offset,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,No fixing offset,BUY,1,0,0,RATES,CLIENT,,feed
+An odd rate between two tenors,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An odd rate between two tenors,BUY,1,0,0,RATES,CLIENT,,feed
+An odd rate not said,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An odd rate not said,BUY,1,0,0,RATES,CLIENT,,feed
+Compounding not said,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Compounding not said,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+An averaged rate,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An averaged rate,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+A method not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A method not known,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+A lookback,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A lookback,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+A shift over no days,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A shift over no days,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+A shift before its calendar,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A shift before its calendar,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+An amount in yen,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An amount in yen,BUY,1,0,0,RATES,CLIENT,,feed
+An index with no conventions,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An index with no conventions,BUY,1,0,0,RATES,CLIENT,,feed
+An index with a convention not known,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An index with a convention not known,BUY,1,0,0,RATES,CLIENT,,feed
+An index with no curve,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An index with no curve,BUY,1,0,0,RATES,CLIENT,,feed
+An index with two rows,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An index with two rows,BUY,1,0,0,RATES,CLIENT,,feed
+An index with two curves,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An index with two curves,BUY,1,0,0,RATES,CLIENT,,feed
+A currency with no curve,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A currency with no curve,BUY,1,0,0,RATES,CLIENT,,feed
+A currency with two curves,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A currency with two curves,BUY,1,0,0,RATES,CLIENT,,feed
+A calendar with no days,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A calendar with no days,BUY,1,0,0,RATES,CLIENT,,feed
+A calendar with a day lost,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A calendar with a day lost,BUY,1,0,0,RATES,CLIENT,,feed
+A calendar with a day twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A calendar with a day twice,BUY,1,0,0,RATES,CLIENT,,feed
+A calendar filled in two parts,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A calendar filled in two parts,BUY,1,0,0,RATES,CLIENT,,feed
+A calendar with one day lost and one twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A calendar with one day lost and one twice,BUY,1,0,0,RATES,CLIENT,,feed
+Pays on a calendar with a day lost,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Pays on a calendar with a day lost,BUY,1,0,0,RATES,CLIENT,,feed
+Pays on a calendar with no days,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Pays on a calendar with no days,BUY,1,0,0,RATES,CLIENT,,feed
+Fixes on a calendar with a day lost,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Fixes on a calendar with a day lost,BUY,1,0,0,RATES,CLIENT,,feed
+Fixes on a calendar with no days,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Fixes on a calendar with no days,BUY,1,0,0,RATES,CLIENT,,feed
+Fixes before its calendar,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Fixes before its calendar,BUY,1,0,0,RATES,CLIENT,,feed
+Starts before its calendar,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Starts before its calendar,BUY,1,0,0,RATES,CLIENT,,feed
+Ends past its calendar,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Ends past its calendar,BUY,1,0,0,RATES,CLIENT,,feed
+Pays past its calendar,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Pays past its calendar,BUY,1,0,0,RATES,CLIENT,,feed
+A fixing missing,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A fixing missing,BUY,1,0,0,RATES,CLIENT,,feed
+A fixing there twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A fixing there twice,BUY,1,0,0,RATES,CLIENT,,feed
+A fixing there twice today,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A fixing there twice today,BUY,1,0,0,RATES,CLIENT,,feed
+An overnight fixing there twice today,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An overnight fixing there twice today,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+An overnight fixing there twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An overnight fixing there twice,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+An overnight fixing missing,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,An overnight fixing missing,BUY,1,0,0,RATES,CLIENT,USD_SOFR,feed
+Wrong in many ways,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Wrong in many ways,BUY,1,0,0,RATES,CLIENT,,feed
+Read from indices half stated,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Read from indices half stated,BUY,1,0,0,RATES,CLIENT,,feed
+Read from broken curves,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Read from broken curves,BUY,1,0,0,RATES,CLIENT,,feed
+A cashflow not counted,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A cashflow not counted,BUY,1,0,0,RATES,CLIENT,,feed
+A cashflow twice,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,A cashflow twice,BUY,1,0,0,RATES,CLIENT,,feed
+Paid on broken curves,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Paid on broken curves,BUY,1,0,0,RATES,CLIENT,,feed
+Booked in many wrong ways,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,1,NEW,Booked in many wrong ways,BUY,1,0,0,RATES,CLIENT,,feed
+-
+default
+TC_TRADE_PAYMENT
+TRADE_ID,PAYMENT_ID,FROM_Z,THRU_Z,IN_Z,OUT_Z,CCY,AMOUNT,PAY_DATE
+A fee not counted,FEE,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,EUR,100.0,2026-12-28
+A fee lost and one twice,FEE 1,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,EUR,100.0,2026-12-28
+A fee lost and one twice,FEE 1,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,EUR,100.0,2026-12-28
+A fee lost and one corrected but not closed,FEE 1,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,EUR,100.0,2026-12-28
+A fee lost and one corrected but not closed,FEE 1,2026-06-01,9999-12-31,2026-12-01 09:00:00,9999-12-31 00:00:00,EUR,110.0,2026-12-28
+A payment no curve reaches,FEE,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,EUR,100.0,9999-12-31
+A payment with no curve,FEE,2026-06-01,9999-12-31,2026-06-01 09:00:00,9999-12-31 00:00:00,CHF,100.0,2027-01-28
+-
+default
+TC_COUNTERPARTY
+COUNTERPARTY_ID,SHORT_NAME,COUNTERPARTY_TYPE,IS_CLEARING_ELIGIBLE,IS_ACTIVE,ENTITY_ID
+STRANGER,Stranger,CLIENT,1,1,STRANGER
+TWICE,Twice,CLIENT,1,1,TWICE
+TWIN,Client,CLIENT,1,1,CLIENT
+TWIN,Client,CLIENT,1,1,CLIENT
+-
+default
+TC_ENTITY_CSA
+BOOKING_ENTITY_ID,COUNTERPARTY_ENTITY_ID,FROM_Z,THRU_Z,IN_Z,OUT_Z,CSA
+BANK,TWICE,2020-01-01,9999-12-31,2020-01-01 09:00:00,9999-12-31 00:00:00,EUR_ESTR
+BANK,TWICE,2021-01-01,9999-12-31,2020-01-01 09:00:00,9999-12-31 00:00:00,USD_SOFR
+-
+default
+CB_BOOK
+BOOK_ID,CODE,NAME,BASE_CURRENCY,LEGAL_ENTITY_ID,IS_ACTIVE,OPEN_DATE
+TWIN,R,Rates,EUR,BANK,1,2020-01-01
+TWIN,R,Rates,EUR,BANK,1,2020-01-01
+-
+default
+PR_TERMS
+INSTRUMENT_ID,FROM_Z,IN_Z,THRU_Z,OUT_Z,TERMS_VERSION,ROW_COUNT,HAS_OTHER_TERMS
+Terms in force twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Terms in force twice,2026-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A term the tables do not hold,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,1
+A leg lost,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,2,0
+A leg twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A leg lost and one twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,2,0
+A leg lost and a paid one twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,3,0
+A leg lost and terms twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,2,0
+A contract of no rows,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,0,0
+A kind not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Terms held twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Terms missing,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A direction not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A convention not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Months and no roll,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Dates off the roll,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+One period with an odd start,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A day count not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An Australian FRA,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An FRA not fixed,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A timing not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Fixed and floating,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+No fixing offset,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An odd rate between two tenors,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An odd rate not said,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Compounding not said,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An averaged rate,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A method not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A lookback,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A shift over no days,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A shift before its calendar,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An amount in yen,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An index with no conventions,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An index with a convention not known,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An index with no curve,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An index with two rows,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An index with two curves,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A currency with no curve,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A currency with two curves,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A calendar with no days,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A calendar with a day lost,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A calendar with a day twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A calendar filled in two parts,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A calendar with one day lost and one twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Pays on a calendar with a day lost,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Pays on a calendar with no days,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Fixes on a calendar with a day lost,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Fixes on a calendar with no days,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Fixes before its calendar,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Starts before its calendar,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Ends past its calendar,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Pays past its calendar,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A fixing missing,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A fixing there twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A fixing there twice today,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An overnight fixing there twice today,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An overnight fixing there twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+An overnight fixing missing,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+Wrong in many ways,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,37,0
+Read from indices half stated,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,6,0
+Read from broken curves,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,7,0
+A cashflow not counted,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,1,0
+A cashflow twice,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,2,0
+Paid on broken curves,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,3,0
+Booked in many wrong ways,2000-01-01,2000-01-01 09:00:00,9999-12-31,9999-12-31 00:00:00,1,35,0
+-
+default
+PR_PAYOUT
+INSTRUMENT_ID,TERMS_VERSION,PAYOUT_ID,PAYOUT_KIND,DIRECTION
+Terms in force twice,1,FIXED,RATE,-1
+A term the tables do not hold,1,FIXED,RATE,-1
+A leg lost,1,FIXED,RATE,-1
+A leg twice,1,FIXED,RATE,-1
+A leg twice,1,FIXED 2,RATE,-1
+A leg lost and one twice,1,FIXED,RATE,-1
+A leg lost and one twice,1,FIXED,RATE,-1
+A leg lost and a paid one twice,1,AMOUNT,AMOUNT,-1
+A leg lost and a paid one twice,1,FIXED,RATE,1
+A leg lost and a paid one twice,1,AMOUNT,AMOUNT,-1
+A leg lost and terms twice,1,FIXED,RATE,-1
+A kind not known,1,FIXED,OPTION,-1
+Terms held twice,1,FIXED,RATE,-1
+Terms missing,1,FIXED,RATE,-1
+A direction not known,1,FIXED,RATE,0
+A convention not known,1,FIXED,RATE,-1
+Months and no roll,1,FIXED,RATE,-1
+Dates off the roll,1,FIXED,RATE,-1
+One period with an odd start,1,FIXED,RATE,-1
+A day count not known,1,FIXED,RATE,-1
+An Australian FRA,1,FLOATING,RATE,1
+An FRA not fixed,1,FLOATING,RATE,1
+A timing not known,1,FIXED,RATE,-1
+Fixed and floating,1,FLOATING,RATE,1
+No fixing offset,1,FLOATING,RATE,1
+An odd rate between two tenors,1,FLOATING,RATE,1
+An odd rate not said,1,FLOATING,RATE,1
+Compounding not said,1,FLOATING,RATE,1
+An averaged rate,1,FLOATING,RATE,1
+A method not known,1,FLOATING,RATE,1
+A lookback,1,FLOATING,RATE,1
+A shift over no days,1,FLOATING,RATE,1
+A shift before its calendar,1,FLOATING,RATE,1
+An amount in yen,1,AMOUNT,AMOUNT,1
+An index with no conventions,1,FLOATING,RATE,1
+An index with a convention not known,1,FLOATING,RATE,1
+An index with no curve,1,FLOATING,RATE,1
+An index with two rows,1,FLOATING,RATE,1
+An index with two curves,1,FLOATING,RATE,1
+A currency with no curve,1,FIXED,RATE,-1
+A currency with two curves,1,FIXED,RATE,-1
+A calendar with no days,1,FIXED,RATE,-1
+A calendar with a day lost,1,FIXED,RATE,-1
+A calendar with a day twice,1,FIXED,RATE,-1
+A calendar filled in two parts,1,FIXED,RATE,-1
+A calendar with one day lost and one twice,1,FIXED,RATE,-1
+Pays on a calendar with a day lost,1,FIXED,RATE,-1
+Pays on a calendar with no days,1,FIXED,RATE,-1
+Fixes on a calendar with a day lost,1,FLOATING,RATE,1
+Fixes on a calendar with no days,1,FLOATING,RATE,1
+Fixes before its calendar,1,FLOATING,RATE,1
+Starts before its calendar,1,FIXED,RATE,-1
+Ends past its calendar,1,FIXED,RATE,-1
+Pays past its calendar,1,FIXED,RATE,-1
+A fixing missing,1,FLOATING,RATE,1
+A fixing there twice,1,FLOATING,RATE,1
+A fixing there twice today,1,FLOATING,RATE,1
+An overnight fixing there twice today,1,FLOATING,RATE,1
+An overnight fixing there twice,1,FLOATING,RATE,1
+An overnight fixing missing,1,FLOATING,RATE,1
+Wrong in many ways,1,DATES,RATE,-1
+Wrong in many ways,1,START,RATE,-1
+Wrong in many ways,1,END,RATE,-1
+Wrong in many ways,1,LAG,RATE,-1
+Wrong in many ways,1,AMOUNT,RATE,-1
+Wrong in many ways,1,FREQUENCY,RATE,-1
+Wrong in many ways,1,EVERY 0 MONTHS,RATE,-1
+Wrong in many ways,1,ROLL,RATE,-1
+Wrong in many ways,1,ROLL DAY,RATE,-1
+Wrong in many ways,1,TERM WITH A LENGTH,RATE,-1
+Wrong in many ways,1,TERM WITH AN ODD END,RATE,-1
+Wrong in many ways,1,NO RATE,RATE,-1
+Wrong in many ways,1,FRA AND A SPREAD,RATE,1
+Wrong in many ways,1,FRA AND NO FIXED RATE,RATE,1
+Wrong in many ways,1,FRA AND NO INDEX,RATE,1
+Wrong in many ways,1,FRA ON AN OVERNIGHT RATE,RATE,1
+Wrong in many ways,1,FIXED WITH A SPREAD,RATE,-1
+Wrong in many ways,1,INDEX AND NO SPREAD,RATE,1
+Wrong in many ways,1,ODD END AND NO RATE,RATE,1
+Wrong in many ways,1,NO LOOKBACK,RATE,1
+Wrong in many ways,1,NO SHIFT,RATE,1
+Wrong in many ways,1,NO LOCK-OUT,RATE,1
+Wrong in many ways,1,LOOKS BACK 100 DAYS,RATE,1
+Wrong in many ways,1,LOCKED OUT,RATE,1
+Wrong in many ways,1,LOOKS BACK -1 DAYS,RATE,1
+Wrong in many ways,1,TERM AND A METHOD,RATE,1
+Wrong in many ways,1,TERM AND A LOOKBACK,RATE,1
+Wrong in many ways,1,FIXED AND A SHIFT,RATE,-1
+Wrong in many ways,1,FIXED AND A LOCK-OUT,RATE,-1
+Wrong in many ways,1,ENDS AS IT STARTS,RATE,-1
+Wrong in many ways,1,STARTS AFTER ITS FIRST,RATE,-1
+Wrong in many ways,1,FIRST AFTER LAST,RATE,-1
+Wrong in many ways,1,ENDS BEFORE ITS LAST,RATE,-1
+Wrong in many ways,1,UNEVEN,RATE,-1
+Wrong in many ways,1,FIRST OFF THE ROLL,RATE,-1
+Wrong in many ways,1,START OFF THE ROLL,RATE,-1
+Wrong in many ways,1,END OFF THE ROLL,RATE,-1
+Read from indices half stated,1,MOVES,RATE,1
+Read from indices half stated,1,OFFSET,RATE,1
+Read from indices half stated,1,KIND,RATE,1
+Read from indices half stated,1,TENOR,RATE,1
+Read from indices half stated,1,UNIT,RATE,1
+Read from indices half stated,1,NIGHTS,RATE,1
+Read from broken curves,1,KIND,RATE,-1
+Read from broken curves,1,BEYOND,RATE,-1
+Read from broken curves,1,LAYER,RATE,-1
+Read from broken curves,1,HUGE,RATE,-1
+Read from broken curves,1,NOWHERE,RATE,-1
+Read from broken curves,1,TODAY ONLY,RATE,-1
+Read from broken curves,1,ONE PILLAR TWICE,RATE,-1
+-
+default
+PR_RATE_PAYOUT
+INSTRUMENT_ID,TERMS_VERSION,PAYOUT_ID,CCY,NOTIONAL,START_DATE,FIRST_REGULAR_DATE,LAST_REGULAR_DATE,END_DATE,FREQUENCY_UNIT,FREQUENCY_LENGTH,ROLL_RULE,ROLL_DAY,CALENDAR_ID,BUSINESS_DAY_CONVENTION,START_DATE_CONVENTION,END_DATE_CONVENTION,PAYMENT_TIMING,PAYMENT_CALENDAR_ID,PAYMENT_CONVENTION,PAYMENT_LAG_DAYS,DAY_COUNT,FIXED_RATE,RATE_INDEX,SPREAD,FIXING_OFFSET_DAYS,STUB_RATE,OVERNIGHT_METHOD,LOOKBACK_DAYS,IS_OBSERVATION_SHIFT,LOCKOUT_DAYS
+Terms in force twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A term the tables do not hold,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A leg lost,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A leg twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A leg twice,1,FIXED 2,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A leg lost and one twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A leg lost and one twice,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,,,,,
+A leg lost and a paid one twice,1,FIXED,EUR,10000000,2026-09-01,2026-09-01,2027-03-01,2027-03-01,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.022,,,,,,,,
+A leg lost and terms twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A leg lost and terms twice,1,FIXED,EUR,5000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A kind not known,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Terms held twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A direction not known,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A convention not known,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,NEAREST,0,ACT_360,0.026,,,,,,,,
+Months and no roll,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Dates off the roll,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2028-08-10,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+One period with an odd start,1,FIXED,EUR,10000000,2027-02-15,2027-03-15,2027-08-15,2027-08-15,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A day count not known,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_364,0.026,,,,,,,,
+An Australian FRA,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_START_DISCOUNTED_AFMA,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.02,EUR-EURIBOR-3M,,2,,,,,
+An FRA not fixed,1,FLOATING,EUR,10000000,2026-12-22,2026-12-22,2027-03-22,2027-03-22,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_START_DISCOUNTED,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.02,EUR-EURIBOR-3M,,2,,,,,
+A timing not known,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_MIDDLE,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Fixed and floating,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.02,EUR-EURIBOR-3M,0.0,2,,,,,
+No fixing offset,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,,,,,,
+An odd rate between two tenors,1,FLOATING,EUR,10000000,2027-02-15,2027-05-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,INTERPOLATED,,,,
+An odd rate not said,1,FLOATING,EUR,10000000,2027-02-15,2027-05-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,,,,,
+Compounding not said,1,FLOATING,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,,0,0,0
+An averaged rate,1,FLOATING,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,AVERAGED,0,0,0
+A method not known,1,FLOATING,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,DOUBLED,0,0,0
+A lookback,1,FLOATING,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,5,0,0
+A shift over no days,1,FLOATING,USD,10000000,2026-09-26,2026-09-26,2026-12-26,2026-12-28,MONTH,3,DAY,26,USNY,UNADJUSTED,UNADJUSTED,UNADJUSTED,PERIOD_END,USNY,FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,5,1,0
+A shift before its calendar,1,FLOATING,USD,10000000,2025-06-02,2025-06-02,2027-06-02,2027-06-02,TERM,,NONE,,USNY,UNADJUSTED,UNADJUSTED,UNADJUSTED,PERIOD_END,USNY,FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,5,1,0
+An index with no conventions,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-NONE,0.0,2,,,,,
+An index with a convention not known,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-ODD,0.0,2,,,,,
+An index with no curve,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-UNBOUND,0.0,2,,,,,
+An index with two rows,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-TWICE,0.0,2,,,,,
+An index with two curves,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-FORKED,0.0,2,,,,,
+A currency with no curve,1,FIXED,CHF,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A currency with two curves,1,FIXED,SEK,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A calendar with no days,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TOKYO,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A calendar with a day lost,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,GAPPED,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A calendar with a day twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,DOUBLED,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A calendar filled in two parts,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,RESTARTED,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+A calendar with one day lost and one twice,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,MUDDLED,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Pays on a calendar with a day lost,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,GAPPED,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Pays on a calendar with no days,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TOKYO,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Fixes on a calendar with a day lost,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-GAPPED,0.0,2,,,,,
+Fixes on a calendar with no days,1,FLOATING,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-TOKYO,0.0,2,,,,,
+Fixes before its calendar,1,FLOATING,EUR,10000000,2025-06-02,2025-06-02,2027-06-02,2027-06-02,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,,,,,
+Starts before its calendar,1,FIXED,EUR,10000000,2025-05-01,2025-05-01,2027-05-01,2027-05-01,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Ends past its calendar,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2057-02-15,2057-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Pays past its calendar,1,FIXED,EUR,10000000,2027-02-15,2027-02-15,2037-06-30,2037-06-30,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,5,ACT_360,0.026,,,,,,,,
+A fixing missing,1,FLOATING,EUR,10000000,2026-10-08,2026-10-08,2028-10-08,2028-10-08,MONTH,3,DAY,8,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,,,,,
+A fixing there twice,1,FLOATING,EUR,10000000,2026-10-08,2026-10-08,2028-10-08,2028-10-08,MONTH,3,DAY,8,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-SPLIT,0.0,2,,,,,
+A fixing there twice today,1,FLOATING,EUR,10000000,2026-12-23,2026-12-23,2028-12-23,2028-12-23,MONTH,3,DAY,23,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-SPLIT,0.0,2,,,,,
+An overnight fixing there twice today,1,FLOATING,USD,10000000,2026-12-21,2026-12-21,2028-12-21,2028-12-21,MONTH,6,DAY,21,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SPLIT,0.0,,,COMPOUNDED,0,0,0
+An overnight fixing there twice,1,FLOATING,USD,10000000,2026-09-15,2026-09-15,2026-11-16,2026-11-16,TERM,,NONE,,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,30,ACT_360,,USD-FED-FUNDS,0.0,,,COMPOUNDED,0,0,0
+An overnight fixing missing,1,FLOATING,USD,10000000,2026-08-15,2026-08-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-FED-FUNDS,0.0,,,COMPOUNDED,0,0,0
+Wrong in many ways,1,DATES,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,NEAREST,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,START,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,NEAREST,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,END,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,NEAREST,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,LAG,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,-1,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,AMOUNT,EUR,-1,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,FREQUENCY,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,QUARTER,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,EVERY 0 MONTHS,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,0,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,ROLL,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,FIRST,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,ROLL DAY,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,TERM WITH A LENGTH,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,TERM,6,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,TERM WITH AN ODD END,EUR,10000000,2027-02-15,2027-02-15,2028-02-15,2029-02-15,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,NO RATE,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,,,,,,,,
+Wrong in many ways,1,FRA AND A SPREAD,EUR,10000000,2027-02-15,2027-02-15,2027-05-17,2027-05-17,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_START_DISCOUNTED,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.02,EUR-EURIBOR-3M,0.001,2,,,,,
+Wrong in many ways,1,FRA AND NO FIXED RATE,EUR,10000000,2027-02-15,2027-02-15,2027-05-17,2027-05-17,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_START_DISCOUNTED,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,,2,,,,,
+Wrong in many ways,1,FRA AND NO INDEX,EUR,10000000,2027-02-15,2027-02-15,2027-05-17,2027-05-17,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_START_DISCOUNTED,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.02,,,,,,,,
+Wrong in many ways,1,FRA ON AN OVERNIGHT RATE,EUR,10000000,2027-02-15,2027-02-15,2027-05-17,2027-05-17,TERM,,NONE,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_START_DISCOUNTED,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.02,EUR-ESTR,,,,COMPOUNDED,0,0,0
+Wrong in many ways,1,FIXED WITH A SPREAD,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,0.01,,,,,,
+Wrong in many ways,1,INDEX AND NO SPREAD,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,,2,,,,,
+Wrong in many ways,1,ODD END AND NO RATE,EUR,10000000,2027-02-15,2027-02-15,2028-11-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,,,,,
+Wrong in many ways,1,NO LOOKBACK,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,,0,0
+Wrong in many ways,1,NO SHIFT,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,0,,0
+Wrong in many ways,1,NO LOCK-OUT,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,0,0,
+Wrong in many ways,1,LOOKS BACK 100 DAYS,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,100,1,0
+Wrong in many ways,1,LOCKED OUT,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,0,0,2
+Wrong in many ways,1,LOOKS BACK -1 DAYS,USD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,USNY,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,USNY,MODIFIED_FOLLOWING,0,ACT_360,,USD-SOFR,0.0,,,COMPOUNDED,-1,1,0
+Wrong in many ways,1,TERM AND A METHOD,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,INDEX,COMPOUNDED,,,
+Wrong in many ways,1,TERM AND A LOOKBACK,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-EURIBOR-3M,0.0,2,INDEX,,5,,
+Wrong in many ways,1,FIXED AND A SHIFT,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,1,
+Wrong in many ways,1,FIXED AND A LOCK-OUT,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,2
+Wrong in many ways,1,ENDS AS IT STARTS,EUR,10000000,2027-02-15,2027-02-15,2027-02-15,2027-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,STARTS AFTER ITS FIRST,EUR,10000000,2027-05-17,2027-05-15,2028-11-15,2028-11-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,FIRST AFTER LAST,EUR,10000000,2027-02-15,2028-02-15,2027-08-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,ENDS BEFORE ITS LAST,EUR,10000000,2027-01-31,2027-01-31,2027-07-31,2027-07-30,MONTH,6,MONTH_END,,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,UNEVEN,EUR,10000000,2027-02-15,2027-02-15,2029-03-15,2029-03-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,FIRST OFF THE ROLL,EUR,10000000,2027-01-11,2027-02-16,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,START OFF THE ROLL,EUR,10000000,2027-02-16,2027-02-16,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Wrong in many ways,1,END OFF THE ROLL,EUR,10000000,2027-02-15,2027-02-15,2029-02-16,2029-02-16,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from indices half stated,1,MOVES,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-MOVES,0.0,2,,,,,
+Read from indices half stated,1,OFFSET,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-OFFSET,0.0,2,,,,,
+Read from indices half stated,1,KIND,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-KIND,0.0,2,,,,,
+Read from indices half stated,1,TENOR,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-TENOR,0.0,2,,,,,
+Read from indices half stated,1,UNIT,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-UNIT,0.0,2,,,,,
+Read from indices half stated,1,NIGHTS,EUR,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,3,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,,EUR-NIGHTS,0.0,2,,,,,
+Read from broken curves,1,KIND,AAA,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from broken curves,1,BEYOND,BBB,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from broken curves,1,LAYER,CCC,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from broken curves,1,HUGE,DDD,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from broken curves,1,NOWHERE,EEE,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from broken curves,1,TODAY ONLY,FFF,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+Read from broken curves,1,ONE PILLAR TWICE,GGG,10000000,2027-02-15,2027-02-15,2029-02-15,2029-02-15,MONTH,6,DAY,15,TARGET,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,MODIFIED_FOLLOWING,PERIOD_END,TARGET,MODIFIED_FOLLOWING,0,ACT_360,0.026,,,,,,,,
+-
+default
+PR_AMOUNT_PAYOUT
+INSTRUMENT_ID,TERMS_VERSION,PAYOUT_ID,CCY,AMOUNT,PAY_DATE,PAYMENT_CALENDAR_ID,BUSINESS_DAY_CONVENTION
+A leg lost and a paid one twice,1,AMOUNT,EUR,10000000,2026-09-01,TARGET,MODIFIED_FOLLOWING
+An amount in yen,1,AMOUNT,JPY,1000000000,2027-06-23,TARGET,MODIFIED_FOLLOWING
+A leg lost and a paid one twice,1,AMOUNT 2,EUR,10000000,2027-03-01,TARGET,MODIFIED_FOLLOWING
+Terms held twice,1,FIXED,EUR,100,2027-02-15,TARGET,FOLLOWING
+-
+default
+PR_CASHFLOW
+INSTRUMENT_ID,TERMS_VERSION,LEG_ID,CF_IDX,CCY,COUPON_TYPE,RATE_INDEX,ACCRUAL_START_DATE,ACCRUAL_END_DATE,FIXING_DATE,OBS_START_DATE,OBS_END_DATE,PAY_DATE,DCF,OBS_DCF,NOTIONAL,FIXED_RATE,SPREAD,PAY_RECEIVE
+A cashflow not counted,1,FIXED,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+A cashflow not counted,1,FIXED,2,EUR,FIXED,,2027-06-23,2027-12-23,,,,2027-12-23,0.508333333,,10000000,0.026,0.0,1.0
+A cashflow twice,1,FIXED,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+A cashflow twice,1,FIXED,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Paid on broken curves,1,FIXED,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Paid on broken curves,1,PAID TODAY,1,HHH,FIXED,,2026-06-21,2026-12-21,,,,2026-12-21,0.5,,10000000,0.02,0.0,1.0
+Paid on broken curves,1,PAID BEFORE,1,III,FIXED,,2026-03-21,2026-09-21,,,,2026-09-21,0.5,,10000000,0.02,0.0,1.0
+Booked in many wrong ways,1,KIND,1,EUR,OVERNIGHT,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,SIGN,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,2.0
+Booked in many wrong ways,1,NO LENGTH,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.0,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,TOO LONG,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,1000.0,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,HUGE,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,1e18,0.026,0.0,1.0
+Booked in many wrong ways,1,HUGE THE OTHER WAY,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,-1e18,0.026,0.0,1.0
+Booked in many wrong ways,1,RATE,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,1000.0,0.0,1.0
+Booked in many wrong ways,1,RATE BELOW,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,-1000.0,0.0,1.0
+Booked in many wrong ways,1,SPREAD,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,1000.0,1.0
+Booked in many wrong ways,1,SPREAD BELOW,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,-1000.0,1.0
+Booked in many wrong ways,1,ENDS AS IT STARTS,1,EUR,FIXED,,2027-06-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,PAID BEFORE IT STARTS,1,EUR,FIXED,,2027-01-23,2027-06-23,,,,2027-01-22,0.419444444,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,FIXED AND A SPREAD,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.001,1.0
+Booked in many wrong ways,1,FLOATING AND FIXED,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.02,0.0,1.0
+Booked in many wrong ways,1,NO INDEX,1,EUR,TERM_INDEX,,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,NO FIRST DAY,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,2026-12-21,,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,NO LAST DAY,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,NO PART OF A YEAR,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,OVER NO TIME,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.0,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,OVER TOO LONG,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,1000.0,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,READ BACKWARDS,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2026-12-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,INDEX NOT KNOWN,1,EUR,TERM_INDEX,EUR-NONE,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,INDEX HALF STATED,1,EUR,TERM_INDEX,EUR-ODD,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,OVERNIGHT INDEX,1,EUR,TERM_INDEX,EUR-ESTR,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,CURRENCY WITH NO CURVE,1,CHF,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,CURRENCY WITH TWO,1,SEK,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,INDEX WITH NO CURVE,1,EUR,TERM_INDEX,EUR-UNBOUND,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,INDEX WITH TWO,1,EUR,TERM_INDEX,EUR-FORKED,2026-12-23,2027-03-23,,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,NOT FIXED,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,2026-10-06,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,FIXED TWICE,1,EUR,TERM_INDEX,EUR-SPLIT,2026-12-23,2027-03-23,2026-10-06,2026-12-23,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,READ FROM LAST WEEK,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,2026-12-22,2026-12-18,2027-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,READ TOO FAR,1,EUR,TERM_INDEX,EUR-EURIBOR-3M,2026-12-23,2027-03-23,,2026-12-23,2174-03-23,2027-03-23,0.25,0.25,10000000,0.0,0.0,1.0
+Booked in many wrong ways,1,DUE TOO LATE,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2174-03-23,0.505555556,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,ITS SECOND,1,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.505555556,,10000000,0.026,0.0,1.0
+Booked in many wrong ways,1,ITS SECOND,2,EUR,FIXED,,2026-12-23,2027-06-23,,,,2027-06-23,0.0,,10000000,0.026,0.0,1.0
+-
+default
+MD_RATE_INDEX
+RATE_INDEX,CCY,INDEX_KIND,TENOR_LENGTH,TENOR_UNIT,DAY_COUNT,BUSINESS_DAY_CONVENTION,IS_END_OF_MONTH,FIXING_CALENDAR_ID,FIXING_OFFSET_DAYS
+EUR-ODD,EUR,TERM,3,MONTH,ACT_364,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-UNBOUND,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-TWICE,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-TWICE,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-FORKED,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-GAPPED,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,GAPPED,2
+EUR-TOKYO,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TOKYO,2
+EUR-SPLIT,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+USD-SPLIT,USD,OVERNIGHT,,,ACT_360,FOLLOWING,0,USNY,0
+USD-FED-FUNDS,USD,OVERNIGHT,,,ACT_360,FOLLOWING,0,USNY,0
+EUR-MOVES,EUR,TERM,3,MONTH,ACT_360,NEAREST,1,TARGET,2
+EUR-OFFSET,EUR,TERM,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,-1
+EUR-KIND,EUR,WEEKLY,3,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-TENOR,EUR,TERM,0,MONTH,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-UNIT,EUR,TERM,3,DAY,ACT_360,MODIFIED_FOLLOWING,1,TARGET,2
+EUR-NIGHTS,EUR,OVERNIGHT,,,THIRTY_360,MODIFIED_FOLLOWING,1,TARGET,2
+-
+default
+MD_INDEX_BINDING
+MODEL_ID,CSA,RATE_INDEX,PROJ_CURVE_ID
+MAIN,EUR_ESTR,EUR-FORKED,EUR_3M
+MAIN,EUR_ESTR,EUR-FORKED,EUR_6M
+MAIN,EUR_ESTR,EUR-SPLIT,EUR_3M
+MAIN,USD_SOFR,USD-SPLIT,USD_SOFR
+MAIN,USD_SOFR,USD-FED-FUNDS,USD_SOFR
+BROKEN,EUR_ESTR,EUR-EURIBOR-1W,NOWHERE
+BROKEN,EUR_ESTR,EUR-EURIBOR-3M,ODD
+BROKEN,EUR_ESTR,EUR-EURIBOR-6M,EMPTY
+BROKEN,EUR_ESTR,EUR-ESTR,EARLY
+BROKEN,USD_SOFR,USD-SOFR,DOUBLE
+BROKEN,USD_SOFR,USD-SOFR-TERM-3M,ZERO
+BROKEN,USD_SOFR,EUR-EURIBOR-6M,NOT ONE TODAY
+-
+default
+MD_DISCOUNT_BINDING
+MODEL_ID,CCY,CSA,DISCOUNT_CURVE_ID
+MAIN,SEK,EUR_ESTR,EUR_OIS
+MAIN,SEK,EUR_ESTR,EUR_OIS_USD
+MAIN,AAA,EUR_ESTR,EUR_OIS
+MAIN,BBB,EUR_ESTR,EUR_OIS
+MAIN,CCC,EUR_ESTR,EUR_OIS
+MAIN,DDD,EUR_ESTR,EUR_OIS
+MAIN,EEE,EUR_ESTR,EUR_OIS
+MAIN,FFF,EUR_ESTR,EUR_OIS
+MAIN,GGG,EUR_ESTR,EUR_OIS
+BROKEN,AAA,EUR_ESTR,KIND
+BROKEN,BBB,EUR_ESTR,BEYOND
+BROKEN,CCC,EUR_ESTR,LAYER
+BROKEN,DDD,EUR_ESTR,HUGE
+BROKEN,EEE,EUR_ESTR,NOWHERE
+BROKEN,FFF,EUR_ESTR,TODAY ONLY
+BROKEN,GGG,EUR_ESTR,ONE PILLAR TWICE
+BROKEN,HHH,EUR_ESTR,ZERO
+BROKEN,III,EUR_ESTR,DOUBLE
+BROKEN,EUR,EUR_ESTR,GOOD
+BROKEN,EUR,USD_SOFR,GOOD
+BROKEN,USD,USD_SOFR,GOOD
+-
+default
+PR_CALENDAR_DAY
+CALENDAR_ID,CALENDAR_DATE,IS_BUSINESS_DAY,BUSINESS_DAY_NUMBER,FOLLOWING_DATE,MODIFIED_FOLLOWING_DATE,PRECEDING_DATE,MODIFIED_PRECEDING_DATE,MONTH_END_BUSINESS_DATE
+GAPPED,2027-02-15,1,1,2027-02-15,2027-02-15,2027-02-15,2027-02-15,2027-02-26
+GAPPED,2027-02-17,1,3,2027-02-17,2027-02-17,2027-02-17,2027-02-17,2027-02-26
+DOUBLED,2027-02-15,1,1,2027-02-15,2027-02-15,2027-02-15,2027-02-15,2027-02-26
+DOUBLED,2027-02-16,0,1,2027-02-16,2027-02-16,2027-02-16,2027-02-16,2027-02-26
+DOUBLED,2027-02-16,0,1,2027-02-16,2027-02-16,2027-02-16,2027-02-16,2027-02-26
+DOUBLED,2027-02-17,1,2,2027-02-17,2027-02-17,2027-02-17,2027-02-17,2027-02-26
+RESTARTED,2027-02-15,1,1,2027-02-15,2027-02-15,2027-02-15,2027-02-15,2027-02-26
+RESTARTED,2027-02-16,1,2,2027-02-16,2027-02-16,2027-02-16,2027-02-16,2027-02-26
+RESTARTED,2027-02-17,1,1,2027-02-17,2027-02-17,2027-02-17,2027-02-17,2027-02-26
+MUDDLED,2027-02-15,1,1,2027-02-15,2027-02-15,2027-02-15,2027-02-15,2027-02-26
+MUDDLED,2027-02-16,0,1,2027-02-16,2027-02-16,2027-02-16,2027-02-16,2027-02-26
+MUDDLED,2027-02-16,0,1,2027-02-16,2027-02-16,2027-02-16,2027-02-16,2027-02-26
+MUDDLED,2027-02-18,1,2,2027-02-18,2027-02-18,2027-02-18,2027-02-18,2027-02-26
+-
+default
+MD_FIXING
+RATE_INDEX,FIXING_DATE,RECEIVED_AT,FIXING_RATE
+USD-FED-FUNDS,2026-06-17,2026-06-18 08:00:00,0.038148
+USD-FED-FUNDS,2026-06-18,2026-06-22 08:00:00,0.037968
+USD-FED-FUNDS,2026-06-22,2026-06-23 08:00:00,0.038171
+USD-FED-FUNDS,2026-06-23,2026-06-24 08:00:00,0.03818
+USD-FED-FUNDS,2026-06-24,2026-06-25 08:00:00,0.038024
+USD-FED-FUNDS,2026-06-25,2026-06-26 08:00:00,0.037846
+USD-FED-FUNDS,2026-06-26,2026-06-29 08:00:00,0.037809
+USD-FED-FUNDS,2026-06-29,2026-06-30 08:00:00,0.038197
+USD-FED-FUNDS,2026-06-30,2026-07-01 08:00:00,0.039278
+USD-FED-FUNDS,2026-07-01,2026-07-02 08:00:00,0.037888
+USD-FED-FUNDS,2026-07-02,2026-07-06 08:00:00,0.0378
+USD-FED-FUNDS,2026-07-06,2026-07-07 08:00:00,0.038127
+USD-FED-FUNDS,2026-07-07,2026-07-08 08:00:00,0.037938
+USD-FED-FUNDS,2026-07-08,2026-07-09 08:00:00,0.037807
+USD-FED-FUNDS,2026-07-09,2026-07-10 08:00:00,0.037853
+USD-FED-FUNDS,2026-07-10,2026-07-13 08:00:00,0.038034
+USD-FED-FUNDS,2026-07-13,2026-07-14 08:00:00,0.037994
+USD-FED-FUNDS,2026-07-14,2026-07-15 08:00:00,0.037828
+USD-FED-FUNDS,2026-07-15,2026-07-16 08:00:00,0.037821
+USD-FED-FUNDS,2026-07-16,2026-07-17 08:00:00,0.037978
+USD-FED-FUNDS,2026-07-17,2026-07-20 08:00:00,0.038155
+USD-FED-FUNDS,2026-07-20,2026-07-21 08:00:00,0.037864
+USD-FED-FUNDS,2026-07-21,2026-07-22 08:00:00,0.037803
+USD-FED-FUNDS,2026-07-22,2026-07-23 08:00:00,0.037923
+USD-FED-FUNDS,2026-07-23,2026-07-24 08:00:00,0.038114
+USD-FED-FUNDS,2026-07-24,2026-07-27 08:00:00,0.0382
+USD-FED-FUNDS,2026-07-27,2026-07-28 08:00:00,0.037801
+USD-FED-FUNDS,2026-07-28,2026-07-29 08:00:00,0.037875
+USD-FED-FUNDS,2026-07-29,2026-07-30 08:00:00,0.038063
+USD-FED-FUNDS,2026-07-30,2026-07-31 08:00:00,0.038194
+USD-FED-FUNDS,2026-07-31,2026-08-03 08:00:00,0.039346
+USD-FED-FUNDS,2026-08-03,2026-08-04 08:00:00,0.037836
+USD-FED-FUNDS,2026-08-04,2026-08-05 08:00:00,0.038008
+USD-FED-FUNDS,2026-08-05,2026-08-06 08:00:00,0.038172
+USD-FED-FUNDS,2026-08-06,2026-08-07 08:00:00,0.038178
+USD-FED-FUNDS,2026-08-07,2026-08-10 08:00:00,0.03802
+USD-FED-FUNDS,2026-08-10,2026-08-11 08:00:00,0.037952
+USD-FED-FUNDS,2026-08-11,2026-08-12 08:00:00,0.038137
+USD-FED-FUNDS,2026-08-12,2026-08-13 08:00:00,0.038197
+USD-FED-FUNDS,2026-08-13,2026-08-14 08:00:00,0.038075
+USD-FED-FUNDS,2026-08-14,2026-08-17 08:00:00,0.037885
+USD-FED-FUNDS,2026-08-17,2026-08-18 08:00:00,0.038091
+USD-FED-FUNDS,2026-08-18,2026-08-19 08:00:00,0.038199
+USD-FED-FUNDS,2026-08-19,2026-08-20 08:00:00,0.038124
+USD-FED-FUNDS,2026-08-20,2026-08-21 08:00:00,0.037935
+USD-FED-FUNDS,2026-08-21,2026-08-24 08:00:00,0.037806
+USD-FED-FUNDS,2026-08-24,2026-08-25 08:00:00,0.038186
+USD-FED-FUNDS,2026-08-25,2026-08-26 08:00:00,0.038163
+USD-FED-FUNDS,2026-08-26,2026-08-27 08:00:00,0.03799
+USD-FED-FUNDS,2026-08-27,2026-08-28 08:00:00,0.037827
+USD-FED-FUNDS,2026-08-28,2026-08-31 08:00:00,0.037822
+USD-FED-FUNDS,2026-08-31,2026-09-01 08:00:00,0.039389
+USD-FED-FUNDS,2026-09-01,2026-09-02 08:00:00,0.038047
+USD-FED-FUNDS,2026-09-02,2026-09-03 08:00:00,0.037861
+USD-FED-FUNDS,2026-09-03,2026-09-04 08:00:00,0.037804
+USD-FED-FUNDS,2026-09-04,2026-09-08 08:00:00,0.037926
+USD-FED-FUNDS,2026-09-08,2026-09-09 08:00:00,0.037907
+USD-FED-FUNDS,2026-09-09,2026-09-10 08:00:00,0.037801
+USD-FED-FUNDS,2026-09-10,2026-09-11 08:00:00,0.037877
+USD-FED-FUNDS,2026-09-11,2026-09-14 08:00:00,0.038067
+USD-FED-FUNDS,2026-09-14,2026-09-15 08:00:00,0.037961
+USD-FED-FUNDS,2026-09-15,2026-09-16 08:00:00,0.037814
+USD-FED-FUNDS,2026-09-16,2026-09-17 08:00:00,0.037838
+USD-FED-FUNDS,2026-09-17,2026-09-18 08:00:00,0.038011
+USD-FED-FUNDS,2026-09-18,2026-09-21 08:00:00,0.038174
+USD-FED-FUNDS,2026-09-21,2026-09-22 08:00:00,0.037841
+USD-FED-FUNDS,2026-09-22,2026-09-23 08:00:00,0.037812
+USD-FED-FUNDS,2026-09-23,2026-09-24 08:00:00,0.037955
+USD-FED-FUNDS,2026-09-24,2026-09-25 08:00:00,0.03814
+USD-FED-FUNDS,2026-09-25,2026-09-28 08:00:00,0.038196
+USD-FED-FUNDS,2026-09-28,2026-09-29 08:00:00,0.0378
+USD-FED-FUNDS,2026-09-29,2026-09-30 08:00:00,0.037902
+USD-FED-FUNDS,2026-09-30,2026-10-01 08:00:00,0.039294
+USD-FED-FUNDS,2026-10-01,2026-10-02 08:00:00,0.038199
+USD-FED-FUNDS,2026-10-02,2026-10-05 08:00:00,0.038121
+USD-FED-FUNDS,2026-10-05,2026-10-06 08:00:00,0.037858
+USD-FED-FUNDS,2026-10-06,2026-10-07 08:00:00,0.038041
+USD-FED-FUNDS,2026-10-07,2026-10-08 08:00:00,0.038187
+USD-FED-FUNDS,2026-10-08,2026-10-09 08:00:00,0.038161
+USD-FED-FUNDS,2026-10-09,2026-10-13 08:00:00,0.037987
+USD-FED-FUNDS,2026-10-13,2026-10-14 08:00:00,0.03816
+USD-FED-FUNDS,2026-10-14,2026-10-15 08:00:00,0.038188
+USD-FED-FUNDS,2026-10-15,2026-10-16 08:00:00,0.038043
+USD-FED-FUNDS,2026-10-16,2026-10-19 08:00:00,0.037859
+USD-FED-FUNDS,2026-10-19,2026-10-20 08:00:00,0.03812
+USD-FED-FUNDS,2026-10-20,2026-10-21 08:00:00,0.0382
+USD-FED-FUNDS,2026-10-21,2026-10-22 08:00:00,0.038096
+USD-FED-FUNDS,2026-10-22,2026-10-23 08:00:00,0.037904
+USD-FED-FUNDS,2026-10-23,2026-10-26 08:00:00,0.037801
+USD-FED-FUNDS,2026-10-26,2026-10-27 08:00:00,0.038195
+USD-FED-FUNDS,2026-10-27,2026-10-28 08:00:00,0.038141
+USD-FED-FUNDS,2026-10-28,2026-10-29 08:00:00,0.037957
+USD-FED-FUNDS,2026-10-29,2026-10-30 08:00:00,0.037812
+USD-FED-FUNDS,2026-10-30,2026-11-02 08:00:00,0.03904
+USD-FED-FUNDS,2026-11-02,2026-11-03 08:00:00,0.038175
+USD-FED-FUNDS,2026-11-03,2026-11-04 08:00:00,0.038013
+USD-FED-FUNDS,2026-11-04,2026-11-05 08:00:00,0.037839
+USD-FED-FUNDS,2026-11-05,2026-11-06 08:00:00,0.037813
+USD-FED-FUNDS,2026-11-06,2026-11-09 08:00:00,0.037959
+USD-FED-FUNDS,2026-11-09,2026-11-10 08:00:00,0.038069
+USD-FED-FUNDS,2026-11-10,2026-11-12 08:00:00,0.037879
+USD-FED-FUNDS,2026-11-12,2026-11-13 08:00:00,0.037906
+USD-FED-FUNDS,2026-11-13,2026-11-16 08:00:00,0.038097
+USD-FED-FUNDS,2026-11-16,2026-11-17 08:00:00,0.037928
+USD-FED-FUNDS,2026-11-17,2026-11-18 08:00:00,0.037804
+USD-FED-FUNDS,2026-11-18,2026-11-19 08:00:00,0.03786
+USD-FED-FUNDS,2026-11-19,2026-11-20 08:00:00,0.038045
+USD-FED-FUNDS,2026-11-20,2026-11-23 08:00:00,0.038188
+USD-FED-FUNDS,2026-11-23,2026-11-24 08:00:00,0.037823
+USD-FED-FUNDS,2026-11-24,2026-11-25 08:00:00,0.037826
+USD-FED-FUNDS,2026-11-25,2026-11-27 08:00:00,0.037988
+USD-FED-FUNDS,2026-11-30,2026-12-01 08:00:00,0.039005
+USD-FED-FUNDS,2026-12-01,2026-12-02 08:00:00,0.037933
+USD-FED-FUNDS,2026-12-02,2026-12-03 08:00:00,0.038122
+USD-FED-FUNDS,2026-12-03,2026-12-04 08:00:00,0.038199
+USD-FED-FUNDS,2026-12-04,2026-12-07 08:00:00,0.038093
+USD-FED-FUNDS,2026-12-07,2026-12-08 08:00:00,0.037883
+USD-FED-FUNDS,2026-12-08,2026-12-09 08:00:00,0.038073
+USD-FED-FUNDS,2026-12-09,2026-12-10 08:00:00,0.038196
+USD-FED-FUNDS,2026-12-10,2026-12-11 08:00:00,0.038139
+USD-FED-FUNDS,2026-12-11,2026-12-14 08:00:00,0.037954
+USD-FED-FUNDS,2026-12-14,2026-12-15 08:00:00,0.038018
+USD-FED-FUNDS,2026-12-15,2026-12-16 08:00:00,0.038178
+USD-FED-FUNDS,2026-12-16,2026-12-17 08:00:00,0.038173
+USD-FED-FUNDS,2026-12-17,2026-12-18 08:00:00,0.03801
+USD-FED-FUNDS,2026-12-18,2026-12-21 08:00:00,0.037837
+EUR-SPLIT,2026-10-06,2026-10-06 11:00:00,0.02
+EUR-SPLIT,2026-10-06,2026-10-06 11:00:00,0.09
+EUR-SPLIT,2026-12-21,2026-12-21 11:00:00,0.02
+EUR-SPLIT,2026-12-21,2026-12-21 11:00:00,0.09
+USD-SPLIT,2026-12-21,2026-12-21 11:00:00,0.02
+USD-SPLIT,2026-12-21,2026-12-21 11:00:00,0.09
+USD-FED-FUNDS,2026-10-15,2026-10-16 08:00:00,0.05
+EUR-EURIBOR-3M,2026-10-13,2026-10-13 11:00:00,0.02186
+-
+default
+RSK_VALUATION
+VALUATION_ID,MARKET_ID,VALUATION_TS
+SUNDAY,SUNDAY,2026-12-20 12:00:00
+MONDAY,MONDAY,2026-12-21 12:00:00
+-
+default
+MD_MARKET
+MARKET_ID,MARKET_DATE
+MONDAY,2026-12-21
+MONDAY,2026-12-21
+-
+default
+MD_CURVE
+MODEL_ID,CURVE_ID,CCY,KNOT_VALUE_KIND,INTERP_METHOD,EXTRAP_METHOD
+BROKEN,GOOD,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,ODD,EUR,ZERO_RATE,CUBIC,FLAT_FORWARD
+BROKEN,EMPTY,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,EARLY,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,DOUBLE,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,ZERO,EUR,DISCOUNT_FACTOR,LOG_LINEAR_DF,FLAT_FORWARD
+BROKEN,NOT ONE TODAY,EUR,DISCOUNT_FACTOR,LOG_LINEAR_DF,FLAT_FORWARD
+BROKEN,KIND,EUR,FORWARD_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,BEYOND,EUR,ZERO_RATE,LINEAR_ZERO,NONE
+BROKEN,LAYER,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,HUGE,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+BROKEN,TODAY ONLY,EUR,DISCOUNT_FACTOR,LOG_LINEAR_DF,FLAT_FORWARD
+BROKEN,ONE PILLAR TWICE,EUR,ZERO_RATE,LINEAR_ZERO,FLAT_FORWARD
+-
+default
+MD_CURVE_KNOT
+MODEL_ID,MARKET_ID,CURVE_ID,LAYER_ID,PILLAR,KNOT_DATE,KNOT_VALUE
+BROKEN,NOON,GOOD,BASE,1Y,2027-12-21,.02
+BROKEN,NOON,GOOD,BASE,5Y,2031-12-21,.025
+BROKEN,NOON,ODD,BASE,1Y,2027-12-21,.02
+BROKEN,NOON,ODD,BASE,5Y,2031-12-21,.025
+BROKEN,NOON,EARLY,BASE,OLD,2026-12-18,.02
+BROKEN,NOON,DOUBLE,BASE,12M,2027-12-21,.02
+BROKEN,NOON,DOUBLE,BASE,1Y,2027-12-21,.021
+BROKEN,NOON,ZERO,BASE,1Y,2027-12-21,0.0
+BROKEN,NOON,NOT ONE TODAY,BASE,0D,2026-12-21,.99
+BROKEN,NOON,NOT ONE TODAY,BASE,1Y,2027-12-21,.98
+BROKEN,NOON,KIND,BASE,1Y,2027-12-21,.02
+BROKEN,NOON,KIND,BASE,5Y,2031-12-21,.025
+BROKEN,NOON,BEYOND,BASE,1Y,2027-12-21,.02
+BROKEN,NOON,BEYOND,BASE,5Y,2031-12-21,.025
+BROKEN,NOON,LAYER,BASE,1Y,2027-12-21,.02
+BROKEN,NOON,LAYER,TURN,5Y,2031-12-21,.025
+BROKEN,NOON,HUGE,BASE,1Y,2027-12-21,1000.0
+BROKEN,NOON,TODAY ONLY,BASE,0D,2026-12-21,1.0
+BROKEN,NOON,ONE PILLAR TWICE,BASE,1Y,2027-12-21,.02
+BROKEN,NOON,ONE PILLAR TWICE,BASE,1Y,2027-12-22,.021
+-

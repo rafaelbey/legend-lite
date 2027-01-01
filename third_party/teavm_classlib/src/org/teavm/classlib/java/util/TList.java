@@ -19,7 +19,8 @@ package org.teavm.classlib.java.util;
  *  Modified 2026 by Legend Contributors (legend-lite, third_party/teavm_classlib): copyOf answers an immutable list
  *  (TeaVM's List.of, Collections.singletonList and emptyList, a copyOf's or Stream.toList's own list) as it is, as
  *  the JDK's List.copyOf answers its own immutable lists, instead of copying it again; a null in it is refused, as the
- *  copy refuses one. TeaVM 0.15.0 to 0.17.1 copy every time; lite's own change, on 0.15.0's file.
+ *  copy refuses one. TeaVM 0.15.0 to 0.17.1 copy every time; lite's own change, on 0.15.0's file. An empty
+ *  collection's copy is the one empty list (List.of()), as the JDK's is, where a list and an array were made for it.
  */
 import java.util.Objects;
 import org.teavm.classlib.java.util.function.TUnaryOperator;
@@ -219,6 +220,9 @@ public interface TList<E> extends TSequencedCollection<E> {
                 }
             }
             return (TList<E>) list;
+        }
+        if (collection.isEmpty()) {
+            return TCollections.emptyList();
         }
         return new TTemplateCollections.ImmutableArrayList<>(collection);
     }

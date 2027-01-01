@@ -61,8 +61,8 @@ final class FunctionTestComposer {
         StringBuilder b = new StringBuilder(tab(level)).append(RuntimeComposer.elementPointer(d.pointerType(), d.storePath()))
                 .append(":");
         switch (d.data()) {
-            case Protocol.PTestPayload.Reference r -> b.append(" ").append(r.path());
-            case Protocol.PTestPayload.ExternalFormat e -> b.append(" ").append(simpleExternalFormat(e));
+            case Protocol.PDataReference r -> b.append(" ").append(r.dataElement().path());
+            case Protocol.PExternalFormatData e -> b.append(" ").append(simpleExternalFormat(e));
             default -> b.append("\n").append(EmbeddedDataComposer.compose(d.data(), tab(level + 2)));
         }
         return b.append(";").toString();
@@ -79,18 +79,16 @@ final class FunctionTestComposer {
                 + (test.assertion() == null ? "" : assertion(test.assertion(), level, style)) + ";";
     }
 
-    private static String assertion(Protocol.PAssertion a, int level, PureComposer.Style style) {
-        return switch (a) {
-            case Protocol.PAssertion.EqualTo e -> Composing.valueSpecification(e.expected(), style);
-            case Protocol.PAssertion.EqualToJson j -> simpleExternalFormat(j.expected());
-            case Protocol.PAssertion.EqualToRelation r -> "Relation\n" + EmbeddedDataComposer.alignedRelation(
-                    new Protocol.PRelationElement(r.expected().columns(), r.expected().paths(), r.expected().rows(),
-                            r.expected().sourceInformation()), tab(level), true);
+    private static String assertion(Protocol.PTestAssertion a, int level, PureComposer.Style style) {
+        return switch (a.expected()) {
+            case Protocol.PEqualToValue e -> Composing.valueSpecification(e.value(), style);
+            case Protocol.PExternalFormatData j -> simpleExternalFormat(j);
+            case Protocol.PRelationElement r -> "Relation\n" + EmbeddedDataComposer.alignedRelation(r, tab(level), true);
         };
     }
 
     /** {@code renderSimpleExternalFormat}: {@code (JSON) '...'}. */
-    private static String simpleExternalFormat(Protocol.PTestPayload.ExternalFormat data) {
+    private static String simpleExternalFormat(Protocol.PExternalFormatData data) {
         String contentType = data.contentType();
         String label = "application/json".equals(contentType) ? "JSON" : "application/xml".equals(contentType) ? "XML" : contentType;
         return "(" + label + ") " + convertString(data.data(), true);

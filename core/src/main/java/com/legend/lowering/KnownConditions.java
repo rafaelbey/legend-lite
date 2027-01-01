@@ -178,7 +178,7 @@ final class KnownConditions {
     }
 
     /** SQL's order comparisons, NULL where either side is (an equality is the equality classes' to say: EqSame). */
-    private static final Set<SqlFn> ORDER = Collections.unmodifiableSet(
+    static final Set<SqlFn> ORDER = Collections.unmodifiableSet(
             EnumSet.of(SqlFn.LESS, SqlFn.LESS_EQUAL, SqlFn.GREATER, SqlFn.GREATER_EQUAL));
 
     /** Whether {@code e} is a comparison one side of which is {@code x} (under parentheses and casts to a number,

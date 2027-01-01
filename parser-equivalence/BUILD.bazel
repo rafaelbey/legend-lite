@@ -251,6 +251,9 @@ _INPUTS = [
 _LEDGERS = [
     "c12-known-diffs",
     "c12-walls",
+    # compile parity's known differences (CompileParityTest, 2026-12-19): legend-engine's compile tests asked of
+    # lite's legend-engine route
+    "compile-parity-ledger",
     "g4-keyword-snapshot",
     "model-refuse-allowlist",
     "own-corpus-protocol-diffs",

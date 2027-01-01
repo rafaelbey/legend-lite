@@ -98,11 +98,32 @@ final class WindowReadThroughAList {
 
     static final List<List<Object>> GROUPED_ROWS = List.of(row(1, "BC"), row(2, "AE"), row(3, "D"));
 
+    /** A window, and a group, whose own reduce reads its values as a list. */
+    private static final String VALUES = "{|#TDS\n"
+            + "  id, grp, name\n"
+            + "  1, 2, E\n"
+            + "  2, 1, B\n"
+            + "  3, 2, A\n"
+            + "  4, 1, null\n"
+            + "  5, 3, D\n"
+            + "#->";
+
+    static final String WINDOW_AS_A_LIST = VALUES + "extend(over(~grp), ~last:{p,w,r|$r.name}:y|$y->sort()->last())"
+            + "->sort([~grp->ascending(), ~id->ascending()])}";
+
+    static final List<List<Object>> WINDOW_AS_A_LIST_ROWS = List.of(row(2, 1, "B", "B"), row(4, 1, null, "B"),
+            row(1, 2, "E", "E"), row(3, 2, "A", "E"), row(5, 3, "D", "D"));
+
+    static final String GROUP_AS_A_LIST = VALUES + "groupBy(~grp, ~n:x|$x.name:y|$y->filter(s|$s != 'E')->size())"
+            + "->sort(~grp->ascending())}";
+
+    static final List<List<Object>> GROUP_AS_A_LIST_ROWS = List.of(row(1, 1), row(2, 1), row(3, 1));
+
     /** A database without a list encoding's refusal, by name (the channel B ledger's rows): never an answer. */
     static final String NO_LIST_ENCODING = "reached a dialect without a list encoding";
 
     /** Every shape. */
-    static final List<String> SHAPES = List.of(SPLIT_SORTED, CHUNKED, GROUPED);
+    static final List<String> SHAPES = List.of(SPLIT_SORTED, CHUNKED, GROUPED, WINDOW_AS_A_LIST, GROUP_AS_A_LIST);
 
     private static List<Object> row(Object... cells) {
         List<Object> r = new ArrayList<>(cells.length);
@@ -118,7 +139,8 @@ final class WindowReadThroughAList {
         String model = backend.withStorelessRuntime("");
         try (Sessions.Session c = backend.openSession()) {
             for (var shape : List.of(List.of(SPLIT_SORTED, SPLIT_SORTED_ROWS), List.of(CHUNKED, CHUNKED_ROWS),
-                    List.of(GROUPED, GROUPED_ROWS))) {
+                    List.of(GROUPED, GROUPED_ROWS), List.of(WINDOW_AS_A_LIST, WINDOW_AS_A_LIST_ROWS),
+                    List.of(GROUP_AS_A_LIST, GROUP_AS_A_LIST_ROWS))) {
                 String query = (String) shape.get(0);
                 @SuppressWarnings("unchecked")
                 List<List<Object>> expected = (List<List<Object>>) shape.get(1);

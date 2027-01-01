@@ -108,15 +108,25 @@ class WarehousePostgresLiveTest {
     void postgresErrorsAndRefusalsReachTheClient() throws Exception {
         assertFailed(carol, "SELECT nope FROM generate_series(1, 2) AS g(i)", ErrorCode.SQL_BIND, "column \"nope\" does not exist");
         assertFailed(carol, "SELECT 1 AS a;", ErrorCode.BAD_REQUEST, "trailing ';'");
-        assertFailed(carol, "SELECT 1; SELECT 2", ErrorCode.SQL_BIND, "cannot insert multiple commands");
-        // breaking out of DuckDB's COPY (SELECT ... FROM (<sql>) ...) into a second statement: one prepared statement
+        // a second statement inside the server's subquery (Postgres.query) is a syntax error
+        assertFailed(carol, "SELECT 1; SELECT 2", ErrorCode.SQL_BIND, "syntax error at or near \";\"");
+        // breaking out of the server's subquery (Postgres.query) into a second statement: one prepared statement
         assertFailed(alice, "SELECT 1 AS a) AS q) TO STDOUT; CREATE TABLE wh_pwned (a int); --", ErrorCode.SQL_BIND, "syntax error");
+        assertFailed(alice, "SELECT 1 AS a) AS q; CREATE TABLE wh_pwned (a int); SELECT * FROM (SELECT 1",
+                ErrorCode.SQL_BIND, "cannot insert multiple commands");
         // DuckDB SQL is not Postgres SQL
         assertFailed(alice, "SELECT * FROM duckdb_tables()", ErrorCode.SQL_BIND, "duckdb_tables");
         // grants are managed from a DuckDB catalog
         assertFailed(alice, "GRANT USAGE ON CATALOG pg TO dave", ErrorCode.BAD_REQUEST, "managed from a DuckDB catalog");
-        assertFailed(alice, "CREATE TABLE wh_t (a int)", ErrorCode.SQL_BIND, "must be a SELECT");
-        // a line comment at the end does not swallow DuckDB's closing parenthesis
+        // DuckDB 2.0.1's extension runs a statement that answers no columns (1.5.5's refused it as it bound: "No fields
+        // returned by query [...] the query must be a SELECT statement"), and a read-only transaction refuses a write
+        // but not a setting, a DO, a LISTEN or a COPY to a program, each of which ran (2026-12-20, #405): inside the
+        // server's subquery each is a syntax error as Postgres prepares it, and nothing runs
+        for (String notASelect : List.of("CREATE TABLE wh_t (a int)", "SET search_path = wh_nowhere",
+                "DO $$ BEGIN PERFORM 1; END $$", "COPY (SELECT 1) TO PROGRAM 'true'", "LISTEN wh_channel")) {
+            assertFailed(carol, notASelect, ErrorCode.SQL_BIND, "syntax error");
+        }
+        // a line comment at the end does not swallow the subquery's closing parenthesis
         assertEquals("1", str(rowsOn(server, carol, done(runOn(server, carol,
                 new StatementRequest("SELECT 1::int8 AS a -- the end", "pg", 60_000, 30_000, 100)))).get(0).get(0)));
     }
@@ -143,7 +153,7 @@ class WarehousePostgresLiveTest {
         assertFailedOn("main", alice, "GRANT USAGE ON CATALOG main TO dave", ErrorCode.BAD_REQUEST, "no attached catalog main");
         assertFailedOn("main", alice, "GRANT USAGE ON CATALOG pg TO nobody", ErrorCode.BAD_REQUEST, "no user or role nobody");
         // sessions are DuckDB's
-        HttpResult session = sendTo(server, API.openSession("pg", carol));
+        HttpResult session = sendTo(server, API.openSession("pg", null, carol));
         assertEquals(400, session.status(), session.body());
         // the objects are the attached database's, without Postgres' own schemas; a reader needs USAGE
         HttpResult objects = sendTo(server, API.objects("pg", alice));

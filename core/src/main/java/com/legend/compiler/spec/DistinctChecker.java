@@ -29,7 +29,11 @@ final class DistinctChecker {
         if (af.function().contains("::")) {
             af = Calls.platform("distinct", af.parameters());
         }
-        Application a = t.checkGeneric(arrayIfBare(af), env);
+        return of(t, t.checkGeneric(arrayIfBare(af), env));
+    }
+
+    /** {@code distinct} applied as {@code a}. */
+    static TypedSpec of(Typer t, Application a) {
         // collection::distinct (T[*] -> T[*], = removeDuplicates) shares the
         // bare name — a non-relation source is the LIBRARY overload and rides
         // the plain-call path, not the relop.

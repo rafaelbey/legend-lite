@@ -185,6 +185,34 @@ impl Codec for ParameterDefinition {
     }
 }
 
+/// `com.legend.protocol.Protocol$PAccessPointGroup`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PAccessPointGroup {
+    pub id: JStr,
+    pub description: Option<JStr>,
+    pub stereotypes: Vec<Box<PStereotype>>,
+    pub mapping: Option<JStr>,
+    pub access_points: Vec<Box<PLakehouseAccessPoint>>,
+}
+
+impl Codec for PAccessPointGroup {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PAccessPointGroup\""); w.raw(","); }
+        w.raw("\"id\":");
+        { let v = &self.id; w.string(v); }
+        w.raw(",\"description\":");
+        match &self.description { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"stereotypes\":");
+        { let v = &self.stereotypes; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"mapping\":");
+        match &self.mapping { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"accessPoints\":");
+        { let v = &self.access_points; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PAggregateSetImplementation`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PAggregateSetImplementation {
@@ -273,63 +301,6 @@ impl Codec for PApiToken {
         { let v = &self.api_token; w.string(v); }
         w.raw(",\"sourceInformation\":");
         match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PAssertion$EqualTo`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PAssertionEqualTo {
-    pub expected: ValueSpecification,
-    pub span: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PAssertionEqualTo {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PAssertion$EqualTo\""); w.raw(","); }
-        w.raw("\"expected\":");
-        { let v = &self.expected; v.write(w, true); }
-        w.raw(",\"span\":");
-        match &self.span { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PAssertion$EqualToJson`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PAssertionEqualToJson {
-    pub expected: Box<PTestPayloadExternalFormat>,
-    pub span: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PAssertionEqualToJson {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PAssertion$EqualToJson\""); w.raw(","); }
-        w.raw("\"expected\":");
-        { let v = &self.expected; v.write(w, true); }
-        w.raw(",\"span\":");
-        match &self.span { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PAssertion$EqualToRelation`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PAssertionEqualToRelation {
-    pub expected: Box<PTestPayloadRelationElement>,
-    pub span: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PAssertionEqualToRelation {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PAssertion$EqualToRelation\""); w.raw(","); }
-        w.raw("\"expected\":");
-        { let v = &self.expected; v.write(w, true); }
-        w.raw(",\"span\":");
-        match &self.span { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw("}");
     }
 }
@@ -1473,13 +1444,50 @@ impl Codec for PDataElement {
     }
 }
 
+/// `com.legend.protocol.Protocol$PDataProduct`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PDataProduct {
+    pub pkg: JStr,
+    pub name: JStr,
+    pub stereotypes: Vec<Box<PStereotype>>,
+    pub tagged_values: Vec<Box<PTaggedValue>>,
+    pub title: Option<JStr>,
+    pub description: Option<JStr>,
+    pub access_point_groups: Vec<Box<PAccessPointGroup>>,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PDataProduct {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDataProduct\""); w.raw(","); }
+        w.raw("\"pkg\":");
+        { let v = &self.pkg; w.string(v); }
+        w.raw(",\"name\":");
+        { let v = &self.name; w.string(v); }
+        w.raw(",\"stereotypes\":");
+        { let v = &self.stereotypes; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"taggedValues\":");
+        { let v = &self.tagged_values; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"title\":");
+        match &self.title { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"description\":");
+        match &self.description { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"accessPointGroups\":");
+        { let v = &self.access_point_groups; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PDataQualityRelationComparison`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PDataQualityRelationComparison {
     pub pkg: JStr,
     pub name: JStr,
-    pub source: ValueSpecification,
-    pub target: ValueSpecification,
+    pub source: Arc<LambdaFunction>,
+    pub target: Arc<LambdaFunction>,
     pub keys: Vec<JStr>,
     pub columns_to_compare: Vec<JStr>,
     pub expected_match: Option<f64>,
@@ -1523,7 +1531,7 @@ pub struct PDataQualityRelationValidation {
     pub name: JStr,
     pub stereotypes: Vec<Box<PStereotype>>,
     pub tagged_values: Vec<Box<PTaggedValue>>,
-    pub query: ValueSpecification,
+    pub query: Arc<LambdaFunction>,
     pub validations: Vec<Box<PDqRelationCheck>>,
     pub test_suites: Option<Vec<Box<PDqTestSuite>>>,
     pub source_information: Option<Box<SourceInfo>>,
@@ -1563,10 +1571,10 @@ pub struct PDataQualityValidation {
     pub context_kind: JStr,
     pub context_path: JStr,
     pub context_path_span: Option<Box<SourceInfo>>,
-    pub context_second: Option<JStr>,
+    pub context_second: JStr,
     pub context_second_span: Option<Box<SourceInfo>>,
     pub validation_tree: Box<PDqTreeNode>,
-    pub filter: Option<ValueSpecification>,
+    pub filter: Option<Arc<LambdaFunction>>,
     pub source_information: Option<Box<SourceInfo>>,
 }
 
@@ -1589,7 +1597,7 @@ impl Codec for PDataQualityValidation {
         w.raw(",\"contextPathSpan\":");
         match &self.context_path_span { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw(",\"contextSecond\":");
-        match &self.context_second { None => w.raw("null"), Some(v) => { w.string(v); } }
+        { let v = &self.context_second; w.string(v); }
         w.raw(",\"contextSecondSpan\":");
         match &self.context_second_span { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw(",\"validationTree\":");
@@ -2470,6 +2478,31 @@ impl Codec for PDeephavenDatabasePDeephavenTable {
     }
 }
 
+/// `com.legend.protocol.Protocol$PDeephavenSpec`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PDeephavenSpec {
+    pub host: JStr,
+    pub port: i64,
+    pub use_tls: bool,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PDeephavenSpec {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDeephavenSpec\""); w.raw(","); }
+        w.raw("\"host\":");
+        { let v = &self.host; w.string(v); }
+        w.raw(",\"port\":");
+        { let v = &self.port; w.int(*v); }
+        w.raw(",\"useTls\":");
+        { let v = &self.use_tls; w.boolean(*v); }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PDefaultValue`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PDefaultValue {
@@ -2504,6 +2537,90 @@ impl Codec for PDelegatedKerberos {
         match &self.server_principal { None => w.raw("null"), Some(v) => { w.string(v); } }
         w.raw(",\"sourceInformation\":");
         match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PDeployment`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PDeployment {
+    pub pkg: JStr,
+    pub name: JStr,
+    pub stereotypes: Vec<Box<PStereotype>>,
+    pub tagged_values: Vec<Box<PTaggedValue>>,
+    pub deploys: Vec<JStr>,
+    pub sources: Vec<Box<PDeploymentSource>>,
+    pub live: Option<Box<PDeploymentTarget>>,
+    pub history: Option<Box<PDeploymentTarget>>,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PDeployment {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDeployment\""); w.raw(","); }
+        w.raw("\"pkg\":");
+        { let v = &self.pkg; w.string(v); }
+        w.raw(",\"name\":");
+        { let v = &self.name; w.string(v); }
+        w.raw(",\"stereotypes\":");
+        { let v = &self.stereotypes; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"taggedValues\":");
+        { let v = &self.tagged_values; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"deploys\":");
+        { let v = &self.deploys; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw(",\"sources\":");
+        { let v = &self.sources; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"live\":");
+        match &self.live { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"history\":");
+        match &self.history { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PDeploymentSource`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PDeploymentSource {
+    pub connection: JStr,
+    pub stores: Vec<JStr>,
+}
+
+impl Codec for PDeploymentSource {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDeploymentSource\""); w.raw(","); }
+        w.raw("\"connection\":");
+        { let v = &self.connection; w.string(v); }
+        w.raw(",\"stores\":");
+        { let v = &self.stores; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PDeploymentTarget`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PDeploymentTarget {
+    pub connection: JStr,
+    pub format: Option<PTableFormat>,
+    pub catalog: Option<Box<PTableCatalog>>,
+    pub keep: Vec<Box<PKeep>>,
+}
+
+impl Codec for PDeploymentTarget {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDeploymentTarget\""); w.raw(","); }
+        w.raw("\"connection\":");
+        { let v = &self.connection; w.string(v); }
+        w.raw(",\"format\":");
+        match &self.format { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"catalog\":");
+        match &self.catalog { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"keep\":");
+        { let v = &self.keep; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
         w.raw("}");
     }
 }
@@ -2563,7 +2680,7 @@ impl Codec for PDiagramPoint {
 pub struct PDqRelationCheck {
     pub name: JStr,
     pub description: Option<JStr>,
-    pub assertion: ValueSpecification,
+    pub assertion: Arc<LambdaFunction>,
     pub r#type: Option<JStr>,
 }
 
@@ -3220,6 +3337,25 @@ impl Codec for PFileGeneration {
     }
 }
 
+/// `com.legend.protocol.Protocol$PFilesSpec`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PFilesSpec {
+    pub location: JStr,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PFilesSpec {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PFilesSpec\""); w.raw(","); }
+        w.raw("\"location\":");
+        { let v = &self.location; w.string(v); }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PFilterMapping`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PFilterMapping {
@@ -3386,7 +3522,7 @@ pub struct PFunctionTest {
     pub id: JStr,
     pub source_information: Option<Box<SourceInfo>>,
     pub parameters: Vec<Box<PTestParam>>,
-    pub assertion: Option<PAssertion>,
+    pub assertion: Option<Box<PTestAssertion>>,
     pub doc: Option<JStr>,
 }
 
@@ -3683,6 +3819,28 @@ impl Codec for PH2Local {
     }
 }
 
+/// `com.legend.protocol.Protocol$PIcebergSpec`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIcebergSpec {
+    pub uri: JStr,
+    pub warehouse: JStr,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PIcebergSpec {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIcebergSpec\""); w.raw(","); }
+        w.raw("\"uri\":");
+        { let v = &self.uri; w.string(v); }
+        w.raw(",\"warehouse\":");
+        { let v = &self.warehouse; w.string(v); }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PIdentifiedConnection`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PIdentifiedConnection {
@@ -3723,6 +3881,515 @@ impl Codec for PIncludedStoreSpec {
         { let v = &self.store_type; w.string(v); }
         w.raw(",\"sourceInformation\":");
         match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngest`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngest {
+    pub pkg: JStr,
+    pub name: JStr,
+    pub stereotypes: Vec<Box<PStereotype>>,
+    pub tagged_values: Vec<Box<PTaggedValue>>,
+    pub read_mode: Option<Box<PIngestReadMode>>,
+    pub schedule: Option<PIngestSchedule>,
+    pub owner: Option<Box<PIngestOwner>>,
+    pub dataset_group: Option<JStr>,
+    pub write_mode: Option<JStr>,
+    pub business_time: Option<Box<PIngestBusinessTime>>,
+    pub auto_trigger: Option<bool>,
+    pub barrier: Option<Arc<LambdaFunction>>,
+    pub batch_attributes_type: Option<JStr>,
+    pub datasets: Vec<Box<PIngestDataset>>,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PIngest {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngest\""); w.raw(","); }
+        w.raw("\"pkg\":");
+        { let v = &self.pkg; w.string(v); }
+        w.raw(",\"name\":");
+        { let v = &self.name; w.string(v); }
+        w.raw(",\"stereotypes\":");
+        { let v = &self.stereotypes; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"taggedValues\":");
+        { let v = &self.tagged_values; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"readMode\":");
+        match &self.read_mode { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"schedule\":");
+        match &self.schedule { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"owner\":");
+        match &self.owner { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"datasetGroup\":");
+        match &self.dataset_group { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"writeMode\":");
+        match &self.write_mode { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"businessTime\":");
+        match &self.business_time { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"autoTrigger\":");
+        match &self.auto_trigger { None => w.raw("null"), Some(v) => { w.boolean(*v); } }
+        w.raw(",\"barrier\":");
+        match &self.barrier { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"batchAttributesType\":");
+        match &self.batch_attributes_type { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"datasets\":");
+        { let v = &self.datasets; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestBusinessTime`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestBusinessTime {
+    pub field: Option<JStr>,
+    pub pass_through: Option<Box<PIngestPassThrough>>,
+    pub coalesce_timeline_mode: Option<JStr>,
+}
+
+impl Codec for PIngestBusinessTime {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestBusinessTime\""); w.raw(","); }
+        w.raw("\"field\":");
+        match &self.field { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"passThrough\":");
+        match &self.pass_through { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"coalesceTimelineMode\":");
+        match &self.coalesce_timeline_mode { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestColumnOverride`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestColumnOverride {
+    pub column: JStr,
+    pub times: Box<PIngestTimes>,
+}
+
+impl Codec for PIngestColumnOverride {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestColumnOverride\""); w.raw(","); }
+        w.raw("\"column\":");
+        { let v = &self.column; w.string(v); }
+        w.raw(",\"times\":");
+        { let v = &self.times; v.write(w, true); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestColumns`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestColumns {
+    pub columns: Vec<Box<TypeExpressionColumn>>,
+}
+
+impl Codec for PIngestColumns {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestColumns\""); w.raw(","); }
+        w.raw("\"columns\":");
+        { let v = &self.columns; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestDaily`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestDaily {
+    pub time: JStr,
+    pub zone: JStr,
+}
+
+impl Codec for PIngestDaily {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestDaily\""); w.raw(","); }
+        w.raw("\"time\":");
+        { let v = &self.time; w.string(v); }
+        w.raw(",\"zone\":");
+        { let v = &self.zone; w.string(v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestDataset`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestDataset {
+    pub name: JStr,
+    pub primary_key: Vec<JStr>,
+    pub source: PIngestSource,
+    pub write_mode: Option<JStr>,
+    pub business_time: Option<Box<PIngestBusinessTime>>,
+    pub retention: Option<PIngestRetention>,
+    pub privacy_classification: Option<JStr>,
+    pub ingest_partition_columns: Vec<JStr>,
+    pub storage_layout_partition_columns: Vec<JStr>,
+    pub storage_layout_cluster_columns: Vec<JStr>,
+    pub preprocessors: Vec<PIngestPreprocessor>,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PIngestDataset {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestDataset\""); w.raw(","); }
+        w.raw("\"name\":");
+        { let v = &self.name; w.string(v); }
+        w.raw(",\"primaryKey\":");
+        { let v = &self.primary_key; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw(",\"source\":");
+        { let v = &self.source; v.write(w, true); }
+        w.raw(",\"writeMode\":");
+        match &self.write_mode { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"businessTime\":");
+        match &self.business_time { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"retention\":");
+        match &self.retention { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"privacyClassification\":");
+        match &self.privacy_classification { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"ingestPartitionColumns\":");
+        { let v = &self.ingest_partition_columns; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw(",\"storageLayoutPartitionColumns\":");
+        { let v = &self.storage_layout_partition_columns; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw(",\"storageLayoutClusterColumns\":");
+        { let v = &self.storage_layout_cluster_columns; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw(",\"preprocessors\":");
+        { let v = &self.preprocessors; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestDeleteIndicator`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestDeleteIndicator {
+    pub delete_field: JStr,
+    pub delete_values: Vec<JStr>,
+}
+
+impl Codec for PIngestDeleteIndicator {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestDeleteIndicator\""); w.raw(","); }
+        w.raw("\"deleteField\":");
+        { let v = &self.delete_field; w.string(v); }
+        w.raw(",\"deleteValues\":");
+        { let v = &self.delete_values; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestEvery`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestEvery {
+    pub period: JStr,
+}
+
+impl Codec for PIngestEvery {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestEvery\""); w.raw(","); }
+        w.raw("\"period\":");
+        { let v = &self.period; w.string(v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestFilterOutExactDuplicateRecords`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestFilterOutExactDuplicateRecords {
+}
+
+impl Codec for PIngestFilterOutExactDuplicateRecords {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestFilterOutExactDuplicateRecords\""); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestFormat`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestFormat {
+    pub r#type: JStr,
+    pub layout: Box<PIngestLayout>,
+    pub times: Box<PIngestTimes>,
+    pub column_overrides: Vec<Box<PIngestColumnOverride>>,
+    pub scanned: Box<PIngestScan>,
+}
+
+impl Codec for PIngestFormat {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestFormat\""); w.raw(","); }
+        w.raw("\"type\":");
+        { let v = &self.r#type; w.string(v); }
+        w.raw(",\"layout\":");
+        { let v = &self.layout; v.write(w, true); }
+        w.raw(",\"times\":");
+        { let v = &self.times; v.write(w, true); }
+        w.raw(",\"columnOverrides\":");
+        { let v = &self.column_overrides; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"scanned\":");
+        { let v = &self.scanned; v.write(w, true); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestFunction`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestFunction {
+    pub function: Arc<LambdaFunction>,
+}
+
+impl Codec for PIngestFunction {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestFunction\""); w.raw(","); }
+        w.raw("\"function\":");
+        { let v = &self.function; v.write(w, true); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestLast`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestLast {
+    pub duration: JStr,
+}
+
+impl Codec for PIngestLast {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestLast\""); w.raw(","); }
+        w.raw("\"duration\":");
+        { let v = &self.duration; w.string(v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestLastRows`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestLastRows {
+    pub rows: i64,
+}
+
+impl Codec for PIngestLastRows {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestLastRows\""); w.raw(","); }
+        w.raw("\"rows\":");
+        { let v = &self.rows; w.int(*v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestLayout`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestLayout {
+    pub field_delimiter: Option<JStr>,
+    pub record_delimiter: Option<JStr>,
+    pub header_rows_to_skip_count: Option<i64>,
+    pub parse_header: Option<bool>,
+    pub quote_character: Option<JStr>,
+    pub escape_character: Option<JStr>,
+    pub replace_invalid_characters: Option<bool>,
+}
+
+impl Codec for PIngestLayout {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestLayout\""); w.raw(","); }
+        w.raw("\"fieldDelimiter\":");
+        match &self.field_delimiter { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"recordDelimiter\":");
+        match &self.record_delimiter { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"headerRowsToSkipCount\":");
+        match &self.header_rows_to_skip_count { None => w.raw("null"), Some(v) => { w.int(*v); } }
+        w.raw(",\"parseHeader\":");
+        match &self.parse_header { None => w.raw("null"), Some(v) => { w.boolean(*v); } }
+        w.raw(",\"quoteCharacter\":");
+        match &self.quote_character { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"escapeCharacter\":");
+        match &self.escape_character { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"replaceInvalidCharacters\":");
+        match &self.replace_invalid_characters { None => w.raw("null"), Some(v) => { w.boolean(*v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestOverwriteOnSnapshot`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestOverwriteOnSnapshot {
+}
+
+impl Codec for PIngestOverwriteOnSnapshot {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestOverwriteOnSnapshot\""); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestOwner`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestOwner {
+    pub production: JStr,
+    pub prod_parallel: Option<JStr>,
+}
+
+impl Codec for PIngestOwner {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestOwner\""); w.raw(","); }
+        w.raw("\"production\":");
+        { let v = &self.production; w.string(v); }
+        w.raw(",\"prodParallel\":");
+        match &self.prod_parallel { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestPassThrough`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestPassThrough {
+    pub lake_from: JStr,
+    pub lake_thru: JStr,
+    pub disable_business_timeline_validation: bool,
+    pub infinity_date: Option<ValueSpecification>,
+    pub lake_thru_infinity_cutoff: Option<JStr>,
+}
+
+impl Codec for PIngestPassThrough {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestPassThrough\""); w.raw(","); }
+        w.raw("\"lakeFrom\":");
+        { let v = &self.lake_from; w.string(v); }
+        w.raw(",\"lakeThru\":");
+        { let v = &self.lake_thru; w.string(v); }
+        w.raw(",\"disableBusinessTimelineValidation\":");
+        { let v = &self.disable_business_timeline_validation; w.boolean(*v); }
+        w.raw(",\"infinityDate\":");
+        match &self.infinity_date { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"lakeThruInfinityCutoff\":");
+        match &self.lake_thru_infinity_cutoff { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestReadMode`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestReadMode {
+    pub kind: JStr,
+    pub format: Option<Box<PIngestFormat>>,
+    pub delete_indicator: Option<Box<PIngestDeleteIndicator>>,
+}
+
+impl Codec for PIngestReadMode {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestReadMode\""); w.raw(","); }
+        w.raw("\"kind\":");
+        { let v = &self.kind; w.string(v); }
+        w.raw(",\"format\":");
+        match &self.format { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"deleteIndicator\":");
+        match &self.delete_indicator { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestScan`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestScan {
+    pub use_vectorized_scanner: Option<bool>,
+    pub replace_invalid_characters: Option<bool>,
+}
+
+impl Codec for PIngestScan {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestScan\""); w.raw(","); }
+        w.raw("\"useVectorizedScanner\":");
+        match &self.use_vectorized_scanner { None => w.raw("null"), Some(v) => { w.boolean(*v); } }
+        w.raw(",\"replaceInvalidCharacters\":");
+        match &self.replace_invalid_characters { None => w.raw("null"), Some(v) => { w.boolean(*v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestTakeMaxVersionFieldRecord`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestTakeMaxVersionFieldRecord {
+    pub version_field: Option<JStr>,
+    pub require_increasing_version: bool,
+}
+
+impl Codec for PIngestTakeMaxVersionFieldRecord {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestTakeMaxVersionFieldRecord\""); w.raw(","); }
+        w.raw("\"versionField\":");
+        match &self.version_field { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"requireIncreasingVersion\":");
+        { let v = &self.require_increasing_version; w.boolean(*v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestTimes`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestTimes {
+    pub date_format: Option<JStr>,
+    pub timestamp_format: Option<JStr>,
+    pub time_zone: Option<JStr>,
+}
+
+impl Codec for PIngestTimes {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestTimes\""); w.raw(","); }
+        w.raw("\"dateFormat\":");
+        match &self.date_format { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"timestampFormat\":");
+        match &self.timestamp_format { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"timeZone\":");
+        match &self.time_zone { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestTrimLeadingWhitespace`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestTrimLeadingWhitespace {
+}
+
+impl Codec for PIngestTrimLeadingWhitespace {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestTrimLeadingWhitespace\""); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestTrimTrailingWhitespace`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PIngestTrimTrailingWhitespace {
+}
+
+impl Codec for PIngestTrimTrailingWhitespace {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PIngestTrimTrailingWhitespace\""); }
         w.raw("}");
     }
 }
@@ -3811,6 +4478,118 @@ impl Codec for PJsonModelConnection {
     }
 }
 
+/// `com.legend.protocol.Protocol$PKafkaSpec`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKafkaSpec {
+    pub bootstrap_servers: JStr,
+    pub schema_registry: Option<JStr>,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PKafkaSpec {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKafkaSpec\""); w.raw(","); }
+        w.raw("\"bootstrapServers\":");
+        { let v = &self.bootstrap_servers; w.string(v); }
+        w.raw(",\"schemaRegistry\":");
+        match &self.schema_registry { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeep`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKeep {
+    pub scope: JStr,
+    pub rule: PKeepRule,
+}
+
+impl Codec for PKeep {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKeep\""); w.raw(","); }
+        w.raw("\"scope\":");
+        { let v = &self.scope; w.string(v); }
+        w.raw(",\"rule\":");
+        { let v = &self.rule; v.write(w, true); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeepAll`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKeepAll {
+}
+
+impl Codec for PKeepAll {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKeepAll\""); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeepCurrent`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKeepCurrent {
+}
+
+impl Codec for PKeepCurrent {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKeepCurrent\""); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeepFor`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKeepFor {
+    pub duration: JStr,
+}
+
+impl Codec for PKeepFor {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKeepFor\""); w.raw(","); }
+        w.raw("\"duration\":");
+        { let v = &self.duration; w.string(v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeepRows`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKeepRows {
+    pub rows: i64,
+}
+
+impl Codec for PKeepRows {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKeepRows\""); w.raw(","); }
+        w.raw("\"rows\":");
+        { let v = &self.rows; w.int(*v); }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeepVersions`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PKeepVersions {
+}
+
+impl Codec for PKeepVersions {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PKeepVersions\""); }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PKerberosAuth`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PKerberosAuth {
@@ -3860,6 +4639,37 @@ impl Codec for PKeyedExecution {
         match &self.runtime_components { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw(",\"sourceInformation\":");
         match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PLakehouseAccessPoint`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PLakehouseAccessPoint {
+    pub id: JStr,
+    pub description: Option<JStr>,
+    pub target_environment: Option<JStr>,
+    pub classification: Option<JStr>,
+    pub func: Arc<LambdaFunction>,
+    pub reproducible: bool,
+}
+
+impl Codec for PLakehouseAccessPoint {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PLakehouseAccessPoint\""); w.raw(","); }
+        w.raw("\"id\":");
+        { let v = &self.id; w.string(v); }
+        w.raw(",\"description\":");
+        match &self.description { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"targetEnvironment\":");
+        match &self.target_environment { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"classification\":");
+        match &self.classification { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"func\":");
+        { let v = &self.func; v.write(w, true); }
+        w.raw(",\"reproducible\":");
+        { let v = &self.reproducible; w.boolean(*v); }
         w.raw("}");
     }
 }
@@ -5238,6 +6048,25 @@ impl Codec for PPostValidationAssertion {
         { let v = &self.id; w.string(v); }
         w.raw(",\"assertion\":");
         { let v = &self.assertion; v.write(w, true); }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.protocol.Protocol$PPreSharedKey`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PPreSharedKey {
+    pub key_vault_reference: JStr,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PPreSharedKey {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PPreSharedKey\""); w.raw(","); }
+        w.raw("\"keyVaultReference\":");
+        { let v = &self.key_vault_reference; w.string(v); }
         w.raw(",\"sourceInformation\":");
         match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw("}");
@@ -6794,6 +7623,25 @@ impl Codec for PServiceTestSuitePSuiteTest {
     }
 }
 
+/// `com.legend.protocol.Protocol$PSimulatedSpec`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PSimulatedSpec {
+    pub world: JStr,
+    pub source_information: Option<Box<SourceInfo>>,
+}
+
+impl Codec for PSimulatedSpec {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PSimulatedSpec\""); w.raw(","); }
+        w.raw("\"world\":");
+        { let v = &self.world; w.string(v); }
+        w.raw(",\"sourceInformation\":");
+        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PSingleExecution`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PSingleExecution {
@@ -7289,6 +8137,25 @@ impl Codec for PSuperType {
     }
 }
 
+/// `com.legend.protocol.Protocol$PTableCatalog`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PTableCatalog {
+    pub connection: JStr,
+    pub namespace: JStr,
+}
+
+impl Codec for PTableCatalog {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTableCatalog\""); w.raw(","); }
+        w.raw("\"connection\":");
+        { let v = &self.connection; w.string(v); }
+        w.raw(",\"namespace\":");
+        { let v = &self.namespace; w.string(v); }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.Protocol$PTableMapper`
 #[derive(Clone, Debug, PartialEq)]
 pub struct PTableMapper {
@@ -7482,7 +8349,7 @@ impl Codec for PTestAuth {
 pub struct PTestData {
     pub store_path: JStr,
     pub store_span: Option<Box<SourceInfo>>,
-    pub data: PTestPayload,
+    pub data: PEmbeddedDataValue,
     pub pointer_type: Option<JStr>,
     pub source_information: Option<Box<SourceInfo>>,
 }
@@ -7521,179 +8388,6 @@ impl Codec for PTestParam {
         match &self.name { None => w.raw("null"), Some(v) => { w.string(v); } }
         w.raw(",\"value\":");
         { let v = &self.value; v.write(w, true); }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$CsvTable`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadCsvTable {
-    pub schema: JStr,
-    pub table: JStr,
-    pub values: Option<JStr>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadCsvTable {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$CsvTable\""); w.raw(","); }
-        w.raw("\"schema\":");
-        { let v = &self.schema; w.string(v); }
-        w.raw(",\"table\":");
-        { let v = &self.table; w.string(v); }
-        w.raw(",\"values\":");
-        match &self.values { None => w.raw("null"), Some(v) => { w.string(v); } }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$ExternalFormat`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadExternalFormat {
-    pub content_type: JStr,
-    pub data: JStr,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadExternalFormat {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$ExternalFormat\""); w.raw(","); }
-        w.raw("\"contentType\":");
-        { let v = &self.content_type; w.string(v); }
-        w.raw(",\"data\":");
-        { let v = &self.data; w.string(v); }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$ModelEmbedded`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadModelEmbedded {
-    pub model: JStr,
-    pub data: Box<PTestPayloadExternalFormat>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadModelEmbedded {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$ModelEmbedded\""); w.raw(","); }
-        w.raw("\"model\":");
-        { let v = &self.model; w.string(v); }
-        w.raw(",\"data\":");
-        { let v = &self.data; v.write(w, true); }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$ModelStoreData`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadModelStoreData {
-    pub model_data: Vec<Box<PTestPayloadModelEmbedded>>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadModelStoreData {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$ModelStoreData\""); w.raw(","); }
-        w.raw("\"modelData\":");
-        { let v = &self.model_data; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$Reference`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadReference {
-    pub path: JStr,
-    pub ref_type: Option<JStr>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadReference {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$Reference\""); w.raw(","); }
-        w.raw("\"path\":");
-        { let v = &self.path; w.string(v); }
-        w.raw(",\"refType\":");
-        match &self.ref_type { None => w.raw("null"), Some(v) => { w.string(v); } }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$RelationElement`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadRelationElement {
-    pub columns: Vec<JStr>,
-    pub paths: Vec<JStr>,
-    pub rows: Vec<Vec<JStr>>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadRelationElement {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$RelationElement\""); w.raw(","); }
-        w.raw("\"columns\":");
-        { let v = &self.columns; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
-        w.raw(",\"paths\":");
-        { let v = &self.paths; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
-        w.raw(",\"rows\":");
-        { let v = &self.rows; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } { w.raw("["); for (i, x) in x.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } } w.raw("]"); } }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$RelationElements`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadRelationElements {
-    pub elements: Vec<Box<PTestPayloadRelationElement>>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadRelationElements {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$RelationElements\""); w.raw(","); }
-        w.raw("\"elements\":");
-        { let v = &self.elements; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
-        w.raw(",\"sourceInformation\":");
-        match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
-        w.raw("}");
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload$RelationalCsv`
-#[derive(Clone, Debug, PartialEq)]
-pub struct PTestPayloadRelationalCsv {
-    pub tables: Vec<Box<PTestPayloadCsvTable>>,
-    pub source_information: Option<Box<SourceInfo>>,
-}
-
-impl Codec for PTestPayloadRelationalCsv {
-    fn write(&self, w: &mut Writer, exact: bool) {
-        w.raw("{");
-        if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PTestPayload$RelationalCsv\""); w.raw(","); }
-        w.raw("\"tables\":");
-        { let v = &self.tables; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
         w.raw(",\"sourceInformation\":");
         match &self.source_information { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw("}");
@@ -8577,6 +9271,32 @@ impl Codec for ColSpecArray {
     }
 }
 
+/// `com.legend.protocol.spec.DataProductAccessor`
+#[derive(Clone, Debug, PartialEq)]
+pub struct DataProductAccessor {
+    pub product: JStr,
+    pub access_point: JStr,
+    pub values: Arc<[ValueSpecification]>,
+    pub pos: Option<Box<SourceInfo>>,
+}
+
+impl Codec for DataProductAccessor {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.DataProductAccessor\""); w.raw(","); }
+        w.raw("\"product\":");
+        { let v = &self.product; w.string(v); }
+        w.raw(",\"accessPoint\":");
+        { let v = &self.access_point; w.string(v); }
+        w.raw(",\"values\":");
+        { let v = &self.values; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"pos\":");
+        match &self.pos { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.spec.EnumValue`
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnumValue {
@@ -9329,6 +10049,31 @@ impl Codec for GraphFetchLiteralSubTypeNode {
     }
 }
 
+/// `com.legend.protocol.spec.IngestAccessor`
+#[derive(Clone, Debug, PartialEq)]
+pub struct IngestAccessor {
+    pub ingest: JStr,
+    pub dataset: JStr,
+    pub qualifier: Option<IngestAccessorQualifier>,
+    pub pos: Option<Box<SourceInfo>>,
+}
+
+impl Codec for IngestAccessor {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.IngestAccessor\""); w.raw(","); }
+        w.raw("\"ingest\":");
+        { let v = &self.ingest; w.string(v); }
+        w.raw(",\"dataset\":");
+        { let v = &self.dataset; w.string(v); }
+        w.raw(",\"qualifier\":");
+        match &self.qualifier { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw(",\"pos\":");
+        match &self.pos { None => w.raw("null"), Some(v) => { v.write(w, true); } }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.protocol.spec.KeyExpression`
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyExpression {
@@ -9427,7 +10172,6 @@ pub struct NewInstanceCast {
     pub class_name: JStr,
     pub type_arguments: Arc<[TypeExpression]>,
     pub src: ValueSpecification,
-    pub target_set_id: Option<JStr>,
 }
 
 impl Codec for NewInstanceCast {
@@ -9441,8 +10185,6 @@ impl Codec for NewInstanceCast {
         { let v = &self.type_arguments; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
         w.raw(",\"src\":");
         { let v = &self.src; v.write(w, true); }
-        w.raw(",\"targetSetId\":");
-        match &self.target_set_id { None => w.raw("null"), Some(v) => { w.string(v); } }
         w.raw("}");
     }
 }
@@ -10180,9 +10922,7 @@ pub enum Element {
     PDeephavenDatabase(Box<PDeephavenDatabase>),
     PElasticsearch7Cluster(Box<PElasticsearch7Cluster>),
     PMongoDatabase(Box<PMongoDatabase>),
-    PDataQualityValidation(Box<PDataQualityValidation>),
-    PDataQualityRelationValidation(Box<PDataQualityRelationValidation>),
-    PDataQualityRelationComparison(Box<PDataQualityRelationComparison>),
+    PDataQuality(PDataQuality),
     PSchemaSet(Box<PSchemaSet>),
     PBinding(Box<PBinding>),
     PServiceStoreDefinition(Box<PServiceStoreDefinition>),
@@ -10193,6 +10933,9 @@ pub enum Element {
     PPrimitive(Box<PPrimitive>),
     POpaqueElement(Box<POpaqueElement>),
     PAssociationProjection(Box<PAssociationProjection>),
+    PIngest(Box<PIngest>),
+    PDeployment(Box<PDeployment>),
+    PDataProduct(Box<PDataProduct>),
 }
 
 impl Codec for Element {
@@ -10221,9 +10964,7 @@ impl Codec for Element {
             Element::PDeephavenDatabase(x) => x.write(w, false),
             Element::PElasticsearch7Cluster(x) => x.write(w, false),
             Element::PMongoDatabase(x) => x.write(w, false),
-            Element::PDataQualityValidation(x) => x.write(w, false),
-            Element::PDataQualityRelationValidation(x) => x.write(w, false),
-            Element::PDataQualityRelationComparison(x) => x.write(w, false),
+            Element::PDataQuality(x) => x.write(w, false),
             Element::PSchemaSet(x) => x.write(w, false),
             Element::PBinding(x) => x.write(w, false),
             Element::PServiceStoreDefinition(x) => x.write(w, false),
@@ -10234,24 +10975,9 @@ impl Codec for Element {
             Element::PPrimitive(x) => x.write(w, false),
             Element::POpaqueElement(x) => x.write(w, false),
             Element::PAssociationProjection(x) => x.write(w, false),
-        }
-    }
-}
-
-/// `com.legend.protocol.Protocol$PAssertion` (sealed)
-#[derive(Clone, Debug, PartialEq)]
-pub enum PAssertion {
-    PAssertionEqualTo(Box<PAssertionEqualTo>),
-    PAssertionEqualToJson(Box<PAssertionEqualToJson>),
-    PAssertionEqualToRelation(Box<PAssertionEqualToRelation>),
-}
-
-impl Codec for PAssertion {
-    fn write(&self, w: &mut Writer, _exact: bool) {
-        match self {
-            PAssertion::PAssertionEqualTo(x) => x.write(w, false),
-            PAssertion::PAssertionEqualToJson(x) => x.write(w, false),
-            PAssertion::PAssertionEqualToRelation(x) => x.write(w, false),
+            Element::PIngest(x) => x.write(w, false),
+            Element::PDeployment(x) => x.write(w, false),
+            Element::PDataProduct(x) => x.write(w, false),
         }
     }
 }
@@ -10332,6 +11058,7 @@ pub enum PAuthStrategy {
     PMiddleTierUserNamePassword(Box<PMiddleTierUserNamePassword>),
     PGcpWifAuth(Box<PGcpWifAuth>),
     PTrinoKerberosAuth(Box<PTrinoKerberosAuth>),
+    PPreSharedKey(Box<PPreSharedKey>),
 }
 
 impl Codec for PAuthStrategy {
@@ -10348,6 +11075,7 @@ impl Codec for PAuthStrategy {
             PAuthStrategy::PMiddleTierUserNamePassword(x) => x.write(w, false),
             PAuthStrategy::PGcpWifAuth(x) => x.write(w, false),
             PAuthStrategy::PTrinoKerberosAuth(x) => x.write(w, false),
+            PAuthStrategy::PPreSharedKey(x) => x.write(w, false),
         }
     }
 }
@@ -10472,6 +11200,24 @@ impl Codec for PCtxParamValue {
     }
 }
 
+/// `com.legend.protocol.Protocol$PDataQuality` (sealed)
+#[derive(Clone, Debug, PartialEq)]
+pub enum PDataQuality {
+    PDataQualityValidation(Box<PDataQualityValidation>),
+    PDataQualityRelationValidation(Box<PDataQualityRelationValidation>),
+    PDataQualityRelationComparison(Box<PDataQualityRelationComparison>),
+}
+
+impl Codec for PDataQuality {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        match self {
+            PDataQuality::PDataQualityValidation(x) => x.write(w, false),
+            PDataQuality::PDataQualityRelationValidation(x) => x.write(w, false),
+            PDataQuality::PDataQualityRelationComparison(x) => x.write(w, false),
+        }
+    }
+}
+
 /// `com.legend.protocol.Protocol$PDataSpaceSupport` (sealed)
 #[derive(Clone, Debug, PartialEq)]
 pub enum PDataSpaceSupport {
@@ -10509,6 +11255,11 @@ pub enum PDatasourceSpec {
     PGlobalAuroraSpec(Box<PGlobalAuroraSpec>),
     PMemSqlSpec(Box<PMemSqlSpec>),
     POracleSpec(Box<POracleSpec>),
+    PDeephavenSpec(Box<PDeephavenSpec>),
+    PKafkaSpec(Box<PKafkaSpec>),
+    PFilesSpec(Box<PFilesSpec>),
+    PSimulatedSpec(Box<PSimulatedSpec>),
+    PIcebergSpec(Box<PIcebergSpec>),
 }
 
 impl Codec for PDatasourceSpec {
@@ -10530,6 +11281,11 @@ impl Codec for PDatasourceSpec {
             PDatasourceSpec::PGlobalAuroraSpec(x) => x.write(w, false),
             PDatasourceSpec::PMemSqlSpec(x) => x.write(w, false),
             PDatasourceSpec::POracleSpec(x) => x.write(w, false),
+            PDatasourceSpec::PDeephavenSpec(x) => x.write(w, false),
+            PDatasourceSpec::PKafkaSpec(x) => x.write(w, false),
+            PDatasourceSpec::PFilesSpec(x) => x.write(w, false),
+            PDatasourceSpec::PSimulatedSpec(x) => x.write(w, false),
+            PDatasourceSpec::PIcebergSpec(x) => x.write(w, false),
         }
     }
 }
@@ -10570,6 +11326,98 @@ impl Codec for PExecutionParameters {
         match self {
             PExecutionParameters::PKeyedExecution(x) => x.write(w, false),
             PExecutionParameters::PMultiKeyedExecution(x) => x.write(w, false),
+        }
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestPreprocessor` (sealed)
+#[derive(Clone, Debug, PartialEq)]
+pub enum PIngestPreprocessor {
+    PIngestOverwriteOnSnapshot(Box<PIngestOverwriteOnSnapshot>),
+    PIngestFilterOutExactDuplicateRecords(Box<PIngestFilterOutExactDuplicateRecords>),
+    PIngestTakeMaxVersionFieldRecord(Box<PIngestTakeMaxVersionFieldRecord>),
+    PIngestTrimLeadingWhitespace(Box<PIngestTrimLeadingWhitespace>),
+    PIngestTrimTrailingWhitespace(Box<PIngestTrimTrailingWhitespace>),
+}
+
+impl Codec for PIngestPreprocessor {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        match self {
+            PIngestPreprocessor::PIngestOverwriteOnSnapshot(x) => x.write(w, false),
+            PIngestPreprocessor::PIngestFilterOutExactDuplicateRecords(x) => x.write(w, false),
+            PIngestPreprocessor::PIngestTakeMaxVersionFieldRecord(x) => x.write(w, false),
+            PIngestPreprocessor::PIngestTrimLeadingWhitespace(x) => x.write(w, false),
+            PIngestPreprocessor::PIngestTrimTrailingWhitespace(x) => x.write(w, false),
+        }
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestRetention` (sealed)
+#[derive(Clone, Debug, PartialEq)]
+pub enum PIngestRetention {
+    PIngestLast(Box<PIngestLast>),
+    PIngestLastRows(Box<PIngestLastRows>),
+}
+
+impl Codec for PIngestRetention {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        match self {
+            PIngestRetention::PIngestLast(x) => x.write(w, false),
+            PIngestRetention::PIngestLastRows(x) => x.write(w, false),
+        }
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestSchedule` (sealed)
+#[derive(Clone, Debug, PartialEq)]
+pub enum PIngestSchedule {
+    PIngestDaily(Box<PIngestDaily>),
+    PIngestEvery(Box<PIngestEvery>),
+}
+
+impl Codec for PIngestSchedule {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        match self {
+            PIngestSchedule::PIngestDaily(x) => x.write(w, false),
+            PIngestSchedule::PIngestEvery(x) => x.write(w, false),
+        }
+    }
+}
+
+/// `com.legend.protocol.Protocol$PIngestSource` (sealed)
+#[derive(Clone, Debug, PartialEq)]
+pub enum PIngestSource {
+    PIngestColumns(Box<PIngestColumns>),
+    PIngestFunction(Box<PIngestFunction>),
+}
+
+impl Codec for PIngestSource {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        match self {
+            PIngestSource::PIngestColumns(x) => x.write(w, false),
+            PIngestSource::PIngestFunction(x) => x.write(w, false),
+        }
+    }
+}
+
+/// `com.legend.protocol.Protocol$PKeepRule` (sealed)
+#[derive(Clone, Debug, PartialEq)]
+pub enum PKeepRule {
+    PKeepRows(Box<PKeepRows>),
+    PKeepFor(Box<PKeepFor>),
+    PKeepAll(Box<PKeepAll>),
+    PKeepCurrent(Box<PKeepCurrent>),
+    PKeepVersions(Box<PKeepVersions>),
+}
+
+impl Codec for PKeepRule {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        match self {
+            PKeepRule::PKeepRows(x) => x.write(w, false),
+            PKeepRule::PKeepFor(x) => x.write(w, false),
+            PKeepRule::PKeepAll(x) => x.write(w, false),
+            PKeepRule::PKeepCurrent(x) => x.write(w, false),
+            PKeepRule::PKeepVersions(x) => x.write(w, false),
         }
     }
 }
@@ -10744,28 +11592,6 @@ impl Codec for PServiceStoreElement {
         match self {
             PServiceStoreElement::PSsService(x) => x.write(w, false),
             PServiceStoreElement::PSsServiceGroup(x) => x.write(w, false),
-        }
-    }
-}
-
-/// `com.legend.protocol.Protocol$PTestPayload` (sealed)
-#[derive(Clone, Debug, PartialEq)]
-pub enum PTestPayload {
-    PTestPayloadExternalFormat(Box<PTestPayloadExternalFormat>),
-    PTestPayloadReference(Box<PTestPayloadReference>),
-    PTestPayloadRelationElements(Box<PTestPayloadRelationElements>),
-    PTestPayloadModelStoreData(Box<PTestPayloadModelStoreData>),
-    PTestPayloadRelationalCsv(Box<PTestPayloadRelationalCsv>),
-}
-
-impl Codec for PTestPayload {
-    fn write(&self, w: &mut Writer, _exact: bool) {
-        match self {
-            PTestPayload::PTestPayloadExternalFormat(x) => x.write(w, false),
-            PTestPayload::PTestPayloadReference(x) => x.write(w, false),
-            PTestPayload::PTestPayloadRelationElements(x) => x.write(w, false),
-            PTestPayload::PTestPayloadModelStoreData(x) => x.write(w, false),
-            PTestPayload::PTestPayloadRelationalCsv(x) => x.write(w, false),
         }
     }
 }
@@ -10995,6 +11821,8 @@ pub enum ValueSpecification {
     PathLiteral(Arc<PathLiteral>),
     SqlIsland(Arc<SqlIsland>),
     GqlIsland(Arc<GqlIsland>),
+    DataProductAccessor(Arc<DataProductAccessor>),
+    IngestAccessor(Arc<IngestAccessor>),
     TdsLiteral(Arc<TdsLiteral>),
     CString(Arc<CString>),
     CByteArray(Arc<CByteArray>),
@@ -11027,6 +11855,8 @@ impl Codec for ValueSpecification {
             ValueSpecification::PathLiteral(x) => x.write(w, false),
             ValueSpecification::SqlIsland(x) => x.write(w, false),
             ValueSpecification::GqlIsland(x) => x.write(w, false),
+            ValueSpecification::DataProductAccessor(x) => x.write(w, false),
+            ValueSpecification::IngestAccessor(x) => x.write(w, false),
             ValueSpecification::TdsLiteral(x) => x.write(w, false),
             ValueSpecification::CString(x) => x.write(w, false),
             ValueSpecification::CByteArray(x) => x.write(w, false),
@@ -11088,6 +11918,20 @@ impl Codec for PureTimeLiteral {
     }
 }
 
+/// `com.legend.protocol.Protocol$PTableFormat` (enum)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PTableFormat {
+    ICEBERG,
+}
+
+impl Codec for PTableFormat {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        w.raw(match self {
+            PTableFormat::ICEBERG => "\"ICEBERG\"",
+        });
+    }
+}
+
 /// `com.legend.protocol.TypeExpression$Op` (enum)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TypeExpressionOp {
@@ -11104,6 +11948,26 @@ impl Codec for TypeExpressionOp {
             TypeExpressionOp::UNION => "\"UNION\"",
             TypeExpressionOp::DIFFERENCE => "\"DIFFERENCE\"",
             TypeExpressionOp::SUBSET => "\"SUBSET\"",
+        });
+    }
+}
+
+/// `com.legend.protocol.spec.IngestAccessor$Qualifier` (enum)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IngestAccessorQualifier {
+    METADATA,
+    INCOMING,
+    MILESTONED,
+    INCOMING_MILESTONED,
+}
+
+impl Codec for IngestAccessorQualifier {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        w.raw(match self {
+            IngestAccessorQualifier::METADATA => "\"METADATA\"",
+            IngestAccessorQualifier::INCOMING => "\"INCOMING\"",
+            IngestAccessorQualifier::MILESTONED => "\"MILESTONED\"",
+            IngestAccessorQualifier::INCOMING_MILESTONED => "\"INCOMING_MILESTONED\"",
         });
     }
 }
@@ -11336,6 +12200,7 @@ impl ValueSpecification {
                 | ValueSpecification::QuotedTreeCall(_)
                 | ValueSpecification::QuotedGrammarCall(_)
                 | ValueSpecification::PathLiteral(_)
+                | ValueSpecification::DataProductAccessor(_)
                 | ValueSpecification::TdsLiteral(_)
                 | ValueSpecification::ColumnInstance(_)
                 | ValueSpecification::LambdaFunction(_)
@@ -11788,6 +12653,21 @@ impl Drop for ColSpecArray {
         }
         crate::deep_drop::hand_over(|later| {
             if !self.col_specs.is_empty() { later.push(Deferred::D24(std::mem::take(&mut self.col_specs))); }
+        });
+    }
+}
+
+impl Drop for DataProductAccessor {
+    fn drop(&mut self) {
+        if !(!self.values.is_empty())
+        {
+            return;
+        }
+        if crate::deep_drop::roomy() {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.values.is_empty() { later.push(Deferred::D21(std::mem::take(&mut self.values))); }
         });
     }
 }

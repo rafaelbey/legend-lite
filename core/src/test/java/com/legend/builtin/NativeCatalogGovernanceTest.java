@@ -206,6 +206,12 @@ class NativeCatalogGovernanceTest {
         // through the doors): sqlTrim, SQL's TRIM by name (the spaces), which the #SQL and #IQ islands write so that
         // Pure's trim takes Pure's meaning (every white-space character up to a space; register S443) -- as sqlSubstring
         // and sqlPosition above
+        // 41 -> 42 (2026-12-24, PR #535's audit: a JSON source's list of plain values): valuesIn(json, @T, @[m]), a list
+        // property's values in a document at its declared multiplicity, which the normalizer's JSON set and the store
+        // resolver's JSON frame both write (each wrote the read out in full before); legend-engine reads a document in
+        // Java and has no function for it
+        // 42 -> 41 (2026-12-29, the mapping compile's plan, item 2.11): legacyLocalProperty is deleted. A property a set
+        // maps for itself alone is read of the object, as any other
         assertTrue(Pure.INTERNAL_DESUGAR.size() <= 41,
                 "INTERNAL_DESUGAR grew: " + Pure.INTERNAL_DESUGAR);
         // +4 2026-08-16: lessThan/lessThanEqual/greaterThan/
@@ -227,7 +233,11 @@ class NativeCatalogGovernanceTest {
         // the slot join (internal IR). IN — the four *Format date shims. The
         // membership is now DERIVED-VERIFIED against the dynafunction registry
         // (DynaFnRegistryTest: SHIM rows + the translator's declared landings).
-        assertTrue(Pure.ENGINE_VOCAB_SHIMS.size() <= 12,
+        // 12 -> 14 (2026-12-24, the parity program's time-and-functions lane): arraySum and arrayToString, the engine's
+        // array_sum and array_to_string, which answer nothing over an array with no element where Pure's sum answers 0
+        // and its joinStrings the empty string; written with Pure's own functions and a test of emptiness, the SQL
+        // would read the document twice
+        assertTrue(Pure.ENGINE_VOCAB_SHIMS.size() <= 14,
                 "ENGINE_VOCAB_SHIMS grew: " + Pure.ENGINE_VOCAB_SHIMS);
         // +2 2026-09-11 (USER, upstream boundary batch 5 leg 5d): joinWithPrefix /
         // asOfJoinWithPrefix — the relation join with a right-column PREFIX, a
@@ -252,7 +262,15 @@ class NativeCatalogGovernanceTest {
         // the assert alone, and lite's == on two tables is strict (a side with no defined order is refused)
         // (the pin's move confirmed by the user the same day, "Two pins fine"; the name theirs: "Should it be
         // hasSameElements?")
-        assertTrue(Pure.LITE_SURFACE.size() <= 10,
+        // +1 2026-12-17 (USER: its design, docs/designs/2026-12-11-ema.md, signed 2026-12-18, "Land the slow ema
+        // yes"; register: ema-moving-average; census row in docs/LITE_INVENTION_CENSUS.md): ema(values, alpha) -- an
+        // ordered window's exponential moving average, a reducer refused where its values have no order. legend-pure
+        // and legend-engine have no moving average but a window's average over a frame (the simple one), so no upstream
+        // name to adopt; the user chose a name of its own over an overload of average (whose signature is upstream's,
+        // verbatim), 2026-10-25.
+        // +1 2026-12-22 (the user's ruling of 2026-11-15 on PR #107, register: erf): erf, the error function; upstream's
+        // math package stops at exp, log, sqrt, cbrt and the trigonometric functions
+        assertTrue(Pure.LITE_SURFACE.size() <= 12,
                 "LITE_SURFACE grew: " + Pure.LITE_SURFACE);
         // a fourth set, 11 names (2026-11-28, step 6B's slice 7; the user's words that day, in the slice's plan,
         // docs/records/edition-homework/step-6b/slice-7-PLAN-2026-11-28.md 10.1: "Yes to carrier", "You pick the

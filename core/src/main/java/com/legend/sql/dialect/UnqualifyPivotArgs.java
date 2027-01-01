@@ -1,10 +1,13 @@
 package com.legend.sql.dialect;
 
+import com.legend.sql.SaidColumns;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+
+import java.util.Set;
 
 /**
  * DuckDB PIVOT forbids qualified column refs inside ON/USING (remediation
@@ -22,7 +25,7 @@ final class UnqualifyPivotArgs extends SqlRewriter {
         if (!(s instanceof SqlSource.Pivot p)) {
             return s;
         }
-        return new SqlSource.Pivot(p.source(),
+        return new SqlSource.Pivot(said(p),
                 p.on().stream().map(UnqualifyPivotArgs::unqualify).toList(),
                 p.in(), p.named(),
                 p.usings().stream().map(u -> new SqlSource.Pivot.Using(
@@ -30,9 +33,17 @@ final class UnqualifyPivotArgs extends SqlRewriter {
                 p.alias(), p.outputs());
     }
 
+    /** The source of {@code p}. A pivot that groups by nothing cannot say so, and DuckDB groups by whatever else a table has:
+     *  the table's columns are said then. */
+    private static SqlSource said(SqlSource.Pivot p) {
+        return p.groups().isEmpty() && SaidColumns.ofATable(p.source(), Set.of())
+                ? new SqlSource.Subselect(SaidColumns.said(SqlSelect.starOf(p.source()), Set.of()), p.source().alias(), null)
+                : p.source();
+    }
+
     private static SqlExpr unqualify(SqlExpr e) {
         return switch (e) {
-            case SqlExpr.Column c -> new SqlExpr.Column(null, c.name(), c.type(), c.origin());
+            case SqlExpr.Column c -> c.withoutTable();
             case SqlExpr.StoredRead r -> new SqlExpr.StoredRead(
                     (SqlExpr.Column) unqualify(r.column()), r.stored());
             case SqlExpr.RowOrder ignored -> new SqlExpr.RowOrder(null);
@@ -63,8 +74,9 @@ final class UnqualifyPivotArgs extends SqlRewriter {
             case SqlExpr.JsonArrayAgg ja ->
                     new SqlExpr.JsonArrayAgg(unqualify(ja.value()),
                             ja.orderKeys().stream()
-                                    .map(k -> new SqlExpr.JsonArrayAgg.Key(
-                                            unqualify(k.expr()), k.desc()))
+                                    .map(k -> new SqlSelect.SortKey(
+                                            unqualify(k.expr()), k.ascending(),
+                                            k.nullOrder(), k.outputName()))
                                     .toList());
             case SqlAgg.Reducer r -> new SqlAgg.Reducer(r.fn(),
                     r.args().stream().map(UnqualifyPivotArgs::unqualify).toList(),

@@ -3,6 +3,8 @@
 
 package com.legend.sql;
 
+import java.util.function.UnaryOperator;
+
 /**
  * Every source alias of a query, and every reference to one, under a
  * PREFIX — the statement-wide alias uniqueness the renderers rely on
@@ -18,18 +20,28 @@ package com.legend.sql;
  */
 public final class AliasPrefix extends SqlRewriter {
 
-    private final String prefix;
+    private final UnaryOperator<String> name;
 
-    private AliasPrefix(String prefix) {
-        this.prefix = prefix;
+    private AliasPrefix(UnaryOperator<String> name) {
+        this.name = name;
     }
 
     public static SqlQuery apply(String prefix, SqlQuery q) {
-        return new AliasPrefix(prefix).rewriteRoot(q);
+        return renamed(q, alias -> prefix + alias);
+    }
+
+    /** {@code q}, each alias in it the one {@code name} gives. */
+    public static SqlQuery renamed(SqlQuery q, UnaryOperator<String> name) {
+        return new AliasPrefix(name).rewriteRoot(q);
+    }
+
+    /** {@code e}, a value read among those sources, alike. */
+    public static SqlExpr renamed(SqlExpr e, UnaryOperator<String> name) {
+        return new AliasPrefix(name).rewriteExpr(e);
     }
 
     private String p(String alias) {
-        return prefix + alias;
+        return name.apply(alias);
     }
 
     @Override
@@ -39,6 +51,9 @@ public final class AliasPrefix extends SqlRewriter {
             case SqlSource.Join j -> j;   // no alias of its own; children renamed
             case SqlSource.Table t -> new SqlSource.Table(t.name(), p(t.alias()), t.outputs(), t.call(), t.storedTypes(), t.quoting());
             case SqlSource.Cte c -> new SqlSource.Cte(c.name(), p(c.alias()), c.outputs());
+            case SqlSource.Held h -> new SqlSource.Held(h.identity(), p(h.alias()), h.outputs());
+            case SqlSource.Deployed d -> new SqlSource.Deployed(d.accessPoint(), d.deployment(), d.schema(), d.name(),
+                    d.asksItsReader(), d.arguments(), p(d.alias()), d.outputs());
             case SqlSource.SourceUrl u -> new SqlSource.SourceUrl(u.url(), p(u.alias()), u.outputs(), u.form());
             case SqlSource.RawSql r -> new SqlSource.RawSql(r.sql(), p(r.alias()), r.outputs(), r.writtenFor());
             case SqlSource.GridReport g -> new SqlSource.GridReport(g.grid(), g.part(), p(g.alias()), g.outputs());
@@ -46,6 +61,8 @@ public final class AliasPrefix extends SqlRewriter {
                     c.columnPattern(), p(c.alias()), c.outputs());
             case SqlSource.Subselect sub ->
                     new SqlSource.Subselect(sub.inner(), p(sub.alias()), sub.frameName());
+            case SqlSource.Unpivot up -> new SqlSource.Unpivot(up.rows(), up.column(), up.value(), up.name(),
+                    p(up.alias()));
             case SqlSource.Values v ->
                     new SqlSource.Values(v.rows(), v.columns(), p(v.alias()), v.outputs(), v.payload());
             case SqlSource.Pivot pv -> new SqlSource.Pivot(pv.source(), pv.on(), pv.in(), pv.named(),
@@ -61,6 +78,7 @@ public final class AliasPrefix extends SqlRewriter {
             case SqlExpr.Column c when c.table() != null ->
                     new SqlExpr.Column(p(c.table()), c.name(), c.type(), c.origin());
             case SqlExpr.Star st when st.table() != null -> new SqlExpr.Star(p(st.table()));
+            case SqlExpr.StarExcept st when st.table() != null -> new SqlExpr.StarExcept(p(st.table()), st.except());
             case SqlExpr.RowOrder ro when ro.table() != null -> new SqlExpr.RowOrder(p(ro.table()));
             default -> e;
         };

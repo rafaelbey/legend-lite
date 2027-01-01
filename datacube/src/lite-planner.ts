@@ -32,17 +32,19 @@ import { writerBodies } from '../../model-changes/src/wire.ts';
 import type { AssociationAction, ClassAction, DataSpaceAction, GridSource, ModelAnswer, ModelWriter } from './model-writer.ts';
 import type { PrintStyle } from './planner-types.ts';
 import { pureType, type Plan, type PlanColumn } from '../../engine-client/src/relation-type.ts';
-import { planParams } from '../../engine-client/src/plan-params.ts';
+import { saidInJson } from '../../engine-client/src/types.ts';
+import { statementParams } from '../../engine-client/src/plan-params.ts';
 import { declareSites } from '../../engine-client/src/declared-raises.ts';
 import type {
-  FileLoadRequest, HostOperation, ProjectDataStatements, RemoteMountRequest, SnapCopyRequest, SnapPull, SnapStreamRequest,
-  SynthesizeRequest,
+  FileLoadRequest, HostOperation, IngestPlans, IngestPlansRequest, ProjectDataStatements, RemoteMountRequest,
+  SnapCopyRequest, SnapPull, SnapStreamRequest, SynthesizeRequest,
 } from '../../engine-client/src/requests.ts';
 import { answer as answerOf, type PlannerModule } from '../../engine-client/src/legend/planner-answer.ts';
 import { callsLibrary, loadLibrary, withLibrary } from './pure-library.ts';
 import type { PlannerWorker, RequestBody, Response } from '../../engine-client/src/legend/planner-protocol.ts';
 import { allFromPlan, fromPlan, planFromAnswer, plannedProjectData, type PlannedSql, type PlanText } from '../../engine-client/src/planned-sql.ts';
 import { planning } from '../../engine-client/src/plan-guard.ts';
+import type { PlannerPort } from '../../engine-client/src/legend/wasm-grammar.ts';
 
 interface TeavmRuntime {
   load(
@@ -113,6 +115,23 @@ export class PlannerUnavailableError extends Error {
   }
 }
 
+/** A table of a model read with no mapping: an ingest's dataset, or a data product's access point. */
+export interface ProjectTable {
+  /** The ingest's path, or the data product's. */
+  readonly of: string;
+  /** The dataset's name, or the access point's id. */
+  readonly name: string;
+  readonly accessPoint: boolean;
+  /** A materialized view: a refresh lands its rows, and no file is loaded into it. */
+  readonly view: boolean;
+  /** Its rows say the days they hold for: a query may ask it for one. */
+  readonly businessDates: boolean;
+  /** The deployments a query on it runs on. */
+  readonly on: readonly string[];
+  /** Why there is none; null where there is one. */
+  readonly why: string | null;
+}
+
 /** What a planner and the planners `withModel` made from it share. */
 interface Transport {
   module: Promise<PlannerModule> | undefined;
@@ -145,35 +164,62 @@ export interface TsNode {
   readonly [part: string]: unknown;
 }
 
+/** A node of a plan as a grid reads it (PlanJson): its kind, its columns, its statement, and a sequence's steps. */
+interface GridPlanNode {
+  readonly _type?: string;
+  readonly columns?: readonly { readonly name: string; readonly type: string; readonly slot?: string | null }[];
+  readonly sql?: { readonly statement: string; readonly request?: unknown;
+    readonly target?: { readonly database?: { readonly _type?: string } };
+    readonly slots?: readonly { readonly parameter: string; readonly binding: { readonly _type: string; readonly digest?: string } }[];
+    readonly content?: Readonly<Record<string, string>> };
+  readonly steps?: readonly GridPlanNode[];
+}
+
 /**
  * A query's plan as a grid runs it (lite API v1's `query/plan` answer, `{plan}`: lite's execution plan, PlanJson): the
  * statement that answers, its columns, and the values it binds -- read ONCE here from the plan (plan-params.ts: each
  * data: payload from the statement's content by its digest, verified; any other slot refused by name: the tenets
  * audit's M3), its raise sites declared (declared-raises.ts). A plan a grid cannot run as its one statement is refused
  * by name, as the planner's text plan refused it (QueryPlan, beyondItsText): a program of steps, a value the program
- * wrote, a pivot whose keys are read first, a statement on the system catalog, a file: source's path.
+ * wrote, a pivot whose keys are read first, a statement on the system catalog, a file: source's path. A statement its
+ * database reads as a binary protocol (Deephaven's) carries its request, carried here unread beside its text: the
+ * session that sends it reads it (relation-type.ts Plan.request). So does each step of a Deephaven plan of steps -- a
+ * grid's base, a relation `let` kept as a statement of its own before the answer that reads it
+ * (docs/designs/2026-12-18-deephaven-landing-phase-5.md) -- carried unread for the session, which runs the plan whole
+ * (relation-type.ts Plan.steps): the one program of steps a grid runs.
  */
 export function gridPlan(answer: string, subject: Lambda | string): Plan {
-  const plan = (JSON.parse(answer) as { plan?: unknown }).plan as {
-    readonly root?: { readonly _type?: string; readonly columns?: readonly { readonly name: string; readonly type: string }[];
-      readonly sql?: { readonly statement: string; readonly target?: { readonly database?: { readonly _type?: string } };
-        readonly slots?: readonly { readonly binding: { readonly _type: string } }[] } };
-  } | undefined;
-  const root = plan?.root;
+  const plan = (JSON.parse(answer) as { plan?: unknown }).plan as { readonly root?: GridPlanNode } | undefined;
+  let root = plan?.root;
   if (plan === undefined || root === undefined) throw new PlanError('the planner answered no plan', subject);
   const refused = (why: string): never => { throw new PlanError(`a grid runs a plan's one statement, and this query's plan ${why}`, subject); };
-  if (root._type === 'sequence') refused('is a program of steps (a write, or a statement\'s shared relations made as tables ahead of it)');
+  // a plan of steps whose every statement carries its request (Deephaven's: each step before the answer a table it
+  // reads): its answer, its last step, read here; its steps' requests carried unread
+  const steps = root.steps?.every((s) => s.sql?.request) ? root.steps : undefined;
+  // a program of no steps stays the sequence, refused below by name
+  if (steps) root = steps.at(-1) ?? root;
+  if (root._type === 'sequence') {
+    refused('is a program of steps (a write, a statement\'s shared relations made as tables ahead of it, or a relation'
+      + ' let kept as a table of its own on a database whose made tables keep themselves current)');
+  }
   if (root._type === 'constant') refused('answers a value the program wrote, sending no statement');
   if (root._type === 'keyed') refused('is a pivot whose columns the data names: it reads its keys first, then its body per key');
   if (root._type !== 'tdsResult' || root.sql === undefined || root.columns === undefined) refused(`is a ${String(root._type)}`);
   const sql = root.sql!;
+  // the answer's statement read for what no grid sends; a step needs no reading: each carries a Deephaven request, on
+  // a Deephaven server, never the process's catalog, and binds no value (the dialect refuses a plan parameter by name,
+  // sql/dialect/Deephaven.java `placeholder`), so its request is sent as the planner wrote it
   if (sql.target?.database?._type === 'system') refused('reads the system metamodel store, on the process\'s catalog, not the runtime\'s connection');
   if ((sql.slots ?? []).some((slot) => slot.binding._type === 'source')) refused('binds a file: source\'s path');
   // the raises its statement can send, worded by the planner (declared-raises.ts; phase D's option (D), 2026-11-15)
   declareSites(plan, 'a plan');
-  const params = planParams(plan);
-  return { sql: fromPlan(sql.statement), columns: root.columns!.map((c) => ({ name: c.name, type: pureType(c.type) })),
-    ...(params.length > 0 ? { params } : {}) };
+  const params = statementParams(sql);
+  // the statement as its database reads it, where that is a binary protocol (relation-type.ts Plan.request, PlanJson
+  // v63: a Deephaven statement's request), carried unread for the session that sends it; its text stays the readable
+  // form
+  return { sql: fromPlan(sql.statement), columns: root.columns!.map((c) => ({ name: c.name, type: pureType(c.type), ...(saidInJson(c) && { slot: c.slot }) })),
+    ...(params.length > 0 ? { params } : {}), ...(sql.request != null ? { request: sql.request } : {}),
+    ...(steps ? { steps: steps.slice(0, -1).map((s) => s.sql!.request) } : {}) };
 }
 
 /** `query/plan`'s answer (`{"plan":<PlanJson>}`, as the boundary writes it) as its plan's own text, its numbers' digits
@@ -582,8 +628,9 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
   async pullRequest(query: Lambda): Promise<SnapPull> {
     const over = await this.#over(query);
     if (over !== this) return over.pullRequest(query);
-    const { lambda, model, runtime } = await this.planRequest(query);
-    return { lambda, model, runtime };
+    const { lambda, runtime } = await this.planRequest(query);
+    // this planner's own text: the library is in it where the query calls it (`#over`), and `planRequest`'s apart from it
+    return { lambda, model: this.#options.model, runtime };
   }
 
   /** A plan's answer (`query/plan`'s, tagged) read as this planner reads its own: its SQL and the compiler's columns. */
@@ -642,6 +689,33 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
     return JSON.parse(decode(await this.#call({ kind: ACTIONS[action], request: body }), body)) as ModelAnswer;
   }
 
+  /**
+   * One Deephaven planning operation (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8; planner.Boundary.deephaven lists
+   * them), answered by this planner's module as the module tags it. Planning alone: what a Deephaven session sends is
+   * its runtime's, from the plans (engine-client's deephaven.ts), never asked here.
+   */
+  deephaven(op: string, args: Readonly<Record<string, unknown>>): Promise<string> {
+    return this.#call({ kind: 'deephaven', op, args: JSON.stringify(args) });
+  }
+
+  /** This planner's module as a port of the planner protocol: what engine-client's own client of it asks (wasm-grammar.ts). */
+  readonly port: PlannerPort = { ask: (request) => this.#call(request) };
+
+  /** A model's tables -- its ingests' datasets, its data products' access points -- each with the deployments that load it. */
+  async tables(model: string): Promise<readonly ProjectTable[]> {
+    return (await this.landed(model)).tables;
+  }
+
+  /** Those tables, and the deployments among theirs a page reads from a history, each with the database it is in. */
+  async landed(model: string): Promise<{ readonly tables: readonly ProjectTable[]; readonly histories: Readonly<Record<string, string>> }> {
+    return JSON.parse(decode(await this.deephaven('tables', { model }), model)) as Awaited<ReturnType<LitePlanner['landed']>>;
+  }
+
+  /** The properties of the class `objects` reads (`t::Order.all()`) that `mapping` maps, its queries run on `runtime`. */
+  async mapped(model: string, mapping: string, runtime: string, objects: Lambda): Promise<readonly string[]> {
+    return (JSON.parse(decode(await this.deephaven('mapped', { model, mapping, runtime, lambda: toJson(objects) }), model)) as { properties: string[] }).properties;
+  }
+
   /** Where this planner's queries are planned from: its model, and the runtime they run on. */
   source(): GridSource {
     return { model: this.#options.model, runtime: this.#options.runtime };
@@ -684,19 +758,21 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
   }
 
   /**
-   * Over a mapping, the query as Query sends it: `->from(mapping, runtime)` outermost. Without
-   * one the runtime travels beside the query, as it always has here.
+   * Over a mapping, the query as Query sends it: `->from(mapping, runtime)` outermost on its answer, its last statement
+   * (a grid's query reads its base as a `let` before it: runner.ts letBased). Without one the runtime travels beside the
+   * query, as it always has here.
    */
   #overMapping(query: Lambda): Lambda {
     const mapping = this.#options.mapping;
-    const body = query.body[0];
-    if (mapping === undefined || body === undefined || query.body.length !== 1) return query;
-    return lambda(query.parameters, fn('from', body, element(mapping), element(this.#options.runtime)));
+    const body = query.body.at(-1);
+    if (mapping === undefined || body === undefined) return query;
+    return lambda(query.parameters, ...query.body.slice(0, -1), fn('from', body, element(mapping), element(this.#options.runtime)));
   }
 
-  /** A model's elements, as the compiler reads its text (the boundary's modelElements; H2): data spaces, enumerations. */
-  async modelElements(text: string): Promise<unknown[]> {
-    const json = decode(await this.#call({ kind: 'modelElements', request: JSON.stringify({ model: text }) }), text);
+  /** A model's elements, as the compiler reads its text (the boundary's modelElements; H2): data spaces, enumerations --
+   *  those of `kinds` alone, where given (each a protocol `_type`): the rest are neither written nor sent. */
+  async modelElements(text: string, kinds?: readonly string[]): Promise<unknown[]> {
+    const json = decode(await this.#call({ kind: 'modelElements', request: JSON.stringify({ model: text, ...(kinds ? { kinds } : {}) }) }), text);
     const elements = (JSON.parse(json) as { elements?: unknown }).elements;
     if (!Array.isArray(elements)) throw new PlanError('the model came back without elements', text);
     return elements;
@@ -752,6 +828,23 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
    */
   async synthesize(request: SynthesizeRequest): Promise<PlanText> {
     return planFromAnswer(decode(await this.#call({ kind: 'synthesize', request: JSON.stringify(request) }), `the rows made for ${request.table}`));
+  }
+
+  /**
+   * How datasets' rows land, as plans (Boundary.ingestPlans: an ingest's make, land and keep, the desk roadmap's C0), each
+   * table's in the request's order: PlanJson's text the hosts' runner runs (runLoad) -- never a row.
+   */
+  async ingestPlans(request: IngestPlansRequest): Promise<IngestPlans[]> {
+    const answer = JSON.parse(decode(await this.#call({ kind: 'ingestPlans', request: JSON.stringify(request) }),
+      `the landing of ${request.tables.map((t) => t.table).join(', ')}`)) as
+      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null;
+        readonly reads: readonly string[] | null }[];
+    return answer.map((a) => ({
+      make: planFromAnswer(a.make),
+      land: planFromAnswer(a.land),
+      keep: a.keep === null || a.keepEvery === null ? null : { plan: planFromAnswer(a.keep), every: a.keepEvery },
+      ...(a.reads === null || a.reads === undefined ? {} : { reads: a.reads }),
+    }));
   }
 
   /**

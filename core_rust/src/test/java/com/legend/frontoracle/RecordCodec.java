@@ -168,6 +168,9 @@ final class RecordCodec {
             first = false;
         }
         for (RecordComponent c : r.getClass().getRecordComponents()) {
+            if (derived(r.getClass(), c.getName())) {
+                continue;
+            }
             if (!first) {
                 out.append(',');
             }
@@ -183,6 +186,32 @@ final class RecordCodec {
             value(out, v, c.getGenericType());
         }
         out.append('}');
+    }
+
+    /**
+     * THE DERIVED COMPONENTS (stage R, 2027-01-01): a record component that is a pure function of the text its door
+     * was given, so it does NOT travel in the codec -- the writer writes no key for it, the schema lists none, the
+     * Rust record has no field, and the shim's reader computes it from the text the shadow was handed
+     * ({@code FrontRead.lineStart}). ONE component, named by its record and its name, never by its type: main's
+     * {@code PmcdParser.Parsed.lineStart} (an {@code IntUnaryOperator}: the offset each 1-based line of the text
+     * starts at, -1 for a line the text has not; {@code TokenStream.lineStart}, {@code PmcdParser.java:122-124, :222}
+     * at main e1ec68ff6f). Any other component of a type the codec has no rule for still stops the generator and the
+     * writer (AGENTS.md invariant 4).
+     */
+    static boolean derived(Class<?> record, String component) {
+        return record.getName().equals("com.legend.parser.PmcdParser$Parsed") && component.equals("lineStart");
+    }
+
+    /** {@code record}'s components the codec carries: all but the {@link #derived} ones, in canonical order. */
+    static RecordComponent[] coded(Class<?> record) {
+        RecordComponent[] all = record.getRecordComponents();
+        List<RecordComponent> out = new java.util.ArrayList<>(all.length);
+        for (RecordComponent rc : all) {
+            if (!derived(record, rc.getName())) {
+                out.add(rc);
+            }
+        }
+        return out.toArray(new RecordComponent[0]);
     }
 
     /** A class's tag: its binary name without the {@code com.legend.} prefix. */
@@ -273,6 +302,9 @@ final class RecordCodec {
             if (c.isRecord()) {
                 List<String[]> comps = new java.util.ArrayList<>();
                 for (RecordComponent rc : c.getRecordComponents()) {
+                    if (derived(c, rc.getName())) {
+                        continue;
+                    }
                     comps.add(new String[] {rc.getName(), rc.getGenericType().getTypeName()});
                     todo.push(rc.getGenericType());
                 }

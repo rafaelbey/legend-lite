@@ -203,6 +203,81 @@ class KnowledgeLayerTest {
         assertTrue(k.isSubtype("w::Leaf", "w::Named"));
     }
 
+    private static List<String> names(List<ClassDefinition> classes) {
+        return classes.stream().map(ClassDefinition::qualifiedName).toList();
+    }
+
+    @Test
+    @DisplayName("kernel: the resolution order is legend-pure's (C3), not the nearest-first walk, where two"
+            + " supertypes meet")
+    void resolutionOrderIsTheC3Linearization() {
+        // Person extends A, B; A extends C; B and C extend D (legend-engine prints [Person, A, C, B, D, Any])
+        ParsedModel parsed = new ParsedModel(List.of(
+                cls("w::D"),
+                cls("w::C", new TypeExpression.NameRef("w::D")),
+                cls("w::A", new TypeExpression.NameRef("w::C")),
+                cls("w::B", new TypeExpression.NameRef("w::D")),
+                cls("w::Person", new TypeExpression.NameRef("w::A"), new TypeExpression.NameRef("w::B")),
+                cls("w::Alone")),
+                com.legend.model.ImportScope.empty());
+        KnowledgeLayer k = ModelBuilder.from(parsed).knowledge();
+        assertEquals(List.of("w::Person", "w::A", "w::C", "w::B", "w::D"), names(k.resolutionOrder("w::Person")));
+        assertEquals(List.of("w::Person", "w::A", "w::B", "w::C", "w::D"), names(k.lineage("w::Person")),
+                "the nearest-first walk differs: that is why the sentence asks the resolution order");
+        assertEquals(List.of("w::A", "w::C", "w::D"), names(k.resolutionOrder("w::A")), "a chain is the chain");
+        assertEquals(List.of("w::Alone"), names(k.resolutionOrder("w::Alone")));
+        assertThrows(IllegalStateException.class, () -> k.resolutionOrder("w::Nobody"),
+                "loud for a class the index cannot answer");
+    }
+
+    @Test
+    @DisplayName("kernel: a hierarchy with no resolution order, and a class that extends itself, end the walk")
+    void resolutionOrderEndsOnAHierarchyWithNone() {
+        // X extends A, B and Y extends B, A: no order keeps both; Z extends X, Y has none
+        ParsedModel parsed = new ParsedModel(List.of(
+                cls("w::A"),
+                cls("w::B"),
+                cls("w::X", new TypeExpression.NameRef("w::A"), new TypeExpression.NameRef("w::B")),
+                cls("w::Y", new TypeExpression.NameRef("w::B"), new TypeExpression.NameRef("w::A")),
+                cls("w::Z", new TypeExpression.NameRef("w::X"), new TypeExpression.NameRef("w::Y")),
+                cls("w::Self", new TypeExpression.NameRef("w::Self"))),
+                com.legend.model.ImportScope.empty());
+        KnowledgeLayer k = ModelBuilder.from(parsed).knowledge();
+        List<String> order = names(k.resolutionOrder("w::Z"));
+        assertEquals("w::Z", order.get(0));
+        assertEquals(java.util.Set.of("w::Z", "w::X", "w::Y", "w::A", "w::B"), java.util.Set.copyOf(order));
+        assertEquals(5, order.size(), "each class once");
+        assertEquals(List.of("w::Self"), names(k.resolutionOrder("w::Self")));
+    }
+
+    @Test
+    @DisplayName("kernel: Any written as a supertype is the top every class has: the loud walks stop below it")
+    void anyWrittenAsASupertypeIsTheTop() {
+        // `Class A extends Any` is `Class A` (legend-engine compiles both alike); Any is no class of a model, and
+        // the loud walks failed on it ("class unresolved on a hierarchy walk") wherever such a class was mapped
+        TypeExpression any = new TypeExpression.NameRef(com.legend.compiler.element.type.PlatformTypes.ANY);
+        ParsedModel parsed = new ParsedModel(List.of(
+                cls("w::A", any),
+                cls("w::B", new TypeExpression.NameRef("w::A")),
+                cls("w::C", new TypeExpression.NameRef("w::A"), any)),
+                com.legend.model.ImportScope.empty());
+        KnowledgeLayer k = ModelBuilder.from(parsed).knowledge();
+        assertEquals(List.of("w::A"), names(k.lineage("w::A")));
+        assertEquals(List.of("w::B", "w::A"), names(k.lineage("w::B")));
+        assertEquals(List.of("w::C", "w::A"), names(k.lineage("w::C")));
+        assertEquals(List.of("w::C", "w::A"), names(k.resolutionOrder("w::C")));
+        assertEquals(List.of("w::B", "w::A"), List.copyOf(k.ancestorsAndSelf("w::B")));
+        assertEquals(List.of("w::A"), List.copyOf(k.ancestorsAndSelf("w::A")));
+        // and the three that look a member up: a name no class of the hierarchy has is not found, never a failure
+        // of the walk (the first fix reached the name walks alone; a mapping line naming no property found this)
+        for (String cls : List.of("w::A", "w::B", "w::C")) {
+            ClassDefinition cd = k.hierarchyClass(cls).orElseThrow();
+            org.junit.jupiter.api.Assertions.assertNull(k.propertyType(cd, "nope"), cls);
+            org.junit.jupiter.api.Assertions.assertNull(k.propertyDef(cd, "nope"), cls);
+            org.junit.jupiter.api.Assertions.assertNull(k.derivedInline(cd, "nope"), cls);
+        }
+    }
+
     // ==================================================================
     // Step 3d — the store family
     // ==================================================================

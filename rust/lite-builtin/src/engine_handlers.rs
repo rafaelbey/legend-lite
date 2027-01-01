@@ -2,9 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! `EngineHandlers`: the engine's bare-name function surface (core's `engine-handlers.tsv`, written by
-//! //spec:gen_engine_handlers from the engine's `Handlers.java` and read here as the same committed file), each name
-//! with its signature ids, joined by id to the platform's declarations (the catalog's natives, then the prelude's
-//! functions), and the platform's own surface (`Pure.liteSurfaceFunctions`) joined the same way.
+//! //spec:gen_engine_handlers from the engine's `Handlers.java` and the compiler extensions that add handlers to it,
+//! and read here as the same committed file), each name with its signature ids and the file that registers each,
+//! joined by id to the platform's declarations (the catalog's natives, then the prelude's functions), and the
+//! platform's own surface (`Pure.liteSurfaceFunctions`) joined the same way.
+//!
+//! Stage R, R2 (2027-01-01, main e1ec68ff6f): the file has THREE columns (`name id source`) and the census of what
+//! the platform declares nowhere is two lists, by the row's source (`EngineHandlers.java`'s static initializer: a
+//! `Handlers` row's id to `undeclaredIds()`, any other to `undeclaredExtensionIds()`). NOT REPLAYED YET (stage R, R3):
+//! what main's initializer computes besides -- `PACKAGES` and `lastNameReadAt`, the `Undeclared`/`Parameter` records
+//! read off each undeclared id (`parametersOf`, and its refusal of an id off legend-pure's FunctionDescriptor
+//! grammar) and `undeclaredAt` -- has no twin here and no caller in Rust.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -22,8 +30,12 @@ pub struct EngineHandlers {
     fqns_index: HashMap<String, usize>,
     ids_index: HashMap<String, usize>,
     undeclared: Vec<String>,
+    undeclared_by_extensions: Vec<String>,
     unmatched_surface: Vec<String>,
 }
+
+/// The source column of Handlers.java's own rows (`EngineHandlers.CORE`).
+const CORE: &str = "Handlers";
 
 static HANDLERS: LazyLock<EngineHandlers> = LazyLock::new(build);
 
@@ -52,19 +64,21 @@ fn build() -> EngineHandlers {
         fqns_index: HashMap::new(),
         ids_index: HashMap::new(),
         undeclared: Vec::new(),
+        undeclared_by_extensions: Vec::new(),
         unmatched_surface: Vec::new(),
     };
     for line in TABLE.split('\n') {
-        if line.trim().is_empty() || line.starts_with('#') || line == "name\tid" {
+        if line.trim().is_empty() || line.starts_with('#') || line == "name\tid\tsource" {
             continue;
         }
+        // Java's `line.split("\t", -1)`: every field, a trailing empty one too
         let c: Vec<&str> = line.split('\t').collect();
-        if c.len() != 2 {
-            panic!("engine-handlers.tsv: expected 2 columns (name, id): {line}");
+        if c.len() != 3 {
+            panic!("engine-handlers.tsv: expected 3 columns (name, id, source): {line}");
         }
         let fqn = declared.get(c[1]).cloned();
         if fqn.is_none() {
-            h.undeclared.push(c[1].to_owned());
+            if c[2] == CORE { &mut h.undeclared } else { &mut h.undeclared_by_extensions }.push(c[1].to_owned());
         }
         h.add(c[0], c[1], fqn);
     }
@@ -116,9 +130,15 @@ impl EngineHandlers {
         self.ids.iter().map(|(n, _)| n.as_str())
     }
 
-    /// `EngineHandlers.undeclaredIds()`: the engine's ids the platform declares nowhere.
+    /// `EngineHandlers.undeclaredIds()`: Handlers.java's signature ids the platform declares nowhere.
     pub fn undeclared_ids(&self) -> &[String] {
         &self.undeclared
+    }
+
+    /// `EngineHandlers.undeclaredExtensionIds()`: the compiler extensions' signature ids the platform declares
+    /// nowhere (their own census, beside Handlers.java's).
+    pub fn undeclared_extension_ids(&self) -> &[String] {
+        &self.undeclared_by_extensions
     }
 
     /// `EngineHandlers.unmatchedSurface()`: the platform's surface ids no declaration carries.

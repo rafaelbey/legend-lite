@@ -158,6 +158,11 @@ class FixtureAdjudicationTest {
                     // island (1), a declared lite extension upstream has no
                     // parser for (OWN_CORPUS_DECISIONS §14)
                     "Can'X'IQ' available ones: [GQL,SQL,>,TDS]",
+                    // the desk's data products, 2026-10-29 (REVIEWED): Legend's
+                    // ###Lakehouse, its grammar closed, read by lite's own
+                    // (OWN_CORPUS_DECISIONS §16) -- the engine's public parser
+                    // has no section parser for it
+                    "'X' is not a known section parser",
                     // the TIMESTAMP_NS column type, 2026-11-13 (REVIEWED, the
                     // final audit's item 2; docs/SEMANTICS_REGISTER.md S64):
                     // a declared lite ###Relational grammar extension the
@@ -179,7 +184,19 @@ class FixtureAdjudicationTest {
                                 // INTERNAL error (IllegalStateException),
                                 // not a parse error — printed above as
                                 // [lite-internal]; a real defect to fix
+                                // (fixed 2026-12-19: the door raises the
+                                // engine's compile error, a ModelException
+                                // of CompileKind.ASSOCIATION_PROPERTIES;
+                                // still no parse error, so still printed
+                                // there, and still refused a phase before
+                                // the engine refuses it)
                     "ElementParserTest.java", 4,
+                    // 2026-12-19 (the crash fixes after compile parity, REVIEWED against the pin): the test of that
+                    // compile error, an association of one property and one of three, each of which the engine's
+                    // parser reads and its compiler refuses ("Expected 2 properties for an association",
+                    // AssociationCompilerExtension.java:74); lite's door refuses them in the same words, as
+                    // ElementParserTest's two are
+                    "ReferenceIntegrityTest.java", 2,
                     // 2026-10-21 (REVIEWED, the reference checks): the text door's test of a record the model cannot
                     // represent -- an Operation union naming no member set, which the engine's parser reads and its
                     // compiler makes an empty union of (ClassMappingSecondPassBuilder.java:89-100); lite's door

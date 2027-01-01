@@ -302,6 +302,13 @@ class Grids(unittest.TestCase):
             self.assertEqual(sorted(out.qty.dropna().tolist()), [1])
             self.assertEqual(int(out.qty.isna().sum()), 1)
 
+    def test_its_rows_and_its_view_have_each_value_of_a_column_of_several_kinds(self):
+        frame = pd.DataFrame({"qty": [1, 2, 3, 4]})
+        grid = self.page.grid(frame, name="trades_either")
+        grid.calculate("either", "if($x.qty > 2, |$x.qty->toOne(), |if($x.qty == 1, |'say \"few\"', |[]))")
+        for out in (grid.view().to_pandas(), grid.to_pandas()):
+            self.assertEqual(repr(out.sort_values("qty").either.tolist()), repr(['say "few"', None, 3, 4]))
+
     def test_an_integer_past_64_bits_stays_exact_in_its_view(self):
         frame = pd.DataFrame({"k": ["a", "a"], "n": [2**63 - 1, 2**63 - 1]})
         out = self.page.grid(frame, name="trades_wide", rows=["k"], measures={"n": "sum"}).view().to_pandas()
@@ -471,7 +478,7 @@ class Files(unittest.TestCase):
     def tables(self, name):
         return self.frames.connection._con.execute(
             "SELECT count(*) FROM duckdb_tables() WHERE lower(table_name) = lower(?)", [name]
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
     def test_the_engine_says_it_takes_files(self):
         answer = self.engine.answer("GET", "/services.json", "", None)
@@ -498,7 +505,7 @@ class Files(unittest.TestCase):
         self.assertEqual((first["table"], second["table"]), ("files_data", "files_data_2"))
         # the first page letting its file go drops its own table, never the other page's
         self.assertEqual(self.send("/forget.json", {"name": "data.csv", "table": "files_data"}).status, 204)
-        self.assertEqual(self.frames.connection._con.execute("SELECT count(*) FROM files_data_2").fetchone()[0], 2)
+        self.assertEqual(self.frames.connection._con.execute("SELECT count(*) FROM files_data_2").fetchall()[0][0], 2)
         with self.frames.serving() as models:
             self.assertIn("files_data_2", models)
 
@@ -658,7 +665,9 @@ class Files(unittest.TestCase):
         # unchanged, it is read and kept as before
         said = self.engine.read_file(path, "moving.csv")
         self.addCleanup(self.engine.forget_read, said)
-        self.assertEqual(self.frames.connection._con.execute(f"SELECT count(*) FROM {said['table']}").fetchone()[0], 2)
+        self.assertEqual(
+            self.frames.connection._con.execute(f"SELECT count(*) FROM {said['table']}").fetchall()[0][0], 2
+        )
 
     def test_without_its_bundle_reading_a_file_says_so_never_hides_it(self):
         import os
@@ -759,14 +768,14 @@ class Remote(unittest.TestCase):
                 self.assertEqual(answer.status, 200, answer.body[:300])
                 model = json.loads(answer.body)["model"]
                 self.assertEqual(
-                    self.frames.connection._con.execute(f"SELECT count(*) FROM {name}").fetchone()[0], count
+                    self.frames.connection._con.execute(f"SELECT count(*) FROM {name}").fetchall()[0][0], count
                 )
                 with self.frames.serving() as models:
                     self.assertEqual(models[name], model)
         # read with the extension the wheel carries, from its folder: none was downloaded
         httpfs = self.frames.connection._con.execute(
             "SELECT loaded, install_path FROM duckdb_extensions() WHERE extension_name = 'httpfs'"
-        ).fetchone()
+        ).fetchall()[0]
         self.assertTrue(httpfs[0])
         # as the system compares paths (Windows: whatever the case of the drive letter, either slash), links not
         # followed (the runfiles are links on macOS and Linux)
@@ -797,12 +806,12 @@ class Remote(unittest.TestCase):
         )
         self.assertEqual(answer.status, 200, answer.body[:300])
         self.assertNotIn(sentinel.encode("utf-8"), answer.body)
-        self.assertEqual(self.frames.connection._con.execute("SELECT count(*) FROM remote_keyed").fetchone()[0], 2)
+        self.assertEqual(self.frames.connection._con.execute("SELECT count(*) FROM remote_keyed").fetchall()[0][0], 2)
         # the database's own listing redacts the secret (an access key's id it shows, as AWS does)
         name, persistent, scope, written = self.frames.connection._con.execute(
             "SELECT name, persistent, scope, secret_string LIKE ? FROM duckdb_secrets() WHERE name = 'datacube_s3_remote_keyed'",
             ["%" + sentinel + "-secret%"],
-        ).fetchone()
+        ).fetchall()[0]
         self.assertEqual((name, persistent, scope, written), ("datacube_s3_remote_keyed", False, [url], False))
 
     def test_a_presigned_url_is_bound_to_each_reads_connection_never_written(self):
@@ -817,7 +826,7 @@ class Remote(unittest.TestCase):
         self.assertEqual(answer.status, 200, answer.body[:300])
         text = self.frames.connection._con.execute(
             "SELECT sql FROM duckdb_views() WHERE view_name = 'remote_signed'"
-        ).fetchone()[0]
+        ).fetchall()[0][0]
         self.assertNotIn(sentinel, text)
         self.assertIn("getvariable", text)
         # two reads, two cursors: each reads the file through the setting replayed on it
@@ -909,7 +918,7 @@ class Remote(unittest.TestCase):
             with self.subTest(extension=extension):
                 loaded, path = self.frames.connection._con.execute(
                     "SELECT loaded, install_path FROM duckdb_extensions() WHERE extension_name = ?", [extension]
-                ).fetchone()
+                ).fetchall()[0]
                 self.assertTrue(loaded)
                 self.assertTrue(os.path.normcase(os.path.abspath(path)).startswith(carried + os.sep), path)
 
@@ -960,7 +969,7 @@ class Remote(unittest.TestCase):
     def test_a_database_of_the_persons_own_is_left_as_they_keep_it(self):
         import duckdb
 
-        own = duckdb.connect()
+        own = duckdb.connect(config={"disabled_optimizers": "projection_pullup"})
         engine = Engine(ll.Frames(connection=own), headless=datacube._session.headless)
         self.assertFalse(json.loads(engine.answer("GET", "/services.json", "", None).body)["remote"])
         self.assertEqual(
@@ -979,7 +988,7 @@ class Remote(unittest.TestCase):
             "POST", "/forget.json", "", json.dumps({"name": "desks.csv", "table": "remote_kept"})
         )
         self.assertEqual(answer.status, 404)
-        self.assertEqual(self.frames.connection._con.execute("SELECT count(*) FROM remote_kept").fetchone()[0], 2)
+        self.assertEqual(self.frames.connection._con.execute("SELECT count(*) FROM remote_kept").fetchall()[0][0], 2)
 
     def test_without_the_extensions_the_engine_reads_no_remote_file(self):
         from unittest import mock
@@ -1316,20 +1325,21 @@ class OneRead(unittest.TestCase):
         with self.frames.reading():
             self.assertEqual(self.rows("SELECT count(*) AS n FROM trades"), [{"n": 6}])
 
-    def test_the_read_ends_by_the_failure_that_aborted_it_never_one_refused_before_it(self):
-        # the C4 audit's M4, 2026-11-13: a table not there (a catalog's refusal) leaves DuckDB's transaction standing; a
-        # value that does not convert after it aborts it -- and the read's later queries name THAT one, never the first
+    def test_the_read_ends_by_its_first_failure_never_one_after_it(self):
+        # the C4 audit's M4, 2026-11-13, on DuckDB 2 (2.0.1, measured 2026-12-20): a table not there (a catalog's
+        # refusal) aborts DuckDB 2's transaction, as every failing statement does (1.5 left it standing, and the read
+        # went on) -- so the read ends there, and its later queries, a value that does not convert among them, name THAT
+        # one, never one after it
         with self.frames.reading():
             with self.assertRaisesRegex(Exception, "Catalog"):
                 self.rows("SELECT * FROM no_such_table")
-            with self.assertRaisesRegex(Exception, "Conversion"):
-                self.rows("SELECT CAST('x' AS INTEGER) AS n")
-            with self.assertRaises(Exception) as ended:
-                self.rows("SELECT count(*) AS n FROM trades")
-            self.assertRegex(
-                str(ended.exception), r"this read ended at the failure that aborted its transaction \(Conversion"
-            )
-            self.assertNotRegex(str(ended.exception), r"ran \(Catalog")
+            for later in ("SELECT CAST('x' AS INTEGER) AS n", "SELECT count(*) AS n FROM trades"):
+                with self.assertRaises(Exception) as ended:
+                    self.rows(later)
+                self.assertRegex(
+                    str(ended.exception), r"this read ended at the failure that aborted its transaction \(Catalog"
+                )
+                self.assertNotRegex(str(ended.exception), r"Conversion")
 
     def test_a_refusal_after_the_abort_never_replaces_the_failure_that_ended_the_read(self):
         # the follow-up audit's G3, 2026-11-14: after a value that does not convert aborts the transaction, DuckDB still
@@ -1407,30 +1417,32 @@ class OneRead(unittest.TestCase):
                     order,
                 )
 
-    def test_a_file_the_database_may_not_touch_never_ends_the_read_nor_names_its_end(self):
-        # the C4 final fix round's B1, 2026-11-14: a PermissionException is refused before its statement runs -- it
-        # leaves the transaction standing (the next statement runs, measured on the pinned DuckDB) -- and DuckDB raises
-        # it as itself after an abort too: first, the read goes on and the failure that then aborts it names the end;
-        # after the abort, it never replaces that failure
-        for n, order in enumerate(("the refusal first", "the conversion first")):
+    def test_a_file_the_database_may_not_touch_ends_the_read_only_where_it_comes_first(self):
+        # the C4 final fix round's B1, 2026-11-14, on DuckDB 2 (2.0.1, measured 2026-12-20): a PermissionException is
+        # refused before its statement runs, and it aborts DuckDB 2's transaction, as every failing statement does (1.5
+        # left it standing, and the read went on); DuckDB raises it as itself after an abort too. First, it ends the
+        # read, named by it; after a value that does not convert ended the read, it never replaces that failure
+        touch = "SELECT * FROM read_csv('no_such_folder/x.csv')"
+        convert = "SELECT CAST('x' AS INTEGER) AS n"
+        for n, (first, then, ended_by) in enumerate(
+            ((touch, convert, "Permission Error"), (convert, touch, "Conversion"))
+        ):
             if n:
                 # the setting is the database's own, so each order reads a fresh one
                 self.setUp()
             with self.frames.reading() as read:
                 read.execute(PlannedSql("SET enable_external_access = false"))
-                touch = "SELECT * FROM read_csv('no_such_folder/x.csv')"
-                if order == "the refusal first":
+                with self.assertRaisesRegex(Exception, ended_by):
+                    self.rows(first)
+                if then is touch:
                     with self.assertRaisesRegex(Exception, "Permission Error"):
                         self.rows(touch)
-                    self.assertEqual(self.rows("SELECT count(*) AS n FROM trades"), [{"n": len(TRADES)}])
-                with self.assertRaisesRegex(Exception, "Conversion"):
-                    self.rows("SELECT CAST('x' AS INTEGER) AS n")
-                if order == "the conversion first":
-                    with self.assertRaisesRegex(Exception, "Permission Error"):
-                        self.rows(touch)
+                else:
+                    with self.assertRaisesRegex(Exception, r"aborted its transaction \(Permission Error"):
+                        self.rows(then)
                 with self.assertRaises(Exception) as ended:
                     self.rows("SELECT count(*) AS n FROM trades")
-                self.assertRegex(str(ended.exception), r"aborted its transaction \(Conversion", order)
+                self.assertRegex(str(ended.exception), rf"aborted its transaction \({ended_by}", ended_by)
 
     def test_a_failure_at_the_fetch_ends_the_read_by_its_own_words(self):
         # the follow-up audit's G3, 2026-11-14: DuckDB converts as it streams, so a value that does not convert past the
@@ -1506,11 +1518,18 @@ class OneRead(unittest.TestCase):
         with self.assertRaisesRegex(duckdb.TransactionException, r"aborted its transaction \(Silent\)"):
             read.execute(PlannedSql("SELECT 1"))
 
-    def test_a_query_refused_before_it_runs_leaves_the_read_as_it_was(self):
-        # a table not there is refused before the statement runs: DuckDB's transaction stands, and the read goes on
+    def test_a_query_refused_before_it_runs_ends_the_read_and_the_next_call_reads_afresh(self):
+        # a table not there is refused before the statement runs, and since DuckDB 2 (2.0.1, measured 2026-12-20) that
+        # aborts the transaction as a failure at run time does (1.5 left it standing, and the read went on): the read
+        # ends there, named by it, and the next call reads afresh
         with self.frames.reading():
             with self.assertRaisesRegex(Exception, "Catalog"):
                 self.rows("SELECT * FROM no_such_table")
+            with self.assertRaisesRegex(
+                Exception, r"this read ended at the failure that aborted its transaction \(Catalog"
+            ):
+                self.rows("SELECT count(*) AS n FROM trades")
+        with self.frames.reading():
             self.assertEqual(self.rows("SELECT count(*) AS n FROM trades"), [{"n": 6}])
 
     def test_what_a_call_asks_of_the_engine_is_answered_on_datacubes_thread_over_its_read(self):
@@ -1798,7 +1817,7 @@ Data m::Rows
         def rows(model):
             with databases.using(model) as project:
                 assert project is not None
-                return project.cursor._con.execute("SELECT count(*) FROM P.PARTY").fetchone()[0]
+                return project.cursor._con.execute("SELECT count(*) FROM P.PARTY").fetchall()[0][0]
 
         # the edited text's rows, never the text it was; and the text it was still its own
         self.assertEqual((rows(a), rows(b), rows(a)), (1, 2, 1))

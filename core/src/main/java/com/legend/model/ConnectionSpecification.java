@@ -17,7 +17,12 @@ public sealed interface ConnectionSpecification
                 ConnectionSpecification.Snowflake,
                 ConnectionSpecification.Spanner,
                 ConnectionSpecification.Databricks,
-                ConnectionSpecification.BigQuery {
+                ConnectionSpecification.BigQuery,
+                ConnectionSpecification.Deephaven,
+                ConnectionSpecification.Kafka,
+                ConnectionSpecification.Files,
+                ConnectionSpecification.Simulated,
+                ConnectionSpecification.Iceberg {
 
     /** The Pure class of the datasource specification that carries a connection's test data ({@link #testData}) where a
      *  Pure body builds the connection ({@code ^RelationalDatabaseConnection(datasourceSpecification = ^...)}):
@@ -34,6 +39,24 @@ public sealed interface ConnectionSpecification
     /** The test data the specification carries for its connection's database (the engine's {@code testDataSetupCsv}
      *  and {@code testDataSetupSqls}), or null for a specification that carries none: only {@link LocalH2} does. */
     default @com.legend.base.Nullable TestData testData() {
+        return null;
+    }
+
+    /** What of the specification names its database, whoever opens it and with whatever settings of their own: two
+     *  connections of one type that agree on it read one database's tables. All of it, but for a kind that says
+     *  which of its parts are the reader's. */
+    default Object databaseIdentity() {
+        return this;
+    }
+
+    /** The database, of those its server has, that a connection's statements are in; null for a kind that lite asks for none:
+     *  it has one alone, or names it in another way. */
+    default @com.legend.base.Nullable String database() {
+        return null;
+    }
+
+    /** What its server runs a connection's statements on, where the connection says; else null. */
+    default @com.legend.base.Nullable String runsOn() {
         return null;
     }
 
@@ -64,7 +87,19 @@ public sealed interface ConnectionSpecification
      * Local file-based database connection (e.g. DuckDB pointed at a file path).
      * Pure: {@code specification: LocalFile { path: '/tmp/db.duckdb'; };}.
      */
-    record LocalFile(String path) implements ConnectionSpecification {}
+    record LocalFile(String path) implements ConnectionSpecification {
+        /** The path, a step that goes nowhere passed over: {@code ./lake.duckdb} is {@code lake.duckdb}. */
+        @Override
+        public Object databaseIdentity() {
+            java.util.List<String> steps = new java.util.ArrayList<>();
+            for (String step : path.split("/")) {
+                if (!step.isEmpty() && !step.equals(".")) {
+                    steps.add(step);
+                }
+            }
+            return (path.startsWith("/") ? "/" : "") + String.join("/", steps);
+        }
+    }
 
     /** Local H2-style test datasource ({@code LocalH2 {}} or
      *  {@code LocalH2 { url: '...' }}). The engine's
@@ -116,15 +151,31 @@ public sealed interface ConnectionSpecification
             @com.legend.base.Nullable String schema, @com.legend.base.Nullable String clientTags, boolean ssl)
             implements ConnectionSpecification {}
 
-    /** Engine's Snowflake datasource; carried for parse coverage — dialect
-     *  selection refuses Snowflake execution loudly. */
+    /** Engine's Snowflake datasource. */
     record Snowflake(String databaseName, String accountName, String warehouseName,
             String region, @com.legend.base.Nullable String accountType,
             @com.legend.base.Nullable String cloudType,
             @com.legend.base.Nullable Boolean enableQueryTags,
             @com.legend.base.Nullable String organization,
             @com.legend.base.Nullable String role)
-            implements ConnectionSpecification {}
+            implements ConnectionSpecification {
+        /** The account, by the parts its address is made of, and the database's name: a warehouse, a role and query
+         *  tags are the reader's own. */
+        @Override
+        public Object databaseIdentity() {
+            return java.util.Arrays.asList(accountName, region, accountType, cloudType, organization, databaseName);
+        }
+
+        @Override
+        public String database() {
+            return databaseName;
+        }
+
+        @Override
+        public String runsOn() {
+            return warehouseName;
+        }
+    }
 
     /** Engine's GCP Spanner datasource; carried for parse coverage. */
     record Spanner(String projectId, String instanceId, String databaseId)
@@ -136,5 +187,34 @@ public sealed interface ConnectionSpecification
 
     /** Engine's BigQuery datasource; carried for parse coverage. */
     record BigQuery(String projectId, String defaultDataset)
+            implements ConnectionSpecification {
+        /** The project: the default dataset is where a reader's table named with no dataset is looked up, the
+         *  reader's own, and a table named with its dataset is one table to every reader of the project. */
+        @Override
+        public Object databaseIdentity() {
+            return projectId;
+        }
+    }
+
+    /** A Deephaven server (lite's own, docs/DEEPHAVEN_PLAN_2026_10_22.md §4): its host, its gRPC port, and whether the
+     *  channel is TLS. Every field is written; none defaults (AGENTS invariant 4). */
+    record Deephaven(String host, int port, boolean useTls) implements ConnectionSpecification {}
+
+    /** A cluster's brokers (lite's own, docs/DEEPHAVEN_TABLES_AND_SOURCES_2026_10_29.md §4.6): where its topics are,
+     *  an Avro topic's schema registry (null: none); a topic's format is its ingest's read mode's
+     *  (docs/DEPLOYMENT_DESIGN_2026_11_14.md §5). No query runs on it; an ingest reads its topics. */
+    record Kafka(String bootstrapServers, @com.legend.base.Nullable String schemaRegistry)
             implements ConnectionSpecification {}
+
+    /** A drop location (lite's own, docs/DEPLOYMENT_DESIGN_2026_11_14.md §11): where a delivered ingest's files
+     *  arrive, a URL. No query runs on it; a deployment lands its files. */
+    record Files(String location) implements ConnectionSpecification {}
+
+    /** A world simulated where its rows land (lite's own, docs/DEPLOYMENT_DESIGN_2026_11_14.md §9): a browser tab's,
+     *  publishing its topics and dropping its files there. No query runs on it; a deployment lands from it. */
+    record Simulated(String world) implements ConnectionSpecification {}
+
+    /** A catalog of Iceberg tables (lite's own): the address of its REST interface, and the name it calls itself by
+     *  there. No query runs on it; a deployment's history target is told that its tables are there. */
+    record Iceberg(String uri, String warehouse) implements ConnectionSpecification {}
 }

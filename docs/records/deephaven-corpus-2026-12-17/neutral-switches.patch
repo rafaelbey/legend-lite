@@ -1,0 +1,45 @@
+diff --git a/scripts/corpus/deepstack.py b/scripts/corpus/deepstack.py
+index 7466f652c..efab70e79 100644
+--- a/scripts/corpus/deepstack.py
++++ b/scripts/corpus/deepstack.py
+@@ -82,7 +82,7 @@ MAX_ROOTS = 2100
+ # gives products::Equity reach; it outranked CustodiedCryptoHolding, whose deep variants the cap then dropped.
+ # 417 -> 418 (2026-10-25, docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md K15, the news feed): a story's instrument and sector
+ # give marketdata::NewsStory reach; it outranked CustodiedCryptoHolding again, whose deep variants the cap then dropped.
+-DEEP_ROOTS = 418
++DEEP_ROOTS = 400  # EXPERIMENT
+ 
+ 
+ # Single-construct mapping FIXTURES, each with its own store, runtime and data element.
+diff --git a/scripts/corpus/features.py b/scripts/corpus/features.py
+index e268fd3b6..f8e1c3940 100644
+--- a/scripts/corpus/features.py
++++ b/scripts/corpus/features.py
+@@ -383,6 +383,7 @@ def news() -> list[Spec]:
+ 
+ 
+ def build() -> list[Spec]:
++    return []  # EXPERIMENT
+     return scalars() + aggregates() + windows() + tape() + asof() + news()
+ 
+ 
+diff --git a/scripts/corpus/tape.py b/scripts/corpus/tape.py
+index d2ffa6346..c0f0e3a4a 100644
+--- a/scripts/corpus/tape.py
++++ b/scripts/corpus/tape.py
+@@ -145,6 +145,7 @@ def prints() -> list[dict]:
+ 
+ def overlay(tables: dict[str, list[dict]]) -> None:
+     """Append the day to the ring's rows. Every column the table declares is named, so nothing is left to a default."""
++    return  # EXPERIMENT
+     for name, rows in (("MARKET_QUOTE", quotes()), ("MARKET_TRADE", prints()), ("NEWS_STORY", news())):
+         have = {k for r in tables[name][:1] for k in r}
+         for r in rows:
+@@ -155,6 +156,7 @@ def overlay(tables: dict[str, list[dict]]) -> None:
+ 
+ def check(tables: dict[str, list[dict]]) -> list[str]:
+     """The shapes the docstring promises, so a hand edit cannot quietly remove the case a feature turns on."""
++    return []  # EXPERIMENT
+     bad = []
+     q = [r for r in tables["MARKET_QUOTE"] if r["QUOTE_ID"].startswith("MQ-") and "-" in r["QUOTE_ID"][3:]]
+     p = [r for r in tables["MARKET_TRADE"] if r["PRINT_ID"].count("-") == 2]

@@ -13,6 +13,7 @@ import com.legend.compiler.element.TypedParameter;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedSpec;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -205,7 +206,7 @@ public final class InferenceKernel {
             case Type.GenericType g when g.rawFqn().equals(RELATION_FQN) -> {
                 if (!(actual instanceof Type.GenericType ag
                         && (ag.rawFqn().equals(RELATION_FQN)
-                                || ctx.isSubtype(ag.rawFqn(), RELATION_FQN))
+                                || ctx.isSubtype(ag.rawFqn(), RELATION_FQN) || Type.isLegacyTds(ag))
                         && ag.arguments().size() == 1)) {
                     throw new TypeInferenceException("expected a Relation, got " + actual.typeName());
                 }
@@ -412,8 +413,8 @@ public final class InferenceKernel {
                 for (Type.Column c : actualRow.columns()) {
                     Type.Column found = byName.get(stripColQ(c.name()));
                     if (found == null) {
-                        throw new TypeInferenceException("unknown column '" + c.name() + "' in "
-                                + schema.typeName());
+                        throw new TypeInferenceException(com.legend.error.CompileKind.COLUMN_UNKNOWN,
+                                List.of(c.name(), schema.typeName()));
                     }
                     selected.add(found);
                 }
@@ -443,6 +444,11 @@ public final class InferenceKernel {
                 Type want = wildcard.columns().get(0).type();
                 for (Type.Column c : concrete.columns()) {
                     Type got = c.type();
+                    if (want instanceof Type.TypeVar k && !isUnknown(k)) {
+                        // (?:Z), a parameter of the signature: Z learns the column's type, as rename's K does
+                        bindOrCheckTypeVar(k, got, b);
+                        continue;
+                    }
                     if (!conformsForWildcard(got, want)) {
                         throw new TypeInferenceException("column '" + c.name()
                                 + "' has type " + got.typeName()
@@ -820,7 +826,7 @@ public final class InferenceKernel {
                     b.bindMult(v.name(), actual);
                 } else if (b.mult(v.name()).orElseThrow() instanceof Multiplicity.Bounded e
                         && actual instanceof Multiplicity.Bounded a2
-                        && !contains(e, a2)) {
+                        && !e.contains(a2)) {
                     // COVARIANT accumulation: a shared multiplicity variable
                     // widens to the RANGE UNION of its occurrences — fold's
                     // []-init [0] meets a [*] body at [*] (real pure's own
@@ -902,6 +908,11 @@ public final class InferenceKernel {
 
     public Type resolve(Type t, Bindings b) {
         return switch (t) {
+            // Leaves: no variables to substitute. First, as most of what is resolved is a column's type.
+            case Type.Primitive ignored -> t;
+            case Type.ClassType ignored -> t;
+            case Type.PrecisionDecimal ignored -> t;
+            case Type.EnumType ignored -> t;
             // The unknown column type `?` of a colspec VALUE is not a solvable variable —
             // it passes through untouched (⊆/= replace it before it can reach an output schema).
             case Type.TypeVar v when isUnknown(v) -> t;
@@ -932,20 +943,25 @@ public final class InferenceKernel {
             // resolves to the bound schema struct and the container
             // rides through the generic descent below — a table type
             // leaves resolution as GenericType(Relation, [schema]).
-            case Type.GenericType g -> new Type.GenericType(g.rawFqn(),
-                    g.arguments().stream().map(a -> resolve(a, b)).toList(),
-                    // Result<T|m>-style multiplicity arguments resolve
-                    // through the SAME bindings the if/let machinery
-                    // fills (leg 2 — dropping them erased Result's m)
-                    g.multArguments().stream()
-                            .map(m -> resolveMultIfBound(m, b)).toList());
+            case Type.GenericType g -> {
+                List<Type> arguments = each(g.arguments(), a -> resolve(a, b));
+                // Result<T|m>-style multiplicity arguments resolve
+                // through the SAME bindings the if/let machinery
+                // fills (leg 2 — dropping them erased Result's m)
+                List<Multiplicity> mults = each(g.multArguments(), m -> resolveMultIfBound(m, b));
+                yield arguments == g.arguments() && mults == g.multArguments()
+                        ? g : new Type.GenericType(g.rawFqn(), arguments, mults);
+            }
 
             case Type.SchemaAlgebra sa -> resolveSchemaAlgebra(sa, b);
             // dynamicColumns (pivot templates) RIDE resolution — rebuilding
             // without them silently degraded downstream pivot column typing
             // to SQL-type derivation (audit finding).
-            case Type.RelationType r -> new Type.RelationType(
-                    resolveColumns(r.columns(), b), r.dynamicColumns());
+            case Type.RelationType r when !r.namesVariable() -> r;
+            case Type.RelationType r -> {
+                List<Type.Column> columns = each(r.columns(), c -> resolveColumn(c, b));
+                yield columns == r.columns() ? r : new Type.RelationType(columns, r.dynamicColumns());
+            }
 
             // A function-typed OUTPUT carries solved variables inside its
             // params/result (preval's Function<{->T[*]}> — the identity
@@ -954,21 +970,11 @@ public final class InferenceKernel {
             // inner variables ride through untouched (the pre-descent
             // leaf behavior, kept for higher-order shapes solved later).
             case Type.FunctionType f -> {
-                List<Type.Param> ps = new ArrayList<>(f.params().size());
-                for (Type.Param p : f.params()) {
-                    ps.add(new Type.Param(resolveIfSolvable(p.type(), b),
-                            resolveMultIfBound(p.multiplicity(), b)));
-                }
-                yield new Type.FunctionType(ps, new Type.Param(
-                        resolveIfSolvable(f.result().type(), b),
-                        resolveMultIfBound(f.result().multiplicity(), b)));
+                List<Type.Param> params = each(f.params(), p -> resolveParam(p, b));
+                Type.Param result = resolveParam(f.result(), b);
+                yield params == f.params() && result == f.result() ? f : new Type.FunctionType(params, result);
             }
 
-            // Leaves: no variables to substitute.
-            case Type.Primitive ignored -> t;
-            case Type.PrecisionDecimal ignored -> t;
-            case Type.ClassType ignored -> t;
-            case Type.EnumType ignored -> t;
         };
     }
 
@@ -988,12 +994,75 @@ public final class InferenceKernel {
                 ? b.mult(v.name()).orElse(m) : m;
     }
 
-    private List<Type.Column> resolveColumns(List<Type.Column> columns, Bindings b) {
-        List<Type.Column> out = new ArrayList<>(columns.size());
-        for (Type.Column c : columns) {
-            out.add(new Type.Column(c.name(), resolve(c.type(), b), c.multiplicity()));
+    /** {@code items} with {@code resolved} applied to each: the list itself where it changes none, so that resolving
+     *  a type that names no variable builds nothing. */
+    private static <E> List<E> each(List<E> items, java.util.function.UnaryOperator<E> resolved) {
+        List<E> out = null;
+        for (int i = 0; i < items.size(); i++) {
+            E item = items.get(i);
+            E now = resolved.apply(item);
+            if (out == null && now != item) {
+                out = new ArrayList<>(items.size());
+                out.addAll(items.subList(0, i));
+            }
+            if (out != null) {
+                out.add(now);
+            }
         }
-        return out;
+        return out == null ? items : out;
+    }
+
+    private Type.Column resolveColumn(Type.Column c, Bindings b) {
+        Type type = resolve(c.type(), b);
+        return type == c.type() ? c : new Type.Column(c.name(), type, c.multiplicity());
+    }
+
+    private Type.Param resolveParam(Type.Param p, Bindings b) {
+        Type type = resolveIfSolvable(p.type(), b);
+        Multiplicity mult = resolveMultIfBound(p.multiplicity(), b);
+        return type == p.type() && mult == p.multiplicity() ? p : new Type.Param(type, mult);
+    }
+
+    /** {@code row} with {@code column} beside its own, none of which may be {@linkplain #sameColumn the same}. */
+    static Type.RelationType beside(Type.RelationType row, Type.Column column) {
+        requireNew(row, column);
+        return row.with(column);
+    }
+
+    private static void requireNew(Type.RelationType row, Type.Column column) {
+        String name = stripColQ(column.name());
+        List<Type.Column> held = row.columns();
+        for (int i = 0; i < held.size(); i++) {
+            if (stripColQ(held.get(i).name()).equals(name)) {
+                throw new SchemaInvariantException("the column '" + column.name()
+                        + "' already exists in the relation " + row.typeName());
+            }
+        }
+    }
+
+    /** The columns of {@code left} and then those of {@code right}, none of which {@code left} may hold: legend-pure
+     *  refuses a name that collides (an extend, a rename, a join or a grouping that adds a column there already is). */
+    static Type.RelationType union(Type.RelationType left, Type.RelationType right) {
+        if (right.columns().size() == 1) {
+            return beside(left, right.columns().get(0));
+        }
+        List<Type.Column> columns = new ArrayList<>(left.columns().size() + right.columns().size());
+        columns.addAll(left.columns());
+        for (Type.Column column : right.columns()) {
+            requireNew(left, column);
+            columns.add(column);
+        }
+        // the left operand's pivot templates ride through (an extend over a pivot keeps its dynamic columns)
+        return new Type.RelationType(columns, left.dynamicColumns());
+    }
+
+    /** The row of {@code table}, an operand that must be a table; refused where it is none. */
+    static Type.RelationType rowOf(TypedSpec table) {
+        Type.RelationType row = Type.relationSchema(table.info().type());
+        if (row == null) {
+            throw new TypeInferenceException("expected a Relation, got " + table.info().type().typeName());
+        }
+        return row;
     }
 
     /** {@code T+V} (union of schemas) and {@code T-Z} (drop named columns). */
@@ -1006,21 +1075,8 @@ public final class InferenceKernel {
         Type right = resolve(sa.right(), b);
         switch (sa.op()) {
             case UNION -> {
-                List<Type.Column> cols = new ArrayList<>(lr.columns());
-                if (right instanceof Type.RelationType rr) {
-                    for (Type.Column c : rr.columns()) {
-                        // Real legend-pure errors on a name collision (extend/rename/join/
-                        // groupBy adding a column that already exists) — never silent.
-                        if (lr.columns().stream().anyMatch(e -> sameColumn(e.name(), c.name()))) {
-                            throw new SchemaInvariantException("the column '" + c.name()
-                                    + "' already exists in the relation " + lr.typeName());
-                        }
-                        cols.add(c);
-                    }
-                }
-                // The LEFT operand's pivot templates ride through schema
-                // UNION (extend over a pivot keeps its dynamic columns).
-                return new Type.RelationType(cols, lr.dynamicColumns());
+                return right instanceof Type.RelationType rr ? union(lr, rr)
+                        : new Type.RelationType(lr.columns(), lr.dynamicColumns());
             }
             case DIFFERENCE -> {
                 Set<String> drop = new LinkedHashSet<>();
@@ -1038,13 +1094,6 @@ public final class InferenceKernel {
             default -> throw new TypeInferenceException(
                     "schema-algebra operator not supported in resolution: " + sa.op());
         }
-    }
-
-    /** Whether range {@code outer} already contains range {@code inner}. */
-    private static boolean contains(Multiplicity.Bounded outer, Multiplicity.Bounded inner) {
-        boolean upperOk = outer.upper() == null
-                || (inner.upper() != null && inner.upper() <= outer.upper());
-        return outer.lower() <= inner.lower() && upperOk;
     }
 
     /** Resolve a return multiplicity: a {@link Multiplicity.Var} is looked up, otherwise identity. */
@@ -1105,6 +1154,64 @@ public final class InferenceKernel {
      *  (over<T>(cols:ColSpec<(?:?)⊆T>):_Window<T>, T = the enclosing extend's
      *  relation schema) is bound from the context, never guessed. */
     public Resolution resolveOverload(List<TypedFunction> candidates, List<ExprType> args,
+            @com.legend.base.Nullable Type expected) {
+        // an enclosing generic body's rigid parameters are the one state an answer reads beside its question
+        if (!rigidFrames.isEmpty() && !rigidFrames.peek().isEmpty() || anyUntyped(args)) {
+            return resolveAfresh(candidates, args, expected);
+        }
+        ResolutionKey key = new ResolutionKey(List.copyOf(candidates), List.copyOf(args), expected);
+        Resolution known = resolutions.get(key);
+        if (known == null) {
+            known = resolveAfresh(candidates, args, expected);
+            resolutions.put(key, known);
+        }
+        return known;
+    }
+
+    /** Each resolution this kernel made, by its question: a model's bodies ask the same few questions thousands of
+     *  times. One made inside an enclosing generic body's rigid type parameters, or one that throws, is not kept. */
+    private final java.util.Map<ResolutionKey, Resolution> resolutions = new java.util.HashMap<>();
+
+    /** A resolution's question: its candidates, each by its identity (two declarations alike are two candidates), the
+     *  arguments' types and multiplicities, and the caller's expected type. */
+    private record ResolutionKey(List<TypedFunction> candidates, List<ExprType> args,
+            @com.legend.base.Nullable Type expected) {
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof ResolutionKey k) || k.candidates.size() != candidates.size()
+                    || !k.args.equals(args) || !java.util.Objects.equals(k.expected, expected)) {
+                return false;
+            }
+            for (int i = 0; i < candidates.size(); i++) {
+                if (k.candidates.get(i) != candidates.get(i)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public int hashCode() {
+            int h = 1;
+            for (TypedFunction c : candidates) {
+                h = 31 * h + System.identityHashCode(c);
+            }
+            return 31 * (31 * h + args.hashCode()) + java.util.Objects.hashCode(expected);
+        }
+    }
+
+    /** Whether a slot of {@code args} is not typed yet (null): its question is asked afresh. */
+    private static boolean anyUntyped(List<ExprType> args) {
+        for (ExprType a : args) {
+            if (a == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@link #resolveOverload(List, List, Type)} worked out. */
+    private Resolution resolveAfresh(List<TypedFunction> candidates, List<ExprType> args,
             @com.legend.base.Nullable Type expected) {
         // Diagnostics carry the FUNCTION NAME (from the candidates — every
         // caller has homogeneous candidates); "no overload accepts 2
@@ -1261,6 +1368,25 @@ public final class InferenceKernel {
         return match(candidate, args, false);
     }
 
+    /** {@code args}, each legacy TDS as the table it is ({@code Relation<schema>}): a reader of a table reads a TDS
+     *  as one (docs/designs/2026-12-21-legacy-tds-a-real-type.md, rule 1), and the matcher too, so a TDS's class
+     *  never ranks legend-engine's TDS overloads (their rows untyped, {@code TDSRow}) above the Relation functions lite
+     *  types a TDS's rows by (the TDS erasure's Model B); its class rides on the result ({@code TdsErasure.keptTds}).
+     *  The same list where none is a TDS. */
+    private static List<ExprType> asTables(List<ExprType> args) {
+        List<ExprType> out = null;
+        for (int i = 0; i < args.size(); i++) {
+            ExprType a = args.get(i);
+            if (a != null && Type.isLegacyTds(a.type())) {
+                if (out == null) {
+                    out = new ArrayList<>(args);
+                }
+                out.set(i, new ExprType(Type.asRelation(a.type()), a.multiplicity()));
+            }
+        }
+        return out == null ? args : out;
+    }
+
     /**
      * legend-pure's match of one candidate ({@link FunctionMatch}); {@code null} when the kernel's
      * acceptance test rejects it (the acceptance is unchanged: {@link #paramTypeScore} and
@@ -1279,7 +1405,8 @@ public final class InferenceKernel {
      * order settles a tie that leaves ({@code anyConcrete} true), the case of a typed argument; Phase
      * 3b brings the typing order itself to legend-pure's.
      */
-    private @com.legend.base.Nullable FunctionMatch match(TypedFunction c, List<ExprType> args, boolean anyConcrete) {
+    private @com.legend.base.Nullable FunctionMatch match(TypedFunction c, List<ExprType> written, boolean anyConcrete) {
+        List<ExprType> args = asTables(written);
         int n = args.size();
         List<FunctionMatch.TypeFit> types = new ArrayList<>(n);
         List<FunctionMatch.MultFit> mults = new ArrayList<>(n);
@@ -1313,7 +1440,8 @@ public final class InferenceKernel {
     /** Each type parameter a candidate's relation parameter is ({@code x: Relation<T>}), bound to its argument's row:
      *  the rows its column specifications read. */
     private static java.util.Map<String, Type.RelationType> relationRows(TypedFunction c, List<ExprType> args) {
-        java.util.Map<String, Type.RelationType> rows = new java.util.HashMap<>();
+        // the shared empty map until a row binds: most candidates bind none
+        java.util.Map<String, Type.RelationType> rows = java.util.Map.of();
         for (int i = 0; i < args.size(); i++) {
             ExprType a = args.get(i);
             if (a != null && c.parameters().get(i).type() instanceof Type.GenericType g
@@ -1321,6 +1449,9 @@ public final class InferenceKernel {
                     && g.arguments().get(0) instanceof Type.TypeVar v) {
                 Type.RelationType row = Type.schemaView(a.type());
                 if (row != null) {
+                    if (rows.isEmpty()) {
+                        rows = new java.util.HashMap<>();
+                    }
                     rows.putIfAbsent(v.name(), row);
                 }
             }
@@ -1969,6 +2100,21 @@ public final class InferenceKernel {
     }
 
     public Type commonSupertype(Type a, Type b) {
+        // two legacy TDSs join to a legacy TDS, a TDS and a Relation to a Relation: a TDS is a table of its own class
+        // (TabularDataSet<schema>, docs/designs/2026-12-21-legacy-tds-a-real-type.md), joined here as a table
+        if (Type.isLegacyTds(a) != Type.isLegacyTds(b) && Type.schemaView(a) != null && Type.schemaView(b) != null) {
+            return relationJoin(Type.asRelation(a), Type.asRelation(b));
+        }
+        if (Type.isLegacyTds(a) && Type.isLegacyTds(b) && !a.equals(b)) {
+            Type joined = relationJoin(Type.asRelation(a), Type.asRelation(b));
+            String ra = ((Type.GenericType) a).rawFqn();
+            return Type.legacyTdsOf(joined, ra.equals(((Type.GenericType) b).rawFqn()) ? ra
+                    : PlatformTypes.TABULAR_DATA_SET);
+        }
+        return relationJoin(a, b);
+    }
+
+    private Type relationJoin(Type a, Type b) {
         if (a.equals(b)) {
             return a;
         }

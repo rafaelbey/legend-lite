@@ -138,15 +138,26 @@ final class JsonChecker {
                         Multiplicity.Bounded.ZERO_ONE));
     }
 
+    /** Whether a construction of {@code className} is a JSON array's. */
+    static boolean isArray(Typer t, String className) {
+        String fqn = t.model().findClass(className)
+                .map(c -> c.qualifiedName()).orElse(className);
+        return PlatformTypes.JSON_ARRAY.equals(fqn);
+    }
+
+    /** The JSON array of {@code elements} that a mapping builds, as {@link #newInstance} writes one. */
+    static TypedSpec arrayOf(TypedSpec elements, BodyBuilder b) {
+        return b.cast(b.exact("meta::pure::functions::variant::convert::toVariant", elements),
+                PlatformTypes.JSON_ARRAY);
+    }
+
     /** {@code ^JSONArray(values = <elements>)}: the JSON array of its
      * elements BY EMISSION — {@code toVariant(elements)} cast to the
      * kind (real json.pure:56; the variant lane's array value). Null
      * for any other construction. */
     static @com.legend.base.Nullable TypedSpec newInstance(Typer t,
             com.legend.protocol.spec.NewInstance ni, Env env) {
-        String fqn = t.model().findClass(ni.className())
-                .map(c -> c.qualifiedName()).orElse(ni.className());
-        if (!PlatformTypes.JSON_ARRAY.equals(fqn)) {
+        if (!isArray(t, ni.className())) {
             return null;
         }
         var values = ni.first("values");

@@ -72,6 +72,11 @@
                 }
                 o.put("columns", columns);
                 o.put("temporary", t.temporary());
+                if (t.ifNotExists()) {
+                    // main's CreateTable.ifNotExists (e1ec68ff6f; stage R): written only when set, so every table
+                    // made without it keeps its id. The library's reader names it a LOUD TEMPORARY until step R3
+                    o.put("ifNotExists", true);
+                }
             }
             case SqlDdl.DropTable t -> {
                 o.put("_type", DdlTag.dropTable.name());
@@ -93,12 +98,25 @@
                     // false, so the platform's own creation keeps its id
                     o.put("ifNotExists", false);
                 }
+                NameQuoting.Catalog in = s.in();
+                if (in != null) {
+                    // main's CreateSchema.in (e1ec68ff6f; stage R): the catalog it is a schema of, written only when
+                    // set, as main's MirJson writes a quoting's. The library's reader names it a LOUD TEMPORARY
+                    // until step R3
+                    o.put("in", Map.of("name", in.name(), "schema", in.schema()));
+                }
             }
             case SqlDdl.DropSchema s -> {
                 o.put("_type", DdlTag.dropSchema.name());
                 o.put("schema", s.schema());
                 o.put("quoted", s.quoted());
             }
+            // main's SqlDdl.Kept (e1ec68ff6f: CreateView, CreateFunction -- the texts a database keeps for what lite
+            // deploys, rendered by a dialect's DeployedViews, never by render(SqlDdl): main's own base refuses one
+            // there): refused under the swap with the deployed views (ruling 71), placed
+            case SqlDdl.Kept k -> throw com.legend.ffi.LiteSwapRefusal.of(
+                    "a statement a database keeps for what lite deploys (" + k.getClass().getSimpleName() + ")",
+                    com.legend.ffi.LiteSwapRefusal.Area.DEPLOYED_VIEWS);
         }
         return o;
     }
@@ -260,12 +278,13 @@
                             readColumnType(c.getObj("type")), c.getBool("notNull"), c.getBool("primaryKey")));
                 }
                 yield new SqlDdl.CreateTable(o.getStringOr("schema", null), o.getString("table"),
-                        readQuoting(o.getObj("quoting")), columns, o.getBool("temporary"));
+                        readQuoting(o.getObj("quoting")), columns, o.getBool("temporary"),
+                        o.getBoolOr("ifNotExists", false));
             }
             case dropTable -> new SqlDdl.DropTable(o.getStringOr("schema", null), o.getString("table"),
                     readQuoting(o.getObj("quoting")), o.getBoolOr("temporary", false));
             case createSchema -> new SqlDdl.CreateSchema(o.getString("schema"), o.getBool("quoted"),
-                    o.getBoolOr("ifNotExists", true));
+                    o.getBoolOr("ifNotExists", true), readCatalog(o.getObjOr("in", null)));
             case dropSchema -> new SqlDdl.DropSchema(o.getString("schema"), o.getBool("quoted"));
         };
     }
@@ -339,8 +358,14 @@
         return new java.util.LinkedHashSet<>(strings(o.getArr("quotedColumns")));
     }
 
+    /** A statement's quoting as main's {@code quoting} writes it: {@code in} (main's NameQuoting.in, e1ec68ff6f)
+     *  where it is written. */
     private static NameQuoting readQuoting(Json.Obj q) {
-        return new NameQuoting(q.getBool("schema"), q.getBool("table"));
+        return new NameQuoting(q.getBool("schema"), q.getBool("table"), readCatalog(q.getObjOr("in", null)));
+    }
+
+    private static NameQuoting.@com.legend.base.Nullable Catalog readCatalog(Json.@com.legend.base.Nullable Obj in) {
+        return in == null ? null : new NameQuoting.Catalog(in.getString("name"), in.getString("schema"));
     }
 
     private static Map<String, SqlDdl.ColumnType> readStoredTypes(Json.Obj o) {

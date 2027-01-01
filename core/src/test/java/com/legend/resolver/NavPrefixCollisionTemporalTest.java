@@ -9,7 +9,6 @@ import com.legend.testbackend.TestBackends;
 import com.legend.Compiler;
 import com.legend.exec.Sessions;
 import com.legend.testbackend.Fixture;
-import com.legend.testing.KnownDefect;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -88,9 +87,6 @@ class NavPrefixCollisionTemporalTest {
     }
 
     @Test
-    @KnownDefect(owner = "W4.3", reason = "a slot prefix minted clear of a colliding source"
-            + " column (product_2_) misses TemporalFrame's alias-keyed navPrefixToClass, so the"
-            + " dated navigation is stamped as a physical slot with the empty root context")
     void datedNavigationFiltersTargetVersionsWhenPrefixCollides() throws Exception {
         String m = model(", product_name VARCHAR(64)");
         String sql = Compiler.query(Compiler.compileModel(m), QUERY).plan("c::RT").sql();

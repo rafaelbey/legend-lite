@@ -6,6 +6,7 @@ import com.legend.testexecutionplan.HostJudgment;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.testexecutionplan.JsonOrder;
 import com.legend.testexecutionplan.TestPlan;
 
 import java.util.ArrayList;
@@ -116,7 +117,8 @@ public final class HostSides {
     static PlannedCheck planChecked(String name, Check check, List<TypedSpec> letPrefix, SpecCompiler specs,
             BodyDriver.ExecEnv env, boolean written) {
         try {
-            return new PlannedCheck(check, plan(name, check.asks(), letPrefix, specs, env, written));
+            Planned planned = plan(name, check.asks(), letPrefix, specs, env, written);
+            return new PlannedCheck(documentsRead(check, planned), planned);
         } catch (RuntimeException e) {
             // an error upstream would not raise where the message runs -- a refusal, a compile error, a defect --
             // refuses the body at planning, as itself (the BE audit's finding 4, 2026-11-21: it became the assert's
@@ -125,8 +127,40 @@ public final class HostSides {
             if (c == null) {
                 throw e;
             }
-            return new PlannedCheck(c, plan(name, c.asks(), letPrefix, specs, env, written));
+            Planned planned = plan(name, c.asks(), letPrefix, specs, env, written);
+            return new PlannedCheck(documentsRead(c, planned), planned);
         }
+    }
+
+    /** {@code check} with what its sides' plans say of each document it compares: which arrays have no order of their
+     *  own. */
+    private static Check documentsRead(Check check, Planned planned) {
+        return new Check(check.asks(), documentsRead(check.judgment(), check.asks(), planned.sides()));
+    }
+
+    private static HostJudgment documentsRead(HostJudgment judgment, List<Ask> asks,
+            List<JudgePlans.PlannedSide> sides) {
+        return switch (judgment) {
+            case HostJudgment.Json j -> {
+                JsonOrder document = JsonArrayOrder.below(j.order(), sides.get(1).root());
+                yield new HostJudgment.Json(asks.get(1).arg() instanceof com.legend.compiler.spec.typed.TypedPrinted p
+                        ? document.within(p.within()) : document);
+            }
+            case HostJudgment.Messaged m -> new HostJudgment.Messaged(documentsRead(m.inner(), asks, sides),
+                    m.innerSides(), m.unplanned());
+            case HostJudgment.Unrolled u -> {
+                List<HostJudgment.Part> parts = new ArrayList<>(u.parts().size());
+                int at = 0;
+                for (HostJudgment.Part p : u.parts()) {
+                    parts.add(new HostJudgment.Part(p.assertion(), documentsRead(p.judgment(),
+                            asks.subList(at, at + p.asks()), sides.subList(at, at + p.asks())), p.asks(), p.message(),
+                            p.messageShape()));
+                    at += p.asks();
+                }
+                yield new HostJudgment.Unrolled(parts);
+            }
+            default -> judgment;
+        };
     }
 
     /** {@code check} with its caller's message taken off its sides, {@code failure} (the message's planning raised it,

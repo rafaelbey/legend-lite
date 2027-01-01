@@ -1,0 +1,3941 @@
+The lists sheet: the ways to write a list of an object, read every usual way.
+@@seed T
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model T
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q T Stepcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q T Stepsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T Stepjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@q T Stepnone ask::RT
+ask::S.all()->filter(s|$s.orders.item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T Stepholds ask::RT
+ask::S.all()->filter(s|$s.orders.item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Stepseveral ask::RT
+ask::S.all()->filter(s|$s.orders.item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Steptwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->size(), s|$s.orders.item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T Stepgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T StepNumcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty], ['k', 'v'])
+@@a
+[1, 1]
+[1, 2]
+[2, null]
+[3, 30]
+[4, 5]
+@@q T StepNumsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T StepNumsum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum()], ['k', 'v'])
+@@a
+[1, 3]
+[2, null]
+[3, 30]
+[4, 5]
+@@wrong not what legend-pure answers
+@@q T StepNumnone ask::RT
+ask::S.all()->filter(s|$s.orders.qty->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T StepNumholds ask::RT
+ask::S.all()->filter(s|$s.orders.qty->exists(v|$v == 30))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T StepNumseveral ask::RT
+ask::S.all()->filter(s|$s.orders.qty->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T StepNumtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->size(), s|$s.orders.qty->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T StepNumgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.qty->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T Lackingcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note], ['k', 'v'])
+@@a
+[1, null]
+[1, red]
+[2, null]
+[3, null]
+[4, big]
+@@q T Lackingsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 1]
+@@q T Lackingjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note->joinStrings(',')], ['k', 'v'])
+@@a
+[1, red]
+[2, null]
+[3, null]
+[4, big]
+@@wrong not what legend-pure answers
+@@q T Lackingnone ask::RT
+ask::S.all()->filter(s|$s.orders.note->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+@@q T Lackingholds ask::RT
+ask::S.all()->filter(s|$s.orders.note->exists(v|$v == 'red'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Lackingseveral ask::RT
+ask::S.all()->filter(s|$s.orders.note->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T Lackingtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note->size(), s|$s.orders.note->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 0, true]
+[4, 1, false]
+@@q T Lackinggrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.note->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q T Filteredcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q T Filteredsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T Filteredjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@q T Filterednone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T Filteredholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Filteredseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T Filteredtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->size(), s|$s.orders->filter(o|$o.qty > 1).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T Filteredgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty > 1).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@q T FilteredNonecol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item], ['k', 'v'])
+@@a
+[1, null]
+[2, null]
+[3, null]
+[4, null]
+@@q T FilteredNonesize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->size()], ['k', 'n'])
+@@a
+[1, 0]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q T FilteredNonejoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, null]
+[2, null]
+[3, null]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T FilteredNonenone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q T FilteredNoneholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+@@q T FilteredNoneseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T FilteredNonetwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->size(), s|$s.orders->filter(o|$o.qty > 100).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 0, true]
+[2, 0, true]
+[3, 0, true]
+[4, 0, true]
+@@q T FilteredNonegrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty > 100).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 4]
+@@q T FilterLackscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item], ['k', 'v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, null]
+@@q T FilterLackssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T FilterLacksjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T FilterLacksnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T FilterLacksholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->exists(v|$v == 'ink'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T FilterLacksseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T FilterLackstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->size(), s|$s.orders->filter(o|$o.note->isEmpty()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T FilterLacksgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.note->isEmpty()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q T FilterHopcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+[4, null]
+@@q T FilterHopsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q T FilterHopjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T FilterHopnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[4]
+@@q T FilterHopholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T FilterHopseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T FilterHoptwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size(), s|$s.orders->filter(o|$o.maker.name == 'Bic').item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 0, true]
+[4, 0, true]
+@@q T FilterHopgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 3]
+[1, 1]
+@@q T FilterHascol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@q T FilterHassize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T FilterHasjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T FilterHasnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T FilterHasholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T FilterHasseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T FilterHastwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size(), s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T FilterHasgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q T FilterOwnercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q T FilterOwnersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T FilterOwnerjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@q T FilterOwnernone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T FilterOwnerholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T FilterOwnerseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T FilterOwnertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->size(), s|$s.orders->filter(o|$o.qty > $s.id).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T FilterOwnergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty > $s.id).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@q T Mappedcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')], ['k', 'v'])
+@@a
+[1, ink!]
+[1, pen!]
+[2, null]
+[3, cup!]
+[4, box!]
+@@q T Mappedsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T Mappedjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen!,ink!]
+[2, null]
+[3, cup!]
+[4, box!]
+@@wrong not what legend-pure answers
+@@q T Mappednone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T Mappedholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->exists(v|$v == 'pen!'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Mappedseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Mappedtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->size(), s|$s.orders->map(o|$o.item + '!')->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T Mappedgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.item + '!')->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T MappedOwnercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)], ['k', 'v'])
+@@a
+[1, ink:Ann]
+[1, pen:Ann]
+[2, null]
+[3, cup:Cy]
+[4, box:Di]
+@@q T MappedOwnersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T MappedOwnerjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen:Ann,ink:Ann]
+[2, null]
+[3, cup:Cy]
+[4, box:Di]
+@@wrong not what legend-pure answers
+@@q T MappedOwnernone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T MappedOwnerholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->exists(v|$v == 'pen:Ann'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T MappedOwnerseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T MappedOwnertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->size(), s|$s.orders->map(o|$o.item + ':' + $s.first)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T MappedOwnergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.item + ':' + $s.first)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T MappedNumcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)], ['k', 'v'])
+@@a
+[1, 2]
+[1, 4]
+[2, null]
+[3, 60]
+[4, 10]
+@@q T MappedNumsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T MappedNumsum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->sum()], ['k', 'v'])
+@@a
+[1, 6]
+[2, null]
+[3, 60]
+[4, 10]
+@@wrong not what legend-pure answers
+@@q T MappedNumnone ask::RT
+ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T MappedNumholds ask::RT
+ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->exists(v|$v == 60))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T MappedNumseveral ask::RT
+ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T MappedNumtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->size(), s|$s.orders.qty->map(q|$q * 2)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T MappedNumgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.qty->map(q|$q * 2)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T TwoStepscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name], ['k', 'v'])
+@@a
+[1, Bic]
+[1, null]
+[2, null]
+[3, Ikea]
+[4, null]
+@@q T TwoStepssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T TwoStepsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->joinStrings(',')], ['k', 'v'])
+@@a
+[1, Bic]
+[2, null]
+[3, Ikea]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T TwoStepsnone ask::RT
+ask::S.all()->filter(s|$s.orders.maker.name->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T TwoStepsholds ask::RT
+ask::S.all()->filter(s|$s.orders.maker.name->exists(v|$v == 'Bic'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T TwoStepsseveral ask::RT
+ask::S.all()->filter(s|$s.orders.maker.name->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T TwoStepstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->size(), s|$s.orders.maker.name->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T TwoStepsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.maker.name->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q T ListInListcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name], ['k', 'v'])
+@@a
+[1, cap]
+[1, nib]
+[1, null]
+[2, null]
+[3, lid]
+[4, null]
+@@q T ListInListsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T ListInListjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->joinStrings(',')], ['k', 'v'])
+@@a
+[1, nib,cap]
+[2, null]
+[3, lid]
+[4, null]
+@@wrong not what legend-pure answers
+@@on sqlite
+[1, cap,nib]
+[2, null]
+[3, lid]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T ListInListnone ask::RT
+ask::S.all()->filter(s|$s.orders.parts.name->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T ListInListholds ask::RT
+ask::S.all()->filter(s|$s.orders.parts.name->exists(v|$v == 'lid'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T ListInListseveral ask::RT
+ask::S.all()->filter(s|$s.orders.parts.name->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T ListInListtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->size(), s|$s.orders.parts.name->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T ListInListgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.parts.name->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 1]
+[2, 1]
+@@q T InnerWithOutercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))], ['k', 'v'])
+@@a
+[1, null]
+[1, pen:cap]
+[1, pen:nib]
+[2, null]
+[3, cup:lid]
+[4, null]
+@@q T InnerWithOutersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T InnerWithOuterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen:cap,pen:nib]
+[2, null]
+[3, cup:lid]
+[4, null]
+@@wrong not what legend-pure answers
+@@on h2
+[1, pen:nib,pen:cap]
+[2, null]
+[3, cup:lid]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T InnerWithOuternone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T InnerWithOuterholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->exists(v|$v == 'cup:lid'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T InnerWithOuterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T InnerWithOutertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size(), s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T InnerWithOutergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 1]
+[2, 1]
+@@q T InnerSizecol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())], ['k', 'v'])
+@@a
+[1, 0]
+[1, 2]
+[2, null]
+[3, 1]
+[4, 0]
+@@q T InnerSizesize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T InnerSizesum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->sum()], ['k', 'v'])
+@@a
+[1, 2]
+[2, null]
+[3, 1]
+[4, 0]
+@@wrong not what legend-pure answers
+@@q T InnerSizenone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T InnerSizeholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->exists(v|$v == 2))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T InnerSizeseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T InnerSizetwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->size(), s|$s.orders->map(o|$o.parts->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T InnerSizegrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.parts->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+!! DataError: Column "t0.ID" must be in the GROUP BY list
+@@on sqlite
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T InnerFiltercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@q T InnerFiltersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T InnerFilterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@wrong not what legend-pure answers
+@@q T InnerFilternone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T InnerFilterholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T InnerFilterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T InnerFiltertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size(), s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T InnerFiltergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q T Sortedcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@q T Sortedsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T Sortedjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ink,pen]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@q T Sortednone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T Sortedholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Sortedseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Sortedtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->size(), s|$s.orders->sortBy(o|$o.qty).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T Sortedgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|$o.qty).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T SortedFirstcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@q T SortedFirstsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T SortedFirstjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T SortedFirstnone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T SortedFirstholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->exists(v|$v == 'ink'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T SortedFirstseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T SortedFirsttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->size(), s|$s.orders->sortBy(o|$o.qty)->first().item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T SortedFirstgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|$o.qty)->first().item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cutcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
+@@q T Cutsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cutjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cutnone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cutholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cutseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cuttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size(), s|$s.orders->sortBy(o|-$o.qty)->take(1).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Cutgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppedcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
+@@q T Droppedsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 0]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppedjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+[4, null]
+@@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppednone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[4]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppedholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppedseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppedtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size(), s|$s.orders->sortBy(o|$o.qty)->drop(1).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 0, true]
+[4, 0, true]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Droppedgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 3]
+[1, 1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q T Distinctcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()], ['k', 'v'])
+@@a
+[1, [true]]
+[1, [true]]
+[2, [null]]
+[3, [true]]
+[4, [true]]
+@@wrong not what legend-pure answers
+@@on h2
+!!! IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's carrier
+@@on sqlite
+!!! IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's carrier
+@@q T Distinctsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T Distinctnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.qty > 0)->distinct()->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q T Distinctholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.qty > 0)->distinct()->exists(v|$v == true))->project([s|$s.id], ['k'])
+@@a
+[1]
+[3]
+[4]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q T Distinctseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.qty > 0)->distinct()->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T Distincttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()->size(), s|$s.orders->map(o|$o.qty > 0)->distinct()->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q T Distinctgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.qty > 0)->distinct()->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@q T Againcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())], ['k', 'v'])
+@@a
+[1, 2]
+[1, 2]
+[2, null]
+[3, 1]
+[4, 1]
+@@q T Againsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T Againsum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
+@@a
+[1, 4]
+[2, null]
+[3, 1]
+[4, 1]
+@@wrong not what legend-pure answers
+@@q T Againnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T Againholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->exists(v|$v == 2))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Againseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T Againtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T Againgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@q T AgainItemscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q T AgainItemssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainItemsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainItemsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size(), s|$s.orders->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q T AgainNumssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumssum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->sum()], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainNumsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->exists(v|$v == 30))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T AgainNumsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size(), s|$s.orders->map(o|$s.orders.qty)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.qty)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)], ['k', 'v'])
+@@a
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q T AgainFilteredsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilterednone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainFilteredholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainFilteredseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size(), s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainKeptcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q T AgainKeptsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q T AgainKeptjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@wrong not what legend-pure answers
+@@q T AgainKeptnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainKeptholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainKeptseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T AgainKepttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size(), s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@q T AgainKeptgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@q T AgainAfterFiltercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@q T AgainAfterFiltersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFilterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFilternone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainAfterFilterholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainAfterFilterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFiltertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size(), s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFiltergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T Undercol ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])], ['k', 'v'])
+@@a
+[1, null]
+[1, null]
+[2, null]
+[3, cup]
+[4, box]
+@@q T Undersize ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q T Underjoined ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+@@q T Undernone ask::RT
+ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[1]
+[1]
+[2]
+@@wrong not what legend-pure answers
+@@on h2
+!! DataError: Invalid value "'cup'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q T Underholds ask::RT
+ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q T Underseveral ask::RT
+ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q T Undertwice ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])->size(), s|if($s.id > 2, |$s.orders.item, |[])->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q T Undergrouped ask::RT
+ask::S.all()->groupBy([s|if($s.id > 2, |$s.orders.item, |[])->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q T TwoListscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[1, red]
+[2, null]
+[3, cup]
+[4, big]
+[4, box]
+@@q T TwoListssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->size()], ['k', 'n'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q T TwoListsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen,ink,red]
+[2, null]
+[3, cup]
+[4, box,big]
+@@wrong not what legend-pure answers
+@@q T TwoListsnone ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T TwoListsholds ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->exists(v|$v == 'red'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T TwoListsseveral ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+[4]
+@@q T TwoListstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->size(), s|$s.orders.item->concatenate($s.orders.note)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 3, false]
+[2, 0, true]
+[3, 1, false]
+[4, 2, false]
+@@q T TwoListsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.item->concatenate($s.orders.note)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 1]
+[2, 1]
+[3, 1]
+@@q T WithOwnercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)], ['k', 'v'])
+@@a
+[1, Ann]
+[1, Ann]
+[1, ink]
+[1, pen]
+[2, Bob]
+[3, Cy]
+[3, cup]
+[4, Di]
+[4, box]
+@@wrong not what legend-pure answers
+@@q T WithOwnersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->size()], ['k', 'n'])
+@@a
+[1, 3]
+[2, 1]
+[3, 2]
+[4, 2]
+@@q T WithOwnerjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+@@q T WithOwnernone ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.first)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+@@q T WithOwnerholds ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.first)->exists(v|$v == 'Bob'))->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T WithOwnerseveral ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.first)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+[3]
+[4]
+@@q T WithOwnertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->size(), s|$s.orders.item->concatenate($s.first)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 3, false]
+[2, 1, false]
+[3, 2, false]
+[4, 2, false]
+@@q T WithOwnergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.item->concatenate($s.first)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[1, 1]
+[2, 2]
+[3, 1]
+@@q T Writtencol ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]], ['k', 'v'])
+@@a
+[1, [Ann, Lee]]
+[2, [Bob, Ray]]
+[3, [Cy, Fox]]
+[4, [Di, Orr]]
+@@wrong not what legend-pure answers
+@@q T Writtensize ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 2]
+[3, 2]
+[4, 2]
+@@q T Writtenjoined ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->joinStrings(',')], ['k', 'v'])
+@@a
+[1, Ann,Lee]
+[2, Bob,Ray]
+[3, Cy,Fox]
+[4, Di,Orr]
+@@q T Writtennone ask::RT
+ask::S.all()->filter(s|[$s.first, $s.last]->isEmpty())->project([s|$s.id], ['k'])
+@@a
+@@q T Writtenholds ask::RT
+ask::S.all()->filter(s|[$s.first, $s.last]->exists(v|$v == 'Ray'))->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
+@@q T Writtenseveral ask::RT
+ask::S.all()->filter(s|[$s.first, $s.last]->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q T Writtentwice ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->size(), s|[$s.first, $s.last]->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 2, false]
+[3, 2, false]
+[4, 2, false]
+@@q T Writtengrouped ask::RT
+ask::S.all()->groupBy([s|[$s.first, $s.last]->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[2, 4]
+@@q T Onecol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name], ['k', 'v'])
+@@a
+[1, Acme]
+[2, null]
+[3, Bolt]
+[4, null]
+@@q T Onesize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q T Onejoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name->joinStrings(',')], ['k', 'v'])
+@@a
+[1, Acme]
+[2, ]
+[3, Bolt]
+[4, ]
+@@q T Onenone ask::RT
+ask::S.all()->filter(s|$s.firm.name->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q T Oneholds ask::RT
+ask::S.all()->filter(s|$s.firm.name->exists(v|$v == 'Bolt'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q T Oneseveral ask::RT
+ask::S.all()->filter(s|$s.firm.name->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q T Onetwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name->size(), s|$s.firm.name->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q T Onegrouped ask::RT
+ask::S.all()->groupBy([s|$s.firm.name->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q T RowsSteprows ask::RT
+ask::S.all().orders->project([o|$o.item], ['v'])
+@@a
+[box]
+[cup]
+[ink]
+[null]
+[pen]
+@@wrong not what legend-pure answers
+@@q T RowsSteprowsList ask::RT
+ask::S.all().orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[box, null]
+[cup, lid]
+[ink, null]
+[null, null]
+[pen, cap]
+[pen, nib]
+@@wrong not what legend-pure answers
+@@q T RowsSteprowsOne ask::RT
+ask::S.all().orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[box, null]
+[cup, Ikea]
+[ink, null]
+[null, null]
+[pen, Bic]
+@@wrong not what legend-pure answers
+@@q T RowsSteprowsSize ask::RT
+ask::S.all().orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[box, 0]
+[cup, 1]
+[ink, 0]
+[null, null]
+[pen, 2]
+@@wrong not what legend-pure answers
+@@q T RowsStepFilterrows ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item], ['v'])
+@@a
+[box]
+[cup]
+[pen]
+@@q T RowsStepFilterrowsList ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[box, null]
+[cup, lid]
+[pen, cap]
+[pen, nib]
+@@q T RowsStepFilterrowsOne ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[box, null]
+[cup, Ikea]
+[pen, Bic]
+@@q T RowsStepFilterrowsSize ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[box, 0]
+[cup, 1]
+[pen, 2]
+@@q T RowsFilterSteprows ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item], ['v'])
+@@a
+[box]
+[cup]
+[null]
+@@wrong not what legend-pure answers
+@@q T RowsFilterSteprowsList ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[box, null]
+[cup, lid]
+[null, null]
+@@wrong not what legend-pure answers
+@@q T RowsFilterSteprowsOne ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[box, null]
+[cup, Ikea]
+[null, null]
+@@wrong not what legend-pure answers
+@@q T RowsFilterSteprowsSize ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[box, 0]
+[cup, 1]
+[null, null]
+@@wrong not what legend-pure answers
+@@q T RowsMaprows ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item], ['v'])
+@@a
+[box]
+[cup]
+[ink]
+[null]
+[pen]
+@@wrong not what legend-pure answers
+@@q T RowsMaprowsList ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[box, null]
+[cup, lid]
+[ink, null]
+[null, null]
+[pen, cap]
+[pen, nib]
+@@wrong not what legend-pure answers
+@@q T RowsMaprowsOne ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[box, null]
+[cup, Ikea]
+[ink, null]
+[null, null]
+[pen, Bic]
+@@wrong not what legend-pure answers
+@@q T RowsMaprowsSize ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[box, 0]
+[cup, 1]
+[ink, 0]
+[null, null]
+[pen, 2]
+@@wrong not what legend-pure answers
+@@q T RowsStepSteprows ask::RT
+ask::S.all().orders.parts->project([o|$o.name], ['v'])
+@@a
+[cap]
+[lid]
+[nib]
+[null]
+[null]
+[null]
+@@wrong not what legend-pure answers
+@@q T RowsStepOnerows ask::RT
+ask::S.all().orders.maker->project([o|$o.name], ['v'])
+@@a
+[Bic]
+[Ikea]
+[null]
+[null]
+[null]
+@@wrong not what legend-pure answers
+@@q T RowsSortSteprows ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item], ['v'])
+@@a
+[box]
+[cup]
+@@wrong not what legend-pure answers: the order of its rows alone, which h2 gets right
+@@q T RowsSortSteprowsList ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[box, null]
+[cup, lid]
+@@q T RowsSortSteprowsOne ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[box, null]
+[cup, Ikea]
+@@q T RowsSortSteprowsSize ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[box, 0]
+[cup, 1]
+@@q T RowsCutSteprows ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item], ['v'])
+@@a
+[ink]
+[null]
+[pen]
+@@wrong not what legend-pure answers
+@@q T RowsCutSteprowsList ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[ink, null]
+[null, null]
+[pen, cap]
+[pen, nib]
+@@wrong not what legend-pure answers
+@@q T RowsCutSteprowsOne ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[ink, null]
+[null, null]
+[pen, Bic]
+@@wrong not what legend-pure answers
+@@q T RowsCutSteprowsSize ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[ink, 0]
+[null, null]
+[pen, 2]
+@@wrong not what legend-pure answers
+@@q T RowsStepCutrows ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item], ['v'])
+@@a
+[ink]
+[pen]
+@@q T RowsStepCutrowsOne ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[ink, null]
+[pen, Bic]
+@@q T RowsStepCutrowsSize ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[ink, 0]
+[pen, 2]
+@@q T RowsStepFirstrows ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item], ['v'])
+@@a
+[cup]
+@@q T RowsStepFirstrowsList ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[cup, lid]
+@@q T RowsStepFirstrowsOne ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[cup, Ikea]
+@@q T RowsStepFirstrowsSize ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[cup, 1]
+@@q T RowsStepDroprows ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item], ['v'])
+@@a
+[box]
+[cup]
+[null]
+[pen]
+@@wrong not what legend-pure answers
+@@q T RowsStepDroprowsList ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+[box, null]
+[cup, lid]
+[null, null]
+[pen, cap]
+[pen, nib]
+@@wrong not what legend-pure answers
+@@q T RowsStepDroprowsOne ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+[box, null]
+[cup, Ikea]
+[null, null]
+[pen, Bic]
+@@wrong not what legend-pure answers
+@@q T RowsStepDroprowsSize ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+[box, 0]
+[cup, 1]
+[null, null]
+[pen, 2]
+@@wrong not what legend-pure answers
+@@model J
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; orders: ask::RO[*]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+Class ask::RO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::RM[0..1]; parts: ask::RP[*]; }
+Class ask::RM { name: String[1]; }
+Class ask::RP { name: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::S: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm, orders: $src.orders }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO: Pure { ~src ask::RO id: $src.id, item: $src.item, qty: $src.qty, note: $src.note, maker: $src.maker, parts: $src.parts }
+  *ask::SM: Pure { ~src ask::RM name: $src.name }
+  *ask::SP: Pure { ~src ask::RP name: $src.name }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"parts":[{"name":"nib"},{"name":"cap"}]},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"parts":[{"name":"lid"}]}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q J Stepcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Stepsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Stepjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Stepnone ask::RT
+ask::S.all()->filter(s|$s.orders.item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Stepholds ask::RT
+ask::S.all()->filter(s|$s.orders.item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Stepseveral ask::RT
+ask::S.all()->filter(s|$s.orders.item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Steptwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->size(), s|$s.orders.item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Stepgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty], ['k', 'v'])
+@@a
+[1, 1]
+[1, 2]
+[2, null]
+[3, 30]
+[4, 5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumsum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum()], ['k', 'v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 30]
+[4, 5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumnone ask::RT
+ask::S.all()->filter(s|$s.orders.qty->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumholds ask::RT
+ask::S.all()->filter(s|$s.orders.qty->exists(v|$v == 30))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumseveral ask::RT
+ask::S.all()->filter(s|$s.orders.qty->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->size(), s|$s.orders.qty->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J StepNumgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.qty->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note], ['k', 'v'])
+@@a
+[1, null]
+[1, red]
+[2, null]
+[3, null]
+[4, big]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note->joinStrings(',')], ['k', 'v'])
+@@a
+[1, red]
+[2, ]
+[3, ]
+[4, big]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingnone ask::RT
+ask::S.all()->filter(s|$s.orders.note->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingholds ask::RT
+ask::S.all()->filter(s|$s.orders.note->exists(v|$v == 'red'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingseveral ask::RT
+ask::S.all()->filter(s|$s.orders.note->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackingtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.note->size(), s|$s.orders.note->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 0, true]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Lackinggrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.note->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filterednone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->size(), s|$s.orders->filter(o|$o.qty > 1).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Filteredgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty > 1).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNonecol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item], ['k', 'v'])
+@@a
+[1, null]
+[2, null]
+[3, null]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNonesize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->size()], ['k', 'n'])
+@@a
+[1, 0]
+[2, 0]
+[3, 0]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNonejoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ]
+[2, ]
+[3, ]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNonenone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNoneholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNoneseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNonetwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->size(), s|$s.orders->filter(o|$o.qty > 100).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 0, true]
+[2, 0, true]
+[3, 0, true]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilteredNonegrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty > 100).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLackscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item], ['k', 'v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLackssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLacksjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ink]
+[2, ]
+[3, cup]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLacksnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLacksholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->exists(v|$v == 'ink'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLacksseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLackstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->size(), s|$s.orders->filter(o|$o.note->isEmpty()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterLacksgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.note->isEmpty()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, null]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, ]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHoptwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size(), s|$s.orders->filter(o|$o.maker.name == 'Bic').item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 0, true]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHopgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.maker.name == 'Bic').item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 3]
+[1, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHascol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHassize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHasjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, cup]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHasnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHasholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHasseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHastwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size(), s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterHasgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnerjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnernone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnerholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnerseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->size(), s|$s.orders->filter(o|$o.qty > $s.id).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J FilterOwnergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty > $s.id).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[1, 3]
+@@q J Mappedcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')], ['k', 'v'])
+@@a
+[1, ink!]
+[1, pen!]
+[2, null]
+[3, cup!]
+[4, box!]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappedsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappedjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen!,ink!]
+[2, ]
+[3, cup!]
+[4, box!]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappednone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappedholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->exists(v|$v == 'pen!'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappedseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappedtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->size(), s|$s.orders->map(o|$o.item + '!')->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Mappedgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.item + '!')->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)], ['k', 'v'])
+@@a
+[1, ink:Ann]
+[1, pen:Ann]
+[2, null]
+[3, cup:Cy]
+[4, box:Di]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnerjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen:Ann,ink:Ann]
+[2, ]
+[3, cup:Cy]
+[4, box:Di]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnernone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnerholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->exists(v|$v == 'pen:Ann'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnerseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->size(), s|$s.orders->map(o|$o.item + ':' + $s.first)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedOwnergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.item + ':' + $s.first)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[1, 2]
+[2, 1]
+@@q J MappedNumcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)], ['k', 'v'])
+@@a
+[1, 2]
+[1, 4]
+[2, null]
+[3, 60]
+[4, 10]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumsum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->sum()], ['k', 'v'])
+@@a
+[1, 6]
+[2, 0]
+[3, 60]
+[4, 10]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumnone ask::RT
+ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumholds ask::RT
+ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->exists(v|$v == 60))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumseveral ask::RT
+ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->size(), s|$s.orders.qty->map(q|$q * 2)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J MappedNumgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.qty->map(q|$q * 2)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name], ['k', 'v'])
+@@a
+[1, Bic]
+[1, null]
+[2, null]
+[3, Ikea]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->joinStrings(',')], ['k', 'v'])
+@@a
+[1, Bic]
+[2, ]
+[3, Ikea]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepsnone ask::RT
+ask::S.all()->filter(s|$s.orders.maker.name->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepsholds ask::RT
+ask::S.all()->filter(s|$s.orders.maker.name->exists(v|$v == 'Bic'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepsseveral ask::RT
+ask::S.all()->filter(s|$s.orders.maker.name->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->size(), s|$s.orders.maker.name->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoStepsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.maker.name->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name], ['k', 'v'])
+@@a
+[1, cap]
+[1, nib]
+[1, null]
+[2, null]
+[3, lid]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->joinStrings(',')], ['k', 'v'])
+@@a
+[1, nib,cap]
+[2, ]
+[3, lid]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListnone ask::RT
+ask::S.all()->filter(s|$s.orders.parts.name->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListholds ask::RT
+ask::S.all()->filter(s|$s.orders.parts.name->exists(v|$v == 'lid'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListseveral ask::RT
+ask::S.all()->filter(s|$s.orders.parts.name->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->size(), s|$s.orders.parts.name->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J ListInListgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.parts.name->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 1]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOutercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))], ['k', 'v'])
+@@a
+[1, null]
+[1, pen:cap]
+[1, pen:nib]
+[2, null]
+[3, cup:lid]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOutersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOuterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen:nib,pen:cap]
+[2, ]
+[3, cup:lid]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOuternone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOuterholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->exists(v|$v == 'cup:lid'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOuterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOutertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size(), s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerWithOutergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 1]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizecol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())], ['k', 'v'])
+@@a
+[1, 0]
+[1, 2]
+[2, null]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizesize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizesum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->sum()], ['k', 'v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizenone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizeholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->exists(v|$v == 2))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizeseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizetwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->size(), s|$s.orders->map(o|$o.parts->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerSizegrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.parts->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[1, 2]
+[2, 1]
+@@q J InnerFiltercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFiltersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFilterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, cup]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFilternone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFilterholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFilterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFiltertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size(), s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J InnerFiltergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortedcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+@@q J Sortedsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortedjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ink,pen]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortednone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortedholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortedseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortedtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->size(), s|$s.orders->sortBy(o|$o.qty).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Sortedgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|$o.qty).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J SortedFirstcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item], ['k', 'v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q J SortedFirstsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q J SortedFirstjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, ink]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q J SortedFirstnone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q J SortedFirstholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->exists(v|$v == 'ink'))->project([s|$s.id], ['k'])
+@@a
+!!! IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md): ONE-STAMP/LIST-SHAPE mult=[1..1] sql=Call node=TypedFilter test=<unattributed>
+@@q J SortedFirstseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@q J SortedFirsttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->size(), s|$s.orders->sortBy(o|$o.qty)->first().item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J SortedFirstgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|$o.qty)->first().item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+[0, 1]
+[1, 3]
+@@q J Cutcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
+@@q J Cutsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Cutjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Cutnone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Cutholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Cutseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Cuttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size(), s|$s.orders->sortBy(o|-$o.qty)->take(1).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Cutgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|-$o.qty)->take(1).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[1, 3]
+@@q J Droppedcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item], ['k', 'v'])
+@@a
+!! NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
+@@q J Droppedsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Droppedjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, ]
+[4, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Droppednone ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Droppedholds ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Droppedseveral ask::RT
+ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Droppedtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size(), s|$s.orders->sortBy(o|$o.qty)->drop(1).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 0, true]
+[4, 0, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Droppedgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->sortBy(o|$o.qty)->drop(1).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 3]
+[1, 1]
+@@q J Distinctcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()], ['k', 'v'])
+@@a
+[1, [true]]
+[1, [true]]
+[2, [null]]
+[3, [true]]
+[4, [true]]
+@@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!!! IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's carrier
+@@q J Distinctsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Distinctnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.qty > 0)->distinct()->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q J Distinctholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.qty > 0)->distinct()->exists(v|$v == true))->project([s|$s.id], ['k'])
+@@a
+[1]
+[3]
+[4]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q J Distinctseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$o.qty > 0)->distinct()->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Distincttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()->size(), s|$s.orders->map(o|$o.qty > 0)->distinct()->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Distinctgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$o.qty > 0)->distinct()->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())], ['k', 'v'])
+@@a
+[1, 2]
+[1, 2]
+[2, null]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againsum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
+@@a
+[1, 4]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->exists(v|$v == 2))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Againgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 2]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainItemscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q J AgainItemssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainItemsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainItemsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size(), s|$s.orders->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q J AgainNumssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumssum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->sum()], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainNumsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->exists(v|$v == 30))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainNumsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size(), s|$s.orders->map(o|$s.orders.qty)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.qty)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)], ['k', 'v'])
+@@a
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainFilteredsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilterednone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainFilteredholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainFilteredseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size(), s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainKeptcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item], ['k', 'v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen]
+[2, ]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKepttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size(), s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFiltercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFiltersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFilterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFilternone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFilterholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFilterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFiltertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size(), s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFiltergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J Undercol ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])], ['k', 'v'])
+@@a
+[1, null]
+[1, null]
+[2, null]
+[3, cup]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Undersize ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q J Underjoined ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+@@q J Undernone ask::RT
+ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[1]
+[1]
+[2]
+@@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q J Underholds ask::RT
+ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q J Underseveral ask::RT
+ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q J Undertwice ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])->size(), s|if($s.id > 2, |$s.orders.item, |[])->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q J Undergrouped ask::RT
+ask::S.all()->groupBy([s|if($s.id > 2, |$s.orders.item, |[])->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@q J TwoListscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)], ['k', 'v'])
+@@a
+[1, ink]
+[1, pen]
+[1, red]
+[2, null]
+[3, cup]
+[4, big]
+[4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->size()], ['k', 'n'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen,ink,red]
+[2, ]
+[3, cup]
+[4, box,big]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListsnone ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListsholds ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->exists(v|$v == 'red'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListsseveral ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->size(), s|$s.orders.item->concatenate($s.orders.note)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 3, false]
+[2, 0, true]
+[3, 1, false]
+[4, 2, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J TwoListsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.item->concatenate($s.orders.note)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 1]
+[2, 1]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)], ['k', 'v'])
+@@a
+[1, Ann]
+[1, Ann]
+[1, ink]
+[1, pen]
+[2, Bob]
+[3, Cy]
+[3, cup]
+[4, Di]
+[4, box]
+@@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->size()], ['k', 'n'])
+@@a
+[1, 3]
+[2, 1]
+[3, 2]
+[4, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnerjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+@@q J WithOwnernone ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.first)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnerholds ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.first)->exists(v|$v == 'Bob'))->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnerseveral ask::RT
+ask::S.all()->filter(s|$s.orders.item->concatenate($s.first)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+[3]
+[4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->size(), s|$s.orders.item->concatenate($s.first)->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 3, false]
+[2, 1, false]
+[3, 2, false]
+[4, 2, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J WithOwnergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders.item->concatenate($s.first)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[1, 1]
+[2, 2]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J Writtencol ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]], ['k', 'v'])
+@@a
+[1, [Ann, Lee]]
+[2, [Bob, Ray]]
+[3, [Cy, Fox]]
+[4, [Di, Orr]]
+@@wrong not what legend-pure answers
+@@q J Writtensize ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 2]
+[3, 2]
+[4, 2]
+@@q J Writtenjoined ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->joinStrings(',')], ['k', 'v'])
+@@a
+[1, Ann,Lee]
+[2, Bob,Ray]
+[3, Cy,Fox]
+[4, Di,Orr]
+@@q J Writtennone ask::RT
+ask::S.all()->filter(s|[$s.first, $s.last]->isEmpty())->project([s|$s.id], ['k'])
+@@a
+@@q J Writtenholds ask::RT
+ask::S.all()->filter(s|[$s.first, $s.last]->exists(v|$v == 'Ray'))->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
+@@q J Writtenseveral ask::RT
+ask::S.all()->filter(s|[$s.first, $s.last]->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q J Writtentwice ask::RT
+ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->size(), s|[$s.first, $s.last]->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 2, false]
+[3, 2, false]
+[4, 2, false]
+@@q J Writtengrouped ask::RT
+ask::S.all()->groupBy([s|[$s.first, $s.last]->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[2, 4]
+@@q J Onecol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name], ['k', 'v'])
+@@a
+[1, Acme]
+[2, null]
+[3, Bolt]
+[4, null]
+@@q J Onesize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name->size()], ['k', 'n'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q J Onejoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name->joinStrings(',')], ['k', 'v'])
+@@a
+[1, Acme]
+[2, ]
+[3, Bolt]
+[4, ]
+@@q J Onenone ask::RT
+ask::S.all()->filter(s|$s.firm.name->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[4]
+@@q J Oneholds ask::RT
+ask::S.all()->filter(s|$s.firm.name->exists(v|$v == 'Bolt'))->project([s|$s.id], ['k'])
+@@a
+[3]
+@@q J Oneseveral ask::RT
+ask::S.all()->filter(s|$s.firm.name->size() > 1)->project([s|$s.id], ['k'])
+@@a
+@@q J Onetwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.firm.name->size(), s|$s.firm.name->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 1, false]
+[2, 0, true]
+[3, 1, false]
+[4, 0, true]
+@@q J Onegrouped ask::RT
+ask::S.all()->groupBy([s|$s.firm.name->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 2]
+[1, 2]
+@@q J RowsSteprows ask::RT
+ask::S.all().orders->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsSteprowsList ask::RT
+ask::S.all().orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsSteprowsOne ask::RT
+ask::S.all().orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsSteprowsSize ask::RT
+ask::S.all().orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFilterrows ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFilterrowsList ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFilterrowsOne ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFilterrowsSize ask::RT
+ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsFilterSteprows ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsFilterSteprowsList ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsFilterSteprowsOne ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsFilterSteprowsSize ask::RT
+ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsMaprows ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsMaprowsList ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsMaprowsOne ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsMaprowsSize ask::RT
+ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepSteprows ask::RT
+ask::S.all().orders.parts->project([o|$o.name], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'parts' leads to as its rows, which is not supported yet
+@@q J RowsStepOnerows ask::RT
+ask::S.all().orders.maker->project([o|$o.name], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'maker' leads to as its rows, which is not supported yet
+@@q J RowsSortSteprows ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsSortSteprowsList ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsSortSteprowsOne ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsSortSteprowsSize ask::RT
+ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsCutSteprows ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsCutSteprowsList ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsCutSteprowsOne ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsCutSteprowsSize ask::RT
+ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepCutrows ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepCutrowsList ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepCutrowsOne ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepCutrowsSize ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFirstrows ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFirstrowsList ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFirstrowsOne ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepFirstrowsSize ask::RT
+ask::S.all().orders->sortBy(o|-$o.qty)->first()->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepDroprows ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item], ['v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepDroprowsList ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepDroprowsOne ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet
+@@q J RowsStepDroprowsSize ask::RT
+ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads to as its rows, which is not supported yet

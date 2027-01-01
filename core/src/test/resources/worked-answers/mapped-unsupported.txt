@@ -1,0 +1,605 @@
+A line of a class's set that lite does not write yet (`chr`, or a shape of its kind of set): a query that reads the line's
+property is refused with the reason, one that does not answers. What makes the set's rows (its filter, its grouping, the
+joins under it, what `~distinct` compares) is the whole class's, and no other set of the class answers in its place. A mapping a kind of set.
+@@seed kinds
+PERSON|1|Ann|65|1|High|A
+PERSON|2|Bob|66|2|Low|A
+PERSON|3|Cyd|67|null|Low|B
+OTHER|7|Una|70|1|Side|C
+OTHER|8|Vic|71|2|Back|C
+FIRM|1|Acme|70
+FIRM|2|Bolt|71
+@@model kinds
+###Pure
+Class g::Person { name: String[1]; initial: String[0..1]; code: Integer[0..1]; address: g::Address[0..1]; firm: g::Firm[0..1]; twice() { $this.name + $this.name }: String[1]; both() { $this.name + $this.initial->toOne() }: String[1]; }
+Class g::Address { street: String[0..1]; zone: String[0..1]; owner: g::Firm[0..1]; firm: g::Firm[0..1]; }
+Class g::Firm { legal: String[1]; mark: String[0..1]; staff: g::Person[*]; }
+Class g::Staff extends g::Person { badge: String[0..1]; }
+Class g::Dept { dept: String[1]; total: Integer[0..1]; odd: String[0..1]; firm: g::Firm[0..1]; }
+Class g::Shown { label: String[0..1]; letter: String[0..1]; }
+Association g::Leads { boss: g::Person[0..1]; led: g::Firm[*]; }
+###Relational
+Database g::DB
+(
+  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), CODE INTEGER, WORKS INTEGER, STREET VARCHAR(20), DEPT VARCHAR(10))
+  Table OTHER (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), CODE INTEGER, WORKS INTEGER, STREET VARCHAR(20), DEPT VARCHAR(10))
+  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(20), CODE INTEGER)
+  Join PersonFirm (PERSON.WORKS = FIRM.ID)
+  Join OtherFirm (OTHER.WORKS = FIRM.ID)
+  Join OddFirm (chr(PERSON.CODE) = FIRM.LEGAL)
+  Join Above (PERSON.CODE < FIRM.CODE)
+  Join OddOther (chr(FIRM.CODE) = OTHER.NAME)
+  Filter Odd (chr(PERSON.CODE) = 'A')
+  Filter OddFirm (chr(FIRM.CODE) = 'F')
+  Filter Listed (FIRM.LEGAL = 'Acme')
+)
+###Mapping
+Mapping g::Plain
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: chr([g::DB]PERSON.CODE), code: [g::DB]@OddFirm | FIRM.CODE, firm: [g::DB]@OddFirm, address ( street: [g::DB]PERSON.STREET, zone: chr([g::DB]PERSON.CODE), owner: [g::DB]@OddFirm, firm: [g::DB]@PersonFirm ) }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL, mark: chr([g::DB]FIRM.CODE) }
+  *g::Shown: Pure { ~src g::Person label: $src.name, letter: $src.initial }
+)
+Mapping g::Spliced
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, address () Inline[a], firm ( legal: chr([g::DB]PERSON.CODE), mark: [g::DB]PERSON.DEPT ) Otherwise ([f]: [g::DB]@PersonFirm) }
+  *g::Address[a]: Relational { ~mainTable [g::DB]PERSON street: [g::DB]PERSON.STREET, zone: chr([g::DB]PERSON.CODE) }
+  *g::Firm[f]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::Extended
+(
+  *g::Person[p]: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: chr([g::DB]PERSON.CODE) }
+  *g::Staff[s] extends [p]: Relational { ~mainTable [g::DB]PERSON badge: [g::DB]PERSON.DEPT }
+)
+Mapping g::Mended
+(
+  *g::Person[p]: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: chr([g::DB]PERSON.CODE) }
+  *g::Staff[s] extends [p]: Relational { ~mainTable [g::DB]PERSON initial: [g::DB]PERSON.DEPT }
+)
+Mapping g::Grouped
+(
+  *g::Dept: Relational { ~groupBy([g::DB]PERSON.DEPT) ~mainTable [g::DB]PERSON dept: [g::DB]PERSON.DEPT, total: sum([g::DB]PERSON.CODE), odd: max(chr([g::DB]PERSON.CODE)), firm: [g::DB]@PersonFirm }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::GroupedBlock
+(
+  *g::Dept: Relational { ~groupBy([g::DB]PERSON.DEPT) ~mainTable [g::DB]PERSON dept: [g::DB]PERSON.DEPT, total: sum([g::DB]PERSON.CODE), firm ( mark: max([g::DB]PERSON.NAME) ) Otherwise ( [f]: [g::DB]@PersonFirm ) }
+  *g::Firm[f]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::GroupedByOne ( *g::Dept: Relational { ~groupBy(chr([g::DB]PERSON.CODE)) ~mainTable [g::DB]PERSON dept: chr([g::DB]PERSON.CODE), total: sum([g::DB]PERSON.CODE) } )
+// a grouped set's lines join under its grouping: each person meets two firms, and every aggregate counts them twice
+Mapping g::GroupedJoined ( *g::Dept: Relational { ~groupBy([g::DB]PERSON.DEPT) ~mainTable [g::DB]PERSON dept: [g::DB]PERSON.DEPT, total: sum([g::DB]PERSON.CODE), odd: max([g::DB]@Above | FIRM.LEGAL) } )
+Mapping g::GroupedJoinedOdd ( *g::Dept: Relational { ~groupBy([g::DB]PERSON.DEPT) ~mainTable [g::DB]PERSON dept: [g::DB]PERSON.DEPT, total: sum([g::DB]PERSON.CODE), odd: max(chr([g::DB]@Above | FIRM.CODE)) } )
+Mapping g::GroupedOddJoined ( *g::Dept: Relational { ~groupBy([g::DB]PERSON.DEPT) ~mainTable [g::DB]PERSON dept: [g::DB]PERSON.DEPT, total: sum([g::DB]PERSON.CODE), odd: max([g::DB]@OddFirm | FIRM.LEGAL) } )
+Mapping g::GroupedJoinedBlock ( *g::Dept: Relational { ~groupBy([g::DB]PERSON.DEPT) ~mainTable [g::DB]PERSON dept: [g::DB]PERSON.DEPT, total: sum([g::DB]PERSON.CODE), firm ( mark: max([g::DB]@Above | FIRM.LEGAL) ) } )
+Mapping g::Distinct ( *g::Person: Relational { ~distinct ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: chr([g::DB]PERSON.CODE) } )
+Mapping g::Filtered
+(
+  *g::Person[a]: Relational { ~filter [g::DB]Odd ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME }
+  g::Person[b]: Relational { ~mainTable [g::DB]OTHER name: [g::DB]OTHER.NAME }
+)
+Mapping g::FilteredIncluded ( include g::Filtered )
+Mapping g::IncludedTwice ( include g::Mended include g::Filtered )
+Mapping g::FilteredFirm
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, firm: [g::DB]@PersonFirm }
+  *g::Firm[a]: Relational { ~filter [g::DB]OddFirm ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+  g::Firm[b]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::Union
+(
+  *g::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  g::Person[a]: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: chr([g::DB]PERSON.CODE), firm: [g::DB]@OddFirm, address ( street: [g::DB]PERSON.STREET, zone: chr([g::DB]PERSON.CODE), owner: [g::DB]@PersonFirm ) }
+  g::Person[b]: Relational { ~mainTable [g::DB]OTHER name: [g::DB]OTHER.NAME, initial: [g::DB]OTHER.DEPT, firm: [g::DB]@OtherFirm, address ( street: [g::DB]OTHER.STREET, zone: [g::DB]OTHER.DEPT, owner: [g::DB]@OtherFirm ) }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::Mixed
+(
+  *g::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  g::Person[a]: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: chr([g::DB]PERSON.CODE) }
+  g::Person[b]: Pure { ~src g::Firm name: $src.legal, initial: $src.mark }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL, mark: [g::DB]FIRM.LEGAL }
+)
+Mapping g::MixedFiltered
+(
+  *g::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  g::Person[a]: Relational { ~filter [g::DB]Odd ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME }
+  g::Person[b]: Pure { ~src g::Firm name: $src.legal }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::Subtypes
+(
+  *g::Person: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  *g::Staff: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, badge: chr([g::DB]PERSON.CODE), initial: chr([g::DB]PERSON.CODE) }
+)
+Mapping g::Cast
+(
+  *g::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  *g::Staff[a]: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, address ( street: [g::DB]PERSON.STREET, zone: chr([g::DB]PERSON.CODE) ) }
+  g::Staff[b]: Relational { ~mainTable [g::DB]OTHER name: [g::DB]OTHER.NAME, address ( street: [g::DB]OTHER.STREET, zone: [g::DB]OTHER.DEPT ) }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL, staff[a]: [g::DB]@PersonFirm, staff[b]: [g::DB]@OtherFirm }
+)
+Mapping g::Aggregated
+(
+  *g::Person: AggregationAware { Views: [ ( ~modelOperation: { ~canAggregate true, ~groupByFunctions ( $this.name ), ~aggregateValues ( ( ~mapFn: $this.code, ~aggregateFn: $mapped->sum() ) ) }, ~aggregateMapping: Relational { ~mainTable [g::DB]OTHER name: [g::DB]OTHER.NAME, code: [g::DB]OTHER.CODE } ) ], ~mainMapping: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, code: [g::DB]PERSON.CODE, initial: chr([g::DB]PERSON.CODE) } }
+)
+Mapping g::Routed
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, firm[f]: [g::DB]@PersonFirm, address ( street: [g::DB]PERSON.STREET, firm[h]: [g::DB]@PersonFirm ) }
+  *g::Firm[f]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+  g::Firm[h]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::Modelled
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: [g::DB]PERSON.DEPT }
+  *g::Shown: Pure { ~src g::Person label: $src.name, letter*: $src.initial }
+)
+Mapping g::ModelledLocal
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: [g::DB]PERSON.DEPT }
+  *g::Shown: Pure { ~src g::Person +letter: String[0..1]: $src.name, label: $src.name }
+)
+Mapping g::UnionFiltered
+(
+  *g::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  g::Person[a]: Relational { ~filter [g::DB]Odd ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME }
+  g::Person[b]: Relational { ~mainTable [g::DB]OTHER name: [g::DB]OTHER.NAME }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL, staff[a]: [g::DB]@PersonFirm, staff[b]: [g::DB]@OtherFirm }
+)
+Mapping g::TwoLines
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, firm[f]: [g::DB]@OddFirm, firm[h]: [g::DB]@PersonFirm }
+  *g::Firm[f]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+  g::Firm[h]: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+)
+Mapping g::Chained ( *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, initial: [g::DB]@PersonFirm > @OddOther | OTHER.NAME, code: [g::DB]@PersonFirm | FIRM.CODE } )
+Mapping g::FilteredByJoin ( *g::Person: Relational { ~filter [g::DB]@OddFirm | [g::DB]Listed ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME, code: [g::DB]@OddFirm | FIRM.CODE } )
+Mapping g::Associated
+(
+  *g::Person: Relational { ~mainTable [g::DB]PERSON name: [g::DB]PERSON.NAME }
+  *g::Firm: Relational { ~mainTable [g::DB]FIRM legal: [g::DB]FIRM.LEGAL }
+  g::Leads: Relational { AssociationMapping ( boss: [g::DB]@OddFirm, led: [g::DB]@OddFirm ) }
+)
+Mapping g::AssociatedIncluded ( include g::Associated )
+###Connection
+RelationalDatabaseConnection g::C { store: g::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime rt::Plain { mappings: [ g::Plain ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Spliced { mappings: [ g::Spliced ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Extended { mappings: [ g::Extended ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Mended { mappings: [ g::Mended ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Grouped { mappings: [ g::Grouped ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::GroupedBlock { mappings: [ g::GroupedBlock ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::GroupedByOne { mappings: [ g::GroupedByOne ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::GroupedJoined { mappings: [ g::GroupedJoined ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::GroupedJoinedOdd { mappings: [ g::GroupedJoinedOdd ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::GroupedOddJoined { mappings: [ g::GroupedOddJoined ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::GroupedJoinedBlock { mappings: [ g::GroupedJoinedBlock ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Distinct { mappings: [ g::Distinct ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Filtered { mappings: [ g::Filtered ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::FilteredIncluded { mappings: [ g::FilteredIncluded ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Union { mappings: [ g::Union ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Mixed { mappings: [ g::Mixed ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::MixedFiltered { mappings: [ g::MixedFiltered ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::IncludedTwice { mappings: [ g::IncludedTwice ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::FilteredFirm { mappings: [ g::FilteredFirm ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Cast { mappings: [ g::Cast ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Aggregated { mappings: [ g::Aggregated ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Subtypes { mappings: [ g::Subtypes ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Routed { mappings: [ g::Routed ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Modelled { mappings: [ g::Modelled ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::ModelledLocal { mappings: [ g::ModelledLocal ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::UnionFiltered { mappings: [ g::UnionFiltered ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::TwoLines { mappings: [ g::TwoLines ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Chained { mappings: [ g::Chained ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::FilteredByJoin { mappings: [ g::FilteredByJoin ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Associated { mappings: [ g::Associated ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::AssociatedIncluded { mappings: [ g::AssociatedIncluded ]; connections: [ g::DB: [ c: g::C ] ]; }
+Runtime rt::Both { mappings: [ g::Filtered, g::Mended ]; connections: [ g::DB: [ c: g::C ] ]; }
+@@q kinds Plain_name rt::Plain
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds Plain_initial rt::Plain
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_filtered_by_it rt::Plain
+g::Person.all()->filter(x|$x.initial == 'A')->project([x|$x.name],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_sorted_by_it rt::Plain
+g::Person.all()->sortBy(x|$x.initial)->project([x|$x.name],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_derived rt::Plain
+g::Person.all()->project([x|$x.twice()],['v'])
+@@a
+[AnnAnn]
+[BobBob]
+[CydCyd]
+@@q kinds Plain_derived_of_it rt::Plain
+g::Person.all()->project([x|$x.both()],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_joined rt::Plain
+g::Person.all()->project([x|$x.code],['v'])
+@@a
+!! NotImplementedException: property 'code' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_link rt::Plain
+g::Person.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_link_absent rt::Plain
+g::Person.all()->filter(x|$x.firm->isEmpty())->project([x|$x.name],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_link_exists rt::Plain
+g::Person.all()->filter(x|$x.firm->exists(f|$f.legal == 'Acme'))->project([x|$x.name],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_link_counted rt::Plain
+g::Person.all()->project([x|$x.firm->size()],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_street rt::Plain
+g::Person.all()->project([x|$x.address.street],['v'])
+@@a
+[High]
+[Low]
+[Low]
+@@q kinds Plain_zone rt::Plain
+g::Person.all()->project([x|$x.address.zone],['v'])
+@@a
+!! NotImplementedException: property 'zone' of 'g::Address' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_owner rt::Plain
+g::Person.all()->project([x|$x.address.owner.legal],['v'])
+@@a
+!! NotImplementedException: property 'owner' of 'g::Address' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_firm_of_the_address rt::Plain
+g::Person.all()->project([x|$x.address.firm.legal],['v'])
+@@a
+[Acme]
+[Bolt]
+[null]
+@@q kinds Plain_mark_of_the_firm rt::Plain
+g::Person.all()->project([x|$x.address.firm.mark],['v'])
+@@a
+!! NotImplementedException: property 'mark' of 'g::Firm' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_fetch rt::Plain
+g::Person.all()->graphFetch(#{g::Person{name,address{street}}}#)->serialize(#{g::Person{name,address{street}}}#)
+@@a
+[{"name":"Ann","address":{"street":"High"}}]
+[{"name":"Bob","address":{"street":"Low"}}]
+[{"name":"Cyd","address":{"street":"Low"}}]
+@@q kinds Plain_fetch_it rt::Plain
+g::Person.all()->graphFetch(#{g::Person{name,initial}}#)->serialize(#{g::Person{name,initial}}#)
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_fetch_zone rt::Plain
+g::Person.all()->graphFetch(#{g::Person{name,address{zone}}}#)->serialize(#{g::Person{name,address{zone}}}#)
+@@a
+!! NotImplementedException: property 'zone' of 'g::Address' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_fetch_link rt::Plain
+g::Person.all()->graphFetch(#{g::Person{name,firm{legal}}}#)->serialize(#{g::Person{name,firm{legal}}}#)
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Plain_through_a_model rt::Plain
+g::Shown.all()->project([x|$x.label],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds Plain_through_a_model_it rt::Plain
+g::Shown.all()->project([x|$x.letter],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Spliced_street rt::Spliced
+g::Person.all()->project([x|$x.address.street],['v'])
+@@a
+[High]
+[Low]
+[Low]
+@@q kinds Spliced_zone rt::Spliced
+g::Person.all()->project([x|$x.address.zone],['v'])
+@@a
+!! NotImplementedException: property 'zone' of 'g::Address' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Spliced_other_leaf rt::Spliced
+g::Person.all()->project([x|$x.firm.mark],['v'])
+@@a
+[A]
+[A]
+[B]
+@@q kinds Spliced_leaf rt::Spliced
+g::Person.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'legal' of 'g::Firm' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Extended_name rt::Extended
+g::Staff.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds Extended_badge rt::Extended
+g::Staff.all()->project([x|$x.badge],['v'])
+@@a
+[A]
+[A]
+[B]
+@@q kinds Extended_initial rt::Extended
+g::Staff.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Staff' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Mended_own_line rt::Mended
+g::Staff.all()->project([x|$x.initial],['v'])
+@@a
+[A]
+[A]
+[B]
+@@q kinds Mended_parents rt::Mended
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Grouped_total rt::Grouped
+g::Dept.all()->project([x|$x.dept,x|$x.total],['d','t'])
+@@a
+[A, 131]
+[B, 67]
+@@q kinds Grouped_odd rt::Grouped
+g::Dept.all()->project([x|$x.odd],['v'])
+@@a
+!! NotImplementedException: property 'odd' of 'g::Dept' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Grouped_link rt::Grouped
+g::Dept.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Dept' is not supported: ~groupBy Join PM 'firm' joins on column 'WORKS', which is not a ~groupBy key — a grouped set cannot be navigated on a non-key; mapping=g::Grouped
+@@q kinds GroupedByOne_total rt::GroupedByOne
+g::Dept.all()->project([x|$x.total],['v'])
+@@a
+!! MappingResolutionException: class 'g::Dept' is not mapped in mapping 'g::GroupedByOne' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds Distinct_name rt::Distinct
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: class 'g::Person' is not mapped in mapping 'g::Distinct' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds Filtered_name rt::Filtered
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: class 'g::Person' is not mapped in mapping 'g::Filtered' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv); class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q kinds FilteredIncluded_name rt::FilteredIncluded
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: class 'g::Person' is not mapped in mapping 'g::FilteredIncluded' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv); class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q kinds IncludedTwice_name rt::IncludedTwice
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: class 'g::Person' is not mapped in mapping 'g::IncludedTwice' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv); class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q kinds Both_name rt::Both
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: runtime 'rt::Both' has 2 mappings binding class 'g::Person' (of 2 candidates); class-query dispatch needs exactly one
+@@q kinds FilteredFirm_name rt::FilteredFirm
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds FilteredFirm_link rt::FilteredFirm
+g::Person.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! MappingResolutionException: class 'g::Firm' is not mapped in mapping 'g::FilteredFirm' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv); class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q kinds Cast_name rt::Cast
+g::Firm.all()->project([x|$x.legal, x|$x.staff->subType(@g::Staff).name],['f','v'])
+@@a
+[Acme, Ann]
+[Acme, Una]
+[Bolt, Bob]
+[Bolt, Vic]
+@@q kinds Cast_street rt::Cast
+g::Firm.all()->project([x|$x.legal, x|$x.staff->subType(@g::Staff).address.street],['f','v'])
+@@a
+[Acme, High]
+[Acme, Side]
+[Bolt, Back]
+[Bolt, Low]
+@@q kinds Cast_zone rt::Cast
+g::Firm.all()->project([x|$x.legal, x|$x.staff->subType(@g::Staff).address.zone],['f','v'])
+@@a
+!! NotImplementedException: property 'zone' of 'g::Address' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Aggregated_name rt::Aggregated
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds Aggregated_initial rt::Aggregated
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Aggregated_total rt::Aggregated
+g::Person.all()->groupBy([x|$x.name],[agg(x|$x.code,y|$y->sum())],['n','c'])
+@@a
+[Una, 70]
+[Vic, 71]
+@@q kinds Union_name rt::Union
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+[Una]
+[Vic]
+@@q kinds Union_initial rt::Union
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Union_link rt::Union
+g::Person.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Union_street rt::Union
+g::Person.all()->project([x|$x.address.street],['v'])
+@@a
+[Back]
+[High]
+[Low]
+[Low]
+[Side]
+@@q kinds Union_zone rt::Union
+g::Person.all()->project([x|$x.address.zone],['v'])
+@@a
+!! NotImplementedException: property 'zone' of 'g::Address' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Union_owner_of_the_address rt::Union
+g::Person.all()->project([x|$x.address.owner.legal],['v'])
+@@a
+[Acme]
+[Acme]
+[Bolt]
+[Bolt]
+[null]
+@@q kinds Mixed_name rt::Mixed
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Acme]
+[Ann]
+[Bob]
+[Bolt]
+[Cyd]
+@@q kinds Mixed_initial rt::Mixed
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds MixedFiltered_name rt::MixedFiltered
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: class 'g::Person' set 'a' is not mapped in mapping 'g::MixedFiltered' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds Subtypes_name rt::Subtypes
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds Subtypes_initial rt::Subtypes
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Staff' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Subtypes_badge rt::Subtypes
+g::Staff.all()->project([x|$x.badge],['v'])
+@@a
+!! NotImplementedException: property 'badge' of 'g::Staff' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Routed_name rt::Routed
+g::Person.all()->project([x|$x.name,x|$x.address.street],['n','s'])
+@@a
+[Ann, High]
+[Bob, Low]
+[Cyd, Low]
+@@q kinds Routed_link rt::Routed
+g::Person.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: property 'firm' is routed under two owners, 'g::Person' and 'g::Address', in one class mapping; routes are keyed by property name; mapping=g::Routed
+@@q kinds Routed_link_in_the_address rt::Routed
+g::Person.all()->project([x|$x.address.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Address' is not supported: property 'firm' is routed under two owners, 'g::Person' and 'g::Address', in one class mapping; routes are keyed by property name; mapping=g::Routed
+@@q kinds Modelled_label rt::Modelled
+g::Shown.all()->project([x|$x.label],['v'])
+@@a
+!! MappingResolutionException: class 'g::Shown' is not mapped in mapping 'g::Modelled' (M2M explosion 'letter*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=g::Modelled)
+@@q kinds Modelled_letter rt::Modelled
+g::Shown.all()->project([x|$x.letter],['v'])
+@@a
+!! MappingResolutionException: class 'g::Shown' is not mapped in mapping 'g::Modelled' (M2M explosion 'letter*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=g::Modelled)
+@@q kinds ModelledLocal_label rt::ModelledLocal
+g::Shown.all()->project([x|$x.label],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds ModelledLocal_letter rt::ModelledLocal
+g::Shown.all()->project([x|$x.letter],['v'])
+@@a
+!! NotImplementedException: property 'letter' of 'g::Shown' is not supported: M2M local mapping property '+letter' collides with a declared property of 'g::Shown' — locals are distinct (engine) and the shared binding table cannot hold both; mapping=g::ModelledLocal
+@@q kinds UnionFiltered_name rt::UnionFiltered
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: operation 'g::Person' names member set 'a', which mapping 'g::UnionFiltered' and its includes do not bind (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds UnionFiltered_legal rt::UnionFiltered
+g::Firm.all()->project([x|$x.legal],['v'])
+@@a
+[Acme]
+[Bolt]
+@@q kinds UnionFiltered_link rt::UnionFiltered
+g::Firm.all()->project([x|$x.staff.name],['v'])
+@@a
+!! NotImplementedException: the class mapping 'g::Person' of g::UnionFiltered is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds TwoLines_name rt::TwoLines
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds TwoLines_link rt::TwoLines
+g::Person.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds Chained_first_hop rt::Chained
+g::Person.all()->project([x|$x.code],['v'])
+@@a
+[70]
+[71]
+[null]
+@@q kinds Chained_second_hop rt::Chained
+g::Person.all()->project([x|$x.initial],['v'])
+@@a
+!! NotImplementedException: property 'initial' of 'g::Person' is not supported: engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv)
+@@q kinds FilteredByJoin_name rt::FilteredByJoin
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+!! MappingResolutionException: class 'g::Person' is not mapped in mapping 'g::FilteredByJoin' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds Associated_name rt::Associated
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds Associated_link rt::Associated
+g::Firm.all()->project([x|$x.boss.name],['v'])
+@@a
+!! MappingResolutionException: association 'g::Leads' is not mapped in mapping 'g::Associated' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds AssociatedIncluded_name rt::AssociatedIncluded
+g::Person.all()->project([x|$x.name],['v'])
+@@a
+[Ann]
+[Bob]
+[Cyd]
+@@q kinds AssociatedIncluded_link rt::AssociatedIncluded
+g::Firm.all()->project([x|$x.boss.name],['v'])
+@@a
+!! MappingResolutionException: association 'g::Leads' is not mapped in mapping 'g::AssociatedIncluded' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds GroupedBlock_total rt::GroupedBlock
+g::Dept.all()->project([x|$x.dept,x|$x.total],['d','t'])
+@@a
+[A, 131]
+[B, 67]
+@@q kinds GroupedBlock_link rt::GroupedBlock
+g::Dept.all()->project([x|$x.firm.legal],['v'])
+@@a
+!! NotImplementedException: property 'firm' of 'g::Dept' is not supported: PropertyMapping 'OtherwiseEmbedded' for property 'firm' is not supported under ~groupBy (only a column, an expression, a join's column, an enumeration of one, and an aggregate are). Mapping=g::GroupedBlock
+@@q kinds GroupedJoined_total rt::GroupedJoined
+g::Dept.all()->project([x|$x.dept,x|$x.total],['d','t'])
+@@a
+[A, 262]
+[B, 134]
+@@q kinds GroupedJoinedOdd_total rt::GroupedJoinedOdd
+g::Dept.all()->project([x|$x.dept,x|$x.total],['d','t'])
+@@a
+!! MappingResolutionException: class 'g::Dept' is not mapped in mapping 'g::GroupedJoinedOdd' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds GroupedOddJoined_total rt::GroupedOddJoined
+g::Dept.all()->project([x|$x.dept,x|$x.total],['d','t'])
+@@a
+!! MappingResolutionException: class 'g::Dept' is not mapped in mapping 'g::GroupedOddJoined' (engine dynafunction 'chr' is not supported by this platform yet (DynaFn.CHR; the engine's dialects that register it: docs/engine-dynafunctions.tsv))
+@@q kinds GroupedJoinedBlock_total rt::GroupedJoinedBlock
+g::Dept.all()->project([x|$x.dept,x|$x.total],['d','t'])
+@@a
+!! MappingResolutionException: class 'g::Dept' is not mapped in mapping 'g::GroupedJoinedBlock' (PropertyMapping 'Embedded' for property 'firm' is not supported under ~groupBy (only a column, an expression, a join's column, an enumeration of one, and an aggregate are). Mapping=g::GroupedJoinedBlock)

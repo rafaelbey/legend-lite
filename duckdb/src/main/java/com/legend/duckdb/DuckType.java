@@ -140,12 +140,18 @@ public record DuckType(int id, @Nullable String alias, int width, int scale, int
             case Duck.LIST -> java.util.Objects.requireNonNull(element).sqlName() + "[]";
             case Duck.ARRAY -> java.util.Objects.requireNonNull(element).sqlName() + "[" + size + "]";
             case Duck.STRUCT -> {
-                StringBuilder b = new StringBuilder("STRUCT(");
+                // a struct whose fields have no names is DuckDB 2's TUPLE, written by its fields' types alone (a row
+                // (1, 'a') is TUPLE(INTEGER, VARCHAR); measured 2.0.1, 2026-12-20)
+                boolean tuple = !fields.isEmpty() && fields.stream().allMatch(f -> f.name().isEmpty());
+                StringBuilder b = new StringBuilder(tuple ? "TUPLE(" : "STRUCT(");
                 for (int i = 0; i < fields.size(); i++) {
                     if (i > 0) {
                         b.append(", ");
                     }
-                    b.append(quoted(fields.get(i).name())).append(' ').append(fields.get(i).type().sqlName());
+                    if (!tuple) {
+                        b.append(quoted(fields.get(i).name())).append(' ');
+                    }
+                    b.append(fields.get(i).type().sqlName());
                 }
                 yield b.append(')').toString();
             }
@@ -159,8 +165,12 @@ public record DuckType(int id, @Nullable String alias, int width, int scale, int
             case Duck.TIME_NS -> "TIME_NS";
             case Duck.GEOMETRY -> "GEOMETRY";
             case Duck.VARIANT -> "VARIANT";
+            // an all-NULL column's type since DuckDB 2 (1.5 typed it INTEGER), quoted as DuckDB writes it: NULL is a
+            // keyword ("NULL"[] for a list of them, STRUCT(a "NULL") for a struct's field; measured 2.0.1, 2026-12-20)
+            case Duck.SQLNULL -> "\"NULL\"";
+            case Duck.TIMESTAMP_TZ_NS -> "TIMESTAMPTZ_NS";
             // no name made up for a type this binding does not know (the audit of PR #316, 2026-12-15: "TYPE35"
-            // was BIGNUM's): the ids above are every one DuckDB 1.5.6 answers a column in
+            // was BIGNUM's): the ids above are every one DuckDB 2.0.1 answers a column in
             default -> throw new IllegalStateException("DuckDB's type id " + id + " is not one this binding names"
                     + " (Duck's duckdb_type ids): name it in DuckType.sqlName before a column of it is read");
         };

@@ -5,7 +5,7 @@
 > `navigate` / `legacyNavigate` / `legacyAssocPredicate` are live in
 > `builtin/Pure.java` and emitted by `MappingNormalizer`, whose javadoc cites
 > this document's §5.6.1 and §5.3.6 by section number. Also consumed by
-> `JoinChainEmission`, `AssociationSynthesis`, `XStorePureEnds`,
+> `JoinChainEmission`, `AssociationSynthesis`, `AssociationConditions`,
 > `GroupBySynthesis` and `UnionSynthesis`.
 >
 > Note: phase E's entry point is `ModelNormalizer.normalize`;

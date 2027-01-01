@@ -29,10 +29,9 @@ public sealed interface SqlSource {
      *
      * <p>{@code named} (the plan path program's step 9, 2026-10-19): the values a cast over a DYNAMIC pivot names
      * (each generated column's key, {@code '2011__|__newCol'} naming 2011), each the ON key's typed literal, in the
-     * cast's order; empty when {@code in} is given or no cast names them. They pin no row: a dialect without a native
-     * dynamic PIVOT pivots on them as it does a static {@code in} (a group whose key none of them is keeps its row,
-     * every named column null), and one with it runs the dynamic form and reads the columns by name (the engine's
-     * DuckDB: a named key no row has is the database's error there, a null column elsewhere -- register S109).
+     * cast's order; empty when {@code in} is given or no cast names them. They pin no row: a dialect
+     * pivots on them as it does a static {@code in} (a group whose key none of them is keeps its row, every named column
+     * null; register S109).
      */
     record Pivot(SqlSource source, List<SqlExpr> on, List<SqlExpr> in, List<SqlExpr> named, List<Using> usings,
                  String alias, List<OutputCol> outputs) implements SqlSource {
@@ -49,10 +48,24 @@ public sealed interface SqlSource {
                     : physical;
         }
 
-        /** The values whose columns a dialect without a dynamic PIVOT writes: {@code in}'s, else the named ones;
-         *  empty for a dynamic pivot nothing names (its columns exist only once the database is asked). */
+        /** The values whose columns a dialect writes: {@code in}'s, else the named ones; empty for a dynamic pivot
+         *  nothing names (its columns exist only once the database is asked). */
         public List<SqlExpr> values() {
             return in.isEmpty() ? named : in;
+        }
+
+        /** Those of its outputs that it groups by, columns of its source. They come first: after them, one for each of its
+         *  values and aggregates. By their place, since a source that is a pivot too has columns named as these are. */
+        public List<OutputCol> groups() {
+            return outputs.subList(0, outputs.size() - in.size() * usings.size());
+        }
+
+        /** {@code column}, which it groups by, as its source has it: by the source's own name for it. */
+        public SqlExpr.Column ofSource(OutputCol column) {
+            OutputCol own = source.outputs().stream().filter(o -> o.name().equals(column.name())).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("a pivot groups by '" + column.name()
+                            + "', which is no column of its source"));
+            return SqlExpr.Column.of(source.alias(), column.name(), column.type(), column.nullable(), own.origin());
         }
 
         /** {@code type}: the aggregate's LOWERING-typed result slot —
@@ -65,6 +78,23 @@ public sealed interface SqlSource {
             public Using(SqlAgg.Reducer agg, String alias) {
                 this(agg, alias, null);
             }
+        }
+    }
+
+    /**
+     * {@code (rows) UNPIVOT INCLUDE NULLS (value FOR name IN (column)) AS alias}: {@code rows}, {@code column} read as
+     * {@code value} and that column's name as {@code name}, the other columns beside them. A dialect's own pass writes
+     * one, after the plan's tree is made ({@code LevelsComputedOnce}).
+     */
+    record Unpivot(SqlQuery rows, OutputCol column, String value, String name, String alias) implements SqlSource {
+
+        @Override
+        public List<OutputCol> outputs() {
+            List<OutputCol> out = new java.util.ArrayList<>(rows.outputs());
+            out.remove(column);
+            out.add(new OutputCol(value, column.type(), false));
+            out.add(new OutputCol(name, SqlType.Scalar.VARCHAR, false));
+            return List.copyOf(out);
         }
     }
 
@@ -137,6 +167,45 @@ public sealed interface SqlSource {
      * execute() frame every assert side reads) — NOT a base table: it has no
      * physical row order of its own (no rowid), and no store to replace. */
     record Cte(String name, String alias, List<OutputCol> outputs) implements SqlSource {
+    }
+
+    /** A TABLE THE SESSION HOLDS, made by an earlier step of the plan: a query's relation {@code let} planned as a
+     *  statement of its own where the database's made tables keep themselves current ({@code
+     *  SqlDialect.keepsRelationLets}; docs/designs/2026-12-18-deephaven-landing-phase-5.md, a grid's base), read by
+     *  {@code identity}, the identity of the statement that made it, its columns {@code outputs}, that statement's own
+     *  in its order. NOT a base table, nor the statement's own CTE: no store declares it, it has no physical row order,
+     *  and its session finds it by the number it holds it under, which the plan says where to write (its request's
+     *  {@code reads}). A dialect whose database holds no such table writes an arm that refuses it by name. */
+    record Held(String identity, String alias, List<OutputCol> outputs) implements SqlSource {
+        public Held {
+            outputs = List.copyOf(outputs);
+        }
+    }
+
+    /** WHAT LITE DEPLOYED FOR AN ACCESS POINT, read as it is deployed: the view {@code schema.name}, or, where it takes
+     *  {@code arguments}, the function of that name called with them ({@code planner.AccessPointPlanner} makes both).
+     *  Each name is a store's bare one, and {@code outputs} the columns the deploy said. No store declares it, and no
+     *  key of it is known. {@code accessPoint} and {@code deployment} are what a refusal of it names;
+     *  {@code asksItsReader} says that its text asks who reads it, which a statement over it does not show. */
+    record Deployed(String accessPoint, String deployment, String schema, String name, boolean asksItsReader,
+            List<Argument> arguments, String alias, List<OutputCol> outputs) implements SqlSource {
+        public Deployed {
+            arguments = List.copyOf(arguments);
+            outputs = List.copyOf(outputs);
+        }
+
+        /** A value given to the function, and the type its parameter was made with. */
+        public record Argument(SqlExpr value, SqlType type) {
+        }
+
+        public Deployed with(java.util.function.UnaryOperator<SqlExpr> each) {
+            List<Argument> its = arguments.stream().map(a -> {
+                SqlExpr value = each.apply(a.value());
+                return value == a.value() ? a : new Argument(value, a.type());
+            }).toList();
+            return its.equals(arguments) ? this : new Deployed(accessPoint, deployment, schema, name,
+                    asksItsReader, its, alias, outputs);
+        }
     }
 
     /** The FROM-less scalar select's source ({@code SELECT <expr>} — the
@@ -301,8 +370,8 @@ public sealed interface SqlSource {
     record Join(SqlSource left, SqlSource right, Kind kind,
             @com.legend.base.Nullable SqlExpr on, List<OutputCol> outputs) implements SqlSource {
 
-        /** A join over {@code left} and {@code right}; its delivered columns are computed here, once
-         *  ({@link #delivered}). The five-argument form is the record's own, which a record cannot hide: its
+        /** A join over {@code left} and {@code right}; its delivered columns are {@link #delivered}'s. The
+         *  five-argument form is the record's own, which a record cannot hide: its
          *  {@code outputs} must be {@code delivered(left, right, kind)}, and no caller passes a list of its own. */
         public Join(SqlSource left, SqlSource right, Kind kind, @com.legend.base.Nullable SqlExpr on) {
             this(left, right, kind, on, delivered(left, right, kind));
@@ -367,13 +436,107 @@ public sealed interface SqlSource {
          * star expansion, wraps) spends the fact instead of running a
          * repair pass — the old Fold.padJoinOutputs is deleted. */
         private static List<OutputCol> delivered(SqlSource left, SqlSource right, Kind kind) {
-            // ONCE, when the join is made, and {@link #outputs} answers the list (2026-10-15): until then every
-            // reader had the list built again, both sides down to the leaves, so a chain of N joins built N levels
-            // at each column lookup -- the tenth line's 250-join report planned in 27-40 s
-            List<OutputCol> all = new ArrayList<>();
-            side(left.outputs(), kind.padsLeft(), all);
-            side(right.outputs(), kind.padsRight(), all);
-            return List.copyOf(all);
+            return new Delivered(left.outputs(), right.outputs(), kind);
+        }
+
+        /**
+         * A join's delivered columns, listed when they are first read. A row of joins is one join made over another,
+         * and of those only the joins something reads the columns of list them: listed as each join is made, the
+         * columns of a row of n joins were copied n times over. The list is worked out from the sides' columns alone,
+         * so a second reader that races the first works out the same one. It holds the sides' columns and never the
+         * sides: a select keeps its columns when its FROM is made anew, and must not keep the FROM it had with them.
+         */
+        private static final class Delivered extends java.util.AbstractList<OutputCol> implements java.util.RandomAccess {
+            private final List<OutputCol> left;
+            private final List<OutputCol> right;
+            private final Kind kind;
+            private final int size;
+            private @com.legend.base.Nullable List<OutputCol> listed;
+
+            Delivered(List<OutputCol> left, List<OutputCol> right, Kind kind) {
+                this.left = left;
+                this.right = right;
+                this.kind = kind;
+                this.size = left.size() + right.size();
+            }
+
+            @Override
+            public int size() {
+                return size;
+            }
+
+            @Override
+            public OutputCol get(int i) {
+                return listed().get(i);
+            }
+
+            @Override
+            public java.util.Iterator<OutputCol> iterator() {
+                return listed().iterator();
+            }
+
+            @Override
+            public java.util.ListIterator<OutputCol> listIterator(int index) {
+                return listed().listIterator(index);
+            }
+
+            @Override
+            public java.util.Spliterator<OutputCol> spliterator() {
+                return listed().spliterator();
+            }
+
+            @Override
+            public void forEach(java.util.function.Consumer<? super OutputCol> action) {
+                listed().forEach(action);
+            }
+
+            @Override
+            public int indexOf(Object o) {
+                return listed().indexOf(o);
+            }
+
+            @Override
+            public Object[] toArray() {
+                return listed().toArray();
+            }
+
+            @Override
+            public List<OutputCol> subList(int from, int to) {
+                return listed().subList(from, to);
+            }
+
+            private List<OutputCol> listed() {
+                List<OutputCol> all = listed;
+                if (all == null) {
+                    List<OutputCol> out = new ArrayList<>(size);
+                    into(left, kind.padsLeft(), out);
+                    into(right, kind.padsRight(), out);
+                    all = List.copyOf(out);
+                    listed = all;
+                }
+                return all;
+            }
+
+            /** A side's columns into {@code out}, each one that may be absent where {@code padded}. The joins'
+             *  columns under it that are not listed yet are read through, in a loop down their left sides, where a
+             *  row of joins is deep. */
+            private static void into(List<OutputCol> columns, boolean padded, List<OutputCol> out) {
+                List<Delivered> row = new ArrayList<>();
+                java.util.BitSet paddedAbove = new java.util.BitSet();
+                List<OutputCol> s = columns;
+                boolean pad = padded;
+                while (s instanceof Delivered d && d.listed == null) {
+                    paddedAbove.set(row.size(), pad);
+                    row.add(d);
+                    pad = pad || d.kind.padsLeft();
+                    s = d.left;
+                }
+                side(s, pad, out);
+                for (int i = row.size() - 1; i >= 0; i--) {
+                    Delivered d = row.get(i);
+                    into(d.right, paddedAbove.get(i) || d.kind.padsRight(), out);
+                }
+            }
         }
 
         private static void side(List<OutputCol> outs, boolean padded,

@@ -212,13 +212,13 @@ class ModelBuilderTest {
         com.legend.error.ModelException ex = assertThrows(
                 com.legend.error.ModelException.class,
                 () -> ModelBuilder.from(parsed));
-        assertTrue(String.valueOf(ex.getMessage()).contains("model::Person"),
-                () -> "Error should name the duplicated class; got: " + ex.getMessage());
-        assertTrue(ex.getMessage().contains("pkg::M"),
-                () -> "Error should name the mapping; got: " + ex.getMessage());
-        assertTrue(ex.getMessage().contains("multiple ClassMappings"),
-                () -> "Error should mention 'multiple ClassMappings' for parity with the "
-                    + "existing R2 contract; got: " + ex.getMessage());
+        // two roots: upstream's sentence since 2026-12-19 (legend-engine's MappingCompilerExtension), which names the
+        // class and the counts; the mapping is the error's element. Lite's own words until then ("contains multiple
+        // ClassMappings")
+        assertEquals(com.legend.error.CompileKind.CLASS_MAPPING_ROOTS, ex.kind(), ex.getMessage());
+        assertTrue(ex.getMessage().contains("'model::Person' is mapped by 2 set implementations and has 2 roots."),
+                ex::getMessage);
+        assertEquals("pkg::M", ex.element());
     }
 
     // ====================================================================

@@ -61,50 +61,41 @@ final class DeferredArgs {
     }
 
     /**
-     * Prefilter candidates by the deferred arguments' <em>syntactic shape</em>
-     * (engine dispatches its colspec overloads the same way): a lambda needs a
-     * function-typed parameter; {@code ~a:x|…} needs {@code FuncColSpec} (or
-     * {@code AggColSpec} when it carries a reducer {@code function2}); the array
-     * forms need the {@code …Array} classes. Value-argument scoring cannot see
-     * this, since deferred slots are not yet typed.
+     * Prefilter candidates by the <em>shape</em> of the arguments typed after the overload is chosen (engine
+     * dispatches its colspec overloads the same way): a function needs a function-typed parameter; {@code ~a:x|…}
+     * needs {@code FuncColSpec} (or {@code AggColSpec} when it carries a reducer); the array forms need the
+     * {@code …Array} classes. Value-argument scoring cannot see this, since those arguments are not yet typed.
      */
-    static boolean shapesMatch(Typer t, TypedFunction c, List<ValueSpecification> raw) {
-        for (int i = 0; i < raw.size(); i++) {
-            ValueSpecification p = raw.get(i);
-            if (!deferredArg(p)) {
+    static boolean shapesMatch(Typer t, TypedFunction c, List<Part.@com.legend.base.Nullable Slot> slots) {
+        for (int i = 0; i < slots.size(); i++) {
+            Part.Slot slot = slots.get(i);
+            if (slot == null) {
                 continue;
             }
             Type pt = c.parameters().get(i).type();
-            boolean ok = switch (p) {
-                // A SELF-TYPABLE lambda (zero-arg, or fully annotated)
-                // also matches a bare type-variable param — it synthesizes
-                // standalone and T binds to its function type
-                // (evaluateAndDeactivate<T|m>(var:T[m]) over {|...}).
-                case LambdaFunction lf -> t.isFunctionTyped(pt)
+            boolean ok = switch (slot) {
+                // a function that types itself (no parameter, or each annotated) also matches a bare type variable:
+                // it types alone and the variable binds to its function type
+                // (evaluateAndDeactivate<T|m>(var:T[m]) over {|...})
+                case Part.Lambda lambda -> t.isFunctionTyped(pt)
                         || ((pt instanceof Type.TypeVar || com.legend.compiler.element.type.PlatformTypes.isAny(pt))
-                                && selfTypable(lf));
-                // a collection of SELF-TYPABLE lambdas also matches a bare
-                // type-variable param ([{|q1},{|q2}]->evaluateAndDeactivate())
-                // — and an Any param (upstream's size(Any[*]) / count(Any[*]) over
-                // a lambda collection: Any accepts a function VALUE as a value)
-                case PureCollection pc0
-                        when (pt instanceof Type.TypeVar || com.legend.compiler.element.type.PlatformTypes.isAny(pt))
-                        && pc0.values().stream().allMatch(v ->
-                                v instanceof LambdaFunction plf
-                                        && selfTypable(plf)) -> true;
-                case PureCollection ignored -> t.isFunctionTyped(pt);
-                case AppliedFunction over when isOverCall(over) ->
+                                && lambda.selfTypable());
+                // so does a list of them, and an Any parameter takes it (upstream's size(Any[*]) over functions)
+                case Part.Lambdas lambdas -> (pt instanceof Type.TypeVar
+                        || com.legend.compiler.element.type.PlatformTypes.isAny(pt))
+                        && lambdas.each().stream().allMatch(Part.Lambda::selfTypable) || t.isFunctionTyped(pt);
+                case Part.Window window ->
                         Typer.genericRawIs(pt, com.legend.compiler.element.type.PlatformTypes.WINDOW);
-                case ColSpec cs -> Typer.genericRawIs(pt,
-                        cs.function2() != null ? com.legend.compiler.element.type.PlatformTypes.AGG_COL_SPEC : com.legend.compiler.element.type.PlatformTypes.FUNC_COL_SPEC);
-                case ColSpecArray arr when arr.colSpecs().isEmpty() ->
+                case Part.Columns one when !one.array() -> Typer.genericRawIs(pt, one.reduces()
+                        ? com.legend.compiler.element.type.PlatformTypes.AGG_COL_SPEC
+                        : com.legend.compiler.element.type.PlatformTypes.FUNC_COL_SPEC);
+                case Part.Columns none when none.columns().isEmpty() ->
                         Typer.genericRawIs(pt, com.legend.compiler.element.type.PlatformTypes.COL_SPEC_ARRAY)
                                 || Typer.genericRawIs(pt, com.legend.compiler.element.type.PlatformTypes.FUNC_COL_SPEC_ARRAY)
                                 || Typer.genericRawIs(pt, com.legend.compiler.element.type.PlatformTypes.AGG_COL_SPEC_ARRAY);
-                case ColSpecArray arr -> Typer.genericRawIs(pt,
-                        arr.colSpecs().stream().anyMatch(x -> x.function2() != null)
-                                ? com.legend.compiler.element.type.PlatformTypes.AGG_COL_SPEC_ARRAY : com.legend.compiler.element.type.PlatformTypes.FUNC_COL_SPEC_ARRAY);
-                default -> true;
+                case Part.Columns list -> Typer.genericRawIs(pt, list.reduces()
+                        ? com.legend.compiler.element.type.PlatformTypes.AGG_COL_SPEC_ARRAY
+                        : com.legend.compiler.element.type.PlatformTypes.FUNC_COL_SPEC_ARRAY);
             };
             if (!ok) {
                 return false;
@@ -115,7 +106,7 @@ final class DeferredArgs {
 
     /** A lambda literal that can type WITHOUT an expected signature:
      * zero-arg, or every parameter annotated (Typer's standalone arm). */
-    private static boolean selfTypable(LambdaFunction lf) {
+    static boolean selfTypable(LambdaFunction lf) {
         return lf.parameters().isEmpty()
                 || lf.parameters().stream().allMatch(pv -> pv.type() != null);
     }

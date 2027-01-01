@@ -21,9 +21,9 @@ import java.util.Map;
 /**
  * EXPLOSION MARKERS (2026-10-11, docs/CLOUD_BACKENDS_PCT_2026_10_11.md): for a database with no set-returning
  * projection (Snowflake, BigQuery), every list explosion becomes a MARKER -- a FROM-less select whose projections are
- * each one list's {@code UNNEST} -- placed in a FROM, where the dialect writes it over the positions of its longest
- * list (Snowflake a {@code FLATTEN}, BigQuery an {@code UNNEST(GENERATE_ARRAY(..))}) and reads each exploded column as
- * its list's element at the position. These passes place the markers; the predicates name them.
+ * each one list's {@code UNNEST} -- placed in a FROM, where the dialect writes it over its one list, or over the
+ * positions of its longest (Snowflake a {@code FLATTEN}, BigQuery an {@code UNNEST(GENERATE_ARRAY(..))}), and reads
+ * each exploded column as its list's element at the position. These passes place the markers; the predicates name them.
  */
 final class ExplosionMarkers {
 
@@ -92,6 +92,27 @@ final class ExplosionMarkers {
                 && s.projections().stream().allMatch(p -> isUnnest(p.expr()))
                 && s.where() == null && s.groupBy().isEmpty() && s.having() == null && s.qualify() == null
                 && s.orderBy().isEmpty() && s.limit() == null && s.offset() == null && !s.distinct();
+    }
+
+    /** The marker {@code s} is, or null. */
+    static @com.legend.base.Nullable SqlSelect marker(SqlSource s) {
+        return s instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect m && isMarker(m) ? m : null;
+    }
+
+    /** A marker's lists, by the column each explodes to. */
+    static Map<String, SqlExpr> exploded(SqlSelect marker) {
+        Map<String, SqlExpr> lists = new LinkedHashMap<>();
+        for (SqlSelect.Projection p : marker.projections()) {
+            lists.put(markerColumn(p), ((SqlExpr.Call) p.expr()).args().get(0));
+        }
+        return lists;
+    }
+
+    /** The one list a marker explodes, to be exploded itself: read by position, it is built again for each of its
+     *  elements. Null where the lists are several, side by side, or the NULL list. */
+    static @com.legend.base.Nullable SqlExpr oneList(Map<String, SqlExpr> exploded) {
+        SqlExpr first = exploded.values().iterator().next();
+        return exploded.size() == 1 && !nullList(first) ? first : null;
     }
 
     static boolean isUnnest(SqlExpr e) {

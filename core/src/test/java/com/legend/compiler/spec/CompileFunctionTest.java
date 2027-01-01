@@ -35,6 +35,155 @@ class CompileFunctionTest {
     }
 
     @Test
+    void aGraphFetchTreeWrittenAsAValueIsARootGraphFetchTree() {
+        // legend-engine's testCompilationForGraphFetchTreeWithSubTypeTreeAtRootLevel: a function returning a tree
+        String model = """
+                Class test::Address { zipCode: String[1]; }
+                Class test::Street extends test::Address { street: String[1]; }
+                function test::tree(): Any[*] { #{ test::Address { zipCode, ->subType(@test::Street) { street } } }# }
+                function test::bad(): Any[*] { #{ test::Address { nope } }# }
+                """;
+        assertEquals(new Type.GenericType("meta::pure::graphFetch::RootGraphFetchTree",
+                java.util.List.of(new Type.ClassType("test::Address")), java.util.List.of()),
+                compile(model, "test::tree").result().info().type());
+        // its nodes are validated as a tree argument's are
+        RuntimeException bad = assertThrows(RuntimeException.class, () -> compile(model, "test::bad"));
+        assertTrue(bad.getMessage().contains("nope"), bad.getMessage());
+    }
+
+    @Test
+    void aRootTreesSubtypeTreesFollowLegendEnginesTwoRules() {
+        // legend-engine's buildRootGraphFetchTree: one subtype tree a class, and none naming (by alias, else name) a
+        // property the root level names; a property tree's own ->subType is not a root's subtype tree
+        String model = """
+                Class test::Address { zipCode: String[1]; name: String[1]; }
+                Class test::Street extends test::Address { street: String[1]; }
+                Class test::Road extends test::Address { lanes: Integer[1]; }
+                function test::twice(): Any[*]
+                { #{ test::Address { zipCode, ->subType(@test::Street) { street }, ->subType(@test::Street) { name } } }# }
+                function test::named(): Any[*] { #{ test::Address { name, ->subType(@test::Street) { name } } }# }
+                function test::aliased(): Any[*]
+                { #{ test::Address { 'alias':name, ->subType(@test::Street) { 'alias':zipCode } } }# }
+                function test::fine(): Any[*]
+                { #{ test::Address { 'n':name, ->subType(@test::Street) { name }, ->subType(@test::Road) { lanes } } }# }
+                """;
+        assertEquals("There are multiple subTypeTrees having subType test::Street, Only one is allowed",
+                assertThrows(com.legend.error.ModelException.class, () -> compile(model, "test::twice")).getMessage());
+        assertEquals("Property \"name\" is present at root level hence should not be specified at subType level",
+                assertThrows(com.legend.error.ModelException.class, () -> compile(model, "test::named")).getMessage());
+        assertEquals("Property \"alias\" is present at root level hence should not be specified at subType level",
+                assertThrows(com.legend.error.ModelException.class, () -> compile(model, "test::aliased")).getMessage());
+        compile(model, "test::fine");
+    }
+
+    @Test
+    void binaryIsLegendEnginesNameForByte() {
+        // legend-engine's compiler indexes the bare name Binary as Byte (testCompilationOfBinaryType)
+        CompiledFunction cf = compile("""
+                Class test::C { binary: Binary[1]; }
+                function test::b(c: test::C[1]): Byte[1] { $c.binary }
+                """, "test::b");
+        assertEquals(Type.Primitive.BYTE, cf.result().info().type());
+    }
+
+    @Test
+    void aConstructorSetsATemporalClasssGeneratedDates() {
+        // real pure adds businessDate (and processingDate) to a temporal class, so a constructor may set it: legend-engine's
+        // TestMilestonedPropertyUsageInFunctionExpresions, whose models construct ^Classification(businessDate=$bd)
+        String model = """
+                Class <<temporal.businesstemporal>> test::Classification { name: String[0..1]; }
+                Class <<temporal.bitemporal>> test::Both { name: String[0..1]; }
+                Class test::Plain { name: String[0..1]; }
+                function test::biz(bd: Date[1]): test::Classification[1] { ^test::Classification(businessDate=$bd) }
+                function test::both(bd: Date[1], pd: Date[1]): test::Both[1]
+                { ^test::Both(businessDate=$bd, processingDate=$pd) }
+                function test::wrong(): test::Classification[1] { ^test::Classification(businessDate='x') }
+                function test::bizOnly(pd: Date[1]): test::Classification[1] { ^test::Classification(processingDate=$pd) }
+                function test::plain(bd: Date[1]): test::Plain[1] { ^test::Plain(businessDate=$bd) }
+                """;
+        assertEquals(new Type.ClassType("test::Classification"), compile(model, "test::biz").result().info().type());
+        assertEquals(new Type.ClassType("test::Both"), compile(model, "test::both").result().info().type());
+        // typed as the generated member is: a Date, on a class of that milestoning only
+        assertThrows(TypeInferenceException.class, () -> compile(model, "test::wrong"));
+        TypeInferenceException notGenerated =
+                assertThrows(TypeInferenceException.class, () -> compile(model, "test::bizOnly"));
+        assertTrue(notGenerated.getMessage().contains("has no property 'processingDate'"), notGenerated.getMessage());
+        TypeInferenceException plain = assertThrows(TypeInferenceException.class, () -> compile(model, "test::plain"));
+        assertTrue(plain.getMessage().contains("has no property 'businessDate'"), plain.getMessage());
+    }
+
+    @Test
+    void aQueryThatBuildsATemporalClasssGeneratedDateIsRefusedWhereItIsResolved() {
+        // PR #407's first audit, M5: lite's instances carry the properties their class declares, so a constructor's
+        // generated date is a refusal in its place: refused where the query is resolved, never a struct without the
+        // field (DuckDB: "Could not find key "businessdate" in struct"), and no compile error (a gap of lite's)
+        ModelContext ctx = Compiler.compileModel(
+                "Class <<temporal.businesstemporal>> t::Tm { name: String[0..1]; }");
+        String two = "[^t::Tm(businessDate=%2020-01-01, name='a'), ^t::Tm(businessDate=%2021-01-01, name='b')]";
+        String one = "^t::Tm(businessDate=%2020-01-01, name='a')";
+        for (String query : java.util.List.of("|" + two + "->filter(x|$x.businessDate > %2020-06-01).name",
+                "|" + two + "->map(x|$x.businessDate)", "|" + one, "|" + one + ".businessDate")) {
+            com.legend.error.NotImplementedException refused = assertThrows(
+                    com.legend.error.NotImplementedException.class, () -> Compiler.query(ctx, query).plan(null));
+            assertTrue(refused.getMessage().contains("generated date 'businessDate'"), refused.getMessage());
+        }
+        // a query that reads only the declared property is not refused for the date: it is resolved, and stops only
+        // at the runtime this test does not give
+        RuntimeException name = assertThrows(RuntimeException.class,
+                () -> Compiler.query(ctx, "|" + one + ".name").plan(null));
+        assertTrue(name instanceof com.legend.error.MappingResolutionException, name.toString());
+    }
+
+    @Test
+    void aQueryThatNeedsAGraphFetchTreeAsAValueIsRefusedWhereItIsResolved() {
+        // PR #407's first audit, S3: the tree types as a value, and a query that needs it meets lite's gap
+        ModelContext ctx = Compiler.compileModel("Class t::A { name: String[1]; }");
+        com.legend.error.NotImplementedException refused = assertThrows(com.legend.error.NotImplementedException.class,
+                () -> Compiler.query(ctx, "|#{t::A{name}}#").plan(null));
+        assertTrue(refused.getMessage().contains("read as a value is not supported yet"), refused.getMessage());
+    }
+
+    @Test
+    void anUpstreamFunctionDeclaredWithoutItsBodyCompilesAndIsRefusedWhereAQueryReachesIt() {
+        // the user, 2026-12-20 ("1 yes"): legend-engine's functions lite does not run are declared by their
+        // signatures, their bodies withheld. A bare call finds one as legend-engine's compiler extensions register it
+        // (the relational extension's columnValueDifference, the external format's internalize and externalize), a
+        // Binding element is a value of legend-engine's Binding class, and the first query that reaches the function
+        // meets lite's gap: no compile error (legend-engine's edition, installed with the compatibility edge, is held
+        // by the compile parity ledger: TestRelationalFunctionHandler's and testBindingServices's rows)
+        String model = """
+                Class t::Firm { name: String[1]; }
+                function t::diff(a: meta::pure::tds::TabularDataSet[1], b: meta::pure::tds::TabularDataSet[1]):
+                    meta::pure::tds::TabularDataSet[1]
+                {
+                  $a->columnValueDifference($b, ['k'], ['v'])
+                }
+                function t::roundTrip(data: String[1]): String[1]
+                {
+                  t::Firm->internalize(t::B1, $data)->externalize(t::B1, #{t::Firm{name}}#)
+                }
+                function t::count(data: String[1]): Integer[1]
+                {
+                  t::Firm->internalize(t::B1, $data)->size()
+                }
+                ###ExternalFormat
+                Binding t::B1
+                {
+                  contentType: 'application/json';
+                  modelIncludes: [ t::Firm ];
+                }
+                """;
+        assertEquals(java.util.List.of(), Compiler.compileFailures(model, com.legend.compiler.spec.edition.Edition.LITE)
+                .stream().map(Throwable::getMessage).toList());
+        ModelContext ctx = Compiler.compileModel(com.legend.testbackend.StorelessRuntime.with(model,
+                com.legend.database.Databases.PLATFORM));
+        com.legend.error.NotImplementedException refused = assertThrows(com.legend.error.NotImplementedException.class,
+                () -> Compiler.query(ctx, "|t::count('{}')").plan(com.legend.testbackend.StorelessRuntime.RUNTIME));
+        assertTrue(refused.getMessage().contains("'meta::external::format::shared::functions::internalize' is declared"
+                + " by the spec and not implemented by the platform"), refused.getMessage());
+    }
+
+    @Test
     void producesTypedFunctionBody() {
         CompiledFunction cf = compile(
                 "function test::add(a: Integer[1], b: Integer[1]): Integer[1] { $a + $b }", "test::add");

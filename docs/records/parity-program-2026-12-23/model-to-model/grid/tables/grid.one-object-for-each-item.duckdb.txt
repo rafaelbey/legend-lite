@@ -1,0 +1,28 @@
+one object for each item (#791) on DuckDB: ? 6, ERROR 1, WRONG 11, named 21, ok 303
+               fetch    checked  first2   cols     filter   grouped  none     size     cols2    colsDeep
+Plain          ..       ..       ..       ..       ..       ..                                          
+Computed       ..       ..       ..       ..       ..       ..                                          
+Chosen         ..       ..       ..       ..       ..       ..                                          
+Number         ..       ..       ..       ..       ..       ..                                          
+Maybe          ..       ..       ..       ..       ..       ..       ..                                 
+Enum           ..       ..       ..       ..       ..       ..                                          
+Function       ..       ..       ..       ..       ..       ..                                          
+Values         ..       ..       ..       ..       ..                ..       ..                        
+Count          ..       XX       ..       ..       ..       ..                                          
+Sum            .X       .X       .X       .X       ..       .X                                          
+Joined         ..       ..       ..       .X       ..       .X                                          
+Object         ..       ..       ..       ..       ..                ..                ..               
+List           ..       ..       ..       ..       ..                ..       ..       ..               
+Kept           ..       ..       ..       ..       ..                ..       ..       ..               
+Deep           ..       ..       ..       ..       ..                ..       ..                ..      
+Nested         ..       ..       ..       ..       ..                ..       ..                ..      
+Made           ..       ??       ..       ..       ..                ..                ..               
+MadeMaybe      .r       Er       .r       ..       ..                ..                ..               
+MadeEach       ..       ??       ..       ..       rr                rr       rr       ..               
+MadeEachOwner  ..       ??       ..       ..       rr                rr       rr       ..               
+Starred        ..       ..       ..       ..       rr                rr       rr       ..               
+SetFilter      ..       ..       ..       ..       ..       ..                                          
+Union          ..       XX       ..       ..       ..       ..                                          
+Chain          ..       ..       ..       ..       ..       ..                                          
+ChainList      ..       ..       ..       ..       ..                ..       ..       ..               
+(each cell: records, tables.  . right   X wrong   r refused by name   E fails otherwise   ? no oracle)

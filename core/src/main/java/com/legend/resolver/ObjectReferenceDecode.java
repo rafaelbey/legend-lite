@@ -43,22 +43,27 @@ final class ObjectReferenceDecode {
     }
 
     static TypedSpec rewrite(TypedSpec stmt, ModelContext ctx, ClassSources sources) {
-        return walk(stmt, null, ctx, sources);
+        return stmt.anyNode(ObjectReferenceDecode::decodes) ? walk(stmt, null, ctx, sources) : stmt;
+    }
+
+    private static boolean decodes(TypedSpec n) {
+        return n instanceof TypedNativeCall c && com.legend.builtin.NativeFn.ObjectReference.of(c.callee().id())
+                .orElse(null) == com.legend.builtin.NativeFn.ObjectReference.DECODE && c.args().size() == 3;
     }
 
     private static TypedSpec walk(TypedSpec n, @com.legend.base.Nullable TypedSerializeGraph graph,
             ModelContext ctx, ClassSources sources) {
-        if (n instanceof TypedNativeCall c && com.legend.builtin.NativeFn.ObjectReference.of(c.callee().id()).orElse(null) == com.legend.builtin.NativeFn.ObjectReference.DECODE
-                && c.args().size() == 3) {
-            if (graph == null || graph.objectRefPrefix() == null) {
+        if (decodes(n) && n instanceof TypedNativeCall c) {
+            var reference = graph == null ? null : graph.objectReference();
+            if (reference == null) {
                 throw new NotImplementedException("decodeObjectReferencesAndGetPkMap"
                         + " needs a serialized frame with an objectReference channel"
                         + " as its reference source");
             }
-            String mapping = AsorRef.prefixMapping(graph.objectRefPrefix());
+            String mapping = AsorRef.prefixMapping(reference.prefix());
             if (mapping == null) {
                 throw new IllegalStateException("objectReference prefix names no mapping: "
-                        + graph.objectRefPrefix());
+                        + reference.prefix());
             }
             var reader = ObjectReferenceArms.liteCallee(com.legend.builtin.Pure.Lite.ASOR_DECODE_PK_MAP,
                     List.of(new TypedParameter("ref", Type.Primitive.STRING, Multiplicity.Bounded.ONE),
@@ -129,9 +134,9 @@ final class ObjectReferenceDecode {
      * table key). */
     private static List<String> tableKey(ClassSources sources, ModelContext ctx,
             String mappingFqn, String classFqn) {
-        ClassSource cs = sources.get(mappingFqn, classFqn, null);
+        ClassSource cs = sources.get(mappingFqn, classFqn, StoreResolver.Context.NONE);
         return RelationalRootForm.primaryKeyColumns(classFqn, cs.pipeline(),
-                mappingFqn, ctx);
+                mappingFqn, ctx, sources);
     }
 
     private static void collect(ModelContext ctx, ClassSources sources, String mappingFqn,
@@ -146,9 +151,9 @@ final class ObjectReferenceDecode {
         for (var cb : m.classBindings()) {
             // the declared ~primaryKey, else the set's TABLE key (the
             // engine's resolvePrimaryKey: a set without a declared key
-            // takes its main table's primary key columns)
+            // takes its main table's primary key columns); a set lite does not support has no rows to refer to
             List<String> pks = !cb.primaryKeyColumns().isEmpty() ? cb.primaryKeyColumns()
-                    : cb instanceof com.legend.model.MappingDefinition.ClassBinding.Relational
+                    : cb instanceof com.legend.model.MappingDefinition.ClassBinding.Relational && sources.written(cb)
                             ? tableKey(sources, ctx, mappingFqn, cb.classFqn()) : List.of();
             if (pks.isEmpty()) {
                 continue;

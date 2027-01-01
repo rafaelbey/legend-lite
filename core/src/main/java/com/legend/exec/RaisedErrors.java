@@ -76,21 +76,21 @@ public final class RaisedErrors {
     /**
      * The site a raise's text names (phase D's Phase 2, raises as SITES, 2026-11-16): a text that is a site's token
      * ({@code LG#<n>}, {@link com.legend.sql.RaiseKind#token}) is site {@code n} of the statement that raised it, read
-     * from the sites its plan declares for it; null for any other text -- a user's {@code fail} message. A token the
-     * statement does not declare is refused by name: the database
-     * reported what the plan did not plan.
+     * from the sites its plan declares for it, its last operands the counts the raise sent; null for any other text -- a
+     * user's {@code fail} message. A token the statement does not declare, or one with other counts than its kind sends,
+     * is refused by name: the database reported what the plan did not plan.
      */
     static ExecutionPlan.@com.legend.base.Nullable Site siteOf(String text, List<ExecutionPlan.Site> sites) {
-        int n = com.legend.sql.RaiseKind.siteNumber(text);
-        if (n < 0) {
+        com.legend.sql.RaiseKind.Sent sent = com.legend.sql.RaiseKind.sent(text);
+        if (sent == null) {
             return null;
         }
-        if (n > sites.size()) {
+        if (sent.site() > sites.size() || sites.get(sent.site() - 1).sends() != sent.numbers().size()) {
             throw new IllegalStateException("the database raised " + text + ", which the statement does not declare"
                     + " (it declares " + sites.stream().map(s -> com.legend.sql.RaiseKind.token(s.n()) + " "
                     + s.kind()).toList() + ")");
         }
-        return sites.get(n - 1);
+        return sites.get(sent.site() - 1).told(sent.numbers());
     }
 
     /** A failure that IS a raise (pure's own error, its text the platform's: the sentinel envelope unwrapped), told by
@@ -221,7 +221,10 @@ public final class RaisedErrors {
         }
         // no envelope: the database's own failure, its message verbatim (a document store's: no SQLSTATE)
         String own = String.valueOf(message);
-        return com.legend.error.DataError.database(com.legend.error.ErrorKind.DATABASE_ERROR, null, own, own, cause);
+        ExecutionPlan.Site refused = refusedAs(own, null, null, sites);
+        return refused != null ? dataErrorOf(new Raised(own, refused.refused(own), null, new java.sql.SQLException(own,
+                cause)))
+                : com.legend.error.DataError.database(com.legend.error.ErrorKind.DATABASE_ERROR, null, own, own, cause);
     }
 
     /** {@code un} as the platform's typed error: a site's raise by its kind and its planned words (phase D's Phase 2;
@@ -237,17 +240,25 @@ public final class RaisedErrors {
             return new com.legend.error.DataError(String.valueOf(un.getMessage()), un);
         }
         // no envelope: the database's own failure (phase D's Phase 2, item 4, 2026-11-16), its message verbatim and its
-        // SQLSTATE; a connection lost (SQLSTATE class 08) a connection's failure
-        String own = String.valueOf(un.getMessage());
+        // SQLSTATE; a connection lost a connection's failure
+        String own = CALLED.matcher(String.valueOf(un.getMessage())).replaceFirst("");
         return com.legend.error.DataError.database(lost(un) ? com.legend.error.ErrorKind.CONNECTION_ERROR
                 : com.legend.error.ErrorKind.DATABASE_ERROR, un.getSQLState(), own, own, un);
     }
 
-    /** Whether {@code e} is a connection's failure: JDBC's own types of the SQLSTATE class 08 (connection exception),
-     *  which the driver chooses -- exec reads the type, never the text. */
+    /** What Snowflake puts before the words of a statement that failed in a script, or in one that a script runs. */
+    private static final java.util.regex.Pattern CALLED = java.util.regex.Pattern.compile("^(?:Uncaught exception of type"
+            + " 'STATEMENT_ERROR' on line \\d+ at position \\d+ : )+");
+
+    /** Whether {@code e} is a connection's failure: the SQLSTATE class 08 (connection exception), by JDBC's own types
+     *  of it or by the code of a driver that raises a plain {@code SQLException} (PgJDBC); or 57P, the codes with which
+     *  PostgreSQL ends a session itself (a server stopped or restarted), where 57014 is a query cancelled -- never the
+     *  text. */
     private static boolean lost(java.sql.SQLException e) {
+        String state = e.getSQLState();
         return e instanceof java.sql.SQLNonTransientConnectionException
-                || e instanceof java.sql.SQLTransientConnectionException;
+                || e instanceof java.sql.SQLTransientConnectionException
+                || state != null && (state.startsWith("08") || state.startsWith("57P"));
     }
 
     /** A session's open or close that failed (phase D's Phase 2, item 4, 2026-11-16): {@code CONNECTION_ERROR}, the
@@ -262,7 +273,24 @@ public final class RaisedErrors {
      *  error carries none ({@link #unwrapped(java.sql.SQLException, List, java.util.function.Supplier)}). */
     static com.legend.error.DataError dataError(java.sql.SQLException e, List<ExecutionPlan.Site> sites,
             java.util.function.Supplier<@com.legend.base.Nullable String> held) {
-        return dataErrorOf(unwrapped(e, sites, held));
+        java.sql.SQLException un = unwrapped(e, sites, held);
+        String own = String.valueOf(e.getMessage());
+        ExecutionPlan.Site refused = un == e ? refusedAs(own, e.getSQLState(), Integer.toString(e.getErrorCode()), sites) : null;
+        return dataErrorOf(refused == null ? un : new Raised(own, refused.refused(own), e.getSQLState(), e));
+    }
+
+    /** The one of {@code sites} that the plan has the database's own SQLSTATE or number tell, or how its words begin; null where
+     *  it has none. */
+    private static ExecutionPlan.@com.legend.base.Nullable Site refusedAs(String words,
+            @com.legend.base.Nullable String state, @com.legend.base.Nullable String number, List<ExecutionPlan.Site> sites) {
+        for (ExecutionPlan.Site site : sites) {
+            for (String code : site.codes()) {
+                if (code.equals(state) || code.equals(number) || words.startsWith(code)) {
+                    return site;
+                }
+            }
+        }
+        return null;
     }
 
 }

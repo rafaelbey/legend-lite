@@ -13,6 +13,11 @@ public final class PassedTrees {
     private PassedTrees() {
     }
 
+    /** The forms that a statement of Snowflake's may hold and go alone ({@link SnowflakeLoneStatements}). */
+    public static StatementForms goingAlone() {
+        return SnowflakeLoneStatements.FORMS;
+    }
+
     /** {@code query} as {@code dialect} renders it, before its text is written. */
     public static SqlQuery passed(SqlDialect dialect, SqlQuery query) {
         return dialect instanceof AnsiSqlRenderer a ? a.passed(query) : query;

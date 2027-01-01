@@ -189,6 +189,9 @@ class DuckDbOutputPlanTest {
             for (ExecutionPlan p : written.subList(2, 5)) {
                 assertTrue(sqls(p).stream().noneMatch(s -> s.statement().startsWith("CREATE TABLE")
                         || s.statement().startsWith("DROP TABLE")), String.valueOf(sqls(p)));
+                // its answer takes the write's count, which a host hands over by its name
+                assertEquals("SELECT CAST($1 AS BIGINT) AS value",
+                        java.util.Objects.requireNonNull(sqls(p).getLast().named(), "no name for the count").statement());
             }
         }
     }

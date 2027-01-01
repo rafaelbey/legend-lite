@@ -56,7 +56,7 @@ class DuckDbEngineBudgetTest {
                         "each engine spills to a folder of its own");
             }
             com.legend.base.EngineShare.set(4);
-            long share = Keeper.engineMemory();
+            long share = DuckDbConnector.engineMemory();
             assertTrue(share > 0);
             try (Sessions.Session shared = opened()) {
                 assertEquals(memoryOf(share + "B"), setting(shared, "memory_limit"), "a quarter of the budget");

@@ -217,7 +217,7 @@ try {
     await menuOf(viaCube, 'Save');
     await viaCube.locator('.dc-save').waitFor({ timeout: 10_000 });
     await viaCube.fill('.dc-save-input', 'Sells by side');
-    if (!/runs the saved query/.test((await viaCube.textContent('.dc-save')) ?? '')) throw new Error('the Save window does not say the query runs again');
+    if (!/runs the query “[^”]+” again/.test((await viaCube.textContent('.dc-save')) ?? '')) throw new Error('the Save window does not say the query runs again');
     await viaCube.click('.dc-save .dc-primary');
     await viaCube.locator('.dc-save').waitFor({ state: 'detached', timeout: 15_000 });
     await viaCube.goto(`${SITE}/datacube/demo/index.html`);

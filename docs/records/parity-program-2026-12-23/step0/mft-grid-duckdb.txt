@@ -1,0 +1,14 @@
+cells: services on legend-engine / of them right in lite
+
+                                 tds  graphFetch      filter      exists     isEmpty        sort        take        drop       slice       first    distinct     groupBy
+simple (any relational)    3380/3101       98/67     590/444         2/2     120/101   2320/2262       87/77         2/2         2/2         2/2         6/6     118/111
+filter                     1994/1964       30/26       79/77         2/2       77/75   1923/1912       61/57           .           .           .         1/1       12/11
+union                          14/12         4/3         3/3           .         1/1           .           .           .           .           .           .         1/1
+distinct                         4/2           .         1/1           .           .         4/2         1/1           .           .           .           .           .
+embedded                       54/46         2/1       13/12           .         1/1       41/35         4/4           .           .           .           .         5/5
+groupBy                          1/1           .           .           .           .           .           .           .           .           .           .         1/1
+crossStore                       3/2         1/0           .           .         1/1         1/0         1/0           .           .           .           .           .
+model-to-model                  33/3        15/0        14/1           .         1/0         6/0         6/0           .           .           .           .         3/0
+
+cells 96: a service on legend-engine 51; a service right in lite 43
+not in the pair matrix at all, so not counted here: MFT's extend, merge and M2M row explosion

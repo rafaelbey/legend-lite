@@ -1,0 +1,48 @@
+=== page 1 (60 reps, the warm half's mean)
+today: door Parse.model                                   24.4 ms
+today: NameResolver                                       33.7 ms
+today: KnowledgeLayer.adopt                               0.1 ms
+today: ModelBuilder.from (index)                          2.6 ms
+today: E (ModelNormalizer.normalize)                      86.2 ms
+today: compileModel(records) door..F whole                182.3 ms
+bind: declare (ids)                                       0.2 ms
+bind: classes (supers, types, ends, members, signatures)  3.4 ms
+bind: stores (scopes, columns; joins/views/filters)       2.8 ms
+bind: mappings (sets, properties, columns, joins)         7.8 ms
+today: F and the gate (whole - door..E)                   35.3 ms
+today: NR + adopt + index + E                             122.7 ms
+today: after the door to F (whole - door)                 158.0 ms
+bind: all four steps                                      14.2 ms
+
+=== page 2 (60 reps, the warm half's mean)
+today: door Parse.model                                   23.1 ms
+today: NameResolver                                       25.2 ms
+today: KnowledgeLayer.adopt                               0.1 ms
+today: ModelBuilder.from (index)                          2.6 ms
+today: E (ModelNormalizer.normalize)                      69.6 ms
+today: compileModel(records) door..F whole                151.6 ms
+bind: declare (ids)                                       0.2 ms
+bind: classes (supers, types, ends, members, signatures)  2.9 ms
+bind: stores (scopes, columns; joins/views/filters)       2.7 ms
+bind: mappings (sets, properties, columns, joins)         6.7 ms
+today: F and the gate (whole - door..E)                   30.9 ms
+today: NR + adopt + index + E                             97.6 ms
+today: after the door to F (whole - door)                 128.5 ms
+bind: all four steps                                      12.5 ms
+
+=== page 3 (60 reps, the warm half's mean)
+today: door Parse.model                                   21.4 ms
+today: NameResolver                                       26.5 ms
+today: KnowledgeLayer.adopt                               0.1 ms
+today: ModelBuilder.from (index)                          2.2 ms
+today: E (ModelNormalizer.normalize)                      69.4 ms
+today: compileModel(records) door..F whole                148.2 ms
+bind: declare (ids)                                       0.1 ms
+bind: classes (supers, types, ends, members, signatures)  2.4 ms
+bind: stores (scopes, columns; joins/views/filters)       2.6 ms
+bind: mappings (sets, properties, columns, joins)         6.6 ms
+today: F and the gate (whole - door..E)                   28.6 ms
+today: NR + adopt + index + E                             98.1 ms
+today: after the door to F (whole - door)                 126.7 ms
+bind: all four steps                                      11.8 ms
+

@@ -4,7 +4,7 @@
 // everywhere, swap a source).
 
 import type {
-  AppliedFunction, ColSpec, ColSpecArrayInstance, ColSpecInstance, GenericType, Lambda,
+  AccessPointAccessor, AppliedFunction, ColSpec, ColSpecArrayInstance, ColSpecInstance, GenericType, Lambda,
   RelationStoreAccessor, ValueSpecification,
 } from './wire.ts';
 
@@ -69,6 +69,30 @@ export function rewrite(node: ValueSpecification, f: (n: ValueSpecification) => 
   return f(node) ?? withChildren(node, (c) => rewrite(c, f));
 }
 
+/** A variable's value, to write in its place: its node, and its text, which an access point's values are. */
+export interface BoundValue {
+  readonly node: ValueSpecification;
+  readonly text: string;
+}
+
+/** Each string of an access point's value, whole, or the variable read there: a value is a text, a list's elements too. */
+const READ = /'(?:[^'\\]|\\.)*'?|\$(\w+)/gs;
+
+/**
+ * A query with the value of each variable `values` names written wherever it reads the variable, an access point's
+ * values (`#P{p.ap($day, ['EMEA', $region])}#`) among them. A lambda inside it that declares the name again is not told
+ * apart: the caller refuses one.
+ */
+export function bindVariables(node: ValueSpecification, values: ReadonlyMap<string, BoundValue>): ValueSpecification {
+  return transform(node, (n) => {
+    if (n._type === 'var') return values.get(n.name)?.node ?? n;
+    if (!isAccessPoint(n)) return n;
+    const parameters = n.value.parameters.map((p) =>
+      p.replace(READ, (read: string, name?: string) => (name === undefined ? read : values.get(name)?.text ?? read)));
+    return { ...n, value: { ...n.value, parameters } };
+  });
+}
+
 function withChildren(node: ValueSpecification, g: (n: ValueSpecification) => ValueSpecification): ValueSpecification {
   switch (node._type) {
     case 'lambda':
@@ -109,6 +133,9 @@ export function isFunction(n: ValueSpecification, name?: string): n is AppliedFu
 
 export const isAccessor = (n: ValueSpecification): n is RelationStoreAccessor =>
   n._type === 'classInstance' && (n as { type: string }).type === '>';
+
+export const isAccessPoint = (n: ValueSpecification): n is AccessPointAccessor =>
+  n._type === 'classInstance' && (n as { type: string }).type === 'P';
 
 export const isColSpec = (n: ValueSpecification): n is ColSpecInstance =>
   n._type === 'classInstance' && (n as { type: string }).type === 'colSpec';

@@ -48,6 +48,24 @@ public record TypedSerialize(TypedSpec source, List<TypedGraphTree> tree,
                 : new TypedSerialize(source, tree, config, info, true);
     }
 
+    /** This serialize directly over its graph fetch: a {@code from()} written between the two stands under the fetch
+     *  instead, for it hands on the value it is of; of several, the nearest to the fetch stays the nearest. An
+     *  {@code execute(...)}'s query is no such from(): its rows are a value ({@link TypedFrom#executeRows}). */
+    public TypedSerialize overItsFetch() {
+        TypedGraphFetch fetch = fetchUnder(source);
+        return fetch == null || fetch == source ? this
+                : new TypedSerialize(fetch, tree, config, info, readThroughExecuteValues);
+    }
+
+    private static @com.legend.base.Nullable TypedGraphFetch fetchUnder(TypedSpec source) {
+        if (source instanceof TypedFrom from && !from.executeRows()) {
+            TypedGraphFetch fetch = fetchUnder(from.source());
+            return fetch == null ? null : new TypedGraphFetch(from.withSource(fetch.source(), fetch.source().info()),
+                    fetch.tree(), fetch.info(), fetch.checked());
+        }
+        return source instanceof TypedGraphFetch fetch ? fetch : null;
+    }
+
     @Override
     public List<TypedSpec> children() {
         return config

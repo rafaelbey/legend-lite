@@ -1,0 +1,66 @@
+probe	the view V, as written	legend-engine 4.145.0	its sentence	legend-pure 5.99.0	its sentence
+v01_control	id: T.ID PRIMARY KEY, / x: T.NAME	compiles		compiles	
+v02_made_up_function	id: T.ID PRIMARY KEY, / x: madeUp(T.NAME)	compiles		compiles	
+v03_array_size_plain	id: T.ID PRIMARY KEY, / x: array_size(T.NAME)	compiles		compiles	
+v04_unknown_column	id: T.ID PRIMARY KEY, / x: T.NOPE	refuses	Can't find column 'NOPE'	refuses	The column 'NOPE' can't be found in the table 'T'
+v05_unknown_table	id: T.ID PRIMARY KEY, / x: NOPE.NAME	refuses	Can't find table 'NOPE' in schema 'default' and database 'DB'	refuses	The table 'NOPE' can't be found in the schema 'default' in the database 'DB'
+v06_unknown_join	id: T.ID PRIMARY KEY, / x: @NoJoin | T2.LABEL	refuses	Can't find join 'NoJoin' in database 'DB'	refuses	The join 'NoJoin' has not been found in the database 'DB'
+v07_unknown_filter	~filter NoFilter / id: T.ID PRIMARY KEY, / x: T.NAME	refuses	Can't find filter 'NoFilter' in database 'DB'	refuses	The filter 'NoFilter' has not been found.
+v08_known_filter	~filter Positive / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		compiles	
+v09_column_twice_same	id: T.ID PRIMARY KEY, / x: T.NAME, / x: T.NAME	compiles		refuses	Multiple columns named 'x' found in view V
+v10_column_twice_differs	id: T.ID PRIMARY KEY, / x: T.NAME, / x: T.OTHER_ID	compiles		refuses	Multiple columns named 'x' found in view V
+v11_join_ok	id: T.ID PRIMARY KEY, / x: @T_T2 | T2.LABEL	compiles		compiles	
+v12_filter_of_another_database	~filter [model::Inc]IncFilter / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		parser refuses	expected: '@' found: 'IncFilter'
+v14_made_up_function_unmapped_view	id: T.ID PRIMARY KEY, / x: madeUp(T.NAME)	compiles		compiles	
+v15_two_tables_no_join	id: T.ID PRIMARY KEY, / x: T2.LABEL	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views
+f01_filter_direct_ok	~filter F / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		compiles	
+f02_filter_reads_an_unjoined_table	~filter F2 / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		compiles	
+f03_filter_through_a_join_ok	~filter [model::DB]@T_T2 | [model::DB]F2 / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		fails inside (a class cast)	
+f04_filter_through_a_join_filter_missing	~filter [model::DB]@T_T2 | [model::DB]NOPE / id: T.ID PRIMARY KEY, / x: T.NAME	refuses	Can't find filter 'NOPE' in database 'DB'	fails inside (a class cast)	
+f05_filter_through_a_join_join_missing	~filter [model::DB]@NOPEJ | [model::DB]F2 / id: T.ID PRIMARY KEY, / x: T.NAME	refuses	Can't find join 'NOPEJ' in database 'DB'	refuses	The join 'NOPEJ' has not been found in the database 'DB'
+f06_filter_direct_missing	~filter NOPE / id: T.ID PRIMARY KEY, / x: T.NAME	refuses	Can't find filter 'NOPE' in database 'DB'	refuses	The filter 'NOPE' has not been found.
+f07_target_in_a_column	id: T.ID PRIMARY KEY, / x: {target}.NAME	compiles		refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'null' does not
+f08_gap_then_target	id: T.ID PRIMARY KEY, / x: array_size(T.DOC), / y: {target}.NAME	compiles		refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'null' does not
+f09_join_missing_in_a_column	id: T.ID PRIMARY KEY, / x: @NoJoin | T2.LABEL	refuses	Can't find join 'NoJoin' in database 'DB'	refuses	The join 'NoJoin' has not been found in the database 'DB'
+f10_gap_then_join_missing	id: T.ID PRIMARY KEY, / x: array_size(T.DOC), / y: @NoJoin | T2.LABEL	refuses	Can't find join 'NoJoin' in database 'DB'	refuses	The join 'NoJoin' has not been found in the database 'DB'
+f11_group_by_unknown_column	~groupBy(T.NOPE) / id: T.ID PRIMARY KEY, / x: T.NAME	refuses	Can't find column 'NOPE'	refuses	The column 'NOPE' can't be found in the table 'T'
+f12_filter_of_another_database	~filter [model::Other]OF / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		parser refuses	expected: '@' found: 'OF'
+f13_join_not_from_the_root	id: T.ID PRIMARY KEY, / x: @T2_T3 | T3.LABEL	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views
+f14_view_on_view	id: W.id PRIMARY KEY, / x: W.wname	compiles		compiles	
+f15_filter_on_a_joined_table	~filter F2 / id: T.ID PRIMARY KEY, / x: @T_T2 | T2.LABEL	compiles		compiles	
+f16_gap_then_unknown_column	id: T.ID PRIMARY KEY, / x: array_size(T.DOC), / y: T.NOPE	refuses	Can't find column 'NOPE'	refuses	The column 'NOPE' can't be found in the table 'T'
+f17_gap_and_filter_missing	~filter NOPE / id: T.ID PRIMARY KEY, / x: array_size(T.DOC)	refuses	Can't find filter 'NOPE' in database 'DB'	refuses	The filter 'NOPE' has not been found.
+f18_gap_and_two_root_tables	id: T.ID PRIMARY KEY, / x: array_size(T.DOC), / y: T2.LABEL	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views
+f19_filter_through_join_chain	~filter [model::DB]@T_T2 > @T2_T3 | [model::DB]F2 / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		fails inside (a class cast)	
+f20_group_by_ok	~groupBy(T.NAME) / id: T.ID PRIMARY KEY, / x: T.NAME	compiles		compiles	
+f21_view_on_view_unknown_column	id: W.id PRIMARY KEY, / x: W.nope	refuses	Can't find column 'nope'	refuses	The column 'nope' can't be found in the table 'W'
+f22_join_of_another_database_missing	id: T.ID PRIMARY KEY, / x: [model::Other]@NoJoin | T2.LABEL	refuses	Can't find join 'NoJoin' in database 'Other'	refuses	The table 'T2' can't be found in the schema 'default' in the database 'Other'
+g01_filter_of_an_included_database	~filter IF / id: IT.ID	refuses	Can't find filter 'IF' in database 'DB'	compiles	
+g02_filter_of_an_included_database_named	~filter [model::Inc]IF / id: IT.ID	compiles		parser refuses	expected: '@' found: 'IF'
+g03_only_a_literal	x: 'abc'	refuses	Unable to determine mainTable for View: V	refuses	Literal are not currently supported in Views
+g04_one_column_two_tables_alone	x: concat(T.NAME, T2.LABEL)	refuses	Unable to determine mainTable for View: V	refuses	Unable to determine mainTable for View: V
+g05_column_of_another_database	id: T.ID, / x: [model::Other]OT.ID	refuses	View: V contains multiple main tables: [OT,T] there should be only one root Table for Views	refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'OT' does not
+g06_only_a_column_of_another_database	x: [model::Other]OT.ID	compiles		refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'OT' does not
+g07_group_by_another_table	~groupBy (T2.LABEL) / id: T.ID	compiles		refuses	View: V has a groupBy which refers to table: 'T2' which is not the mainTable: 'T'
+g08_literal_beside_a_root	id: T.ID, / x: 'abc'	compiles		refuses	Literal are not currently supported in Views
+g09_function_of_one_table_alone	x: toUpper(T.NAME)	compiles		compiles	
+g10_function_of_one_table_twice_alone	x: concat(T.NAME, T.NAME)	refuses	Unable to determine mainTable for View: V	refuses	Unable to determine mainTable for View: V
+g11_join_to_a_function	id: T.ID, / x: @T_T2 | concat(T2.LABEL, T2.LABEL)	compiles		refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'null' does not
+g12_self_join_alone	x: @TT | T.NAME	compiles		compiles	
+g13_only_a_target	x: {target}.NAME	refuses	Unable to determine mainTable for View: V	refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'null' does not
+g14_filter_named_in_another_database_missing	~filter [model::Other]NOPE / id: T.ID	refuses	Can't find filter 'NOPE' in database 'Other'	parser refuses	expected: '@' found: 'NOPE'
+g15_join_chain_in_order	id: T.ID, / x: @T_T2 > @T2_T3 | T3.LABEL	compiles		compiles	
+g16_join_chain_out_of_order	id: T.ID, / x: @T2_T3 > @T_T2 | T2.LABEL	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T3] there should be only one root Table for Views
+g17_two_tables_of_one_name	id: T.ID, / x: S.T.NAME	refuses	View: V contains multiple main tables: [T,T] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T] there should be only one root Table for Views
+g18_a_view_and_a_table	id: W.id, / x: T.NAME	refuses	View: V contains multiple main tables: [T,W] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,W] there should be only one root Table for Views
+g19_join_written_target_first	id: T.ID, / x: @T2_T | T2.LABEL	compiles		compiles	
+g20_number_literal_beside_a_root	id: T.ID, / n: 1	compiles		refuses	Literal are not currently supported in Views
+g21_join_alone	x: @T_T2 | T2.LABEL	compiles		compiles	
+g22_join_of_an_included_database	id: IT.ID, / x: @IJ | IT.NAME	compiles		compiles	
+g23_nested_function_one_table	x: concat(toUpper(T.NAME), 'a')	compiles		compiles	
+g24_comparison_of_one_table	id: T.ID, / x: case(T.ID = 1, 'a', 'b')	compiles		parser refuses	expected: ')' found: '='
+g25_join_missing_and_filter_missing	~filter NOPE / id: T.ID, / x: @NoJoin | T2.LABEL	refuses	Can't find join 'NoJoin' in database 'DB'	refuses	The join 'NoJoin' has not been found in the database 'DB'
+g26_two_roots_and_filter_missing	~filter NOPE / id: T.ID, / x: T2.LABEL	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views
+g27_group_by_unknown_and_two_roots	~groupBy (T.NOPE) / id: T.ID, / x: T2.LABEL	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views	refuses	View: V contains multiple main tables: [T,T2] there should be only one root Table for Views
+g28_filter_through_join_both_missing	~filter [model::DB]@NOPEJ | [model::DB]NOPE / id: T.ID	refuses	Can't find filter 'NOPE' in database 'DB'	refuses	The join 'NOPEJ' has not been found in the database 'DB'
+g29_join_to_nothing	id: T.ID, / x: @T_T2	compiles		refuses	All tables referenced in View: V should come from the View's owning or included DB: 'model::DB', table: 'null' does not

@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.resolver;
 
-import com.legend.compiler.element.type.ExprType;
-import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedJoinSlot;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNavigate;
@@ -50,16 +48,9 @@ final class SlotOrder {
         }
         List<TypedSpec> topDown = new ArrayList<>();
         TypedSpec base = pipeline;
-        while (true) {
-            if (base instanceof TypedNavigate nv && nv.alias().isPresent()) {
-                topDown.add(base);
-                base = nv.source();
-            } else if (base instanceof TypedJoinSlot js) {
-                topDown.add(base);
-                base = js.source();
-            } else {
-                break;
-            }
+        while (Pipelines.stepAlias(base) != null) {
+            topDown.add(base);
+            base = Pipelines.stepSource(base);
         }
         if (topDown.size() < 2) {
             return pipeline;
@@ -72,7 +63,7 @@ final class SlotOrder {
         int n = original.size();
         List<String> names = new ArrayList<>(n);
         for (TypedSpec s : original) {
-            names.add(alias(s));
+            names.add(java.util.Objects.requireNonNull(Pipelines.stepAlias(s)));
         }
         Set<String> aliases = new LinkedHashSet<>(names);
         List<Set<String>> needs = new ArrayList<>(n);
@@ -110,48 +101,12 @@ final class SlotOrder {
         if (!moved) {
             return pipeline;
         }
-        // rebuild the chain over the base; each step's row = the left row
-        // plus the columns the step itself added (its info minus its
-        // original source's), so intermediate row types stay exact
-        TypedSpec out = base;
-        for (TypedSpec s : placed) {
-            Type.RelationType left = Type.requireRelationSchema(out.info().type());
-            Type.RelationType was = Type.requireRelationSchema(s.info().type());
-            Type.RelationType before = Type.requireRelationSchema(source(s).info().type());
-            Set<String> beforeNames = new LinkedHashSet<>();
-            for (Type.Column c : before.columns()) {
-                beforeNames.add(c.name());
-            }
-            List<Type.Column> row = new ArrayList<>(left.columns());
-            for (Type.Column c : was.columns()) {
-                if (!beforeNames.contains(c.name())) {
-                    row.add(c);
-                }
-            }
-            ExprType info = new ExprType(Type.relation(new Type.RelationType(row)),
-                    s.info().multiplicity());
-            out = s instanceof TypedNavigate nv
-                    ? nv.withSource(out, info)
-                    : new TypedJoinSlot(out, ((TypedJoinSlot) s).alias(),
-                            ((TypedJoinSlot) s).target(), ((TypedJoinSlot) s).condition(),
-                            ((TypedJoinSlot) s).frameName(), info);
-        }
-        return out;
-    }
-
-    private static String alias(TypedSpec step) {
-        return step instanceof TypedNavigate nv ? nv.alias().orElseThrow()
-                : ((TypedJoinSlot) step).alias();
-    }
-
-    private static TypedSpec source(TypedSpec step) {
-        return step instanceof TypedNavigate nv ? nv.source() : ((TypedJoinSlot) step).source();
+        return Pipelines.stepsOver(base, placed.reversed());
     }
 
     /** The sibling steps {@code step}'s own condition reads on its left row: one walk of the condition. */
     private static Set<String> dependencies(TypedSpec step, Set<String> aliases) {
-        TypedLambda cond = step instanceof TypedNavigate nv ? nv.predicate()
-                : ((TypedJoinSlot) step).condition();
+        TypedLambda cond = Pipelines.stepCondition(step);
         Set<String> deps = new LinkedHashSet<>();
         if (cond.parameters().isEmpty()) {
             return deps;
@@ -160,7 +115,7 @@ final class SlotOrder {
         for (TypedSpec b : cond.body()) {
             Pipelines.aliasesReadOn(b, leftParam, aliases, deps);
         }
-        deps.remove(alias(step));
+        deps.remove(Pipelines.stepAlias(step));
         return deps;
     }
 }

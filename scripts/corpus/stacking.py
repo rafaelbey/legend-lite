@@ -44,20 +44,15 @@ import model
 SURFACE_BASELINE = {"pairs": 258, "triples": 815}
 
 
-def spec_features(c: model.Corpus, spec, byclass, bymapping, closure) -> set[str]:
-    """Every distinct construct this one service's evaluation touches."""
-    mp = getattr(spec, "mapping", None) or executed.DEFAULT_MAPPING
-    mappings = closure.get(mp, {mp})
-    classes, props = executed._spec_touches(c, spec)
+# the constructs a property's own mapping is written with
+PROPERTY_LEVEL = {"A2  join chain", "A3  dynafunction", "A5  enum transformer", "A6  embedded",
+                  "A9  Binding transformer"}
+
+
+def property_features(c: model.Corpus, props) -> set[str]:
+    """The property-level constructs of the properties a service projects: a construct is executed where its property
+    is read, not wherever its class is (executed._spec_touches says why)."""
     feats: set[str] = set()
-
-    for m in mappings:
-        feats |= bymapping.get(m, set())
-        for k in classes:
-            feats |= byclass.get((m, k), set())
-
-    # Property-level constructs, credited only where the property is actually projected --
-    # the same rule executed.py had to learn, for the same reason.
     if any(k in c.chains for k in props):
         feats.add("A2  join chain")
     if any(k in c.dyna for k in props):
@@ -68,6 +63,23 @@ def spec_features(c: model.Corpus, spec, byclass, bymapping, closure) -> set[str
         feats.add("A6  embedded")
     if any(k in c.enum_props for k in props):
         feats.add("A5  enum transformer")
+    return feats
+
+
+def spec_features(c: model.Corpus, spec, byclass, bymapping, closure) -> set[str]:
+    """Every distinct construct this one service's evaluation touches, its classes' whole mappings among them:
+    spread.py chooses its services by this count, so `profile`, which only reports, is the one that is exact."""
+    mp = getattr(spec, "mapping", None) or executed.DEFAULT_MAPPING
+    mappings = closure.get(mp, {mp})
+    classes, props = executed._spec_touches(c, spec)
+    feats: set[str] = set()
+
+    for m in mappings:
+        feats |= bymapping.get(m, set())
+        for k in classes:
+            feats |= byclass.get((m, k), set())
+
+    feats |= property_features(c, props)
 
     # Store constructs reached by the joins this service follows.
     joins = executed._spec_joins(c, spec, classes)
@@ -175,7 +187,9 @@ def profile(c: model.Corpus, specs, quarantined: set[str]):
     for spec in specs:
         if spec.name in quarantined:
             continue
-        out[spec.name] = spec_features(c, spec, byclass, bymapping, closure)
+        _classes, props = executed._spec_touches(c, spec)
+        out[spec.name] = (spec_features(c, spec, byclass, bymapping, closure) - PROPERTY_LEVEL) \
+            | property_features(c, props)
     return out
 
 

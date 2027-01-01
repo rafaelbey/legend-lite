@@ -3,6 +3,8 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.ffi.LiteSwapRefusal;
+
 import java.util.List;
 
 /**
@@ -25,9 +27,59 @@ import java.util.List;
  */
 public abstract class AnsiSqlRenderer implements SqlDialect {
 
+    /** One of the twelve shadows (and a test's own subclass of this shadow): nothing to make. Declared since main
+     *  e1ec68ff6f, when {@link #AnsiSqlRenderer(Lexicon)} took the implicit one's place (stage R, the resync). */
+    public AnsiSqlRenderer() {
+    }
+
+    /**
+     * main's constructor of a dialect RENDERED BY MAIN'S JAVA BASE over its own lexicon, which the twelve shadows never
+     * call: of the product's dialects only main's {@code Deephaven} does ({@code Databases.dialect}, its
+     * {@code super(LEXICON)}), a dialect new at main e1ec68ff6f that the Rust library has not. REFUSED UNDER THE SWAP,
+     * placed (the owner's ruling 71, area {@code deephaven}; stage R): as main's own
+     * {@code NotImplementedException}, which main's callers catch around {@code Databases.dialect(type)} for a
+     * database that is not implemented ({@code CapabilityMatrix} among them). Until it was declared the call ended in
+     * {@code NoSuchMethodError}.
+     */
+    protected AnsiSqlRenderer(Lexicon lexicon) {
+        throw LiteSwapRefusal.of("the dialect " + getClass().getName() + ", which main's Java renderer base renders"
+                + " (AnsiSqlRenderer(Lexicon): of main's dialects, Deephaven's alone)", LiteSwapRefusal.Area.DEEPHAVEN);
+    }
+
+    /** The placed refusal of {@code member} ({@code DuckDb.batchLanding()}), a member main's class of the name
+     *  overrides since e1ec68ff6f and the Rust library has not: refused under the swap in {@code area} (the owner's
+     *  rulings 71 and 72; {@link LiteSwapRefusal} holds the one wording). Only on the (dialect, member) pairs main
+     *  overrides: elsewhere {@link SqlDialect}'s default is main's own answer. */
+    static com.legend.error.NotImplementedException refusedUnderTheSwap(String member, LiteSwapRefusal.Area area) {
+        return LiteSwapRefusal.of(member, area);
+    }
+
+    /** Whether {@code body} asks who is reading it (main's package-private static of the name, new at e1ec68ff6f,
+     *  which main's public static {@code DeployedViews.askingTheirReader} calls): the deployed views' question,
+     *  refused under the swap with them (ruling 71), placed. */
+    static boolean asksItsReader(com.legend.sql.SqlQuery body) {
+        throw refusedUnderTheSwap("AnsiSqlRenderer.asksItsReader(SqlQuery) (whether a deployed view asks who reads"
+                + " it)", LiteSwapRefusal.Area.DEPLOYED_VIEWS);
+    }
+
     /** The Rust library's dialect this shadow answers with (each of the twelve gives its own; H2's carries its
      *  settings). */
     abstract SqlDialect delegate();
+
+    /** {@inheritDoc} main's fact of e1ec68ff6f, abstract on the interface (main's own base answers no; ClickHouse,
+     *  Postgres and Trino yes): here the library's answer for this dialect (the seam's fact {@code hasErf}), for
+     *  each of the twelve. */
+    @Override
+    public boolean hasErf() {
+        return delegate().hasErf();
+    }
+
+    /** {@inheritDoc} main's fact of e1ec68ff6f (Postgres states two statements; read for every host plan,
+     *  {@code planner.HostPlans}): the library's answer (the seam's fact {@code landingSessionSetup}). */
+    @Override
+    public List<String> landingSessionSetup() {
+        return delegate().landingSessionSetup();
+    }
 
     /** {@inheritDoc} main's interface default, which no dialect of main's overrides: here the library's answer (the
      *  seam's {@code inlineRows}), as every method of a shadow is (stage S, 2026-12-23: no Java of the layer with

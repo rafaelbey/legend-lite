@@ -3943,6 +3943,44 @@ Class <<typemodifiers.abstract>> meta::external::format::shared::ExternalFormatI
 
 
 ###Pure
+// legend-engine/legend-engine-core/legend-engine-core-pure/legend-engine-pure-code-compiled-core/src/main/resources/core/pure/binding/functions/functions.pure
+import meta::external::format::shared::binding::*;
+import meta::external::format::shared::executionPlan::*;
+import meta::external::format::shared::functions::*;
+import meta::external::format::shared::metamodel::*;
+import meta::pure::dataQuality::*;
+import meta::pure::graphFetch::*;
+import meta::pure::model::binding::*;
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::externalize<T>(collection: T[*], binding:Binding[1], graphFetchTree: RootGraphFetchTree<T>[1]):String[1];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::externalize<T>(collection: T[*], binding:Binding[1], graphFetchTree: RootGraphFetchTree<T>[1], config:meta::external::format::shared::ExternalFormatExternalizeConfig[1]):String[1];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::externalize<T>(collection: T[*], contentType:String[1], graphFetchTree: RootGraphFetchTree<T>[1]):String[1];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::externalize<T>(collection: T[*], contentType:String[1], graphFetchTree: RootGraphFetchTree<T>[1], config:meta::external::format::shared::ExternalFormatExternalizeConfig[1]):String[1];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], binding:Binding[1], data:String[1]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], binding:Binding[1], data:String[1], config:meta::external::format::shared::ExternalFormatInternalizeConfig[1]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::externalize(collection: TabularDataSet[1], contentType:String[1]):String[1];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::externalize(collection: TabularDataSet[1], contentType:String[1], config:meta::external::format::shared::ExternalFormatExternalizeConfig[1]):String[1];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], binding:Binding[1], data:Byte[*]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], binding:Binding[1], data:Byte[*], config:meta::external::format::shared::ExternalFormatInternalizeConfig[1]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], contentType:String[1], data:String[1]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], contentType:String[1], data:String[1], config:meta::external::format::shared::ExternalFormatInternalizeConfig[1]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], contentType:String[1], data:Byte[*]):T[*];
+
+native function <<functionType.NotImplementedFunction, functionType.NormalizeRequiredFunction>> meta::external::format::shared::functions::internalize<T>(toClass:Class<T>[1], contentType:String[1], data:Byte[*], config:meta::external::format::shared::ExternalFormatInternalizeConfig[1]):T[*];
+
+
+###Pure
 // legend-engine/legend-engine-core/legend-engine-core-pure/legend-engine-pure-code-compiled-core/src/main/resources/core/pure/binding/schemaSet/metamodel.pure
 import meta::external::format::shared::metamodel::*;
 Class meta::external::format::shared::metamodel::SchemaSet extends PackageableElement
@@ -4025,6 +4063,18 @@ Class meta::pure::functions::test::TestedByResult
 import meta::pure::data::*;
 Class <<typemodifiers.abstract>> meta::pure::data::EmbeddedData
 {
+}
+
+Class meta::pure::data::RelationRow
+{
+  values: String[*];
+}
+
+Class meta::pure::data::RelationElement
+{
+  paths: String[*];
+  columns: String[*];
+  rows: meta::pure::data::RelationRow[*];
 }
 
 
@@ -5539,10 +5589,14 @@ native function meta::core::runtime::isOptionSet(option:String[1]):Boolean[1];
 // legend-engine/legend-engine-core/legend-engine-core-pure/legend-engine-pure-code-functions-unclassified/legend-engine-pure-functions-unclassified-pure/src/main/resources/core_functions_unclassified/string/codec/decodeUrl.pure
 native function meta::pure::functions::string::decodeUrl(string:String[1], charset:String[1]):String[1];
 
+native function meta::pure::functions::string::decodeUrl(string:String[1]):String[1];
+
 
 ###Pure
 // legend-engine/legend-engine-core/legend-engine-core-pure/legend-engine-pure-code-functions-unclassified/legend-engine-pure-functions-unclassified-pure/src/main/resources/core_functions_unclassified/string/codec/encodeUrl.pure
 native function meta::pure::functions::string::encodeUrl(string:String[1], charset:String[1]):String[1];
+
+native function meta::pure::functions::string::encodeUrl(string:String[1]):String[1];
 
 
 ###Pure
@@ -5670,6 +5724,84 @@ Profile meta::pure::metamodel::dataSpace::profiles::DataSpaceInfo
     ];
 }
 
+Class meta::pure::metamodel::dataSpace::DataSpace extends PackageableElement
+{
+  title: String[0..1];
+  description: String[0..1];
+
+  executionContexts: DataSpaceExecutionContext[0..*];
+  defaultExecutionContext: DataSpaceExecutionContext[0..1];
+
+  diagrams: DataSpaceDiagram[*];
+  elements: PackageableElement[*];
+  executables: DataSpaceExecutable[*];
+
+  supportInfo: DataSpaceSupportInfo[0..1];
+  operationalMetadata: DataSpaceOperationalMetadata[0..1];
+}
+
+Enum meta::pure::metamodel::dataSpace::Region
+{
+    APAC,
+    EMEA,
+    LAMR,
+    NAMR
+}
+
+Enum meta::pure::metamodel::dataSpace::DeliveryFrequency
+{
+    INTRADAY,
+    DAILY,
+    WEEKLY,
+    MONTHLY,
+    QUARTERLY,
+    YEARLY,
+    ON_DEMAND
+}
+
+Class meta::pure::metamodel::dataSpace::DataSpaceOperationalMetadata
+{
+    coverageRegions: Region[*];
+    updateFrequency: DeliveryFrequency[0..1];
+}
+
+Class meta::pure::metamodel::dataSpace::DataSpaceExecutionContext
+{
+  name: String[1];
+  title: String[0..1];
+  description: String[0..1];
+  mapping: meta::pure::mapping::Mapping[1];
+  mappingProvider: meta::pure::metamodel::dataSpace::DataSpaceMappingProvider[0..1];
+  defaultRuntime: meta::pure::runtime::PackageableRuntime[0..1];
+  testData: meta::pure::data::EmbeddedData[0..1];
+}
+
+Class meta::pure::metamodel::dataSpace::DataSpaceMappingProvider
+{
+  element: PackageableElement[1];
+  keys: String[*];
+}
+
+Class meta::pure::metamodel::dataSpace::DataSpaceDiagram
+{
+  title: String[1];
+  description: String[0..1];
+  diagram: Diagram[1];
+}
+
+Class meta::pure::metamodel::dataSpace::DataSpaceExecutable
+{
+  title: String[1];
+  id: String[1];
+  description: String[0..1];
+  executionContextKey: String[0..1];
+  sampleValues: meta::pure::data::RelationElement[0..1];
+}
+
+Class << typemodifiers.abstract >> meta::pure::metamodel::dataSpace::DataSpaceSupportInfo {
+  documentationUrl: String[0..1];
+}
+
 
 ###Pure
 // legend-engine/legend-engine-xts-dataquality/legend-engine-xt-dataquality-pure/src/main/resources/core_dataquality/generation/dataquality_extension.pure
@@ -5677,6 +5809,65 @@ import meta::external::dataquality::*;
 Profile meta::external::dataquality::dq
 {
    stereotypes: [Extension];
+}
+
+
+###Pure
+// legend-engine/legend-engine-xts-diagram/legend-engine-xt-diagram-pure-metamodel/src/main/resources/core_diagram_metamodel/metamodel.pure
+import meta::pure::metamodel::diagram::*;
+Class meta::pure::metamodel::diagram::Diagram extends PackageableElement
+{
+  classViews: ClassView[*];
+  associationViews: AssociationView[*];
+  generalizationViews: GeneralizationView[*];
+  propertyViews: PropertyView[*];
+}
+
+Class meta::pure::metamodel::diagram::AssociationView extends PropertyHolderView {
+  association: Association[1];
+}
+
+Class meta::pure::metamodel::diagram::PropertyView extends PropertyHolderView {
+}
+
+Class meta::pure::metamodel::diagram::GeneralizationView extends RelationshipView {
+}
+
+Class meta::pure::metamodel::diagram::PropertyHolderView extends RelationshipView {
+  property: AbstractProperty<Any>[1];
+}
+
+Class meta::pure::metamodel::diagram::RelationshipView {
+  from: RelationshipViewEnd[1];
+  to: RelationshipViewEnd[1];
+  path: Point[*];
+}
+
+Class meta::pure::metamodel::diagram::RelationshipViewEnd {
+  classView: ClassView[1];
+}
+
+Class meta::pure::metamodel::diagram::ClassView extends PositionedRectangle {
+  class: Class<Any>[1];
+  id: String[1];
+  hideProperties: Boolean[0..1];
+  hideTaggedValues: Boolean[0..1];
+  hideStereotypes: Boolean[0..1];
+}
+
+Class meta::pure::metamodel::diagram::Point {
+  x: Number[1];
+  y: Number[1];
+}
+
+Class meta::pure::metamodel::diagram::Rectangle {
+  width: Number[1];
+  height: Number[1];
+}
+
+Class meta::pure::metamodel::diagram::PositionedRectangle {
+  position: Point[1];
+  rectangle: Rectangle[1];
 }
 
 
@@ -6662,6 +6853,29 @@ Class meta::relational::functions::sqlQueryToString::ToSql
 
 
 ###Pure
+// legend-engine/legend-engine-xts-relationalStore/legend-engine-xt-relationalStore-generation/legend-engine-xt-relationalStore-pure/legend-engine-xt-relationalStore-core-pure/src/main/resources/core_relational/relational/tds/tdsExtension.pure
+import meta::relational::mapping::*;
+import meta::pure::functions::hash::*;
+import meta::pure::tds::extensions::*;
+import meta::relational::metamodel::join::*;
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::rowValueDifference(tds1 : TabularDataSet[1], tds2 : TabularDataSet[1], joinColumns : String[1..*], columnValueDifferenceColumns : String[1..*]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::rowValueDifference(tds1 : TabularDataSet[1], tds2 : TabularDataSet[1], tds1JoinColumns : String[1..*], tds2JoinColumns : String[1..*], columnsToCheck : String[1..*]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::columnValueDifference(tds1 : TabularDataSet[1], tds2 : TabularDataSet[1], joinColumns : String[1..*], columnValueDifferenceColumns : String[1..*]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::columnValueDifference(tds1 : TabularDataSet[1], tds2 : TabularDataSet[1], tds1JoinColumns : String[1..*], tds2JoinColumns : String[1..*], columnValueDifferenceColumns : String[1..*]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::zScore(input : TabularDataSet[1], window : String[*], cols : String[1..*], outputCols : String[1..*]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::iqrClassify(input : TabularDataSet[1], window : String[*], cols : String[1..*], outputCols : String[1..*]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::extendWithDigestOnColumns(input : TabularDataSet[1], digestColumnName : String[1]) : TabularDataSet[1];
+
+native function <<functionType.NormalizeRequiredFunction>> meta::pure::tds::extensions::extendWithDigestOnColumns(input : TabularDataSet[1], digestValueColumnName : String[1], digestHashType : HashType[1], digestColumns : String[1..*]) : TabularDataSet[1];
+
+
+###Pure
 // legend-engine/legend-engine-xts-relationalStore/legend-engine-xt-relationalStore-generation/legend-engine-xt-relationalStore-pure/legend-engine-xt-relationalStore-core-pure/src/main/resources/core_relational/relational/testDataGeneration/testDataGeneration.pure
 import meta::relational::milestoning::*;
 import meta::pure::extension::*;
@@ -6771,6 +6985,49 @@ Profile meta::external::format::rosetta::generation::metadata
 
 
 ###Pure
+// legend-engine/legend-engine-xts-service/legend-engine-language-pure-dsl-service-pure/src/main/resources/core_service/service/metamodel.pure
+import meta::legend::service::metamodel::*;
+import meta::pure::executionPlan::*;
+import meta::pure::mapping::*;
+import meta::core::runtime::*;
+Class meta::legend::service::metamodel::ExecutionEnvironmentInstance extends PackageableElement
+{
+    executionParameters: ExecutionParameters[*];
+}
+
+Class meta::legend::service::metamodel::ExecutionParameters
+{
+}
+
+Class meta::legend::service::metamodel::SingleExecutionParameters extends ExecutionParameters
+[
+  runtimeOrFunction: assert($this.runtime->concatenate($this.runtimeComponents)->size() == 1, 'Must specify either a runtime or a runtime function')
+]
+{
+    key : String[1];
+    mapping : Mapping[1];
+    runtime : Runtime[0..1];
+    runtimeComponents : meta::legend::service::metamodel::RuntimeComponents[0..1];
+
+    rebuildRuntime(data:String[1])
+    {
+        assert($this.runtimeComponents->isNotEmpty(), 'Must exist');
+        let r = $this.runtimeComponents->toOne();
+        mergeRuntimes([getRuntimeWithModelQueryConnection($r.class, $r.binding, $data), $r.runtime]);
+    }:Runtime[1];
+    
+}
+
+Class meta::legend::service::metamodel::RuntimeComponents
+{
+    runtime : Runtime[1];
+    binding: meta::external::format::shared::binding::Binding[1];
+    class: Class<Any>[1];
+
+}
+
+
+###Pure
 // legend-engine/legend-engine-xts-sql/legend-engine-xt-sql-transformation/legend-engine-xt-sql-pure/src/main/resources/core_external_query_sql/binding/fromPure/extension.pure
 import meta::external::query::sql::*;
 Profile meta::external::query::sql::sql
@@ -6778,10 +7035,21 @@ Profile meta::external::query::sql::sql
    stereotypes: [Extension];
 }
 
-// 485 classes, 23 enums, 43 profiles, 135 functions (legend-pure's platform library, bodied and non-test;1 files unparsed, the census's load walls).
+// 509 classes, 25 enums, 43 profiles, 159 functions (legend-pure's platform library, bodied and non-test;1 files unparsed, the census's load walls).
 // ENGINE LIBRARY FUNCTIONS — 1 bodied declarations outside the platform roots, carried by membership
 // (PreludeGenerator.ENGINE_LIBRARY_FUNCTIONS, each with its reason), verbatim, every overload:
 //   meta::pure::functions::collection::removeAll (2 overloads) — the corpus's tds extensions (columnValueDifference) and the prelude's SchemaState bodies call it; the corpus loader refuses the namespace as runtime (MinimalCorpus.refusePlatformNamespace), so this module is its only home. INTERIM for the namespace rule (charter D7: every bodied function upstream declares under meta::pure::functions:: is library, measured 2026-09-25 at 126 functions / 26 boot-typing failures / the agg form unowned) — one row until that lands
+// ENGINE-DECLARED FUNCTIONS — 9 bodied declarations carried as declarations, their bodies withheld
+// (PreludeGenerator.ENGINE_DECLARED_FUNCTIONS, each with its reason; a call fails at lowering as 'not implemented'):
+//   meta::external::format::shared::functions::externalize (6 overloads) — an external format function (core/pure/binding), stereotyped NotImplementedFunction there; legend-engine's TestServiceCompilationFromGrammar#testBindingServices
+//   meta::external::format::shared::functions::internalize (8 overloads) — an external format function (core/pure/binding), stereotyped NotImplementedFunction there; legend-engine's TestServiceCompilationFromGrammar#testBindingServices
+//   meta::pure::functions::string::decodeUrl (1 overloads) — the one-argument form, a Pure function over the native beside it; legend-engine's TestDomainCompilationFromGrammar#testCompilationOfNativeFunctions calls both
+//   meta::pure::functions::string::encodeUrl (1 overloads) — the one-argument form, a Pure function over the native beside it; legend-engine's TestDomainCompilationFromGrammar#testCompilationOfNativeFunctions calls both
+//   meta::pure::tds::extensions::columnValueDifference (2 overloads) — a TDS extension of core_relational (tdsExtension.pure); legend-engine's TestRelationalFunctionHandler compiles models that call it
+//   meta::pure::tds::extensions::extendWithDigestOnColumns (2 overloads) — a TDS extension of core_relational (tdsExtension.pure); legend-engine's TestRelationalFunctionHandler compiles models that call it
+//   meta::pure::tds::extensions::iqrClassify (1 overloads) — a TDS extension of core_relational (tdsExtension.pure); legend-engine's TestRelationalFunctionHandler compiles models that call it
+//   meta::pure::tds::extensions::rowValueDifference (2 overloads) — a TDS extension of core_relational (tdsExtension.pure); legend-engine's TestRelationalFunctionHandler compiles models that call it
+//   meta::pure::tds::extensions::zScore (1 overloads) — a TDS extension of core_relational (tdsExtension.pure); legend-engine's TestRelationalFunctionHandler compiles models that call it
 // RESPELLED NATIVES — 64 upstream `native function` declarations the platform does not implement (carried so they
 // resolve and type-check; a call fails at lowering as 'not implemented', never 'unknown function').
 // ENGINE NATIVES NOT CARRIED — the signature names a type the platform does not carry
@@ -7096,6 +7364,10 @@ Profile meta::external::query::sql::sql
 //   meta::json::JSONNumber
 //   meta::json::JSONObject
 //   meta::json::JSONString
+//   meta::legend::service::metamodel::ExecutionEnvironmentInstance
+//   meta::legend::service::metamodel::ExecutionParameters
+//   meta::legend::service::metamodel::RuntimeComponents
+//   meta::legend::service::metamodel::SingleExecutionParameters
 //   meta::pure::alloy::connections::Mapper
 //   meta::pure::alloy::connections::MapperPostProcessor
 //   meta::pure::alloy::connections::PostProcessor
@@ -7106,6 +7378,8 @@ Profile meta::external::query::sql::sql
 //   meta::pure::alloy::connections::alloy::specification::DatasourceSpecification
 //   meta::pure::alloy::connections::alloy::specification::LocalH2DatasourceSpecification
 //   meta::pure::data::EmbeddedData
+//   meta::pure::data::RelationElement
+//   meta::pure::data::RelationRow
 //   meta::pure::dataQuality::Checked
 //   meta::pure::dataQuality::Defect
 //   meta::pure::dataQuality::EnforcementLevel

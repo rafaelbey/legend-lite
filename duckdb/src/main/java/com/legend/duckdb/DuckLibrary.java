@@ -59,17 +59,19 @@ public final class DuckLibrary {
     /** DuckDB's name, as its drivers report it (JDBC's {@code getDatabaseProductName}). */
     public static final String NAME = "DuckDB";
 
-    /** DuckDB's version, as its drivers report it ("v1.5.5"). */
+    /** DuckDB's version, as its drivers report it ("v2.0.1"). */
     public static String version() {
         return Duck.api().version();
     }
 
-    /** The resource name DuckDB's JDBC jar uses for this platform: //warehouse:duckdb_library's file name. */
+    /** The resource name DuckDB's JDBC jar (2.0.1.0, tools/deps/jars_table.bzl) uses for this platform: the file name
+     *  of //duckdb:library and //warehouse:duckdb_library (//duckdb:defs.bzl). Since 2.0 each of the jar's libraries is
+     *  named by its platform (1.5 had one osx_universal for both Macs), and it carries none for Intel macOS. */
     public static String resourceName() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
         boolean arm = arch.equals("aarch64") || arch.equals("arm64");
-        if (os.contains("mac")) return "libduckdb_java.so_osx_universal";
+        if (os.contains("mac") && arm) return "libduckdb_java.so_macos_arm64";
         if (os.contains("linux")) return arm ? "libduckdb_java.so_linux_arm64" : "libduckdb_java.so_linux_amd64";
         if (os.contains("windows")) return "libduckdb_java.so_windows_amd64";
         throw new IllegalStateException("no DuckDB library for " + os + "/" + arch);

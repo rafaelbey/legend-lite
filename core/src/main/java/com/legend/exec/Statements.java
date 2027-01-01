@@ -49,6 +49,13 @@ public interface Statements {
      *  committed when it returns, rolled back when it throws. */
     <T> T inTransaction(java.util.function.Supplier<T> work);
 
+    /** Whether {@code failure} is the database refusing a transaction only because another changed the same thing
+     *  first: rolled back whole, it may go through when it is run again. Where the database has a write wait for
+     *  the other instead, only one of two that wait for each other is. */
+    default boolean clashed(com.legend.error.DataError failure) {
+        return false;
+    }
+
     /** Whether the session commits each statement itself, so a transaction is its holder's to open
      *  ({@link Sessions#ownsTransaction}): a caller that turned autocommit off holds it, and an effect script's bracket
      *  must not nest inside (the body driver asks through the seam, B1b, 2026-10-29). */
@@ -81,6 +88,25 @@ public interface Statements {
      *  .Delivery.Reads}, the user's ruling of 2026-11-09): {@code statement} sent once, its one {@code ?} -- if it has one
      *  -- bound to {@code path}, the copy's. Until then (L2) the runner streamed the file's cells itself. */
     void readsFile(PlannedSql statement, String path);
+
+    /** A file's load statement whose database, on another machine, reads the file's bytes from this session
+     *  ({@code ExecutionPlan.LoadStep.Delivery.Copies}): {@code statement} sent once, then {@code file}'s {@code bytes}
+     *  to their end. Refused by name where the database has no such reader. A small one may be on its way yet. */
+    default Underway copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
+            throws IOException {
+        throw new com.legend.error.NotImplementedException("a file's bytes sent to a session whose database reads none"
+                + " from it");
+    }
+
+    /** A file on its way. */
+    interface Underway {
+
+        /** It is there, or what kept it from there is thrown. */
+        void ended() throws IOException;
+
+        /** It is wanted no more. */
+        void dropped();
+    }
 
     @FunctionalInterface
     interface Rows {
@@ -190,6 +216,11 @@ public interface Statements {
         }
 
         @Override
+        public boolean clashed(com.legend.error.DataError failure) {
+            return inner.clashed(failure);
+        }
+
+        @Override
         public boolean ownsTransaction() {
             return inner.ownsTransaction();
         }
@@ -207,6 +238,12 @@ public interface Statements {
         @Override
         public void readsFile(PlannedSql statement, String path) {
             inner.readsFile(statement, path);
+        }
+
+        @Override
+        public Underway copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
+                throws IOException {
+            return inner.copies(statement, file, bytes);
         }
 
         @Override

@@ -403,12 +403,15 @@ public final class Pure {
          * wrote it. Only ever an element of legacyNavigate's route list. */
         public static final String ROUTE = PKG + "route";
         public static final String LEGACY_ASSOC_PREDICATE = PKG + "legacyAssocPredicate";
-        public static final String LEGACY_LOCAL_PROPERTY = PKG + "legacyLocalProperty";
         public static final String OTHERWISE = PKG + "otherwise";
         public static final String PARSE_DATE_FORMAT = PKG + "parseDateFormat";
         public static final String CONVERT_DATE_FORMAT = PKG + "convertDateFormat";
         public static final String CONVERT_DATE_TIME_FORMAT = PKG + "convertDateTimeFormat";
         public static final String CONVERT_TIME_ZONE_FORMAT = PKG + "convertTimeZoneFormat";
+        /** The store's {@code array_sum} and {@code array_to_string}, which answer nothing over an array with no
+         *  element, where Pure's {@code sum} answers 0 and its {@code joinStrings} the empty string. */
+        public static final String ARRAY_SUM = PKG + "arraySum";
+        public static final String ARRAY_TO_STRING = PKG + "arrayToString";
         /** date::adjust semantics; the FQN marks the LEGACY-print channel:
          *  engine legacy H2 prints the dateadd unit UPPERCASE
          *  (extensionDefaults.pure mapToDBUnitType) while the new
@@ -429,12 +432,24 @@ public final class Pure {
          *  the kind, which Pure's Variant has no function for (the Cypher island's predicates over values the
          *  rows hold as Variants, 2026-10-17); null of a null Variant. */
         public static final String IS_KIND = PKG + "isKind";
+        /** The values a JSON document gives a list property, {@code valuesIn(json, @T, @[m])}: an array's elements, or
+         *  the one value written without its array; none where it is absent. A null among them, or a number of them
+         *  the property's multiplicity refuses, raises. A date is read as Pure reads its text, in UTC; one property's
+         *  date is {@code @[0..1]}, the value or none. */
+        public static final String VALUES_IN = PKG + "valuesIn";
         /** The value at the smallest or the largest of text keys ({@code minBy}, {@code maxBy} over
          *  {@code rowMapper(value, key)} rows, the lowering's ARG_MIN and ARG_MAX): what Cypher's {@code min} and
          *  {@code max} over values of several kinds answer, the key the island's orderability text (the Cypher
          *  island's W11, 2026-10-17); Pure's own {@code minBy} and {@code maxBy} take a number key. */
         public static final String MIN_BY = PKG + "minBy";
         public static final String MAX_BY = PKG + "maxBy";
+        /** An exponential moving average (register: ema-moving-average; the trader screens' EMA, the user,
+         *  2026-10-25): {@code ema(values, alpha)} folds a window's values in its order -- the first value, then each
+         *  {@code alpha * value + (1 - alpha) * so far}, a null skipped, a NaN carried -- the lowering's EMA. An
+         *  ordered window's aggregate only: a group's rows have no order. legend-pure and legend-engine have no
+         *  moving average but a window's {@code average} over a frame (the simple one), so none of this. User-facing
+         *  (LITE_SURFACE). */
+        public static final String EMA = PKG + "ema";
         public static final String AT_TIME = PKG + "atTime";
         /** A named zone, read by the database (2026-10-16, the Cypher island's zoned date-time leg):
          *  {@code instantIn(local, zone)} the instant a wall time names in the zone, {@code localIn(instant, zone)}
@@ -653,6 +668,11 @@ public final class Pure {
          *  its caller names without renaming it first. Upstream reads a column only as a reflected {@code Column}
          *  evaluated on a row ({@code $rel->columns()}, typed {@code Any}); a {@code ColSpec} there is a name alone. */
         public static final String READ = PKG + "read";
+        /** {@code erf(x: Number[1]): Float[1]}, the error function, {@code 2 / sqrt(pi)} times the integral of
+         *  {@code exp(-t^2)} from 0 to x (register: erf). The normal distribution function is
+         *  {@code (1 + erf(x / sqrt(2))) / 2}. The database's own where it has one ({@code SqlFn.ERF}), else a formula of
+         *  functions it has ({@code lowering.ErfFormula}). */
+        public static final String ERF = PKG + "erf";
 
         /** Two sides' elements the same in ANY order (the user, 2026-11-27, the edition program's step 6: {@code ==}
          *  on two tables is strict, and "a separate function" compares them when the order does not matter: "Yeah or
@@ -995,6 +1015,17 @@ public final class Pure {
         return java.util.Collections.unmodifiableSet(own);
     }
 
+    /** The packages legend-studio calls the lakehouse's functions by; no open source declares them. */
+    private static final String LAKEHOUSE_PKG = "meta::external::catalog::dataProduct::transformation::";
+    private static final String LAKEHOUSE_QUERY_PKG = "meta::lakehouse::";
+
+    /** Whether the pinned upstream has no function {@code fqn}: lite's own names and the lakehouse's. A bare call such
+     *  a name shares with a function the caller's own scope sees is that function's there, so it is here too
+     *  (docs/designs/2026-12-18-lite-names-yield.md). */
+    public static boolean unknownUpstream(String fqn) {
+        return fqn.startsWith(Lite.PKG) || fqn.startsWith(LAKEHOUSE_PKG) || fqn.startsWith(LAKEHOUSE_QUERY_PKG);
+    }
+
     private static String liteLocalName(String fqn) {
         return fqn.substring(Lite.PKG.length());
     }
@@ -1005,7 +1036,7 @@ public final class Pure {
     public static final java.util.Set<String> INTERNAL_DESUGAR =
             java.util.stream.Stream.of(Lite.CAST_AS_DECLARED,
                     Lite.TYPE_AS_DECLARED, Lite.LEGACY_NAVIGATE, Lite.ROUTE,
-                    Lite.LEGACY_ASSOC_PREDICATE, Lite.LEGACY_LOCAL_PROPERTY,
+                    Lite.LEGACY_ASSOC_PREDICATE,
                     Lite.OTHERWISE, Lite.JOIN_SLOT, Lite.TDS,
                     Lite.ADJUST_TEMPORAL, Lite.TRUST_ONE, Lite.CELL_TEXT, Lite.TYPE_RAISE, Lite.ASSERT_RAISE,
                     Lite.ASOR_PK_VALUE, Lite.ASOR_DECODE_PK_MAP,
@@ -1014,7 +1045,7 @@ public final class Pure {
                     Lite.MERGE_INSTANCES, Lite.DELETE_INSTANCES, Lite.LINK, Lite.UNLINK, Lite.TIME_OF, Lite.AT_TIME,
                     Lite.INSTANT_IN,
                     Lite.LOCAL_IN,
-                    Lite.ELEMENT_ID, Lite.IS_KIND, Lite.MIN_BY, Lite.MAX_BY, Lite.DATE_TIME_OF_TEXT, Lite.TIME_OF_TEXT,
+                    Lite.ELEMENT_ID, Lite.IS_KIND, Lite.VALUES_IN, Lite.MIN_BY, Lite.MAX_BY, Lite.DATE_TIME_OF_TEXT, Lite.TIME_OF_TEXT,
                     Lite.QUOTIENT, Lite.SQL_SUBSTRING, Lite.SQL_POSITION, Lite.SQL_TRIM)
                     .map(Pure::liteLocalName)
                     .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new), java.util.Collections::unmodifiableSet));
@@ -1027,7 +1058,8 @@ public final class Pure {
                     Lite.LESS_THAN_ANY, Lite.LESS_THAN_EQUAL_ANY,
                     Lite.GREATER_THAN_ANY, Lite.GREATER_THAN_EQUAL_ANY,
                     Lite.PARSE_DATE_FORMAT, Lite.CONVERT_DATE_FORMAT,
-                    Lite.CONVERT_DATE_TIME_FORMAT, Lite.CONVERT_TIME_ZONE_FORMAT)
+                    Lite.CONVERT_DATE_TIME_FORMAT, Lite.CONVERT_TIME_ZONE_FORMAT,
+                    Lite.ARRAY_SUM, Lite.ARRAY_TO_STRING)
                     .map(Pure::liteLocalName)
                     .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new), java.util.Collections::unmodifiableSet));
 
@@ -1055,25 +1087,30 @@ public final class Pure {
                     liteLocalName(Lite.DELETE),
                     liteLocalName(Lite.UPDATE),
                     liteLocalName(Lite.MERGE),
+                    liteLocalName(Lite.EMA),
                     liteLocalName(Lite.WITHOUT),
                     liteLocalName(Lite.READ),
-                    liteLocalName(Lite.HAS_SAME_ELEMENTS));
+                    liteLocalName(Lite.HAS_SAME_ELEMENTS),
+                    liteLocalName(Lite.ERF));
 
     /** The same surface by FUNCTION ID: each bare name ({@link #LITE_SURFACE}) and the lite overloads it stands for,
      *  the catalog's generated AT_ groups. EngineHandlers adds them to the engine surface, joined by id like the
      *  engine's own rows. A method, not a field: the AT_ groups are initialized after this point in the class. */
     public static java.util.Map<String, List<com.legend.model.FunctionId>> liteSurfaceFunctions() {
-        return java.util.Map.of(
-                liteLocalName(Lite.NAVIGATE), AT_LEGEND_LITE_NAVIGATE,
-                liteLocalName(Lite.SOURCE_URL), AT_LEGEND_LITE_SOURCE_URL,
-                liteLocalName(Lite.JOIN_WITH_PREFIX), AT_LEGEND_LITE_JOIN_WITH_PREFIX,
-                liteLocalName(Lite.AS_OF_JOIN_WITH_PREFIX), AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX,
-                liteLocalName(Lite.DELETE), AT_LEGEND_LITE_DELETE,
-                liteLocalName(Lite.UPDATE), AT_LEGEND_LITE_UPDATE,
-                liteLocalName(Lite.MERGE), AT_LEGEND_LITE_MERGE,
-                liteLocalName(Lite.WITHOUT), AT_LEGEND_LITE_WITHOUT,
-                liteLocalName(Lite.READ), AT_LEGEND_LITE_READ,
-                liteLocalName(Lite.HAS_SAME_ELEMENTS), AT_LEGEND_LITE_HAS_SAME_ELEMENTS);
+        // Map.of takes ten
+        return java.util.Map.ofEntries(
+                java.util.Map.entry(liteLocalName(Lite.NAVIGATE), AT_LEGEND_LITE_NAVIGATE),
+                java.util.Map.entry(liteLocalName(Lite.SOURCE_URL), AT_LEGEND_LITE_SOURCE_URL),
+                java.util.Map.entry(liteLocalName(Lite.JOIN_WITH_PREFIX), AT_LEGEND_LITE_JOIN_WITH_PREFIX),
+                java.util.Map.entry(liteLocalName(Lite.AS_OF_JOIN_WITH_PREFIX), AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX),
+                java.util.Map.entry(liteLocalName(Lite.DELETE), AT_LEGEND_LITE_DELETE),
+                java.util.Map.entry(liteLocalName(Lite.UPDATE), AT_LEGEND_LITE_UPDATE),
+                java.util.Map.entry(liteLocalName(Lite.MERGE), AT_LEGEND_LITE_MERGE),
+                java.util.Map.entry(liteLocalName(Lite.EMA), AT_LEGEND_LITE_EMA),
+                java.util.Map.entry(liteLocalName(Lite.WITHOUT), AT_LEGEND_LITE_WITHOUT),
+                java.util.Map.entry(liteLocalName(Lite.READ), AT_LEGEND_LITE_READ),
+                java.util.Map.entry(liteLocalName(Lite.HAS_SAME_ELEMENTS), AT_LEGEND_LITE_HAS_SAME_ELEMENTS),
+                java.util.Map.entry(liteLocalName(Lite.ERF), AT_LEGEND_LITE_ERF));
     }
 
     /** Every registered native in the lite-internal package — the
@@ -1621,6 +1658,12 @@ public final class Pure {
     public static final NativeFunctionDefinition COALESCE__T_0_1__T_0_1 = signature("native function meta::pure::functions::flow::coalesce<T>(value:T[0..1], ifEmpty:T[0..1]):T[0..1];");
     public static final NativeFunctionDefinition COALESCE__T_0_1__T_0_1__T_0_1 = signature("native function meta::pure::functions::flow::coalesce<T>(value1:T[0..1], value2:T[0..1], ifEmpty:T[0..1]):T[0..1];");
     public static final NativeFunctionDefinition COALESCE__T_0_1__T_0_1__T_0_1__T_0_1 = signature("native function meta::pure::functions::flow::coalesce<T>(value1:T[0..1], value2:T[0..1], value3:T[0..1], ifEmpty:T[0..1]):T[0..1];");
+    // orElse: legend-engine core/pure/corefunctions/langExtension.pure:25, the signature verbatim (a `function` with
+    // a Pure body there, `meta::pure::functions::flow::coalesce($maybe, $dflt)`; here a declaration with ONE rule,
+    // that coalesce, as isTrue and defaultIfEmpty are). The engine registers it by bare name (engine-handlers.tsv).
+    // Declared 2026-12-19: a model's derived properties call it, and without it the model does not compile
+    // (docs/UPSTREAM_FINDINGS.md, F7). One function of the engine's core library, not the library.
+    public static final NativeFunctionDefinition OR_ELSE__T_0_1__T_1 = signature("native function meta::pure::functions::lang::orElse<T>(maybe:T[0..1], dflt:T[1]):T[1];");
     public static final NativeFunctionDefinition COMPARE__T_1__T_1 = signature("native function meta::pure::functions::lang::compare<T>(a:T[1], b:T[1]):meta::pure::metamodel::type::Integer[1];");
     public static final NativeFunctionDefinition CONCATENATE__T_MANY__T_MANY = signature("native function meta::pure::functions::collection::concatenate<T>(set1:T[*], set2:T[*]):T[*];");
     public static final NativeFunctionDefinition CONCATENATE__RELATION_1__RELATION_1 = signature("native function meta::pure::functions::relation::concatenate<T>(rel1:meta::pure::metamodel::relation::Relation<T>[1], rel2:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
@@ -1667,6 +1710,7 @@ public final class Pure {
     // H2 dialect emission is the semantic source — duckdbExtension has
     // them commented out): mostRecent = latest date <= anchor on the
     // target day (same-day allowed); previous excludes the anchor day.
+    public static final NativeFunctionDefinition CONVERT_TIME_ZONE__DATE_TIME_1__STRING_1__STRING_1 = signature("native function meta::pure::functions::date::convertTimeZone(time:meta::pure::metamodel::type::DateTime[1], targetZone:meta::pure::metamodel::type::String[1], targetFormat:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition MOST_RECENT_DAY_OF_WEEK__DAY_1 = signature("native function meta::pure::functions::date::mostRecentDayOfWeek(day:meta::pure::functions::date::DayOfWeek[1]):meta::pure::metamodel::type::Date[1];");
     public static final NativeFunctionDefinition MOST_RECENT_DAY_OF_WEEK__DATE_1__DAY_1 = signature("native function meta::pure::functions::date::mostRecentDayOfWeek(date:meta::pure::metamodel::type::Date[1], day:meta::pure::functions::date::DayOfWeek[1]):meta::pure::metamodel::type::Date[1];");
     public static final NativeFunctionDefinition PREVIOUS_DAY_OF_WEEK__DAY_1 = signature("native function meta::pure::functions::date::previousDayOfWeek(day:meta::pure::functions::date::DayOfWeek[1]):meta::pure::metamodel::type::Date[1];");
@@ -1696,9 +1740,13 @@ public final class Pure {
     /** Whether a Variant holds a value of a JSON kind ({@link Lite#IS_KIND}: the kind named as Cypher names them,
      *  the lowering's JSON_TYPE test, {@code SqlExpr.JsonKindLit}); null of a null Variant. */
     public static final NativeFunctionDefinition IS_KIND__VARIANT_0_1__STRING_1 = signature("native function meta::legend::lite::isKind(variant:meta::pure::metamodel::variant::Variant[0..1], kind:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[0..1];");
+    /** A list property's values in a JSON document ({@link Lite#VALUES_IN}). */
+    public static final NativeFunctionDefinition VALUES_IN__VARIANT_0_1__T_1__ANY_Z = signature("native function meta::legend::lite::valuesIn<T|z>(json:meta::pure::metamodel::variant::Variant[0..1], type:T[1], size:meta::pure::metamodel::type::Any[z]):T[z];");
     /** The value at the smallest (largest) text key over {@code rowMapper(value, key)} rows ({@link Lite#MIN_BY},
      *  {@link Lite#MAX_BY}: the lowering's ARG_MIN and ARG_MAX, a text key where Pure's own take a number). */
     public static final NativeFunctionDefinition LITE_MIN_BY__ROW_MAPPER_MANY = signature("native function meta::legend::lite::minBy<T>(colRows:meta::pure::functions::math::mathUtility::RowMapper<T, meta::pure::metamodel::type::String>[*]):T[0..1];");
+    /** {@link Lite#EMA}: an ordered window's exponential moving average of its values. */
+    public static final NativeFunctionDefinition LITE_EMA__NUMBER_MANY__FLOAT_1 = signature("native function meta::legend::lite::ema(numbers:meta::pure::metamodel::type::Number[*], alpha:meta::pure::metamodel::type::Float[1]):meta::pure::metamodel::type::Float[0..1];");
     public static final NativeFunctionDefinition LITE_MAX_BY__ROW_MAPPER_MANY = signature("native function meta::legend::lite::maxBy<T>(colRows:meta::pure::functions::math::mathUtility::RowMapper<T, meta::pure::metamodel::type::String>[*]):T[0..1];");
     public static final NativeFunctionDefinition TIME_OF__DATE_1 = signature("native function meta::legend::lite::timeOf(d:meta::pure::metamodel::type::Date[1]):meta::pure::metamodel::type::StrictTime[1];");
     public static final NativeFunctionDefinition AT_TIME__DATE_1__STRICT_TIME_1 = signature("native function meta::legend::lite::atTime(d:meta::pure::metamodel::type::Date[1], t:meta::pure::metamodel::type::StrictTime[1]):meta::pure::metamodel::type::DateTime[1];");
@@ -1727,6 +1775,10 @@ public final class Pure {
     public static final NativeFunctionDefinition LOCAL_IN__DATE_1__STRING_1 = signature("native function meta::legend::lite::localIn(instant:meta::pure::metamodel::type::Date[1], zone:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::DateTime[1];");
     public static final NativeFunctionDefinition CONVERT_TIME_ZONE_FORMAT__DATE_0_1__STRING_1__STRING_1 = signature("native function meta::legend::lite::convertTimeZoneFormat(d:meta::pure::metamodel::type::DateTime[0..1], tz:meta::pure::metamodel::type::String[1], fmt:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[0..1];");
 
+    /** The store's array reducers that answer nothing over no element ({@link Lite#ARRAY_SUM}). */
+    public static final NativeFunctionDefinition ARRAY_SUM__T_MANY = signature("native function meta::legend::lite::arraySum<T>(values:T[*]):T[0..1];");
+    public static final NativeFunctionDefinition ARRAY_TO_STRING__STRING_MANY__STRING_1 = signature("native function meta::legend::lite::arrayToString(values:meta::pure::metamodel::type::String[*], separator:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[0..1];");
+
     /** Relational FORMAT dynafunctions (convertDate('MMMyyyy') et al) — lite natives. */
     public static final NativeFunctionDefinition CONVERT_DATE_FORMAT__STRING_0_1__STRING_1 = signature("native function meta::legend::lite::convertDateFormat(str:meta::pure::metamodel::type::String[0..1], fmt:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::StrictDate[0..1];");
     public static final NativeFunctionDefinition CONVERT_DATE_TIME_FORMAT__STRING_0_1__STRING_1 = signature("native function meta::legend::lite::convertDateTimeFormat(str:meta::pure::metamodel::type::String[0..1], fmt:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::DateTime[0..1];");
@@ -1744,6 +1796,7 @@ public final class Pure {
     // of the contract (identity/primitive/collection/model-defined equality).
     public static final NativeFunctionDefinition EQUAL__ANY_MANY__ANY_MANY = signature("native function meta::pure::functions::boolean::equal(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition EQ__ANY_1__ANY_1 = signature("native function meta::pure::functions::boolean::eq(left:meta::pure::metamodel::type::Any[1], right:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ERF__NUMBER_1 = signature("native function meta::legend::lite::erf(x:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];");
     // Identity (pointer equality) — real pure essential/boolean/equality/
     // is.pure:23 (<<PCT.platformOnly>>). NO SQL lowering: the assertIs
     // K-arm adjudicates identity in World 1 for statically-identified
@@ -2043,11 +2096,8 @@ public final class Pure {
     public static final NativeFunctionDefinition NAVIGATE__T_MANY__FUNCTION_1 = signature("native function meta::legend::lite::navigate<T>(target:T[*], pred:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):T[*];");
     public static final NativeFunctionDefinition LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1 = signature("native function meta::legend::lite::legacyNavigate<S,C,T,Z>(rel:meta::pure::metamodel::relation::Relation<S>[1], target:meta::pure::metamodel::relation::FuncColSpec<{->C[*]},Z>[1], tgtRows:meta::pure::metamodel::relation::Relation<T>[1], cond:meta::pure::metamodel::function::Function<{S[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::relation::Relation<S+Z>[1];");
 
-    // 5-arg overload: the STRICT member-PAIRED variant of a MERGED union
-    // navigate condition rides as a fifth lambda (internal plumbing — the
-    // engine's relational path merges diagonal union routes while its
-    // graph executor pairs strictly; TypedNavigate.pairedPredicate).
-    public static final NativeFunctionDefinition LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__FUNCTION_1 = signature("native function meta::legend::lite::legacyNavigate<S,C,T,Z>(rel:meta::pure::metamodel::relation::Relation<S>[1], target:meta::pure::metamodel::relation::FuncColSpec<{->C[*]},Z>[1], tgtRows:meta::pure::metamodel::relation::Relation<T>[1], cond:meta::pure::metamodel::function::Function<{S[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1], pairedCond:meta::pure::metamodel::function::Function<{S[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::relation::Relation<S+Z>[1];");
+    // 5-arg overload: the id of the set the line names (e[x]: @J), where it is not its class's default id.
+    public static final NativeFunctionDefinition LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__STRING_1 = signature("native function meta::legend::lite::legacyNavigate<S,C,T,Z>(rel:meta::pure::metamodel::relation::Relation<S>[1], target:meta::pure::metamodel::relation::FuncColSpec<{->C[*]},Z>[1], tgtRows:meta::pure::metamodel::relation::Relation<T>[1], cond:meta::pure::metamodel::function::Function<{S[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1], setId:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::relation::Relation<S+Z>[1];");
     // SEVERAL-ROUTE legacyNavigate (legacy routes as composition): the slot's
     // declared class rides the colspec thunk; each route carries its target
     // set's function, its rows and its condition. The checker types every
@@ -2492,18 +2542,6 @@ public final class Pure {
             "meta::legend::lite::legacyAssocPredicate";
 
     public static final NativeFunctionDefinition LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1 = signature("native function meta::legend::lite::legacyAssocPredicate<A,B,S,T>(a:A[1], b:B[1], src:meta::pure::metamodel::relation::Relation<S>[1], tgt:meta::pure::metamodel::relation::Relation<T>[1], cond:meta::pure::metamodel::function::Function<{S[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
-    /** PROPERTY-SPACE overload (XStore route A): a Pure-set end has no
-     * relation at normalize time, so the emission pins the two SETS by id
-     * and keeps the condition in property space over the END CLASSES —
-     * the resolver substitutes it through the sets' composed bindings. */
-    public static final NativeFunctionDefinition LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1 = signature("native function meta::legend::lite::legacyAssocPredicate<A,B>(a:A[1], b:B[1], srcSet:meta::pure::metamodel::type::String[1], tgtSet:meta::pure::metamodel::type::String[1], cond:meta::pure::metamodel::function::Function<{A[1],B[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
-    /** A set-LOCAL (+prop) read inside a property-space XStore condition:
-     * locals are not class properties, so {@code $row.local} cannot type —
-     * the emission spells {@code legacyLocalProperty($row, 'local')} and
-     * the resolver substitutes the set's binding (conform-by-emission). */
-    public static final String LEGACY_LOCAL_PROPERTY_FQN =
-            "meta::legend::lite::legacyLocalProperty";
-    public static final NativeFunctionDefinition LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1 = signature("native function meta::legend::lite::legacyLocalProperty(row:meta::pure::metamodel::type::Any[1], prop:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Any[1];");
     public static final NativeFunctionDefinition LENGTH__STRING_1 = signature("native function meta::pure::functions::string::length(str:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Integer[1];");
     public static final NativeFunctionDefinition LESS_THAN_EQUAL__DATE_0_1__DATE_0_1 = signature("native function meta::pure::functions::boolean::lessThanEqual(left:meta::pure::metamodel::type::Date[0..1], right:meta::pure::metamodel::type::Date[0..1]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition LESS_THAN_EQUAL__DATE_0_1__DATE_1 = signature("native function meta::pure::functions::boolean::lessThanEqual(left:meta::pure::metamodel::type::Date[0..1], right:meta::pure::metamodel::type::Date[1]):meta::pure::metamodel::type::Boolean[1];");
@@ -2533,6 +2571,31 @@ public final class Pure {
     public static final NativeFunctionDefinition LESS_THAN__STRING_0_1__STRING_1 = signature("native function meta::pure::functions::boolean::lessThan(left:meta::pure::metamodel::type::String[0..1], right:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition LESS_THAN__STRING_1__STRING_0_1 = signature("native function meta::pure::functions::boolean::lessThan(left:meta::pure::metamodel::type::String[1], right:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition LESS_THAN__STRING_1__STRING_1 = signature("native function meta::pure::functions::boolean::lessThan(left:meta::pure::metamodel::type::String[1], right:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    // legend-studio calls it on a lakehouse's datasets by this name (CubeRelationFunction, d0dd7ee); its declaration is
+    // not public, so the signature is lite's (register: lakehouse-for-vector-json)
+    public static final NativeFunctionDefinition FOR_VECTOR_JSON__RELATION_1__STRING_1 = signature("native function meta::lakehouse::forVectorJSON<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], vector:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    // legend-studio calls it on a lakehouse's datasets by this name (CubeRelationFunction, d0dd7ee); its declaration is
+    // not public, so the signature is lite's (register: lakehouse-latest)
+    public static final NativeFunctionDefinition LATEST__RELATION_1 = signature("native function meta::external::catalog::dataProduct::transformation::latest<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    // legend-studio calls it on a lakehouse's datasets by this name (CubeRelationFunction); its declaration is not
+    // public, so the signature is lite's (register: lakehouse-as-of)
+    public static final NativeFunctionDefinition AS_OF__RELATION_1__DATE_1 = signature("native function meta::external::catalog::dataProduct::transformation::asOf<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], businessDate:meta::pure::metamodel::type::Date[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    // what a data quality rule is written with, each a form of its own (DataQualityFunctions)
+    public static final NativeFunctionDefinition ASSERT_RELATION_EMPTY__RELATION_1__COL_SPEC_ARRAY_1 = signature("native function meta::external::dataquality::assertRelationEmpty<T,Z>(rel:meta::pure::metamodel::relation::Relation<T>[1], cols:meta::pure::metamodel::relation::ColSpecArray<Z⊆T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_RELATION_NOT_EMPTY__RELATION_1 = signature("native function meta::external::dataquality::assertRelationNotEmpty<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition RELATION_EMPTY__RELATION_1 = signature("native function meta::external::dataquality::relationEmpty<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition RELATION_NOT_EMPTY__RELATION_1 = signature("native function meta::external::dataquality::relationNotEmpty<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_EQUAL__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountEqual<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], equalTo:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_GREATER_THAN__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountGreaterThan<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], lowerLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_GREATER_THAN_EQUAL__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountGreaterThanEqual<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], lowerLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_LOWER_THAN__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountLowerThan<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], upperLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_LOWER_THAN_EQUAL__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountLowerThanEqual<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], upperLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN__RELATION_1__COL_SPEC_1__STRING_1 = signature("native function meta::external::dataquality::rowsWithColumnDiffersFromPattern<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::String)⊆T>[1], pattern:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_COLUMN_LONGER_THAN__RELATION_1__COL_SPEC_1__INTEGER_1 = signature("native function meta::external::dataquality::rowsWithColumnLongerThan<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::String)⊆T>[1], length:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_EMPTY_COLUMN__RELATION_1__COL_SPEC_1 = signature("native function meta::external::dataquality::rowsWithEmptyColumn<T,Z>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:Z)⊆T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_NEGATIVE_VALUE__RELATION_1__COL_SPEC_1 = signature("native function meta::external::dataquality::rowsWithNegativeValue<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::Number)⊆T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_NON_EMPTY_COLUMN__RELATION_1__COL_SPEC_1 = signature("native function meta::external::dataquality::rowsWithNonEmptyColumn<T,Z>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:Z)⊆T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_VALUE_OUTSIDE_RANGE__RELATION_1__COL_SPEC_1__NUMBER_1__NUMBER_1 = signature("native function meta::external::dataquality::rowsWithValueOutsideRange<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::Number)⊆T>[1], min:meta::pure::metamodel::type::Number[1], max:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::relation::Relation<T>[1];");
     // Real legend-pure: letFunction(String[1], T[m]):T[m] (mangled letFunction_String_1__T_m__T_m_) —
     // the multiplicity VARIABLE m is what makes a binding preserve its value's multiplicity through the
     // standard resolve→unify→resolveOutput pipeline (multi-valued let, `let xs = [1,2,3]`). engine-lite
@@ -2641,7 +2704,7 @@ public final class Pure {
     public static final NativeFunctionDefinition MONTH_NUMBER__DATE_1 = signature("native function meta::pure::functions::date::monthNumber(d:meta::pure::metamodel::type::Date[1]):meta::pure::metamodel::type::Integer[1];");
     public static final NativeFunctionDefinition MONTH__DATE_1 = signature("native function meta::pure::functions::date::month(d:meta::pure::metamodel::type::Date[1]):meta::pure::functions::date::Month[1];");
     public static final NativeFunctionDefinition NEW_TDS_RELATION_ACCESSOR__TDS_1 = signature("native function meta::pure::metamodel::relation::newTDSRelationAccessor<T>(tds:meta::pure::metamodel::relation::TDS<T>[1]):meta::pure::metamodel::relation::TDSRelationAccessor<T>[1];");
-    public static final NativeFunctionDefinition NOT_EQUAL_ANSI__ANY_1__ANY_1 = signature("native function meta::legend::lite::notEqualAnsi(left:meta::pure::metamodel::type::Any[1], right:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition NOT_EQUAL_ANSI__ANY_0_1__ANY_0_1 = signature("native function meta::legend::lite::notEqualAnsi(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];");
     // Any-typed ordering shims (ledger cluster 18 — DynaFunc join/filter
     // conditions; the engine leaves these operands untyped).
     // The lite dyna comparisons are the RELATIONAL lane's vocabulary:
@@ -3158,6 +3221,12 @@ public final class Pure {
     public static final NativeFunctionDefinition ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1 = signature("native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY = signature("native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], formatString:meta::pure::metamodel::type::String[1], formatArgs:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition IS__ANY_1__ANY_1 = signature("native function meta::pure::functions::boolean::is(left:meta::pure::metamodel::type::Any[1], right:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition GET__EXECUTION_ENVIRONMENT_1__STRING_1 = signature("native function meta::legend::service::get(execEnv:meta::legend::service::metamodel::ExecutionEnvironmentInstance[1], key:meta::pure::metamodel::type::String[1]):meta::legend::service::metamodel::SingleExecutionParameters[1];");
+    public static final NativeFunctionDefinition GET__EXECUTION_ENVIRONMENT_1__STRING_1__STRING_1 = signature("native function meta::legend::service::get(execEnv:meta::legend::service::metamodel::ExecutionEnvironmentInstance[1], masterKey:meta::pure::metamodel::type::String[1], subKey:meta::pure::metamodel::type::String[1]):meta::legend::service::metamodel::SingleExecutionParameters[1];");
+    public static final NativeFunctionDefinition FROM__T_m__SINGLE_EXECUTION_PARAMETERS_1 = signature("native function meta::pure::mapping::from<T|m>(t:T[m], executionParameters:meta::legend::service::metamodel::SingleExecutionParameters[1]):T[m];");
+    public static final NativeFunctionDefinition GET__DATA_SPACE_1__STRING_1 = signature("native function meta::pure::metamodel::dataSpace::get(ds:meta::pure::metamodel::dataSpace::DataSpace[1], key:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::dataSpace::DataSpaceExecutionContext[1];");
+    public static final NativeFunctionDefinition FROM__T_m__DATA_SPACE_1 = signature("native function meta::pure::mapping::from<T|m>(t:T[m], dataSpace:meta::pure::metamodel::dataSpace::DataSpace[1]):T[m];");
+    public static final NativeFunctionDefinition FROM__T_m__DATA_SPACE_EXECUTION_CONTEXT_1 = signature("native function meta::pure::mapping::from<T|m>(t:T[m], dataSpace:meta::pure::metamodel::dataSpace::DataSpaceExecutionContext[1]):T[m];");
     // ---- OVERLOAD GROUPS, generated: the IDENTITIES of every constant declared at one FQN, in constant order, computed once here. A lowering rule registers against these, never a bare name ----
     public static final List<com.legend.model.FunctionId> AT_ALLOY_OBJECT_REFERENCE_DECODE_OBJECT_REFERENCES_AND_GET_PK_MAP = com.legend.model.FunctionId.ofAll(DECODE_OBJECT_REFERENCES__3);
     public static final List<com.legend.model.FunctionId> AT_ALLOY_OBJECT_REFERENCE_GENERATE_OBJECT_REFERENCES = com.legend.model.FunctionId.ofAll(GENERATE_OBJECT_REFERENCES__6);
@@ -3167,15 +3236,35 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_ALLOY_TEST_MAY_EXECUTE_ALLOY_TEST = com.legend.model.FunctionId.ofAll(MAY_EXECUTE_ALLOY_TEST);
     public static final List<com.legend.model.FunctionId> AT_CORE_RUNTIME_CONNECTION_BY_ELEMENT = com.legend.model.FunctionId.ofAll(CONNECTION_BY_ELEMENT__RUNTIME_1__STORE_1);
     public static final List<com.legend.model.FunctionId> AT_CORE_RUNTIME_CURRENT_USER_ID = com.legend.model.FunctionId.ofAll(CORE_CURRENT_USER_ID__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_CATALOG_DATA_PRODUCT_TRANSFORMATION_AS_OF = com.legend.model.FunctionId.ofAll(AS_OF__RELATION_1__DATE_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_CATALOG_DATA_PRODUCT_TRANSFORMATION_LATEST = com.legend.model.FunctionId.ofAll(LATEST__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ASSERT_RELATION_EMPTY = com.legend.model.FunctionId.ofAll(ASSERT_RELATION_EMPTY__RELATION_1__COL_SPEC_ARRAY_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ASSERT_RELATION_NOT_EMPTY = com.legend.model.FunctionId.ofAll(ASSERT_RELATION_NOT_EMPTY__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_RELATION_EMPTY = com.legend.model.FunctionId.ofAll(RELATION_EMPTY__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_RELATION_NOT_EMPTY = com.legend.model.FunctionId.ofAll(RELATION_NOT_EMPTY__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_EQUAL = com.legend.model.FunctionId.ofAll(ROW_COUNT_EQUAL__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_GREATER_THAN = com.legend.model.FunctionId.ofAll(ROW_COUNT_GREATER_THAN__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_GREATER_THAN_EQUAL = com.legend.model.FunctionId.ofAll(ROW_COUNT_GREATER_THAN_EQUAL__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_LOWER_THAN = com.legend.model.FunctionId.ofAll(ROW_COUNT_LOWER_THAN__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_LOWER_THAN_EQUAL = com.legend.model.FunctionId.ofAll(ROW_COUNT_LOWER_THAN_EQUAL__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN = com.legend.model.FunctionId.ofAll(ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN__RELATION_1__COL_SPEC_1__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_COLUMN_LONGER_THAN = com.legend.model.FunctionId.ofAll(ROWS_WITH_COLUMN_LONGER_THAN__RELATION_1__COL_SPEC_1__INTEGER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_EMPTY_COLUMN = com.legend.model.FunctionId.ofAll(ROWS_WITH_EMPTY_COLUMN__RELATION_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_NEGATIVE_VALUE = com.legend.model.FunctionId.ofAll(ROWS_WITH_NEGATIVE_VALUE__RELATION_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_NON_EMPTY_COLUMN = com.legend.model.FunctionId.ofAll(ROWS_WITH_NON_EMPTY_COLUMN__RELATION_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_VALUE_OUTSIDE_RANGE = com.legend.model.FunctionId.ofAll(ROWS_WITH_VALUE_OUTSIDE_RANGE__RELATION_1__COL_SPEC_1__NUMBER_1__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_GET_VALUE = com.legend.model.FunctionId.ofAll(GET_VALUE__JSON_OBJECT_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_PARSE_JSON = com.legend.model.FunctionId.ofAll(PARSE_JSON__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_TDS_TO_JSONKEY_VALUE_OBJECT_STRING = com.legend.model.FunctionId.ofAll(TDS_TO_JSON_KEY_VALUE_OBJECT_STRING__TDS_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_TO_COMPACT_JSONSTRING = com.legend.model.FunctionId.ofAll(TO_COMPACT_JSON_STRING);
     public static final List<com.legend.model.FunctionId> AT_JSON_TO_JSON = com.legend.model.FunctionId.ofAll(TO_JSON__ANY_M);
     public static final List<com.legend.model.FunctionId> AT_JSON_TO_PRETTY_JSONSTRING = com.legend.model.FunctionId.ofAll(TO_PRETTY_JSON_STRING);
+    public static final List<com.legend.model.FunctionId> AT_LAKEHOUSE_FOR_VECTOR_JSON = com.legend.model.FunctionId.ofAll(FOR_VECTOR_JSON__RELATION_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_EXECUTE_LEGEND_QUERY = com.legend.model.FunctionId.ofAll(EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXTENSION_MANY, EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXECUTION_CONTEXT_1__EXTENSION_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ACOS_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(ACOS_AS_THE_DATABASE__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ADJUST_TEMPORAL = com.legend.model.FunctionId.ofAll(ADJUST_TEMPORAL__DATE_1__INTEGER_1__DURATION_UNIT_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ARRAY_SUM = com.legend.model.FunctionId.ofAll(ARRAY_SUM__T_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ARRAY_TO_STRING = com.legend.model.FunctionId.ofAll(ARRAY_TO_STRING__STRING_MANY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX = com.legend.model.FunctionId.ofAll(AS_OF_JOIN_WITH_PREFIX__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ASIN_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(ASIN_AS_THE_DATABASE__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ASOR_DECODE_PK_MAP = com.legend.model.FunctionId.ofAll(ASOR_DECODE_PK_MAP__STRING_1__STRING_1);
@@ -3205,10 +3294,12 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_DIVIDE_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(DIVIDE_AS_THE_DATABASE__NUMBER_1__NUMBER_1, DIVIDE_AS_THE_DATABASE__DECIMAL_1__DECIMAL_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_DIVIDE_ROUND = com.legend.model.FunctionId.ofAll(DIVIDE_ROUND__NUMBER_1__NUMBER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ELEMENT_ID = com.legend.model.FunctionId.ofAll(ELEMENT_ID__ANY_0_1, ELEMENT_ID__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EMA = com.legend.model.FunctionId.ofAll(LITE_EMA__NUMBER_MANY__FLOAT_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQ_AS_WRITTEN = com.legend.model.FunctionId.ofAll(EQ_AS_WRITTEN__ANY_1__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQUAL_AS_WRITTEN = com.legend.model.FunctionId.ofAll(EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQUAL_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQUAL_OF_THE_DATABASE = com.legend.model.FunctionId.ofAll(EQUAL_OF_THE_DATABASE__ANY_MANY__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ERF = com.legend.model.FunctionId.ofAll(ERF__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS = com.legend.model.FunctionId.ofAll(EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1, EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1, EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_FLOAT_CAST_OF_THE_DATABASE = com.legend.model.FunctionId.ofAll(FLOAT_CAST_OF_THE_DATABASE__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_FLOAT_TEXT_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(FLOAT_TEXT_AS_THE_DATABASE__FLOAT_1);
@@ -3239,9 +3330,8 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_JOIN_SLOT = com.legend.model.FunctionId.ofAll(JOIN_SLOT__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_JOIN_WITH_PREFIX = com.legend.model.FunctionId.ofAll(JOIN_WITH_PREFIX__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEAST_KEEPING_TIES = com.legend.model.FunctionId.ofAll(LEAST_KEEPING_TIES__T_MANY, LEAST_KEEPING_TIES__T_1_MANY);
-    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_ASSOC_PREDICATE = com.legend.model.FunctionId.ofAll(LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1, LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1);
-    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_LOCAL_PROPERTY = com.legend.model.FunctionId.ofAll(LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1);
-    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_NAVIGATE = com.legend.model.FunctionId.ofAll(LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_ASSOC_PREDICATE = com.legend.model.FunctionId.ofAll(LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_NAVIGATE = com.legend.model.FunctionId.ofAll(LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__STRING_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN = com.legend.model.FunctionId.ofAll(LESS_THAN_ANY__ANY_1__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN_AS_WRITTEN = com.legend.model.FunctionId.ofAll(LESS_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN_EQUAL = com.legend.model.FunctionId.ofAll(LESS_THAN_EQUAL_ANY__ANY_1__ANY_1);
@@ -3260,7 +3350,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_MIN_BY = com.legend.model.FunctionId.ofAll(LITE_MIN_BY__ROW_MAPPER_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_MIN_OF_TWO_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(MIN_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_NAVIGATE = com.legend.model.FunctionId.ofAll(NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1, NAVIGATE__C_MANY__FUNC_COL_SPEC_1__FUNCTION_1, NAVIGATE__T_MANY__FUNCTION_1);
-    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_NOT_EQUAL_ANSI = com.legend.model.FunctionId.ofAll(NOT_EQUAL_ANSI__ANY_1__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_NOT_EQUAL_ANSI = com.legend.model.FunctionId.ofAll(NOT_EQUAL_ANSI__ANY_0_1__ANY_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_OTHERWISE = com.legend.model.FunctionId.ofAll(OTHERWISE__T_1__T_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PARSE_DATE_FORMAT = com.legend.model.FunctionId.ofAll(PARSE_DATE_FORMAT__STRING_0_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PARSE_FLOAT_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(PARSE_FLOAT_AS_THE_DATABASE__STRING_1);
@@ -3309,8 +3399,10 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TYPE_RAISE = com.legend.model.FunctionId.ofAll(TYPE_RAISE__STRING_1__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_UNLINK = com.legend.model.FunctionId.ofAll(UNLINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_UPDATE = com.legend.model.FunctionId.ofAll(UPDATE__ACCESSOR_1__FUNCTION_1__FUNC_COL_SPEC_ARRAY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_VALUES_IN = com.legend.model.FunctionId.ofAll(VALUES_IN__VARIANT_0_1__T_1__ANY_Z);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_WITHOUT = com.legend.model.FunctionId.ofAll(WITHOUT__RELATION_1__COL_SPEC_1, WITHOUT__RELATION_1__COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_WRITE_INSTANCES = com.legend.model.FunctionId.ofAll(WRITE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_SERVICE_GET = com.legend.model.FunctionId.ofAll(GET__EXECUTION_ENVIRONMENT_1__STRING_1, GET__EXECUTION_ENVIRONMENT_1__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_TEST_MAY_EXECUTE_LEGEND_TEST = com.legend.model.FunctionId.ofAll(MAY_EXECUTE_LEGEND_TEST);
     public static final List<com.legend.model.FunctionId> AT_ALLOY_CONNECTIONS_RELATIONAL_MAPPER_POST_PROCESSOR = com.legend.model.FunctionId.ofAll(RELATIONAL_MAPPER_PP);
     public static final List<com.legend.model.FunctionId> AT_EXECUTION_PLAN_EXECUTE = com.legend.model.FunctionId.ofAll(EXECUTION_PLAN_EXECUTE__EXECUTION_PLAN_1__ANY_MANY__EXTENSION_MANY);
@@ -3447,6 +3539,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_DATE_CALENDAR_REPORT_END_DAY = com.legend.model.FunctionId.ofAll(CAL_REPORT_END_DAY);
     public static final List<com.legend.model.FunctionId> AT_DATE_CALENDAR_WTD = com.legend.model.FunctionId.ofAll(CAL_WTD);
     public static final List<com.legend.model.FunctionId> AT_DATE_CALENDAR_YTD = com.legend.model.FunctionId.ofAll(CAL_YTD);
+    public static final List<com.legend.model.FunctionId> AT_DATE_CONVERT_TIME_ZONE = com.legend.model.FunctionId.ofAll(CONVERT_TIME_ZONE__DATE_TIME_1__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_DATE_DATE = com.legend.model.FunctionId.ofAll(DATE__INTEGER_1, DATE__INTEGER_1__INTEGER_1, DATE__INTEGER_1__INTEGER_1__INTEGER_1, DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1, DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1, DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_DATE_DATE_DIFF = com.legend.model.FunctionId.ofAll(DATE_DIFF__DATE_1__DATE_1__DURATION_UNIT_1, DATE_DIFF__DATE_0_1__DATE_0_1);
     public static final List<com.legend.model.FunctionId> AT_DATE_DATE_PART = com.legend.model.FunctionId.ofAll(DATE_PART__DATE_0_1, DATE_PART__DATE_1);
@@ -3511,6 +3604,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LANG_LET_FUNCTION = com.legend.model.FunctionId.ofAll(LET_FUNCTION__STRING_1__T_m);
     public static final List<com.legend.model.FunctionId> AT_LANG_MATCH = com.legend.model.FunctionId.ofAll(MATCH__ANY_MANY__FUNCTION_1_MANY, MATCH__ANY_MANY__FUNCTION_1_MANY__P_o);
     public static final List<com.legend.model.FunctionId> AT_LANG_MUTATE_ADD = com.legend.model.FunctionId.ofAll(MUTATE_ADD__T_1__STRING_1__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LANG_OR_ELSE = com.legend.model.FunctionId.ofAll(OR_ELSE__T_0_1__T_1);
     public static final List<com.legend.model.FunctionId> AT_LANG_SUB_TYPE = com.legend.model.FunctionId.ofAll(SUB_TYPE__ANY_m__T_1);
     public static final List<com.legend.model.FunctionId> AT_LANG_TO_MULTIPLICITY = com.legend.model.FunctionId.ofAll(TO_MULTIPLICITY__T_MANY__ANY_Z);
     public static final List<com.legend.model.FunctionId> AT_LANG_WHEN_SUB_TYPE = com.legend.model.FunctionId.ofAll(WHEN_SUB_TYPE__ANY_1__T_1, WHEN_SUB_TYPE__ANY_01__T_1, WHEN_SUB_TYPE__ANY_MANY__T_1);
@@ -3709,9 +3803,10 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LINEAGE_SCAN_PROPERTIES_PROPERTY_TREE_BUILD_PROPERTY_TREE = com.legend.model.FunctionId.ofAll(BUILD_PROPERTY_TREE__LISTS);
     public static final List<com.legend.model.FunctionId> AT_LINEAGE_SCAN_PROPERTIES_SCAN_PROPERTIES = com.legend.model.FunctionId.ofAll(SCAN_PROPERTIES__4);
     public static final List<com.legend.model.FunctionId> AT_LINEAGE_SCAN_RELATIONS_SCAN_RELATIONS = com.legend.model.FunctionId.ofAll(SCAN_RELATIONS__FUNCTION_DEFINITION_1__MAPPING_1__EXTENSION_MANY, SCAN_RELATIONS__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY);
-    public static final List<com.legend.model.FunctionId> AT_MAPPING_FROM = com.legend.model.FunctionId.ofAll(FROM__T_m__PACKAGEABLE_RUNTIME_1, FROM__T_m__MAPPING_1__PACKAGEABLE_RUNTIME_1, FROM__T_m__MAPPING_1__RUNTIME_1, FROM__FN_1__PACKAGEABLE_RUNTIME_1, FROM__FN_1__RUNTIME_1, FROM__T_m__RUNTIME_1);
+    public static final List<com.legend.model.FunctionId> AT_MAPPING_FROM = com.legend.model.FunctionId.ofAll(FROM__T_m__PACKAGEABLE_RUNTIME_1, FROM__T_m__MAPPING_1__PACKAGEABLE_RUNTIME_1, FROM__T_m__MAPPING_1__RUNTIME_1, FROM__FN_1__PACKAGEABLE_RUNTIME_1, FROM__FN_1__RUNTIME_1, FROM__T_m__RUNTIME_1, FROM__T_m__SINGLE_EXECUTION_PARAMETERS_1, FROM__T_m__DATA_SPACE_1, FROM__T_m__DATA_SPACE_EXECUTION_CONTEXT_1);
     public static final List<com.legend.model.FunctionId> AT_MAPPING_WITH_CHAINED_MAPPINGS = com.legend.model.FunctionId.ofAll(WITH_CHAINED_MAPPINGS);
     public static final List<com.legend.model.FunctionId> AT_MAPPING_WITH_MAPPING = com.legend.model.FunctionId.ofAll(WITH_MAPPING);
+    public static final List<com.legend.model.FunctionId> AT_METAMODEL_DATA_SPACE_GET = com.legend.model.FunctionId.ofAll(GET__DATA_SPACE_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_METAMODEL_RELATION_NEW_TDSRELATION_ACCESSOR = com.legend.model.FunctionId.ofAll(NEW_TDS_RELATION_ACCESSOR__TDS_1);
     public static final List<com.legend.model.FunctionId> AT_ROUTER_EXECUTE = com.legend.model.FunctionId.ofAll(ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY, ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__EXTENSION_MANY, ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY__DEBUG_CONTEXT_1);
     public static final List<com.legend.model.FunctionId> AT_ROUTER_PREEVAL_PREVAL = com.legend.model.FunctionId.ofAll(PREVAL__FUNCTION_DEFINITION_1__EXTENSION_MANY, PREVAL__FUNCTION_DEFINITION_1__EXTENSION_MANY__DEBUG_CONTEXT_1);

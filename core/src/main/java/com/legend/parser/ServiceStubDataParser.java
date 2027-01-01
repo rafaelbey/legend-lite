@@ -210,7 +210,10 @@ final class ServiceStubDataParser {
         }
         inner.advance();
         inner.expect(TokenType.COLON);
-        String expected = inner.consumeStringLiteral("'expected'");
+        // the engine's walker takes the quotes off a JSON body and leaves its escapes, which JSON reads itself
+        String raw = inner.safeText();
+        String text = inner.consumeStringLiteral("'expected'");
+        String expected = "equalToJson".equals(type) ? raw.substring(1, raw.length() - 1) : text;
         inner.match(TokenType.SEMI_COLON);
         return new Protocol.PStringValuePattern(type, expected);
     }

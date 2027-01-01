@@ -55,7 +55,9 @@ public final class SqlApi {
     public enum ErrorCode {
         AUTH_REQUIRED, AUTH_INVALID, FORBIDDEN,
         BAD_REQUEST, NOT_FOUND,
-        SQL_PARSE, SQL_BIND, SQL_EXECUTE, UNSUPPORTED_TYPE,
+        SQL_PARSE, SQL_BIND, SQL_EXECUTE,
+        /** The transaction was refused only because another changed the same thing first: run again, it may pass. */
+        CONFLICT, UNSUPPORTED_TYPE,
         TIMEOUT, CANCELLED, QUEUE_FULL, TOO_LARGE, INTERNAL
     }
 

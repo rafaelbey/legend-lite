@@ -201,6 +201,8 @@ describe("the app on a page Python serves, from its start (the S4 audit's 1)", (
     [...doc.querySelectorAll<HTMLButtonElement>('.dc-blank-actions button')].find((b) => b.textContent === 'Add a data source')!.click();
     await settle();
     (doc.querySelector('[data-section="classes"]') as HTMLElement).click();
+    // the section's code is fetched when it is first shown
+    for (let i = 0; i < 200 && !doc.querySelector('.dc-picker-panel .dc-picker-field'); i += 1) await settle();
     const [cls, project, revision] = [...doc.querySelectorAll<HTMLInputElement>('.dc-picker-panel .dc-picker-field input')];
     cls!.value = ' p::domain::Trade ';
     project!.value = 'p:q';

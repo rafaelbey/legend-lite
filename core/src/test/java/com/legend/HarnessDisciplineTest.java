@@ -125,6 +125,14 @@ class HarnessDisciplineTest {
             // and the runner (com.legend.test); the harness keeps only its
             // source-file order.
             Map.entry("MinimalCorpus.java", 2),
+            // 2026-12-24, the parity program's step 6 (docs/records/parity-program-2026-12-23/PURE-TESTS.md): the expected
+            // lines of legend-engine's semi-structured tests, whose helper sorts both sides' rows (sortCsv); the actual
+            // side's sort is in the Pure body the product judges
+            Map.entry("SemiStructuredTests.java", 1),
+            // 0 -> 1 (2026-12-24, the parity program's mapping feature tests, PURE-TESTS.md): the expected lines of
+            // legend-engine's MFT tables, which its own comparison takes in any order; the actual side's sort is in the
+            // Pure body the product judges
+            Map.entry("MappingFeatureTests.java", 1),
             // the timing ledger: the slowest tests DISPLAYED, no comparison
             // 1 -> 2 (2026-09-20, statement-origin census): the per-origin top-five is a
             // DISPLAY ordering of statement counts (largest first) — no verdict, no comparison policy
@@ -189,6 +197,22 @@ class HarnessDisciplineTest {
             // CrossStoreGuard: the stores and connections a query names, collected in sorted sets and maps so the
             // refusal's message names them in one order (names, not a result)
             Map.entry("CrossStoreGuard.java", 5),
+            // HistoryPlanner (2026-12-22, the load command's review, M1): a delivery's files, each digest with its
+            // table's name, sorted before they are hashed into the id of a load given none, so that the order the
+            // model writes its datasets in changes no id (names, not a result)
+            // 1 -> 2 (2026-12-28, PR #738's review, a changed key): the names of a key's columns, sorted as the text of a
+            // table's key is planned, so that the order the model writes them in makes no other key of it (names, not a
+            // result)
+            // 2 -> 3 (2026-12-29, docs/designs/2026-12-29-getting-data-in.md, step 2): a dataset's files by their digests, as
+            // their record is planned, so that the same files given in another order are the same delivery (names, not a
+            // result)
+            // 3 -> 4 (2026-12-29, the same design, step 3): the columns of a dataset's files that are not read, each named once
+            // as the load's answer says them (names, not a result)
+            Map.entry("HistoryPlanner.java", 4),
+            // BatchDocument (2026-12-25, a batch's document's review, its must-fix): the members of what a command says of
+            // its batch, sorted by name as it is planned, so that the order its class declares them in changes no
+            // delivery's document (a command's own words, not a result)
+            Map.entry("BatchDocument.java", 1),
             // MetamodelSeeds: two record accessors, a relation's declared DISTINCT flag and a mapping's distinct()
             // -- false positives of the regex
             Map.entry("MetamodelSeeds.java", 2),

@@ -51,9 +51,15 @@ public final class SqlApiCalls {
                 // a statement's values, bound at run in order (lite's API v1 §4; the orchestrator's ruling (a),
                 // 2026-11-17): carried to the server, never pasted into the text
                 case "submit" -> BINDING.submit(new StatementRequest(text(a, "sql"), text(a, "catalog"), TIMEOUT_MS,
-                        POLL_WAIT_MS, ROWS_PER_CHUNK).as(SqlApi.ResultFormat.ARROW)
+                        POLL_WAIT_MS, ROWS_PER_CHUNK, a.has("sessionId") ? text(a, "sessionId") : null)
+                        .as(SqlApi.ResultFormat.ARROW)
                         .withParameters(a.has("parameters") ? ApiJson.parameters(a.get("parameters")) : List.of()),
                         text(a, "token"));
+                case "openSession" -> BINDING.openSession(text(a, "catalog"), a.has("idleSeconds")
+                        ? (Integer) whole(a, "idleSeconds") : null, text(a, "token"));
+                case "closeSession" -> BINDING.closeSession(text(a, "sessionId"), text(a, "token"));
+                // the file's bytes are the driver's, as a chunk's are: it sends them as this call's body
+                case "sendFile" -> BINDING.sendFile(text(a, "sessionId"), text(a, "digest"), text(a, "token"));
                 case "poll" -> BINDING.poll(text(a, "statementId"), text(a, "token"));
                 case "fetchChunk" -> BINDING.fetchChunk(text(a, "statementId"), whole(a, "index"), text(a, "token"));
                 case "cancel" -> BINDING.cancel(text(a, "statementId"), text(a, "token"));
@@ -92,7 +98,9 @@ public final class SqlApiCalls {
                 // a chunk's bytes are the driver's (as NativeBinding.arrowChunk hands them back); a statement's
                 // cancel and close answer nothing to read
                 case "fetchChunk" -> ok(status) ? Json.obj() : null;
-                case "cancel", "closeStatement" -> status / 100 == 2 ? Json.obj() : null;
+                case "cancel", "closeStatement", "closeSession" -> status / 100 == 2 ? Json.obj() : null;
+                case "openSession" -> ok(status) ? ApiJson.session(BINDING.session(result)) : null;
+                case "sendFile" -> ok(status) ? Json.parse(ApiJson.file(BINDING.file(result))) : null;
                 default -> throw new IllegalArgumentException("no such call: " + op);
             };
             return answer != null ? Json.toCompact(answer) : refusal(failure(result), false);

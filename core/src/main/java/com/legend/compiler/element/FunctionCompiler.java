@@ -110,7 +110,7 @@ final class FunctionCompiler {
                     classifier.classify(p.type(), typeParams),
                     TypeClassifier.multiplicity(p.multiplicity())));
         }
-        Optional<List<com.legend.protocol.spec.ValueSpecification>> body = f instanceof FunctionDefinition fd
+        Optional<com.legend.model.FunctionBody> body = f instanceof FunctionDefinition fd
                 ? Optional.of(fd.body())
                 : Optional.empty();
         return new TypedFunction(
@@ -130,10 +130,10 @@ final class FunctionCompiler {
      * to a real function. Reference safety (eager + total); the body is Phase G.
      * The error speaks in the user-facing site, never the {@code $}-FQN.
      */
-    void requireFunction(String fqn, String site) {
+    void requireFunction(String fqn, java.util.function.Supplier<String> site) {
         if (!exists(fqn)) {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, 
-                    site + " binds to unknown function '" + fqn + "'");
+                    site.get() + " binds to unknown function '" + fqn + "'");
         }
     }
 
@@ -142,10 +142,11 @@ final class FunctionCompiler {
      * {@code shape}. Existence is assumed already checked (F.a/F.b). Full
      * type-assignability (subtyping) and bodies are Phase G.
      */
-    void requireShape(String fqn, Predicate<Function> shape, String site, String expected) {
+    void requireShape(String fqn, Predicate<Function> shape, java.util.function.Supplier<String> site,
+            String expected) {
         if (functionsAt(fqn).stream().noneMatch(shape)) {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, 
-                    site + " must be realized by a function " + expected);
+                    site.get() + " must be realized by a function " + expected);
         }
     }
 

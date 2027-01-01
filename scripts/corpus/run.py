@@ -11,13 +11,17 @@ The stress corpus through legend-engine, judged (Bazel workplan P3-25; docs/STRE
 The engine is //tools/engine-runner:testable: legend-engine at the release release.MODULE.bazel pins, the one version
 every test uses (the plan's D3). The testables are the `stress::` services that have test suites, in every stress
 file, the `stress::` mappings that have test suites (mapping_tests.py's, the plan's Phase 8), and the function
-testables (D4: lite's runner takes the same `stress::` services), less HANGS. `--only` takes a file of
-testable names, one per line (`#` starts a comment): a batch's changed services (changed.py writes that list).
+testables (D4: lite's runner takes the same `stress::` services), less HANGS and LITE_ONLY (quarantine.py), which
+are reported NOT RUN. The engine reads the corpus as engine_feed gives it: lite's own constructs left out or written as
+the engine's (_LAKEHOUSE, below). `--only` takes a file of testable names, one per line (`#` starts a comment): a
+batch's changed services (changed.py writes that list).
 
 Exit status is 0 only when every case lands where it is supposed to:
 
   PASS        not quarantined, passed          -- as intended
   KNOWN-FAIL  quarantined, failed              -- as intended; the defect is still there
+  NOT RUN     a hang, or a service only lite   -- as intended; reported with its reason, never run
+              runs (HANGS, LITE_ONLY)
   REGRESSION  not quarantined, failed          -- exit 1
   ERROR       not quarantined, threw           -- exit 1
   HUNG        still running after --limit      -- exit 1; a hang needs a repro and a HANGS entry
@@ -34,7 +38,8 @@ Paths on the command line are relative to where the command was typed. The run w
 test`, the test's outputs): engine-pass.txt, the passing tests in lite's pass-list form (`<service> / <suite> / <test>
 :: PASS`, which the feature report's tools read beside lite's stress-suites-pass.txt); engine-verdicts.tsv, one
 verdict per testable; engine-report.tsv, every test's line as the runner reported it; shard.txt, which shard of how
-many this run was (`0/1` for a whole run); and batches/, each JVM's arguments, report and log.
+many this run was (`0/1` for a whole run); feed/, the engine's variants of the files that hold lite's own constructs;
+and batches/, each JVM's arguments, report and log.
 """
 from __future__ import annotations
 
@@ -59,7 +64,7 @@ os.environ.setdefault("CORPUS_ROOT", str(Path(_RUNFILES.Rlocation(_LAYOUT)).pare
 import functest  # noqa: E402
 import model  # noqa: E402
 import verdicts as verdict_lines  # noqa: E402
-from quarantine import ENGINE_QUARANTINE, HANGS, stale_keys  # noqa: E402
+from quarantine import ENGINE_QUARANTINE, HANGS, LITE_ONLY, stale_keys  # noqa: E402
 
 # Testables per JVM. Each JVM first parses and compiles the whole corpus (about 25 s), then runs its testables at about
 # 2 s each, so a batch amortises that over many.
@@ -135,6 +140,110 @@ def corpus_files() -> list[Path]:
     them. Omitting them entirely fails with a bare "Unexpected token" -- a parse error naming no file, because the
     corpus text references a package the parser has never seen."""
     return [p.absolute() for p in model.linked_files() + sorted(model.STRESS.glob("*.pure"))]
+
+
+# THE ENGINE'S FEED (2026-12-19, PR #343's audit, must-fix 1). The corpus holds two things of lite's own that
+# legend-engine cannot read, and the engine parses and compiles the whole corpus as one model, so either one fails
+# every testable. Each file that holds one is given to the engine as a variant written into the run's outputs; the
+# corpus's own files are never edited, and lite's suites read them as they are.
+#   - A ###Lakehouse section (29-desk-sources.pure, the desk's ingests): an ingest makes a database of its own, one
+#     table a dataset (the compiler's reading, model/IngestDefinition.java, which model.py's _materialise_ingests
+#     mirrors), so the variant declares those databases as ###Relational, and a store's `include Ingest x::Y` becomes
+#     `include x::Y`. The tables are the ones lite's suites read: the same names, columns, keys and NOT NULLs, and a
+#     batch milestoned dataset's three LAKE_ columns after its own (emit._LAKE, as the seed writes them).
+#   - A service of quarantine.LITE_ONLY: left out, by name.
+_LAKEHOUSE = "###Lakehouse"
+_INCLUDE_INGEST = re.compile(r"^(\s*)include\s+Ingest\s+([\w:]+)\s*$", re.M)
+_INGEST_NAME = re.compile(r"^\s*Ingest\s+([\w:]+)", re.M)
+# a batch milestoned dataset's three columns, as the compiler adds them after its own (IngestDefinition.database)
+_LAKE_COLUMNS = ("LAKE_DIGEST VARCHAR(64) NOT NULL", "LAKE_IN_ID BIGINT NOT NULL", "LAKE_OUT_ID BIGINT NOT NULL")
+_PLAIN = re.compile(r"\w+")
+# the line that opens a variant's ###Relational section where a ###Lakehouse section was
+_FEED_NOTE = ("// the ingests declared here, as legend-engine is given them (scripts/corpus/run.py, engine_text): each "
+              "one's datasets as the tables of a database named for it")
+
+
+def ingest_databases(c: model.Corpus) -> dict[str, str]:
+    """Each ingest's database as ###Relational text, keyed by the ingest's path: one table a dataset, its columns as
+    model.py reads them (a key column PRIMARY KEY, a column written `[1]` NOT NULL), a batch milestoned one's three
+    columns after its own."""
+    out = {}
+    for ingest, datasets in c.ingests.items():
+        tables = []
+        for name, _read, _written, _pk, _milestoned in datasets:
+            t = c.tables[name]
+            if t.schema != "default" or not all(map(_PLAIN.fullmatch, [name, *t.columns])):
+                raise SystemExit(f"run.py: ingest {ingest}'s dataset {name}: a schema or a quoted name, which the "
+                                 f"engine's feed does not write yet")
+            cols = [f"{col.name} {col.type}" + (" PRIMARY KEY" if col.pk else " NOT NULL" if col.not_null else "")
+                    for col in t.columns.values()]
+            tables.append(f"    Table {name} ({', '.join(cols + list(_LAKE_COLUMNS if name in c.milestoned else []))})")
+        out[ingest] = f"Database {ingest}\n(\n" + "\n".join(tables) + "\n)\n"
+    return out
+
+
+def engine_text(text: str, databases: dict[str, str], lite_only) -> tuple[str, list[str]]:
+    """`text` as legend-engine reads it (_LAKEHOUSE above): each ###Lakehouse section the ###Relational databases of
+    the ingests it declares, each `include Ingest x::Y` an `include x::Y`, each service of `lite_only` left out. The
+    text, and the services it left out."""
+    lines, out, i = text.splitlines(keepends=True), [], 0
+    while i < len(lines):
+        if lines[i].rstrip() != _LAKEHOUSE:
+            out.append(lines[i])
+            i += 1
+            continue
+        j = next((k for k in range(i + 1, len(lines)) if lines[k].startswith("###")), len(lines))
+        names = _INGEST_NAME.findall("".join(lines[i + 1:j]))
+        unknown = [n for n in names if n not in databases]
+        if unknown:
+            raise SystemExit(f"run.py: ingests the corpus's reading (model.py) has no tables for: {unknown}")
+        out.append(f"###Relational\n{_FEED_NOTE}\n")
+        out += [databases[n] for n in names]
+        i = j
+    text = "".join(out)
+
+    def include(m):
+        if m.group(2) not in databases:
+            raise SystemExit(f"run.py: `include Ingest {m.group(2)}` names no ingest the corpus declares")
+        return f"{m.group(1)}include {m.group(2)}"
+    text = _INCLUDE_INGEST.sub(include, text)
+
+    left_out = []
+    for name in lite_only:
+        start = re.search(rf"^Service {re.escape(name)}\s*$", text, re.M)
+        if start is None:
+            continue
+        end = _SERVICE_END.search(text, start.end())
+        text = text[:start.start()] + text[end.start() if end else len(text):]
+        left_out.append(name)
+    return text, left_out
+
+
+def engine_feed(files: list[Path], into: Path) -> list[Path]:
+    """`files` as the engine is given them (_LAKEHOUSE above): a file holding a ###Lakehouse section, an `include
+    Ingest` or a service of quarantine.LITE_ONLY is replaced by its variant, written into `into`; every other file is
+    given as it is. Every LITE_ONLY service is left out exactly once, or the feed is refused by name."""
+    databases = ingest_databases(model.load())
+    out, left_out = [], []
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        variant, gone = engine_text(text, databases, LITE_ONLY)
+        left_out += gone
+        if variant == text:
+            out.append(f)
+            continue
+        into.mkdir(parents=True, exist_ok=True)
+        target = into / f.name
+        if target.exists():
+            raise SystemExit(f"run.py: two files of the engine's feed are named {f.name}")
+        target.write_text(variant, encoding="utf-8", newline="\n")
+        out.append(target.absolute())
+    missing = sorted(set(LITE_ONLY) - set(left_out))
+    twice = sorted(n for n in set(left_out) if left_out.count(n) > 1)
+    if missing or twice:
+        raise SystemExit(f"run.py: quarantine.LITE_ONLY's services must each be left out of the engine's feed once; "
+                         f"not found: {missing}, found twice: {twice}")
+    return out
 
 
 def _typed(path: str) -> Path:
@@ -302,9 +411,10 @@ def main() -> None:
                              + "\n  ".join(unknown))
         names = [n for n in names if n in set(wanted)]
     # Hanging cases are excluded from execution but still reported, so they cannot be
-    # forgotten -- and so one non-returning test cannot block the whole suite.
-    hangs = sorted(n for n in names if n in HANGS)
-    names = [n for n in names if n not in HANGS]
+    # forgotten -- and so one non-returning test cannot block the whole suite. So are the
+    # services only lite runs (quarantine.LITE_ONLY), which the engine's feed leaves out.
+    hangs = sorted(n for n in names if n in HANGS or n in LITE_ONLY)
+    names = [n for n in names if n not in HANGS and n not in LITE_ONLY]
 
     # a shard of `bazel test`: every TEST_TOTAL_SHARDS-th testable, so the slow families spread across the shards;
     # --shard asks for the same slice by hand, for a run split across machines
@@ -321,7 +431,7 @@ def main() -> None:
     work = out / "batches"
     work.mkdir(parents=True, exist_ok=True)
     (out / "shard.txt").write_text(f"{shard}/{shards}\n", encoding="utf-8")
-    engine =Engine.from_runfiles(args, corpus_files(), work)
+    engine = Engine.from_runfiles(args, engine_feed(corpus_files(), out / "feed"), work)
     chunks = [names[i:i + args.batch] for i in range(0, len(names), args.batch)]
     print(f"{len(names)} testables in {len(chunks)} batches of {args.batch}, {args.jobs} at a time"
           + (f" (shard {shard + 1} of {shards})" if shards > 1 else "") + f"; batches in {work}", flush=True)
@@ -367,7 +477,7 @@ def main() -> None:
 
     verdicts, bad = [], 0
     for name in hangs:
-        fid, why = HANGS[name]
+        fid, why = HANGS[name] if name in HANGS else LITE_ONLY[name]
         verdicts.append((name, f"NOT RUN {fid}", why, False))
     for name in sorted(names, key=lambda n: (n not in ENGINE_QUARANTINE, n)):
         rows = results[name]

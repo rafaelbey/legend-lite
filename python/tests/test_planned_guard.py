@@ -50,6 +50,10 @@ IMPORTS = {
     "_host.py": {"PlannedSql"},
     # 2026-11-15 (C5-P): the plan's records, moved out of compiler.py (Plan's statement typed)
     "_plans.py": {"PlannedSql"},
+    # 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, its last piece: a query's values): the text of a pivot's
+    # body written for its keys, the one that a runner writes (the charter's A3(a)); typed where it is sent (_runs.py); and
+    # what a Number that is not there is handed over as
+    "_params.py": {"NoNumber", "keyed_text"},
     # 2026-11-15 (C5-P): the run side -- a read of the database (frames.py's until then) and the hosts' runners
     # (projects.py's until then), each sending through the one send
     "_reads.py": {"Database", "PlannedSql", "Result", "send"},
@@ -64,6 +68,14 @@ IMPORTS = {
         "PlanText",
         "plan_from_answer",
     },
+    # 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its fourth step): a command's own session
+    # opened, on the file its model names or as its caller opens one; its ninth step: a Postgres server's and a Snowflake
+    # account's too. 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 1): moved whole out of deployment.py,
+    # since a query's own session is opened by it too
+    "_sessions.py": {"Database", "Postgres", "Snowflake", "connect"},
+    # 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4): the plan's type alone, named: a refused load's second
+    # plan is run as its first, by the run side (_runs.py)
+    "deployment.py": {"PlanText"},
     # 2026-11-15 (C5-P): send gone -- execute's plan read here, then run by the run side (_reads.py)
     # 2026-11-18 (the edge program's H5, 943f5b5e6): from_plan gone -- execute's plan half is legend-engine's route,
     # read by legend_lite.edge now, never the product engine
@@ -88,6 +100,15 @@ SENDS = {
     ("_planned.py", "from_arrow", "self._con"),
     # 2026-11-12 (H13): the same import's table made, the relation API's send counted with it
     ("_planned.py", "create", "self._con.from_arrow(reader)"),
+    # 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its ninth step): the one send on a Postgres
+    # server, and a file's bytes sent after a plan's COPY, both the Database's own (Postgres); and the standard library's
+    # copy of a failure, twice, which sends nothing
+    ("_planned.py", "execute", "cursor"),
+    ("_planned.py", "copy", "cursor"),
+    # the same step, on Snowflake: a file's bytes sent to the stage a plan names
+    ("_planned.py", "upload_stream", "self._con.cursor()"),
+    ("_raised.py", "copy", "copy"),
+    ("_reads.py", "copy", "copy"),
     # 2026-11-15 (C5-P): a read's run of a plan's statement by its own send, frames.py's until then (Reading.run)
     ("_reads.py", "execute", "self"),
     # 2026-11-12 (the second audit): the hosted DataCube's query in a read of the frames, by the read's own send
@@ -137,6 +158,10 @@ SEND_METHODS = {
     "write_parquet",
     "to_csv",
     "to_parquet",
+    # 2026-12-25 (its ninth step, as above): psycopg's, a statement that a file's bytes follow, and Snowflake's connector's,
+    # a file's bytes to a stage
+    "copy",
+    "upload_stream",
 }
 MINT_NAMES = {"from_plan", "all_from_plan", "plan_from_answer"}
 
@@ -152,8 +177,18 @@ MINT_REFERENCES = {
     # 2026-11-18 (the edge program's H5, 943f5b5e6): engine.py's 2 gone -- execute's plan half, legend-engine's route,
     # moved into legend_lite.edge
     # 2026-11-18 (H5): edge/_pure_v1.py 2, the same two, moved with execute's plan half (Arrow and JSON)
-    "compiler.py": 9,
-    "_runs.py": 14,
+    # 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its fourth step): compiler.py 9 -> 10, a
+    # command's plan (command_plan) typed as read; _runs.py 14 -> 19, its steps' and its deliveries' statements
+    # (run_command), typed as read; 19 -> 18 (its ninth step): a transaction's bounds read in one place, and a file's COPY
+    # 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 1): compiler.py 10 -> 11, what a session of a query's
+    # plan runs first (Plan.on), typed as read beside the plan's statement
+    # 2026-12-26 (the same page, its last piece: a query's values): compiler.py 11 -> 10, Plan.on gone; _runs.py 18 -> 20,
+    # what such a session runs first and each of the query's statements, typed where a query is run (run_rows)
+    # 2026-12-28 (docs/designs/2026-12-27-iceberg-tables.md, step 2, Python by itself): _runs.py 20 -> 19, a statement and
+    # those its plan has before it typed in one place (_sent), where a plan of writes, a command and a query each typed one;
+    # 19 -> 21, the two that sign a session in to a catalog (sign_in), the plan's now and no longer written here
+    "compiler.py": 10,
+    "_runs.py": 21,
     "edge/_pure_v1.py": 2,
 }
 
@@ -211,17 +246,21 @@ ATTACHES = {
 # 2026-11-14 (the C4 final fix round's B1): PermissionException, refused before its statement runs, and IOException, a
 # file not there, which a read tells apart (_reads._REFUSED_BEFORE_RUNNING, _reads._ABORTS_UNLESS_ABORTED) -- errors, as
 # the rule admits.
+# 2026-12-20 (DuckDB 2.0.1, PR #405; docs/designs/2026-12-20-duckdb-2.md): every failing statement aborts DuckDB 2's
+# transaction, so a read tells no failure apart (it ends at its first): the six names above are named nowhere since, and
+# leave the list.
+# 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, a query's values; PR #690's review): LongValue, which says that
+# a value handed over is a whole number of 64 bits -- a value's type, and never a send.
+# 2026-12-26 (the same page, values on the page's own DuckDB): Value and decimal_type, which say what digits a decimal handed
+# over has -- a value's type too.
 DUCKDB_NAMES = {
     "Error",
+    "LongValue",
     "TransactionException",
-    "ParserException",
-    "CatalogException",
-    "BinderException",
-    "InvalidInputException",
-    "PermissionException",
-    "IOException",
     "DuckDBPyConnection",
+    "Value",
     "__version__",
+    "decimal_type",
 }
 SUBMITS = {"warehouse.py": 1}
 NETWORK = {
@@ -229,6 +268,9 @@ NETWORK = {
     "warehouse.py": {"http.client", "urllib.error", "urllib.request"},
     # the hosted DataCube's fetch, as a browser's (the bundle's own sends: its warehouse's statement is warehouse.ts's)
     "_headless.py": {"urllib.error", "urllib.request"},
+    # 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 4): lite's server asked a query or a command, as
+    # Pure and its model; no statement is in what it sends (`socket`: that its connection is kept alive; `ssl`: how one that is refused ends)
+    "server.py": {"http.client", "socket", "ssl", "urllib.error", "urllib.request"},
     # the engine's own server (it serves; it sends nothing)
     "engine.py": {"http.server", "socket"},
 }
@@ -256,8 +298,10 @@ _NETWORK_ROOTS = {
 # 2026-11-12 (the final audit's item 1(b)): engine.py 1 -> 2, a served snap's copy run by run_write (the plan of writes
 # alone the planner makes of its pull: Boundary.snapCopy)
 # 2026-11-15 (C5-P): projects.py's call, a project database's load, the run side's (_runs.open_project)
-RUNNERS = {"_runs.py": 1, "engine.py": 2, "frames.py": 1}
-RUNNER_NAMES = {"run_load", "run_host_load", "run_write"}
+# 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its fourth step): run_command, a load's, a
+# refresh's or a deploy's plan, called by their door
+RUNNERS = {"_runs.py": 1, "deployment.py": 1, "engine.py": 2, "frames.py": 1}
+RUNNER_NAMES = {"run_load", "run_host_load", "run_write", "run_command"}
 
 AUTHORED_NAMES = {"authored", "lite_authored"}
 # 2026-11-12 (the orchestrator's ruling: the unwalked door deleted -- its KINDS row, its arity, the native export):
@@ -296,7 +340,7 @@ def census(name: str, source: str) -> dict:
         if isinstance(node, ast.Attribute) and node.attr == "__class__" and not own:
             refused.append(f"line {node.lineno}: {ast.unparse(node)[:60]!r}: a class reached through a value")
         # M2 (the re-audit, 2026-11-12): the Database's own run, called or handed on, is _planned.send's alone
-        if isinstance(node, ast.Attribute) and node.attr == "_send_planned" and not own:
+        if isinstance(node, ast.Attribute) and node.attr in ("_send_planned", "_run_planned") and not own:
             refused.append(
                 f"line {node.lineno}: {ast.unparse(node)[:60]!r}: the Database's own run is _planned.send's"
                 " alone (send, which requires a PlannedSql)"

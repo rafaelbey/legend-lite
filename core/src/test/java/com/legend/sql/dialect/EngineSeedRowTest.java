@@ -62,6 +62,9 @@ class EngineSeedRowTest {
         assertEquals("INSERT INTO T (ID, NAME, D, TS, B, N) VALUES (CAST(2 AS DECIMAL(1,0)), NULL, NULL, NULL, NULL,"
                         + " NULL);",
                 insert("2,,---null---,,,"));
+        // the word null: a number's and a bit's null, a string's and a date's text
+        assertEquals("INSERT INTO T (ID, NAME, D, TS, B, N) VALUES (NULL, 'null', 'null', 'null', NULL, NULL);",
+                insert("null,null,null,null,null,NULL"));
         // a quote doubled in a string, a date and a timestamp alike
         assertEquals("INSERT INTO T (ID, NAME, D, TS, B, N) VALUES (CAST(3 AS DECIMAL(1,0)), 'O''Brien', '2014''12',"
                         + " '2014''12', FALSE, CAST(7 AS DECIMAL(1,0)));",

@@ -10,7 +10,9 @@ moving a project. A register id marked provisional is settled when the program's
 **The one rule behind every entry** is the goal the user ruled on 2026-11-19 (~13:25, "Okay agree with all"), now
 AGENTS.md's upstream-fidelity tenet: lite follows Pure; legend-engine's formats are matched, and its answers where they
 agree with Pure; the rest is recorded. Where they do not agree, the difference is listed here, with what to write if
-you need legend-engine's answer.
+you need legend-engine's answer. Where legend-engine's answer is a bug, lite gives the right answer to everyone. Where
+it is not a bug, a legend-engine project keeps legend-engine's answer, and lite's own and Pure's code keep Pure's
+(amended 2026-12-24).
 
 **When:**
 - **today:** lite behaved this way before the compatibility program;
@@ -33,7 +35,11 @@ you need legend-engine's answer.
     over the arguments as given, and its own position function;
   - `substr`, and `substring` under legend-engine's corrected option, are sent as the database's SUBSTRING over
     `start + 1` and `end - start`, as legend-engine's processSubstr writes them;
-  - so out of range the answer is the database's too, cut short as legend-engine's is (`'FX'->substr(1, 3)` is `'X'`);
+  - so out of range the answer is the database's too, cut short as legend-engine's is (`'FX'->substr(1, 3)` is `'X'`),
+    but for a start further before the text than the text is long: DuckDB 2 counts the length from that start, where
+    legend-engine's DuckDB 1.3 first moved it to the text's first character for a stored column of ASCII text alone
+    (the SQL `substr(desk, -7, 2)` of `Credit` is `C` on lite, `Cr` on legend-engine:
+    `docs/register/duckdb-2-substr-start-before-the-text.md`);
   - on any other database such a request is refused by name until legend-engine's answer is checked there;
   - a host-side `let`, which legend-engine computes before the query, keeps Pure's meaning;
   - an M2M chain's transforms, a `~func` mapping and a graph fetch tree's qualified property are refused by name: the
@@ -234,6 +240,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   - **macOS:** `acos`, `asin` and `cot` (DuckDB and SQLite), `cbrt` (DuckDB), `sinh` and `cosh` (DuckDB and SQLite),
     and in the relational corpus `atan2` and `tan` (DuckDB), each exactly one unit in the last place.
 - **H2** matched on both: it computes in Java.
+- **Not ten to a whole number:** `10->pow(n)` is exact on DuckDB, SQLite, H2, Postgres, Trino and Snowflake, on any
+  machine.
 - **Why:** this is the database's own platform, not lite's choice. Lite does not recompute the database's answer.
 - **To avoid it:** compare such results with a tolerance.
 - **When:** today.
@@ -672,6 +680,316 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **What to do:** where a client of yours reads the number, declare the property as the column's type (`Integer`), or
   read the text it now holds.
 
+### 46. `first`, `last`, `tail`, `init` and `reverse` over a class's objects do what they say (the parity program, 2026-12-24; ruled by the user, register `order-functions-over-stored-objects`)
+- **You write** one of the five on a class's objects in a query of a store:
+  `Person.all()->sortBy(x|$x.id)->tail()->project(...)`.
+- **legend-engine** passes over the function: `tail()`, and `first()` too, answers every person.
+- **Lite** answers the rows the function names, in the sort's order, as Pure does.
+- **Refused by lite:** `init()` with no sort beneath it (no object is the last of rows in no order), and `tail()` or
+  `init()` where a property to many is read (in a filter, a sort key, a column or a `map`), or where a navigation or a
+  `map` stands beneath the cut.
+- **Not right yet:** `first`, `last` and `reverse` over rows a property to many joined, or over a navigation between
+  two sorts, do not always answer as Pure does.
+- **To get legend-engine's answer,** leave the function out.
+- **Measured:** each of the five on legend-engine 4.145.0 over H2, 2026-12-24.
+
+### 47. `first()`, `head()`, `last()` and `at(0)` of a table are the whole table (the parity program, 2026-12-24; ruled by the user for `first()`, register `table-head-last-at-zero`)
+- **You write** one of them on what `project` answers, a legacy table or a relation.
+- **legend-engine** answers the whole table for `first()`. It refuses `head()` and `at(0)`, and `last()` fails in the
+  database.
+- **Lite** answers the whole table for all four, in every edition: a table is one value. `at(n)` for any other `n` is
+  refused when the query is planned.
+- **`toOne()` of a table** is the table on both, whatever its rows. `$tds.rows->toOne()` holds the rows to one on lite.
+- **To get one row,** write `$tds.rows->first()` or `take(1)`.
+- **Measured:** the four on legend-engine 4.145.0, 2026-12-24.
+
+### 48. A `map` over a value that is not there answers nothing (the parity program, 2026-12-24; ruled by the user, register `map-over-no-value`)
+- **You write** a `map` over an optional property, or over a navigation to many:
+  `$x.tasks.title->map(n|'a ' + $n + ' z')`.
+- **legend-engine** applies the function to SQL's NULL. For a person with no tasks that is `a  z`; `map(n|7)` answers
+  7, and an `if` answers its else.
+- **Lite** answers nothing there, as Pure does, in every edition.
+- **A `map` over the objects themselves** (`$x.tasks->map(t|1)`) answers nothing there either: section 71.
+- **The same in both:** a `map` over `distinct()` of a navigation still answers a value for a person with no tasks.
+- **Measured:** the three expressions on legend-engine 4.145.0, 2026-12-24.
+
+### 49. `bitShiftLeft` of a negative number answers on DuckDB (the parity program, 2026-12-24; ruled by the user, register `shift-left-of-a-negative`)
+- **You write** `bitShiftLeft` over a column that holds a negative number.
+- **legend-engine** sends DuckDB's own `<<`, which refuses one ("Cannot left-shift negative number -1"), so the query
+  fails when any row holds one.
+- **Lite** answers Pure's value, in every edition: `-1->bitShiftLeft(1)` is `-2`. No query legend-engine answers is
+  answered otherwise.
+- **Still an error in both:** a shift by a count the row holds whose answer is exactly the least Integer (`-2` by 62).
+- **Measured:** legend-engine 4.145.0 on DuckDB (F78 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 50. A child set's line replaces its parent's inside a union too (the parity program, 2026-12-24; ruled by the user, register `childs-line-in-a-union`)
+- **You write** a set that extends another and maps one of its properties again, and a union that holds the child
+  beside that parent, or beside another set that inherits the parent's line.
+- **legend-engine** reads the parent's line for the child as well as the child's own, so the child answers the values of
+  both. Read on its own, or in a union beside an unrelated set, the child has its own line alone.
+- **Lite** reads the child's line alone there too, as Pure does, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F142 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 51. A `~distinct` set is distinct by its embedded lines too (the parity program, 2026-12-24; ruled by the user for a line read through a join, register `distinct-embedded-line`)
+- **You write** a `~distinct` relational set with an embedded mapping, an `Otherwise` or an `Inline[...]`.
+- **legend-engine** leaves the lines inside those out of what the set is distinct by: two rows that differ only there
+  are one. A query that reads such a line fails in the database.
+- **Lite** counts them as it counts the set's other lines, in every edition, so the set can have more rows (5 for
+  legend-engine's 2 in the row's example), and a query that reads such a line answers.
+- **Refused by lite, with or without `~distinct`:** a query that reads an `Otherwise`'s property whose name is also a
+  column's of the main table, whatever its case. A gap of lite's.
+- **What to do:** map in a `~distinct` set only what its rows are to be told apart by.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F141).
+
+### 52. A graph fetch over a `~distinct` set answers (the parity program, 2026-12-24; ruled by the user, register `distinct-set-graph-fetch`)
+- **You write** a graph fetch whose tree reads a `~distinct` relational set, at its root or below it.
+- **legend-engine** refuses it: "Store distinct not allowed in graph fetch flow".
+- **Lite** answers an object for each of the set's distinct rows.
+- **The same of a `~groupBy` set** (ruled by the user, 2026-12-27; register `grouped-set-graph-fetch`): legend-engine
+  refuses it, "Store group by not allowed in graph fetch flow"; lite answers an object for each group.
+- **To come:** for code of legend-engine's edition a refusal is ruled and not built yet, so do not rely on the answer
+  there.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 69. A union sorted or cut before a graph fetch is sorted and cut as one (ruled by the user, 2026-12-25; register `union-cut-before-a-graph-fetch`)
+- **You write** a sort or a cut of a class mapped by a union, then a graph fetch:
+  `Person.all()->sortBy(x|$x.id->toOne())->limit(2)->graphFetch(...)`.
+- **legend-engine** sorts and cuts each set of the union apart: over two sets, `limit(2)` answers four objects, two of
+  each. Before a projection it makes the same cut once.
+- **Lite** sorts and cuts the union's objects together, as Pure does, in every edition: two objects.
+- **Measured:** legend-engine 4.145.0 (F103 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 53. A `~groupBy` by a column reached through a join answers (the parity program, 2026-12-24; ruled by the user, register `group-by-joined-column`)
+- **You write** a relational set grouped by a joined column: `~groupBy([DB]@TP | [DB]P.K)`.
+- **legend-engine** compiles the mapping and fails a projection of its key and its aggregate ("Cast exception:
+  RelationalOperationElementWithJoin cannot be cast to TableAliasColumn").
+- **Lite** answers a group for each value of the joined column.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 60. A grouped class or view whose filter goes through an outer join answers (ruled by the user, 2026-12-25; register `grouped-filter-through-an-outer-join`)
+- **You write** a relational class mapping with `~groupBy`, or a view with one, whose `~filter` goes through an
+  `(OUTER)` join, or one of no written type.
+- **legend-engine** fails every query on it: the database refuses its SQL ("must be in the GROUP BY list"). Under an
+  `(INNER)` join the same mapping answers.
+- **Lite** groups the rows the filter keeps by the main table's column under all three, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F180 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 54. A checked graph fetch checks the objects an inherited property reaches (the parity program, 2026-12-24; ruled by the user, register `checked-below-inherited-property`)
+- **You write** a checked graph fetch of a class that inherits the property leading to another object: `Clerk extends
+  Person`, and `firm` is `Person`'s.
+- **legend-engine** checks the objects below only through properties the fetched class declares itself: `Person.all()`
+  reports the firm's defect, and `Clerk.all()`, over the same rows, reports none.
+- **Lite** reports it for both, under the path `firm`. So a fetch of a subclass can report defects legend-engine's does
+  not.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F111).
+
+### 55. A service test that picks its execution environment by a written key runs (the parity program, 2026-12-24; ruled by the user, register `service-test-environment-by-written-key`)
+- **You write** a service whose query takes its mapping and runtime by a written key, `->from(env->get('UAT'))`, and a
+  test suite that gives connection data.
+- **legend-engine's test runner** fails the test before its query runs ("Cannot invoke "java.util.List.contains(Object)"
+  because "this.keys" is null"). With no connection data in the suite the same test passes.
+- **Lite's compatibility test runner** (service tests are not in the product yet: the gaps below) runs the test on the
+  suite's data, with the mapping and the runtime the key names, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 56. A service test of an environment's group runs on the suite's data (the parity program, 2026-12-24; ruled by the user, register `service-test-group-data-by-master-key`)
+- **You write** a `Multi` service whose query names a group by the service's parameter and a member by a written key,
+  `->from(env->get($env, 'two'))`, and a test suite that gives connection data.
+- **legend-engine's test runner** runs the test over the runtime's own connection, not on the suite's data: it errors
+  where the connection reaches no database, and is judged on the connection's own rows where it does.
+- **Lite's compatibility test runner** judges the test on the suite's rows, in every edition. A connection that declares
+  test data of its own is refused by name.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 57. A `Multi` service whose environment key is written compiles in lite's own code (the parity program, 2026-12-24; ruled by the user, register `multi-execution-written-environment-key`)
+- **You write** a `Multi` service whose query gives `get`'s first key as a text: `->from(env->get('UAT'))`, or
+  `->from(env->get('QA', $env))`.
+- **legend-engine** does not compile the service ("Cast exception: InstanceValue cannot be cast to
+  VariableExpression"). The same query in a `Single` compiles.
+- **Lite** compiles it in lite's own code and in Pure's: the written key chooses the execution, and in
+  `get('QA', $env)` the parameter chooses the group's member. In code of legend-engine's edition its compile refuses
+  the service, and says what to write instead.
+- **To write a service both take,** give `get` the service's parameter as its first key, or make the service a `Single`.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 58. A class no mapping maps is read from the runtime's JSON (ruled by the user, 2026-12-25; register `unmapped-class-from-runtime-json`)
+- **You write** a query of a class that no mapping of the runtime maps, and the runtime gives the class's objects in a
+  `JsonModelConnection`.
+- **legend-engine** compiles the model and refuses the query ("Error mapping not found for class ..."; a graph fetch,
+  "Only one return type should be selected during Serialization Class generation").
+- **Lite** answers from that JSON, in every edition. A runtime that gives the class no JSON is refused in lite too.
+- **To write a query both take,** give the mapping a set of the class with the class as its own `~src`.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 66. `last()` of a group skips an empty value (ruled by the user, 2026-12-25; register S18)
+- **You write** a reduce that takes the last value, `y|$y->last()`, over the values 3, 1 and an empty one.
+- **legend-engine** answers nothing, because the last row holds nothing.
+- **Lite** answers 1, in every edition, as `first()` already skips an empty value: a Pure collection holds none.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 67. `toOne()` over a group with several values raises (the user's rule for legend-engine's bugs, 2026-12-24; register `to-one-over-a-group`)
+- **You write** `y|$y->toOne()` in a `groupBy`, a window or an `aggregate`.
+- **legend-engine** checks nothing: in a window each row gets its own value, an `aggregate` of seven rows answers seven
+  rows, and the SQL of a `groupBy` fails in the database.
+- **Lite** answers the value of a group that has one, and raises Pure's size error for one that has more, or none, in
+  every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 70. A question about a list is asked of the whole list (ruled by the user, 2026-12-25; register `question-of-a-list`)
+- **You write** a function that takes a list and gives one value, of a list a row leads to:
+  `Firm.all()->filter(f|$f.people.address.name->isEmpty())`, `$f.people.name->contains('ann')`,
+  `$f.people.age->sort()->first()`.
+- **legend-engine** joins each firm to its people and, where its SQL has no form for the function, asks it of each joined
+  row: a firm is listed once for each person with no address, though others have one, and `first()` gives every value.
+  `exists` and `isNotEmpty()` through two lists give a firm once for each person on the way. Some functions fail (`at`,
+  `last`, `contains` in a column).
+- **Lite** asks the list as a whole, as Pure does, in every edition: one answer for each firm.
+- **The same in both:** `$f.people.name == 'ann'` is asked value by value, and a list asked for as it is
+  (`$f.people.name` in a column) gives a row a value.
+- **What to do:** to keep the firms with some person who has no address, say so:
+  `->filter(f|$f.people->exists(p|$p.address.name->isEmpty()))`.
+- **Measured:** legend-engine 4.145.0, 2026-12-24, and six of its own tests, listed in the row.
+
+### 71. A function of an object that is not there answers nothing (ruled by the user, 2026-12-25; register `function-of-a-missing-object`)
+- **You write** a function of an object some rows do not have: `$p.boss->map(b|$b.first + ' ' + $b.last)`.
+- **legend-engine** works it out on empty columns. For a person with no boss that is a single space; a constant answers
+  itself, an `if` its else, a comparison `false`.
+- **Lite** answers nothing there, as Pure does, in every edition; a list of such values
+  (`Person.all().boss->map(b|$b.name + '!')`) has none for that person.
+- **The same in both:** a query whose rows end at such objects (`Person.all().boss->project(...)`) has a row for a person
+  with none, its columns empty.
+- **Still the same in both, until it has a design of its own:** a derived property read with a dot, `$p.boss.fullName`, is
+  a single space. For nothing there, write the function over the object: `$p.boss->map(b|$b.fullName)`.
+- **Measured:** legend-engine 4.145.0, 2026-12-25, and two of its own tests, listed in the row.
+
+### 72. A question about two lists of objects joined together (ruled by the user, 2026-12-25; register `lists-joined-together`)
+- **You write** a question about two lists of one class put together:
+  `Person.all()->filter(p|$p.address->concatenate($p.firm.address)->exists(a|$a.name == 'Hoboken'))`.
+- **legend-engine** makes one table of the two lists, with one column for what finds a row, and compares that column
+  with both keys: a person whose firm's number happens to equal another person's address number "has" that address.
+- **Lite** finds each list's rows by its own key, as Pure does, in every edition.
+- **The same in both:** the two lists asked for as they are (`...->concatenate(...).name` in a column).
+- **Measured:** one of legend-engine's own tests, `testSimpleExists`, listed in the row.
+
+### 73. An object that its own mapping's filter leaves out is not there, and its owner stays (ruled by the user, 2026-12-25; register `object-left-out-by-its-own-filter`)
+- **You write** a class mapped in Pure that hands an object to a set with a `~filter` of its own, and read it in a query:
+  `Person.all()->project([p|$p.name, p|$p.boss.name], ['name', 'boss'])`, where the set of `boss` keeps only some people.
+- **legend-engine** leaves out of a projection the people whose boss the filter leaves out. In a graph fetch it keeps
+  them, with no boss.
+- **Lite** keeps them in both, with no boss, in every edition.
+- **What to do:** to leave those people out, ask for it: `->filter(p|$p.boss->isNotEmpty())`.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 74. A computed line of a Pure mapping, of an object that is not there, is nothing (the user's rule for legend-engine's bugs, 2026-12-24; register `value-of-an-absent-object`)
+- **You write** a class mapped in Pure with a line that computes, `tag: $src.name + '!'`, and read it through a property
+  that some objects do not have: `$t.own.tag`.
+- **legend-engine** works the line out on empty columns: `!` for an object with no `own`, and a group named `!` in a
+  `groupBy`. A line that only passes a value on (`tag: $src.name`) it answers empty.
+- **Lite** answers nothing for both, as Pure does, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 75. A property of an object that a Pure mapping's line builds answers (the user's rule for legend-engine's bugs, 2026-12-24; register `built-object-read`)
+- **You write** a line that builds an object, `made: ^Part(name = $src.id->toString())`, and project a property of it:
+  `Call.all()->project([c|$c.made.name], ['made'])`.
+- **legend-engine** fails while it plans the query, and a graph fetch of `made` fails while it runs.
+- **Lite** answers the projection with the value the line gives, in every edition, and the graph fetch too (entry 79).
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 76. A data quality rule checks what it says it checks (the user's answer to the data quality page, 2026-12-26; registers `data-quality-answer`, `data-quality-constraint-names`, `data-quality-missing-value`, `data-quality-comparison-equality`, `data-quality-rows-counted`, `rows-with-negative-value`)
+- **You write** a rule on a class with a constraint's name misspelt, `$[ my::Trade<positivQty>{ id } ]$`; a comparison
+  of two tables that keep one column as a Float here and as a whole number there; a rule on rows with
+  `rowsWithNegativeValue(~QTY)`.
+- **legend-engine** drops the misspelt name without a word and checks nothing; it compares the texts of the two
+  columns, so every row with a value differs, and a text `'1'` is the same as a number `1`; and it gives the rows at
+  zero among the negative ones.
+- **Lite** refuses the first two by name: when the model is compiled in lite's own edition, and when the rule is first
+  run in legend-engine's. Zero is not negative, in any edition.
+- **A comparison of two relations counts every row of both.** legend-engine joins them by their keys, so a table held
+  against one that was loaded twice shows no break, and two rows under one key held against themselves show two. In lite
+  a row that one side holds more often than the other is a break, which says how often each does, and a table is always
+  itself. Equal amounts are equal however many places their columns have (`1.00` and `1.0000`), which are two texts there.
+  Each break shows both sides' compared values. Where each key is on one row, the breaks are the same in both.
+- **A rule on rows is broken by a row it has no answer for.** Of `row|$row.QTY > 0` that is a row with no quantity, in
+  both; of an assertion that is a Boolean of the row's own, `row|$row.OPEN`, it is a row with none, which legend-engine
+  leaves out.
+- **A rule on a class finds more objects here.** `$this.qty > 0` is broken by a trade with no quantity too, which
+  legend-engine leaves out; and an object that lacks a value its class requires is answered with its defects, where
+  legend-engine's answer breaks off in the middle. An object that a constraint asks for and reads nothing of
+  (`$this.desk->isNotEmpty()`) is shown by the simple values its class declares, there by `{}`.
+- **What a run answers** is each validation's count of all that breaks it and, when asked for, the first rows, where
+  legend-engine answers rows alone, or a count but not both. A row's `DQ_LOGICAL_DEFECT_ID` is another than
+  legend-engine's: there two different rows may have one (row 1 of a quantity of 0 and row 10 of none, both of the desk
+  FX, are both digested as `10FX`). There is no `DQ_DEFECT_ID`, which is random there. So breaks kept from
+  legend-engine do not match lite's by id.
+- **Measured:** legend-engine 4.145.0, 2026-12-26.
+
+### 77. A table query over a union of Pure sets answers (signed by the user, 2026-12-25, with the model-to-model design; register `union-object-projected`)
+- **You write** a class mapped by a union of sets mapped in Pure, over the tables of another mapping, and a query of it
+  that gives a table: `Party.all()->project([p|$p.id], ['id'])`.
+- **legend-engine** answers a graph fetch of the class, and fails the projection with an internal error ("Cast exception:
+  OperationSetImplementation cannot be cast to PureInstanceSetImplementation").
+- **Lite** answers both, in every edition: each set's rows put together, with the values the graph fetch gives. A property
+  that an object's own set has no line for, though another set of the union has, is its source's own of the same name,
+  else empty.
+- **Measured:** legend-engine 4.145.0, 2026-12-26 (F99 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 78. A filtered list of a JSON column keeps the row with no match (ruled by the user, 2026-12-29; register `json-column-list-row-with-no-match`)
+- **You write** a list of a JSON column's document, filtered, as a column of a query:
+  `Person.all()->project([p|$p.firstName, p|$p.firm.addresses->filter(a|$a.name->startsWith('A'))->map(a|$a.name)], ['name', 'address'])`.
+- **legend-engine** answers a row for each address that matches, and leaves out a person with none.
+- **Lite** answers those rows, and one row with no value for a person with none, in every edition: as the `project`
+  written in Pure does, and as a list read through a join does over tables.
+- **What to do:** to leave those people out, say so:
+  `->filter(p|$p.firm.addresses->exists(a|$a.name->startsWith('A')))`.
+- **Measured:** three of legend-engine's own tests, named in the row. Its test of the first of such a list
+  (`->filter(…)->first()`) keeps every person.
+
+### 79. An object made in a line of a Pure mapping is fetched as Pure makes it (signed by the user, 2026-12-30; registers `made-object-handed-on`, `made-object-of-a-class-with-no-set`)
+- **You write** a line that makes an object, and a set that maps from its class:
+  `*Person: Pure { ~src Row   firm: ^RawFirm(name = $src.first + ' ' + $src.last) }` and
+  `*Firm: Pure { ~src RawFirm   name: $src.name }`, and fetch `Person{firm{name}}`.
+- **legend-engine** answers the plainest forms. A value worked out with an operator keeps its first operand, with no
+  error (`Ann` for `Ann Lee`). A made object that holds one of the source's objects, a copy (`^$x(city = 'moved')`)
+  and a set whose line reads a made object fail inside it.
+- **Lite** answers as Pure does, in every edition: `Ann Lee`. The made object is handed to the set that maps from its
+  class; the database works its values out, and nothing is built in Java.
+- **A made object of a class with no set at all** is handed on as it was made (legend-engine fails inside; Pure does
+  not compile the mapping).
+- **Refused by name, for now:** fetched, an object made only for some rows of a table, a list of made objects written
+  out, and one made for each of a list from values of the list's owner too; a checked fetch of a made object.
+- **Measured:** legend-pure 5.99.0 and legend-engine 4.145.0, 2026-12-29
+  (`docs/records/parity-program-2026-12-23/model-to-model/step-8/ANSWERS.md`).
+
+### 80. A JSON record's class is read where a mapping asks it (signed by the user with the model to model design, 2026-12-25; registers `json-record-type-null`, `json-record-class-read-where-asked`, `checked-source-of-nested-classes`: the second and the third wait for the user's word)
+- **You write** a mapping in Pure that asks its source's class, over JSON records:
+  `*Out: Pure { ~src Loc   addr: if($src->instanceOf(Street), |$src->cast(@Street).street, |'unknown') }`, with
+  records such as `{"@type": "s::Street", "street": "Main"}`.
+- **Lite answers as legend-engine's reader does.** A record is of the class its `"@type"` says, by path or by name
+  alone, and of every class above that one: a `Lane` is a `Street`. A record that says none, its own class, or a
+  class that is not under its own is of the class its connection or its property gives. A cast with no test raises
+  where the object is of another class.
+- **A `"@type"` of `null`:** legend-engine fails inside its reader. Lite reads it as no `"@type"`. So it reads one
+  that is a number or an object, where legend-engine fails the same way (not ruled yet).
+- **A name alone that two classes under the record's class share** (`"Street"`, with `s::Street` and `o::Street`):
+  legend-engine refuses the record on reading it, whatever is asked: `multiple class matches [o::Street, s::Street]
+  for Street`. Lite refuses it in the same words where the query asks the object's class, and answers a query that
+  asks none.
+- **A checked fetch's source,** where the record was read as a subclass: the same keys and values, the record's own
+  class's keys first where legend-engine writes all of them by name.
+- **A checked fetch's source, where the record was read as a class and as one under it** (a `Lane` is a `Street`, and
+  the mapping reads `lane` of a Lane and `street` of a Street): lite shows every value read of the record, `lane` and
+  `street`. Legend-engine shows what was read as one of the two classes, the first by the classes' names that the
+  record is of: here `lane` alone, and with classes named `Mid` and `Zed` the upper class's value alone. The objects
+  themselves are the same.
+- **Over tables a checked fetch's source shows the declared class's values alone,** where the mapping reads a row as
+  a subclass: nothing of the subclass is added to it, and nothing that only a `match` arm reads. What legend-engine
+  shows there was not asked.
+- **Refused by name, for now:** `typeName()`; a `match` over a list; a set whose source is a subclass of another
+  set's. **Fails as "not mapped", for now:** a line that reads an object a subclass holds
+  (`$src->cast(@Sub).lead.name`).
+- **Measured:** legend-engine 4.145.0, 2026-12-30
+  (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,
@@ -901,3 +1219,130 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   stop's words at legend-engine's door. Where no connection declares one, lite makes up no default (Pure's is
   3600): the server's deadline bounds the run (register `query-timeout-default-and-outside-a-server`).
 - **What to do:** size the timeout for the whole run, not for one statement.
+
+### 42. A relational mapping is checked by its code's edition, and a mis-mapped property is refused at the first query (the normalizer on demand, 2026-12-18; ruled by the user, 2026-12-18 and 2026-12-19; register `relational-mapping-type-at-compile`, `relational-shape-refused-at-compile`, `relational-property-mapped-twice`, `relational-filter-join-not-from-table`)
+- **You compile** a model whose relational mapping has a mistake of shape or type.
+- **legend-engine** checks a relational mapping's names and some of its structure, and compiles the rest: a
+  class-typed property mapped to a column, a primitive property mapped to a bare join, an enumeration property with
+  no enumeration mapping (each a warning), a property mapped twice, a class mapping's filter through a join that
+  does not start at its table, a column its property's type cannot be read from, a formula of another type than its
+  property, a function nothing defines.
+- **At legend-engine's routes (`pure/v1`, Studio's) lite compiles what legend-engine compiles:** each of those.
+  It differs in what it has not built yet: it compiles two shapes legend-engine refuses (a routed property's join
+  that leaves its table, an embedded mapping's id used twice), and it refuses two legend-engine compiles: an M2M
+  set's filter that is not Boolean, and an association mapping's join chain that does not start at its source set's
+  table (legend-engine warns). (Six shapes until 2026-12-19: an enumeration mapping of mixed source types, a class
+  with several sets and not one root, an enumeration mapping's id used twice and an association mapping's unknown
+  property are refused now, on every door, as legend-engine refuses them; the first of the four in every stored
+  form, section 43. So are a join type written on a property's first join, and a line inside an embedded mapping
+  naming a property its class does not have.) Those are a relational mapping's shapes. Beyond them, legend-engine's
+  own compile tests, run through both on 2026-12-19, name more in each direction: 61 cases it refuses and lite
+  compiled (fifteen of them closed since: rules of stores and runtimes, of the tests written inside a mapping, of
+  an M2M mapping's types among them), and 13 valid models lite turns away (the join chain above; a function, unit
+  types and a Binding it
+  lacks; a quoted table name with dots; a view's column mapped twice and a view's filter from another database
+  were two more, and compile since 2026-12-20, section 45). Probes written beside them found two more kinds of valid
+  model lite turns away: an Operation union that names another store's set, and a line of a set naming a milestoned
+  class's property by the name legend-pure generates for all its versions (`deskAllVersions`). (A third, a set that
+  has the default id of a class a runtime binds through a JSON connection, compiles since 2026-12-24.) Both lists:
+  `docs/records/normalizer-on-demand-2026-12-16/probes/engine-compile-tests/RESULTS.md`. Since 2026-12-19 every
+  model legend-engine's own compile tests compile (24 test classes, not the mapping ones alone) is asked of lite on
+  each push beside legend-engine itself, and every model the two give another verdict is a row of
+  `docs/compile-parity-ledger.tsv`. A row that names a register row is a difference kept on purpose (a property
+  or an enumeration value declared twice, which lite refuses and legend-engine warns on: `S395`); any other is
+  not ruled, a defect to fix or a difference still to bring to the user. Outside mappings those rows are, among
+  others: a service's own tests and executions, which lite does not check yet; functions lite does not have yet;
+  a milestoned class's generated properties; persistence; and an element declared twice, which lite compiles.
+- **At lite's own doors (its API's `model/check`, the SDLC's compile) lite checks more:** legend-pure's structure
+  rules (the first five of the list above, by the mapping's shape, naming the property or the join) and every
+  relational set's types (the last three). A property is "mapped twice" by legend-pure's count: two lines of a
+  primitive property, or two that join one set, or a property embedded twice; a property embedded and joined, or
+  joined to two sets, compiles.
+- **At the first query, on every door, lite refuses what it cannot answer rightly:** a query reading a property
+  whose mapped value cannot be its type is refused, naming the property, where legend-engine answers with a value
+  of another type or fails without naming the mapping. A query that does not read the property answers. Some
+  refusals are wider than the property (each accepted as it is, 2026-12-19): a join's or a filter's condition
+  lite cannot type refuses every query on its class mapping; a member of a union refuses every query on the
+  union's class; an association mapping's mistake refuses both its directions; a set a property is routed to is
+  read whole, so a mistake in any of its lines refuses every query through the property; and a `~distinct` set
+  refuses a column of another table for every query on it.
+- **A line lite does not support yet** (a function legend-engine's mappings have and lite does not, `chr` for one, in
+  the line or in the condition of a join it takes) is no mistake: no compile fails on it, and a query is refused, with
+  the reason, only where it reads the line's property, in a union too (ruled 2026-12-27, register `S1`). In what makes
+  a class mapping's rows (its filter, its grouping, a join a line takes under that grouping, its main table, what
+  `~distinct` tells them apart by, a model-to-model explosion) it refuses every query on the class.
+- **A primitive or enumeration property with two lines is refused where a query reads it** (ruled
+  2026-12-19). legend-engine refuses such a query ("Found 2 property mappings"), and so does lite, naming the
+  property: "property 'legal' of 'w::Firm' has two mappings, and a property takes one". Any other query answers.
+- **A class's property joined twice to one set is answered, and not as legend-engine answers it: a known fault,
+  not a decision.** legend-engine reads such a mapping by where the two lines stand: the last line's join alone,
+  or either join's rows, or no row, or an error. lite reads the first line's join (the last, in a set that
+  extends another), and both lines' rows where the lines name a class mapping that is not the class's root, a
+  member of a union among them (so a line written twice there gives each row twice), as it did before this
+  change. Where the two joins differ, or a row comes twice, lite's rows are other rows than legend-engine's. At
+  lite's own doors the compile check refuses the mapping wherever legend-pure does; at legend-engine's routes it
+  compiles. Delete the line that is not meant.
+- **A function lite does not know** is refused as not supported: in a property's formula, when a query reads the
+  property; in a filter's or a join's condition, on every query on the class. legend-engine answers a query that
+  does not navigate the join (accepted as it is, 2026-12-19). Where the class is mapped by a union, a member's refusal
+  refuses every query on the class.
+- **A property of a class read through a Binding** (`profile: Binding b: [DB] T.JSON`) compiles at legend-engine's
+  routes, and a query that reads it is refused: lite reads through no Binding yet. It compiles too where
+  legend-engine refuses the mapping: a class the Binding does not include (accepted as it is, 2026-12-19), and a
+  primitive property, whose Binding lite ignores (the column is read as it is).
+- **What to do:** fix the mapping the error names. A model legend-engine compiles compiles at its routes in lite,
+  but for the kinds named above, each in the record's list of valid models lite turns away; the same model checked
+  at lite's API is told its mistakes of shape and type.
+
+### 43. An enumeration mapping's source values of two kinds are refused however the model is stored (the normalizer on demand, 2026-12-19; ruled by the user, 2026-12-19; register `enumeration-mapping-source-types`)
+
+- **What you see:** a mapping whose enumeration mapping gives one enumeration's values source values of more than one
+  kind (a text and a whole number, or either and another enumeration's value) does not compile: "Only one type of
+  source value (integer, string or an enum) is allowed for enumeration mapping".
+- **legend-engine** refuses the same mapping written as text, and stored in today's JSON form. Stored in an older JSON
+  form (`"sourceValues": ["4", 4]`, no `_type` on each value) it compiles it; its code marks that as a check still to
+  write. legend-pure refuses it however it is written, and lite follows legend-pure.
+- **What to do:** give the enumeration mapping source values of one kind.
+
+### 44. `round` to places and `divide` with a scale on DuckDB, which since DuckDB 2 rounds a double by its exact value (DuckDB 2.0.1, #405, 2026-12-20; ruled by the user, register `duckdb-2-round-of-a-double`)
+- **You write**, in a query sent to DuckDB: `$t.price->round(2)` over the value `1.115`, or `-3.1415d->divide(0.1d, 2)`.
+- **legend-engine**, on its DuckDB (1.3.0), answers `1.12` and `-31.42`: DuckDB 1 rounds a double to places as
+  `round(x * 10^s) / 10^s`, computed in doubles. Pure answers the same two.
+- **Lite, on DuckDB 2.0.1, answers `1.11` and `-31.41`** at legend-engine's door and on its own route: DuckDB 2 rounds
+  the double's exact binary value, and `1.115` is `1.11499999...`. It sends DuckDB its own ROUND, as legend-engine
+  does (S422), and computes a Decimal divided with a scale in doubles on every database.
+- **Why:** the database computes the value. No setting gives DuckDB 1's rounding back, and the user ruled against
+  imitating it in SQL ("In general I don't want to customize anything in databases", 2026-12-20). PCT's
+  `testDecimalDivide` is a known failure on DuckDB until the exact decimal division, the next change, which answers
+  `-31.42` on every database.
+- **Register:** `duckdb-2-round-of-a-double`.
+
+### 45. A store view is checked by its code's edition, and a view lite cannot read is refused at the first query (the normalizer on demand, 2026-12-20; ruled by the user, 2026-12-19 and 2026-12-20; register `views-by-edition`)
+
+- **What you see:** a database whose view has a column lite cannot read compiles, as it does in legend-engine: a
+  column calling a function nothing declares, one whose arguments are of the wrong type, or one lite has no SQL for
+  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins).
+  A function that names the view compiles too. The first query that
+  needs the view's rows is refused, and the refusal says why. A query that names the view says which view, where
+  the reason is a shape lite cannot write ("the view 'V' of model::DB is not supported: ..."); a query through a
+  mapping on the view names the class and the mapping ("class 'model::A' is not mapped in mapping 'model::M'
+  (...)"); a column lite cannot type is refused in the typer's words.
+- **legend-engine** compiles the same database and goes on to plan the query.
+- **A view whose filter reads a table the view does not join** compiles in legend-engine, and every query on it
+  fails there ("T2 not found in unionBase, root, subselect"). Lite refuses that query too, on every route, in its own
+  words ("The view V reads the table 'T2' in its filter, which it does not join: its root table is 'T'"); lite's own
+  compile check (`model/check`) refuses the model when it is compiled.
+  A filter's tables are named as legend-engine names them, by their plain name: a filter on `S.T`, or on
+  another database's `T`, over a view on `T` reads the view's root. A filter reached through joins reads the table
+  they end at and no other, the view's root among them: legend-engine fails there too, and lite's words are "The view
+  V reads the table 'T' in its filter, whose joins end at the table 'T2'".
+- **What is the same:** a view naming a table, a column, a join or a filter no database declares, or whose columns
+  name no root table or more than one, is refused when the model compiles, as legend-engine refuses it, and by
+  legend-engine's rule of a view's root table (two columns that each read another table are refused; one column
+  that reads two is not). A view that maps one column name twice compiles on legend-engine's routes, and the
+  name's first mapping is the column, as in legend-engine. (Lite's own compile check, `model/check`, and
+  legend-pure's edition refuse that view, "Multiple columns named 'x' found in view V", and a view whose column
+  names a table of a database the view's own does not include, or a `{target}`: legend-pure's rules.)
+- **What to do:** nothing to compile. To query such a view, write the column with functions lite has; lite's own
+  compile check (`model/check`) reports a view's column it cannot type when the model is compiled.
+

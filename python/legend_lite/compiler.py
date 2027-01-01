@@ -8,6 +8,7 @@ compiled once and planned against many times, for as long as it is open.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from typing import Any, Self
 
 from . import _json
@@ -127,6 +128,9 @@ OPERATIONS = {
     "query/print": "lite_query_print",
     "query/type": "lite_query_type",
     "query/plan": "lite_query_plan",
+    "deployment/plan": "lite_deployment_plan",
+    "deployment/rights": "lite_deployment_rights",
+    "rule/query": "lite_rule_query",
     "model/createClass": "lite_model_create_class",
     "model/createAssociation": "lite_model_create_association",
     "model/createDataSpace": "lite_model_create_data_space",
@@ -236,10 +240,63 @@ def read_planned(answer: str) -> Plan:
     return read_plan_data(_json.loads(_answer(answer))["plan"])
 
 
-def plan(model: str, tree: Tree, runtime: str) -> Plan:
-    """A relation query planned against ``model`` through ``runtime`` (``query/plan``): lite's plan, which is data -- its
-    SQL, its parameters' slots and its columns (``read_plan_data``)."""
-    return read_plan_data(operation("query/plan", {"model": model, "query": tree, "runtime": runtime})["plan"])
+def plan(model: str, tree: Tree, runtime: str | None = None) -> Plan:
+    """A relation query planned against ``model`` through ``runtime``, or where the query says when none is given
+    (``query/plan``): lite's plan, which is data -- its SQL, its parameters' slots and its columns (``read_plan_data``)."""
+    return read_plan_data(query_plan(model, tree, runtime))
+
+
+def query_plan(model: str, tree: Tree, runtime: str | None) -> dict[str, Any]:
+    """``query/plan``'s answer: the plan as it stands."""
+    return operation("query/plan", on({"model": model, "query": tree}, runtime))["plan"]
+
+
+def on(asked: dict[str, Any], runtime: str | None) -> dict[str, Any]:
+    """``asked`` with the place it is asked on, where one is given: without one it runs where the query says, or where the
+    data products it reads are deployed."""
+    return asked if runtime is None else asked | {"runtime": runtime}
+
+
+def deployment_plan(model: str, deployment: str, command: dict[str, Any]) -> dict[str, Any]:
+    """``deployment/plan``'s answer: ``plan``, the one the command line runs to do ``command`` on ``deployment``, as data;
+    and ``next``, what a run goes on to once it has landed: ``commands``, each ``{"name", "command", "after"}``, or
+    ``refused``, why it goes on to none.
+    ``command`` is ``{"load": {"ingest", "files", "mayBeEmpty"?, "request"?}}``, each file ``{"dataset", "name", "size",
+    "digest"}``, its digest the SHA-256 of its bytes in lowercase hex; ``{"refresh": {"ingest", "mayBeEmpty"?}}``; or
+    ``{"deploy": {}}``."""
+    return operation("deployment/plan", {"model": model, "deployment": deployment, "command": command})
+
+
+def command_plan(model: str, deployment: str, command: dict[str, Any]) -> tuple[PlanText, dict[str, Any]]:
+    """``deployment_plan``'s answer as a runner takes it: the plan (``_runs.run_command``), and what its run goes on to."""
+    answer = deployment_plan(model, deployment, command)
+    return plan_from_answer(_json.dumps(answer["plan"])), answer["next"]
+
+
+def file_lines(database_type: str) -> Callable[[Mapping[str, Any], str], None]:
+    """What checks a file's lines as a runner is about to send it to a ``database_type``: given the file as its plan names
+    it (``ref``: its name and its format) and its path, it refuses a line that database would take, without an error, for
+    another than it is. The check is Java's runner's own, by its own routine. Made before a run, and asked inside it."""
+    refusal_kinds()  # a refusal is told by these, which are not asked for inside a run
+
+    def check(ref: Mapping[str, Any], path: str) -> None:
+        said = {"databaseType": database_type, "name": ref["name"], "format": ref["format"]}
+        _answer(library().call("lite_file_lines", _json.dumps(said), path))
+
+    return check
+
+
+def file_parts() -> Callable[[Mapping[str, Any], str], tuple[int, list[tuple[int, int, int]]]]:
+    """What cuts a large CSV file for a runner that sends it in parts, given its format as its plan says it and its path: how
+    many bytes of the file's top each part after the first begins with, and each part's first byte, its end, and how many of
+    the file's lines its own come after. By the routine Java's runner cuts one with. Made before a run, and asked inside it."""
+    refusal_kinds()  # a refusal is told by these, which are not asked for inside a run
+
+    def cut(format_: Mapping[str, Any], path: str) -> tuple[int, list[tuple[int, int, int]]]:
+        said = _json.loads(_answer(library().call("lite_file_parts", _json.dumps({"format": format_}), path)))
+        return said["top"], [(start, stop, after) for start, stop, after in said["parts"]]
+
+    return cut
 
 
 def read_plan_data(plan: dict[str, Any]) -> Plan:
@@ -248,6 +305,15 @@ def read_plan_data(plan: dict[str, Any]) -> Plan:
     (``_raised.declare_sites``). A plan whose root is not one statement's typed result is refused by name."""
     root = plan.get("root") if isinstance(plan, dict) else None
     statement = root.get("sql") if isinstance(root, dict) else None
+    if isinstance(root, dict) and root.get("_type") == "keyed":
+        raise PlanParamsRefused(
+            "a pivot whose columns only the data names is not run here: name its columns in the query"
+        )
+    if isinstance(statement, dict) and statement.get("before"):
+        # its text alone would find no row
+        raise PlanParamsRefused(
+            "a query that asks for its tables' last batches first is run by run_query, and has no one statement to give"
+        )
     if not (isinstance(root, dict) and isinstance(statement, dict) and isinstance(root.get("columns"), list)):
         raise PlanParamsRefused(
             f"a query's plan runs here as one statement's typed result, not a "
@@ -259,7 +325,7 @@ def read_plan_data(plan: dict[str, Any]) -> Plan:
     return Plan(from_plan(statement["statement"]), columns, payloads, parameters, slots)
 
 
-def plan_text(model: str, text: str, runtime: str) -> Plan:
+def plan_text(model: str, text: str, runtime: str | None = None) -> Plan:
     """The same, from Pure text: ``query/parse`` then ``query/plan`` (the lite API spec's §7)."""
     return plan(model, parse(text), runtime)
 
@@ -291,10 +357,10 @@ class HeldModel:
         """The library's handle of the model held: what a planner request of a held kind names (legend_lite._planner)."""
         return self._held()
 
-    def plan(self, tree: Tree, runtime: str) -> Plan:
+    def plan(self, tree: Tree, runtime: str | None = None) -> Plan:
         """A relation query planned against the model held, through ``runtime`` (``query/plan`` over the binding's cache,
         the spec's §7a): lite's plan read as a Plan."""
-        request = _json.dumps({"query": tree, "runtime": runtime})
+        request = _json.dumps(on({"query": tree}, runtime))
         return read_planned(library().call("lite_query_plan_held", self._held(), request))
 
     def relation_type(self, tree: Tree) -> tuple[Column, ...]:

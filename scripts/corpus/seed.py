@@ -21205,6 +21205,14 @@ OP_CAR = [dict(K="CAR-1", LABEL="Saloon", DOORS=4), dict(K="CAR-2", LABEL=None, 
           dict(K="CAR-3", LABEL="Estate", DOORS=None)]
 OP_TRUCK = [dict(K="TRK-1", LABEL="Tipper", PAYLOAD=12), dict(K="TRK-2", LABEL=None, PAYLOAD=None)]
 
+# ---- a store's sqlNull() in one arm of a case (71-operation-surface.pure's ArmSurface) ----
+#
+# CODE chooses the arm: A one, everything else (another code, none) the other; each value column holds a value and none.
+OP_ARM = [dict(K="ARM-1", CODE="A", NUM=10, NOTE="alpha", DAY="2024-01-02"),
+          dict(K="ARM-2", CODE="B", NUM=20, NOTE="beta", DAY="2024-01-03"),
+          dict(K="ARM-3", CODE="C", NUM=None, NOTE=None, DAY=None),
+          dict(K="ARM-4", CODE=None, NUM=5, NOTE="alpha", DAY="2024-01-05")]
+
 # ---- surface::JoinDB's J1 (70-surface-store2.pure; Phase 7) ----
 #
 # The host of every join condition the store declares. J2, J3 and MapDB's LEG keep the expansion's rows (J-0001 to
@@ -21383,7 +21391,7 @@ OJ_ACCOUNT = [
 # Phase 8's CK_ tables are apart for the same reason, and Phase 9's: SEMI_DOC, SEMI_HOP and the OJ_ tables have single
 # keys the expansion would otherwise fill, and SURFACE_TYPES, whose composite key the expansion never fills, is apart so
 # the rule names every hand-seeded table.
-PACK_TABLES: dict[str, list[dict]] = {"OP_CAR": OP_CAR, "OP_TRUCK": OP_TRUCK, "J1": J1,
+PACK_TABLES: dict[str, list[dict]] = {"OP_CAR": OP_CAR, "OP_TRUCK": OP_TRUCK, "OP_ARM": OP_ARM, "J1": J1,
                                       "CK_DESK": CK_DESK, "CK_DEAL": CK_DEAL, "CK_BASKET": CK_BASKET,
                                       "CK_LINE": CK_LINE,
                                       "SURFACE_TYPES": SURFACE_TYPES, "SEMI_DOC": SEMI_DOC, "SEMI_HOP": SEMI_HOP,

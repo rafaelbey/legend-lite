@@ -19,6 +19,15 @@ public interface SqlDialect {
      *  override, the edge program's §6 row 21, was deleted 2026-11-25 by the user's ruling; register S20). */
     com.legend.sql.SqlExpr.FloatLit.Kind floatLiteralKind();
 
+    /** Whether this dialect writes {@code erf} itself: for one that does not, the lowering writes a formula in its place
+     *  ({@code lowering.ErfFormula}). */
+    boolean hasErf();
+
+    /** What the planner tells the lowering of this dialect's database. */
+    default com.legend.sql.TargetFacts facts() {
+        return new com.legend.sql.TargetFacts(floatLiteralKind(), hasErf());
+    }
+
     /** A query as SQL text: a statement with no bound parameters (one reaching the text is refused). */
     String render(SqlQuery query);
 
@@ -30,6 +39,24 @@ public interface SqlDialect {
     /** A query as a statement for execution with bound values: its text with a {@code ?} for each bound parameter, and
      *  the parameters in placeholder order (docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §10, E). */
     RenderedStatement renderStatement(SqlQuery query);
+
+    /** {@link #renderStatement}'s, for a query that is the whole of what a plan sends: on a database that a host sends one
+     *  request a statement, written to go alone where it can ({@link RenderedStatement#alone}). */
+    default RenderedStatement renderAlone(SqlQuery query) {
+        return renderStatement(query);
+    }
+
+    /** {@link #renderStatement}'s, rendered again beside it with each value it takes named once ({@link
+     *  RenderedStatement#named}), for a host whose driver or whose request takes one so; null where every host of this
+     *  database hands over one for each {@code ?}. */
+    default @com.legend.base.Nullable RenderedStatement renderNamed(SqlQuery query) {
+        return null;
+    }
+
+    /** {@link #renderNamed(SqlQuery)}, of a write. */
+    default @com.legend.base.Nullable RenderedStatement renderNamed(com.legend.sql.SqlDml dml) {
+        return null;
+    }
 
     /** B6 (truthfulness burn) — SESSION SETUP IS DIALECT-OWNED as a
      * FACT: the statements a backend's session needs for the
@@ -49,6 +76,15 @@ public interface SqlDialect {
      *  statements; a product plan's session does not. Named for what it is since step 9's S9 (2026-11-30; until then
      *  {@code testSessionSetup}). Default: none. */
     default java.util.List<String> repeatableSessionSetup() {
+        return java.util.List.of();
+    }
+
+    /** What a session that writes the rows a table keeps (a load's, a refresh's) runs after {@link #sessionSetup}: how
+     *  this database writes a value as text, where a server's, a role's or a database's own settings may say otherwise. A
+     *  batch's digests are made of such texts, so on a session set another way a row nobody changed is a new one. A
+     *  query's session leaves them out where Java's driver runs it, which sets them itself, and has them where another host
+     *  does ({@code planner.HostPlans}): a pivot's columns are named by such texts. Default: none. */
+    default java.util.List<String> landingSessionSetup() {
         return java.util.List.of();
     }
 
@@ -269,6 +305,38 @@ public interface SqlDialect {
         return true;
     }
 
+    /** Whether a statement of this database is a batch of table operations a server reads as its protocol's binary
+     *  messages (Deephaven's), which the planner writes as the bytes a session sends, their run-time places listed
+     *  ({@code planner.BinaryRequests}; docs/designs/2026-12-17-deephaven-statement-request.md) -- never SQL text a
+     *  session sends as it is. Default: not. */
+    default boolean writesTableOperations() {
+        return false;
+    }
+
+    /** Whether a table this database makes from a query keeps itself current as its sources change (Deephaven's: a
+     *  table of operations ticks with the tables it reads), so that a query's relation {@code let} read by a later
+     *  statement is planned as a statement of its own, planned alone -- from the {@code let}'s value and the
+     *  {@code let}s before it, never from what reads it -- made before the statements that read it and held by their
+     *  session ({@code PlanMaker}; docs/designs/2026-12-18-deephaven-landing-phase-5.md: a grid's base made once on the
+     *  server and read by every grid over it). A fact of the database, never of the query. Elsewhere a table made from
+     *  a query is a copy, frozen, not current, and the {@code let} is spliced into its readers. Default: not. */
+    default boolean keepsRelationLets() {
+        return false;
+    }
+
+    /** This dialect for a statement that is a function's body, which takes what a statement can be handed no such value of
+     *  (Snowflake's lists). Default: itself. */
+    default SqlDialect ofAFunction() {
+        return this;
+    }
+
+    /** Whether a server of this database makes its tables at start from a deployment's plan, read by a fixed loader
+     *  (Deephaven's: {@code DeephavenLoad}, docs/DEPLOYMENT_DESIGN_2026_11_14.md §9) rather than by a plan's statements.
+     *  Default: not. */
+    default boolean tablesMadeAtStartup() {
+        return false;
+    }
+
     /** Whether this database runs IN THIS PROCESS (an embedded engine, a private instance of which the platform opens:
      *  H2, DuckDB, SQLite) or on a SERVER: a plan writes the system metamodel store's tables as its target's setup on
      *  the one and as its sessions' own TEMPORARY tables on the other (the plan path program's step 9, 2026-10-19; until
@@ -385,6 +453,46 @@ public interface SqlDialect {
      *  the dialect's class, naming two databases outside their owners (the dialect program's owner guard). */
     default HostOperations hostOperations() {
         return new HostOperations.Refused(getClass().getSimpleName());
+    }
+
+    /** How this database lands a batch in tables that keep their history, written beside its dialect; null where it is
+     *  not written yet. */
+    default @com.legend.base.Nullable BatchLanding batchLanding() {
+        return null;
+    }
+
+    /** {@link #batchLanding} in Iceberg tables; null where it is not written yet. */
+    default @com.legend.base.Nullable BatchLanding icebergLanding() {
+        return null;
+    }
+
+    /** {@link #icebergLanding}, in the tables of a catalog this database is told of; null where it lands in none. */
+    default java.util.function.@com.legend.base.Nullable Function<com.legend.sql.NameQuoting.Catalog, BatchLanding>
+            landingInACatalog() {
+        return null;
+    }
+
+    /** What signs a session in to the catalog of Iceberg tables at {@code uri} that is its {@code warehouse}, whose tables
+     *  statements then find under {@code name}; null where this database is told of none. */
+    default @com.legend.base.Nullable CatalogSignIn signsIn(String name, String uri, String warehouse) {
+        return null;
+    }
+
+    /** How this database keeps the views and functions lite deploys on it, written beside its dialect; null where it
+     *  is not written yet. */
+    default @com.legend.base.Nullable DeployedViews deployedViews() {
+        return null;
+    }
+
+    /** Whether this database has accounts that are given rights on what is in it. */
+    default boolean hasAccounts() {
+        return true;
+    }
+
+    /** What right each account needs on this database, and the statement that gives it, written beside its dialect; null where
+     *  it is not written yet. */
+    default @com.legend.base.Nullable AccountRights accountRights() {
+        return null;
     }
 
     /** An effect segment's statements as ONE script (block-compiler stage 3): the

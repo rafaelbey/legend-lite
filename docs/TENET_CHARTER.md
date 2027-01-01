@@ -276,10 +276,11 @@ wins.
   bound to one. This is the user's ruling of 2026-10-30, "it's okay to join CONSTANT strings only". It is pinned by
   `JavaEvalLedgerTest.theCompilersLiteralFoldJoinsConstantsAlone`, and `LiteralsParityTest` proves it equal to the
   database's answer. It has no run-time effect.
-- **A3 — C1.4, what exec may do beyond sending statements and streaming rows, named.** Three cases are allowed, each
-  because the alternative would make exec plan, or would put the database's work in Java (ratified as one list by the
-  user, 2026-11-12: "agree with the wording of the 3 exceptions"; the same list, in the same words, in AGENTS.md
-  invariant 3 and the total wall's start-here §5.5).
+- **A3 — C1.4, what exec may do beyond sending statements and streaming rows, named.** Four cases are allowed. The first
+  three are there because the alternative would make exec plan, or would put the database's work in Java (ratified as one
+  list by the user, 2026-11-12: "agree with the wording of the 3 exceptions"). The fourth, (d), sends the plan's own
+  statements again (added on the user's word, 2026-12-23). The same list is in AGENTS.md invariant 3 (in full in
+  `docs/decisions/the-invariants.md`) and the total wall's start-here §5.5.
   - **(a) Keyed regions: a statement whose shape depends on the data.**
     - What: the dynamic pivot's columns are the distinct values of a column, unknown until the data is read. The plan
       holds two statements: one reads the keys; the other holds a REGION, a fragment the dialect wrote at planning
@@ -325,6 +326,31 @@ wins.
       - Plan text, counted as the session's (C4, 2026-11-12). Code: `SqlDialect.databaseSettings`,
         `JdbcStatements.verifySettings`.
       - Whether the product needs these settings at all is being measured in D (the edge may own them).
+  - **(d) A clashed write, sent again: the plan's own statements, from the first.**
+    - The rule: when a database refuses a plan's change only because someone else changed the same thing first, exec sends
+      that plan again from its start, after a short pause, six times at most. Tables it already made are left as they are.
+      It never retries a read, any other failure, or work inside a transaction the caller opened. What counts as a clash is
+      a fixed list for each database: today, DuckDB files and Iceberg catalogs. Java, Python and the page follow the same
+      list.
+    - **A DuckDB file:** requests share it open, and DuckDB makes no write wait for another. Where two change the same row at
+      once, it refuses the second and rolls its transaction back whole. Told by DuckDB's own kind for the error and, since a
+      COMMIT that failed for any reason carries that kind, by the words it opens with (`DuckException.clash`).
+    - **An Iceberg catalog:** it refuses the later of two commits that change one table, and the later of two that make one.
+      Told by the kinds its answer names (`CommitFailedException`, `AlreadyExistsException`).
+    - Every other database has the later write wait, or refuses it in its own words.
+    - The pauses are 0.3 to 1.3 s in all. A write still clashing then is refused in the database's words.
+    - Compaction, DuckDB rewriting an Iceberg table's small files into bigger ones, is sent once the plan's changes have
+      committed, and never again: one refused for a clash is left for the next plan, and one that fails otherwise is told
+      beside the answer. What the plan changed stands.
+    - Nothing is applied twice or told twice: the refused transaction left no row behind, and an answer is held until its
+      commit. Exec writes no text for it: what is sent again is the plan's.
+    - Why: the alternatives are worse. Refusing at once fails a request for another's timing, and lending a file to one
+      request at a time makes every request wait for every other. DuckDB's documentation names the rerun as the remedy
+      (https://duckdb.org/docs/2.0/connect/concurrency). Retrying any failure would be worse too: where a connection is
+      lost, nobody can tell whether the change was made.
+    - The user ruled it on 2026-12-23, and on 2026-12-28 that it is one rule for every database ("I'm okay with these", to
+      its first paragraph). Code: `ProgramRunner.bracketed`, `Statements.clashed`; design:
+      `docs/designs/2026-12-20-commons-pool.md`, departure (l).
 
   Nothing else is allowed. A bound parameter is not an exception: it is a value the plan names, bound at its
   placeholder. Exec writes no other SQL text:
@@ -337,6 +363,25 @@ wins.
 
   (Until C the line read PENDING for both D3 and D4, corrected 2026-11-09 by the tenets re-audit's B-3.) Exec sends no
   statement the plan does not contain.
+
+  **A runtime whose statements are not SQL text keeps the same rule, in one sentence** (Deephaven's table
+  operations). The user's ruling of 2026-11-16 ("the one-sentence rule in place of a list of special acts";
+  `docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md` §2) read: *every request a runtime
+  sends is one the plan declares; the runtime chooses only when.* Amended by the user on 2026-12-18 ("Yes write the
+  amendment and then implement it": `docs/designs/2026-12-17-deephaven-statement-request.md`, its amendment), it
+  reads: *a runtime sends only the plan's statements; its driver sends its protocol's own messages (sign in, keep
+  alive, read, release, close), which decide no answer.* A statement is sent as the plan carries it: Deephaven's as its
+  request, the bytes the planner wrote, its session's export ids written into the places the plan lists, as a `?` is
+  bound. The driver chooses only when -- when a table's lifetime ends (its release), and how the caller takes the rows
+  (fetched once, or followed live: the result published under a shared name the live reader opens, a message of the
+  driver's own, since the landing's phase 3) -- and its other duties are bookkeeping that decides no
+  answer: its session's handles, the tables it holds, waiting for a table another send is making, and the session's
+  keep (a cache bound: letting a table go changes when the server works, never what an answer is). It is given no
+  planner, encodes no statement, and reads no type to plan with. Code: the planner writes each statement's request
+  (`com.legend.deephaven.DeephavenRequests`, into the plan's `ExecutionPlan.Request`); the browser's runtime fills,
+  sends and checks it, and writes its protocol's own messages (`engine-client/src/deephaven-requests.ts`,
+  `deephaven.ts`), witnessed byte for byte by `engine-client/test/deephaven-session.test.ts` (on the branch since
+  2026-11-17; on `main` with unit 4 (#348) of phase 2 of `docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`).
 - **A4 — The guards' text matches the code.** `JavaEvalLedgerTest`'s javadoc names classes that are gone, and says the
   decode cluster computes nothing, which was false for five sites on 2026-11-07. AGENTS.md invariant 3 described the
   type hole until 2026-11-09, when the hole was deleted (P4) and the text corrected. Both are corrected as the code

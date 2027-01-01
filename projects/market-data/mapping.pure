@@ -1,0 +1,170 @@
+###Mapping
+
+Mapping market_data::Mapping
+(
+   include core_calendar::Mapping
+
+   market_data::MdRateIndexKind: EnumerationMapping MdRateIndexKindCode
+   {
+      TERM: ['TERM'],
+      OVERNIGHT: ['OVERNIGHT']
+   }
+
+   market_data::MdPeriodUnit: EnumerationMapping MdPeriodUnitCode
+   {
+      WEEK: ['WEEK'],
+      MONTH: ['MONTH']
+   }
+
+   market_data::MdDayCount: EnumerationMapping MdDayCountCode
+   {
+      ACT_360: ['ACT_360'],
+      ACT_365F: ['ACT_365F'],
+      THIRTY_360: ['THIRTY_360'],
+      THIRTY_E_360: ['THIRTY_E_360'],
+      THIRTY_E_360_ISDA: ['THIRTY_E_360_ISDA'],
+      ACT_ACT_ISDA: ['ACT_ACT_ISDA']
+   }
+
+   market_data::MdBusinessDayConvention: EnumerationMapping MdBusinessDayConventionCode
+   {
+      FOLLOWING: ['FOLLOWING'],
+      MODIFIED_FOLLOWING: ['MODIFIED_FOLLOWING'],
+      PRECEDING: ['PRECEDING'],
+      MODIFIED_PRECEDING: ['MODIFIED_PRECEDING'],
+      UNADJUSTED: ['UNADJUSTED']
+   }
+
+   market_data::MdKnotValueKind: EnumerationMapping MdKnotValueKindCode
+   {
+      ZERO_RATE: ['ZERO_RATE'],
+      DISCOUNT_FACTOR: ['DISCOUNT_FACTOR']
+   }
+
+   market_data::MdInterpMethod: EnumerationMapping MdInterpMethodCode
+   {
+      LOG_LINEAR_DF: ['LOG_LINEAR_DF'],
+      LINEAR_ZERO: ['LINEAR_ZERO'],
+      LINEAR_DF: ['LINEAR_DF']
+   }
+
+   market_data::MdExtrapMethod: EnumerationMapping MdExtrapMethodCode
+   {
+      FLAT_ZERO: ['FLAT_ZERO'],
+      FLAT_FORWARD: ['FLAT_FORWARD']
+   }
+
+   market_data::MdRateIndex[mdRateIndex]: Relational
+   {
+      ~primaryKey ( [market_data::Store]MD_RATE_INDEX.RATE_INDEX )
+      ~mainTable [market_data::Store]MD_RATE_INDEX
+      rateIndex: [market_data::Store]MD_RATE_INDEX.RATE_INDEX,
+      currency: [market_data::Store]MD_RATE_INDEX.CCY,
+      indexKind: EnumerationMapping MdRateIndexKindCode: [market_data::Store]MD_RATE_INDEX.INDEX_KIND,
+      tenorLength: [market_data::Store]MD_RATE_INDEX.TENOR_LENGTH,
+      tenorUnit: EnumerationMapping MdPeriodUnitCode: [market_data::Store]MD_RATE_INDEX.TENOR_UNIT,
+      dayCount: EnumerationMapping MdDayCountCode: [market_data::Store]MD_RATE_INDEX.DAY_COUNT,
+      businessDayConvention: EnumerationMapping MdBusinessDayConventionCode: [market_data::Store]MD_RATE_INDEX.BUSINESS_DAY_CONVENTION,
+      isEndOfMonth: [market_data::Store]MD_RATE_INDEX.IS_END_OF_MONTH,
+      fixingCalendarId: [market_data::Store]MD_RATE_INDEX.FIXING_CALENDAR_ID,
+      fixingOffsetDays: [market_data::Store]MD_RATE_INDEX.FIXING_OFFSET_DAYS,
+      fixingCalendar[ccCalendar]: [market_data::Store]@Md_IndexCalendar,
+      fixings[mdFixing]: [market_data::Store]@Md_FixingIndex
+   }
+
+   market_data::MdMarket[mdMarket]: Relational
+   {
+      ~primaryKey ( [market_data::Store]MD_MARKET.MARKET_ID )
+      ~mainTable [market_data::Store]MD_MARKET
+      marketId: [market_data::Store]MD_MARKET.MARKET_ID,
+      marketDate: [market_data::Store]MD_MARKET.MARKET_DATE,
+      knots[mdCurveKnot]: [market_data::Store]@Md_KnotMarket
+   }
+
+   market_data::MdFixing[mdFixing]: Relational
+   {
+      ~primaryKey
+      (
+         [market_data::Store]MD_FIXING.RATE_INDEX,
+         [market_data::Store]MD_FIXING.FIXING_DATE,
+         [market_data::Store]MD_FIXING.RECEIVED_AT
+      )
+      ~mainTable [market_data::Store]MD_FIXING
+      rateIndex: [market_data::Store]MD_FIXING.RATE_INDEX,
+      fixingDate: [market_data::Store]MD_FIXING.FIXING_DATE,
+      receivedAt: [market_data::Store]MD_FIXING.RECEIVED_AT,
+      fixingRate: [market_data::Store]MD_FIXING.FIXING_RATE
+   }
+
+   market_data::MdCurve[mdCurve]: Relational
+   {
+      ~primaryKey
+      (
+         [market_data::Store]MD_CURVE.MODEL_ID,
+         [market_data::Store]MD_CURVE.CURVE_ID
+      )
+      ~mainTable [market_data::Store]MD_CURVE
+      modelId: [market_data::Store]MD_CURVE.MODEL_ID,
+      curveId: [market_data::Store]MD_CURVE.CURVE_ID,
+      currency: [market_data::Store]MD_CURVE.CCY,
+      knotValueKind: EnumerationMapping MdKnotValueKindCode: [market_data::Store]MD_CURVE.KNOT_VALUE_KIND,
+      interpMethod: EnumerationMapping MdInterpMethodCode: [market_data::Store]MD_CURVE.INTERP_METHOD,
+      extrapMethod: EnumerationMapping MdExtrapMethodCode: [market_data::Store]MD_CURVE.EXTRAP_METHOD,
+      knots[mdCurveKnot]: [market_data::Store]@Md_KnotCurve
+   }
+
+   market_data::MdCurveKnot[mdCurveKnot]: Relational
+   {
+      ~primaryKey
+      (
+         [market_data::Store]MD_CURVE_KNOT.MODEL_ID,
+         [market_data::Store]MD_CURVE_KNOT.MARKET_ID,
+         [market_data::Store]MD_CURVE_KNOT.CURVE_ID,
+         [market_data::Store]MD_CURVE_KNOT.LAYER_ID,
+         [market_data::Store]MD_CURVE_KNOT.PILLAR
+      )
+      ~mainTable [market_data::Store]MD_CURVE_KNOT
+      modelId: [market_data::Store]MD_CURVE_KNOT.MODEL_ID,
+      marketId: [market_data::Store]MD_CURVE_KNOT.MARKET_ID,
+      curveId: [market_data::Store]MD_CURVE_KNOT.CURVE_ID,
+      layerId: [market_data::Store]MD_CURVE_KNOT.LAYER_ID,
+      pillar: [market_data::Store]MD_CURVE_KNOT.PILLAR,
+      knotDate: [market_data::Store]MD_CURVE_KNOT.KNOT_DATE,
+      knotValue: [market_data::Store]MD_CURVE_KNOT.KNOT_VALUE,
+      curve[mdCurve]: [market_data::Store]@Md_KnotCurve,
+      market[mdMarket]: [market_data::Store]@Md_KnotMarket
+   }
+
+   market_data::MdDiscountBinding[mdDiscountBinding]: Relational
+   {
+      ~primaryKey
+      (
+         [market_data::Store]MD_DISCOUNT_BINDING.MODEL_ID,
+         [market_data::Store]MD_DISCOUNT_BINDING.CCY,
+         [market_data::Store]MD_DISCOUNT_BINDING.CSA
+      )
+      ~mainTable [market_data::Store]MD_DISCOUNT_BINDING
+      modelId: [market_data::Store]MD_DISCOUNT_BINDING.MODEL_ID,
+      currency: [market_data::Store]MD_DISCOUNT_BINDING.CCY,
+      csa: [market_data::Store]MD_DISCOUNT_BINDING.CSA,
+      discountCurveId: [market_data::Store]MD_DISCOUNT_BINDING.DISCOUNT_CURVE_ID,
+      discountCurve[mdCurve]: [market_data::Store]@Md_DiscountCurve
+   }
+
+   market_data::MdIndexBinding[mdIndexBinding]: Relational
+   {
+      ~primaryKey
+      (
+         [market_data::Store]MD_INDEX_BINDING.MODEL_ID,
+         [market_data::Store]MD_INDEX_BINDING.CSA,
+         [market_data::Store]MD_INDEX_BINDING.RATE_INDEX
+      )
+      ~mainTable [market_data::Store]MD_INDEX_BINDING
+      modelId: [market_data::Store]MD_INDEX_BINDING.MODEL_ID,
+      csa: [market_data::Store]MD_INDEX_BINDING.CSA,
+      rateIndex: [market_data::Store]MD_INDEX_BINDING.RATE_INDEX,
+      projCurveId: [market_data::Store]MD_INDEX_BINDING.PROJ_CURVE_ID,
+      projCurve[mdCurve]: [market_data::Store]@Md_ProjectionCurve,
+      index[mdRateIndex]: [market_data::Store]@Md_BindingIndex
+   }
+)

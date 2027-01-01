@@ -145,17 +145,30 @@ public final class SavedQueries {
             "versionId", "originalVersionId", "executionContext", "content", "taggedValues", "stereotypes",
             "defaultParameterValues", "gridConfig");
 
-    /** The execution contexts served, each with its required fields and the field's name in lite's words. */
+    /** The execution contexts served, each with its required fields and the field's name in lite's words: every one of
+     *  the engine's but its data product native one, which names a mapping and a runtime of the product's own, and lite
+     *  reads no such product. */
     private static final Map<String, Map<String, String>> CONTEXT_FIELDS = orderedContexts();
 
     private static Map<String, Map<String, String>> orderedContexts() {
-        Map<String, String> explicit = new LinkedHashMap<>();
-        explicit.put("mapping", "execution context's mapping");
-        explicit.put("runtime", "execution context's runtime");
         Map<String, Map<String, String>> out = new LinkedHashMap<>();
-        out.put("explicitExecutionContext", java.util.Collections.unmodifiableMap(explicit));
-        out.put("dataSpaceExecutionContext",
-                Map.of("dataSpacePath", "execution context's data space path"));
+        out.put("explicitExecutionContext", fields("mapping", "mapping", "runtime", "runtime"));
+        out.put("dataSpaceExecutionContext", fields("dataSpacePath", "data space path"));
+        out.put("dataProductModelAccessExecutionContext",
+                fields("dataProductPath", "data product path", "accessPointGroupId", "access point group"));
+        out.put("dataProductLakehouseAccessExecutionContext",
+                fields("dataProductPath", "data product path", "accessGroupId", "access point group",
+                        "accessPointId", "access point"));
+        out.put("ingestExecutionContext", fields("ingestDefinitionPath", "ingest path", "dataSet", "dataset"));
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
+    /** A context's fields, each beside its name, in the order they are checked. */
+    private static Map<String, String> fields(String... fieldsAndNames) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (int i = 0; i < fieldsAndNames.length; i += 2) {
+            out.put(fieldsAndNames[i], "execution context's " + fieldsAndNames[i + 1]);
+        }
         return java.util.Collections.unmodifiableMap(out);
     }
 

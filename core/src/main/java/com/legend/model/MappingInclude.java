@@ -13,16 +13,37 @@ import java.util.Objects;
  * <pre>
  *   include other::BaseMapping
  *   include other::BaseMapping [oldStore -&gt; newStore, oldStore2 -&gt; newStore2]
+ *   include dataspace other::Space
  * </pre>
  *
- * @param mappingPath    fully-qualified path of the included mapping
- * @param substitutions  store substitutions applied during inclusion;
- *                       empty list when none were written
+ * @param mappingPath     fully-qualified path of the included mapping; of an include that names a data space, the
+ *                        data space's path as written
+ * @param substitutions   store substitutions applied during inclusion;
+ *                        empty list when none were written
+ * @param namesDataSpace  whether the include names a data space ({@code include dataspace}), which includes the
+ *                        mapping of the data space's default execution context (legend-engine's
+ *                        DataSpaceIncludedMappingHandler). Only a parsed model holds one:
+ *                        {@code compiler.DataSpaceIncludes} replaces each by an include of that mapping before the
+ *                        model is indexed, and the index refuses one left
  */
-public record MappingInclude(String mappingPath, List<StoreSubstitution> substitutions) {
+public record MappingInclude(String mappingPath, List<StoreSubstitution> substitutions, boolean namesDataSpace) {
     public MappingInclude {
         Objects.requireNonNull(mappingPath, "Mapping path cannot be null");
         substitutions = substitutions == null ? List.of() : List.copyOf(substitutions);
+        if (namesDataSpace && !substitutions.isEmpty()) {
+            // the grammar writes none: `include dataspace x::Space` takes no bracket list
+            throw new IllegalArgumentException("an include of a data space takes no store substitutions");
+        }
+    }
+
+    /** An include of a mapping. */
+    public MappingInclude(String mappingPath, List<StoreSubstitution> substitutions) {
+        this(mappingPath, substitutions, false);
+    }
+
+    /** {@code include dataspace dataSpacePath}, its path as written. */
+    public static MappingInclude ofDataSpace(String dataSpacePath) {
+        return new MappingInclude(dataSpacePath, List.of(), true);
     }
 
     /** A single {@code oldStore -> newStore} pair inside an include's bracket list. */

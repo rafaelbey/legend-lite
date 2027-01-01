@@ -12,8 +12,8 @@ export interface ExamplePage {
   readonly label: string;
   /** What it shows. */
   readonly about: string;
-  /** The project its grids' saved queries belong to: offered only on a page that compiles against it (config.json
-   *  `projects[]`); absent, a page over DataCube's own samples, offered everywhere. */
+  /** The project its grids' saved queries belong to, opened by name from the page's model home when picked (a version
+   *  the site releases: docs/ONE_CONNECTION_DESK_2026_10_28.md D5); absent, a page over DataCube's own samples. */
   readonly project?: { readonly groupId: string; readonly artifactId: string; readonly versionId: string };
   /** The page, built: its own chunk, fetched now. */
   build(): Promise<PageDocument>;
@@ -78,7 +78,7 @@ export const EXAMPLE_PAGES: readonly ExamplePage[] = [
     id: 'markets-classes',
     label: 'Markets on the trading model',
     about: 'The markets sample as the trading model\'s classes -- a quote a day of each instrument, the bank\'s trades -- '
-      + 'each grid a saved query of the site\'s markets project, read through its mapping: lines by sector and by listing '
+      + 'each grid a saved query of the site\'s markets project, read through its data space: lines by sector and by listing '
       + 'venue through the instruments\' associations, and the trades against the close in one tile.',
     project: { groupId: 'demo', artifactId: 'markets', versionId: '0.0.0' },
     build: async () => (await lazily(() => import('./markets-classes.ts'))).marketsClassesPage(),

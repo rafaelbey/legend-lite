@@ -641,6 +641,11 @@ fn facts(d: &dyn SqlDialect) -> Node {
         ("testSessionSetup", texts(d.test_session_setup())),
         ("floatLiteralKind", Node::Str(d.float_literal_kind().to_owned())),
         ("fusedMembers", number(i64::from(d.fused_members()))),
+        // main's SqlDialect at e1ec68ff6f (stage R, the resync): hasErf (abstract there; RustDialect.java reads it
+        // and main's default facts() composes it with floatLiteralKind) and landingSessionSetup (read for every host
+        // plan, planner.HostPlans) -- appended, so every older key keeps its place in the object's text
+        ("hasErf", Node::Bool(d.has_erf())),
+        ("landingSessionSetup", texts(d.landing_session_setup())),
     ])
 }
 
@@ -1017,8 +1022,17 @@ fn read_binding(o: &Obj) -> Result<Binding, Refusal> {
 
 // ---- reading and writing JSON
 
-/// A JSON or MirJson reading failure: Java's `IllegalArgumentException`, its message the reader's.
+/// A JSON or MirJson reading failure: Java's `IllegalArgumentException`, its message the reader's. But a PLACED
+/// REFUSAL UNDER THE SWAP the reader met (stage R; rulings 71 and 72: the sources `held` and `deployed`,
+/// `lite_sql::swap_refusal`): Java's `com.legend.error.NotImplementedException`, the class main's own callers catch
+/// for what is not implemented -- the seam's kind `NOT_IMPLEMENTED`, which the JVM already rethrows as it.
 fn json(e: lite_json::Error) -> Refusal {
+    if lite_sql::swap_refusal::is_refusal(&e) {
+        return Refusal {
+            class: Refusal::NOT_IMPLEMENTED,
+            message: e.0,
+        };
+    }
     Refusal::illegal_argument(e.0)
 }
 

@@ -9,6 +9,8 @@ standard library alone (the compiler-only install)."""
 
 from __future__ import annotations
 
+import re
+
 from ._type_facts import TYPE_FACTS
 
 
@@ -71,6 +73,11 @@ def is_strict_date(name: str) -> bool:
     return plain_type(name) == "StrictDate"
 
 
+def is_strict_time(name: str) -> bool:
+    """A StrictTime."""
+    return plain_type(name) == "StrictTime"
+
+
 def is_date_time(name: str) -> bool:
     """A DateTime (a precise ``Timestamp`` too)."""
     return plain_type(name) == "DateTime"
@@ -79,3 +86,21 @@ def is_date_time(name: str) -> bool:
 def is_date(name: str) -> bool:
     """A Date: a StrictDate or a DateTime."""
     return plain_type(name) == "Date"
+
+
+def is_any(name: str) -> bool:
+    """Any: a value of whatever type, each of its own."""
+    return plain_type(name) == "Any"
+
+
+def said_in_json(name: str, slot: str | None) -> bool:
+    """Whether a column's cells are each said by its JSON: what may be of any type, where a statement has one place for all of
+    them (types.ts ``saidInJson``)."""
+    return slot == "JSON" and not is_model_type(name) and is_any(name)
+
+
+def kinds_in(slot: str | None) -> list[str]:
+    """The kinds of value that a column may hold, where a statement has a place for each: ``TAGGED<kind type, ...>``."""
+    if slot is None or not slot.startswith("TAGGED<"):
+        return []
+    return [each.split()[0] for each in re.sub(r"\([^)]*\)", "", slot[len("TAGGED<") : -1]).split(",")]

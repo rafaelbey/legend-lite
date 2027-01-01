@@ -1,0 +1,3477 @@
+Every query the reviews of pull request #777 asked.
+@@model XJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; lo: ask::E[*]; l1: ask::E[*]; l2: ask::E[*]; l3: ask::E[*]; l4: ask::E[*]; l5: ask::E[*]; l6: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, lo: $src.orders->map(x|^ask::E(all=$src.first,item=$x.item,m=$src.id)), l1: $src.orders->filter(z|$z.qty>0)->map(o|^ask::E(all=$src.orders.item,item=$o.item,m=$o.qty)), l2: $src.orders->map(o|^ask::E(all=$src.orders->filter(z|$z.qty>1).item,item=$o.item,m=$o.qty)), l3: $src.orders.item->map(i|^ask::E(all=$src.orders.item,item=$i,m=$src.orders->size())), l4: $src.orders->map(o|^ask::E(all=$src.orders.item->joinStrings(','),item=$o.item,m=$src.orders.qty->sum())), l5: $src.orders->sortBy(z|$z.qty)->map(o|^ask::E(all=$src.orders.item,item=$o.item,m=$o.qty)), l6: $src.orders.item->map(i|^ask::E(all=$src.orders.id->map(q|$q->toString()),item=$i,m=1)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q XJ g1 ask::RT
+ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['l','v'])
+@@a
+[Fox, 3]
+[Lee, 2]
+[Ray, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g2 ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t.id, y|$y->count())],['l','v'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[2, 1]
+[3, 1]
+@@q XJ g2b ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$t.id, y|$y->count())],['l','v'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 1]
+[3, 1]
+[null, 1]
+@@q XJ g3 ask::RT
+ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g3b ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->sum()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[2, 1]
+[3, 1]
+@@q XJ g3c ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[0, 1]
+[1, 1]
+[2, 1]
+@@q XJ g3d ask::RT
+ask::T.all()->groupBy([t|$t.lo.all->joinStrings(',')],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("u_frame_ord__") if the exact value of "u_frame_ord__" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[, 1]
+[Ann,Ann, 1]
+[Cy, 1]
+@@q XJ g3e ask::RT
+ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g4 ask::RT
+ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
+@@a
+[0, 2]
+[2, 1]
+[3, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g4b ask::RT
+ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
+@@a
+[0, 2]
+[2, 1]
+[3, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g4c ask::RT
+ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[k], ~[c:x|$x.v:y|$y->sum()])
+@@a
+[1, 2]
+[2, 0]
+[3, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g5 ask::RT
+ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
+@@a
+[5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ g6 ask::RT
+ask::T.all()->sortBy(t|$t.lo.m->sum())->project([t|$t.k],['k'])
+@@a
+[1]
+[2]
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r1 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.item)],['k','v'])
+@@a
+[1, ink]
+[1, ink]
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>1).item)],['k','v'])
+@@a
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.item)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XJ r3b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)],['k','v'])
+@@a
+[1, 1]
+[1, 2]
+[2, null]
+[3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r3c ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+$t.orders.item->joinStrings(','))],['k','v'])
+@@a
+[1, inkpen,ink]
+[1, penpen,ink]
+[2, null]
+[3, cupcup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())],['k','v'])
+@@a
+[1, 0]
+[1, 1]
+[2, null]
+[3, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->sum())],['k','v'])
+@@a
+[1, 3]
+[1, 6]
+[2, null]
+[3, 900]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r5b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->max()->toOne())],['k','v'])
+@@a
+[1, 2]
+[1, 4]
+[2, null]
+[3, 900]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r6 ask::RT
+ask::S.all()->filter(s|$s.orders->exists(o|$o.qty == $s.orders.qty->max()))->project([t|$t.id],['k'])
+@@a
+[1]
+[3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r6b ask::RT
+ask::S.all()->filter(s|$s.orders->exists(o|$s.orders->exists(p|$p.qty>$o.qty)))->project([t|$t.id],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r7 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item],['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r8 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.item,|'x'))],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, x]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r9 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->in($t.orders.item))],['k','v'])
+@@a
+[1, true]
+[1, true]
+[2, null]
+[3, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r9b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->contains($o.item))],['k','v'])
+@@a
+[1, true]
+[1, true]
+[2, null]
+[3, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r9c ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->isEmpty())],['k','v'])
+@@a
+[1, false]
+[1, false]
+[2, null]
+[3, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r10 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->sortBy(z|$z.qty)->first().item)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XJ r10b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->first().item)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XJ r11 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->map(z|$z.qty*$o.qty)->sum())],['k','v'])
+@@a
+[1, 3]
+[1, 6]
+[2, null]
+[3, 900]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r12 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->distinct()->size())],['k','v'])
+@@a
+[1, 2]
+[1, 2]
+[2, null]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r13 ask::RT
+ask::S.all()->map(s|$s.orders->map(o|$o.qty + $s.orders.qty->sum()))
+@@a
+[4]
+[5]
+[60]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r14 ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->contains('pen'))->project([t|$t.id],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ r15 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ r16 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ r17 ask::RT
+ask::S.all()->filter(s|$s.orders.item->exists(i|$i == 'pen' && $s.orders.item->exists(j|$j=='ink')))->project([t|$t.id],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ loa ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all],['k','v'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ lob ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item,t|$t.lo.all,t|$t.lo.m],['k','i','a','m'])
+@@a
+[1, ink, Ann, 1]
+[1, pen, Ann, 1]
+[2, null, null, null]
+[3, cup, Cy, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ lof ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,lo{item,all,m}}}#)->serialize(#{ask::T{k,lo{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ l1a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item,t|$t.l1.all,t|$t.l1.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l1f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l1{item,all,m}}}#)->serialize(#{ask::T{k,l1{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l1' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ l2a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.item,t|$t.l2.all,t|$t.l2.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l2f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l2{item,all,m}}}#)->serialize(#{ask::T{k,l2{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l2' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ l3a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l3.all],['k','v'])
+@@a
+[1, ink]
+[1, ink]
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@q XJ l3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l3.item,t|$t.l3.all,t|$t.l3.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explosion is built
+@@q XJ l3f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l3{item,all,m}}}#)->serialize(#{ask::T{k,l3{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ l4a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all],['k','v'])
+@@a
+[1, pen,ink]
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ l4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.item,t|$t.l4.all,t|$t.l4.m],['k','i','a','m'])
+@@a
+[1, ink, pen,ink, 3]
+[1, pen, pen,ink, 3]
+[2, null, null, null]
+[3, cup, cup, 30]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ l4f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l4{item,all,m}}}#)->serialize(#{ask::T{k,l4{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l4' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ l5a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l5.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l5.item,t|$t.l5.all,t|$t.l5.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l5f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l5{item,all,m}}}#)->serialize(#{ask::T{k,l5{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l5' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ l6a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
+@@a
+[1, 11]
+[1, 11]
+[1, 12]
+[1, 12]
+[2, null]
+[3, 31]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@q XJ l6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item,t|$t.l6.all,t|$t.l6.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explosion is built
+@@q XJ l6f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l6{item,all,m}}}#)->serialize(#{ask::T{k,l6{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ loitem0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ loitem1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ lom0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ lom1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->max()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ loall0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ loall1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, ]
+[3, Cy]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ loall2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->contains('11')],['k','v'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l1item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l1item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l1m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.m->sum()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l1m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.m->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l1all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l1all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l1all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->contains('11')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l2item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l2item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l2m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.m->sum()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l2m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.m->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l2all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l2all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l2all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all->contains('11')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XJ l6item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ l6item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ l6m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@q XJ l6m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->max()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_MAX reached a dialect without a list encoding
+@@q XJ l6all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->size()],['k','v'])
+@@a
+[1, 4]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ l6all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->joinStrings(',')],['k','v'])
+@@a
+[1, 11,12,11,12]
+[2, ]
+[3, 31]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ l6all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->contains('11')],['k','v'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_FLATTEN]
+@@q XJ l4item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l4item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ l4m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m->sum()],['k','v'])
+@@a
+[1, 6]
+[2, 0]
+[3, 30]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@q XJ l4m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m->max()],['k','v'])
+@@a
+[1, 3]
+[2, null]
+[3, 30]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@q XJ l4all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ l4all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink,pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ l4all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->contains('11')],['k','v'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ y1 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ y2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0).item->map(i|$t.orders.qty)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ y3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders->filter(z|$z.qty>1).qty)->sum()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ y4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ y5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.qty)->sum()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ ex ask::RT
+ask::T.all()->filter(t|$t.l6->exists(e|$e.item=='pen' && $e.all->contains('12')))->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
+@@q XJ fl ask::RT
+ask::T.all()->filter(t|$t.l6.all->size()==4)->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@model XJ_2
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; h1: ask::O[*]; h2: ask::O[*]; h3: ask::O[*]; h4: ask::O[*]; h5: ask::O[*]; h6: ask::O[*]; h7: ask::O[*]; } Class ask::O { all: String[*]; more: String[*]; item: String[0..1]; } Class ask::A { s: ask::S[0..1]; o: ask::SO[0..1]; os: ask::SO[*]; i: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, h1: $src.orders->map(o|^ask::A(s=$src,o=$o)), h2: $src.orders.item->map(i|^ask::A(s=$src,i=$i)), h3: $src.orders->map(o|^ask::A(os=$src.orders,o=$o)), h4: $src.orders.item->map(i|^ask::A(os=$src.orders,i=$i)), h5: $src.orders->filter(z|$z.qty>0).item->map(i|^ask::A(os=$src.orders,i=$i)), h6: $src.orders.maker->map(m|^ask::A(os=$src.orders,i=$m.name)), h7: $src.orders.maker->map(m|^ask::A(i=$m.name,os=$src.orders->filter(z|$z.qty>1))) }
+  *ask::O: Pure { ~src ask::A all: $src.s.orders.item, more: $src.os.item, item: if($src.i->isEmpty(),|$src.o.item,|$src.i) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"maker":{"name":"Bic"}},{"id":12,"item":"ink","qty":1,"maker":{"name":"Pel"}}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]}]'; } }# ] ]; }
+@@q XJ_2 h1a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.all],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.item,t|$t.h1.all],['k','i','a'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h1s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.all->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h1f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h1{item,all}}}#)->serialize(#{ask::T{k,h1{item,all}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h1' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 h2a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h2.all],['k','v'])
+@@a
+[1, ink]
+[1, ink]
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@q XJ_2 h2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h2.item,t|$t.h2.all],['k','i','a'])
+@@a
+!! NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explosion is built
+@@q XJ_2 h2s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h2.all->size()],['k','v'])
+@@a
+[1, 4]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ_2 h2f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h2{item,all}}}#)->serialize(#{ask::T{k,h2{item,all}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h2' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 h3a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.item,t|$t.h3.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h3s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h3f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h3{item,more}}}#)->serialize(#{ask::T{k,h3{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h3' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 h4a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h4.more],['k','v'])
+@@a
+[1, ink]
+[1, ink]
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@q XJ_2 h4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h4.item,t|$t.h4.more],['k','i','a'])
+@@a
+!! NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explosion is built
+@@q XJ_2 h4s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h4.more->size()],['k','v'])
+@@a
+[1, 4]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ_2 h4f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h4{item,more}}}#)->serialize(#{ask::T{k,h4{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h4' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 h5a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h5.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h5.item,t|$t.h5.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h5s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h5.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h5f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h5{item,more}}}#)->serialize(#{ask::T{k,h5{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h5' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 h6a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.item,t|$t.h6.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h6s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h6f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h6{item,more}}}#)->serialize(#{ask::T{k,h6{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h6' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 h7a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h7.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h7b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h7.item,t|$t.h7.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h7s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h7.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XJ_2 h7f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h7{item,more}}}#)->serialize(#{ask::T{k,h7{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7' makes of a list and of the list's owner together, which is not supported yet
+@@q XJ_2 x1 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q XJ_2 x2 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XJ_2 x3 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XJ_2 p6 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$m.name+$t.orders.item->toOne())],['k','v'])
+@@a
+[1, Bicpen]
+[1, Pelink]
+[2, null]
+[3, Ikeacup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@model XJ_3
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; l: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders.item->map(i|^ask::E(item=$i)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30}]}]'; } }# ] ]; }
+@@q XJ_3 a0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ_3 a1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q XJ_3 a2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.item->isEmpty()],['k','v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ_3 a3 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.item->contains('pen')],['k','v'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_TRANSFORM]
+@@q XJ_3 a4 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.item->distinct()->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q XJ_3 f1 ask::RT
+ask::T.all()->filter(t|$t.l.item->size()==2)->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ_3 f2 ask::RT
+ask::T.all()->filter(t|$t.l->exists(e|$e.item=='pen'))->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
+@@q XJ_3 f3 ask::RT
+ask::T.all()->filter(t|$t.l.item->contains('pen'))->project([t|$t.k],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_TRANSFORM]
+@@q XJ_3 s1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q XJ_3 c1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.item],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@q XJ_3 fe ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l{item}}}#)->serialize(#{ask::T{k,l{item}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list of values that are no objects, which is not supported yet
+@@seed XT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+FI|Acme|Rome
+ORD|11|1|pen|2
+ORD|12|1|ink|1
+FI|Bolt|Oslo
+ORD|31|3|cup|30
+@@model XT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class ask::T { k: Integer[1]; lo: ask::E[*]; l1: ask::E[*]; l2: ask::E[*]; l3: ask::E[*]; l4: ask::E[*]; l5: ask::E[*]; l6: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, lo: $src.orders->map(x|^ask::E(all=$src.first,item=$x.item,m=$src.id)), l1: $src.orders->filter(z|$z.qty>0)->map(o|^ask::E(all=$src.orders.item,item=$o.item,m=$o.qty)), l2: $src.orders->map(o|^ask::E(all=$src.orders->filter(z|$z.qty>1).item,item=$o.item,m=$o.qty)), l3: $src.orders.item->map(i|^ask::E(all=$src.orders.item,item=$i,m=$src.orders->size())), l4: $src.orders->map(o|^ask::E(all=$src.orders.item->joinStrings(','),item=$o.item,m=$src.orders.qty->sum())), l5: $src.orders->sortBy(z|$z.qty)->map(o|^ask::E(all=$src.orders.item,item=$o.item,m=$o.qty)), l6: $src.orders.item->map(i|^ask::E(all=$src.orders.id->map(q|$q->toString()),item=$i,m=1)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q XT g1 ask::RT
+ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['l','v'])
+@@a
+[Fox, 3]
+[Lee, 2]
+[Ray, null]
+@@q XT g2 ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t.id, y|$y->count())],['l','v'])
+@@a
+[2, 1]
+[3, 1]
+[null, 1]
+@@q XT g2b ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$t.id, y|$y->count())],['l','v'])
+@@a
+[1, 1]
+[3, 1]
+[null, 1]
+@@q XT g3 ask::RT
+ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q XT g3b ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->sum()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[2, 1]
+[3, 1]
+[null, 1]
+@@q XT g3c ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[0, 1]
+[1, 1]
+[2, 1]
+@@q XT g3d ask::RT
+ask::T.all()->groupBy([t|$t.lo.all->joinStrings(',')],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[Ann,Ann, 1]
+[Cy, 1]
+[null, 1]
+@@q XT g3e ask::RT
+ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[3, 1]
+@@q XT g4 ask::RT
+ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
+@@a
+[2, 1]
+[3, 3]
+[null, 2]
+@@q XT g4b ask::RT
+ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
+@@a
+[2, 1]
+[3, 3]
+[null, 2]
+@@q XT g4c ask::RT
+ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[k], ~[c:x|$x.v:y|$y->sum()])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q XT g5 ask::RT
+ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
+@@a
+[5]
+@@q XT g6 ask::RT
+ask::T.all()->sortBy(t|$t.lo.m->sum())->project([t|$t.k],['k'])
+@@a
+[1]
+[2]
+[3]
+@@q XT r1 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.item)],['k','v'])
+@@a
+[1, ink]
+[1, ink]
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@q XT r2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>1).item)],['k','v'])
+@@a
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+@@q XT r3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.item)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XT r3b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)],['k','v'])
+@@a
+[1, 1]
+[1, 2]
+[2, null]
+[3, 30]
+@@q XT r3c ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+$t.orders.item->joinStrings(','))],['k','v'])
+@@a
+[1, inkpen,ink]
+[1, penpen,ink]
+[2, null]
+[3, cupcup]
+@@q XT r4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())],['k','v'])
+@@a
+[1, 0]
+[1, 1]
+[2, null]
+[3, 0]
+@@q XT r5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->sum())],['k','v'])
+@@a
+[1, 3]
+[1, 6]
+[2, null]
+[3, 900]
+@@q XT r5b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->max()->toOne())],['k','v'])
+@@a
+[1, 2]
+[1, 4]
+[2, null]
+[3, 900]
+@@q XT r6 ask::RT
+ask::S.all()->filter(s|$s.orders->exists(o|$o.qty == $s.orders.qty->max()))->project([t|$t.id],['k'])
+@@a
+[1]
+[3]
+@@q XT r6b ask::RT
+ask::S.all()->filter(s|$s.orders->exists(o|$s.orders->exists(p|$p.qty>$o.qty)))->project([t|$t.id],['k'])
+@@a
+[1]
+@@q XT r7 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item],['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+@@q XT r8 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.item,|'x'))],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, x]
+@@q XT r9 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->in($t.orders.item))],['k','v'])
+@@a
+[1, true]
+[1, true]
+[2, null]
+[3, true]
+@@q XT r9b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->contains($o.item))],['k','v'])
+@@a
+[1, true]
+[1, true]
+[2, null]
+[3, true]
+@@q XT r9c ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->isEmpty())],['k','v'])
+@@a
+[1, false]
+[1, false]
+[2, null]
+[3, false]
+@@q XT r10 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->sortBy(z|$z.qty)->first().item)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XT r10b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->first().item)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XT r11 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->map(z|$z.qty*$o.qty)->sum())],['k','v'])
+@@a
+[1, 3]
+[1, 6]
+[2, null]
+[3, 900]
+@@q XT r12 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->distinct()->size())],['k','v'])
+@@a
+[1, 2]
+[1, 2]
+[2, null]
+[3, 1]
+@@q XT r13 ask::RT
+ask::S.all()->map(s|$s.orders->map(o|$o.qty + $s.orders.qty->sum()))
+@@a
+[4]
+[5]
+[60]
+@@q XT r14 ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->contains('pen'))->project([t|$t.id],['k'])
+@@a
+[1]
+@@q XT r15 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT r16 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT r17 ask::RT
+ask::S.all()->filter(s|$s.orders.item->exists(i|$i == 'pen' && $s.orders.item->exists(j|$j=='ink')))->project([t|$t.id],['k'])
+@@a
+[1]
+@@q XT loa ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all],['k','v'])
+@@a
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+@@q XT lob ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item,t|$t.lo.all,t|$t.lo.m],['k','i','a','m'])
+@@a
+[1, ink, Ann, 1]
+[1, pen, Ann, 1]
+[2, null, null, null]
+[3, cup, Cy, 3]
+@@q XT lof ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,lo{item,all,m}}}#)->serialize(#{ask::T{k,lo{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo' makes of a list and of the list's owner together, which is not supported yet
+@@q XT l1a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item,t|$t.l1.all,t|$t.l1.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l1f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l1{item,all,m}}}#)->serialize(#{ask::T{k,l1{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l1' makes of a list and of the list's owner together, which is not supported yet
+@@q XT l2a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.item,t|$t.l2.all,t|$t.l2.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l2f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l2{item,all,m}}}#)->serialize(#{ask::T{k,l2{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l2' makes of a list and of the list's owner together, which is not supported yet
+@@q XT l3a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l3.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l3.item,t|$t.l3.all,t|$t.l3.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l3f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l3{item,all,m}}}#)->serialize(#{ask::T{k,l3{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3' makes of a list and of the list's owner together, which is not supported yet
+@@q XT l4a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all],['k','v'])
+@@a
+[1, pen,ink]
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q XT l4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.item,t|$t.l4.all,t|$t.l4.m],['k','i','a','m'])
+@@a
+[1, ink, pen,ink, 3]
+[1, pen, pen,ink, 3]
+[2, null, null, null]
+[3, cup, cup, 30]
+@@q XT l4f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l4{item,all,m}}}#)->serialize(#{ask::T{k,l4{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l4' makes of a list and of the list's owner together, which is not supported yet
+@@q XT l5a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l5.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l5.item,t|$t.l5.all,t|$t.l5.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l5f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l5{item,all,m}}}#)->serialize(#{ask::T{k,l5{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l5' makes of a list and of the list's owner together, which is not supported yet
+@@q XT l6a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item,t|$t.l6.all,t|$t.l6.m],['k','i','a','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l6f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,l6{item,all,m}}}#)->serialize(#{ask::T{k,l6{item,all,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6' makes of a list and of the list's owner together, which is not supported yet
+@@q XT loitem0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT loitem1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q XT lom0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 3]
+@@q XT lom1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.m->max()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 3]
+@@q XT loall0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT loall1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
+@@q XT loall2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.lo.all->contains('11')],['k','v'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+@@q XT l1item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT l1item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q XT l1m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.m->sum()],['k','v'])
+@@a
+[1, 3]
+[2, null]
+[3, 30]
+@@q XT l1m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.m->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 30]
+@@q XT l1all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l1all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l1all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l1.all->contains('11')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l2item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT l2item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q XT l2m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.m->sum()],['k','v'])
+@@a
+[1, 3]
+[2, null]
+[3, 30]
+@@q XT l2m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.m->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 30]
+@@q XT l2all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l2all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l2all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l2.all->contains('11')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l6item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT l6item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q XT l6m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->sum()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 1]
+@@q XT l6m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.m->max()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 1]
+@@q XT l6all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->size()],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l6all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l6all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l6.all->contains('11')],['k','v'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q XT l4item0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.item->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT l4item1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.item->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink]
+[2, null]
+[3, cup]
+@@q XT l4m0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m->sum()],['k','v'])
+@@a
+[1, 6]
+[2, null]
+[3, 30]
+@@q XT l4m1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.m->max()],['k','v'])
+@@a
+[1, 3]
+[2, null]
+[3, 30]
+@@q XT l4all0 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT l4all1 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink,pen,ink]
+[2, null]
+[3, cup]
+@@q XT l4all2 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->contains('11')],['k','v'])
+@@a
+[1, false]
+[2, false]
+[3, false]
+@@q XT y1 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT y2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0).item->map(i|$t.orders.qty)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT y3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders->filter(z|$z.qty>1).qty)->sum()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT y4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q XT y5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.qty)->sum()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT ex ask::RT
+ask::T.all()->filter(t|$t.l6->exists(e|$e.item=='pen' && $e.all->contains('12')))->project([t|$t.k],['k'])
+@@a
+!! NotImplementedException: class query under TypedNewInstance is not resolvable yet (H2 vocabulary)
+@@q XT fl ask::RT
+ask::T.all()->filter(t|$t.l6.all->size()==4)->project([t|$t.k],['k'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed XT_2
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+MK|Bic
+MK|Pel
+MK|Ikea
+FI|Acme|Rome
+ORD|11|1|pen|2|Bic
+ORD|12|1|ink|1|Pel
+FI|Bolt|Oslo
+ORD|31|3|cup|30|Ikea
+@@model XT_2
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; h1: ask::O[*]; h2: ask::O[*]; h3: ask::O[*]; h4: ask::O[*]; h5: ask::O[*]; h6: ask::O[*]; h7: ask::O[*]; } Class ask::O { all: String[*]; more: String[*]; item: String[0..1]; } Class ask::A { s: ask::S[0..1]; o: ask::SO[0..1]; os: ask::SO[*]; i: String[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, h1: $src.orders->map(o|^ask::A(s=$src,o=$o)), h2: $src.orders.item->map(i|^ask::A(s=$src,i=$i)), h3: $src.orders->map(o|^ask::A(os=$src.orders,o=$o)), h4: $src.orders.item->map(i|^ask::A(os=$src.orders,i=$i)), h5: $src.orders->filter(z|$z.qty>0).item->map(i|^ask::A(os=$src.orders,i=$i)), h6: $src.orders.maker->map(m|^ask::A(os=$src.orders,i=$m.name)), h7: $src.orders.maker->map(m|^ask::A(i=$m.name,os=$src.orders->filter(z|$z.qty>1))) }
+  *ask::O: Pure { ~src ask::A all: $src.s.orders.item, more: $src.os.item, item: if($src.i->isEmpty(),|$src.o.item,|$src.i) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join OM (ORD.MK = MK.NAME) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q XT_2 h1a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.all],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.item,t|$t.h1.all],['k','i','a'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h1s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h1.all->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h1f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h1{item,all}}}#)->serialize(#{ask::T{k,h1{item,all}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h1' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 h2a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h2.all],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h2.item,t|$t.h2.all],['k','i','a'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h2s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h2.all->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h2f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h2{item,all}}}#)->serialize(#{ask::T{k,h2{item,all}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h2' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 h3a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.item,t|$t.h3.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h3s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h3.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h3f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h3{item,more}}}#)->serialize(#{ask::T{k,h3{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h3' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 h4a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h4.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h4.item,t|$t.h4.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h4s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h4.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h4f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h4{item,more}}}#)->serialize(#{ask::T{k,h4{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h4' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 h5a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h5.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h5.item,t|$t.h5.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h5s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h5.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h5f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h5{item,more}}}#)->serialize(#{ask::T{k,h5{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h5' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 h6a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.item,t|$t.h6.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h6s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h6.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h6f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h6{item,more}}}#)->serialize(#{ask::T{k,h6{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h6' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 h7a ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h7.more],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h7b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h7.item,t|$t.h7.more],['k','i','a'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h7s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.h7.more->size()],['k','v'])
+@@a
+!! NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there)
+@@q XT_2 h7f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,h7{item,more}}}#)->serialize(#{ask::T{k,h7{item,more}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7' makes of a list and of the list's owner together, which is not supported yet
+@@q XT_2 x1 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+@@q XT_2 x2 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q XT_2 x3 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q XT_2 p6 ask::RT
+ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$m.name+$t.orders.item->toOne())],['k','v'])
+@@a
+[1, Bicpen]
+[1, Pelink]
+[2, null]
+[3, Ikeacup]
+@@model YJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; a1: ask::E[*]; a2: ask::E[*]; a3: ask::E[*]; a4: ask::E[*]; a5: ask::E[*]; a6: ask::E[*]; a7: ask::E[*]; a8: ask::E[*]; a9: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, a1: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>$o.qty)->size())), a2: $src.orders->map(o|^ask::E(item=$o.item,m=$src.age)), a3: $src.orders->map(o|^ask::E(item=$o.item,m=if($o.qty>1,|$src.id,|$o.qty))), a4: $src.orders->map(o|^ask::E(item=$o.maker.name,all=$o.maker.name)), a5: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$z.qty*$o.qty)->sum())), a6: $src.orders->filter(z|$z.qty>1)->map(o|^ask::E(item=$src.first,m=$src.orders.qty->sum())), a7: $src.orders.item->filter(i|$i!='pen')->map(i|^ask::E(item=$i,m=$src.orders->size())), a8: $src.orders->map(o|^ask::E(item=$src.firm.city,m=$src.age)), a9: $src.orders->map(o|^ask::E(item=$src.first,m=$src.orders->concatenate($o)->size())) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"maker":{"name":"Bic"}},{"id":13,"item":"cap","qty":5},{"id":12,"item":"ink","qty":1,"maker":{"name":"Pel"}}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":4,"first":"Di","last":"Poe","orders":[{"id":42,"item":"mug","qty":8,"maker":{"name":"Bic"}}]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]}]'; } }# ] ]; }
+@@q YJ q00 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q01 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q02 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item+'x')->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q03 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q04 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|'x')->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q05 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$m.name)->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q06 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->map(m|'x'))->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q07 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->toOne().name)->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q08 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q09 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.firm->map(f|'x')->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YJ q10 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$f.name)->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YJ q11 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$t.first)->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YJ q12 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q13 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, ]
+[3, Cy]
+[4, Di]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q14 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.age)->sum()],['k','v'])
+@@a
+[1, 60]
+[2, 0]
+[3, 12]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q15 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q16 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q17 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinStrings(',')],['k','v'])
+@@a
+[1, Ann]
+[2, ]
+[3, Cy]
+[4, Di]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@q YJ q18 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o.item)->joinStrings(',')],['k','v'])
+@@a
+[1, Annink,Annpen,Anncap]
+[2, ]
+[3, Cycup]
+[4, Dimug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q19 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->average()],['k','v'])
+@@a
+[1, 30.0]
+[2, null]
+[3, 12.0]
+[4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q20 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['k','v'])
+@@a
+[1, 9]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q21 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->limit(1)->map(o|$t.id)->sum()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 3]
+[4, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q22 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 0]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q23 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker.name=='Bic')->map(o|$t.id)->sum()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 0]
+[4, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ q24 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->concatenate($t.first)->size()],['k','v'])
+@@a
+[1, 4]
+[2, 1]
+[3, 2]
+[4, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ w1 ask::RT
+ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ w2 ask::RT
+ask::S.all()->filter(t|$t.orders->map(o|$t.age)->sum()>30)->project([t|$t.id],['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ w3 ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(o|$t.age)->sum()],[agg(t|$t.orders->map(o|$t.age)->sum(),y|$y->sum())],['a','b'])
+@@a
+[0, 0]
+[12, 12]
+[90, 90]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ w4 ask::RT
+ask::S.all()->groupBy([t|$t.firm.city],[agg(t|$t.orders->map(o|$t.firm.city)->size(),y|$y->sum())],['a','b'])
+@@a
+[Oslo, 1]
+[Rome, 3]
+[null, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.item,t|$t.a1.m],['k','i','m'])
+@@a
+[1, cap, 0]
+[1, ink, 2]
+[1, pen, 1]
+[2, null, null]
+[3, cup, 0]
+[4, mug, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a1s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.m->size(),t|$t.a1.m->sum(),t|$t.a1.item->joinStrings(','),t|$t.a1->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YJ a1t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.m->size(),t|$t.a1.m->sum(),t|$t.a1.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 3, pen,cap,ink]
+[2, 0, 0, ]
+[3, 1, 0, cup]
+[4, 1, 0, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a2.item,t|$t.a2.m],['k','i','m'])
+@@a
+[1, cap, 30]
+[1, ink, 30]
+[1, pen, 30]
+[2, null, null]
+[3, cup, 12]
+[4, mug, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a2s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a2.m->size(),t|$t.a2.m->sum(),t|$t.a2.item->joinStrings(','),t|$t.a2->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q YJ a2t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a2.m->size(),t|$t.a2.m->sum(),t|$t.a2.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 90, pen,cap,ink]
+[2, 0, 0, ]
+[3, 1, 12, cup]
+[4, 0, 0, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a3.item,t|$t.a3.m],['k','i','m'])
+@@a
+[1, cap, 1]
+[1, ink, 1]
+[1, pen, 1]
+[2, null, null]
+[3, cup, 3]
+[4, mug, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a3s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a3.m->size(),t|$t.a3.m->sum(),t|$t.a3.item->joinStrings(','),t|$t.a3->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YJ a3t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a3.m->size(),t|$t.a3.m->sum(),t|$t.a3.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 3, pen,cap,ink]
+[2, 0, 0, ]
+[3, 1, 3, cup]
+[4, 1, 4, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a4.item,t|$t.a4.m],['k','i','m'])
+@@a
+[1, Bic, null]
+[1, Pel, null]
+[1, null, null]
+[2, null, null]
+[3, Ikea, null]
+[4, Bic, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a4s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a4.m->size(),t|$t.a4.m->sum(),t|$t.a4.item->joinStrings(','),t|$t.a4->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YJ a4t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a4.m->size(),t|$t.a4.m->sum(),t|$t.a4.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 0, 0.0, Bic,Pel]
+[2, 0, 0.0, ]
+[3, 0, 0.0, Ikea]
+[4, 0, 0.0, Bic]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a5.item,t|$t.a5.m],['k','i','m'])
+@@a
+[1, cap, 40]
+[1, ink, 8]
+[1, pen, 16]
+[2, null, null]
+[3, cup, 900]
+[4, mug, 64]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a5s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a5.m->size(),t|$t.a5.m->sum(),t|$t.a5.item->joinStrings(','),t|$t.a5->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YJ a5t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a5.m->size(),t|$t.a5.m->sum(),t|$t.a5.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 64, pen,cap,ink]
+[2, 0, 0, ]
+[3, 1, 900, cup]
+[4, 1, 64, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a6.item,t|$t.a6.m],['k','i','m'])
+@@a
+[1, Ann, 8]
+[1, Ann, 8]
+[2, null, null]
+[3, Cy, 30]
+[4, Di, 8]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@q YJ a6s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a6.m->size(),t|$t.a6.m->sum(),t|$t.a6.item->joinStrings(','),t|$t.a6->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q YJ a6t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a6.m->size(),t|$t.a6.m->sum(),t|$t.a6.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 2, 16, Ann,Ann]
+[2, 0, 0, ]
+[3, 1, 30, Cy]
+[4, 1, 8, Di]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a7b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a7.item,t|$t.a7.m],['k','i','m'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q YJ a7s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a7.m->size(),t|$t.a7.m->sum(),t|$t.a7.item->joinStrings(','),t|$t.a7->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q YJ a7t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a7.m->size(),t|$t.a7.m->sum(),t|$t.a7.item->joinStrings(',')],['k','s','m','j'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q YJ a8b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a8.item,t|$t.a8.m],['k','i','m'])
+@@a
+[1, Rome, 30]
+[1, Rome, 30]
+[1, Rome, 30]
+[2, null, null]
+[3, Oslo, 12]
+[4, null, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a8s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a8.m->size(),t|$t.a8.m->sum(),t|$t.a8.item->joinStrings(','),t|$t.a8->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q YJ a8t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a8.m->size(),t|$t.a8.m->sum(),t|$t.a8.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 90, Rome,Rome,Rome]
+[2, 0, 0, ]
+[3, 1, 12, Oslo]
+[4, 0, 0, ]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ a9b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a9.item,t|$t.a9.m],['k','i','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q YJ a9s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a9.m->size(),t|$t.a9.m->sum(),t|$t.a9.item->joinStrings(','),t|$t.a9->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q YJ a9t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a9.m->size(),t|$t.a9.m->sum(),t|$t.a9.item->joinStrings(',')],['k','s','m','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed YT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+MK|Bic
+MK|Pel
+MK|Ikea
+FI|Acme|Rome
+ORD|11|1|pen|2|Bic
+ORD|12|1|ink|1|Pel
+FI|Bolt|Oslo
+ORD|13|1|cap|5|null
+PE|4|Di|Poe|null|null
+ORD|41|4|null|7|null
+ORD|42|4|mug|8|Bic
+ORD|31|3|cup|30|Ikea
+@@model YT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; a1: ask::E[*]; a2: ask::E[*]; a3: ask::E[*]; a4: ask::E[*]; a5: ask::E[*]; a6: ask::E[*]; a7: ask::E[*]; a8: ask::E[*]; a9: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, a1: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>$o.qty)->size())), a2: $src.orders->map(o|^ask::E(item=$o.item,m=$src.age)), a3: $src.orders->map(o|^ask::E(item=$o.item,m=if($o.qty>1,|$src.id,|$o.qty))), a4: $src.orders->map(o|^ask::E(item=$o.maker.name,all=$o.maker.name)), a5: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$z.qty*$o.qty)->sum())), a6: $src.orders->filter(z|$z.qty>1)->map(o|^ask::E(item=$src.first,m=$src.orders.qty->sum())), a7: $src.orders.item->filter(i|$i!='pen')->map(i|^ask::E(item=$i,m=$src.orders->size())), a8: $src.orders->map(o|^ask::E(item=$src.firm.city,m=$src.age)), a9: $src.orders->map(o|^ask::E(item=$src.first,m=$src.orders->concatenate($o)->size())) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join OM (ORD.MK = MK.NAME) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q YT q00 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q01 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q02 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item+'x')->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 2]
+@@q YT q03 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q04 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|'x')->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q05 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$m.name)->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q06 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->map(m|'x'))->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q07 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->toOne().name)->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q08 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q09 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.firm->map(f|'x')->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YT q10 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$f.name)->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YT q11 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$t.first)->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YT q12 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT q13 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->joinStrings(',')],['k','v'])
+@@a
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+@@q YT q14 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.age)->sum()],['k','v'])
+@@a
+[1, 60]
+[2, null]
+[3, 12]
+[4, null]
+@@q YT q15 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q YT q16 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()],['k','v'])
+@@a
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q YT q17 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinStrings(',')],['k','v'])
+@@a
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q YT q18 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o.item)->joinStrings(',')],['k','v'])
+@@a
+[1, Annink,Annpen,Anncap]
+[2, null]
+[3, Cycup]
+[4, Di,Dimug]
+@@q YT q19 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->average()],['k','v'])
+@@a
+[1, 30.0]
+[2, null]
+[3, 12.0]
+[4, null]
+@@q YT q20 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['k','v'])
+@@a
+[1, 9]
+[2, null]
+[3, 1]
+[4, 4]
+@@q YT q21 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->limit(1)->map(o|$t.id)->sum()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, 3]
+[4, 4]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@q YT q22 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())->max()],['k','v'])
+@@a
+[1, 2]
+[2, null]
+[3, 0]
+[4, 1]
+@@q YT q23 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker.name=='Bic')->map(o|$t.id)->sum()],['k','v'])
+@@a
+[1, 1]
+[2, null]
+[3, null]
+[4, 4]
+@@q YT q24 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders.item->concatenate($t.first)->size()],['k','v'])
+@@a
+[1, 4]
+[2, 1]
+[3, 2]
+[4, 2]
+@@q YT w1 ask::RT
+ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],['k'])
+@@a
+@@q YT w2 ask::RT
+ask::S.all()->filter(t|$t.orders->map(o|$t.age)->sum()>30)->project([t|$t.id],['k'])
+@@a
+[1]
+@@q YT w3 ask::RT
+ask::S.all()->groupBy([t|$t.orders->map(o|$t.age)->sum()],[agg(t|$t.orders->map(o|$t.age)->sum(),y|$y->sum())],['a','b'])
+@@a
+[12, 12]
+[90, 90]
+[null, null]
+@@q YT w4 ask::RT
+ask::S.all()->groupBy([t|$t.firm.city],[agg(t|$t.orders->map(o|$t.firm.city)->size(),y|$y->sum())],['a','b'])
+@@a
+[Oslo, 1]
+[Rome, 3]
+[null, 0]
+@@q YT a1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.item,t|$t.a1.m],['k','i','m'])
+@@a
+[1, cap, 0]
+[1, ink, 2]
+[1, pen, 1]
+[2, null, null]
+[3, cup, 0]
+[4, mug, 0]
+[4, null, 1]
+@@q YT a1s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.m->size(),t|$t.a1.m->sum(),t|$t.a1.item->joinStrings(','),t|$t.a1->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YT a1t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.m->size(),t|$t.a1.m->sum(),t|$t.a1.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 3, pen,ink,cap]
+[2, 0, null, null]
+[3, 1, 0, cup]
+[4, 2, 1, mug]
+@@q YT a2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a2.item,t|$t.a2.m],['k','i','m'])
+@@a
+[1, cap, 30]
+[1, ink, 30]
+[1, pen, 30]
+[2, null, null]
+[3, cup, 12]
+[4, mug, null]
+[4, null, null]
+@@q YT a2s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a2.m->size(),t|$t.a2.m->sum(),t|$t.a2.item->joinStrings(','),t|$t.a2->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+@@q YT a2t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a2.m->size(),t|$t.a2.m->sum(),t|$t.a2.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 90, pen,ink,cap]
+[2, 0, null, null]
+[3, 1, 12, cup]
+[4, 0, null, mug]
+@@q YT a3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a3.item,t|$t.a3.m],['k','i','m'])
+@@a
+[1, cap, 1]
+[1, ink, 1]
+[1, pen, 1]
+[2, null, null]
+[3, cup, 3]
+[4, mug, 4]
+[4, null, 4]
+@@q YT a3s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a3.m->size(),t|$t.a3.m->sum(),t|$t.a3.item->joinStrings(','),t|$t.a3->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YT a3t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a3.m->size(),t|$t.a3.m->sum(),t|$t.a3.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 3, pen,ink,cap]
+[2, 0, null, null]
+[3, 1, 3, cup]
+[4, 2, 8, mug]
+@@q YT a4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a4.item,t|$t.a4.m],['k','i','m'])
+@@a
+[1, Bic, null]
+[1, Pel, null]
+[1, null, null]
+[2, null, null]
+[3, Ikea, null]
+[4, Bic, null]
+[4, null, null]
+@@q YT a4s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a4.m->size(),t|$t.a4.m->sum(),t|$t.a4.item->joinStrings(','),t|$t.a4->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YT a4t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a4.m->size(),t|$t.a4.m->sum(),t|$t.a4.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 0, null, Bic,Pel]
+[2, 0, null, null]
+[3, 0, null, Ikea]
+[4, 0, null, Bic]
+@@on h2
+!! DataError: SUM or AVG on wrong data type for "SUM(NULL)"
+@@q YT a5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a5.item,t|$t.a5.m],['k','i','m'])
+@@a
+[1, cap, 40]
+[1, ink, 8]
+[1, pen, 16]
+[2, null, null]
+[3, cup, 900]
+[4, mug, 120]
+[4, null, 105]
+@@q YT a5s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a5.m->size(),t|$t.a5.m->sum(),t|$t.a5.item->joinStrings(','),t|$t.a5->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+@@q YT a5t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a5.m->size(),t|$t.a5.m->sum(),t|$t.a5.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 64, pen,ink,cap]
+[2, 0, null, null]
+[3, 1, 900, cup]
+[4, 2, 225, mug]
+@@q YT a6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a6.item,t|$t.a6.m],['k','i','m'])
+@@a
+[1, Ann, 8]
+[1, Ann, 8]
+[2, null, null]
+[3, Cy, 30]
+[4, Di, 15]
+[4, Di, 15]
+@@q YT a6s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a6.m->size(),t|$t.a6.m->sum(),t|$t.a6.item->joinStrings(','),t|$t.a6->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q YT a6t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a6.m->size(),t|$t.a6.m->sum(),t|$t.a6.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 2, 16, Ann,Ann]
+[2, 0, null, null]
+[3, 1, 30, Cy]
+[4, 2, 30, Di,Di]
+@@q YT a7b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a7.item,t|$t.a7.m],['k','i','m'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q YT a7s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a7.m->size(),t|$t.a7.m->sum(),t|$t.a7.item->joinStrings(','),t|$t.a7->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class query under TypedMap is not resolvable yet (H2 vocabulary)
+@@q YT a7t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a7.m->size(),t|$t.a7.m->sum(),t|$t.a7.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 2, 6, ink,cap]
+[2, 0, null, null]
+[3, 1, 1, cup]
+[4, 1, 2, mug]
+@@q YT a8b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a8.item,t|$t.a8.m],['k','i','m'])
+@@a
+[1, Rome, 30]
+[1, Rome, 30]
+[1, Rome, 30]
+[2, null, null]
+[3, Oslo, 12]
+[4, null, null]
+[4, null, null]
+@@q YT a8s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a8.m->size(),t|$t.a8.m->sum(),t|$t.a8.item->joinStrings(','),t|$t.a8->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q YT a8t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a8.m->size(),t|$t.a8.m->sum(),t|$t.a8.item->joinStrings(',')],['k','s','m','j'])
+@@a
+[1, 3, 90, Rome,Rome,Rome]
+[2, 0, null, null]
+[3, 1, 12, Oslo]
+[4, 0, null, null]
+@@q YT a9b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a9.item,t|$t.a9.m],['k','i','m'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q YT a9s ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a9.m->size(),t|$t.a9.m->sum(),t|$t.a9.item->joinStrings(','),t|$t.a9->size()],['k','s','m','j','n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q YT a9t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a9.m->size(),t|$t.a9.m->sum(),t|$t.a9.item->joinStrings(',')],['k','s','m','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model YJ_2
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; a1: ask::E[*]; a2: ask::E[*]; a3: ask::E[*]; a4: ask::E[*]; a5: ask::E[*]; a6: ask::E[*]; a7: ask::E[*]; a8: ask::E[*]; a9: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, a1: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>$o.qty)->size())), a2: $src.orders->map(o|^ask::E(item=$o.item,m=$src.age)), a3: $src.orders->map(o|^ask::E(item=$o.item,m=if($o.qty>1,|$src.id,|$o.qty))), a4: $src.orders->map(o|^ask::E(item=$o.maker.name->toOne(),all=$o.maker.name)), a5: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$z.qty*$o.qty)->sum())), a6: $src.orders->filter(z|$z.qty>1)->map(o|^ask::E(item=$src.first,m=$src.orders.qty->sum())), a7: $src.orders.item->filter(i|$i!='pen')->map(i|^ask::E(item=$i,m=$src.orders->size())), a8: $src.orders->map(o|^ask::E(item=$src.firm.city->toOne(),m=$src.age)), a9: $src.orders->map(o|^ask::E(item=$src.first,m=$src.orders->concatenate($o)->size())) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"maker":{"name":"Bic"}},{"id":13,"item":"cap","qty":5},{"id":12,"item":"ink","qty":1,"maker":{"name":"Pel"}}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":4,"first":"Di","last":"Poe","orders":[{"id":42,"item":"mug","qty":8,"maker":{"name":"Bic"}}]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]}]'; } }# ] ]; }
+@@q YJ_2 a ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 a2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->joinStrings(',')],['k','v'])
+@@a
+[1, pen,cap,ink]
+[2, ]
+[3, cup]
+[4, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 a3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)],['k','v'])
+@@a
+[1, cap]
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 a4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->toUpper())->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 a5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->count()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 a6 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->isEmpty()],['k','v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())],['k','v'])
+@@a
+[1, Bic]
+[1, Pel]
+[1, null]
+[2, null]
+[3, Ikea]
+[4, Bic]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 b2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->joinStrings(',')],['k','v'])
+@@a
+[1, Bic,Pel]
+[2, ]
+[3, Ikea]
+[4, Bic]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 b3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 b4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker->isEmpty())->map(o|$o.maker.name->toOne())->size()],['k','v'])
+@@a
+[1, 0]
+[2, 0]
+[3, 0]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 c ask::RT
+ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 c0 ask::RT
+ask::S.all()->filter(t|$t.orders.item->size()==2)->project([t|$t.id],['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 d ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty/0)->size()],['k','v'])
+@@a
+!! DataError: Division by zero
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_2 e ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.item->size(),t|$t.a1.item->joinStrings(',')],['k','s','j'])
+@@a
+[1, 3, pen,cap,ink]
+[2, 0, ]
+[3, 1, cup]
+[4, 1, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed YT_2
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+MK|Bic
+MK|Pel
+MK|Ikea
+FI|Acme|Rome
+ORD|11|1|pen|2|Bic
+ORD|12|1|ink|1|Pel
+FI|Bolt|Oslo
+ORD|13|1|cap|5|null
+PE|4|Di|Poe|null|null
+ORD|41|4|null|7|null
+ORD|42|4|mug|8|Bic
+ORD|31|3|cup|30|Ikea
+@@model YT_2
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; a1: ask::E[*]; a2: ask::E[*]; a3: ask::E[*]; a4: ask::E[*]; a5: ask::E[*]; a6: ask::E[*]; a7: ask::E[*]; a8: ask::E[*]; a9: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, a1: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>$o.qty)->size())), a2: $src.orders->map(o|^ask::E(item=$o.item,m=$src.age)), a3: $src.orders->map(o|^ask::E(item=$o.item,m=if($o.qty>1,|$src.id,|$o.qty))), a4: $src.orders->map(o|^ask::E(item=$o.maker.name->toOne(),all=$o.maker.name)), a5: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$z.qty*$o.qty)->sum())), a6: $src.orders->filter(z|$z.qty>1)->map(o|^ask::E(item=$src.first,m=$src.orders.qty->sum())), a7: $src.orders.item->filter(i|$i!='pen')->map(i|^ask::E(item=$i,m=$src.orders->size())), a8: $src.orders->map(o|^ask::E(item=$src.firm.city->toOne(),m=$src.age)), a9: $src.orders->map(o|^ask::E(item=$src.first,m=$src.orders->concatenate($o)->size())) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join OM (ORD.MK = MK.NAME) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q YT_2 a ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT_2 a2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->joinStrings(',')],['k','v'])
+@@a
+[1, pen,ink,cap]
+[2, null]
+[3, cup]
+[4, mug]
+@@q YT_2 a3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)],['k','v'])
+@@a
+[1, cap]
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, mug]
+[4, null]
+@@q YT_2 a4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->toUpper())->size()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT_2 a5 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->count()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT_2 a6 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->isEmpty()],['k','v'])
+@@a
+[1, false]
+[2, true]
+[3, false]
+[4, false]
+@@q YT_2 b ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())],['k','v'])
+@@a
+[1, Bic]
+[1, Pel]
+[1, null]
+[2, null]
+[3, Ikea]
+[4, Bic]
+[4, null]
+@@q YT_2 b2 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->joinStrings(',')],['k','v'])
+@@a
+[1, Bic,Pel]
+[2, null]
+[3, Ikea]
+[4, Bic]
+@@q YT_2 b3 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q YT_2 b4 ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker->isEmpty())->map(o|$o.maker.name->toOne())->size()],['k','v'])
+@@a
+[1, 0]
+[2, 0]
+[3, 0]
+[4, 0]
+@@q YT_2 c ask::RT
+ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],['k'])
+@@a
+@@q YT_2 c0 ask::RT
+ask::S.all()->filter(t|$t.orders.item->size()==2)->project([t|$t.id],['k'])
+@@a
+@@q YT_2 d ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty/0)->size()],['k','v'])
+@@a
+!! DataError: Division by zero
+@@q YT_2 e ask::RT
+ask::T.all()->project([t|$t.k,t|$t.a1.item->size(),t|$t.a1.item->joinStrings(',')],['k','s','j'])
+@@a
+[1, 3, pen,ink,cap]
+[2, 0, null]
+[3, 1, cup]
+[4, 1, mug]
+@@model YJ_3
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; b1: ask::E[*]; b2: ask::E[*]; b3: ask::E[*]; b4: ask::E[*]; b5: ask::E[*]; b6: ask::E[*]; b7: ask::E[*]; b8: ask::E[*]; b9: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, b1: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$src.orders.qty)->sum())), b2: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>1)->map(z|$src.orders.id)->sum())), b3: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders.maker->map(z|$src.orders.qty)->size())), b4: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$src.id)->sum())), b5: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$o.id)->sum())), b6: $src.orders->map(o|^ask::E(item=if($src.orders.item->contains($o.item),|$src.first,|$o.item),m=$src.orders->map(z|$src.age)->sum())), b7: $src.orders->filter(o|$src.orders->map(z|$src.orders.qty)->sum()>5)->map(o|^ask::E(item=$o.item,m=$o.qty)), b8: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$z.qty+$src.orders.qty->sum())->sum())), b9: $src.orders->map(o|^ask::E(item=$o.item,m=[$o.qty,$src.age->toOne()]->sum())) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","age":30,"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"maker":{"name":"Bic"}},{"id":13,"item":"cap","qty":5},{"id":12,"item":"ink","qty":1,"maker":{"name":"Pel"}}]},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":4,"first":"Di","last":"Poe","orders":[{"id":42,"item":"mug","qty":8,"maker":{"name":"Bic"}}]},{"id":3,"first":"Cy","last":"Fox","age":12,"firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]}]'; } }# ] ]; }
+@@q YJ_3 b1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b1.item,t|$t.b1.m],['k','i','m'])
+@@a
+[1, cap, 24]
+[1, ink, 24]
+[1, pen, 24]
+[2, null, null]
+[3, cup, 30]
+[4, mug, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b1m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b1.m],['k','m'])
+@@a
+[1, 24]
+[1, 24]
+[1, 24]
+[2, null]
+[3, 30]
+[4, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b1t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b1.m->sum()],['k','s'])
+@@a
+[1, 72]
+[2, 0]
+[3, 30]
+[4, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b1g ask::RT
+ask::T.all()->filter(t|$t.b1.m->sum()>3)->groupBy([t|$t.b1.m->max()],[agg(t|$t.b1.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[24, 72]
+[30, 30]
+[8, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b2.item,t|$t.b2.m],['k','i','m'])
+@@a
+[1, cap, 72]
+[1, ink, 72]
+[1, pen, 72]
+[2, null, null]
+[3, cup, 31]
+[4, mug, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b2m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b2.m],['k','m'])
+@@a
+[1, 72]
+[1, 72]
+[1, 72]
+[2, null]
+[3, 31]
+[4, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b2t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b2.m->sum()],['k','s'])
+@@a
+[1, 216]
+[2, 0]
+[3, 31]
+[4, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b2g ask::RT
+ask::T.all()->filter(t|$t.b2.m->sum()>3)->groupBy([t|$t.b2.m->max()],[agg(t|$t.b2.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[31, 31]
+[42, 42]
+[72, 216]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b3.item,t|$t.b3.m],['k','i','m'])
+@@a
+[1, cap, 6]
+[1, ink, 6]
+[1, pen, 6]
+[2, null, null]
+[3, cup, 1]
+[4, mug, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b3m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b3.m],['k','m'])
+@@a
+[1, 6]
+[1, 6]
+[1, 6]
+[2, null]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b3t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b3.m->sum()],['k','s'])
+@@a
+[1, 18]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b3g ask::RT
+ask::T.all()->filter(t|$t.b3.m->sum()>3)->groupBy([t|$t.b3.m->max()],[agg(t|$t.b3.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[6, 18]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b4.item,t|$t.b4.m],['k','i','m'])
+@@a
+[1, cap, 3]
+[1, ink, 3]
+[1, pen, 3]
+[2, null, null]
+[3, cup, 3]
+[4, mug, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b4m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b4.m],['k','m'])
+@@a
+[1, 3]
+[1, 3]
+[1, 3]
+[2, null]
+[3, 3]
+[4, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b4t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b4.m->sum()],['k','s'])
+@@a
+[1, 9]
+[2, 0]
+[3, 3]
+[4, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b4g ask::RT
+ask::T.all()->filter(t|$t.b4.m->sum()>3)->groupBy([t|$t.b4.m->max()],[agg(t|$t.b4.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[3, 9]
+[4, 4]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b5.item,t|$t.b5.m],['k','i','m'])
+@@a
+[1, cap, 39]
+[1, ink, 36]
+[1, pen, 33]
+[2, null, null]
+[3, cup, 31]
+[4, mug, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b5m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b5.m],['k','m'])
+@@a
+[1, 33]
+[1, 36]
+[1, 39]
+[2, null]
+[3, 31]
+[4, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b5t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b5.m->sum()],['k','s'])
+@@a
+[1, 108]
+[2, 0]
+[3, 31]
+[4, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b5g ask::RT
+ask::T.all()->filter(t|$t.b5.m->sum()>3)->groupBy([t|$t.b5.m->max()],[agg(t|$t.b5.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[31, 31]
+[39, 108]
+[42, 42]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b6.item,t|$t.b6.m],['k','i','m'])
+@@a
+[1, Ann, 90]
+[1, Ann, 90]
+[1, Ann, 90]
+[2, null, null]
+[3, Cy, 12]
+[4, Di, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b6m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b6.m],['k','m'])
+@@a
+[1, 90]
+[1, 90]
+[1, 90]
+[2, null]
+[3, 12]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b6t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b6.m->sum()],['k','s'])
+@@a
+[1, 270]
+[2, 0]
+[3, 12]
+[4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b6g ask::RT
+ask::T.all()->filter(t|$t.b6.m->sum()>3)->groupBy([t|$t.b6.m->max()],[agg(t|$t.b6.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[12, 12]
+[90, 270]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b7b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b7.item,t|$t.b7.m],['k','i','m'])
+@@a
+!! NotImplementedException: correlated filtered navigation 'orders' is not supported on the navigate-step chain route yet (the predicate reads the outer row)
+@@q YJ_3 b7m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b7.m],['k','m'])
+@@a
+[1, 1]
+[1, 2]
+[1, 5]
+[2, null]
+[3, 30]
+[4, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b7t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b7.m->sum()],['k','s'])
+@@a
+[1, 8]
+[2, 0]
+[3, 30]
+[4, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b7g ask::RT
+ask::T.all()->filter(t|$t.b7.m->sum()>3)->groupBy([t|$t.b7.m->max()],[agg(t|$t.b7.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[30, 30]
+[5, 8]
+[8, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b8b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b8.item,t|$t.b8.m],['k','i','m'])
+@@a
+[1, cap, 32]
+[1, ink, 32]
+[1, pen, 32]
+[2, null, null]
+[3, cup, 60]
+[4, mug, 16]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b8m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b8.m],['k','m'])
+@@a
+[1, 32]
+[1, 32]
+[1, 32]
+[2, null]
+[3, 60]
+[4, 16]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b8t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b8.m->sum()],['k','s'])
+@@a
+[1, 96]
+[2, 0]
+[3, 60]
+[4, 16]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b8g ask::RT
+ask::T.all()->filter(t|$t.b8.m->sum()>3)->groupBy([t|$t.b8.m->max()],[agg(t|$t.b8.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[16, 16]
+[32, 96]
+[60, 60]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b9b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b9.item,t|$t.b9.m],['k','i','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many navigation is not supported yet
+@@q YJ_3 b9m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b9.m],['k','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many navigation is not supported yet
+@@q YJ_3 b9t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b9.m->sum()],['k','s'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 b9g ask::RT
+ask::T.all()->filter(t|$t.b9.m->sum()>3)->groupBy([t|$t.b9.m->max()],[agg(t|$t.b9.m->sum(),y|$y->sum())],['a','b'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q YJ_3 pp ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->sum()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YJ_3 pq ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@seed YT_3
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|null
+PE|3|Cy|Fox|12|Bolt
+MK|Bic
+MK|Pel
+MK|Ikea
+FI|Acme|Rome
+ORD|11|1|pen|2|Bic
+ORD|12|1|ink|1|Pel
+FI|Bolt|Oslo
+ORD|13|1|cap|5|null
+PE|4|Di|Poe|null|null
+ORD|41|4|null|7|null
+ORD|42|4|mug|8|Bic
+ORD|31|3|cup|30|Ikea
+@@model YT_3
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; maker: ask::SM[0..1]; } Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; b1: ask::E[*]; b2: ask::E[*]; b3: ask::E[*]; b4: ask::E[*]; b5: ask::E[*]; b6: ask::E[*]; b7: ask::E[*]; b8: ask::E[*]; b9: ask::E[*]; } Class ask::E { all: String[*]; item: String[0..1]; m: Number[0..1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, b1: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$src.orders.qty)->sum())), b2: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->filter(z|$z.qty>1)->map(z|$src.orders.id)->sum())), b3: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders.maker->map(z|$src.orders.qty)->size())), b4: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$src.id)->sum())), b5: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$o.id)->sum())), b6: $src.orders->map(o|^ask::E(item=if($src.orders.item->contains($o.item),|$src.first,|$o.item),m=$src.orders->map(z|$src.age)->sum())), b7: $src.orders->filter(o|$src.orders->map(z|$src.orders.qty)->sum()>5)->map(o|^ask::E(item=$o.item,m=$o.qty)), b8: $src.orders->map(o|^ask::E(item=$o.item,m=$src.orders->map(z|$z.qty+$src.orders.qty->sum())->sum())), b9: $src.orders->map(o|^ask::E(item=$o.item,m=[$o.qty,$src.age->toOne()]->sum())) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, age: [ask::DB]PE.AGE, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), AGE INTEGER, FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join OM (ORD.MK = MK.NAME) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q YT_3 b1b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b1.item,t|$t.b1.m],['k','i','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b1m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b1.m],['k','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b1t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b1.m->sum()],['k','s'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b1g ask::RT
+ask::T.all()->filter(t|$t.b1.m->sum()>3)->groupBy([t|$t.b1.m->max()],[agg(t|$t.b1.m->sum(),y|$y->sum())],['a','b'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b2b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b2.item,t|$t.b2.m],['k','i','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b2m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b2.m],['k','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b2t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b2.m->sum()],['k','s'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b2g ask::RT
+ask::T.all()->filter(t|$t.b2.m->sum()>3)->groupBy([t|$t.b2.m->max()],[agg(t|$t.b2.m->sum(),y|$y->sum())],['a','b'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b3b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b3.item,t|$t.b3.m],['k','i','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b3m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b3.m],['k','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b3t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b3.m->sum()],['k','s'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b3g ask::RT
+ask::T.all()->filter(t|$t.b3.m->sum()>3)->groupBy([t|$t.b3.m->max()],[agg(t|$t.b3.m->sum(),y|$y->sum())],['a','b'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b4b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b4.item,t|$t.b4.m],['k','i','m'])
+@@a
+[1, cap, 3]
+[1, ink, 3]
+[1, pen, 3]
+[2, null, null]
+[3, cup, 3]
+[4, mug, 8]
+[4, null, 8]
+@@q YT_3 b4m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b4.m],['k','m'])
+@@a
+[1, 3]
+[1, 3]
+[1, 3]
+[2, null]
+[3, 3]
+[4, 8]
+[4, 8]
+@@q YT_3 b4t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b4.m->sum()],['k','s'])
+@@a
+[1, 9]
+[2, null]
+[3, 3]
+[4, 16]
+@@q YT_3 b4g ask::RT
+ask::T.all()->filter(t|$t.b4.m->sum()>3)->groupBy([t|$t.b4.m->max()],[agg(t|$t.b4.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[3, 9]
+[8, 16]
+@@q YT_3 b5b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b5.item,t|$t.b5.m],['k','i','m'])
+@@a
+[1, cap, 39]
+[1, ink, 36]
+[1, pen, 33]
+[2, null, null]
+[3, cup, 31]
+[4, mug, 84]
+[4, null, 82]
+@@q YT_3 b5m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b5.m],['k','m'])
+@@a
+[1, 33]
+[1, 36]
+[1, 39]
+[2, null]
+[3, 31]
+[4, 82]
+[4, 84]
+@@q YT_3 b5t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b5.m->sum()],['k','s'])
+@@a
+[1, 108]
+[2, null]
+[3, 31]
+[4, 166]
+@@q YT_3 b5g ask::RT
+ask::T.all()->filter(t|$t.b5.m->sum()>3)->groupBy([t|$t.b5.m->max()],[agg(t|$t.b5.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[31, 31]
+[39, 108]
+[84, 166]
+@@q YT_3 b6b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b6.item,t|$t.b6.m],['k','i','m'])
+@@a
+[1, Ann, 90]
+[1, Ann, 90]
+[1, Ann, 90]
+[2, null, null]
+[3, Cy, 12]
+[4, Di, null]
+[4, null, null]
+@@q YT_3 b6m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b6.m],['k','m'])
+@@a
+[1, 90]
+[1, 90]
+[1, 90]
+[2, null]
+[3, 12]
+[4, null]
+[4, null]
+@@q YT_3 b6t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b6.m->sum()],['k','s'])
+@@a
+[1, 270]
+[2, null]
+[3, 12]
+[4, null]
+@@q YT_3 b6g ask::RT
+ask::T.all()->filter(t|$t.b6.m->sum()>3)->groupBy([t|$t.b6.m->max()],[agg(t|$t.b6.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[12, 12]
+[90, 270]
+@@q YT_3 b7b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b7.item,t|$t.b7.m],['k','i','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b7m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b7.m],['k','m'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b7t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b7.m->sum()],['k','s'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b7g ask::RT
+ask::T.all()->filter(t|$t.b7.m->sum()>3)->groupBy([t|$t.b7.m->max()],[agg(t|$t.b7.m->sum(),y|$y->sum())],['a','b'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b8b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b8.item,t|$t.b8.m],['k','i','m'])
+@@a
+[1, cap, 32]
+[1, ink, 32]
+[1, pen, 32]
+[2, null, null]
+[3, cup, 60]
+[4, mug, 45]
+[4, null, 45]
+@@q YT_3 b8m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b8.m],['k','m'])
+@@a
+[1, 32]
+[1, 32]
+[1, 32]
+[2, null]
+[3, 60]
+[4, 45]
+[4, 45]
+@@q YT_3 b8t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b8.m->sum()],['k','s'])
+@@a
+[1, 96]
+[2, null]
+[3, 60]
+[4, 90]
+@@q YT_3 b8g ask::RT
+ask::T.all()->filter(t|$t.b8.m->sum()>3)->groupBy([t|$t.b8.m->max()],[agg(t|$t.b8.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[32, 96]
+[45, 90]
+[60, 60]
+@@q YT_3 b9b ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b9.item,t|$t.b9.m],['k','i','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many navigation is not supported yet
+@@q YT_3 b9m ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b9.m],['k','m'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many navigation is not supported yet
+@@q YT_3 b9t ask::RT
+ask::T.all()->project([t|$t.k,t|$t.b9.m->sum()],['k','s'])
+@@a
+[1, 98]
+[2, null]
+[3, 42]
+[4, 15]
+@@q YT_3 b9g ask::RT
+ask::T.all()->filter(t|$t.b9.m->sum()>3)->groupBy([t|$t.b9.m->max()],[agg(t|$t.b9.m->sum(),y|$y->sum())],['a','b'])
+@@a
+[35, 98]
+[42, 42]
+[8, 15]
+@@q YT_3 pp ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->sum()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 pq ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->size()],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 pf ask::RT
+ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==24)->project([t|$t.id],['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 pf3 ask::RT
+ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==15)->project([t|$t.id],['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 pj ask::RT
+ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.item)->joinStrings(',')],['k','v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q YT_3 b1f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,b1{item,m}}}#)->serialize(#{ask::T{k,b1{item,m}}}#)
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'b1' makes of a list and of the list's owner together, which is not supported yet

@@ -1,0 +1,47 @@
+lists, main on SQLite: ERROR 29, WRONG 84, missing 1, named 57, ok 421, rule 10
+                col     size    joined  none    holds   several twice   grouped sum     rows    rowsLis rowsOne rowsSiz
+Step            ..      ..      X.      ..      ..      ..      ..      ..                                             
+StepNum         ..      ..              ..      ..      ..      ..      ..      X.                                     
+Lacking         ~~      ..      X.      ..      ..      ..      ..      ..                                             
+Filtered        ..      ..      X.      ..      ..      ..      ..      ..                                             
+FilteredNone    ..      ..      X.      ..      ..      ..      ..      ..                                             
+FilterLacks     ..      ..      X.      ..      ..      ..      ..      ..                                             
+FilterHop       ..      ..      X.      ..      ..      ..      ..      ..                                             
+FilterHas       ..      ..      X.      ..      ..      ..      ..      ..                                             
+FilterOwner     ..      ..      X.      ..      ..      ..      ..      ..                                             
+Mapped          ..      ..      X.      ..      ..      ..      ..      ..                                             
+MappedOwner     ..      ..      X.      ..      ..      ..      ..      ..                                             
+MappedNum       ..      ..              ..      ..      ..      ..      ..      X.                                     
+TwoSteps        ~~      ..      X.      ..      ..      ..      ..      ..                                             
+ListInList      ~~      ..      X.      ..      ..      ..      ..      ..                                             
+InnerWithOuter  ~~      ..      X.      ..      ..      ..      ..      ..                                             
+InnerSize       ..      ..              ..      ..      ..      ..      ..      X.                                     
+InnerFilter     ..      ..      X.      ..      ..      ..      ..      ..                                             
+Sorted          rr      ..      X.      ..      ..      ..      ..      ..                                             
+SortedFirst     r.      ..      X.      ..      .E      ..      ..      ..                                             
+Cut             rr      ..      X.      ..      ..      ..      ..      ..                                             
+Dropped         rr      ..      X.      ..      ..      ..      ..      ..                                             
+Distinct        EE      ..              ..      ..      ..      ..      ..                                             
+Again           ..      XX              ..      ..      EE      XX      EE      X.                                     
+AgainItems      XX      XX      XX      ..      ..      EE      XX      EE                                             
+AgainNums       XX      XX              ..      ..      EE      XX      EE      XX                                     
+AgainFiltered   XX      XX      X.      ..      ..      EE      XX      EE                                             
+AgainKept       EE      ..      X.      ..      ..      ..      ..      ..                                             
+AgainAfterFilter ..      XX      XX      ..      ..      EE      XX      EE                                             
+Under           ~~      rr      rr      EE      EE      rr      rr      rr                                             
+TwoLists        ..      ..      X.      ..      ..      ..      ..      ..                                             
+WithOwner       XX      ..      rr      ..      ..      ..      ..      ..                                             
+Written         XX      ..      ..      ..      ..      ..      ..      ..                                             
+One             ..      ..      ..      ..      ..      ..      ..      ..                                             
+RowsStep                                                                                Xr      Xr      Xr      Xr     
+RowsStepFilter                                                                          .r      .r      .r      .r     
+RowsFilterStep                                                                          Xr      Xr      Xr      Xr     
+RowsMap                                                                                 Xr      Xr      Xr      Xr     
+RowsStepStep                                                                            Xr                             
+RowsStepOne                                                                             Xr                             
+RowsSortStep                                                                            Xr      .r      .r      .r     
+RowsCutStep                                                                             Xr      Xr      Xr      Xr     
+RowsStepCut                                                                             .r      -r      .r      .r     
+RowsStepFirst                                                                           .r      .r      .r      .r     
+RowsStepDrop                                                                            Xr      Xr      Xr      Xr     
+(each cell: tables, records.  . right   X wrong   r refused by name   E fails otherwise   ~ a row of nothing more than Pure, the join rule   - left out)

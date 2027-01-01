@@ -1,7 +1,6 @@
 package com.legend.compiler.spec;
 
 import com.legend.builtin.Pure;
-import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.error.TypeInferenceException;
@@ -9,7 +8,6 @@ import com.legend.error.TypeInferenceException;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedSpec;
-import com.legend.model.FunctionId;
 import com.legend.protocol.spec.AppliedFunction;
 import com.legend.protocol.spec.ColSpec;
 import com.legend.protocol.spec.ColSpecArray;
@@ -87,10 +85,7 @@ final class ReadChecker {
             lo += b.lower();
             hi = hi == null || b.upper() == null ? null : hi + b.upper();
         }
-        FunctionId id = FunctionId.of(Pure.READ__T_1__COL_SPEC_ARRAY_1);
-        TypedFunction callee = t.model().findFunction(Pure.READ__T_1__COL_SPEC_ARRAY_1.qualifiedName()).stream()
-                .filter(f -> f.id().equals(id)).findFirst()
-                .orElseThrow(() -> new IllegalStateException("the platform has no " + id + " (Pure.java)"));
-        return new TypedNativeCall(callee, cells, new ExprType(type, new Multiplicity.Bounded(lo, hi)), af.pos());
+        return new TypedNativeCall(CallNodes.platformFunction(t.model(), Pure.READ__T_1__COL_SPEC_ARRAY_1), cells,
+                new ExprType(type, new Multiplicity.Bounded(lo, hi)), af.pos());
     }
 }

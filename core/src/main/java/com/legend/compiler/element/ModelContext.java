@@ -57,6 +57,12 @@ public interface ModelContext extends StoreLookups {
         return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(u));
     }
 
+    /** Whether {@code fqn}, a name of {@link #resolutionUniverse()}, is a FUNCTION (this context's or the
+     * platform's): the name's kind, answered from the symbol table with nothing compiled. A query's name resolution
+     * asks it of a name its scope found where lite has a function of its own by that name
+     * ({@code NameResolver.decide}). */
+    boolean isFunction(String fqn);
+
     /**
      * The raw parsed class declaration (stereotypes, tagged values) —
      * {@link TypedClass} deliberately drops annotations, but the store
@@ -101,6 +107,13 @@ public interface ModelContext extends StoreLookups {
      */
     Optional<com.legend.model.MappingDefinition> findMapping(String fqn);
 
+    /** Whether {@code fqn} names a mapping, expanding nothing: the check that a name is a mapping (a query's
+     *  {@code from}, a runtime's), which needs no binding table (the normalizer on demand: {@link #findMapping}
+     *  expands a mapping waiting for its expansion). */
+    default boolean hasMapping(String fqn) {
+        return findMapping(fqn).isPresent();
+    }
+
     /** The Measure element at {@code fqn}, if the model declares one (a
      * measure named as a value is an instance of the Measure metaclass; its
      * units {@code M~u} are Unit values). */
@@ -127,6 +140,15 @@ public interface ModelContext extends StoreLookups {
     Optional<com.legend.model.AssociationDefinition.AssociationEndDefinition>
             findAssociationEnd(String ownerClassFqn, String propName);
 
+    /** A view of this model that has, beside its own, the association {@code more} gives of a class and a property of
+     *  it: those a plan makes for itself between the classes it reads. */
+    ModelContext withAssociations(java.util.function.BiFunction<String, String,
+            Optional<com.legend.model.AssociationDefinition>> more);
+
+    /** The names of the properties associations give {@code classFqn} itself, not a class it extends, less one
+     *  several give. */
+    java.util.List<String> associationProperties(String classFqn);
+
     /** The association at {@code fqn}, if any (its ends in declaration order: the Cypher seam reads the first as
      *  the relationship's forward direction, docs/CYPHER_STUDY_2026_10_15.md §12.17). */
     Optional<com.legend.model.AssociationDefinition> findAssociation(String fqn);
@@ -139,15 +161,63 @@ public interface ModelContext extends StoreLookups {
     Optional<com.legend.model.RuntimeDefinition> findRuntime(
             @com.legend.base.Nullable String fqn);
 
+    /** The execution environment for {@code fqn}, if present &mdash; the mapping and runtime a
+     *  {@code ->from(environment->get(key))} names by key. */
+    default Optional<com.legend.model.ExecutionEnvironmentDefinition> findExecutionEnvironment(String fqn) {
+        return Optional.empty();
+    }
+
     /** The {@code ###Data} element for {@code fqn}, if present &mdash; what a
      *  test suite's {@code Reference #{ path }#} names. */
     default Optional<com.legend.model.DataDefinition> findData(String fqn) {
         return Optional.empty();
     }
 
+    /** The {@code ###Lakehouse} ingest for {@code fqn}, if present &mdash; its database is the Database of the same name
+     *  ({@code include Ingest}); what an ingest's plans land a table's rows by ({@code planner.IngestPlanner}). */
+    default Optional<com.legend.model.IngestDefinition> findIngest(String fqn) {
+        return Optional.empty();
+    }
+
+    /** Whether {@code dataset}, an ingest's, is a materialized view ({@code IngestDefinition.isView}). */
+    default boolean isView(com.legend.protocol.Protocol.PIngestDataset dataset) {
+        return com.legend.model.IngestDefinition.isView(dataset, read -> ingestMakes(read.database(), read.name()));
+    }
+
+    /** The materialized view a read of {@code table} ({@code VIEW}, or {@code SCHEMA.VIEW}) of {@code database} names:
+     *  the dataset of the store that has the name ({@code StoreLookups.findDatasetOwner}, the one order a name is looked
+     *  up in), where that is an ingest's view. The model keeps no table for a view, whose columns are its function's. */
+    default Optional<com.legend.model.IngestDefinition.View> findIngestView(String database, String table) {
+        return findDatasetOwner(database, table).flatMap(this::findIngest).flatMap(ingest -> ingest.dataset(table)
+                .filter(this::isView).map(d -> new com.legend.model.IngestDefinition.View(ingest, d)));
+    }
+
+    /** The {@code ###Lakehouse} deployment for {@code fqn}, if present &mdash; what an environment lands, from where,
+     *  on what ({@code planner.DeploymentPlanner}). */
+    default Optional<com.legend.model.DeploymentDefinition> findDeployment(String fqn) {
+        return Optional.empty();
+    }
+
+    /** Every {@code ###Lakehouse} deployment, in ingest order &mdash; those whose live target a runtime connects to are
+     *  what its server must hold ({@code planner.DeploymentPlanner.onConnect}). */
+    default java.util.stream.Stream<com.legend.model.DeploymentDefinition> deployments() {
+        return java.util.stream.Stream.empty();
+    }
+
+    /** The {@code ###DataProduct} data product for {@code fqn}, if present &mdash; what a deployment deploys and a data
+     *  space's {@code mappingProvider} names. */
+    default Optional<com.legend.model.DataProductDefinition> findDataProduct(String fqn) {
+        return Optional.empty();
+    }
+
     /** The {@code ###DataSpace} element for {@code fqn}, if present &mdash; the graph a Cypher island's
      *  {@code USE} names (docs/CYPHER_STUDY_2026_10_15.md §12.45). */
     default Optional<com.legend.model.DataSpaceDefinition> findDataSpace(String fqn) {
+        return Optional.empty();
+    }
+
+    /** The {@code ###DataQualityValidation} rule for {@code fqn}, if present: what {@code check} asks for by name. */
+    default Optional<com.legend.model.DataQualityDefinition> findDataQualityRule(String fqn) {
         return Optional.empty();
     }
 
@@ -159,20 +229,20 @@ public interface ModelContext extends StoreLookups {
 
     /** Normalization-failure reason for {@code mapping::class}, when its
      * class mapping (the ROOT binding) was poisoned. */
-    default Optional<String> mappingPoison(String mappingFqn, String classFqn) {
+    default Optional<com.legend.model.Withheld> mappingPoison(String mappingFqn, String classFqn) {
         return Optional.empty();
     }
 
     /** Normalization-failure reason for ONE non-root set of {@code class}
      * in {@code mapping} — the per-set fault isolation arm's recorded
      * reason (audit 2026-09-15 P1-1: written and never readable before). */
-    default Optional<String> mappingSetPoison(String mappingFqn, String classFqn, String setId) {
+    default Optional<com.legend.model.Withheld> mappingSetPoison(String mappingFqn, String classFqn, String setId) {
         return Optional.empty();
     }
 
     /** Normalization-failure reason for an association's join synthesis
      * in {@code mapping}. */
-    default Optional<String> mappingAssociationPoison(String mappingFqn, String associationFqn) {
+    default Optional<com.legend.model.Withheld> mappingAssociationPoison(String mappingFqn, String associationFqn) {
         return Optional.empty();
     }
 
@@ -221,12 +291,37 @@ public interface ModelContext extends StoreLookups {
      *  enters with its connections, made where the door makes its model -- never a planner's parameter). */
     ModelContext withConnectionData(com.legend.model.ConnectionData data);
 
+    /** This context, its deployment {@code deployment} read as keeping history alone: a query on it then runs on its
+     *  history target, whatever live one it has ({@code Compiler.executesOn}). A view, as
+     *  {@link #withConnectionData}'s. */
+    ModelContext onHistoryOf(String deployment);
+
+    /** Whether this is {@link #onHistoryOf} {@code deployment}: what it lands and makes is planned here, so that its own
+     *  data products are read as the tables behind them. */
+    boolean isOnHistoryOf(String deployment);
+
+    /** This context, where {@code accessPoint}, by its path, is being worked out as it is deployed. A view, as {@link
+     *  #onHistoryOf}: what is planned in it finds the whole way there, however it goes. */
+    ModelContext workingOut(String accessPoint);
+
+    /** The access points being worked out here, each for the one before it. */
+    java.util.List<String> workingOut();
+
     /** Whether {@code fqn} names a MODEL-store connection (Json/Xml/
      *  ModelChain) — defined, but carrying no database type, so dialect
      *  selection skips rather than refuses it. No default: a context that
      *  cannot answer would read every model connection as undefined
      *  (C3b, docs/PLAN_EXECUTION_SPLIT_AND_DATABASE_OWNER_2026_10_03.md). */
     boolean isModelConnection(String fqn);
+
+    /** The JSON connections the runtime {@code runtimeFqn} binds, those it writes in place first, then those it names;
+     *  none for no runtime. */
+    java.util.List<com.legend.model.JsonModelConnection> jsonConnections(@com.legend.base.Nullable String runtimeFqn);
+
+    /** The {@code ModelChainConnection}s the declared runtime {@code runtimeFqn} binds, each as its mappings in their
+     *  order: a mapping's model-to-model sets read their sources in the next. None for a runtime that binds no chain,
+     *  for a name that is no declared runtime, and for no runtime. */
+    java.util.List<java.util.List<String>> modelChains(@com.legend.base.Nullable String runtimeFqn);
 
     /** Every {@code ###Relational} Database the model declares — what a server keys a database's identity by
      *  (its stores' shape), read from the compiled model so the server parses once. */
@@ -249,17 +344,44 @@ public interface ModelContext extends StoreLookups {
      */
     Optional<Property> findProperty(String classFqn, String name);
 
+    /** {@code classFqn} and the classes it extends, the nearest first. */
+    default List<TypedClass> lineage(String classFqn) {
+        List<TypedClass> out = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Deque<String> work = new java.util.ArrayDeque<>(List.of(classFqn));
+        while (!work.isEmpty()) {
+            String fqn = work.remove();
+            TypedClass declaring = seen.add(fqn) ? findClass(fqn).orElse(null) : null;
+            if (declaring != null) {
+                out.add(declaring);
+                work.addAll(declaring.superClassFqns());
+            }
+        }
+        return out;
+    }
+
+    /** The stored properties an object of {@code classFqn} has (no association ends), the class's own and then its
+     *  supertypes': of one name, the one {@link #findProperty} answers. */
+    default List<Property.Stored> storedProperties(String classFqn) {
+        List<Property.Stored> out = new java.util.ArrayList<>();
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (TypedClass declaring : lineage(classFqn)) {
+            for (Property p : declaring.properties()) {
+                if (names.add(p.name())
+                        && findProperty(classFqn, p.name()).orElseThrow() instanceof Property.Stored stored) {
+                    out.add(stored);
+                }
+            }
+        }
+        return out;
+    }
+
     /**
-     * Resolve a relational table {@code name} within database {@code dbFqn} to its
-     * column schema as a bare {@link Type.RelationType} (engine
-     * {@code ModelContext.findTable} &rarr; {@code Table}, here pre-projected to the
-     * row-struct the Phase-G {@code tableReference} source consumes &mdash; doc
-     * &sect;G-&alpha;). Columns appear in declaration order; each column's
-     * multiplicity is {@code [1]} when {@code NOT NULL}/{@code PRIMARY KEY}, else
-     * {@code [0..1]}. Searches the database's top-level tables, then its schemas'
-     * tables. Empty if the database or table is absent.
+     * The relational table {@code name} of database {@code dbFqn} as a reference to it is typed ({@link TypedTable}):
+     * its own tables, then its schemas', then those of the databases it includes. Made once a table. Empty if the
+     * database or table is absent.
      */
-    Optional<Type.RelationType> findTable(String dbFqn, String name);
+    Optional<TypedTable> findTable(String dbFqn, String name);
 
     /** The VIEW named {@code name} in {@code dbFqn} (include closure; a
      *  schema view by its {@code SCHEMA.NAME} spelling or its bare name) —
@@ -284,6 +406,34 @@ public interface ModelContext extends StoreLookups {
     /** Every USER function FQN in the model (natives excluded) — the
      * eager-G compileAll mode enumerates over this. */
     default java.util.Set<String> functionFqns() {
+        return java.util.Set.of();
+    }
+
+    /** The functions the model itself declares or lifts (its functions, derived properties, constraints, service
+     *  queries, views), expanding no mapping: a legacy mapping's generated functions are left out, whatever has been
+     *  expanded. The compile check types these, and a mapping's functions written in the user's Pure
+     *  ({@code MappingExpansion#functionsOfPure}). */
+    default java.util.Set<String> declaredFunctionFqns() {
+        return functionFqns();
+    }
+
+    /** This context's index, read by the compile check for each mapping's record, whose functions written in the
+     *  user's Pure it types and never indexes ({@code MappingExpansion#functionsOfPure}); empty for a context with none. */
+    default java.util.Optional<com.legend.compiler.ModelBuilder> index() {
+        return java.util.Optional.empty();
+    }
+
+    /** {@code f}'s signature typed in this context, {@code f} never indexed: the compile check's pieces, whose bodies
+     *  it then types (the normalizer on demand, step 2). */
+    default TypedFunction signatureOf(com.legend.model.Function f) {
+        throw new UnsupportedOperationException("no signatures typed in this context: " + f.qualifiedName());
+    }
+
+    /** The function FQNs a program can name: every user function but those phase E lifts, whose names carry the
+     *  reserved {@code $} sigil (a mapping's realizing functions, a lifted body site's) -- what a package lists to a
+     *  TypeScript island's words ({@code TsIslands}). Expands no mapping (the normalizer on demand,
+     *  docs/designs/2026-12-16-normalizer-on-demand.md), and so answers the same whatever has expanded. */
+    default java.util.Set<String> nameableFunctionFqns() {
         return java.util.Set.of();
     }
 
@@ -312,6 +462,10 @@ public interface ModelContext extends StoreLookups {
     default boolean isDatabase(String fqn) {
         return false;
     }
+
+    /** Is {@code fqn} an external format's Binding element? (Typed as legend-engine's Binding class in value
+     *  position, the argument internalize and externalize take — see Typer.classReference.) */
+    boolean isBinding(String fqn);
 
     /**
      * The full store TABLE DEFINITION (columns with relational data types)

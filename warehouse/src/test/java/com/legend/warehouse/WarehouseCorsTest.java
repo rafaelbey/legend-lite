@@ -66,7 +66,7 @@ class WarehouseCorsTest {
         assertEquals(Optional.of(PAGE), allowOrigin(r));
         String methods = r.headers().firstValue("Access-Control-Allow-Methods").orElse("");
         String headers = r.headers().firstValue("Access-Control-Allow-Headers").orElse("");
-        assertTrue(methods.contains("POST") && methods.contains("GET") && methods.contains("DELETE"), methods);
+        assertEquals("GET, POST, PUT, DELETE", methods);
         assertTrue(headers.contains("Authorization") && headers.contains("Content-Type"), headers);
     }
 

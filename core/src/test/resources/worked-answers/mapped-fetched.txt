@@ -1,0 +1,1075 @@
+@@from mapped-keys
+@@q XK rel_to_pure_leaf t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k}}}#)->serialize(#{t::Extra{txt,ts{k}}}#)
+@@a
+[{"txt":"x","ts":[{"k":1}]}]
+[{"txt":"y","ts":[{"k":1}]}]
+[{"txt":"z","ts":[{"k":2}]}]
+@@q XK rel_to_pure_list t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k,parts{txt}}}}#)->serialize(#{t::Extra{txt,ts{k,parts{txt}}}}#)
+@@a
+[{"txt":"x","ts":[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}]}]}]
+[{"txt":"y","ts":[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}]}]}]
+[{"txt":"z","ts":[{"k":2,"parts":[{"txt":"z"}]}]}]
+@@from mapped-dated
+@@q D src_graph_dated t::RT
+t::Src.all()->graphFetch(#{t::Src{k,vs(%2020-06-01){txt}}}#)->serialize(#{t::Src{k,vs(%2020-06-01){txt}}}#)
+@@a
+[{"k":1,"vs(%2020-06-01)":[{"txt":"old"}]}]
+[{"k":2,"vs(%2020-06-01)":[{"txt":"two"}]}]
+@@q D src_graph_dated_pass t::RT
+t::Src.all()->graphFetch(#{t::Src{k,vs(%2020-06-01){txt,w{lab}}}}#)->serialize(#{t::Src{k,vs(%2020-06-01){txt,w{lab}}}}#)
+@@a
+[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2020-06-01)":{"lab":"w-old"}}]}]
+[{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2020-06-01)":{"lab":"w-old"}}]}]
+@@q D t_vs_dated t::RT
+t::T.all()->graphFetch(#{t::T{k,vs(%2020-06-01){txt}}}#)->serialize(#{t::T{k,vs(%2020-06-01){txt}}}#)
+@@a
+[{"k":1,"vs(%2020-06-01)":[{"txt":"old"}]}]
+[{"k":2,"vs(%2020-06-01)":[{"txt":"two"}]}]
+@@q D t_vs_all t::RT
+t::T.all()->graphFetch(#{t::T{k,vsAllVersions{txt}}}#)->serialize(#{t::T{k,vsAllVersions{txt}}}#)
+@@a
+[{"k":1,"vsAllVersions":[{"txt":"old"},{"txt":"new"}]}]
+[{"k":2,"vsAllVersions":[{"txt":"two"}]}]
+@@q D t_vs_dated_w_dated t::RT
+t::T.all()->graphFetch(#{t::T{k,vs(%2020-06-01){txt,w(%2021-06-01){lab}}}}#)->serialize(#{t::T{k,vs(%2020-06-01){txt,w(%2021-06-01){lab}}}}#)
+@@a
+[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2021-06-01)":[{"lab":"w-new"}]}]}]
+[{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2021-06-01)":[{"lab":"w-new"}]}]}]
+@@q D t_vs_dated_w_passed t::RT
+t::T.all()->graphFetch(#{t::T{k,vs(%2020-06-01){txt,w{lab}}}}#)->serialize(#{t::T{k,vs(%2020-06-01){txt,w{lab}}}}#)
+@@a
+[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2020-06-01)":[{"lab":"w-old"}]}]}]
+[{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2020-06-01)":[{"lab":"w-old"}]}]}]
+@@q D t_vs_all_w_all t::RT
+t::T.all()->graphFetch(#{t::T{k,vsAllVersions{txt,wAllVersions{lab}}}}#)->serialize(#{t::T{k,vsAllVersions{txt,wAllVersions{lab}}}}#)
+@@a
+[{"k":1,"vsAllVersions":[{"txt":"old","wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]},{"txt":"new","wAllVersions":[{"lab":"w8"}]}]}]
+[{"k":2,"vsAllVersions":[{"txt":"two","wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]}]}]
+@@q D t_now t::RT
+t::T.all()->graphFetch(#{t::T{k,now}}#)->serialize(#{t::T{k,now}}#)
+@@a
+[{"k":1,"now":["old"]}]
+[{"k":2,"now":["two"]}]
+@@q D t_ever t::RT
+t::T.all()->graphFetch(#{t::T{k,ever}}#)->serialize(#{t::T{k,ever}}#)
+@@a
+[{"k":1,"ever":["old","new"]}]
+[{"k":2,"ever":["two"]}]
+@@q D t_nowW t::RT
+t::T.all()->graphFetch(#{t::T{k,nowW}}#)->serialize(#{t::T{k,nowW}}#)
+@@a
+[{"k":1,"nowW":["w-new"]}]
+[{"k":2,"nowW":["w-new"]}]
+@@q D dt_plain t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,es{txt}}}#)->serialize(#{t::DT{k,es{txt}}}#)
+@@a
+[{"k":1,"es":[{"txt":"x"}]}]
+[{"k":2,"es":[{"txt":"y"}]}]
+@@q D dt_vs_dated t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,vs(%2021-06-01){txt}}}#)->serialize(#{t::DT{k,vs(%2021-06-01){txt}}}#)
+@@a
+[{"k":1,"vs(%2021-06-01)":[{"txt":"new"}]}]
+[{"k":2,"vs(%2021-06-01)":[{"txt":"two"}]}]
+@@q D dt_vs_passed t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,vs{txt}}}#)->serialize(#{t::DT{k,vs{txt}}}#)
+@@a
+[{"k":1,"vs(%2020-06-01)":[{"txt":"old"}]}]
+[{"k":2,"vs(%2020-06-01)":[{"txt":"two"}]}]
+@@q D dt_vs_all t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,vsAllVersions{txt}}}#)->serialize(#{t::DT{k,vsAllVersions{txt}}}#)
+@@a
+[{"k":1,"vsAllVersions":[{"txt":"old"},{"txt":"new"}]}]
+[{"k":2,"vsAllVersions":[{"txt":"two"}]}]
+@@q D dv_plain t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,txt}}#)->serialize(#{t::DV{id,txt}}#)
+@@a
+[{"id":1,"txt":"old"}]
+[{"id":3,"txt":"two"}]
+@@q D dv_w_passed t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,w{lab}}}#)->serialize(#{t::DV{id,w{lab}}}#)
+@@a
+[{"id":1,"w(%2020-06-01)":[{"lab":"w-old"}]}]
+[{"id":3,"w(%2020-06-01)":[{"lab":"w-old"}]}]
+@@q D dv_w_dated t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,w(%2021-06-01){lab}}}#)->serialize(#{t::DV{id,w(%2021-06-01){lab}}}#)
+@@a
+[{"id":1,"w(%2021-06-01)":[{"lab":"w-new"}]}]
+[{"id":3,"w(%2021-06-01)":[{"lab":"w-new"}]}]
+@@q D dv_w_all t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,wAllVersions{lab}}}#)->serialize(#{t::DV{id,wAllVersions{lab}}}#)
+@@a
+[{"id":1,"wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]}]
+[{"id":3,"wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]}]
+@@q D dv_self_passed t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,self{id,w{lab}}}}#)->serialize(#{t::DV{id,self{id,w{lab}}}}#)
+@@a
+[{"id":1,"self(%2020-06-01)":[{"id":1,"w(%2020-06-01)":[{"lab":"w-old"}]}]}]
+[{"id":3,"self(%2020-06-01)":[{"id":3,"w(%2020-06-01)":[{"lab":"w-old"}]}]}]
+@@q D dv_versions t::RT
+t::DV.allVersions()->graphFetch(#{t::DV{id,txt}}#)->serialize(#{t::DV{id,txt}}#)
+@@a
+[{"id":1,"txt":"old"}]
+[{"id":2,"txt":"new"}]
+[{"id":3,"txt":"two"}]
+@@q D uv_nodate t::RT
+t::UV.all()->graphFetch(#{t::UV{id,txt}}#)->serialize(#{t::UV{id,txt}}#)
+@@a
+[{"id":1,"txt":"old"}]
+[{"id":2,"txt":"new"}]
+[{"id":3,"txt":"two"}]
+@@q D uw_all t::RT
+t::UW.all()->graphFetch(#{t::UW{id,lab}}#)->serialize(#{t::UW{id,lab}}#)
+@@a
+[{"id":1,"lab":["w-old","w-new"]}]
+[{"id":2,"lab":["w8"]}]
+[{"id":3,"lab":["w-old","w-new"]}]
+@@q D uw_at t::RT
+t::UW.all()->graphFetch(#{t::UW{id,labAt}}#)->serialize(#{t::UW{id,labAt}}#)
+@@a
+[{"id":1,"labAt":["w-new"]}]
+[{"id":2,"labAt":["w8"]}]
+[{"id":3,"labAt":["w-new"]}]
+@@q D uw_ws t::RT
+t::UW.all()->graphFetch(#{t::UW{id,ws{lab}}}#)->serialize(#{t::UW{id,ws{lab}}}#)
+@@a
+[{"id":1,"ws":[{"lab":"w-old"},{"lab":"w-new"}]}]
+[{"id":2,"ws":[{"lab":"w8"}]}]
+[{"id":3,"ws":[{"lab":"w-old"},{"lab":"w-new"}]}]
+@@q D uv_filter t::RT
+t::UV.all()->filter(x|$x.txt == 'old')->graphFetch(#{t::UV{id}}#)->serialize(#{t::UV{id}}#)
+@@a
+[{"id":1}]
+@@from mapped-chains
+@@q C b_all t::R2
+t::B.all()->graphFetch(#{t::B{k,label,kids{txt},view{loud},words}}#)->serialize(#{t::B{k,label,kids{txt},view{loud},words}}#)
+@@a
+[{"k":1,"label":"La","kids":[{"txt":"X"},{"txt":"Y"}],"view":{"loud":"A"},"words":["x","y"]}]
+[{"k":2,"label":"Lb","kids":[{"txt":"Z"}],"view":{"loud":"B"},"words":["z"]}]
+@@q C c_leaf t::R3
+t::C.all()->graphFetch(#{t::C{k,title,size,inner}}#)->serialize(#{t::C{k,title,size,inner}}#)
+@@a
+[{"k":1,"title":"La!","size":"big","inner":"A"}]
+[{"k":2,"title":"Lb!","size":"small","inner":"B"}]
+@@q C c_kids t::R3
+t::C.all()->graphFetch(#{t::C{k,kids{txt}}}#)->serialize(#{t::C{k,kids{txt}}}#)
+@@a
+[{"k":1,"kids":[{"txt":"<X>"},{"txt":"<Y>"}]}]
+[{"k":2,"kids":[{"txt":"<Z>"}]}]
+@@q C c_view t::R3
+t::C.all()->graphFetch(#{t::C{k,view{loud,k}}}#)->serialize(#{t::C{k,view{loud,k}}}#)
+@@a
+[{"k":1,"view":{"loud":"A","k":1}}]
+[{"k":2,"view":{"loud":"B","k":2}}]
+@@q C c_words t::R3
+t::C.all()->graphFetch(#{t::C{k,words}}#)->serialize(#{t::C{k,words}}#)
+@@a
+[{"k":1,"words":["x","y"]}]
+[{"k":2,"words":["z"]}]
+@@q C c_derived t::R3
+t::C.all()->graphFetch(#{t::C{k,twice()}}#)->serialize(#{t::C{k,twice()}}#)
+@@a
+[{"k":1,"twice()":2}]
+[{"k":2,"twice()":4}]
+@@q C c_filter_title t::R3
+t::C.all()->filter(x|$x.title == 'La!')->graphFetch(#{t::C{k,kids{txt}}}#)->serialize(#{t::C{k,kids{txt}}}#)
+@@a
+[{"k":1,"kids":[{"txt":"<X>"},{"txt":"<Y>"}]}]
+@@q C c_sort_limit t::R3
+t::C.all()->sortBy(x|$x.title)->limit(1)->graphFetch(#{t::C{k,view{loud}}}#)->serialize(#{t::C{k,view{loud}}}#)
+@@a
+[{"k":1,"view":{"loud":"A"}}]
+@@q C d_all t::R4
+t::D.all()->graphFetch(#{t::D{k,up,kids{t}}}#)->serialize(#{t::D{k,up,kids{t}}}#)
+@@a
+[{"k":1,"up":"la!","kids":[{"t":"<X>"},{"t":"<Y>"}]}]
+[{"k":2,"up":"lb!","kids":[{"t":"<Z>"}]}]
+@@from mapped-lists
+@@q G tagged_graph t::RT
+t::S.all()->graphFetch(#{t::S{k,tagged}}#)->serialize(#{t::S{k,tagged}}#)
+@@a
+[{"k":1,"tagged":["tx"]}]
+[{"k":1,"tagged":["ty"]}]
+[{"k":2,"tagged":["tz"]}]
+[{"k":3,"tagged":["t"]}]
+@@q G names_graph t::RT
+t::S.all()->graphFetch(#{t::S{k,names}}#)->serialize(#{t::S{k,names}}#)
+@@a
+[{"k":1,"names":["x","y"]}]
+[{"k":2,"names":["z"]}]
+[{"k":3,"names":[]}]
+@@q G t_plus t::RT
+t::T.all()->graphFetch(#{t::T{k,plusTwo}}#)->serialize(#{t::T{k,plusTwo}}#)
+@@a
+[{"k":1,"plusTwo":[8,9]}]
+[{"k":2,"plusTwo":[10]}]
+[{"k":3,"plusTwo":[]}]
+@@q G t_miss t::RT
+t::T.all()->graphFetch(#{t::T{k,miss,missOne}}#)->serialize(#{t::T{k,miss,missOne}}#)
+@@a
+[{"k":1,"miss":[],"missOne":null}]
+[{"k":2,"miss":[],"missOne":null}]
+[{"k":3,"miss":[],"missOne":null}]
+@@q G t_miss_one t::RT
+t::T.all()->graphFetch(#{t::T{k,missOne}}#)->serialize(#{t::T{k,missOne}}#)
+@@a
+[{"k":1,"missOne":null}]
+[{"k":2,"missOne":null}]
+[{"k":3,"missOne":null}]
+@@from mapped-kinds
+@@q H g_names t::RT
+t::T.all()->graphFetch(#{t::T{k,names}}#)->serialize(#{t::T{k,names}}#)
+@@a
+[{"k":1,"names":["n1","n2"]}]
+[{"k":2,"names":["n3"]}]
+@@q H g_tagged t::RT
+t::T.all()->graphFetch(#{t::T{k,tagged}}#)->serialize(#{t::T{k,tagged}}#)
+@@a
+[{"k":1,"tagged":["tn1"]}]
+[{"k":1,"tagged":["tn2"]}]
+[{"k":2,"tagged":["tn3"]}]
+@@q H g_desc t::RT
+t::T.all()->graphFetch(#{t::T{k,desc}}#)->serialize(#{t::T{k,desc}}#)
+@@a
+[{"k":1,"desc":"d-one"}]
+[{"k":2,"desc":null}]
+@@q H g_ctag t::RT
+t::T.all()->graphFetch(#{t::T{k,ctag}}#)->serialize(#{t::T{k,ctag}}#)
+@@a
+[{"k":1,"ctag":"ad-one"}]
+[{"k":2,"ctag":"b"}]
+@@q H g_ex t::RT
+t::T.all()->graphFetch(#{t::T{k,ex}}#)->serialize(#{t::T{k,ex}}#)
+@@a
+[{"k":1,"ex":"x1"}]
+[{"k":2,"ex":"x2"}]
+@@q H g_col t::RT
+t::T.all()->graphFetch(#{t::T{k,col}}#)->serialize(#{t::T{k,col}}#)
+@@a
+[{"k":1,"col":"R"}]
+[{"k":2,"col":"B"}]
+@@q H g_cols t::RT
+t::T.all()->graphFetch(#{t::T{k,cols}}#)->serialize(#{t::T{k,cols}}#)
+@@a
+[{"k":1,"cols":"RED"}]
+[{"k":2,"cols":"BLUE"}]
+@@q H g_day t::RT
+t::T.all()->graphFetch(#{t::T{k,day}}#)->serialize(#{t::T{k,day}}#)
+@@a
+[{"k":1,"day":"2020-01-02"}]
+[{"k":2,"day":"2021-03-04"}]
+@@q H g_year t::RT
+t::T.all()->graphFetch(#{t::T{k,year}}#)->serialize(#{t::T{k,year}}#)
+@@a
+[{"k":1,"year":2020}]
+[{"k":2,"year":2021}]
+@@q H g_ntxt t::RT
+t::T.all()->graphFetch(#{t::T{k,ntxt}}#)->serialize(#{t::T{k,ntxt}}#)
+@@a
+[{"k":1,"ntxt":["n1","n2"]}]
+[{"k":2,"ntxt":["n3"]}]
+@@q H g_nsum t::RT
+t::T.all()->graphFetch(#{t::T{k,nsum}}#)->serialize(#{t::T{k,nsum}}#)
+@@a
+[{"k":1,"nsum":11}]
+[{"k":2,"nsum":7}]
+@@q H g_ncount t::RT
+t::T.all()->graphFetch(#{t::T{k,ncount}}#)->serialize(#{t::T{k,ncount}}#)
+@@a
+[{"k":1,"ncount":2}]
+[{"k":2,"ncount":1}]
+@@q H g_onetxt t::RT
+t::T.all()->graphFetch(#{t::T{k,onetxt}}#)->serialize(#{t::T{k,onetxt}}#)
+@@a
+[{"k":1,"onetxt":"d-one"}]
+[{"k":2,"onetxt":null}]
+@@q H g_full t::RT
+t::T.all()->graphFetch(#{t::T{k,full}}#)->serialize(#{t::T{k,full}}#)
+@@a
+[{"k":1,"full":"a-1"}]
+[{"k":2,"full":"b-2"}]
+@@q H g_big t::RT
+t::T.all()->graphFetch(#{t::T{k,big}}#)->serialize(#{t::T{k,big}}#)
+@@a
+[{"k":1,"big":false}]
+[{"k":2,"big":true}]
+@@q H g_anyn t::RT
+t::T.all()->graphFetch(#{t::T{k,anyn}}#)->serialize(#{t::T{k,anyn}}#)
+@@a
+[{"k":1,"anyn":false}]
+[{"k":2,"anyn":true}]
+@@q H g_emb t::RT
+t::T.all()->graphFetch(#{t::T{k,emb{x}}}#)->serialize(#{t::T{k,emb{x}}}#)
+@@a
+[{"k":1,"emb":{"x":"x1"}}]
+[{"k":2,"emb":{"x":"x2"}}]
+@@q H g_oth t::RT
+t::T.all()->graphFetch(#{t::T{k,oth{x,txt}}}#)->serialize(#{t::T{k,oth{x,txt}}}#)
+@@a
+[{"k":1,"oth":{"x":"dx","txt":"d-one"}}]
+[{"k":2,"oth":null}]
+@@q H g_nav t::RT
+t::T.all()->graphFetch(#{t::T{k,nav{txt,n}}}#)->serialize(#{t::T{k,nav{txt,n}}}#)
+@@a
+[{"k":1,"nav":[{"txt":"n1","n":5},{"txt":"n2","n":6}]}]
+[{"k":2,"nav":[{"txt":"n3","n":7}]}]
+@@q H g_navf t::RT
+t::T.all()->graphFetch(#{t::T{k,navf{txt,n}}}#)->serialize(#{t::T{k,navf{txt,n}}}#)
+@@a
+[{"k":1,"navf":[{"txt":"n2","n":6}]}]
+[{"k":2,"navf":[{"txt":"n3","n":7}]}]
+@@q H g_nav1 t::RT
+t::T.all()->graphFetch(#{t::T{k,nav1{txt}}}#)->serialize(#{t::T{k,nav1{txt}}}#)
+@@a
+[{"k":1,"nav1":{"txt":"n1"}}]
+[{"k":2,"nav1":{"txt":"n3"}}]
+@@q H g_one t::RT
+t::T.all()->graphFetch(#{t::T{k,one{txt}}}#)->serialize(#{t::T{k,one{txt}}}#)
+@@a
+[{"k":1,"one":{"txt":"d-one"}}]
+[{"k":2,"one":null}]
+@@q H g_navsort t::RT
+t::T.all()->graphFetch(#{t::T{k,navsort{txt}}}#)->serialize(#{t::T{k,navsort{txt}}}#)
+@@a
+[{"k":1,"navsort":[{"txt":"n1"},{"txt":"n2"}]}]
+[{"k":2,"navsort":[{"txt":"n3"}]}]
+@@q H g_emb_more t::RT
+t::T.all()->graphFetch(#{t::T{k,emb{x,more{zz}}}}#)->serialize(#{t::T{k,emb{x,more{zz}}}}#)
+@@a
+[{"k":1,"emb":{"x":"x1","more":{"zz":"z1"}}}]
+[{"k":2,"emb":{"x":"x2","more":{"zz":"z2"}}}]
+@@q H g_src_emb t::RT
+t::S.all()->graphFetch(#{t::S{k,emb{x,more{zz}}}}#)->serialize(#{t::S{k,emb{x,more{zz}}}}#)
+@@a
+[{"k":1,"emb":{"x":"x1","more":{"zz":"z1"}}}]
+[{"k":2,"emb":{"x":"x2","more":{"zz":"z2"}}}]
+@@q H g_src_oth t::RT
+t::S.all()->graphFetch(#{t::S{k,oth{x,txt}}}#)->serialize(#{t::S{k,oth{x,txt}}}#)
+@@a
+[{"k":1,"oth":{"x":"dx","txt":"d-one"}}]
+[{"k":2,"oth":null}]
+@@q H g_src_col t::RT
+t::S.all()->graphFetch(#{t::S{k,col}}#)->serialize(#{t::S{k,col}}#)
+@@a
+[{"k":1,"col":"RED"}]
+[{"k":2,"col":"BLUE"}]
+@@q H alias t::RT
+t::T.all()->graphFetch(#{t::T{'key':k,'other':desc}}#)->serialize(#{t::T{'key':k,'other':desc}}#)
+@@a
+[{"key":1,"other":"d-one"}]
+[{"key":2,"other":null}]
+@@q H alias_obj t::RT
+t::T.all()->graphFetch(#{t::T{'key':k,'kids':nav{'t':txt}}}#)->serialize(#{t::T{'key':k,'kids':nav{'t':txt}}}#)
+@@a
+[{"key":1,"kids":[{"t":"n1"},{"t":"n2"}]}]
+[{"key":2,"kids":[{"t":"n3"}]}]
+@@q H twice t::RT
+t::T.all()->graphFetch(#{t::T{'a':k,'b':k}}#)->serialize(#{t::T{'a':k,'b':k}}#)
+@@a
+[{"a":1,"b":1}]
+[{"a":2,"b":2}]
+@@q H implicit t::RT
+t::Ds.all()
+@@a
+[{"txt":"d-one"}]
+[{"txt":"d-two"}]
+@@q H implicit_t t::RT
+t::TDs.all()
+@@a
+[{"txt":"d-one"}]
+[{"txt":"d-two"}]
+@@q H tree_wider t::RT
+t::T.all()->graphFetch(#{t::T{k,desc,nav{txt,n}}}#)->serialize(#{t::T{k,nav{txt}}}#)
+@@a
+[{"k":1,"nav":[{"txt":"n1"},{"txt":"n2"}]}]
+[{"k":2,"nav":[{"txt":"n3"}]}]
+@@q H cfg_type_T t::RT
+t::T.all()->graphFetch(#{t::T{k,desc,nav{txt}}}#)->serialize(#{t::T{k,desc,nav{txt}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=true))
+@@a
+[{"@type":"T","k":1,"desc":"d-one","nav":[{"@type":"TN","txt":"n1"},{"@type":"TN","txt":"n2"}]}]
+[{"@type":"T","k":2,"desc":null,"nav":[{"@type":"TN","txt":"n3"}]}]
+@@q H cfg_type_S t::RT
+t::S.all()->graphFetch(#{t::S{k,desc,nav{txt}}}#)->serialize(#{t::S{k,desc,nav{txt}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=true))
+@@a
+[{"@type":"S","k":1,"desc":"d-one","nav":[{"@type":"N","txt":"n1"},{"@type":"N","txt":"n2"}]}]
+[{"@type":"S","k":2,"desc":null,"nav":[{"@type":"N","txt":"n3"}]}]
+@@q H cfg_none_T t::RT
+t::T.all()->graphFetch(#{t::T{k,desc,nav{txt}}}#)->serialize(#{t::T{k,desc,nav{txt}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false))
+@@a
+[{"k":1,"desc":"d-one","nav":[{"txt":"n1"},{"txt":"n2"}]}]
+[{"k":2,"desc":null,"nav":[{"txt":"n3"}]}]
+@@q H cfg_none_S t::RT
+t::S.all()->graphFetch(#{t::S{k,desc,nav{txt}}}#)->serialize(#{t::S{k,desc,nav{txt}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false))
+@@a
+[{"k":1,"desc":"d-one","nav":[{"txt":"n1"},{"txt":"n2"}]}]
+[{"k":2,"desc":null,"nav":[{"txt":"n3"}]}]
+@@from mapped-more
+@@q V words t::RT
+t::T.all()->graphFetch(#{t::T{k,words}}#)->serialize(#{t::T{k,words}}#)
+@@a
+[{"k":1,"words":["a"]}]
+[{"k":2,"words":["b"]}]
+[{"k":3,"words":["c"]}]
+@@q V konst t::RT
+t::T.all()->graphFetch(#{t::T{k,konst}}#)->serialize(#{t::T{k,konst}}#)
+@@a
+[{"k":1,"konst":"c"}]
+[{"k":2,"konst":"c"}]
+[{"k":3,"konst":"c"}]
+@@q V ones t::RT
+t::T.all()->graphFetch(#{t::T{k,ones{txt}}}#)->serialize(#{t::T{k,ones{txt}}}#)
+@@a
+[{"k":1,"ones":[{"txt":"x"}]}]
+[{"k":2,"ones":[]}]
+[{"k":3,"ones":[]}]
+@@q V firstp t::RT
+t::T.all()->graphFetch(#{t::T{k,firstp{txt,g{label}}}}#)->serialize(#{t::T{k,firstp{txt,g{label}}}}#)
+@@a
+[{"k":1,"firstp":{"txt":"x","g":{"label":"a"}}}]
+[{"k":2,"firstp":{"txt":"z","g":{"label":"a"}}}]
+[{"k":3,"firstp":null}]
+@@q V filt t::RT
+t::T.all()->graphFetch(#{t::T{k,filt{txt,g{label}}}}#)->serialize(#{t::T{k,filt{txt,g{label}}}}#)
+@@a
+[{"k":1,"filt":[{"txt":"y","g":{"label":"b"}}]}]
+[{"k":2,"filt":[{"txt":"z","g":{"label":"a"}}]}]
+[{"k":3,"filt":[]}]
+@@q V filt1 t::RT
+t::T.all()->graphFetch(#{t::T{k,filt1{txt}}}#)->serialize(#{t::T{k,filt1{txt}}}#)
+@@a
+[{"k":1,"filt1":{"txt":"y"}}]
+[{"k":2,"filt1":null}]
+[{"k":3,"filt1":null}]
+@@q V kept_many t::RT
+t::T.all()->graphFetch(#{t::T{k,keptMany{txt}}}#)->serialize(#{t::T{k,keptMany{txt}}}#)
+@@a
+[{"k":1,"keptMany":[{"txt":"y"}]}]
+[{"k":2,"keptMany":[{"txt":"z"}]}]
+[{"k":3,"keptMany":[]}]
+@@q V kept_one t::RT
+t::T.all()->graphFetch(#{t::T{k,keptOne{label}}}#)->serialize(#{t::T{k,keptOne{label}}}#)
+@@a
+[{"k":1,"keptOne":null}]
+[{"k":2,"keptOne":{"label":"b"}}]
+[{"k":3,"keptOne":null}]
+@@q V srcs t::RT
+t::T.all()->graphFetch(#{t::T{k,srcs{name}}}#)->serialize(#{t::T{k,srcs{name}}}#)
+@@a
+[{"k":1,"srcs":{"name":"a"}}]
+[{"k":2,"srcs":{"name":"b"}}]
+[{"k":3,"srcs":{"name":"c"}}]
+@@q V srcs_deep t::RT
+t::T.all()->graphFetch(#{t::T{k,srcs{name,es{txt}}}}#)->serialize(#{t::T{k,srcs{name,es{txt}}}}#)
+@@a
+[{"k":1,"srcs":{"name":"a","es":[{"txt":"x"},{"txt":"y"}]}}]
+[{"k":2,"srcs":{"name":"b","es":[{"txt":"z"}]}}]
+[{"k":3,"srcs":{"name":"c","es":[]}}]
+@@q V raw t::RT
+t::T.all()->graphFetch(#{t::T{k,raw{txt,g{label}}}}#)->serialize(#{t::T{k,raw{txt,g{label}}}}#)
+@@a
+[{"k":1,"raw":[{"txt":"x","g":{"label":"a"}},{"txt":"y","g":{"label":"b"}}]}]
+[{"k":2,"raw":[{"txt":"z","g":{"label":"a"}}]}]
+[{"k":3,"raw":[]}]
+@@q V rawg t::RT
+t::T.all()->graphFetch(#{t::T{k,rawg{label}}}#)->serialize(#{t::T{k,rawg{label}}}#)
+@@a
+[{"k":1,"rawg":{"label":"a"}}]
+[{"k":2,"rawg":{"label":"b"}}]
+[{"k":3,"rawg":null}]
+@@q V bare_root t::RT
+t::T2.all()
+@@a
+[{"k":1}]
+[{"k":2}]
+[{"k":3}]
+@@q V childless t::RT
+t::T.all()->graphFetch(#{t::T{k,filt}}#)->serialize(#{t::T{k,filt}}#)
+@@a
+[{"k":1,"filt":[{"txt":"y"}]}]
+[{"k":2,"filt":[{"txt":"z"}]}]
+[{"k":3,"filt":[]}]
+@@q V childless_raw t::RT
+t::T.all()->graphFetch(#{t::T{k,raw}}#)->serialize(#{t::T{k,raw}}#)
+@@a
+[{"k":1,"raw":[{"id":1,"key":1,"txt":"x"},{"id":2,"key":1,"txt":"y"}]}]
+[{"k":2,"raw":[{"id":3,"key":2,"txt":"z"}]}]
+[{"k":3,"raw":[]}]
+@@q V alias t::RT
+t::T.all()->graphFetch(#{t::T{'key': k, 'ps': filt{'t': txt}}}#)->serialize(#{t::T{'key': k, 'ps': filt{'t': txt}}}#)
+@@a
+[{"key":1,"ps":[{"t":"y"}]}]
+[{"key":2,"ps":[{"t":"z"}]}]
+[{"key":3,"ps":[]}]
+@@q V twice t::RT
+t::T.all()->graphFetch(#{t::T{k, 'again': k, filt{txt}, 'more': filt{txt}}}#)->serialize(#{t::T{k, 'again': k, filt{txt}, 'more': filt{txt}}}#)
+@@a
+[{"k":1,"again":1,"filt":[{"txt":"y"}],"more":[{"txt":"y"}]}]
+[{"k":2,"again":2,"filt":[{"txt":"z"}],"more":[{"txt":"z"}]}]
+[{"k":3,"again":3,"filt":[],"more":[]}]
+@@q V dropped t::RT
+t::T.all()->sortBy(t|$t.k)->drop(1)->graphFetch(#{t::T{k,filt{txt}}}#)->serialize(#{t::T{k,filt{txt}}}#)
+@@a
+[{"k":2,"filt":[{"txt":"z"}]}]
+[{"k":3,"filt":[]}]
+@@q V sliced t::RT
+t::T.all()->sortBy(t|$t.k)->slice(0,2)->graphFetch(#{t::T{k,raw{txt}}}#)->serialize(#{t::T{k,raw{txt}}}#)
+@@a
+[{"k":1,"raw":[{"txt":"x"},{"txt":"y"}]}]
+[{"k":2,"raw":[{"txt":"z"}]}]
+@@q V sorted_desc t::RT
+t::T.all()->sortByReversed(t|$t.name)->graphFetch(#{t::T{k,raw{txt}}}#)->serialize(#{t::T{k,raw{txt}}}#)
+@@a
+[{"k":1,"raw":[{"txt":"x"},{"txt":"y"}]}]
+[{"k":2,"raw":[{"txt":"z"}]}]
+[{"k":3,"raw":[]}]
+@@q V sort_by_nav t::RT
+t::T.all()->filter(t|$t.nm->isNotEmpty())->sortBy(t|$t.nm->toOne())->graphFetch(#{t::T{k,nm}}#)->serialize(#{t::T{k,nm}}#)
+@@a
+[{"k":1,"nm":"a"}]
+[{"k":2,"nm":"b"}]
+@@q V nm t::RT
+t::T.all()->graphFetch(#{t::T{k,nm}}#)->serialize(#{t::T{k,nm}}#)
+@@a
+[{"k":1,"nm":"a"}]
+[{"k":2,"nm":"b"}]
+[{"k":3,"nm":null}]
+@@q V first_root t::RT
+t::T.all()->sortBy(t|$t.k)->first()->graphFetch(#{t::T{k,raw{txt}}}#)->serialize(#{t::T{k,raw{txt}}}#)
+@@a
+[{"k":1,"raw":[{"txt":"x"},{"txt":"y"}]}]
+@@from mapped-unmapped
+@@q V unmapped_many t::RT
+|t::T.all()->graphFetch(#{t::T{k, um, uo, words}}#)->serialize(#{t::T{k, um, uo, words}}#)
+@@a
+[{"k":1,"um":[],"uo":null,"words":["a"]}]
+[{"k":2,"um":[],"uo":null,"words":["b"]}]
+[{"k":3,"um":[],"uo":null,"words":["c"]}]
+@@q V unmapped_class t::RT
+|t::T.all()->graphFetch(#{t::T{k, uc{txt}}}#)->serialize(#{t::T{k, uc{txt}}}#)
+@@a
+[{"k":1,"uc":[]}]
+[{"k":2,"uc":[]}]
+[{"k":3,"uc":[]}]
+@@from mapped-once-refused
+@@q F v_loud_g f::R
+f::View.all()->graphFetch(#{f::View{id,loud}}#)->serialize(#{f::View{id,loud}}#)
+@@a
+[{"id":1,"loud":["X","Y"]}]
+[{"id":2,"loud":["Z"]}]
+[{"id":3,"loud":[]}]
+@@q F v_any_g f::R
+f::View.all()->graphFetch(#{f::View{id,any}}#)->serialize(#{f::View{id,any}}#)
+@@a
+[{"id":1,"any":true}]
+[{"id":2,"any":true}]
+[{"id":3,"any":false}]
+@@q F c_loud_g f::Over
+f::Calls.all()->graphFetch(#{f::Calls{id,loud}}#)->serialize(#{f::Calls{id,loud}}#)
+@@a
+[{"id":1,"loud":["X","Y"]}]
+[{"id":2,"loud":["Z"]}]
+[{"id":3,"loud":[]}]
+@@q N two_steps_joined t::RT
+t::D.all()->graphFetch(#{t::D{id,hops{hop,ats}}}#)->serialize(#{t::D{id,hops{hop,ats}}}#)
+@@a
+[{"id":1,"hops":[{"hop":"h1","ats":"a+b"},{"hop":"h2","ats":"c"}]}]
+[{"id":2,"hops":[]}]
+[{"id":3,"hops":[]}]
+@@q N two_steps_plain t::RT
+t::D2.all()->graphFetch(#{t::D2{id,hops{hop}}}#)->serialize(#{t::D2{id,hops{hop}}}#)
+@@a
+[{"id":1,"hops":[{"hop":"h1"},{"hop":"h2"}]}]
+[{"id":2,"hops":[]}]
+[{"id":3,"hops":[]}]
+@@q N h_alone t::RT
+t::H.all()->graphFetch(#{t::H{hop,ats}}#)->serialize(#{t::H{hop,ats}}#)
+@@a
+[{"hop":"h1","ats":"a+b"}]
+[{"hop":"h2","ats":"c"}]
+@@q N one_object_in_a_list t::RT
+t::D3.all()->graphFetch(#{t::D3{id,bodies{ref}}}#)->serialize(#{t::D3{id,bodies{ref}}}#)
+@@a
+[{"id":1,"bodies":[{"ref":"R1"}]}]
+[{"id":2,"bodies":[{"ref":"R2"}]}]
+[{"id":3,"bodies":[]}]
+@@q K l1 t::RT
+t::L1.all()->graphFetchChecked(#{t::L1{id}}#)->serialize(#{t::L1{id}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class L1","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L1","path":[]}],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+@@q K l2 t::RT
+t::L2.all()->graphFetchChecked(#{t::L2{id}}#)->serialize(#{t::L2{id}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+[{"defects":[{"id":"noBob","externalId":null,"message":"Constraint :[noBob] violated in the Class L2","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L2","path":[]}],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+@@q K l3 t::RT
+t::L3.all()->graphFetchChecked(#{t::L3{id}}#)->serialize(#{t::L3{id}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+@@q K l4 t::RT
+t::L4.all()->graphFetchChecked(#{t::L4{id}}#)->serialize(#{t::L4{id}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+@@q K l5 t::RT
+t::L5.all()->graphFetchChecked(#{t::L5{id}}#)->serialize(#{t::L5{id}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[{"id":"some","externalId":null,"message":"Constraint :[some] violated in the Class L5","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L5","path":[]}],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+@@q K l7_g t::RT
+t::L7.all()->graphFetch(#{t::L7{id,all}}#)->serialize(#{t::L7{id,all}}#)
+@@a
+[{"id":1,"all":false}]
+[{"id":2,"all":true}]
+[{"id":3,"all":true}]
+@@q K l7_g2 t::RT
+t::L7.all()->graphFetch(#{t::L7{id,any,n}}#)->serialize(#{t::L7{id,any,n}}#)
+@@a
+[{"id":1,"any":true,"n":2}]
+[{"id":2,"any":false,"n":1}]
+[{"id":3,"any":false,"n":0}]
+@@from mapped-computed
+@@q A ts_join_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsJoin}}#)->serialize(#{t::Own{id,tsJoin}}#)
+@@a
+[{"id":1,"tsJoin()":"x?,z?"}]
+[{"id":2,"tsJoin()":""}]
+[{"id":5,"tsJoin()":"x?"}]
+@@q A ts_size_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSize}}#)->serialize(#{t::Own{id,tsSize}}#)
+@@a
+[{"id":1,"tsSize()":2}]
+[{"id":2,"tsSize()":0}]
+[{"id":5,"tsSize()":1}]
+@@q A ts_count_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsCount}}#)->serialize(#{t::Own{id,tsCount}}#)
+@@a
+[{"id":1,"tsCount()":1}]
+[{"id":2,"tsCount()":0}]
+[{"id":5,"tsCount()":1}]
+@@q A ts_sum_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSum}}#)->serialize(#{t::Own{id,tsSum}}#)
+@@a
+[{"id":1,"tsSum()":8}]
+[{"id":2,"tsSum()":null}]
+[{"id":5,"tsSum()":8}]
+@@q A ts_max_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsMax}}#)->serialize(#{t::Own{id,tsMax}}#)
+@@a
+[{"id":1,"tsMax()":6}]
+[{"id":2,"tsMax()":null}]
+[{"id":5,"tsMax()":8}]
+@@q L ts_join_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsJoin}}#)->serialize(#{t::Own{id,tsJoin}}#)
+@@a
+[{"id":1,"tsJoin()":"x?!,z?!"}]
+[{"id":2,"tsJoin()":""}]
+[{"id":5,"tsJoin()":"x?!"}]
+@@q L ts_size_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSize}}#)->serialize(#{t::Own{id,tsSize}}#)
+@@a
+[{"id":1,"tsSize()":2}]
+[{"id":2,"tsSize()":0}]
+[{"id":5,"tsSize()":1}]
+@@q L ts_count_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsCount}}#)->serialize(#{t::Own{id,tsCount}}#)
+@@a
+[{"id":1,"tsCount()":1}]
+[{"id":2,"tsCount()":0}]
+[{"id":5,"tsCount()":1}]
+@@q L ts_sum_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSum}}#)->serialize(#{t::Own{id,tsSum}}#)
+@@a
+[{"id":1,"tsSum()":10}]
+[{"id":2,"tsSum()":null}]
+[{"id":5,"tsSum()":9}]
+@@q L ts_max_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsMax}}#)->serialize(#{t::Own{id,tsMax}}#)
+@@a
+[{"id":1,"tsMax()":7}]
+[{"id":2,"tsMax()":null}]
+[{"id":5,"tsMax()":9}]
+@@from mapped-read-on
+@@q X fetch_o t::RT
+t::T.all().o->graphFetch(#{t::O{id,nm}}#)->serialize(#{t::O{id,nm}}#)
+@@a
+[{"id":5,"nm":"r"}]
+[{"id":5,"nm":"r"}]
+[{"id":5,"nm":"r"}]
+[{"id":5,"nm":"r"}]
+@@q X sorted_fetch_o t::RT
+t::T.all()->sortBy(t|$t.n).o->graphFetch(#{t::O{id,nm}}#)->serialize(#{t::O{id,nm}}#)
+@@a
+[{"id":5,"nm":"r"}]
+[{"id":5,"nm":"r"}]
+[{"id":5,"nm":"r"}]
+[{"id":5,"nm":"r"}]
+@@from mapped-computed-lists
+@@q T f_c1 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c1}}#)->serialize(#{t::T{n, c1}}#)
+@@a
+[{"n":1,"c1":"r~"}]
+[{"n":2,"c1":null}]
+[{"n":3,"c1":"r~"}]
+[{"n":4,"c1":null}]
+[{"n":5,"c1":null}]
+@@q T f_c3 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c3}}#)->serialize(#{t::T{n, c3}}#)
+@@a
+[{"n":1,"c3":"no"}]
+[{"n":2,"c3":null}]
+[{"n":3,"c3":"no"}]
+[{"n":4,"c3":null}]
+[{"n":5,"c3":null}]
+@@q T f_c4 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c4}}#)->serialize(#{t::T{n, c4}}#)
+@@a
+[{"n":1,"c4":"k"}]
+[{"n":2,"c4":null}]
+[{"n":3,"c4":"k"}]
+[{"n":4,"c4":null}]
+[{"n":5,"c4":null}]
+@@q T f_c8 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c8}}#)->serialize(#{t::T{n, c8}}#)
+@@a
+[{"n":1,"c8":"r~"}]
+[{"n":2,"c8":null}]
+[{"n":3,"c8":"r~"}]
+[{"n":4,"c8":null}]
+[{"n":5,"c8":null}]
+@@q T f_c9 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, c9}}#)->serialize(#{t::T{n, c9}}#)
+@@a
+[{"n":1,"c9":"5r"}]
+[{"n":2,"c9":null}]
+[{"n":3,"c9":"5r"}]
+[{"n":4,"c9":null}]
+[{"n":5,"c9":null}]
+@@q T f_e1 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, e1}}#)->serialize(#{t::T{n, e1}}#)
+@@a
+[{"n":1,"e1":"p~,s~"}]
+[{"n":2,"e1":""}]
+[{"n":3,"e1":"p~,s~"}]
+[{"n":4,"e1":"r~"}]
+[{"n":5,"e1":""}]
+@@q T f_e3 t::RT
+t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, e3}}#)->serialize(#{t::T{n, e3}}#)
+@@a
+[{"n":1,"e3":"r~"}]
+[{"n":2,"e3":""}]
+[{"n":3,"e3":"r~"}]
+[{"n":4,"e3":""}]
+[{"n":5,"e3":""}]
+@@from mapped-fetched
+@@seed S
+T|1|a|1
+T|2|b|1
+T|3|null|2
+N|1|x
+N|1|y
+N|2|z
+G|1|g
+G|2|h
+GN|1|p
+GN|1|q
+@@model S
+###Pure
+Class t::SG { gname: String[1]; gnames: String[*]; }
+Class t::S { id: Integer[1]; name: String[0..1]; names: String[*]; grp: t::SG[0..1]; }
+Class t::SN { name: String[1]; }
+Association t::Parts { whole: t::S[0..1]; parts: t::SN[*]; }
+Association t::Main { of: t::S[0..1]; main: t::SN[0..1]; }
+Class t::T { id: Integer[1]; names: String[*]; gnames: String[*]; mapped: String[*]; joined: String[1]; size: Integer[1]; }
+Class t::Low { id: Integer[1]; low: t::L[0..1]; }
+Class t::L { name: String[0..1]; }
+Class t::V { id: Integer[1]; loud: String[*]; kept: String[*]; own: String[*]; made: t::Made[1]; any: Boolean[1]; alone: Boolean[1]; }
+Class t::Made { name: String[1]; }
+Class t::W { id: Integer[1]; each: String[*]; with: String[*]; if1: String[*]; lit: String[*]; parts: String[*]; there: Boolean[1]; text: String[1]; }
+###Relational
+Database t::DB
+(
+  Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), G INTEGER)
+  Table N (ID INTEGER, NAME VARCHAR(20))
+  Table G (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+  Table GN (ID INTEGER, NAME VARCHAR(20))
+  Join TN (T.ID = N.ID)
+  Join TM (T.ID = N.ID and N.NAME = 'x')
+  Join TG (T.G = G.ID)
+  Join GG (G.ID = GN.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::SG: Relational { ~mainTable [t::DB]G gname: [t::DB]G.NAME, gnames: [t::DB]@GG | GN.NAME }
+  *t::S: Relational { ~mainTable [t::DB]T id: [t::DB]T.ID, name: [t::DB]T.NAME, names: [t::DB]@TN | N.NAME, grp: [t::DB]@TG }
+  *t::SN: Relational { ~mainTable [t::DB]N name: [t::DB]N.NAME }
+  t::Parts: Relational { AssociationMapping ( parts: [t::DB]@TN, whole: [t::DB]@TN ) }
+  t::Main: Relational { AssociationMapping ( main: [t::DB]@TM, of: [t::DB]@TM ) }
+  *t::T: Pure { ~src t::S id: $src.id, names: $src.names, gnames: $src.grp.gnames, mapped: $src.grp->map(g|$g.gnames), joined: $src.grp.gnames->joinStrings(','), size: $src.grp->map(g|$g.gnames)->size() }
+  *t::Low: Pure { ~src t::S id: $src.id, low: $src }
+  *t::L: Pure { ~src t::S ~filter $src.id > 1 name: $src.name }
+  *t::V: Pure { ~src t::S id: $src.id, loud: $src.names->map(n|$n->toUpper()), kept: $src.names->filter(n|$n != 'x')->map(n|$n + '!'), own: $src.names->map(n|$n + $src.id->toString()), made: ^t::Made(name = $src.id->toString()), any: $src.parts->isNotEmpty(), alone: $src.main->isNotEmpty() }
+  *t::W: Pure { ~src t::S id: $src.id, each: $src.name->map(n|$src.names), with: $src.name->concatenate($src.names), if1: if($src.id == 1, |$src.names, |[]), lit: ['k', 'l']->concatenate($src.names), parts: $src.name->map(n|$src.parts.name), there: $src.name->map(n|$src.names)->isNotEmpty(), text: $src.name->map(n|$src.names)->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q S lists_behind_an_object t::RT
+t::T.all()->graphFetch(#{t::T{id,gnames,mapped}}#)->serialize(#{t::T{id,gnames,mapped}}#)
+@@a
+[{"id":1,"gnames":["p","q"],"mapped":["p","q"]}]
+[{"id":2,"gnames":["p","q"],"mapped":["p","q"]}]
+[{"id":3,"gnames":[],"mapped":[]}]
+@@q S questions_behind_an_object t::RT
+t::T.all()->graphFetch(#{t::T{id,joined,size}}#)->serialize(#{t::T{id,joined,size}}#)
+@@a
+[{"id":1,"joined":"p,q","size":2}]
+[{"id":2,"joined":"p,q","size":2}]
+[{"id":3,"joined":"","size":0}]
+@@q S objects t::RT
+t::T.all()->filter(t|$t.id != 2)
+@@a
+[{"id":1,"joined":"p,q","size":2,"names":["x","y"],"gnames":["p","q"],"mapped":["p","q"]}]
+[{"id":3,"joined":"","size":0,"names":[],"gnames":[],"mapped":[]}]
+@@q S objects_sorted_and_cut t::RT
+t::T.all()->sortBy(t|-$t.id)->take(2)
+@@a in order
+[{"id":3,"joined":"","size":0,"names":[],"gnames":[],"mapped":[]}]
+[{"id":2,"joined":"p,q","size":2,"names":["z"],"gnames":["p","q"],"mapped":["p","q"]}]
+@@q S the_same_objects_twice t::RT
+t::Low.all()->filter(l|$l.id == 1)->concatenate(t::Low.all())
+@@a
+[{"id":1}]
+[{"id":1}]
+[{"id":2}]
+[{"id":3}]
+@@q S lists_worked_out_of_a_list t::RT
+t::V.all()->graphFetch(#{t::V{id,loud,kept,own}}#)->serialize(#{t::V{id,loud,kept,own}}#)
+@@a
+[{"id":1,"loud":["X","Y"],"kept":["y!"],"own":["x1","y1"]}]
+[{"id":2,"loud":["Z"],"kept":["z!"],"own":["z2"]}]
+[{"id":3,"loud":[],"kept":[],"own":[]}]
+@@q S whether_objects_are_there t::RT
+t::V.all()->graphFetch(#{t::V{id,any,alone}}#)->serialize(#{t::V{id,any,alone}}#)
+@@a
+[{"id":1,"any":true,"alone":true}]
+[{"id":2,"any":true,"alone":false}]
+[{"id":3,"any":false,"alone":false}]
+@@q S an_object_its_line_builds t::RT
+t::V.all()->graphFetch(#{t::V{id,made{name}}}#)->serialize(#{t::V{id,made{name}}}#)
+@@a
+[{"id":1,"made":{"name":"1"}}]
+[{"id":2,"made":{"name":"2"}}]
+[{"id":3,"made":{"name":"3"}}]
+@@q S own_object_kept t::RT
+t::Low.all()->graphFetch(#{t::Low{id,low{name}}}#)->serialize(#{t::Low{id,low{name}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q S with_a_value_each t::RT
+t::W.all()->graphFetch(#{t::W{id,each}}#)->serialize(#{t::W{id,each}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+@@q S with_a_value_with t::RT
+t::W.all()->graphFetch(#{t::W{id,with}}#)->serialize(#{t::W{id,with}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+@@q S with_a_value_if1 t::RT
+t::W.all()->graphFetch(#{t::W{id,if1}}#)->serialize(#{t::W{id,if1}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+@@q S with_a_value_lit t::RT
+t::W.all()->graphFetch(#{t::W{id,lit}}#)->serialize(#{t::W{id,lit}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+@@q S with_a_value_parts t::RT
+t::W.all()->graphFetch(#{t::W{id,parts}}#)->serialize(#{t::W{id,parts}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its own, is not supported yet
+@@q S with_a_value_there t::RT
+t::W.all()->graphFetch(#{t::W{id,there}}#)->serialize(#{t::W{id,there}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+@@q S with_a_value_text t::RT
+t::W.all()->graphFetch(#{t::W{id,text}}#)->serialize(#{t::W{id,text}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+@@seed O
+S|1|x1
+S|2|x2
+N|1|5
+N|1|6
+N|2|7
+@@model O
+###Pure
+Class t::S { k: Integer[1]; e: t::SE[0..1]; ns: t::SN[*]; }
+Class t::SE { x: String[1]; }
+Class t::SN { n: Integer[1]; }
+Class t::T { k: Integer[1]; es: t::E[*]; e: t::E[0..1]; all: t::Own[*]; one: t::Own[0..1]; }
+Class t::E { x: String[1]; }
+Class t::Own { k: Integer[1]; ns: t::N[*]; es: t::E[*]; }
+Class t::N [ few: $this.n < 7 ] { n: Integer[1]; }
+Class t::Free { k: Integer[1]; }
+Class t::Read [ sum: $this.one.ns.n->sum() < 100 ] { k: Integer[1]; one: t::Own[0..1]; }
+Class t::Low [ low: $this.k < 2 ] { k: Integer[1]; }
+Class t::Ruled { k: Integer[1]; own: t::Low[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, X VARCHAR(20))
+  Table N (SK INTEGER, N INTEGER)
+  Join SN (S.K = N.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, e ( x: [t::DB]S.X ), ns: [t::DB]@SN }
+  *t::SN: Relational { ~mainTable [t::DB]N n: [t::DB]N.N }
+  *t::T: Pure { ~src t::S k: $src.k, es: $src.e, e: $src.e, all: $src, one: $src }
+  *t::E: Pure { ~src t::SE x: $src.x }
+  *t::Own: Pure { ~src t::S k: $src.k, ns: $src.ns, es: $src.e }
+  *t::N: Pure { ~src t::SN n: $src.n }
+  *t::Free: Pure { ~src t::S k: $src.k }
+  *t::Read: Pure { ~src t::S k: $src.k, one: $src }
+  *t::Low: Pure { ~src t::S k: $src.k }
+  *t::Ruled: Pure { ~src t::S k: $src.k, own: $src }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q O objects_of_the_row_in_lists t::RT
+t::T.all()->graphFetch(#{t::T{k,es{x},e{x},all{k,es{x}},one{k}}}#)->serialize(#{t::T{k,es{x},e{x},all{k,es{x}},one{k}}}#)
+@@a
+[{"k":1,"es":[{"x":"x1"}],"e":{"x":"x1"},"all":[{"k":1,"es":[{"x":"x1"}]}],"one":{"k":1}}]
+[{"k":2,"es":[{"x":"x2"}],"e":{"x":"x2"},"all":[{"k":2,"es":[{"x":"x2"}]}],"one":{"k":2}}]
+@@q O objects_of_the_row_and_their_types t::RT
+t::T.all()->graphFetch(#{t::T{k,es{x},one{k}}}#)->serialize(#{t::T{k,es{x},one{k}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=true, includeEnumType=false, removePropertiesWithNullValues=false, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, includeObjectReference=false))
+@@a
+[{"@type":"T","k":1,"es":[{"@type":"E","x":"x1"}],"one":{"@type":"Own","k":1}}]
+[{"@type":"T","k":2,"es":[{"@type":"E","x":"x2"}],"one":{"@type":"Own","k":2}}]
+@@q O checked_with_no_rules t::RT
+t::Free.all()->graphFetchChecked(#{t::Free{k}}#)->serialize(#{t::Free{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"k":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2}},"value":{"k":2}}]
+@@q O a_rule_below_an_object_of_the_row t::RT
+t::T.all()->graphFetchChecked(#{t::T{k,one{k,ns{n}}}}#)->serialize(#{t::T{k,one{k,ns{n}}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"k":1,"ns":[{"n":5},{"n":6}]}},"value":{"k":1,"one":{"k":1,"ns":[{"n":5},{"n":6}]}}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class N","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::N","path":[{"propertyName":"one","index":null},{"propertyName":"ns","index":0}]}],"source":{"defects":[],"value":{"k":2,"ns":[{"n":7}]}},"value":{"k":2,"one":{"k":2,"ns":[{"n":7}]}}}]
+@@q O a_rule_below_what_only_a_rule_reads t::RT
+t::Read.all()->graphFetchChecked(#{t::Read{k}}#)->serialize(#{t::Read{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"k":1,"ns":[{"n":5},{"n":6}]}},"value":{"k":1}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class N","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::N","path":[{"propertyName":"one","index":null},{"propertyName":"ns","index":0}]}],"source":{"defects":[],"value":{"k":2,"ns":[{"n":7}]}},"value":{"k":2}}]
+@@q O a_rule_of_an_object_of_the_row t::RT
+t::Ruled.all()->graphFetchChecked(#{t::Ruled{k,own{k}}}#)->serialize(#{t::Ruled{k,own{k}}}#)
+@@a
+!! NotImplementedException: a checked graph fetch of 'own', an object of its owner's own row, with constraints to check, is not supported yet
+@@q O a_rule_below_a_list_of_the_row t::RT
+t::T.all()->graphFetchChecked(#{t::T{k,all{k,ns{n}}}}#)->serialize(#{t::T{k,all{k,ns{n}}}}#)
+@@a
+!! NotImplementedException: a checked graph fetch of 'all', an object of its owner's own row, with constraints to check, is not supported yet
+@@seed P
+V|1|7|1|2020-01-01|2021-01-01
+V|1|7|1|2021-01-01|9999-12-31
+V|2|8|2|2020-01-01|9999-12-31
+W|7|w-old|5|2020-01-01|2021-01-01
+W|7|w-new|5|2021-01-01|9999-12-31
+W|8|w8|5|2020-01-01|9999-12-31
+Z|5|z-old|2020-01-01|2021-01-01
+Z|5|z-new|2021-01-01|9999-12-31
+U|1|7
+U|2|8
+@@model P
+###Pure
+Class <<temporal.businesstemporal>> t::SV { id: Integer[1]; w: t::SW[*]; u: t::SU[0..1]; }
+Class <<temporal.businesstemporal>> t::SW { lab: String[1]; z: t::SZ[*]; }
+Class <<temporal.businesstemporal>> t::SZ { zz: String[1]; }
+Class t::SU { id: Integer[1]; w: t::SW[*]; }
+Class <<temporal.businesstemporal>> t::V [ one: $this.w->size() == 1 ] { id: Integer[1]; w: t::W[*]; self: t::Own[*]; far: t::W[*]; some: t::W[*]; cut: t::W[*]; }
+Class <<temporal.businesstemporal>> t::Own { id: Integer[1]; w: t::W[*]; }
+Class <<temporal.businesstemporal>> t::W { lab: String[1]; z: t::Z[*]; }
+Class <<temporal.businesstemporal>> t::Z { zz: String[1]; }
+Class <<temporal.businesstemporal>> t::X { id: Integer[1]; n: Integer[1]; labs: String[*]; }
+###Relational
+Database t::DB
+(
+  Table V ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, WID INTEGER, UID INTEGER, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table W ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, LAB VARCHAR(20), ZID INTEGER, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table Z ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, ZZ VARCHAR(20), D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table U ( ID INTEGER PRIMARY KEY, WID INTEGER )
+  Join VW (V.WID = W.ID)
+  Join WZ (W.ZID = Z.ID)
+  Join VU (V.UID = U.ID)
+  Join UW (U.WID = W.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::SV: Relational { ~mainTable [t::DB]V id: [t::DB]V.ID, w: [t::DB]@VW, u: [t::DB]@VU }
+  *t::SW: Relational { ~mainTable [t::DB]W lab: [t::DB]W.LAB, z: [t::DB]@WZ }
+  *t::SZ: Relational { ~mainTable [t::DB]Z zz: [t::DB]Z.ZZ }
+  *t::SU: Relational { ~mainTable [t::DB]U id: [t::DB]U.ID, w: [t::DB]@UW }
+  *t::V: Pure { ~src t::SV id: $src.id, wAllVersions[w]: $src.wAllVersions, selfAllVersions[own]: $src, farAllVersions[w]: $src.u.wAllVersions, someAllVersions[w]: $src.wAllVersions->filter(w|$w.lab != 'q'), cutAllVersions[w]: $src.wAllVersions->first() }
+  *t::Own[own]: Pure { ~src t::SV id: $src.id, wAllVersions[w]: $src.wAllVersions }
+  *t::W[w]: Pure { ~src t::SW lab: $src.lab, zAllVersions[z]: $src.zAllVersions }
+  *t::Z[z]: Pure { ~src t::SZ zz: $src.zz }
+)
+Mapping t::MX
+(
+  *t::X: Pure { ~src t::V id: $src.id, n: $src.w->size(), labs: $src.w.lab }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+Runtime t::RX { mappings: [ t::MX ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ m: #{ ModelChainConnection { mappings: [ t::M ]; } }# ] ]; }
+@@q P dates_behind_the_object_itself t::RT
+t::V.all(%2020-06-01)->graphFetch(#{t::V{id,self{id,w{lab,z{zz}}}}}#)->serialize(#{t::V{id,self{id,w{lab,z{zz}}}}}#)
+@@a
+[{"id":1,"self(%2020-06-01)":[{"id":1,"w(%2020-06-01)":[{"lab":"w-old","z(%2020-06-01)":[{"zz":"z-old"}]}]}]}]
+[{"id":2,"self(%2020-06-01)":[{"id":2,"w(%2020-06-01)":[{"lab":"w8","z(%2020-06-01)":[{"zz":"z-old"}]}]}]}]
+@@q P dates_behind_two_steps t::RT
+t::V.all(%2020-06-01)->graphFetch(#{t::V{id,far{lab,z{zz}}}}#)->serialize(#{t::V{id,far{lab,z{zz}}}}#)
+@@a
+[{"id":1,"far(%2020-06-01)":[{"lab":"w-old","z(%2020-06-01)":[{"zz":"z-old"}]}]}]
+[{"id":2,"far(%2020-06-01)":[{"lab":"w8","z(%2020-06-01)":[{"zz":"z-old"}]}]}]
+@@q P dates_behind_a_filter t::RT
+t::V.all(%2020-06-01)->graphFetch(#{t::V{id,some{lab,z{zz}}}}#)->serialize(#{t::V{id,some{lab,z{zz}}}}#)
+@@a
+[{"id":1,"some(%2020-06-01)":[{"lab":"w-old","z(%2020-06-01)":[{"zz":"z-old"}]}]}]
+[{"id":2,"some(%2020-06-01)":[{"lab":"w8","z(%2020-06-01)":[{"zz":"z-old"}]}]}]
+@@q P dates_behind_each_as_rows t::RT
+t::V.all(%2020-06-01)->project(~[id: x|$x.id, self: x|$x.self.w.lab, far: x|$x.far.lab, some: x|$x.some.z.zz])
+@@a
+[1, w-old, w-old, z-old]
+[2, w8, w8, z-old]
+@@q P a_cut_of_every_version t::RT
+t::V.all(%2020-06-01)->graphFetch(#{t::V{id,cut{lab}}}#)->serialize(#{t::V{id,cut{lab}}}#)
+@@a
+!! NotImplementedException: property 'cut' of 't::V' is not supported: its transform in 't::M' reads some of an object's versions at one date
+@@q P a_rule_at_its_object_s_date t::RT
+t::V.all(%2020-06-01)->graphFetchChecked(#{t::V{id}}#)->serialize(#{t::V{id}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"id":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"id":2}}]
+@@q P values_through_two_mappings t::RX
+t::X.all(%2020-06-01)->graphFetch(#{t::X{id,n,labs}}#)->serialize(#{t::X{id,n,labs}}#)
+@@a
+[{"id":1,"n":1,"labs":["w-old"]}]
+[{"id":2,"n":1,"labs":["w8"]}]
+@@q P objects_through_two_mappings t::RX
+t::X.all(%2021-06-01)
+@@a
+[{"id":1,"n":1,"labs":["w-new"]}]
+[{"id":2,"n":1,"labs":["w8"]}]

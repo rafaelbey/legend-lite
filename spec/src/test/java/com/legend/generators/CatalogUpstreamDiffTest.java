@@ -338,7 +338,27 @@ class CatalogUpstreamDiffTest {
     // 186 -> 187 (2026-12-12, PR #268, the audit of item E, register: zero-divisor-and-log-domain; the user's "yes check
     // add"): meta::legend::lite::logAsTheDatabase, legend-engine's log as its edition rows name it (the database's own
     // answer inside a store query, as sqrtAsTheDatabase's) -- compiler-own, upstream declares no such function
-    private static final int NOT_UPSTREAM_MAX = 187;
+    // 187 -> 188 (2026-12-17, lite's ema; register: ema-moving-average, its design, docs/designs/2026-12-11-ema.md,
+    // signed by the user 2026-12-18): meta::legend::lite::ema, an exponential moving average over an ordered
+    // window -- upstream has none, a window's average over a frame its only moving average
+    // 188 -> 189 (2026-12-22, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user that day;
+    // register: lakehouse-latest): meta::external::catalog::dataProduct::transformation::latest, the lakehouse's
+    // function as legend-studio calls it, its declaration lite's own -- no open upstream source declares it
+    // 189 -> 190 (2026-12-22, the pricing stack's slice 1, PR #107; the owner's ruling of 2026-11-15 on that PR,
+    // register: erf): meta::legend::lite::erf, the Gaussian error function, user-facing (Pure.LITE_SURFACE); upstream's
+    // math package has no erf
+    // 190 -> 192 (2026-12-24, the parity program's time-and-functions lane): meta::legend::lite::arraySum and
+    // arrayToString, the store's array_sum and array_to_string, which answer nothing over an array with no element;
+    // upstream has them as dynafunctions, not as Pure functions (NativeCatalogGovernanceTest, ENGINE_VOCAB_SHIMS)
+    // 192 -> 193 (2026-12-24, PR #535's audit): meta::legend::lite::valuesIn, a list property's values in a JSON document
+    // at its declared multiplicity (lite-INTERNAL, the JSON source's two readers); legend-engine reads a document in Java
+    // 193 -> 194 (2026-12-24, step 2(e) of docs/designs/2026-12-22-lakehouse-end-to-end.md, "Reading the past", signed by
+    // the user 2026-12-22; register: lakehouse-for-vector-json): meta::lakehouse::forVectorJSON, the lakehouse's function
+    // as legend-studio calls it, its declaration lite's own -- no open upstream source declares it
+    // 194 -> 195 (2026-12-26, step 2 of docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day;
+    // register: lakehouse-as-of): meta::external::catalog::dataProduct::transformation::asOf, the lakehouse's function as
+    // legend-studio calls it, its declaration lite's own -- no open upstream source declares it
+    private static final int NOT_UPSTREAM_MAX = 195;
     private static final int MISSING_MAX = 191;
     private static final int UNREADABLE_MAX = 16;
 

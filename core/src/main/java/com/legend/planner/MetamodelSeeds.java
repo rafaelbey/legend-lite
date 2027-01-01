@@ -133,8 +133,7 @@ public final class MetamodelSeeds {
     /** The REFLEXIVE-transitive include closure: a mapping sees its own
      * sets and every included mapping's (engine
      * {@code _classMappingByIdRecursive}); bare include paths resolve in
-     * the includer's package (the {@code classBindingsWithIncludes}
-     * rule); cycle-safe. The third cell is the engine's VISIT ORDER
+     * the includer's package; cycle-safe. The third cell is the engine's VISIT ORDER
      * ({@code include_rank}): includes first, depth-first, the viewer
      * itself last — {@code _classMappingByClass} concatenates the
      * includes' sets before its own, and {@code rootClassMappingByClass}
@@ -290,7 +289,7 @@ public final class MetamodelSeeds {
             for (MappingDefinition.ClassBinding cb : md.classBindings()) {
                 if (!(cb instanceof MappingDefinition.ClassBinding.Relational rel)
                         || !(rel.source()
-                                instanceof MappingDefinition.RelationalSource.Table t)) {
+                                instanceof MappingDefinition.RelationalSource t)) {
                     continue;
                 }
                 String id = com.legend.model.SetId.of(cb);
@@ -315,7 +314,7 @@ public final class MetamodelSeeds {
      * their Phase-E binding — the seed derivations below share it. */
     record SetRow(String mappingFqn, String id,
             MappingDefinition.ClassBinding.Relational binding,
-            MappingDefinition.RelationalSource.Table table) {
+            MappingDefinition.RelationalSource table) {
     }
 
     private static List<SetRow> relationalSets(ModelContext ctx) {
@@ -328,7 +327,7 @@ public final class MetamodelSeeds {
             for (MappingDefinition.ClassBinding cb : md.classBindings()) {
                 if (cb instanceof MappingDefinition.ClassBinding.Relational rel
                         && rel.source()
-                                instanceof MappingDefinition.RelationalSource.Table t) {
+                                instanceof MappingDefinition.RelationalSource t) {
                     String id = com.legend.model.SetId.of(cb);
                     out.add(new SetRow(fqn, id, rel, t));
                 }
@@ -445,7 +444,7 @@ public final class MetamodelSeeds {
     }
 
     private static List<String> tablePrimaryKey(ModelContext ctx,
-            MappingDefinition.RelationalSource.Table t) {
+            MappingDefinition.RelationalSource t) {
         List<String> out = new ArrayList<>();
         ctx.findTableDefinition(t.database(), t.table()).ifPresent(td -> {
             for (DatabaseDefinition.ColumnDefinition c : td.columns()) {

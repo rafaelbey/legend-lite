@@ -163,12 +163,26 @@ public final class TypedAnswers {
     // D, E and F as ElementAnswers drives them
     // =================================================================
 
-    private static final Set<String> BOOT_FQNS = bootFqns();
+    private static final com.legend.compiler.NameUniverse BOOT_FQNS = bootFqns();
 
-    private static Set<String> bootFqns() {
+    /** As {@code Compiler.BootFqns.union()} makes it at main e1ec68ff6f (stage R, 2027-01-01): the boot layer's names
+     *  indexed, with which of them are functions ({@code NameUniverse.isFunction}; a universe made of the names alone
+     *  refuses that question). Until then {@code resolveAlongside} took the set and made a probed universe of it. */
+    private static com.legend.compiler.NameUniverse bootFqns() {
         Set<String> out = new java.util.HashSet<>(SystemMetamodel.elementFqns());
         out.addAll(Prelude.elementFqns());
-        return out;
+        Set<String> functions = new java.util.HashSet<>();
+        for (java.util.List<com.legend.model.PackageableElement> layer : java.util.List.of(
+                SystemMetamodel.elements(), Prelude.elements())) {
+            for (com.legend.model.PackageableElement el : layer) {
+                if (el instanceof com.legend.model.Function) {
+                    functions.add(el.qualifiedName());
+                }
+            }
+        }
+        return com.legend.compiler.NameUniverse.indexed(
+                java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out)),
+                java.util.Collections.unmodifiableSet(functions));
     }
 
     /** ElementAnswers' registrations (rust/oracles/builtin's PlatformTables'), so the Rust side can build the same. */
@@ -350,7 +364,7 @@ public final class TypedAnswers {
                 out.append("\nF\t").append(functionView(tf));
                 try {
                     CompiledFunction cf = specs.compile(tf);
-                    out.append("\nC\t").append(typed(cf.body(), places(tf.body().orElseThrow()), mode));
+                    out.append("\nC\t").append(typed(cf.body(), places(written(tf)), mode));
                 } catch (NoRule e) {
                     throw e;
                 } catch (RuntimeException e) {
@@ -545,6 +559,13 @@ public final class TypedAnswers {
     // =================================================================
     // Places: every record of the ask's own source tree, by its path
     // =================================================================
+
+    /** The statements {@code tf}'s body was written as ({@code TypedFunction.statements()}, main e1ec68ff6f: a body
+     *  is a {@code FunctionBody}); none for a body lite writes itself ({@code FunctionBody.Generated}), which has no
+     *  source tree and so no places. */
+    private static List<ValueSpecification> written(TypedFunction tf) {
+        return tf.statements().orElse(List.of());
+    }
 
     /** {@code s<i>} the i-th statement, then {@code /<j>} its j-th written component and {@code :<k>} a list's k-th
      *  element; first place wins. */

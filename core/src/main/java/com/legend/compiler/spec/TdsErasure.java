@@ -28,7 +28,7 @@ final class TdsErasure {
 
     static ExprType refineResult(ModelContext model, List<ExprType> args, ExprType out) {
         if (!mentionsTds(model, out.type())) {
-            return out;
+            return keptTds(args, out);
         }
         Type carried = null;
         for (ExprType a : args) {
@@ -37,10 +37,32 @@ final class TdsErasure {
                 break;
             }
         }
+        // the relation it returns is a legacy TDS, of the class the declaration names (TabularDataSet, TableTDS): a TDS
+        // carrier, whose raw class is the fact a TDS is told by (docs/designs/2026-12-21-legacy-tds-a-real-type.md)
         return carried == null ? out : new ExprType(substitute(model, out.type(), carried), out.multiplicity());
     }
 
-    private static boolean isTds(ModelContext model, Type t) {
+    /** {@code out}, a table a function declared over a {@code Relation} returns, as a legacy TDS where its first table
+     *  argument is one: the Relation functions a legacy TDS call resolves to (lite declares no {@code
+     *  meta::pure::tds::distinct}, {@code slice}, {@code union}, ...; the TDS erasure's Model B: a TDS is a table) keep
+     *  it a TDS, as legend-engine's TDS functions declare (docs/designs/2026-12-21-legacy-tds-a-real-type.md). */
+    private static ExprType keptTds(List<ExprType> args, ExprType out) {
+        if (!Type.isRelation(out.type()) || Type.isLegacyTds(out.type())) {
+            return out;
+        }
+        for (ExprType a : args) {
+            if (Type.isRelation(a.type())) {
+                return Type.isLegacyTds(a.type())
+                        ? new ExprType(Type.legacyTdsOf(out.type(), ((Type.GenericType) a.type()).rawFqn()),
+                                out.multiplicity())
+                        : out;
+            }
+        }
+        return out;
+    }
+
+    /** Whether {@code t} is a TabularDataSet, or a type under it, by the model's own subtype test. */
+    static boolean isTds(ModelContext model, Type t) {
         String raw = t instanceof Type.ClassType c ? c.fqn()
                 : t instanceof Type.GenericType g ? g.rawFqn() : null;
         return raw != null && model.isSubtype(raw, PlatformTypes.TABULAR_DATA_SET);
@@ -55,10 +77,11 @@ final class TdsErasure {
         };
     }
 
-    /** {@code t} with every TabularDataSet position replaced by {@code carried}. */
+    /** {@code t} with every TabularDataSet position replaced by {@code carried}'s schema, in that position's TDS
+     *  class. */
     private static Type substitute(ModelContext model, Type t, Type carried) {
         if (isTds(model, t)) {
-            return carried;
+            return Type.legacyTdsOf(carried, t instanceof Type.ClassType c ? c.fqn() : ((Type.GenericType) t).rawFqn());
         }
         return switch (t) {
             case Type.FunctionType f -> new Type.FunctionType(f.params(),

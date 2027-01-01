@@ -48,10 +48,10 @@ export async function openTogether(grids: readonly string[], o: TogetherOf): Pro
 /**
  * GRIDS OF ONE PROJECT TOGETHER (docs/TS_DECISIONS_2026_11_07.md §4, a', 2026-11-07: the markets page over classes, a
  * series of the prices and the curve): grids that are each a saved query or a class of one project version, through
- * one mapping and runtime -- each planned by a planner of its own over that project's model, its rows that project's
- * database (GridPlace.engine) -- are read together over that model as they are: each its own query (its grid's
- * snapshot's), the series' one query planned by the first grid's planner and run on that database. Undefined where
- * they are not (the tab's tables are then read: tabSources).
+ * one mapping and runtime, or its tables on one deployment -- each planned by a planner of its own over that project's
+ * model, its rows that project's database (GridPlace.engine) -- are read together over that model as they are: each its
+ * own query (its grid's snapshot's), the series' one query planned by the first grid's planner and run on that database.
+ * Undefined where they are not (the tab's tables are then read: tabSources).
  */
 export function projectTogether(grids: readonly string[], o: {
   readonly page: PageApp;
@@ -64,7 +64,7 @@ export function projectTogether(grids: readonly string[], o: {
     if (p?.engine === undefined || p.planner === undefined || p.runner !== undefined) return undefined;
     const s = p.cubeSource;
     if (s?._type === 'savedQuery') {
-      contexts.add(JSON.stringify([s.query.groupId, s.query.artifactId, s.query.versionId, s.query.executionContext]));
+      contexts.add(JSON.stringify([s.query.groupId, s.query.artifactId, s.query.versionId, s.deployment ?? s.query.executionContext]));
     } else if (s?._type === 'class') {
       contexts.add(JSON.stringify([s.project, s.workspace, s.revision, s.mapping, s.runtime]));
     } else {

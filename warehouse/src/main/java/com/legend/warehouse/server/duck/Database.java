@@ -11,6 +11,7 @@ import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,23 +38,15 @@ public final class Database implements AutoCloseable {
         }
     }
 
-    /** Opens the database at {@code file} (created if absent), or an in-memory one for null. */
+    /**
+     * Opens the database at {@code file} (created if absent), or an in-memory one for null, as the binding opens every
+     * database ({@code Duck.openDatabase}, with the binding's own settings: DuckDB 1's file format and DuckDB 2.0.1's
+     * {@code projection_pullup} optimizer off, {@code DuckDatabase.FIXED_SETTINGS}). An owner's SQL may still SET
+     * either, as it may any setting: the warehouse locks no configuration.
+     */
     public static Database open(@Nullable Path file) throws DuckException {
         Duck d = Duck.api();
-        try (Arena a = Arena.ofConfined()) {
-            MemorySegment out = a.allocate(ADDRESS), error = a.allocate(ADDRESS);
-            MemorySegment path = file == null ? MemorySegment.NULL : a.allocateFrom(file.toString());
-            int state = (int) d.openExt.invokeExact(path, out, MemorySegment.NULL, error);
-            if (state != 0) {
-                MemorySegment e = error.get(ADDRESS, 0);
-                throw new DuckException(-1, e.equals(MemorySegment.NULL) ? "could not open " + file : d.owned(e));
-            }
-            return new Database(d, out.get(ADDRESS, 0));
-        } catch (DuckException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw Duck.fail(t);
-        }
+        return new Database(d, d.openDatabase(file == null ? null : file.toString(), Map.of()));
     }
 
     /**
@@ -87,15 +80,16 @@ public final class Database implements AutoCloseable {
     /**
      * Closes the database off from the machine, for good (measured on 1.5.5: nothing turns it back on
      * while the database runs): files and URLs, ATTACH, COPY, INSTALL and LOAD are refused, except
-     * files under {@code importDir} (an owner loads data from there), when given. Settings stay open:
+     * files under {@code folders} (an owner loads data from there). Settings stay open:
      * an owner's session sets its TimeZone; a reader can only send a SELECT.
      */
-    public void lockDown(@Nullable Path importDir) throws DuckException {
+    public void lockDown(Path... folders) throws DuckException {
         Conn c = new Conn(this, rawConnect());
         try {
             // the allowed directories first: they cannot change once external access is off
-            if (importDir != null) {
-                c.exec("SET allowed_directories = [" + literal(importDir.toAbsolutePath().toString()) + "]");
+            if (folders.length > 0) {
+                c.exec("SET allowed_directories = [" + java.util.Arrays.stream(folders).map(f ->
+                        literal(f.toAbsolutePath().toString())).collect(java.util.stream.Collectors.joining(", ")) + "]");
             }
             c.exec("SET enable_external_access = false");
         } finally {

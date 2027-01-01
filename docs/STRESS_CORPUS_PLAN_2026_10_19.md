@@ -93,12 +93,21 @@ where its static resolution can't see the reach.
    change `changed` lists every testable, and the whole corpus runs: `bazel run //scripts/corpus:run -- --jobs 4`
    took 88 minutes on a 20-core Windows desk (2026-10-21). Build nothing while it runs, since a JVM that starts
    while Bazel rewrites the runner's JDK or jars dies.
+   **Amended 2026-12-19 (PR #343, its second review):** a service that calls a function of lite's own, which
+   legend-engine does not have, is not run there: `quarantine.LITE_ONLY` names it with the register row that records
+   the difference, and `run.py` reports it NOT RUN, as it does a hang. It needs no reproduction and no finding, since
+   it records no defect of legend-engine's, and its expected answer is checked by lite's suites alone. The one entry is
+   `TF_TapeEma`, which calls `ema` (register row `ema-moving-average`). Ruled by the user, 2026-12-19, asked whether
+   it means the service works only in lite: "That's fine" (told that legend-engine has no `ema`, so only lite's suites
+   check its answer; `docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md` §6b).
 4. **A new service expects rows.** An empty or hollow expected result is allowed only in a declared emptiness family:
    empty subtypes, `isEmpty` ends, dates before the first version, and filters built to exclude everything. From
    Phase 2 on, a `build.py` check enforces this.
-5. **Lite's failures don't block a landing.** Raise `MIN_PASS` in `StressServiceSuitesTest` and
-   `StressServiceSuitesH2Test` by what passes, with a dated note (guard files move only with a dated justification).
-   Record new failures by bucket in [Progress](#progress).
+5. **Lite's failures don't block a landing.** On DuckDB every test has a pinned row
+   (`scripts/corpus/parity/stress-rows.tsv`, since 2026-12-23: `docs/designs/2026-12-23-parity-program.md`): write
+   the rows again (`bazel run //scripts/corpus:update_parity`), so a new service's row, `same` or not, is in the
+   diff. On H2, raise `MIN_PASS` in `StressServiceSuitesH2Test` by what passes, with a dated note (guard files move
+   only with a dated justification). Record new failures by bucket in [Progress](#progress).
 6. **Each feature a phase makes executable gets a predicate in `scripts/corpus/executed.py`,** so that `build.py`'s
    "feature no longer executed" check holds it.
 7. **Regenerate and prove.** Regenerate with `bazel run //core:update_stress_corpus`. Prove with
@@ -551,7 +560,9 @@ seed changed (rule 3):
 - After the aggregate ends were added to that rule (`bazel run //scripts/corpus:run -- --jobs 4`, 77 minutes): 5,005
   pass, 56 known-fail (quarantined), 1 not run (F15, which hangs), 0 unexpected, of 5,062 testables.
   `F5_TraderChildCounts` passes, `F3_DeskChildCounts` stays known-fail under F6, and the two aggregate services that
-  came back, `AA_BusinessUnitCounts` and `AA_MTDPnLCounts`, pass.
+  came back, `AA_BusinessUnitCounts` and `AA_MTDPnLCounts`, pass. (Since 2026-12-19, PR #343: the trading desk's data
+  gave `F5_TraderChildCounts` its first childless trader, and it fails on legend-engine under F6 as the others do,
+  quarantined there; `scripts/corpus/quarantine.py` says why.)
 
 No pass of Phase 1's is lost: every service that passed then and is still in the corpus passes. 527 services left the
 corpus and 547 came in, and all 547 pass on the engine. 525 of those that left are the replaced deep roots' variants. The other two are

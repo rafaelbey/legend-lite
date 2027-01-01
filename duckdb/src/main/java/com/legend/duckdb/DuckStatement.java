@@ -155,14 +155,15 @@ public final class DuckStatement implements AutoCloseable {
         }
     }
 
-    /** {@code value} as the {@code DECIMAL} of its own precision and scale, as DuckDB's JDBC driver binds one (at most
-     *  38 digits; a negative scale is the whole number it is). */
+    /** {@code value} as the {@code DECIMAL} of its own digits, at most 38; a negative scale is the whole number it is. The type
+     *  has a digit before the point, where there is room for one: DuckDB writes 0.10 of a type that has none as .10. */
     public void bindDecimal(int index, BigDecimal value) throws DuckException {
         BigDecimal v = value.scale() < 0 ? value.setScale(0) : value;
-        int width = Math.max(v.precision(), v.scale());
-        if (width > 38) {
-            throw new DuckException(0, "the decimal " + value + " has " + width + " digits; DuckDB's DECIMAL holds 38");
+        int digits = Math.max(v.precision(), v.scale());
+        if (digits > 38) {
+            throw new DuckException(0, "the decimal " + value + " has " + digits + " digits; DuckDB's DECIMAL holds 38");
         }
+        int width = Math.min(Math.max(digits, v.scale() + 1), 38);
         try (Arena a = Arena.ofConfined()) {
             MemorySegment decimal = a.allocate(Duck.DECIMAL);
             decimal.set(JAVA_BYTE, 0, (byte) width);
@@ -302,12 +303,12 @@ public final class DuckStatement implements AutoCloseable {
      * {@code SimpleBufferedData::ExecuteTaskInternal} reads the flag {@code Executor::PushError} sets for a worker's
      * failure, and throws before the failure is asked for; measured 2026-12-15 under load: 68 of 1,500 streamed
      * runs, none of 1,500 run whole, none of 1,500 streamed on one thread). The streamed answer holds no other
-     * message. A SELECT outside a transaction is run again, whole, where DuckDB answers the failure itself, and
-     * that failure is the statement's. Any other statement fails by name without DuckDB's message: one that writes
-     * is never sent twice, and a transaction DuckDB ended for the failure answers nothing more.
+     * message. A SELECT outside a transaction of the caller's is run again, whole, where DuckDB answers the failure
+     * itself, and that failure is the statement's. Any other statement fails by name without DuckDB's message: one
+     * that writes is never sent twice, and a transaction DuckDB ended for the failure answers nothing more.
      */
     DuckException failureOfStreamedRun(DuckResult streamed, DuckException interrupt) {
-        if (statementType() == Duck.STATEMENT_SELECT && !connection.inTransaction()) {
+        if (statementType() == Duck.STATEMENT_SELECT && !connection.inCallersTransaction()) {
             streamed.close();
             try (DuckResult whole = execute()) {
                 // it answers this time: what failed the first run is not known
@@ -345,10 +346,22 @@ public final class DuckStatement implements AutoCloseable {
         if (state != 0) {
             DuckException failure = answer.failure("DuckDB could not run the statement");
             answer.close();
+            try {
+                connection.statementEnded(true);
+            } catch (DuckException e) {
+                failure.addSuppressed(e);
+            }
             throw failure;
         }
         if (streamed) {
             connection.streamOpened(answer);
+            return answer;
+        }
+        try {
+            connection.statementEnded(false);
+        } catch (DuckException e) {
+            answer.close();
+            throw e;
         }
         return answer;
     }

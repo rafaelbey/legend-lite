@@ -98,7 +98,7 @@ meta::pure::functions::lang::tests::letFn::testLetChainedWithAnotherFunction	PAS
 meta::pure::functions::lang::tests::letFn::testLetInsideIf	PASS	
 meta::pure::functions::lang::tests::letFn::testLetWithParam	PASS	
 meta::pure::functions::math::tests::divide::testComplexDivide	PASS	
-meta::pure::functions::math::tests::divide::testDecimalDivide	PASS	
+meta::pure::functions::math::tests::divide::testDecimalDivide	ERROR	AssertFailed: expected: -31.42, actual: -31.41
 meta::pure::functions::math::tests::divide::testDivideWithNonTerminatingExpansion	PASS	
 meta::pure::functions::math::tests::divide::testFloatDivide	PASS	
 meta::pure::functions::math::tests::divide::testNegativeDivide	PASS	

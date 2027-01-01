@@ -21,11 +21,11 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
 
 /**
- * DuckDB's C API (duckdb.h, v1.5.5 and v1.5.6), called through Java's Foreign Function &amp;
- * Memory API: no JDBC, no reflection, no library beyond DuckDB's own
- * (docs/WAREHOUSE_FFM_HOMEWORK_2026_09_26.md). Every signature was read from
- * that header. The warehouse's binding until the serving path's step 8 (8c, PR #276): the one binding of the
- * repository since, the warehouse's server and core's DuckDB sessions both on it, in a module that reaches neither.
+ * DuckDB's C API (duckdb.h, read at v1.5.5 and v1.5.6; DuckDB 2.0.1's library since 2026-12-20), called through Java's
+ * Foreign Function &amp; Memory API: no JDBC, no reflection, no library beyond DuckDB's own
+ * (docs/WAREHOUSE_FFM_HOMEWORK_2026_09_26.md). Every signature was read from that header. The warehouse's binding
+ * until the serving path's step 8 (8c, PR #276): the one binding of the repository since, the warehouse's server and
+ * core's DuckDB sessions both on it, in a module that reaches neither.
  *
  * <p>In a native image a call costs ~2.3 us (on the JVM ~8 ns), so callers make
  * few of them: a whole 2,048-row chunk becomes Arrow buffers in one call.
@@ -50,13 +50,14 @@ public final class Duck {
     public static final StructLayout DECIMAL = MemoryLayout.structLayout(JAVA_BYTE, JAVA_BYTE,
             MemoryLayout.paddingLayout(6), JAVA_LONG, JAVA_LONG);
 
-    // duckdb_type (the ids DuckDB reports for a logical type)
-    public static final int BOOLEAN = 1, TINYINT = 2, SMALLINT = 3, INTEGER = 4, BIGINT = 5, UTINYINT = 6, USMALLINT = 7,
-            UINTEGER = 8, UBIGINT = 9, FLOAT = 10, DOUBLE = 11, TIMESTAMP = 12, DATE = 13, TIME = 14, INTERVAL_T = 15,
-            HUGEINT_T = 16, VARCHAR = 17, BLOB = 18, DECIMAL_T = 19, TIMESTAMP_S = 20, TIMESTAMP_MS = 21,
-            TIMESTAMP_NS = 22, ENUM = 23, LIST = 24, STRUCT = 25, MAP = 26, UUID = 27, UNION = 28, BIT = 29,
-            TIME_TZ = 30, TIMESTAMP_TZ = 31, UHUGEINT = 32, ARRAY = 33, BIGNUM = 35, TIME_NS = 39, GEOMETRY = 40,
-            VARIANT = 41;
+    // duckdb_type (the ids DuckDB reports for a logical type); INVALID is a prepared statement's column whose type
+    // DuckDB knows only once the statement runs (a PIVOT's, since DuckDB 2)
+    public static final int INVALID = 0, BOOLEAN = 1, TINYINT = 2, SMALLINT = 3, INTEGER = 4, BIGINT = 5,
+            UTINYINT = 6, USMALLINT = 7, UINTEGER = 8, UBIGINT = 9, FLOAT = 10, DOUBLE = 11, TIMESTAMP = 12, DATE = 13,
+            TIME = 14, INTERVAL_T = 15, HUGEINT_T = 16, VARCHAR = 17, BLOB = 18, DECIMAL_T = 19, TIMESTAMP_S = 20,
+            TIMESTAMP_MS = 21, TIMESTAMP_NS = 22, ENUM = 23, LIST = 24, STRUCT = 25, MAP = 26, UUID = 27, UNION = 28,
+            BIT = 29, TIME_TZ = 30, TIMESTAMP_TZ = 31, UHUGEINT = 32, ARRAY = 33, BIGNUM = 35, SQLNULL = 36,
+            TIME_NS = 39, GEOMETRY = 40, VARIANT = 41, TIMESTAMP_TZ_NS = 42;
 
     // duckdb_result_type
     public static final int RESULT_CHANGED_ROWS = 1, RESULT_NOTHING = 2, RESULT_QUERY = 3;
@@ -444,7 +445,18 @@ public final class Duck {
         decimalInternalType = fn("duckdb_decimal_internal_type");
     }
 
-    /** DuckDB's version, as its drivers report it ("v1.5.5"). */
+    /**
+     * A database's handle for a caller that holds its own (the warehouse's server: its
+     * {@code warehouse.server.duck.Database}), opened as {@link DuckDatabase} opens every database: the binding's own
+     * settings ({@code DuckDatabase.FIXED_SETTINGS}) first, then {@code settings}; the file {@code path}, or a private
+     * one in memory for null, never through the instance cache. The caller closes it ({@link #close}).
+     */
+    public MemorySegment openDatabase(@Nullable String path, java.util.Map<String, String> settings)
+            throws DuckException {
+        return DuckDatabase.opened(path, settings, false);
+    }
+
+    /** DuckDB's version, as its drivers report it ("v2.0.1"). */
     public String version() {
         try {
             String v = text((MemorySegment) libraryVersion.invokeExact());

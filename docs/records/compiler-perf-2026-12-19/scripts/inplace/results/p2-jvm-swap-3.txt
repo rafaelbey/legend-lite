@@ -1,0 +1,67 @@
+1	9.117	door (Parse.model)
+2	11.060	NR whole (resolveAlongside)
+3	3.917	NR bodies (resolveVs, outermost)
+4	0.131	adopt (KnowledgeLayer.adopt...)
+5	1.830	index (ModelBuilder.from)
+6	0.011	refuseDuplicates (before E) + library add
+7	1.374	E: store views (LiftedViews)
+8	0.002	E: SynthesizedNames (E.6 scope)
+9	0.331	E: stores (resolveAllStores)
+10	4.358	E pre: include surface (MappingClosures.surface)
+11	0.955	E pre: M2M cycles + declared keys
+12	1.887	E pre: new ResolvedMapping (+ closure)
+13	2.361	E pre: extends flattening
+14	1.748	E pre: implicit inheritance (apply)
+15	0.278	E pre: store qualification
+16	2.444	E pre: implicit ops (routed targets)
+17	3.420	E val: MappingValidation.run (incl. lineNames)
+18	1.984	E val: of which the sets' checks (validatePmNames/lineNames, M2M, unions)
+19	4.245	E rec: expansion view (multi-hop association injection)
+20	0.632	E rec: mappedInClosure
+21	5.493	E rec: checkSet
+22	0.617	E rec: checkAssociation
+23	3.224	E rec: checkColumns
+24	0.391	E rec: withInvalid (+ reasons)
+25	0.382	E: after the pre-pass (expansions made waiting, elements)
+27	2.144	E: lifts (derived properties, constraints, defaults, services)
+28	1.364	E: the views' functions resolved (E.6)
+29	0.154	E: adoption check + assembly
+30	0.422	the system merge (after the layer)
+31	2.648	gate: index.add (E's products + boot layer) + expansions + records
+32	0.006	F: the context's own setup (classifier, compilers)
+33	0.008	F: refuseDuplicates + ingest errors
+34	0.435	F: classes: annotations
+35	0.087	F: classes: supertypes (classify, kind)
+36	7.288	F: classes: properties (duplicates, classify, arity, bounds)
+37	1.469	F: classes: derived properties (classify, requireFunction)
+38	0.514	F: classes: constraints (requireFunction, requireShape)
+39	0.385	F: inheritance acyclic
+40	1.399	F: functions (checkFunction)
+41	0.320	F: waiting expansions' classes classified
+42	1.282	F: duplicate signatures
+43	0.481	F: associations
+44	2.368	F: graph edges
+45	0.139	F: enums
+46	2.951	F: databases
+47	0.073	F: mappings so far (checkMapping)
+48	0.198	F: waiting mappings (checkWaitingMapping)
+49	0.173	F: runtimes, services, data spaces
+50	88.353	compileModel(records) whole
+51	38.804	E whole (ModelNormalizer.normalize)
+52	32.657	E: MappingPrePass.run whole
+53	23.438	F whole (PureModelContext.from: gate + ctor + integrity)
+54	20.743	F: ModelIntegrity.check whole
+55	41.747	normalizeWithSystem whole
+56	0.794	before the layer (prelude shadows, redefinitions, platform adoption)
+57	33.533	E: MappingNormalizer.normalize whole
+58	10.310	F: classes whole (checkClass)
+60	3.481	NR: of which bodies (resolveVs under NR)
+61	7.308	swap: the bound model built (classes, stores)
+propertyType: swapped 833792, walked 0, mismatched 0
+propertyDef: swapped 116, walked 48, mismatched 0
+derivedInline: swapped 0, walked 0, mismatched 0
+table: swapped 53906, walked 0, mismatched 0
+column: swapped 71, walked 0, mismatched 0
+findProperty: swapped 0, walked 0, mismatched 0
+MappingReferences.findView: swapped 861145, walked 0, mismatched 0
+MappingReferences.column: swapped 736594, walked 0, mismatched 0

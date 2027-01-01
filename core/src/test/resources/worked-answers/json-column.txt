@@ -1,0 +1,2706 @@
+A JSON document in a table's column, read through a Binding, under classes mapped in Pure
+(docs/records/parity-program-2026-12-23/model-to-model/step-2c/PLAN.md): the step's own questions (col), what toOne(),
+lists, dates and "is it there" come to (ways), a single object written as a list of one, which every reader finds
+nothing in, as a read of the column does (listed), an object below the one a step leads to, in a column and in a
+document (listed, below), what stays refused and a line that computes (edges: a column that is a list, a document
+through a join, a class of lists only; a table with no primary key answers, relation-column), and the features of model to model asked of a
+column (the models that end in C; mapped-features has them over tables and over a document). What lite does not
+answer yet is held as refused.
+
+@@seed col
+D|1|a|{"id":1,"first":"Ann","last":"Lee","age":30,"tags":["x","y"],"firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2},{"id":12,"item":"ink","qty":1}]}|{"name":"Zed","city":"Bonn"}|7
+D|2|null|{"id":2,"first":"Bob","last":"Ray","tags":[],"firm":{"name":"Bolt","city":"Oslo"},"orders":[]}|null|8
+D|3|c|{"id":3,"first":"Cy","last":"Fox","age":12,"orders":[{"id":13,"item":"cup","qty":30}]}|{"name":"Yak","city":"Nice"}|null
+D|4|d|null|{"name":"Xen","city":"Kiel"}|7
+E|7|{"name":"Seven","city":"Lyon"}
+E|8|null
+F|1|{"id":1,"first":"Ann","last":"Lee","orders":[{"id":11,"item":"pen","qty":2}]}
+@@model col
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; note: String[0..1]; doc: s::Person[0..1]; other: s::Firm[0..1]; more: s::More[0..1]; }
+Class s::More { k: Integer[1]; at: s::Firm[0..1]; }
+Class s::Bare { doc: s::Person[0..1]; }
+Class t::Beside { k: Integer[1]; n: String[0..1]; v: String[0..1]; a: Integer[0..1]; }
+Class t::Whole { k: Integer[1]; p: t::Pers[0..1]; }
+Class t::Pers { fn: String[1]; c: String[0..1]; os: t::Ord[*]; ts: String[*]; }
+Class t::Ord { it: String[1]; q: Integer[1]; }
+Class t::Two { k: Integer[1]; a: String[0..1]; b: String[0..1]; fa: t::Fi[0..1]; fb: t::Fi[0..1]; }
+Class t::Fi { nm: String[1]; }
+Class t::Joined { k: Integer[1]; v: String[0..1]; f: t::Fi[0..1]; }
+Class t::Kept { k: Integer[1]; v: String[1]; }
+Class t::Lists { k: Integer[1]; n: Integer[1]; s: Integer[1]; e: Boolean[1]; i: String[1]; }
+Class t::Up { a: Integer[1]; b: String[0..1]; f: t::UpFi[0..1]; }
+Class t::UpFi { x: String[1]; }
+Class t::Mid { k: Integer[1]; v: String[0..1]; fi: t::Fi[0..1]; }
+Class t::Root { fn: String[1]; os: t::Ord[*]; }
+Class t::BareP { v: String[0..1]; }
+Class t::BareO { os: t::Ord[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB
+(
+  Table D (ID INTEGER PRIMARY KEY, NOTE VARCHAR(20), DOC SEMISTRUCTURED, DOC2 SEMISTRUCTURED, EK INTEGER)
+  Table E (K INTEGER PRIMARY KEY, DOC SEMISTRUCTURED)
+  Table F (N INTEGER, DOC SEMISTRUCTURED)
+  Join DE (D.EK = E.K)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, note: [t::DB]D.NOTE, doc: Binding s::Json : [t::DB]D.DOC, other: Binding s::Json : [t::DB]D.DOC2, more[sm]: [t::DB]@DE }
+  *s::More[sm]: Relational { ~mainTable [t::DB]E k: [t::DB]E.K, at: Binding s::Json : [t::DB]E.DOC }
+  *s::Bare[sb]: Relational { ~mainTable [t::DB]F doc: Binding s::Json : [t::DB]F.DOC }
+  *t::Beside: Pure { ~src s::Row k: $src.id, n: $src.note, v: $src.doc.first, a: $src.doc.age }
+  *t::Whole: Pure { ~src s::Row k: $src.id, p: $src.doc }
+  *t::Pers: Pure { ~src s::Person fn: $src.first, c: $src.firm.city, os: $src.orders, ts: $src.tags }
+  *t::Ord: Pure { ~src s::Order it: $src.item, q: $src.qty }
+  *t::Two: Pure { ~src s::Row k: $src.id, a: $src.doc.firm.name, b: $src.other.name, fa: $src.doc.firm, fb: $src.other }
+  *t::Fi: Pure { ~src s::Firm nm: $src.name }
+  *t::Joined: Pure { ~src s::Row k: $src.id, v: $src.more.at.name, f: $src.more.at }
+  *t::Kept: Pure { ~src s::Row ~filter $src.doc.age > 20 k: $src.id, v: $src.doc.first->toOne() }
+  *t::Lists: Pure { ~src s::Row k: $src.id, n: $src.doc.orders->size(), s: $src.doc.orders.qty->sum(), e: $src.doc.orders->exists(o|$o.qty > 1), i: $src.doc.orders.item->joinStrings(',') }
+  *t::Mid: Pure { ~src s::Row k: $src.id, v: $src.doc.first, fi: $src.doc.firm }
+  *t::Up: Pure { ~src t::Mid a: $src.k, b: $src.v, f: $src.fi }
+  *t::UpFi: Pure { ~src t::Fi x: $src.nm }
+  *t::BareP: Pure { ~src s::Bare v: $src.doc.first }
+  *t::BareO: Pure { ~src s::Bare os: $src.doc.orders }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q col beside_t t::RT
+t::Beside.all()->project([x|$x.k, x|$x.n, x|$x.v, x|$x.a],['k','n','v','a'])->sort(['k'])
+@@a
+[1, a, Ann, 30]
+[2, null, Bob, null]
+[3, c, Cy, 12]
+[4, d, null, null]
+@@q col beside_g t::RT
+t::Beside.all()->graphFetch(#{t::Beside{k,n,v,a}}#)->serialize(#{t::Beside{k,n,v,a}}#)
+@@a
+[{"k":1,"n":"a","v":"Ann","a":30}]
+[{"k":2,"n":null,"v":"Bob","a":null}]
+[{"k":3,"n":"c","v":"Cy","a":12}]
+[{"k":4,"n":"d","v":null,"a":null}]
+@@q col beside_f t::RT
+t::Beside.all()->filter(x|$x.v == 'Cy' || ($x.n == 'a'))->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Ann]
+[3, Cy]
+@@q col whole_t t::RT
+t::Whole.all()->project([x|$x.k, x|$x.p.fn, x|$x.p.c],['k','fn','c'])->sort(['k'])
+@@a
+[1, Ann, Rome]
+[2, Bob, Oslo]
+[3, Cy, null]
+[4, null, null]
+@@q col whole_g t::RT
+t::Whole.all()->graphFetch(#{t::Whole{k,p{fn,c,os{it,q},ts}}}#)->serialize(#{t::Whole{k,p{fn,c,os{it,q},ts}}}#)
+@@a
+[{"k":1,"p":{"fn":"Ann","c":"Rome","os":[{"it":"pen","q":2},{"it":"ink","q":1}],"ts":["x","y"]}}]
+[{"k":2,"p":{"fn":"Bob","c":"Oslo","os":[],"ts":[]}}]
+[{"k":3,"p":{"fn":"Cy","c":null,"os":[{"it":"cup","q":30}],"ts":[]}}]
+[{"k":4,"p":null}]
+@@q col whole_os t::RT
+t::Whole.all()->project([x|$x.k, x|$x.p.os.it],['k','it'])->sort(['k','it'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@q col whole_e t::RT
+t::Whole.all()->filter(x|$x.p.os->exists(o|$o.q > 1))->project([x|$x.k],['k'])->sort(['k'])
+@@a
+[1]
+[3]
+@@q col whole_n t::RT
+t::Whole.all()->project([x|$x.k, x|$x.p.os->size()],['k','n'])->sort(['k'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 0]
+@@q col two_t t::RT
+t::Two.all()->project([x|$x.k, x|$x.a, x|$x.b, x|$x.fa.nm, x|$x.fb.nm],['k','a','b','fa','fb'])->sort(['k'])
+@@a
+[1, Acme, Zed, Acme, Zed]
+[2, Bolt, null, Bolt, null]
+[3, null, Yak, null, Yak]
+[4, null, Xen, null, Xen]
+@@q col two_g t::RT
+t::Two.all()->graphFetch(#{t::Two{k,a,b,fa{nm},fb{nm}}}#)->serialize(#{t::Two{k,a,b,fa{nm},fb{nm}}}#)
+@@a
+[{"k":1,"a":"Acme","b":"Zed","fa":{"nm":"Acme"},"fb":{"nm":"Zed"}}]
+[{"k":2,"a":"Bolt","b":null,"fa":{"nm":"Bolt"},"fb":null}]
+[{"k":3,"a":null,"b":"Yak","fa":null,"fb":{"nm":"Yak"}}]
+[{"k":4,"a":null,"b":"Xen","fa":null,"fb":{"nm":"Xen"}}]
+@@q col joined_t t::RT
+t::Joined.all()->project([x|$x.k, x|$x.v, x|$x.f.nm],['k','v','f'])->sort(['k'])
+@@a
+[1, Seven, Seven]
+[2, null, null]
+[3, null, null]
+[4, Seven, Seven]
+@@q col joined_g t::RT
+t::Joined.all()->graphFetch(#{t::Joined{k,v,f{nm}}}#)->serialize(#{t::Joined{k,v,f{nm}}}#)
+@@a
+[{"k":1,"v":"Seven","f":{"nm":"Seven"}}]
+[{"k":2,"v":null,"f":null}]
+[{"k":3,"v":null,"f":null}]
+[{"k":4,"v":"Seven","f":{"nm":"Seven"}}]
+@@q col kept_t t::RT
+t::Kept.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Ann]
+@@q col kept_g t::RT
+t::Kept.all()->graphFetch(#{t::Kept{k,v}}#)->serialize(#{t::Kept{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+@@q col lists_t t::RT
+t::Lists.all()->project([x|$x.k, x|$x.n, x|$x.s, x|$x.e, x|$x.i],['k','n','s','e','i'])->sort(['k'])
+@@a
+[1, 2, 3, true, pen,ink]
+[2, 0, 0, false, ]
+[3, 1, 30, true, cup]
+[4, 0, 0, false, ]
+@@q col lists_g t::RT
+t::Lists.all()->graphFetch(#{t::Lists{k,n,s,e,i}}#)->serialize(#{t::Lists{k,n,s,e,i}}#)
+@@a
+[{"k":1,"n":2,"s":3,"e":true,"i":"pen,ink"}]
+[{"k":2,"n":0,"s":0,"e":false,"i":""}]
+[{"k":3,"n":1,"s":30,"e":true,"i":"cup"}]
+[{"k":4,"n":0,"s":0,"e":false,"i":""}]
+@@q col up_t t::RT
+t::Up.all()->project([x|$x.a, x|$x.b, x|$x.f.x],['a','b','x'])->sort(['a'])
+@@a
+[1, Ann, Acme]
+[2, Bob, Bolt]
+[3, Cy, null]
+[4, null, null]
+@@q col up_g t::RT
+t::Up.all()->graphFetch(#{t::Up{a,b,f{x}}}#)->serialize(#{t::Up{a,b,f{x}}}#)
+@@a
+[{"a":1,"b":"Ann","f":{"x":"Acme"}}]
+[{"a":2,"b":"Bob","f":{"x":"Bolt"}}]
+[{"a":3,"b":"Cy","f":null}]
+[{"a":4,"b":null,"f":null}]
+@@q col bare_t t::RT
+t::BareP.all()->project([x|$x.v],['v'])
+@@a
+[Ann]
+@@q col bare_g t::RT
+t::BareO.all()->graphFetch(#{t::BareO{os{it}}}#)->serialize(#{t::BareO{os{it}}}#)
+@@a
+[{"os":[{"it":"pen"}]}]
+@@q col straight_t t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.firm.name, x|$x.other.name],['id','f','n','o'])->sort(['id'])
+@@a
+[1, Ann, Acme, Zed]
+[2, Bob, Bolt, null]
+[3, Cy, null, Yak]
+[4, null, null, Xen]
+@@seed ways
+D|1|{"id":1,"first":"Ann","age":30,"dob":"1990-01-02","tags":["x","y"],"firm":{"name":"Acme","hq":{"city":"Rome"}},"orders":[{"item":"pen","qty":2}]}
+D|2|{"id":2,"first":"Bob","tags":[],"orders":[]}
+D|3|{"id":3,"first":"Cy","tags":["z"],"firm":{"name":"Bolt"},"orders":[{"item":"cup","qty":1},{"item":"ink","qty":5}]}
+D|4|null
+@@model ways
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; age: Integer[0..1]; dob: StrictDate[0..1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::A { k: Integer[1]; v: String[0..1]; }
+Class t::B { k: Integer[1]; v: String[0..1]; }
+Class t::C { k: Integer[1]; v: String[0..1]; }
+Class t::D { k: Integer[1]; v: String[0..1]; }
+Class t::E { k: Integer[1]; f: t::F[0..1]; }
+Class t::F { nm: String[1]; }
+Class t::G { k: Integer[1]; o: t::O[0..1]; }
+Class t::O { it: String[1]; }
+Class t::H { k: Integer[1]; v: String[0..1]; }
+Class t::I { k: Integer[1]; v: String[*]; }
+Class t::J { k: Integer[1]; v: Integer[0..1]; d: StrictDate[0..1]; }
+Class t::K { k: Integer[1]; v: String[0..1]; }
+Class t::L { k: Integer[1]; v: String[*]; }
+Class t::N { k: Integer[1]; v: Boolean[1]; w: Boolean[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::A: Pure { ~src s::Row k: $src.id, v: $src.doc->toOne().first }
+  *t::B: Pure { ~src s::Row k: $src.id, v: $src.doc.firm->toOne().name }
+  *t::C: Pure { ~src s::Row k: $src.id, v: $src.doc.orders->toOne().item }
+  *t::D: Pure { ~src s::Row k: $src.id, v: $src.doc.firm.hq.city }
+  *t::E: Pure { ~src s::Row k: $src.id, f: $src.doc.firm->toOne() }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::G: Pure { ~src s::Row k: $src.id, o: $src.doc.orders->toOne() }
+  *t::O: Pure { ~src s::Order it: $src.item }
+  *t::H: Pure { ~src s::Row k: $src.id, v: $src.doc.firm.hq->toOne().city }
+  *t::I: Pure { ~src s::Row k: $src.id, v: $src.doc.tags }
+  *t::J: Pure { ~src s::Row k: $src.id, v: $src.doc.age, d: $src.doc.dob }
+  *t::K: Pure { ~src s::Row k: $src.id, v: $src.doc.tags->joinStrings('+') }
+  *t::L: Pure { ~src s::Row k: $src.id, v: $src.doc.orders.item }
+  *t::N: Pure { ~src s::Row k: $src.id, v: $src.doc->isEmpty(), w: $src.doc.firm->isNotEmpty() }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q ways a_t t::RT
+t::A.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, null]
+@@q ways a_g t::RT
+t::A.all()->graphFetch(#{t::A{k,v}}#)->serialize(#{t::A{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":"Bob"}]
+[{"k":3,"v":"Cy"}]
+[{"k":4,"v":null}]
+@@q ways b_t t::RT
+t::B.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Acme]
+[2, null]
+[3, Bolt]
+[4, null]
+@@q ways b_g t::RT
+t::B.all()->graphFetch(#{t::B{k,v}}#)->serialize(#{t::B{k,v}}#)
+@@a
+[{"k":1,"v":"Acme"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"Bolt"}]
+[{"k":4,"v":null}]
+@@q ways c_t t::RT
+t::C.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+!! DataError: Cannot cast a collection of size <computed> to multiplicity [1]
+@@q ways c_t1 t::RT
+t::C.all()->filter(x|$x.k == 1)->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, pen]
+@@q ways c_g1 t::RT
+t::C.all()->filter(x|$x.k == 1)->graphFetch(#{t::C{k,v}}#)->serialize(#{t::C{k,v}}#)
+@@a
+[{"k":1,"v":"pen"}]
+@@q ways d_t t::RT
+t::D.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Rome]
+[2, null]
+[3, null]
+[4, null]
+@@q ways d_g t::RT
+t::D.all()->graphFetch(#{t::D{k,v}}#)->serialize(#{t::D{k,v}}#)
+@@a
+[{"k":1,"v":"Rome"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":null}]
+[{"k":4,"v":null}]
+@@q ways e_t t::RT
+t::E.all()->project([x|$x.k, x|$x.f.nm],['k','v'])->sort(['k'])
+@@a
+[1, Acme]
+[2, null]
+[3, Bolt]
+[4, null]
+@@q ways e_g t::RT
+t::E.all()->graphFetch(#{t::E{k,f{nm}}}#)->serialize(#{t::E{k,f{nm}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"}}]
+[{"k":2,"f":null}]
+[{"k":3,"f":{"nm":"Bolt"}}]
+[{"k":4,"f":null}]
+@@q ways g_t1 t::RT
+t::G.all()->filter(x|$x.k == 1)->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k'])
+@@a
+[1, pen]
+@@q ways g_g1 t::RT
+t::G.all()->filter(x|$x.k == 1)->graphFetch(#{t::G{k,o{it}}}#)->serialize(#{t::G{k,o{it}}}#)
+@@a
+[{"k":1,"o":{"it":"pen"}}]
+@@q ways g_t t::RT
+t::G.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k'])
+@@a
+!! DataError: Cannot cast a collection of size <computed> to multiplicity [1]
+@@q ways h_t t::RT
+t::H.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Rome]
+[2, null]
+[3, null]
+[4, null]
+@@q ways i_t t::RT
+t::I.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, x]
+[1, y]
+[2, null]
+[3, z]
+[4, null]
+@@q ways i_g t::RT
+t::I.all()->graphFetch(#{t::I{k,v}}#)->serialize(#{t::I{k,v}}#)
+@@a
+[{"k":1,"v":["x","y"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["z"]}]
+[{"k":4,"v":[]}]
+@@q ways j_t t::RT
+t::J.all()->project([x|$x.k, x|$x.v, x|$x.d],['k','v','d'])->sort(['k'])
+@@a
+[1, 30, 1990-01-02]
+[2, null, null]
+[3, null, null]
+[4, null, null]
+@@q ways j_g t::RT
+t::J.all()->graphFetch(#{t::J{k,v,d}}#)->serialize(#{t::J{k,v,d}}#)
+@@a
+[{"k":1,"v":30,"d":"1990-01-02"}]
+[{"k":2,"v":null,"d":null}]
+[{"k":3,"v":null,"d":null}]
+[{"k":4,"v":null,"d":null}]
+@@q ways k_t t::RT
+t::K.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, x+y]
+[2, ]
+[3, z]
+[4, ]
+@@q ways k_g t::RT
+t::K.all()->graphFetch(#{t::K{k,v}}#)->serialize(#{t::K{k,v}}#)
+@@a
+[{"k":1,"v":"x+y"}]
+[{"k":2,"v":""}]
+[{"k":3,"v":"z"}]
+[{"k":4,"v":""}]
+@@q ways l_t t::RT
+t::L.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[3, ink]
+[4, null]
+@@q ways l_g t::RT
+t::L.all()->graphFetch(#{t::L{k,v}}#)->serialize(#{t::L{k,v}}#)
+@@a
+[{"k":1,"v":["pen"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["cup","ink"]}]
+[{"k":4,"v":[]}]
+@@q ways n_t t::RT
+t::N.all()->project([x|$x.k, x|$x.v, x|$x.w],['k','v','w'])->sort(['k'])
+@@a
+[1, false, true]
+[2, false, false]
+[3, false, true]
+[4, true, false]
+@@q ways n_g t::RT
+t::N.all()->graphFetch(#{t::N{k,v,w}}#)->serialize(#{t::N{k,v,w}}#)
+@@a
+[{"k":1,"v":false,"w":true}]
+[{"k":2,"v":false,"w":false}]
+[{"k":3,"v":false,"w":true}]
+[{"k":4,"v":true,"w":false}]
+@@q ways row_t t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.firm.name],['k','a','b'])->sort(['k'])
+@@a
+[1, Ann, Acme]
+[2, Bob, null]
+[3, Cy, Bolt]
+[4, null, null]
+@@q ways row_o t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.orders.item],['k','a'])->sort(['k','a'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[3, ink]
+[4, null]
+@@q ways row_g t::RT
+s::Row.all()->graphFetch(#{s::Row{id,doc{first,firm{name},orders{item}}}}#)->serialize(#{s::Row{id,doc{first,firm{name},orders{item}}}}#)
+@@a
+!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+@@seed listed
+D|1|{"id":1,"first":"Ann","firm":[{"name":"Acme","hq":[{"city":"Rome"}]}],"orders":[{"item":"pen","at":[{"city":"Oslo"}]}]}
+D|2|{"id":2,"first":"Bob","firm":{"name":"Bolt","hq":{"city":"Bonn"}},"orders":{"item":"ink","at":{"city":"Kiel"}}}
+D|3|[{"id":3,"first":"Cy"}]
+@@model listed
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; at: s::Hq[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; }
+Class t::P { k: Integer[1]; fn: String[0..1]; n: String[0..1]; c: String[0..1]; f: t::F[0..1]; h: t::H[0..1]; os: t::O[*]; there: Boolean[1]; }
+Class t::F { nm: String[1]; h: t::H[0..1]; }
+Class t::H { c: String[1]; }
+Class t::O { it: String[1]; c: String[0..1]; h: t::H[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.id, fn: $src.doc.first, n: $src.doc.firm.name, c: $src.doc.firm.hq.city, f: $src.doc.firm, h: $src.doc.firm.hq, os: $src.doc.orders, there: $src.doc.firm->isNotEmpty() }
+  *t::F: Pure { ~src s::Firm nm: $src.name, h: $src.hq }
+  *t::H: Pure { ~src s::Hq c: $src.city }
+  *t::O: Pure { ~src s::Order it: $src.item, c: $src.at.city, h: $src.at }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q listed line t::RT
+t::P.all()->project([x|$x.k, x|$x.fn, x|$x.n, x|$x.c, x|$x.there],['k','fn','n','c','there'])
+@@a
+[1, Ann, null, null, false]
+[2, Bob, Bolt, Bonn, true]
+[3, null, null, null, false]
+@@q listed step t::RT
+t::P.all()->project([x|$x.k, x|$x.f.nm, x|$x.f.h.c, x|$x.h.c],['k','n','c','h'])
+@@a
+[1, null, null, null]
+[2, Bolt, Bonn, Bonn]
+[3, null, null, null]
+@@q listed kept t::RT
+t::P.all()->filter(x|$x.n == 'Acme' || ($x.f.nm == 'Acme') || ($x.c == 'Rome'))->project([x|$x.k],['k'])
+@@a
+
+@@q listed keptThere t::RT
+t::P.all()->filter(x|$x.f->isNotEmpty())->project([x|$x.k],['k'])
+@@a
+[2]
+@@q listed fetched t::RT
+t::P.all()->graphFetch(#{t::P{k,fn,n,c,there,f{nm,h{c}},h{c}}}#)->serialize(#{t::P{k,fn,n,c,there,f{nm,h{c}},h{c}}}#)
+@@a
+[{"k":1,"fn":"Ann","n":null,"c":null,"there":false,"f":null,"h":null}]
+[{"k":2,"fn":"Bob","n":"Bolt","c":"Bonn","there":true,"f":{"nm":"Bolt","h":{"c":"Bonn"}},"h":{"c":"Bonn"}}]
+[{"k":3,"fn":null,"n":null,"c":null,"there":false,"f":null,"h":null}]
+@@q listed list t::RT
+t::P.all()->project([x|$x.k, x|$x.os.it, x|$x.os.c, x|$x.os.h.c],['k','it','c','h'])
+@@a
+[1, pen, null, null]
+[2, ink, Kiel, Kiel]
+[3, null, null, null]
+@@q listed listFetched t::RT
+t::P.all()->graphFetch(#{t::P{k,os{it,c,h{c}}}}#)->serialize(#{t::P{k,os{it,c,h{c}}}}#)
+@@a
+[{"k":1,"os":[{"it":"pen","c":null,"h":null}]}]
+[{"k":2,"os":[{"it":"ink","c":"Kiel","h":{"c":"Kiel"}}]}]
+[{"k":3,"os":[]}]
+@@q listed straight t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.doc.firm.name, x|$x.doc.firm.hq.city],['k','fn','n','c'])
+@@a
+[1, Ann, null, null]
+[2, Bob, Bolt, Bonn]
+[3, null, null, null]
+@@q listed below t::RT
+t::P.all()->graphFetch(#{t::P{k,f{nm,h{c}}}}#)->serialize(#{t::P{k,f{nm,h{c}}}}#)
+@@a
+[{"k":1,"f":null}]
+[{"k":2,"f":{"nm":"Bolt","h":{"c":"Bonn"}}}]
+[{"k":3,"f":null}]
+@@q listed behind t::RT
+t::P.all()->graphFetch(#{t::P{k,h{c}}}#)->serialize(#{t::P{k,h{c}}}#)
+@@a
+[{"k":1,"h":null}]
+[{"k":2,"h":{"c":"Bonn"}}]
+[{"k":3,"h":null}]
+@@q listed one t::RT
+t::P.all()->graphFetch(#{t::P{k,f{nm}}}#)->serialize(#{t::P{k,f{nm}}}#)
+@@a
+[{"k":1,"f":null}]
+[{"k":2,"f":{"nm":"Bolt"}}]
+[{"k":3,"f":null}]
+@@q listed belowList t::RT
+t::P.all()->graphFetch(#{t::P{k,os{it,c,h{c}}}}#)->serialize(#{t::P{k,os{it,c,h{c}}}}#)
+@@a
+[{"k":1,"os":[{"it":"pen","c":null,"h":null}]}]
+[{"k":2,"os":[{"it":"ink","c":"Kiel","h":{"c":"Kiel"}}]}]
+[{"k":3,"os":[]}]
+@@q listed belowCells t::RT
+t::P.all()->project([x|$x.k, x|$x.f.h.c, x|$x.h.c],['k','c','h'])
+@@a
+[1, null, null]
+[2, Bonn, Bonn]
+[3, null, null]
+@@model below
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; hq: s::Hq[0..1]; }
+Class s::Hq { city: String[1]; }
+Class s::Order { item: String[1]; at: s::Hq[0..1]; }
+Class t::P { k: Integer[1]; fn: String[0..1]; n: String[0..1]; c: String[0..1]; f: t::F[0..1]; h: t::H[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; h: t::H[0..1]; }
+Class t::H { c: String[1]; }
+Class t::O { it: String[1]; c: String[0..1]; h: t::H[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Person k: $src.id, fn: $src.first, n: $src.firm.name, c: $src.firm.hq.city, f: $src.firm, h: $src.firm.hq, os: $src.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name, h: $src.hq }
+  *t::H: Pure { ~src s::Hq c: $src.city }
+  *t::O: Pure { ~src s::Order it: $src.item, c: $src.at.city, h: $src.at }
+)
+###Relational
+Database t::DB ()
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Person; url: 'data:application/json,[{"id":1,"first":"Ann","firm":{"name":"Acme","hq":{"city":"Rome"}},"orders":[{"item":"pen","at":{"city":"Oslo"}}]},{"id":2,"first":"Bob","firm":{"name":"Bolt"},"orders":[]}]'; } }# ] ]; }
+@@q below below t::RT
+t::P.all()->graphFetch(#{t::P{k,f{nm,h{c}}}}#)->serialize(#{t::P{k,f{nm,h{c}}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme","h":{"c":"Rome"}}}]
+[{"k":2,"f":{"nm":"Bolt","h":null}}]
+@@q below behind t::RT
+t::P.all()->graphFetch(#{t::P{k,h{c}}}#)->serialize(#{t::P{k,h{c}}}#)
+@@a
+[{"k":1,"h":{"c":"Rome"}}]
+[{"k":2,"h":null}]
+@@q below one t::RT
+t::P.all()->graphFetch(#{t::P{k,f{nm}}}#)->serialize(#{t::P{k,f{nm}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"}}]
+[{"k":2,"f":{"nm":"Bolt"}}]
+@@q below belowList t::RT
+t::P.all()->graphFetch(#{t::P{k,os{it,c,h{c}}}}#)->serialize(#{t::P{k,os{it,c,h{c}}}}#)
+@@a
+[{"k":1,"os":[{"it":"pen","c":"Oslo","h":{"c":"Oslo"}}]}]
+[{"k":2,"os":[]}]
+@@q below belowCells t::RT
+t::P.all()->project([x|$x.k, x|$x.f.h.c, x|$x.h.c],['k','c','h'])
+@@a
+[1, Rome, Rome]
+[2, null, null]
+@@seed edges
+D|1|{"id":1,"first":"Ann","tags":["x"],"firm":{"name":"Acme"},"orders":[{"item":"pen","qty":2}]}|[{"id":7,"first":"Zed","tags":[],"orders":[]},{"id":8,"first":"Yo","tags":[],"orders":[]}]|10
+D|2|{"id":2,"first":"Bob","tags":[],"orders":[]}|[]|11
+E|10|{"id":5,"first":"Eve","tags":["e"],"firm":{"name":"Eco"},"orders":[{"item":"cup","qty":1}]}
+E|11|null
+N|1|{"id":9,"first":"Nop","tags":["n"],"orders":[{"item":"nut","qty":3}]}
+@@model edges
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; firm: s::Firm[0..1]; orders: s::Order[*]; }
+Class s::Firm { name: String[1]; }
+Class s::Order { item: String[1]; qty: Integer[1]; }
+Class s::Bag { tags: String[*]; orders: s::Order[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; docs: s::Person[*]; far: s::Person[0..1]; bag: s::Bag[0..1]; }
+Class s::NoKey { n: Integer[1]; doc: s::Person[0..1]; }
+Class t::Many { k: Integer[1]; v: String[*]; os: t::O[*]; }
+Class t::Far { k: Integer[1]; v: String[0..1]; ts: String[*]; os: t::O[*]; f: t::F[0..1]; }
+Class t::Bag { k: Integer[1]; ts: String[*]; os: t::O[*]; }
+Class t::NoKey { k: Integer[1]; v: String[0..1]; ts: String[*]; os: t::O[*]; }
+Class t::Calc { k: Integer[1]; v: String[0..1]; w: String[*]; n: Integer[1]; }
+Class t::O { it: String[1]; }
+Class t::F { nm: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB
+(
+  Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED, DOCS SEMISTRUCTURED, EK INTEGER)
+  Table E (K INTEGER PRIMARY KEY, DOC SEMISTRUCTURED)
+  Table N (N INTEGER, DOC SEMISTRUCTURED)
+  Join DE (D.EK = E.K)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC, docs: Binding s::Json : [t::DB]D.DOCS, far: Binding s::Json : [t::DB]@DE | E.DOC, bag: Binding s::Json : [t::DB]D.DOC }
+  *s::NoKey[sn]: Relational { ~mainTable [t::DB]N n: [t::DB]N.N, doc: Binding s::Json : [t::DB]N.DOC }
+  *t::Many: Pure { ~src s::Row k: $src.id, v: $src.docs.first, os: $src.docs.orders }
+  *t::Far: Pure { ~src s::Row k: $src.id, v: $src.far.first, ts: $src.far.tags, os: $src.far.orders, f: $src.far.firm }
+  *t::Bag: Pure { ~src s::Row k: $src.id, ts: $src.bag.tags, os: $src.bag.orders }
+  *t::NoKey: Pure { ~src s::NoKey k: $src.n, v: $src.doc.first, ts: $src.doc.tags, os: $src.doc.orders }
+  *t::Calc: Pure { ~src s::Row k: $src.id, v: $src.doc.firm.name->map(n|$n->toUpper()), w: $src.doc.orders->map(o|$o.item + '!'), n: $src.doc.orders->filter(o|$o.qty > 1)->size() }
+  *t::O: Pure { ~src s::Order it: $src.item }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q edges many_t t::RT
+t::Many.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: property 'v' of class 't::Many' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q edges many_g t::RT
+t::Many.all()->graphFetch(#{t::Many{k,v,os{it}}}#)->serialize(#{t::Many{k,v,os{it}}}#)
+@@a
+!! NotImplementedException: property 'os' of 't::Many' is not supported: its transform in 't::M' reads '$src.docs', a property of source class 's::Row' its own mapping leaves out
+@@q edges far_t t::RT
+t::Far.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Eve]
+[2, null]
+@@q edges far_ts t::RT
+t::Far.all()->project([x|$x.k, x|$x.ts],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: property 'tags' of embedded 'far' on class 's::Row' is not mapped in mapping 't::M'
+@@q edges far_os t::RT
+t::Far.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: multi-hop navigation far.orders.item through an embedded/slot head is not supported yet [assocs=[]; head subNavs=-; head binding=TypedNewInstance]
+@@q edges far_f t::RT
+t::Far.all()->project([x|$x.k, x|$x.f.nm],['k','v'])->sort(['k','v'])
+@@a
+[1, Eco]
+[2, null]
+@@q edges far_g t::RT
+t::Far.all()->graphFetch(#{t::Far{k,v,ts,os{it},f{nm}}}#)->serialize(#{t::Far{k,v,ts,os{it},f{nm}}}#)
+@@a
+!! NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+@@q edges bag_t t::RT
+t::Bag.all()->project([x|$x.k, x|$x.ts],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: property 'ts' of class 't::Bag' has no binding in mapping 't::M': its line passes on a property that its source's own mapping leaves out
+@@q edges bag_g t::RT
+t::Bag.all()->graphFetch(#{t::Bag{k,ts,os{it}}}#)->serialize(#{t::Bag{k,ts,os{it}}}#)
+@@a
+!! NotImplementedException: property 'os' of 't::Bag' is not supported: its transform in 't::M' reads '$src.bag', a property of source class 's::Row' its own mapping leaves out
+@@q edges nokey_t t::RT
+t::NoKey.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k'])
+@@a
+[1, Nop]
+@@q edges nokey_ts t::RT
+t::NoKey.all()->project([x|$x.k, x|$x.ts],['k','v'])->sort(['k','v'])
+@@a
+[1, n]
+@@q edges nokey_os t::RT
+t::NoKey.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+[1, nut]
+@@q edges nokey_g t::RT
+t::NoKey.all()->graphFetch(#{t::NoKey{k,v,ts,os{it}}}#)->serialize(#{t::NoKey{k,v,ts,os{it}}}#)
+@@a
+[{"k":1,"v":"Nop","ts":["n"],"os":[{"it":"nut"}]}]
+@@q edges calc_t t::RT
+t::Calc.all()->project([x|$x.k, x|$x.v, x|$x.n],['k','v','n'])->sort(['k'])
+@@a
+[1, ACME, 1]
+[2, null, 0]
+@@q edges calc_w t::RT
+t::Calc.all()->project([x|$x.k, x|$x.w],['k','w'])->sort(['k','w'])
+@@a
+[1, pen!]
+[2, null]
+@@q edges calc_g t::RT
+t::Calc.all()->graphFetch(#{t::Calc{k,v,w,n}}#)->serialize(#{t::Calc{k,v,w,n}}#)
+@@a
+[{"k":1,"v":"ACME","n":1,"w":["pen!"]}]
+[{"k":2,"v":null,"n":0,"w":[]}]
+@@seed renameC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model renameC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.first }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q renameC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q renameC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":2,"v":"Bob"}]
+[{"k":3,"v":"Cy"}]
+[{"k":4,"v":"Di"}]
+@@seed textC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model textC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.first + ' ' + $src.doc.last }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q textC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Kay]
+@@q textC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann Lee"}]
+[{"k":2,"v":"Bob Ray"}]
+[{"k":3,"v":"Cy Fox"}]
+[{"k":4,"v":"Di Kay"}]
+@@seed mathC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model mathC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: ($src.doc.id * 10) + 1 }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q mathC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, 11]
+[2, 21]
+[3, 31]
+[4, 41]
+@@q mathC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":11}]
+[{"k":2,"v":21}]
+[{"k":3,"v":31}]
+[{"k":4,"v":41}]
+@@seed constC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model constC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: 'x' }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q constC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, x]
+[2, x]
+[3, x]
+[4, x]
+@@q constC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"x"}]
+[{"k":2,"v":"x"}]
+[{"k":3,"v":"x"}]
+[{"k":4,"v":"x"}]
+@@seed ifelseC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model ifelseC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: if($src.doc.st == 'O', |'open', |'closed') }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q ifelseC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, open]
+[2, closed]
+[3, open]
+[4, closed]
+@@q ifelseC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"open"}]
+[{"k":2,"v":"closed"}]
+[{"k":3,"v":"open"}]
+[{"k":4,"v":"closed"}]
+@@seed optionalC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model optionalC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: Integer[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.age }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q optionalC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, 30]
+[2, null]
+[3, 50]
+[4, 41]
+@@q optionalC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":30}]
+[{"k":2,"v":null}]
+[{"k":3,"v":50}]
+[{"k":4,"v":41}]
+@@seed fallbackC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model fallbackC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: if($src.doc.age->isEmpty(), |0, |$src.doc.age->toOne()) }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q fallbackC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, 30]
+[2, 0]
+[3, 50]
+[4, 41]
+@@q fallbackC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":30}]
+[{"k":2,"v":0}]
+[{"k":3,"v":50}]
+[{"k":4,"v":41}]
+@@seed dateC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model dateC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: StrictDate[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.dob }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q dateC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, 1990-01-02]
+[2, null]
+[3, 1970-05-06]
+[4, 1985-07-08]
+@@q dateC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"1990-01-02"}]
+[{"k":2,"v":null}]
+[{"k":3,"v":"1970-05-06"}]
+[{"k":4,"v":"1985-07-08"}]
+@@seed enumC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model enumC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: t::St[1]; }
+Enum t::St { OPEN, CLOSED }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: EnumerationMapping E: $src.doc.st }
+  t::St: EnumerationMapping E { OPEN: 'O', CLOSED: 'C' }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q enumC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, OPEN]
+[2, CLOSED]
+[3, OPEN]
+[4, CLOSED]
+@@q enumC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"OPEN"}]
+[{"k":2,"v":"CLOSED"}]
+[{"k":3,"v":"OPEN"}]
+[{"k":4,"v":"CLOSED"}]
+@@seed srccompC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model srccompC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.full() }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q srccompC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann Lee]
+[2, Bob Ray]
+[3, Cy Fox]
+[4, Di Kay]
+@@q srccompC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann Lee"}]
+[{"k":2,"v":"Bob Ray"}]
+[{"k":3,"v":"Cy Fox"}]
+[{"k":4,"v":"Di Kay"}]
+@@seed funcC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model funcC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+function s::nice(x: String[1]): String[1] { 'Mr ' + $x }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: s::nice($src.doc.first) }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q funcC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Mr Ann]
+[2, Mr Bob]
+[3, Mr Cy]
+[4, Mr Di]
+@@q funcC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"Mr Ann"}]
+[{"k":2,"v":"Mr Bob"}]
+[{"k":3,"v":"Mr Cy"}]
+[{"k":4,"v":"Mr Di"}]
+@@seed mfilterC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model mfilterC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row ~filter $src.doc.st == 'O' k: $src.doc.id, v: $src.doc.first }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q mfilterC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann]
+[3, Cy]
+@@q mfilterC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"Ann"}]
+[{"k":3,"v":"Cy"}]
+@@seed tgtcompC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model tgtcompC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; a: String[1]; b: String[1]; v() {$this.a + '-' + $this.b}: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, a: $src.doc.first, b: $src.doc.last }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q tgtcompC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v()],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann-Lee]
+[2, Bob-Ray]
+[3, Cy-Fox]
+[4, Di-Kay]
+@@q tgtcompC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v()}}#)->serialize(#{t::P{k,v()}}#)
+@@a
+[{"k":1,"v()":"Ann-Lee"}]
+[{"k":2,"v()":"Bob-Ray"}]
+[{"k":3,"v()":"Cy-Fox"}]
+[{"k":4,"v()":"Di-Kay"}]
+@@seed oneC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model oneC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::F[0..1]; }
+Class t::F { nm: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: $src.doc.firm }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q oneC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q oneC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{nm}}}#)->serialize(#{t::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Acme"}}]
+[{"k":2,"o":{"nm":"Acme"}}]
+[{"k":3,"o":{"nm":"Bolt"}}]
+[{"k":4,"o":null}]
+@@seed listC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model listC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::O[*]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: $src.doc.orders }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q listC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q listC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{i,it,q}}}#)->serialize(#{t::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"o":[{"i":14,"it":"pen","q":1}]}]
+@@seed throughC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model throughC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.firm.city }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q throughC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Rome]
+[2, Rome]
+[3, Oslo]
+[4, null]
+@@q throughC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"Rome"}]
+[{"k":2,"v":"Rome"}]
+[{"k":3,"v":"Oslo"}]
+[{"k":4,"v":null}]
+@@seed valuesC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model valuesC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.orders.item }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q valuesC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q valuesC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":["pen","ink"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["cup"]}]
+[{"k":4,"v":["pen"]}]
+@@seed countC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model countC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.orders->size() }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q countC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@q countC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":2}]
+[{"k":2,"v":0}]
+[{"k":3,"v":1}]
+[{"k":4,"v":1}]
+@@seed sumC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model sumC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: Integer[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.orders.qty->sum() }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q sumC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 3]
+[4, 1]
+@@q sumC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":3}]
+[{"k":2,"v":0}]
+[{"k":3,"v":3}]
+[{"k":4,"v":1}]
+@@seed joinedC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model joinedC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.orders->sortBy(o|$o.id).item->joinStrings(',') }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q joinedC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, pen,ink]
+[2, ]
+[3, cup]
+[4, pen]
+@@q joinedC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":"pen,ink"}]
+[{"k":2,"v":""}]
+[{"k":3,"v":"cup"}]
+[{"k":4,"v":"pen"}]
+@@seed existsC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model existsC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: Boolean[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.orders->exists(o|$o.qty > 1) }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q existsC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, true]
+[2, false]
+[3, true]
+[4, false]
+@@q existsC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"k":1,"v":true}]
+[{"k":2,"v":false}]
+[{"k":3,"v":true}]
+[{"k":4,"v":false}]
+@@seed someC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model someC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::O[*]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: $src.doc.orders->filter(o|$o.qty > 1) }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q someC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, pen]
+[2, null]
+[3, cup]
+[4, null]
+@@q someC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{i,it,q}}}#)->serialize(#{t::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"it":"pen","q":2}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"o":[]}]
+@@seed firstC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model firstC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::O[0..1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: $src.doc.orders->sortBy(o|$o.qty)->first() }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q firstC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[2, null]
+[3, cup]
+[4, pen]
+@@q firstC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{i,it,q}}}#)->serialize(#{t::P{k,o{i,it,q}}}#)
+@@a
+[{"k":1,"o":{"i":12,"it":"ink","q":1}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"i":13,"it":"cup","q":3}}]
+[{"k":4,"o":{"i":14,"it":"pen","q":1}}]
+@@seed selfC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model selfC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::N[1]; }
+Class t::N { a: String[1]; b: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: $src.doc }
+  *t::N: Pure { ~src s::Person a: $src.first, b: $src.last }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q selfC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.a],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q selfC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{a,b}}}#)->serialize(#{t::P{k,o{a,b}}}#)
+@@a
+[{"k":1,"o":{"a":"Ann","b":"Lee"}}]
+[{"k":2,"o":{"a":"Bob","b":"Ray"}}]
+[{"k":3,"o":{"a":"Cy","b":"Fox"}}]
+[{"k":4,"o":{"a":"Di","b":"Kay"}}]
+@@seed newC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model newC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::F[1]; }
+Class t::F { nm: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: ^t::F(nm = $src.doc.first) }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q newC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann]
+[2, Bob]
+[3, Cy]
+[4, Di]
+@@q newC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{nm}}}#)->serialize(#{t::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Ann"}}]
+[{"k":2,"o":{"nm":"Bob"}}]
+[{"k":3,"o":{"nm":"Cy"}}]
+[{"k":4,"o":{"nm":"Di"}}]
+@@seed qfilterC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qfilterC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qfilterC t0 t::RT
+t::P.all()->filter(x|$x.n == 'Cy')->project([x|$x.k],['k'])->sort('k')
+@@a
+[3]
+@@seed qthroughC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qthroughC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qthroughC t0 t::RT
+t::P.all()->filter(x|$x.f.nm == 'Acme')->project([x|$x.k],['k'])->sort('k')
+@@a
+[1]
+[2]
+@@seed qexistsC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qexistsC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qexistsC t0 t::RT
+t::P.all()->filter(x|$x.os->exists(o|$o.it == 'pen'))->project([x|$x.k],['k'])->sort('k')
+@@a
+[1]
+[4]
+@@seed qemptyC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qemptyC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qemptyC t0 t::RT
+t::P.all()->filter(x|$x.os->isEmpty())->project([x|$x.k],['k'])->sort('k')
+@@a
+[2]
+@@seed qtopC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qtopC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qtopC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.n],['k','n'])->sort(desc('n'))->take(2)
+@@a
+[3, Cy]
+[4, Di]
+@@seed qcutC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qcutC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qcutC t0 t::RT
+t::P.all()->sortBy(x|$x.k)->take(2)->project([x|$x.k, x|$x.f.nm],['k','n'])
+@@a
+[1, Acme]
+[2, Acme]
+@@seed qgroupC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qgroupC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qgroupC t0 t::RT
+t::P.all()->groupBy([x|$x.s],[agg(x|$x.k, y|$y->sum())],['s','n'])->sort('s')
+@@a
+[C, 6]
+[O, 4]
+@@seed qgrouplistC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qgrouplistC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qgrouplistC t0 t::RT
+t::P.all()->groupBy([x|$x.s],[agg(x|$x.os.q, y|$y->sum())],['s','n'])->sort('s')
+@@a
+[C, 1]
+[O, 6]
+@@seed qdistinctC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qdistinctC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qdistinctC t0 t::RT
+t::P.all()->project([x|$x.s],['s'])->distinct()->sort('s')
+@@a
+[C]
+[O]
+@@seed qcountC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qcountC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qcountC t0 t::RT
+t::P.all()->size()
+@@a
+[4]
+@@seed qrelationC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model qrelationC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q qrelationC t0 t::RT
+t::P.all()->project(~[k: x|$x.k, n: x|$x.f.nm])->sort(~k->ascending())
+@@a
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@seed gallC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model gallC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q gallC g0 t::RT
+t::P.all()->graphFetch(#{t::P{k,f{nm},os{i,it,q}}}#)->serialize(#{t::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"},"os":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"f":{"nm":"Acme"},"os":[]}]
+[{"k":3,"f":{"nm":"Bolt"},"os":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"f":null,"os":[{"i":14,"it":"pen","q":1}]}]
+@@seed gfilterC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model gfilterC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q gfilterC g0 t::RT
+t::P.all()->filter(x|$x.f.nm == 'Acme')->graphFetch(#{t::P{k,f{nm},os{i,it,q}}}#)->serialize(#{t::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":1,"f":{"nm":"Acme"},"os":[{"i":11,"it":"pen","q":2},{"i":12,"it":"ink","q":1}]}]
+[{"k":2,"f":{"nm":"Acme"},"os":[]}]
+@@seed gcutC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model gcutC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; n: String[1]; s: String[1]; f: t::F[0..1]; os: t::O[*]; }
+Class t::F { nm: String[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first, s: $src.doc.st, f: $src.doc.firm, os: $src.doc.orders }
+  *t::F: Pure { ~src s::Firm nm: $src.name }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q gcutC g0 t::RT
+t::P.all()->sortByReversed(x|$x.k)->take(2)->graphFetch(#{t::P{k,f{nm},os{i,it,q}}}#)->serialize(#{t::P{k,f{nm},os{i,it,q}}}#)
+@@a
+[{"k":3,"f":{"nm":"Bolt"},"os":[{"i":13,"it":"cup","q":3}]}]
+[{"k":4,"f":null,"os":[{"i":14,"it":"pen","q":1}]}]
+@@seed chainC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model chainC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class u::P { k: Integer[1]; n: String[1]; os: u::O[*]; }
+Class u::O { i: Integer[1]; it: String[1]; }
+Class t::P { k: Integer[1]; v: String[1]; os: t::O[*]; }
+Class t::O { it: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *u::P: Pure { ~src s::Row k: $src.doc.id, n: $src.doc.first + '!', os: $src.doc.orders }
+  *u::O: Pure { ~src s::Order i: $src.id, it: $src.item }
+  *t::P: Pure { ~src u::P k: $src.k, v: $src.n + '?', os: $src.os }
+  *t::O: Pure { ~src u::O it: $src.it + '.' }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q chainC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, Ann!?]
+[2, Bob!?]
+[3, Cy!?]
+[4, Di!?]
+@@q chainC t1 t::RT
+t::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink.]
+[1, pen.]
+[2, null]
+[3, cup.]
+[4, pen.]
+@@q chainC g2 t::RT
+t::P.all()->graphFetch(#{t::P{k,v,os{it}}}#)->serialize(#{t::P{k,v,os{it}}}#)
+@@a
+[{"k":1,"v":"Ann!?","os":[{"it":"pen."},{"it":"ink."}]}]
+[{"k":2,"v":"Bob!?","os":[]}]
+[{"k":3,"v":"Cy!?","os":[{"it":"cup."}]}]
+[{"k":4,"v":"Di!?","os":[{"it":"pen."}]}]
+@@seed byidC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model byidC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::F[0..1]; }
+Class t::F { nm: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o[b]: $src.doc.firm }
+  *t::F[a]: Pure { ~src s::Firm nm: $src.name }
+  t::F[b]: Pure { ~src s::Firm nm: $src.city }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q byidC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
+@@a
+[1, Rome]
+[2, Rome]
+[3, Oslo]
+[4, null]
+@@q byidC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{nm}}}#)->serialize(#{t::P{k,o{nm}}}#)
+@@a
+[{"k":1,"o":{"nm":"Rome"}}]
+[{"k":2,"o":{"nm":"Rome"}}]
+[{"k":3,"o":{"nm":"Oslo"}}]
+[{"k":4,"o":null}]
+@@seed assocC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model assocC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Association t::PO { who: t::P[0..1]; os: t::O[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, os: $src.doc.orders }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q assocC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q assocC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"k":1,"os":[{"it":"pen"},{"it":"ink"}]}]
+[{"k":2,"os":[]}]
+[{"k":3,"os":[{"it":"cup"}]}]
+[{"k":4,"os":[{"it":"pen"}]}]
+@@seed unionC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model unionC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; os: t::O[*]; }
+Class t::O { i: Integer[1]; it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  t::P[a]: Pure { ~src s::Row ~filter $src.doc.st == 'O' k: $src.doc.id, v: 'o' + $src.doc.first, os: $src.doc.orders }
+  t::P[b]: Pure { ~src s::Row ~filter $src.doc.st == 'C' k: $src.doc.id, v: 'c' + $src.doc.first, os: $src.doc.orders }
+  *t::O: Pure { ~src s::Order i: $src.id, it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q unionC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+[1, oAnn]
+[2, cBob]
+[3, oCy]
+[4, cDi]
+@@q unionC t1 t::RT
+t::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q unionC g2 t::RT
+t::P.all()->graphFetch(#{t::P{k,v,os{it}}}#)->serialize(#{t::P{k,v,os{it}}}#)
+@@a
+[{"k":1,"v":"oAnn","os":[{"it":"pen"},{"it":"ink"}]}]
+[{"k":2,"v":"cBob","os":[]}]
+[{"k":3,"v":"oCy","os":[{"it":"cup"}]}]
+[{"k":4,"v":"cDi","os":[{"it":"pen"}]}]
+@@seed checkedC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model checkedC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P [ short: $this.v->length() < 3 ] { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.first }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q checkedC g0 t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Ann","id":1}}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Bob","id":2}}},"value":{"k":2,"v":"Bob"}}]
+@@seed checkedchildC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model checkedchildC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; }
+Class t::O [ few: $this.q < 3 ] { it: String[1]; q: Integer[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, os: $src.doc.orders }
+  *t::O: Pure { ~src s::Order it: $src.item, q: $src.qty }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q checkedchildC g0 t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it,q}}}#)->serialize(#{t::P{k,os{it,q}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}}},"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":2,"orders":[]}}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":4,"orders":[{"item":"pen","qty":1}]}}},"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"value":{"doc":{"id":3,"orders":[{"item":"cup","qty":3}]}}},"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
+@@seed linesC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model linesC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; }
+Class t::O { it: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, os[o1]: $src.doc.orders, os[o2]: $src.doc.firm }
+  *t::O: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(o1, o2) }
+  t::O[o1]: Pure { ~src s::Order it: $src.item }
+  t::O[o2]: Pure { ~src s::Firm it: $src.name }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q linesC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
+@@a
+!! NotImplementedException: property 'os' of 't::P' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@q linesC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+!! NotImplementedException: property 'os' of 't::P' is not supported: its model-to-model set in 't::M' maps it by more than one line, whose values together are the property's
+@@seed explodeC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model explodeC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k*: $src.doc.orders.id, v*: $src.doc.orders.item }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q explodeC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: class 't::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+@@q explodeC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+!! MappingResolutionException: class 't::P' is not mapped in mapping 't::M' (M2M explosion 'k*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=t::M)
+@@seed mergeC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model mergeC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; v: String[0..1]; w: String[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([a, b], {a: s::Person[1], b: s::Person[1] | $a.id == $b.id}) }
+  t::P[a]: Pure { ~src s::Row k: $src.doc.id, v: $src.doc.first }
+  t::P[b]: Pure { ~src s::Row w: $src.doc.last }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q mergeC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.v],['k','v'])->sort(['k','v'])
+@@a
+!! MappingResolutionException: class 't::P' is not mapped in mapping 't::M' (class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@q mergeC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,v,w}}#)->serialize(#{t::P{k,v,w}}#)
+@@a
+!! MappingResolutionException: class 't::P' is not mapped in mapping 't::M' (class is mapped through multiple set IDs; .all() over multi-set mappings (implicit union) is a roadmap feature)
+@@seed unlinedchildC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model unlinedchildC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; o: t::O[*]; }
+Class t::O { i: Integer[1]; item: String[1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, o: $src.doc.orders }
+  *t::O: Pure { ~src s::Order i: $src.id }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q unlinedchildC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.o.item],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q unlinedchildC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,o{i,item}}}#)->serialize(#{t::P{k,o{i,item}}}#)
+@@a
+[{"k":1,"o":[{"i":11,"item":"pen"},{"i":12,"item":"ink"}]}]
+[{"k":2,"o":[]}]
+[{"k":3,"o":[{"i":13,"item":"cup"}]}]
+[{"k":4,"o":[{"i":14,"item":"pen"}]}]
+@@seed handedC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model handedC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; f: s::Firm[0..1]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, f: $src.doc.firm }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q handedC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.f.name],['k','v'])->sort(['k','v'])
+@@a
+[1, Acme]
+[2, Acme]
+[3, Bolt]
+[4, null]
+@@q handedC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,f{name,city}}}#)->serialize(#{t::P{k,f{name,city}}}#)
+@@a
+[{"k":1,"f":{"name":"Acme","city":"Rome"}}]
+[{"k":2,"f":{"name":"Acme","city":"Rome"}}]
+[{"k":3,"f":{"name":"Bolt","city":"Oslo"}}]
+[{"k":4,"f":null}]
+@@seed handedlistC
+D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
+D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|3|{"id":3,"first":"Cy","last":"Fox","st":"O","orders":[{"id":13,"item":"cup","qty":3,"price":2.0}],"age":50,"dob":"1970-05-06","firm":{"id":2,"name":"Bolt","city":"Oslo"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
+D|4|{"id":4,"first":"Di","last":"Kay","st":"C","orders":[{"id":14,"item":"pen","qty":1,"price":1.5}],"age":41,"dob":"1985-07-08","boss":{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"}}}
+@@model handedlistC
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; st: String[1]; dob: StrictDate[0..1]; firm: s::Firm[0..1]; orders: s::Order[*]; boss: s::Person[0..1]; full() {$this.first + ' ' + $this.last}: String[1]; }
+Class s::Firm { id: Integer[1]; name: String[1]; city: String[1]; }
+Class s::Order { id: Integer[1]; item: String[1]; qty: Integer[1]; price: Float[1]; }
+Class t::P { k: Integer[1]; os: s::Order[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::Row k: $src.doc.id, os: $src.doc.orders }
+  *s::Row[sr]: Relational { ~mainTable [t::DB]D id: [t::DB]D.ID, doc: Binding s::Json : [t::DB]D.DOC }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q handedlistC t0 t::RT
+t::P.all()->project([x|$x.k, x|$x.os.item],['k','v'])->sort(['k','v'])
+@@a
+[1, ink]
+[1, pen]
+[2, null]
+[3, cup]
+[4, pen]
+@@q handedlistC g1 t::RT
+t::P.all()->graphFetch(#{t::P{k,os{id,item}}}#)->serialize(#{t::P{k,os{id,item}}}#)
+@@a
+[{"k":1,"os":[{"id":11,"item":"pen"},{"id":12,"item":"ink"}]}]
+[{"k":2,"os":[]}]
+[{"k":3,"os":[{"id":13,"item":"cup"}]}]
+[{"k":4,"os":[{"id":14,"item":"pen"}]}]

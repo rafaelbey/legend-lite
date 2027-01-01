@@ -46,6 +46,20 @@ class Trees(unittest.TestCase):
         self.assertEqual(_json.dumps(value, indent=2), json.dumps(value, indent=2, ensure_ascii=False))
         self.assertEqual(_json.dumps({"d": Decimal("12.30")}, indent=2), '{\n  "d": 12.30\n}')
 
+    def test_a_cell_said_by_its_json_is_what_that_holds(self):
+        said = {
+            '"say \\"a\\""': 'say "a"',
+            "true": True,
+            "9007199254740993": 9007199254740993,
+            "2.50": 2.5,
+            "0.00000015": 1.5e-07,
+            "100000000000000000000.5": Decimal("100000000000000000000.5"),
+            "-Infinity": "-Infinity",
+            "[1.5,NaN]": [1.5, "NaN"],
+            '{"a":1}': {"a": 1},
+        }
+        self.assertEqual(repr([_json.held(each) for each in said]), repr(list(said.values())))
+
     def test_a_refusal_says_what_and_where(self):
         with self.assertRaises(ll.LegendError) as e:
             ll.parse("|1 +")
@@ -456,7 +470,7 @@ class Compiling(unittest.TestCase):
                 "name": "upload-1.csv",
                 "digest": digest,
                 "size": 12,
-                "format": {"_type": "csv", "delimiter": ",", "quote": '"'},
+                "format": {"_type": "csv", "delimiter": ",", "quote": '"', "header": True},
             },
         )
         self.assertTrue(all("?" in s and "upload-1" not in s for s in file["delivery"]["statements"]), file)

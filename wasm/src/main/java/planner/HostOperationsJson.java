@@ -57,7 +57,8 @@ final class HostOperationsJson {
         return switch (op) {
             case "relation" -> new HostOperation.MakeRelation(kind(string(o, "kind")), name(object(o, "target")),
                     bool(o, "replace"), convert(o), source(object(o, "from")));
-            // rows put into a declared table come from a person's file: a planned load's (B3: Boundary.fileLoad)
+            // rows put into a declared table come from a person's file: a planned load's (B3: Boundary.fileLoad); rows
+            // that keep arriving, an ingest's plans' (Boundary.ingestPlans)
             case "insert" -> throw new IllegalArgumentException("rows put into a declared table are a planned load's"
                     + " (fileLoad), not an operation");
             case "drop" -> new HostOperation.Drop(kind(string(o, "kind")), name(object(o, "target")));
@@ -81,12 +82,22 @@ final class HostOperationsJson {
                 default -> throw new IllegalArgumentException("a transaction's step is begin, commit or rollback, not "
                         + string(o, "step"));
             });
+            case "ownDatabase" -> new HostOperation.OwnDatabase(switch (string(o, "step")) {
+                case "open" -> HostOperation.OwnDatabase.Step.OPEN;
+                case "use" -> HostOperation.OwnDatabase.Step.USE;
+                case "close" -> HostOperation.OwnDatabase.Step.CLOSE;
+                default -> throw new IllegalArgumentException("a database's step is open, use or close, not "
+                        + string(o, "step"));
+            }, string(o, "name"));
             case "nameTaken" -> new HostOperation.NameTaken(string(o, "name"));
             case "relationExists" -> new HostOperation.RelationExists(name(object(o, "name")));
             case "tablesIn" -> new HostOperation.TablesIn(stringOrNull(o, "database"), string(o, "schema"));
             case "schemaExists" -> new HostOperation.SchemaExists(stringOrNull(o, "database"), string(o, "schema"));
             case "currentDatabase" -> new HostOperation.CurrentDatabase();
             case "platform" -> new HostOperation.Platform();
+            case "databaseSetup" -> new HostOperation.DatabaseSetup();
+            case "databaseSetupHeld" -> new HostOperation.DatabaseSetupHeld();
+            case "attachedDatabases" -> new HostOperation.AttachedDatabases();
             case "icebergManifestLists" -> new HostOperation.IcebergManifestLists(string(o, "url"));
             case "icebergManifests" -> new HostOperation.IcebergManifests(stringList(o, "lists"));
             case "icebergDataFiles" -> new HostOperation.IcebergDataFiles(string(o, "url"));
@@ -112,12 +123,16 @@ final class HostOperationsJson {
             java.util.Map.entry("extensionDirectory", List.of("op", "folder")),
             java.util.Map.entry("fileSearchPath", List.of("op", "folder")),
             java.util.Map.entry("transaction", List.of("op", "step")),
+            java.util.Map.entry("ownDatabase", List.of("op", "step", "name")),
             java.util.Map.entry("nameTaken", List.of("op", "name")),
             java.util.Map.entry("relationExists", List.of("op", "name")),
             java.util.Map.entry("tablesIn", List.of("op", "database", "schema")),
             java.util.Map.entry("schemaExists", List.of("op", "database", "schema")),
             java.util.Map.entry("currentDatabase", List.of("op")),
             java.util.Map.entry("platform", List.of("op")),
+            java.util.Map.entry("databaseSetup", List.of("op")),
+            java.util.Map.entry("databaseSetupHeld", List.of("op")),
+            java.util.Map.entry("attachedDatabases", List.of("op")),
             java.util.Map.entry("icebergManifestLists", List.of("op", "url")),
             java.util.Map.entry("icebergManifests", List.of("op", "lists")),
             java.util.Map.entry("icebergDataFiles", List.of("op", "url")));

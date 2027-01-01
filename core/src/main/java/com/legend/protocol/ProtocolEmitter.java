@@ -12,6 +12,7 @@ import com.legend.protocol.Protocol.PureModelContextData;
 import com.legend.protocol.SourceInfo;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * The ONLY upstream-shaped code in legend-lite.
@@ -42,16 +43,15 @@ public final class ProtocolEmitter {
     }
 
     public static String emit(PureModelContextData pmcd) {
-        StringBuilder b = new StringBuilder(1024);
-        b.append("{\"_type\":\"data\",\"elements\":[");
-        List<Element> els = pmcd.elements();
-        for (int i = 0; i < els.size(); i++) {
-            if (i > 0) {
-                b.append(',');
-            }
-            element(b, els.get(i));
-        }
-        b.append(']');
+        return emit(pmcd, 1024);
+    }
+
+    /** {@link #emit(PureModelContextData)}, its text started with room for {@code room} characters: a text that
+     *  outgrows its room is copied whole into a larger one, a large model's many times over. */
+    public static String emit(PureModelContextData pmcd, int room) {
+        StringBuilder b = new StringBuilder(room);
+        b.append("{\"_type\":\"data\",\"elements\":");
+        elements(b, pmcd.elements());
         if (pmcd.origin() != null) {
             b.append(",\"origin\":{\"_type\":\"pointer\",\"sdlcInfo\":");
             sdlc(b, pmcd.origin().sdlcInfo());
@@ -66,6 +66,31 @@ public final class ProtocolEmitter {
             serializer(b, pmcd.serializer());
         }
         return finish(b.append('}'));
+    }
+
+    /** {@code elements} as a JSON array -- of the kinds in {@code kinds} alone (each an element's {@code _type}), the others
+     *  never written; every one where it is null. Its text is started with room for {@code room} characters
+     *  ({@link #emit(PureModelContextData, int)}). */
+    public static String emitElements(List<Element> elements, @com.legend.base.Nullable Set<String> kinds, int room) {
+        StringBuilder b = new StringBuilder(room);
+        elements(b, kinds == null ? elements : elements.stream().filter(e -> kinds.contains(ElementFamilies.typeOf(e))).toList());
+        return finish(b);
+    }
+
+    /** Whether {@code kind} is an element's {@code _type}. */
+    public static boolean isKind(String kind) {
+        return ElementFamilies.BY_TYPE.containsKey(kind);
+    }
+
+    private static void elements(StringBuilder b, List<Element> elements) {
+        b.append('[');
+        for (int i = 0; i < elements.size(); i++) {
+            if (i > 0) {
+                b.append(',');
+            }
+            element(b, elements.get(i));
+        }
+        b.append(']');
     }
 
     /** {@code {"name":..,"version":..}}, a null field left out. */
@@ -165,6 +190,9 @@ public final class ProtocolEmitter {
             case Protocol.PElasticsearch7Cluster es ->
                     TailEmitter.elasticsearchStore(b, es);
             case Protocol.PMongoDatabase mg -> TailEmitter.mongoDatabase(b, mg);
+            case Protocol.PIngest ig -> TailEmitter.ingest(b, ig);
+            case Protocol.PDeployment dp -> TailEmitter.deployment(b, dp);
+            case Protocol.PDataProduct dp -> TailEmitter.dataProduct(b, dp);
             case Protocol.PDataQualityValidation dq ->
                     TailEmitter.dataQualityValidation(b, dq);
             case Protocol.PDataQualityRelationValidation dq ->
@@ -1293,6 +1321,51 @@ public final class ProtocolEmitter {
         b.append('}');
     }
 
+    /** {@code #P{product.accessPoint}#}: a classInstance of type {@code P} whose value is legend-studio's
+     *  {@code V1_DataProductAccessor} ({@code dataProductAccessorModelSchema}, read at {@code d0dd7ee}): its
+     *  {@code parameters}, each value's text, and its {@code path}, the product's full name then the access point's
+     *  id. */
+    private static void dataProductAccessor(StringBuilder b,
+            com.legend.protocol.spec.DataProductAccessor dp,
+            @com.legend.base.Nullable SourceInfo span) {
+        b.append("{\"_type\":\"classInstance\",\"sourceInformation\":");
+        srcInfo(b, span != null ? span : dp.pos());
+        b.append(",\"type\":\"P\",\"value\":{\"parameters\":[");
+        for (int i = 0; i < dp.values().size(); i++) {
+            b.append(i > 0 ? "," : "");
+            str(b, PureComposer.valueSpecification(dp.values().get(i), PureComposer.Style.STANDARD));
+        }
+        b.append("],\"path\":[");
+        str(b, dp.product());
+        b.append(',');
+        str(b, dp.accessPoint());
+        b.append("]}}");
+    }
+
+    /** {@code #I{ingest.DATASET}#}: a classInstance of type {@code I} whose value is legend-studio's
+     *  {@code V1_IngestDefinitionAccessor} ({@code ingestAccessorModelSchema}, read at {@code d0dd7ee}): its
+     *  {@code accessorQualifier}, where it has one; {@code metadata}, whether it reads the dataset's batch record; and
+     *  its {@code path}, the ingest's full name then the dataset's. */
+    private static void ingestAccessor(StringBuilder b,
+            com.legend.protocol.spec.IngestAccessor in,
+            @com.legend.base.Nullable SourceInfo span) {
+        b.append("{\"_type\":\"classInstance\",\"sourceInformation\":");
+        srcInfo(b, span != null ? span : in.pos());
+        b.append(",\"type\":\"I\",\"value\":{");
+        if (in.qualifier() != null) {
+            b.append("\"accessorQualifier\":");
+            str(b, in.qualifier().word());
+            b.append(',');
+        }
+        b.append("\"metadata\":")
+                .append(in.qualifier() == com.legend.protocol.spec.IngestAccessor.Qualifier.METADATA)
+                .append(",\"path\":[");
+        str(b, in.ingest());
+        b.append(',');
+        str(b, in.dataset());
+        b.append("]}}");
+    }
+
     private static void sqlIsland(StringBuilder b,
             com.legend.protocol.spec.SqlIsland si,
             @com.legend.base.Nullable SourceInfo span) {
@@ -1413,7 +1486,7 @@ public final class ProtocolEmitter {
             }
             Protocol.PTestData d = s.testData().get(i);
             b.append("{\"data\":");
-            testPayload(b, d.data());
+            MappingEmitter.embeddedDataValue(b, d.data());
             b.append(",\"packageableElementPointer\":{\"path\":");
             str(b, d.storePath());
             b.append(",\"sourceInformation\":");
@@ -1436,7 +1509,7 @@ public final class ProtocolEmitter {
             Protocol.PFunctionTest t = s.tests().get(i);
             b.append("{\"_type\":\"functionTest\",\"assertions\":[");
             if (t.assertion() != null) {
-                assertion(b, t.assertion());
+                MappingEmitter.assertion(b, t.assertion());
             }
             b.append(']');
             if (t.doc() != null) {
@@ -1473,152 +1546,6 @@ public final class ProtocolEmitter {
             b.append('}');
         }
         b.append("]}");
-    }
-
-    /** The three assertion spellings (probes "fn tests wire", "pf fmt expected and
-     *  data", "pf relation expected"); assertion id is always {@code "default"}. */
-    private static void assertion(StringBuilder b, Protocol.PAssertion a) {
-        switch (a) {
-            case Protocol.PAssertion.EqualTo eq -> {
-                b.append("{\"_type\":\"equalTo\",\"expected\":");
-                valueSpec(b, eq.expected());
-                b.append(",\"id\":\"default\",\"sourceInformation\":");
-                srcInfo(b, eq.span());
-                b.append('}');
-            }
-            case Protocol.PAssertion.EqualToJson ej -> {
-                b.append("{\"_type\":\"equalToJson\",\"expected\":");
-                testPayload(b, ej.expected());
-                b.append(",\"id\":\"default\",\"sourceInformation\":");
-                srcInfo(b, ej.span());
-                b.append('}');
-            }
-            case Protocol.PAssertion.EqualToRelation er -> {
-                b.append("{\"_type\":\"equalToRelation\",\"expected\":");
-                relationElement(b, er.expected());
-                b.append(",\"id\":\"default\",\"sourceInformation\":");
-                srcInfo(b, er.span());
-                b.append('}');
-            }
-        }
-    }
-
-    private static void testPayload(StringBuilder b, Protocol.PTestPayload p) {
-        switch (p) {
-            case Protocol.PTestPayload.ExternalFormat ef -> {
-                b.append("{\"_type\":\"externalFormat\",\"contentType\":");
-                str(b, ef.contentType());
-                b.append(",\"data\":");
-                str(b, ef.data());
-                b.append(",\"sourceInformation\":");
-                srcInfo(b, ef.sourceInformation());
-                b.append('}');
-            }
-            case Protocol.PTestPayload.Reference r -> {
-                b.append("{\"_type\":\"reference\",\"dataElement\":{\"path\":");
-                str(b, r.path());
-                b.append(",\"sourceInformation\":");
-                srcInfo(b, r.sourceInformation());
-                b.append(",\"type\":");
-                str(b, r.refType() != null ? r.refType() : "DATA");
-                b.append("},\"sourceInformation\":");
-                srcInfo(b, r.sourceInformation());
-                b.append('}');
-            }
-            case Protocol.PTestPayload.RelationElements re -> {
-                b.append("{\"_type\":\"relationAccessor\",\"relationElements\":[");
-                for (int i = 0; i < re.elements().size(); i++) {
-                    if (i > 0) {
-                        b.append(',');
-                    }
-                    relationElement(b, re.elements().get(i));
-                }
-                b.append("],\"sourceInformation\":");
-                srcInfo(b, re.sourceInformation());
-                b.append('}');
-            }
-            case Protocol.PTestPayload.ModelStoreData ms -> {
-                // probe "pf modelstore island"
-                b.append("{\"_type\":\"modelStore\",\"modelData\":[");
-                for (int i = 0; i < ms.modelData().size(); i++) {
-                    if (i > 0) {
-                        b.append(',');
-                    }
-                    Protocol.PTestPayload.ModelEmbedded me = ms.modelData().get(i);
-                    b.append("{\"_type\":\"modelEmbeddedData\",\"data\":");
-                    testPayload(b, me.data());
-                    b.append(",\"model\":");
-                    str(b, me.model());
-                    b.append(",\"sourceInformation\":");
-                    srcInfo(b, me.sourceInformation());
-                    b.append('}');
-                }
-                b.append("],\"sourceInformation\":");
-                srcInfo(b, ms.sourceInformation());
-                b.append('}');
-            }
-            case Protocol.PTestPayload.RelationalCsv rc -> {
-                // probe "pf relational island"
-                b.append("{\"_type\":\"relationalCSVData\",\"sourceInformation\":");
-                srcInfo(b, rc.sourceInformation());
-                b.append(",\"tables\":[");
-                for (int i = 0; i < rc.tables().size(); i++) {
-                    if (i > 0) {
-                        b.append(',');
-                    }
-                    Protocol.PTestPayload.CsvTable t = rc.tables().get(i);
-                    b.append("{\"schema\":");
-                    str(b, t.schema());
-                    b.append(",\"sourceInformation\":");
-                    srcInfo(b, t.sourceInformation());
-                    b.append(",\"table\":");
-                    str(b, t.table());
-                    if (t.values() != null) {
-                        b.append(",\"values\":");
-                        str(b, t.values());
-                    }
-                    b.append('}');
-                }
-                b.append("]}");
-            }
-        }
-    }
-
-    /** The bare columns/paths/rows shape — every cell a STRING. */
-    private static void relationElement(StringBuilder b,
-            Protocol.PTestPayload.RelationElement el) {
-        b.append("{\"columns\":[");
-        for (int i = 0; i < el.columns().size(); i++) {
-            if (i > 0) {
-                b.append(',');
-            }
-            str(b, el.columns().get(i));
-        }
-        b.append("],\"paths\":[");
-        for (int i = 0; i < el.paths().size(); i++) {
-            if (i > 0) {
-                b.append(',');
-            }
-            str(b, el.paths().get(i));
-        }
-        b.append("],\"rows\":[");
-        for (int i = 0; i < el.rows().size(); i++) {
-            if (i > 0) {
-                b.append(',');
-            }
-            b.append("{\"values\":[");
-            List<String> row = el.rows().get(i);
-            for (int k = 0; k < row.size(); k++) {
-                if (k > 0) {
-                    b.append(',');
-                }
-                str(b, row.get(k));
-            }
-            b.append("]}");
-        }
-        b.append("],\"sourceInformation\":");
-        srcInfo(b, el.sourceInformation());
-        b.append('}');
     }
 
     /** {@code _type:"association"} — ends emit as ordinary wire properties; qualified
@@ -1910,7 +1837,7 @@ public final class ProtocolEmitter {
      * <p>Verified via {@code ProbeWireShapes}: the {@code rawType} span of a generic covers
      * the WHOLE application including the closing {@code >}; each argument carries its own.
      */
-    private static void genericType(StringBuilder b, com.legend.protocol.TypeExpression t) {
+    static void genericType(StringBuilder b, com.legend.protocol.TypeExpression t) {
         switch (t) {
             case com.legend.protocol.TypeExpression.NameRef n ->
                     genericTypeOf(b, n.name(), java.util.List.of(), java.util.List.of(),
@@ -2393,6 +2320,8 @@ public final class ProtocolEmitter {
             case com.legend.protocol.spec.PathLiteral pl -> pathLiteral(b, pl);
             case com.legend.protocol.spec.SqlIsland si -> sqlIsland(b, si, null);
             case com.legend.protocol.spec.GqlIsland gi -> gqlIsland(b, gi, null);
+            case com.legend.protocol.spec.DataProductAccessor dp -> dataProductAccessor(b, dp, null);
+            case com.legend.protocol.spec.IngestAccessor in -> ingestAccessor(b, in, null);
             case com.legend.protocol.spec.TdsLiteral tl -> tdsLiteral(b, tl, null);
             // %10:10:10 -> strictTime, value VERBATIM without the '%' (probe "time literal")
             case com.legend.protocol.spec.CTime t -> literal(b, "strictTime",
@@ -2551,6 +2480,8 @@ public final class ProtocolEmitter {
             case com.legend.protocol.spec.PathLiteral pl -> pathLiteral(b, pl, span);
             case com.legend.protocol.spec.SqlIsland si -> sqlIsland(b, si, span);
             case com.legend.protocol.spec.GqlIsland gi -> gqlIsland(b, gi, span);
+            case com.legend.protocol.spec.DataProductAccessor dp -> dataProductAccessor(b, dp, span);
+            case com.legend.protocol.spec.IngestAccessor in -> ingestAccessor(b, in, span);
             case com.legend.protocol.spec.TdsLiteral tl -> tdsLiteral(b, tl, span);
             case com.legend.protocol.spec.LambdaFunction lam ->
                     valueSpec(b, new com.legend.protocol.spec.LambdaFunction(
@@ -2787,8 +2718,8 @@ public final class ProtocolEmitter {
         // ^TdsOlapRank -> meta::pure::tds::func() — canonical key order, no envelope
         // span, values keeping their own spans: CaretSpecials, the one rule the printer shares.
         String spelled = ni.className();
-        // older JSON's fControl on a new: the special classes never arrive with one (the reader's
-        // ProtocolUpgrade turns their new into the call first, as the engine's converter does)
+        // older JSON's fControl on a new: the special classes never arrive with one (the reader
+        // turns their new into the call first, OlderSpecReader.converted, as the engine's converter does)
         com.legend.protocol.spec.AppliedFunction special = CaretSpecials.call(ni);
         if (special != null) {
             require(fControl == null, "a special class's new with an fControl", spelled);
@@ -3445,7 +3376,7 @@ public final class ProtocolEmitter {
         b.append(",\"value\":").append(rendered).append('}');
     }
 
-    private static void multiplicity(StringBuilder b, com.legend.protocol.Multiplicity m) {
+    static void multiplicity(StringBuilder b, com.legend.protocol.Multiplicity m) {
         if (!(m instanceof com.legend.protocol.Multiplicity.Concrete c)) {
             throw new UnsupportedOperationException(
                     "ProtocolEmitter has no rule for a multiplicity PARAMETER — add the emit rule.");

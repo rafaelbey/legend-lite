@@ -1,0 +1,8 @@
+compile	33	1d55f25c2c7429ae	200 {"message":"OK","defects":[]}
+text	33	1d55f25c2c7429ae	200 {"message":"OK","defects":[]}
+j2g	1976452	c8357fcb758fc607	200 ###Mapping Mapping cash_core::Mapping (   include mappin
+ltype	28	ec07b4710d66c542	200 {"returnType":"Integer"}
+rtype	463	668ef3ac13be39c0	200 {"_type":"relationType","columns":[{"genericType":{"mult
+lcall	26	456c175c25f6fd3b	200 {"returnType":"Float"}
+check	17	ad90487416bae4d9	200 {"errors":[]}
+(no counters in this build)

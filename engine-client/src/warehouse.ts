@@ -20,23 +20,63 @@
 import { UI_LOCALE } from './locale.ts';
 import { Table, tableFromIPC, type RecordBatch } from 'apache-arrow';
 
-import { QueryError, typedByPlan, type RawTable } from './engine.ts';
+import { QueryError, sentAsText, typedByPlan, type RawTable } from './engine.ts';
 import type { Plan } from './relation-type.ts';
 import { toRawTable, type ArrowishTable } from './duckdb.ts';
 import { hostOf, type Receipt } from './receipt.ts';
 import type { ResultTable } from './result.ts';
 import { SessionExpired } from './warehouse-session.ts';
 import type { PlannedSql } from './planned-sql.ts';
+import type { PlanValue } from './requests.ts';
+import type { Site } from './declared-raises.ts';
+import { failure, PlanRaise, raiseIn } from './raised.ts';
+import { refusedWith } from './refusals.ts';
 import { sending } from './run-frame.ts';
 
 // a signed-in session and a catalog's object: records since the C5-T last round's T1 (warehouse-session.ts), read here
 // by their importers
 export type { CatalogObject, WarehouseSession } from './warehouse-session.ts';
-import type { CatalogObject, LiveWarehouse, WarehouseSession } from './warehouse-session.ts';
+import type { CatalogObject, HeldWarehouse, LiveWarehouse, WarehouseSession } from './warehouse-session.ts';
 
 interface ApiError {
   readonly code: string;
   readonly message: string;
+}
+
+/** The warehouse was not reached, or its answer was not: what it did of the call is not known. */
+export class Unreachable extends Error {}
+
+/** A statement the warehouse says has failed. */
+class StatementFailed extends Error {
+  readonly error: ApiError;
+  constructor(error: ApiError) {
+    super(`${error.code}: ${error.message}`);
+    this.error = error;
+  }
+}
+
+/** `cause`, met as a query's `sql` was run, as the error its reader is given: a raise in lite's words, by the plan's
+ *  `sites`, one that the database's refusal tells among them; the warehouse's own refusal by its code and its words. */
+function worded(cause: unknown, sql: string, sites?: readonly Site[]): QueryError {
+  if (cause instanceof StatementFailed) {
+    const { message } = cause.error;
+    if (raiseIn(message) !== undefined) return failure(message, sql, { cause }, sites);
+    // the words of a Postgres that a catalog is, else DuckDB's own
+    const said = /ERROR: {2}(.*)/.exec(message)?.[1] ?? message;
+    const told = failure(said, sql, { cause }, sites, refusedWith(said));
+    if (told instanceof PlanRaise) return told;
+  }
+  return new QueryError(cause instanceof Error ? cause.message : String(cause), sql, { cause });
+}
+
+/** Whether `error`, or anything in its cause chain, is a statement refused only because another transaction changed the
+ *  same thing first, or what it read of another team meanwhile: run again, it may pass. */
+export function clashed(error: unknown): boolean {
+  for (let e = error as { cause?: unknown; kind?: unknown } | undefined, depth = 0; e && depth < 10; e = e.cause as typeof e, depth++) {
+    if (e.kind === 'PRODUCT_MOVED') return true;
+    if (e instanceof StatementFailed) return e.error.code === 'CONFLICT';
+  }
+  return false;
 }
 
 /** One statement on the warehouse's record (`GET /sql/v1/history`), as the binding reads it. */
@@ -86,7 +126,7 @@ export class WarehouseBinding {
 
   /** The call `op` makes with `args`; a refusal of its arguments is this driver's bug, thrown. */
   call(op: string, args: Readonly<Record<string, unknown>>): HttpCall {
-    const said = JSON.parse(this.#module.exports.call(op, argsJson(args))) as HttpCall | Refusal;
+    const said = JSON.parse(this.#module.exports.call(op, JSON.stringify(args))) as HttpCall | Refusal;
     if ('error' in said) throw new Error(`the warehouse binding refused ${op}: ${said.error.code}: ${said.error.message}`);
     return said;
   }
@@ -110,28 +150,31 @@ const refused = (said: unknown): said is Refusal => typeof said === 'object' && 
   && !('step' in said);
 const words = (r: Refusal): string => `${r.error.code}: ${r.error.message}`;
 
-/** `fetch`, with a refused connection said as what it is: the browser's own words ("Failed to fetch") name neither
- *  the server nor the fact it could not be reached. */
-async function reach(baseUrl: string, call: HttpCall, signal?: AbortSignal): Promise<Response> {
+/** `fetch`, its answer read whole by `read`; with a connection refused, or lost before the answer was all there, said as
+ *  what it is: the browser's own words ("Failed to fetch") name neither the server nor the fact it could not be reached. */
+async function reach<T>(baseUrl: string, call: HttpCall, read: (r: Response) => Promise<T>, signal?: AbortSignal,
+  bytes?: Uint8Array): Promise<{ readonly status: number; readonly answer: T }> {
+  const body = bytes === undefined ? call.body : bytes as Uint8Array<ArrayBuffer>;
   try {
-    return await fetch(baseUrl.replace(/\/+$/, '') + call.path, {
+    const r = await fetch(baseUrl.replace(/\/+$/, '') + call.path, {
       method: call.method,
       headers: call.headers,
-      ...(call.body === null ? {} : { body: call.body }),
+      ...(body === null ? {} : { body }),
       ...(signal ? { signal } : {}),
     });
+    return { status: r.status, answer: await read(r) };
   } catch (error: unknown) {
     if (signal?.aborted) throw error;
-    throw new Error(`cannot reach the warehouse at ${baseUrl} — ${error instanceof Error ? error.message : String(error)}`,
+    throw new Unreachable(`cannot reach the warehouse at ${baseUrl} — ${error instanceof Error ? error.message : String(error)}`,
       { cause: error });
   }
 }
 
 /** One call the binding names, made, and its answer as the binding reads it. */
 async function exchange<T>(binding: WarehouseBinding, baseUrl: string, op: string, args: Readonly<Record<string, unknown>>,
-  signal?: AbortSignal): Promise<T | Refusal> {
-  const r = await reach(baseUrl, binding.call(op, args), signal);
-  return binding.read<T>(op, r.status, await r.text());
+  signal?: AbortSignal, bytes?: Uint8Array): Promise<T | Refusal> {
+  const { status, answer } = await reach(baseUrl, binding.call(op, args), (r) => r.text(), signal, bytes);
+  return binding.read<T>(op, status, answer);
 }
 
 interface Token { readonly token: string; readonly expiresAt: string; readonly principal: string }
@@ -204,31 +247,16 @@ export const SYSTEM_CLOCK: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-/** What a statement binds on the warehouse: its values for its `?`s, in order (a run's parameters, a plan's data:
- *  payloads), carried as the API's `parameters` and bound by the server at run, never pasted into the text (lite's API
- *  v1 §4; the orchestrator's ruling (a), 2026-11-17). */
-type Bound = readonly (string | number | bigint | boolean | null)[];
+/** How long the warehouse keeps a session that sends it nothing: what a page that was closed left open (a transaction,
+ *  which others' may clash with; its files) is gone soon after. */
+const SESSION_IDLE_SECONDS = 60;
 
-/**
- * A call's arguments as JSON, exactly: a bigint as its digits (a 64-bit parameter; JSON.stringify writes none), a number
- * that is not finite refused by name (JSON would write it as null, a different value).
- */
-function argsJson(args: Readonly<Record<string, unknown>>): string {
-  const raw = (JSON as { readonly rawJSON?: (text: string) => unknown }).rawJSON;
-  return JSON.stringify(args, (_key, v: unknown) => {
-    if (typeof v === 'number' && !Number.isFinite(v)) {
-      throw new QueryError(`the value ${String(v)} has no JSON form: the warehouse binds no such number`, '');
-    }
-    if (typeof v !== 'bigint') return v;
-    if (raw === undefined) {
-      throw new Error('this browser cannot write a 64-bit integer exactly (JSON.rawJSON): a current Chrome, Edge, Firefox or Safari can');
-    }
-    return raw(String(v));
-  });
-}
+/** What a statement is handed on the warehouse, carried as the API's `parameters` and bound by the server at run. */
+type Bound = readonly PlanValue[];
 
 export class WarehouseEngine implements LiveWarehouse {
   readonly name = 'warehouse';
+  readonly alone = true;
   /** Its catalog's database type (`DuckDB`, `Postgres`): what a statement run on it is written for (Snap's count). */
   readonly databaseType: string;
   readonly #binding: WarehouseBinding;
@@ -238,15 +266,18 @@ export class WarehouseEngine implements LiveWarehouse {
   /** The next refresh of the token, before it expires (`#schedule`). */
   #refreshTimer: unknown;
   readonly #clock: Clock;
+  readonly #renewed: (session: WarehouseSession) => void;
 
-  /** `databaseType`: the catalog's, as the warehouse lists it (CatalogObject.databaseType) -- never assumed. */
+  /** `databaseType`: the catalog's, as the warehouse lists it (CatalogObject.databaseType) -- never assumed.
+   *  `renewed` is told each session that takes the first one's place. */
   constructor(binding: WarehouseBinding, session: WarehouseSession, catalog: string, databaseType: string,
-    clock: Clock = SYSTEM_CLOCK) {
+    clock: Clock = SYSTEM_CLOCK, renewed: (session: WarehouseSession) => void = () => undefined) {
     this.databaseType = databaseType;
     this.#binding = binding;
     this.#session = session;
     this.#catalog = catalog;
     this.#clock = clock;
+    this.#renewed = renewed;
     this.#schedule();
   }
 
@@ -312,6 +343,7 @@ export class WarehouseEngine implements LiveWarehouse {
     }
     this.#session = session;
     this.#schedule();
+    this.#renewed(session);
   }
 
   /**
@@ -321,7 +353,7 @@ export class WarehouseEngine implements LiveWarehouse {
    * cancelled on the server.
    */
   async execute(plan: Plan, epoch: number, signal?: AbortSignal): Promise<ResultTable> {
-    return typedByPlan(await this.run(plan.sql, epoch, signal, plan.params), plan);
+    return typedByPlan(await this.run(sentAsText(plan), epoch, signal, plan.params), plan);
   }
 
   /** A planned query's rows chunk by chunk, as the server wrote them (its Arrow chunks). */
@@ -331,33 +363,58 @@ export class WarehouseEngine implements LiveWarehouse {
     onChunk: (chunk: ResultTable) => void,
     signal?: AbortSignal,
   ): Promise<void> {
+    const sql = sentAsText(plan);
     const started = performance.now();
     try {
-      for await (const bytes of this.arrowChunks(plan.sql, signal, undefined, plan.params)) {
+      for await (const bytes of this.arrowChunks(sql, signal, undefined, plan.params)) {
         const table = tableFromIPC(bytes) as unknown as ArrowishTable;
         onChunk(typedByPlan(toRawTable(table, epoch, performance.now() - started), plan));
       }
     } catch (error: unknown) {
       if (signal?.aborted || error instanceof QueryError) throw error;
-      throw new QueryError(error instanceof Error ? error.message : String(error), plan.sql, { cause: error });
+      throw worded(error, sql);
     }
   }
 
-  async run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: Bound): Promise<RawTable> {
-    const started = performance.now();
-    const batches: RecordBatch[] = [];
+  async run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: Bound, sites?: readonly Site[]): Promise<RawTable> {
     let receipt: Receipt | undefined;
+    let raw: RawTable;
     try {
-      for await (const bytes of this.arrowChunks(sql, signal, (r) => { receipt = r; }, params)) {
-        batches.push(...tableFromIPC(bytes).batches);
-      }
+      raw = await this.#table(this.arrowChunks(sql, signal, (r) => { receipt = r; }, params), epoch);
     } catch (error: unknown) {
       if (signal?.aborted) throw error;
-      throw new QueryError(error instanceof Error ? error.message : String(error), sql, { cause: error });
+      throw worded(error, sql, sites);
     }
-    const table = new Table(batches) as unknown as ArrowishTable;
-    const raw = toRawTable(table, epoch, performance.now() - started);
     return receipt ? { ...raw, receipt } : raw;
+  }
+
+  /** The table that `chunks`, a statement's result, make together. */
+  async #table(chunks: AsyncIterable<Uint8Array>, epoch: number): Promise<RawTable> {
+    const started = performance.now();
+    const batches: RecordBatch[] = [];
+    for await (const bytes of chunks) batches.push(...tableFromIPC(bytes).batches);
+    return toRawTable(new Table(batches) as unknown as ArrowishTable, epoch, performance.now() - started);
+  }
+
+  async inSession<T>(work: (held: HeldWarehouse) => Promise<T>): Promise<T> {
+    const { sessionId } = await this.#call<{ readonly sessionId: string }>('openSession',
+      { catalog: this.#catalog, idleSeconds: SESSION_IDLE_SECONDS });
+    try {
+      return await work({
+        rows: async (sql, params, sites) => {
+          try {
+            const { columns, rowCount } = await this.#table(this.arrowChunks(sql, undefined, undefined, params, sessionId), 0);
+            return Array.from({ length: rowCount }, (_, r) => columns.map((c) => c.values[r]));
+          } catch (cause: unknown) {
+            throw cause instanceof StatementFailed ? failure(cause.error.message, sql, { cause }, sites) : cause;
+          }
+        },
+        keep: async (digest, bytes) =>
+          (await this.#call<{ readonly path: string }>('sendFile', { sessionId, digest }, undefined, bytes)).path,
+      });
+    } finally {
+      await this.#call('closeSession', { sessionId }).catch(() => undefined);
+    }
   }
 
   /**
@@ -385,11 +442,12 @@ export class WarehouseEngine implements LiveWarehouse {
     signal?: AbortSignal,
     onReceipt?: (receipt: Receipt) => void,
     params: Bound = [],
+    sessionId?: string,
   ): AsyncGenerator<Uint8Array> {
     // a run's, on Node (run-frame.ts sending): the warehouse's one submit, its values bound by the server
     sending("the warehouse's submit");
     let step = await this.#call<Step>('submit',
-      { sql, catalog: this.#catalog, ...(params.length > 0 ? { parameters: params } : {}) }, signal);
+      { sql, catalog: this.#catalog, ...(params.length > 0 ? { parameters: params } : {}), ...(sessionId === undefined ? {} : { sessionId }) }, signal);
     const id = step.statementId;
     // where a read that ends early leaves its statement: still running, cancelled; done, its result closed; read to the
     // end (or failed there), nothing
@@ -398,10 +456,11 @@ export class WarehouseEngine implements LiveWarehouse {
       while (step.step === 'poll') step = await this.#call<Step>('poll', { statementId: step.statementId }, signal);
       if (step.step === 'failed') {
         ending = undefined;
-        throw new Error(`${step.error.code}: ${step.error.message}`);
+        throw new StatementFailed(step.error);
       }
       const done = step;
-      ending = 'closeStatement';
+      // a session's caller sends many that answer no rows, and those hold none to free
+      ending = sessionId !== undefined && done.chunkCount === 0 ? undefined : 'closeStatement';
       // What the SERVER issued for it: its id and its count, never the tab's.
       onReceipt?.({
         plane: 'warehouse',
@@ -413,9 +472,10 @@ export class WarehouseEngine implements LiveWarehouse {
       });
       for (let index = 0; index < done.chunkCount; index++) {
         // a chunk's bytes are this driver's: only a failed chunk's answer is the binding's to read
-        const r = await reach(this.#session.baseUrl, this.#binding.call('fetchChunk', { statementId: done.statementId, index, ...this.#token() }), signal);
-        if (r.status !== 200) this.#refuse(this.#binding.read('fetchChunk', r.status, await r.text()));
-        yield new Uint8Array(await r.arrayBuffer());
+        const { status, answer } = await reach(this.#session.baseUrl, this.#binding.call('fetchChunk', { statementId: done.statementId, index, ...this.#token() }),
+          (r) => r.arrayBuffer(), signal);
+        if (status !== 200) this.#refuse(this.#binding.read('fetchChunk', status, new TextDecoder().decode(answer)));
+        yield new Uint8Array(answer);
       }
     } finally {
       // every chunk read, or the read ended early: the server may free the result now, not at expiry, and stop a
@@ -436,13 +496,17 @@ export class WarehouseEngine implements LiveWarehouse {
   /** A refused answer, raised: an expired session as its own error, so the cube can offer to sign in again. */
   #refuse(said: unknown): void {
     if (!refused(said)) return;
-    if (said.expired) throw new SessionExpired(this.#session.baseUrl, this.#session.principal);
+    if (said.expired) {
+      const expired = new SessionExpired(this.#session.baseUrl, this.#session.principal);
+      expired.signInAgain = (password) => this.signInAgain(password);
+      throw expired;
+    }
     throw new Error(words(said));
   }
 
   /** One call the binding names, with this engine's token, and its answer as the binding reads it. */
-  async #call<T>(op: string, args: Readonly<Record<string, unknown>>, signal?: AbortSignal): Promise<T> {
-    const said = await exchange<T>(this.#binding, this.#session.baseUrl, op, { ...args, ...this.#token() }, signal);
+  async #call<T>(op: string, args: Readonly<Record<string, unknown>>, signal?: AbortSignal, bytes?: Uint8Array): Promise<T> {
+    const said = await exchange<T>(this.#binding, this.#session.baseUrl, op, { ...args, ...this.#token() }, signal, bytes);
     this.#refuse(said);
     return said as T;
   }

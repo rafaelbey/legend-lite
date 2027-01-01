@@ -84,11 +84,19 @@ public interface SqlApiBinding {
     /** The client is done with a statement's result: the server frees it now rather than at expiry. */
     HttpCall closeStatement(String statementId, String token);
 
-    HttpCall openSession(String catalog, String token);
+    /** {@code idleSeconds}: how long the server keeps it unused; null as long as it keeps any. */
+    HttpCall openSession(String catalog, @Nullable Integer idleSeconds, String token);
 
     SqlApi.Session session(HttpResult result);
 
     HttpCall closeSession(String sessionId, String token);
+
+    /** A file for the session's statements to read until it ends, by its SHA-256 in lowercase hex: the driver sends its
+     *  bytes as the call's body. */
+    HttpCall sendFile(String sessionId, String digest, String token);
+
+    /** The path a statement of its session reads a sent file by. */
+    String file(HttpResult result);
 
     /** The caller's own most recent statements, newest first. */
     HttpCall history(int limit, String token);

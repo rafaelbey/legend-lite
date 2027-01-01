@@ -7,7 +7,7 @@
 
 import type { PlannerWorker, Request } from '../../../engine-client/src/legend/planner-protocol.ts';
 import { withLibrary } from '../pure-library.ts';
-import { OPERATION_PATHS, folded, withModel } from './lite-routes.ts';
+import { folded, operationPath, withModel } from './lite-routes.ts';
 
 /** The worker over legend-lite's server at `baseUrl` (its root: the routes are under /api/lite/v1). */
 export function liteServerWorker(baseUrl: string, fetcher: typeof fetch = globalThis.fetch.bind(globalThis)): PlannerWorker {
@@ -52,9 +52,9 @@ export function liteServerWorker(baseUrl: string, fetcher: typeof fetch = global
           call(body.kind === 'queryPlanHeld' ? 'query/plan' : 'query/type', withModel(body.request, { model }));
           return;
         }
-        case 'modelCheck': case 'modelElements': case 'queryParse': case 'queryPrint': case 'queryType': case 'queryPlan':
-        case 'modelCreateClass': case 'modelCreateAssociation': case 'modelCreateDataSpace': case 'tsItem': case 'tsStatement':
-          call(OPERATION_PATHS[body.kind], body.request);
+        case 'modelCheck': case 'modelElements': case 'queryParse': case 'queryPrint': case 'queryType': case 'queryPlan': case 'deploymentPlan':
+        case 'deploymentRights': case 'ruleQuery': case 'modelCreateClass': case 'modelCreateAssociation': case 'modelCreateDataSpace': case 'tsItem': case 'tsStatement':
+          call(operationPath(body.kind), body.request);
           return;
         default:
           // (legend-engine's pure/v1, refused here by name until the user's K2 ruling of 2026-11-18, left the planner

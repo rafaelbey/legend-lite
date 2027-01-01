@@ -1,5 +1,6 @@
 package com.legend.warehouse.sqlapi;
 
+import com.legend.base.Nullable;
 import com.legend.warehouse.sqlapi.SqlApi.ApiError;
 import com.legend.warehouse.sqlapi.SqlApi.Chunk;
 import com.legend.warehouse.sqlapi.SqlApi.ErrorCode;
@@ -105,8 +106,8 @@ public final class NativeBinding implements SqlApiBinding {
     }
 
     @Override
-    public HttpCall openSession(String catalog, String token) {
-        return new HttpCall("POST", "/sql/v1/sessions", json(token), ApiJson.openSession(catalog));
+    public HttpCall openSession(String catalog, @Nullable Integer idleSeconds, String token) {
+        return new HttpCall("POST", "/sql/v1/sessions", json(token), ApiJson.openSession(catalog, idleSeconds));
     }
 
     @Override
@@ -118,6 +119,18 @@ public final class NativeBinding implements SqlApiBinding {
     @Override
     public HttpCall closeSession(String sessionId, String token) {
         return new HttpCall("DELETE", "/sql/v1/sessions/" + sessionId, json(token), null);
+    }
+
+    @Override
+    public HttpCall sendFile(String sessionId, String digest, String token) {
+        return new HttpCall("PUT", "/sql/v1/sessions/" + sessionId + "/files/" + digest,
+                Map.of("Authorization", "Bearer " + token, "Content-Type", "application/octet-stream"), null);
+    }
+
+    @Override
+    public String file(HttpResult result) {
+        if (result.status() != 200) throw new IllegalStateException(failure(result).message());
+        return ApiJson.parseFile(result.body());
     }
 
     @Override

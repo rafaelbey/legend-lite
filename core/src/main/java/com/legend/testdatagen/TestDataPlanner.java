@@ -1275,15 +1275,14 @@ public final class TestDataPlanner {
     /**
      * A cell's text {@code x} as upstream's insert writes it ({@code convertValuesToCsvH2},
      * {@code h2Extension2_1_214.pure:118-145}), by its column's type {@code t}: an empty or {@code ---null---} cell (or a
-     * NULL) null; a BIT cell by {@code bitValueFromString} -- its text trimmed and lower-cased {@code y}, {@code 1} or
+     * NULL) null, and so a cell {@code null} of a type whose text it writes unquoted; a BIT cell by {@code bitValueFromString} -- its text trimmed and lower-cased {@code y}, {@code 1} or
      * {@code true} is {@code true}, {@code n}, {@code 0} or {@code false} is {@code false}, any other its text as
      * written; any other cell its text (the quoting of a text, date or timestamp cell writes one insert per text, so
      * the text decides). The database computes it.
      */
     private static SqlExpr upstreamCell(SqlExpr x, RelationalDataType t) {
-        SqlExpr absent = SqlExpr.Call.of(SqlFn.OR, SqlExpr.Call.of(SqlFn.OR, SqlExpr.Call.of(SqlFn.IS_NULL, x),
-                SqlExpr.Call.of(SqlFn.EQUAL, x, new SqlExpr.StringLit(""))),
-                SqlExpr.Call.of(SqlFn.EQUAL, x, new SqlExpr.StringLit("---null---")));
+        SqlExpr absent = SqlExpr.Call.of(SqlFn.OR, SqlExpr.Call.of(SqlFn.IS_NULL, x),
+                writtenUnquoted(t) ? oneOf(x, "", "---null---", "null") : oneOf(x, "", "---null---"));
         List<SqlExpr.Case.When> whens = new ArrayList<>();
         whens.add(new SqlExpr.Case.When(new SqlExpr.Group(absent), new SqlExpr.Cast(new SqlExpr.NullLit(),
                 SqlType.Scalar.VARCHAR, SqlExpr.Reason.DECLARED)));
@@ -1293,6 +1292,13 @@ public final class TestDataPlanner {
             whens.add(new SqlExpr.Case.When(oneOf(bit, "n", "0", "false"), new SqlExpr.StringLit("false")));
         }
         return new SqlExpr.Case(whens, x, SqlExpr.Reason.DECLARED);
+    }
+
+    /** Whether upstream's insert writes a cell of {@code t} as its text, with no quotes. */
+    private static boolean writtenUnquoted(RelationalDataType t) {
+        return !(t instanceof RelationalDataType.Varchar || t instanceof RelationalDataType.Char_
+                || t instanceof RelationalDataType.SemiStructured || t instanceof RelationalDataType.Json
+                || t instanceof RelationalDataType.Date_ || timestamp(t));
     }
 
     /** Whether {@code t} is a timestamp column's type, printed by {@link LitePrinting}. */
@@ -1553,6 +1559,7 @@ public final class TestDataPlanner {
             case RelationalDataType.TimestampNs x -> SqlType.Scalar.TIMESTAMP;
             case RelationalDataType.Time x -> SqlType.Scalar.TIME;
             case RelationalDataType.SemiStructured x -> SqlType.Scalar.JSON;
+            case RelationalDataType.Json x -> SqlType.Scalar.JSON;
             case RelationalDataType.Array x -> SqlType.Scalar.JSON;
             case RelationalDataType.Object_ x -> SqlType.Scalar.JSON;
             case RelationalDataType.Binary x -> throw new NotImplementedException("testDataGen: the binary column "
@@ -1586,6 +1593,7 @@ public final class TestDataPlanner {
             case RelationalDataType.Distinct x -> false;
             case RelationalDataType.Other x -> false;
             case RelationalDataType.SemiStructured x -> false;
+            case RelationalDataType.Json x -> false;
             case RelationalDataType.Array x -> false;
             case RelationalDataType.Object_ x -> false;
         };
@@ -1704,9 +1712,10 @@ public final class TestDataPlanner {
     /**
      * A text cell written FAITHFULLY (the user's ruling 3, 2026-11-10, B_BRIEF §9: "faithful to the real data, line
      * breaks included"; register S191): as it is, unless it holds a comma, a double quote or a line break (CR or LF),
-     * when it is one quoted cell, RFC 4180 -- its quotes doubled, the whole in quotes; a single quote as it is, nothing
-     * replaced and nothing lost (upstream's Pure writer replaces {@code '} with a space, {@code ,} with {@code ;} and a
-     * line break with a space). The database decides each cell, in SQL; a NULL stays NULL ({@code ---null---} after).
+     * when it is one quoted cell, RFC 4180 -- its quotes doubled, the whole in quotes -- with its backslashes doubled
+     * too, which the test-data reader reads back as one; a single quote as it is, nothing lost (upstream's Pure writer
+     * replaces {@code '} with a space, {@code ,} with {@code ;} and a line break with a space). The database decides
+     * each cell, in SQL; a NULL stays NULL ({@code ---null---} after).
      */
     private static SqlExpr faithful(SqlExpr cell) {
         SqlExpr quoted = holds(cell, new SqlExpr.StringLit(","));
@@ -1715,7 +1724,8 @@ public final class TestDataPlanner {
             quoted = SqlExpr.Call.of(SqlFn.OR, quoted, holds(cell, special));
         }
         SqlExpr doubled = new SqlExpr.Call(SqlFn.CONCAT, List.of(new SqlExpr.StringLit("\""),
-                replace(cell, new SqlExpr.StringLit("\""), "\"\""), new SqlExpr.StringLit("\"")), SqlTyping.UNKNOWN);
+                replace(replace(cell, new SqlExpr.StringLit("\\"), "\\\\"), new SqlExpr.StringLit("\""), "\"\""),
+                new SqlExpr.StringLit("\"")), SqlTyping.UNKNOWN);
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(quoted, doubled)), cell, SqlExpr.Reason.DECLARED);
     }
 

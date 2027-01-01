@@ -193,7 +193,7 @@ class StackRatchetWitnessTest {
         // The correlation (firm id = FIRM_ID) is the one equality lowered `=`.
         String tree = "#{w::Firm{id, sameCityCount()}}#";
         assertEquals("[{\"id\":1,\"sameCityCount()\":1},{\"id\":2,\"sameCityCount()\":0}]",
-                json("|w::Firm.all()->graphFetch(" + tree + ")->serialize(" + tree + ")"
+                json("|w::Firm.all()->sortBy(f|$f.id)->graphFetch(" + tree + ")->serialize(" + tree + ")"
                         + "->from(w::Firms, w::RT)"));
     }
 
@@ -204,7 +204,7 @@ class StackRatchetWitnessTest {
         // Cox (NY/LA) never matches — the filter rides the correlated relation
         String tree = "#{w::Firm{id, hasSameCityEmployee()}}#";
         assertEquals("[{\"id\":1,\"hasSameCityEmployee()\":true},{\"id\":2,\"hasSameCityEmployee()\":false}]",
-                json("|w::Firm.all()->graphFetch(" + tree + ")->serialize(" + tree + ")"
+                json("|w::Firm.all()->sortBy(f|$f.id)->graphFetch(" + tree + ")->serialize(" + tree + ")"
                         + "->from(w::Firms, w::RT)"));
     }
 
@@ -213,7 +213,7 @@ class StackRatchetWitnessTest {
     void filteredHeadUnderCount() throws SQLException {
         String tree = "#{w::Firm{id, sameCityHeads()}}#";
         assertEquals("[{\"id\":1,\"sameCityHeads()\":1},{\"id\":2,\"sameCityHeads()\":0}]",
-                json("|w::Firm.all()->graphFetch(" + tree + ")->serialize(" + tree + ")"
+                json("|w::Firm.all()->sortBy(f|$f.id)->graphFetch(" + tree + ")->serialize(" + tree + ")"
                         + "->from(w::Firms, w::RT)"));
     }
 

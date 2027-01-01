@@ -14,8 +14,12 @@
 # none, the user's ruling that day): 3 lines re-measured, the same failures in the new words -- two integers past 64
 # bits (INTEGER_PAST_64_BITS: lite's own sentence) and a union member's cast (INSTANCE_NOT_OF: legend-pure's Cast.java,
 # "cannot be cast to", the BE audit 2's S2).
+# 2026-12-23 (LookedUpValuesTest and LookedUpRowsTest, new): 2 lines -- SQLite answers a subquery of two rows with the first
+# of them, where DuckDB, H2 and the warehouses refuse it (docs/records/pricing-2026-12-20/spikes/BUGS.md 36).
 ClassWritesExecutionTest#anEmbeddedPropertysSubPropertiesAreItsColumns	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
 ClassWritesExecutionTest#whatIsNotDirectIsRefusedByName	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
+ConvertTimeZoneIntegrationTest#anAbsentTimeOrZone	measured 2026-12-24: TIMEZONE reached SQLite: SQLite has no time zones but UTC
+ConvertTimeZoneIntegrationTest#legendEnginesAnswers	measured 2026-12-24: TIMEZONE reached SQLite: SQLite has no time zones but UTC
 CypherDomainWritesTest#writesOnThePlatform	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
 CypherIslandIntegrationTest#aWriteOverADomainModelGoesThroughItsMappings	measured 2026-10-29: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Post
 CypherNativeEndsTest#theNodesAtAWrittenRelationshipsEndsAreItsStartAndItsEnd	measured 2026-10-29: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Post
@@ -23,9 +27,22 @@ CypherWritePlansTest#aWriteStatementsPlanAnswersAsItsExecution	measured 2026-10-
 DynaFunctionIntegrationTest$MiscFunctions#testCurrentUserId	measured 2026-10-29: CURRENT_USER_FN reached SQLite: SQLite has no users
 ExtendCheckerTest$BivariantExtend#testMaxBy	measured 2026-10-29: a windowed ARG_MAX reached SQLite
 ExtendCheckerTest$BivariantExtend#testMinBy	measured 2026-10-29: a windowed ARG_MIN reached SQLite
-GraphFetchCheckedIntegrationTest#falseAndTrueArmsKeepTheirSpellings	measured 2026-10-29: clean row must report zero defects: [{"defects":[null,null],"value":{"id":1,"sString":"plain","sInt":5}},{"defects":[{"i
+FloatToDecimalIntegrationTest#keepsTheDigits	measured 2026-12-24 (SQLite holds a Decimal as a REAL): expected: <[0.07, 0.14, -0.29, 1234.56, 10000000000, 0.30000000000000004, 0.0000001, 0, 1234567890123456800]> but was: <[0.07000000000000001, 0.14
+DataQualityClassRuleRunTest#aConstraintOnAListIsNamedToo	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#aMissingValueBreaksAConstraintAndStopsNoRun	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#aRuleThatNamesNoConstraintGivesItsObjects	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#anObjectReadWholeIsShownByItsOwnValues	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#anObjectShowsWhatItsConstraintsReadAndEveryDefect	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#anObjectsDefectsAreThoseOfWhatItHoldsToo	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#twoObjectsWhereOneMayBeAreAnError	measured 2026-12-27: Unexpected exception type thrown, expected: <com.legend.error.DataError> but was: <com.legend.sql.DialectCapability>
+DataQualityComparisonRunTest#equalAmountsAreEqualHoweverManyPlacesTheirColumnsHave	measured 2026-12-27: a Decimal's arithmetic (PLUS) reached SQLite, which holds no exact decimal
+GraphFetchCheckedIntegrationTest#aClassMetAgainIsCheckedByWhatWasReadOfIt	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GraphFetchCheckedIntegrationTest#aConstraintsNavigationsAreEvaluatedAndCheckedInTheirTurn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GraphFetchCheckedIntegrationTest#aFromBeforeTheSerializeOfACheckedFetchIsTheQuerysOwn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GraphFetchCheckedIntegrationTest#anAbsentObjectHasNoDefects	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GraphFetchCheckedIntegrationTest#anObjectBelowAnInheritedPropertyIsChecked	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
 GraphFetchCheckedIntegrationTest#nestedObjectConstraintsHoistWithPath	measured 2026-10-29: nested checked defects reached a dialect without list lambdas
-GraphFetchCheckedIntegrationTest#reducersOverNavigationsInConstraints	measured 2026-10-29: Empty firm: no defects: ted in the Class Firm","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath"
+GraphFetchCheckedIntegrationTest#theFirstElementThatDecidesDoes	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
 JsonM2MChainIntegrationTest$FileSource#testArrayFilter	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testArrayGraphFetch	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testArrayProject	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
@@ -42,15 +59,26 @@ JsonM2MChainIntegrationTest$FileSource#testUnstructuredGraphFetch	measured 2026-
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredProject	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredTwoHop	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredTwoHopFilter	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
+JsonM2MChainIntegrationTest$FileSource#whatAFilesRecordsHold	measured 2026-12-27 (SQLite): sourceUrl reached a dialect without an external-source encoding:
+LookedUpRowsTest#twoRowsForOneObjectAreRefused	measured 2026-12-23: Expected java.lang.RuntimeException to be thrown, but nothing was thrown.
+LookedUpValuesTest#twoRowsAreRefused	measured 2026-12-23: two rows for one value ==> Expected java.lang.RuntimeException to be thrown, but nothing was thrown.
 PivotCheckerTest$MultiColumnPivot#testTwoColumnPivot	measured 2026-11-11 (B3, the text plan is the keyed plan the lane runs; SQLite has no EXCLUDE): Should use EXCLUDE to remove pivot columns ==> expected: <true> but was: <false>
 PivotCheckerTest$SqlGeneration#testMultiColumnPivotSql	measured 2026-11-11 (B3, the text plan is the keyed plan the lane runs; SQLite has no EXCLUDE): Should use EXCLUDE clause ==> expected: <true> but was: <false>
+PricingValuesTest#aBookUnderAScenarioIsWorthWhatItsTradesAreOnTheCurvesItMoves	not run 2026-12-23 (pricing's scenarios): SQLite copies a shared step into each of its readers, and this reads more of them than one small swap's deltas, which took over two minutes and 4 GB to prepare
+PricingValuesTest#aContractStillPaysWhatQuantLibSaysOnTheDaysItSays	measured 2026-12-24: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Post
+PricingValuesTest#aContractsCashflowsBookedBackAreWorthWhatItsPayoutsAre	measured 2026-12-24: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Post
+PricingValuesTest#aScenarioThatCannotBeAppliedIsRefusedByName	not run 2026-12-23 (pricing's scenarios): SQLite copies a shared step into each of its readers, and this reads more of them than one small swap's deltas, which took over two minutes and 4 GB to prepare
+PricingValuesTest#aTradeThatCannotBeValuedIsRefusedByName	not run 2026-12-22 (pricing's version 1): SQLite copies a shared step into each of its readers, so a query over the whole book takes minutes. aSmallSwapIsWorthTheSameOnEveryDatabase runs the same program here
+PricingValuesTest#theBookGainsWhatQuantLibSaysForABasisPointOnEachPoint	not run 2026-12-23 (pricing's risk): SQLite copies a shared step into each of its readers. For one small swap's deltas it took over two minutes, and 4 GB, to prepare the statement
+PricingValuesTest#theBookIsWorthWhatQuantLibSays	not run 2026-12-22 (pricing's version 1): SQLite copies a shared step into each of its readers, so a query over the whole book takes minutes. aSmallSwapIsWorthTheSameOnEveryDatabase runs the same program here
 RelationApiIntegrationTest$SelectProjectTests#testProjectStructArrayCrossProduct	measured 2026-10-29: Should use UNNEST for array access ==> expected: <true> but was: <false>
 RelationApiIntegrationTest$SelectProjectTests#testProjectStructArrayWithEmptyArray	measured 2026-10-29: Should use LEFT JOIN LATERAL for empty array support ==> expected: <true> but was: <false>
 RelationalMappingIntegrationTest$GapFeatures#testSchemaTable	measured 2026-10-29: [SQLITE_ERROR] SQL error or missing database (near "SCHEMA": syntax error)
 StagedRowsTest#aDeleteOfTheRowsAnotherRelationNames	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
 StagedRowsTest#aStagedLetHoldsItsRowsAcrossTheWritesAfterIt	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
+StoreSubstitutionIntegrationTest#aWriteAndAStagedLetGoThereToo	measured 2026-12-24: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Post
 StoreWritesExecutionTest#aLetTheWritesWouldChangeIsRefusedByName	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
-TypeConversionCheckerTest$SqlGeneration#testPivotCastFilterSql	measured 2026-10-29: Should contain PIVOT keyword: SELECT t1.city AS city, t1."2011__|__total" AS "2011__|__total", t1."2012__|__total" AS "2
+TypeConversionCheckerTest$SqlGeneration#testPivotCastFilterSql	measured 2026-10-29, again 2026-12-27 (a cast over a pivot writes no level of its own): Should contain PIVOT keyword: SELECT t0.city AS city, t0."2011__|__total" AS "2011__|__total", t0."2012__|__total" AS "2
 # 2026-11-15 (the D part 1 audit's S4): the next two re-measured -- a product raise carries its where after its kind's
 # sentence
 TypeInferenceIntegrationTest#testHugeIntegerLiteralSubtraction	measured 2026-11-21: an integer past 64 bits has no SQLite value
@@ -58,4 +86,34 @@ TypeInferenceIntegrationTest#testLargeIntegerMultiplication	measured 2026-11-21:
 # 2026-11-16 (W5 of docs/records/d-plan-2026-11-16.md): re-measured -- a run-time type check raises its kind
 # (INSTANCE_NOT_OF), the product's sentence; legend-pure's "Cast exception" is the edge's
 UnionJoinMappedPropertyTest#joinMappedOnOneMemberOnly	measured 2026-11-21: Cast exception: <computed> cannot be cast to B
+WorkedAnswersTest#answers[#261]	measured 2026-12-25 (a new test): list-functions: N/fp.numbers.3 answers !! DataError: [SQLITE_ERROR] SQL error or missing database (bad JSON path: '$[-1]
+WorkedAnswersTest#answers[#282]	measured 2026-12-25 (a new test): list-functions: N/pl.numbers.3 answers !! DataError: [SQLITE_ERROR] SQL error or missing database (bad JSON path: '$[-1]
+WorkedAnswersTest#answers[#303]	measured 2026-12-25 (a new test): list-functions: N/pbl.numbers.3 answers !! DataError: [SQLITE_ERROR] SQL error or missing database (bad JSON path: '$[-1
+WorkedAnswersTest#answers[#324]	measured 2026-12-25 (a new test): list-functions: N/pfp.numbers.3 answers !! DataError: [SQLITE_ERROR] SQL error or missing database (bad JSON path: '$[-1
+WorkedAnswersTest#answers[#345]	measured 2026-12-25 (a new test): list-functions: N/fpl.numbers.3 answers !! DataError: [SQLITE_ERROR] SQL error or missing database (bad JSON path: '$[-1
+WorkedAnswersTest#answers[#366]	measured 2026-12-25 (a new test): list-functions: N/fil.numbers.3 answers !! DataError: [SQLITE_ERROR] SQL error or missing database (bad JSON path: '$[-1
+WorkedAnswersTest#answers[#1623]	measured 2026-12-26 (a new test): mapped-fetched: O/a_rule_below_an_object_of_the_row answers !! DialectCapability: nested checked defects reached a diale
+WorkedAnswersTest#answers[#1624]	measured 2026-12-26 (a new test): mapped-fetched: O/a_rule_below_what_only_a_rule_reads answers !! DialectCapability: nested checked defects reached a dia
+WorkedAnswersTest#answers[#1800]	measured 2026-12-26 (a new test): mapped-unions: TWO/whole_objects answers [{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.50,"day":"2024
+WorkedAnswersTest#answers[#1847]	measured 2026-12-26 (a new test): mapped-unions: MIX/whole_objects answers [{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.50,"day":"2024
+WorkedAnswersTest#answers[#2276]	measured 2026-12-27 (a new test): mapped-features: T/checkedchild_fetch answers !! DialectCapability: nested checked defects reached a dialect without lis
+WorkedAnswersTest#answers[#2370]	measured 2026-12-27 (a new test): mapped-features: J/checkedchild_fetch answers !! DialectCapability: nested checked defects reached a dialect without lis
+WorkedAnswersTest#answers[#2600]	measured 2026-12-27 (a new test): json-objects: N/r_best_code answers [B] [C] [D] [null] [null] to m::X.all().best.code->sort() ==> expected: <[B] [C] [D]
+WorkedAnswersTest#answers[#2608]	measured 2026-12-27 (a new test): json-objects: N/r_firms_code answers [F] [G] [H] [I] [J] [K] [null] [null] to m::X.all().firms.code->sort() ==> expected
+WorkedAnswersTest#answers[#2617]	measured 2026-12-27 (a new test): json-objects: N/o_code answers [B] [C] [D] [null] [null] to m::Order.all().best.code->sort() ==> expected: <[B] [C] [D]>
+WorkedAnswersTest#answers[#2619]	measured 2026-12-27 (a new test): json-objects: N/o_firms answers [F] [G] [H] [I] [J] [K] [null] [null] to m::Order.all().firms.code->sort() ==> expected:
+WorkedAnswersTest#answers[#2622]	measured 2026-12-27 (a new test): json-objects: N/x_mapup answers [B!] [C!] [D!] [null] [null] to m::X.all()->map(o|$o.best.up)->sort() ==> expected: <[B!
+WorkedAnswersTest#answers[#2645]	measured 2026-12-27 (a new test): json-objects: Q/r_best_up answers [B#] [C!] [C#] [D#] [null] [null] to m::X.all().best.up->sort() ==> expected: <[B#] [C
+WorkedAnswersTest#answers[#2655]	measured 2026-12-27 (a new test): json-objects: D/o_main_name_all answers [G] [M] [null] [null] to d::Order.all().main.name->sort() ==> expected: <[G] [M]
+WorkedAnswersTest#answers[#2662]	measured 2026-12-27 (a new test): json-objects: D/o_firms_name_all answers [F] [F] [F] [null] [null] [null] to d::Order.all().firms.name->sort() ==> expec
+WorkedAnswersTest#answers[#2669]	measured 2026-12-27 (a new test): json-objects: D/o_firms_code_all answers [f1] [f3] [f4] [g1] [null] [null] to d::Order.all().firms.code->sort() ==> expe
+WorkedAnswersTest#answers[#2676]	measured 2026-12-27 (a new test): json-objects: D/o_main_staff_who_all answers [Al] [Bo] [null] [null] [null] to d::Order.all().main.staff.who->sort() ==>
+WorkedAnswersTest#answers[#2683]	measured 2026-12-27 (a new test): json-objects: D/o_firms_staff_who_all answers [Cy] [Cy] [Di] [null] [null] [null] [null] to d::Order.all().firms.staff.w
+WorkedAnswersTest#answers[#2690]	measured 2026-12-27 (a new test): json-objects: D/o_firms_staff_age_all answers [30] [44] [5] [6] [null] [null] [null] to d::Order.all().firms.staff.age->
 WritePlansTest#aProgramThatWritesIsPlannedAsItsSteps	measured 2026-10-29: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Post
+WorkedAnswersTest#answers[#3762]	measured 2026-12-29 (a new test): json-column: checkedchildC/g0 answers !! DialectCapability: nested checked defects reached a dialect without list lambda
+WorkedAnswersTest#answers[#3925]	measured 2026-12-30 (a new test): mapped-checked: childruleJ/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
+WorkedAnswersTest#answers[#3926]	measured 2026-12-30 (a new test): mapped-checked: childruleT/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
+WorkedAnswersTest#answers[#4388]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4427]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (wrong nu
+WorkedAnswersTest#answers[#4501]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (w

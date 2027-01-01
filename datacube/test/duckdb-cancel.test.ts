@@ -74,6 +74,31 @@ describe('DuckDB streaming and cancellation', () => {
     );
   });
 
+  it('closes once what was asked before it has answered, and sends nothing asked after', async () => {
+    const did: string[] = [];
+    const engine = new DuckDbEngine({
+      query: () => batch([], []),
+      async send(sql) {
+        did.push(`${sql} sent`);
+        return {
+          async *[Symbol.asyncIterator]() {
+            await new Promise((r) => { setTimeout(r, 2); });
+            did.push(`${sql} answered`);
+            yield batch(['R'], [1]);
+          },
+        };
+      },
+      async close() {
+        did.push('closed');
+      },
+    });
+    const asked = [1, 2].map((n) => asTest(engine).run(unplanned(`SELECT ${n}`), 1));
+    const closing = engine.close();
+    await assert.rejects(() => asTest(engine).run(unplanned('SELECT 3'), 1), /is closed/);
+    await Promise.all([...asked, closing, engine.close()]);
+    assert.deepEqual(did, ['SELECT 1 sent', 'SELECT 1 answered', 'SELECT 2 sent', 'SELECT 2 answered', 'closed']);
+  });
+
   it('materialises a streamed result exactly like a whole-table one', async () => {
     // Two materialisation paths that disagree would be a worse bug
     // than the waste streaming was added to remove, so they are

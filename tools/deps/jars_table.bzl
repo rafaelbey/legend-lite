@@ -24,22 +24,21 @@ JARS = {
     # derived table the planner proves empty, where 1.4.4 dropped them (register S126); the whole chain measured.
     # tools/engine-runner added 2026-11-19 (CP-9 of docs/records/compat-program-plan-2026-11-19.md, RULED by the user
     # ~10:45 UTC: "yes to 1-5", item 4, the per-push checks and the oracle's entry): the legend-engine oracle's
-    # batteries read the DuckDB file legend-engine seeded (its own 1.3.0) with lite's 1.5.6, and seed lite's own file
-    # from the same statements, so both sides answer from the same rows (H7). Test tooling only: every target there is
-    # testonly.
+    # batteries read the DuckDB file legend-engine seeded (its own 1.3.0) with lite's DuckDB (1.5.6 then), and seed
+    # lite's own file from the same statements, so both sides answer from the same rows (H7). Test tooling only: every
+    # target there is testonly.
+    # 2.0.1.0 since 2026-12-20, the follow-up D28's ruling asks for (docs/records/serving-path-2026-12-11/PLAN.md, the
+    # user, 2026-12-13: "we can wait but we should also explore upgrade as followup"; the probe #272 measured it, and
+    # #400 first wrote DuckDB's lambdas as DuckDB 2 reads them). 2.0's jar carries four native libraries, each named by
+    # its platform (libduckdb_java.so_macos_arm64, no longer one osx_universal), and none for Intel macOS, which
+    # //duckdb:library does not support since (the user, 2026-12-20: "We don't care about Intel mac").
+    # warehouse added 2026-12-20, with the same move (the user that day: "We want to upgrade everything"): the
+    # warehouse's server and the DataCube app run on //duckdb:library, and the warehouse's tests read through this
+    # driver (WarehouseJdbcTest). Until then the warehouse had its own, 1.5.5.1 (duckdb_jdbc_warehouse, gone).
     "duckdb_jdbc": struct(
-        coordinate = "org.duckdb:duckdb_jdbc:1.5.6.0",
-        sha256 = "04ae3375d7c40dc88dc9bf0014b82ba5e66715564584af4e3abea39c7ba144d3",
-        users = ["core", "spec", "tools/engine-runner"],
-    ),
-    # THE WAREHOUSE's DuckDB (docs/WAREHOUSE_W1_DESIGN_2026_09_26.md): 1.5.x for chunked fetching and host functions.
-    # The warehouse loads its native library through FFM (//warehouse:duckdb_library extracts it). It moves ahead of
-    # core's 1.4.4, which upgrades in its own leg.
-    "duckdb_jdbc_warehouse": struct(
-        coordinate = "org.duckdb:duckdb_jdbc:1.5.5.1",
-        sha256 = "22343dd258db1b0b51d37afc776c8dff5b19282829fa5b47f7d5d6fe02b3377a",
-        # datacube's one use, the catalog-facts generator, went with DataCube's TypeScript model writer (2026-10-08)
-        users = ["warehouse"],
+        coordinate = "org.duckdb:duckdb_jdbc:2.0.1.0",
+        sha256 = "3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce",
+        users = ["core", "spec", "tools/engine-runner", "warehouse"],
     ),
     # lite's ONE H2 (the user, 2026-11-05: "I want latest version of H2"): core, the corpus and PCT's H2 lane. 2.5.252,
     # released 2026-09-26. Until then core and the corpus ran 2.1.214 and PCT's lane 2.4.240 (h2_modern, deleted).
@@ -68,9 +67,8 @@ JARS = {
         users = ["core", "testing"],
     ),
     # THE CLOUD PCT LANES' drivers (docs/CLOUD_BACKENDS_PCT_2026_10_11.md): the PCT suites on Databricks, Snowflake
-    # and BigQuery, on real accounts. Test-only until the server opens those databases; each is one self-contained
-    # jar (Snowflake's and Databricks' POMs declare no dependency; BigQuery's is its shaded "all" jar). Apache-2.0,
-    # each checked against Maven Central's sha1 on 2026-10-11.
+    # and BigQuery, on real accounts. Each is one self-contained jar (Snowflake's and Databricks' POMs declare no
+    # dependency; BigQuery's is its shaded "all" jar). Apache-2.0, each checked against Maven Central's sha1 on 2026-10-11.
     # 2026-11-13 (the separation stream's item 4): core too, for one manual probe alone,
     # //core:identifier_escaping_cloud_probe -- the dialects' identifier escaping asked of a live Databricks and
     # Snowflake, its class beside the escaping tests it extends (core's dialect tests); no other core target names them.
@@ -85,7 +83,8 @@ JARS = {
         # core: the manual //core:ts_island_snowflake_test, ts_replay_snowflake_test and ts_documents_snowflake_test,
         # the #TS island, the gallery's replay and the documents' examples on a real account
         # (docs/TS_DECISIONS_2026_11_07.md items 9, 9b and 10, 2026-11-07); and the manual
-        # //core:identifier_escaping_cloud_probe (2026-11-13, the separation stream's item 4: databricks_jdbc's note)
+        # //core:identifier_escaping_cloud_probe (2026-11-13, the separation stream's item 4: databricks_jdbc's note);
+        # and //core:snowflake_cells, compiled against it and carrying none of it (//core:snowflake_driver)
         users = ["core", "pct"],
     ),
     # group:artifact:version:classifier -- the shaded jar; the plain one declares 109 runtime dependencies
@@ -93,7 +92,8 @@ JARS = {
         coordinate = "com.google.cloud:google-cloud-bigquery-jdbc:1.6.0:all",
         sha256 = "b9d3368ae2d48721a053734745b2ef4d1cdf62f7e704e4d8a41b2a7126ca80a6",
         # core (2026-11-15, PR #104's fix round, the orchestrator's request): the manual //core:product_raise_probe,
-        # the product's raise text measured on a real BigQuery account
+        # the product's raise text measured on a real BigQuery account; and //core:bigquery_cells, compiled against it and
+        # carrying none of it (//core:bigquery_driver)
         users = ["core", "pct"],
     ),
     # THE MARIADB PCT LANES' driver (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §13): MariaDB Connector/J, which also
@@ -128,6 +128,84 @@ JARS = {
         # docs/TS_DECISIONS_2026_11_07.md items 9 and 9b); and //core:data_source_servers_test, a data: source on each
         # embedded server (2026-11-11, the user: JSON on every database); a test's runtime dependency, never shipped
         users = ["core", "pct"],
+    ),
+    # Apache Kerby, a Kerberos server in a test's own process (docs/designs/2026-12-24-server-auth-delegation.md), its
+    # small closure listed whole (with slf4j_api). Test-only, never shipped. Apache-2.0. Checked against Maven Central's
+    # sha1 on 2026-12-25.
+    "kerb_admin": struct(
+        coordinate = "org.apache.kerby:kerb-admin:2.1.2",
+        sha256 = "e190c812e7846b6413a940f64dead36b7b336ad6c99a19765a6af5e861e7dff7",
+        users = ["testing"],
+    ),
+    "kerb_client": struct(
+        coordinate = "org.apache.kerby:kerb-client:2.1.2",
+        sha256 = "5d1f5c38cff9b4094f84e84cf868fe45b578f94c77abd20fe73f857d84c4b8c0",
+        users = ["testing"],
+    ),
+    "kerb_common": struct(
+        coordinate = "org.apache.kerby:kerb-common:2.1.2",
+        sha256 = "d3bf1364e7caa508d8d3abdae70259b2ad255b9edf38879e57899307f84e48f0",
+        users = ["testing"],
+    ),
+    "kerb_core": struct(
+        coordinate = "org.apache.kerby:kerb-core:2.1.2",
+        sha256 = "7eca4bad352f15e9e0cb28636138ed41a917c640c25dfe178c5bbb3e9114ef9a",
+        users = ["testing"],
+    ),
+    "kerb_crypto": struct(
+        coordinate = "org.apache.kerby:kerb-crypto:2.1.2",
+        sha256 = "1acbbf33346c644535e19db9b1f0fd8fa043aab6ee1b73eeb0ad25b5c95dc6c8",
+        users = ["testing"],
+    ),
+    "kerb_identity": struct(
+        coordinate = "org.apache.kerby:kerb-identity:2.1.2",
+        sha256 = "ac26c413abaf3657868e4fcd355ef23737b7722f8f2451819cc84fde2342a30e",
+        users = ["testing"],
+    ),
+    "kerb_server": struct(
+        coordinate = "org.apache.kerby:kerb-server:2.1.2",
+        sha256 = "9e388fa3246a964ad4ae42ee9d6271fa86040c9f6b60552c01f76de09136148b",
+        users = ["testing"],
+    ),
+    "kerb_simplekdc": struct(
+        coordinate = "org.apache.kerby:kerb-simplekdc:2.1.2",
+        sha256 = "82d97d6ecf363afe8bad8b53beb79bf35ca6165127b109993e9edee788a27451",
+        users = ["testing"],
+    ),
+    "kerb_util": struct(
+        coordinate = "org.apache.kerby:kerb-util:2.1.2",
+        sha256 = "b8c4ed7f1bac6aadadf0307b49f41e05dca5c61dbe2b1772df37e7225d9f08fe",
+        users = ["testing"],
+    ),
+    "kerby_asn1": struct(
+        coordinate = "org.apache.kerby:kerby-asn1:2.1.2",
+        sha256 = "aece8c08d4decff1bcf7cd06c9d43f30ec3bfc01ad8d57428443e9f037e06896",
+        users = ["testing"],
+    ),
+    "kerby_config": struct(
+        coordinate = "org.apache.kerby:kerby-config:2.1.2",
+        sha256 = "c46c030b082aa13d2e7ba3c837caf24d015e4fad675bb163c00d72672a5822da",
+        users = ["testing"],
+    ),
+    "kerby_pkix": struct(
+        coordinate = "org.apache.kerby:kerby-pkix:2.1.2",
+        sha256 = "cd165285f84a1baef1dca4a21a27ffe88b5ff35d86f83c81e06d45d752ecb844",
+        users = ["testing"],
+    ),
+    "kerby_util": struct(
+        coordinate = "org.apache.kerby:kerby-util:2.1.2",
+        sha256 = "05ff4b1c6864b2660e9451a22dd58010c2a29dd1b296c41d0c3a82078db9c4b9",
+        users = ["testing"],
+    ),
+    "kerby_xdr": struct(
+        coordinate = "org.apache.kerby:kerby-xdr:2.1.2",
+        sha256 = "9dabb5c0e53ac9e60839a23fa9b15f27c8dd23b36ee305f0a09757141d450be5",
+        users = ["testing"],
+    ),
+    "kerby_token_provider": struct(
+        coordinate = "org.apache.kerby:token-provider:2.1.2",
+        sha256 = "97ab492207fbc9aa21ac3bceccdafdbb566ad1456ad6ec2d9f3ab0b39c24d640",
+        users = ["testing"],
     ),
     "sqlite_jdbc": struct(
         # 3.53.1.0 (SQLite 3.53.1), 2026-11-16: 3.47.1.0's SQLite read '1.0e-300' one ulp off (9.999999999999999e-301), so
@@ -194,6 +272,15 @@ JARS = {
         coordinate = "org.slf4j:slf4j-api:2.0.20",
         sha256 = "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
         users = ["core:jetty_transport"],
+    ),
+    # THE POOL EXEC KEEPS THINGS IN (2026-12-20, docs/designs/2026-12-20-commons-pool.md, departure (a), the
+    # owner's ruling of 2026-12-23): Apache Commons Pool 2.13.1, one jar, no required dependency (its POM's
+    # cglib and asm are optional, for proxies lite does not use). Apache-2.0. Its sha256 computed from the jar whose
+    # sha1 matched Maven Central's published one, 2026-12-20 (Central publishes no sha256 for it).
+    "commons_pool2": struct(
+        coordinate = "org.apache.commons:commons-pool2:2.13.1",
+        sha256 = "f77a5060d6936a9144023584232f9de3f2248f1abfe156e9d31795f18770674f",
+        users = ["core:exec", "core:core_next"],
     ),
 }
 

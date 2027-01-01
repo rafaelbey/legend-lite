@@ -240,21 +240,25 @@ final class ElementConsumption {
             // filled, and G's row keeps that pessimism for the body: every dependency is monotone in the conservative
             // direction (a parameter not consumed means more reads, fewer carriers), so the leak is never an optimism
             parameters.put(id, known);
+            CompiledFunction compiled;
             try {
-                CompiledFunction compiled = specs.compile(callee);
-                for (int p = 0; p < n; p++) {
-                    String pname = params.get(p).name();
-                    ElementConsumption inner = new ElementConsumption(compiled.body(), systemClasses, ctx, specs,
-                            Set.of(pname), parameters);
-                    known[p] = inner.consumedName(pname);
-                }
-            } catch (com.legend.error.TypeInferenceException e) {
-                // an un-typeable callee: refused by name (census F9c, 2026-12-06: until then "not consumed"). Its
-                // in-progress row is dropped, so no later read takes the default either
+                compiled = specs.compile(callee);
+            } catch (com.legend.error.TypeInferenceException | com.legend.error.NotImplementedException e) {
+                // an un-typeable callee (the model's error or lite's gap): refused by name (census F9c, 2026-12-06:
+                // until then "not consumed"). Its
+                // in-progress row is dropped, so no later read takes the default either. The callee's own compile
+                // alone: a nested callee's refusal passes through as it is, never renamed for each enclosing callee
+                // (PR #407's fifth audit, S3)
                 parameters.remove(id);
                 throw new com.legend.error.NotImplementedException("the test planner's scan (whether a callee consumes its parameters) reached "
                         + "the callee " + callee.qualifiedName() + ", which does not type: refused by name, never scored as if it "
                         + "ran nothing (AGENTS.md invariant 4; census F9, 2026-12-06): " + e);
+            }
+            for (int p = 0; p < n; p++) {
+                String pname = params.get(p).name();
+                ElementConsumption inner = new ElementConsumption(compiled.body(), systemClasses, ctx, specs,
+                        Set.of(pname), parameters);
+                known[p] = inner.consumedName(pname);
             }
         }
         return k < known.length && known[k];

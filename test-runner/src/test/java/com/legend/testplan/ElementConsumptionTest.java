@@ -229,4 +229,27 @@ class ElementConsumptionTest {
         assertFalse(b.elementOnlyLet(1), "a navigation is a read, not a carrier");
         assertFalse(b.consumed(0));
     }
+
+    /** A callee that does not type, met inside another callee the scan reads: the refusal names the callee that does
+     *  not type, once, never each callee around it (PR #407's sixth audit, S2: the fifth's S3 narrowed the scan's try
+     *  to the callee's own compile, so a nested refusal passes through as it is). */
+    @Test
+    void aNestedCalleeThatDoesNotTypeIsRefusedByItsOwnName() {
+        ModelContext ctx = Compiler.compileModel("""
+                function x::inner(db: meta::relational::metamodel::Database[1]): Boolean[1] { $db.nope; true; }
+                function x::outer(db: meta::relational::metamodel::Database[1]): Boolean[1] { x::inner($db) }
+                function x::outer2(db: meta::relational::metamodel::Database[1]): Boolean[1] { x::outer($db) }
+                ###Relational
+                Database x::DB ( Table FIRM (ID INTEGER PRIMARY KEY, NAME VARCHAR(32)) )
+                """);
+        for (String callee : java.util.List.of("x::outer", "x::outer2")) {
+            TypedQuery q = Compiler.query(ctx, "{| let db = x::DB; " + callee + "($db); assertEquals(true, true);}");
+            ElementConsumption scan = new ElementConsumption(q.body(), BodyClass.systemClasses(ctx), ctx, q.specs());
+            com.legend.error.NotImplementedException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                    com.legend.error.NotImplementedException.class, () -> scan.consumedElementLet(0), callee);
+            String message = refused.getMessage();
+            assertTrue(message.contains("reached the callee x::inner, which does not type"), message);
+            assertFalse(message.contains("the callee x::outer"), message);
+        }
+    }
 }

@@ -180,7 +180,7 @@ function pyGrid(name: string, frame: string, title: string, source: CubeSource |
     case 'rows':
     case undefined: {
       const was = source === undefined ? 'its grid removed'
-        : source._type === 'savedQuery' ? `the saved query "${source.name}" (or page.grid(query=its saved id))`
+        : source._type === 'savedQuery' ? `the query "${source.name}" (or, saved, page.grid(query=its id))`
           : source._type === 'join' ? `a join, ${source.name}` : 'another grid\'s rows';
       return line(`page.grid(${frame})`, `${said}, ${was}: ${frame} your DataFrame of its rows${rows}`);
     }

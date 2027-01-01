@@ -163,7 +163,9 @@ class OneEqualityGuardTest {
             // (the census: the plan's own 1)
             Map.entry("lowering/ValueCollections.java", 1),
             // (the census: the user's values 1, the plan's own 13, the store's language 4)
-            Map.entry("testdatagen/TestDataPlanner.java", 15));
+            // 15 -> 13 (2026-12-24, the parity program's null cells, climb/null-cells.md: a shrink): the texts upstream's
+            // loader reads as null are tested by the one helper that tests a cell against texts, the word null among them
+            Map.entry("testdatagen/TestDataPlanner.java", 13));
 
     /** The passes over the built SQL ({@code sql/}, the dialects apart) that BUILD a comparison: each re-homes an
      *  equality the lowering wrote (the census: an enumeration's value table, an EXISTS turned into a join). */

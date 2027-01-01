@@ -57,8 +57,10 @@ public final class StatementEffects {
                 java.util.List<TypedSpec> calleeBody;
                 try {
                     calleeBody = specs.compile(uc.callee()).body();
-                } catch (TypeInferenceException e) {
-                    // an UN-TYPEABLE callee (a dead match arm's library
+                } catch (TypeInferenceException | com.legend.error.NotImplementedException e) {
+                    // an UN-TYPEABLE callee, by the model's error or a gap of lite's (a call of a function
+                    // legend-engine has and lite does not carry: until 2026-12-21 the model's error, PR #407's
+                    // corpus run; every scan below the same) (a dead match arm's library
                     // closure — toPostgresModel's SemiStructuredObjectNavigation
                     // arm reaching sqlQueryToString's string recursion) cannot
                     // execute in EITHER channel: this over-approximating
@@ -174,7 +176,7 @@ public final class StatementEffects {
                             break;
                         }
                     }
-                } catch (TypeInferenceException e) {
+                } catch (TypeInferenceException | com.legend.error.NotImplementedException e) {
                     // an un-typeable callee cannot execute in either
                     // channel; this reachability scan does not decide on it
                 }
@@ -217,7 +219,7 @@ public final class StatementEffects {
                             break;
                         }
                     }
-                } catch (TypeInferenceException e) {
+                } catch (TypeInferenceException | com.legend.error.NotImplementedException e) {
                     // an un-typeable callee cannot execute in either channel; this scan does not decide on it
                 }
                 memo.put(key, reaches);
@@ -286,7 +288,7 @@ public final class StatementEffects {
                             break;
                         }
                     }
-                } catch (TypeInferenceException e) {
+                } catch (TypeInferenceException | com.legend.error.NotImplementedException e) {
                     // an un-typeable callee cannot execute; this reachability scan does not decide on it
                 }
                 memo.put(key, writes);

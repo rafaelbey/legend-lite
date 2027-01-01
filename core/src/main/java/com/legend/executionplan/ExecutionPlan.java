@@ -140,7 +140,7 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      *  statement's own stamp and every stamp a slot of it reads (the execution id as upstream, 2026-11-12). */
     public static void stamps(Node node, java.util.Set<String> into) {
         switch (node) {
-            case Sequence s -> s.steps().forEach(step -> stamps(step, into));
+            case Sequence s -> s.all().forEach(step -> stamps(step, into));
             case TdsResult t -> t.sql().stamps(into);
             case Keyed k -> {
                 k.keys().stamps(into);
@@ -216,13 +216,40 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      * beside its lets and its verdicts): its snapshot is the sequence's transaction, opened at the isolation the keyed
      * result asks where the session owns it. A verdict group may be a step (S1b): a program's, run by
      * {@code PlanRunner.program}, whose answer may be no rows at all (a body ending in an assert).
+     *
+     * <p>{@code first}: what is sent before that transaction, each statement committed by itself: the making of tables
+     * in a catalog that takes none beside another change. Each asks for nothing where its table is there, so a run
+     * again, or one that ends after them, leaves nothing to undo.
+     *
+     * <p>{@code after}: what is sent once that transaction has committed, each by itself: what it changed stands, whatever
+     * becomes of them.
      */
-    public record Sequence(List<Node> steps) implements Node {
+    public record Sequence(List<Effect> first, List<Node> steps, List<Joining> after) implements Node {
         public Sequence {
+            first = List.copyOf(first);
             steps = List.copyOf(steps);
+            after = List.copyOf(after);
             if (steps.isEmpty()) {
                 throw new IllegalArgumentException("a sequence has at least one step");
             }
+        }
+
+        public Sequence(List<Node> steps) {
+            this(List.of(), steps, List.of());
+        }
+
+        /** The statement that joins the small files of {@code table}, which the sequence has changed. Where another
+         *  transaction changed the table first it is left for the next time; where it fails for any other reason, whoever
+         *  ran the plan is told, beside its answer. */
+        public record Joining(String table, Effect effect) {
+        }
+
+        /** Every step, in the order they are sent. */
+        public List<Node> all() {
+            List<Node> all = new java.util.ArrayList<>(first);
+            all.addAll(steps);
+            after.forEach(a -> all.add(a.effect()));
+            return all;
         }
     }
 
@@ -329,13 +356,7 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
                     case LoadStep.File f -> {
                         field(field(field(sb.append('F'), f.ref().namespace().name()), f.ref().name()), f.ref().digest());
                         sb.append(f.ref().size()).append(':').append(f.sizeLimitMegabytes()).append(':');
-                        switch (f.ref().format()) {
-                            case DataRef.Csv csv -> sb.append("csv").append(csv.delimiter()).append(csv.quote());
-                            case DataRef.Statements statements -> sb.append("statements");
-                            case DataRef.DetectedCsv detected -> sb.append("detectedCsv");
-                            case DataRef.Parquet parquet -> sb.append("parquet");
-                            case DataRef.Json json -> sb.append("json");
-                        }
+                        format(sb, f.ref().format());
                         switch (f.delivery()) {
                             case LoadStep.Delivery.Reads r -> {
                                 sb.append("reads").append(r.statements().size()).append(':');
@@ -347,8 +368,18 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
                                     field(sb, statement);
                                 }
                             }
+                            case LoadStep.Delivery.Copies c -> {
+                                field(sb.append("copies"), c.statement()).append("then").append(c.then().size())
+                                        .append(':');
+                                for (String statement : c.then()) {
+                                    field(sb, statement);
+                                }
+                            }
+                            case LoadStep.Delivery.AsText t -> field(field(sb.append("text"), t.statement()), t.away());
                         }
                     }
+                    case LoadStep.Located l -> format(field(field(sb.append('L'), l.address()), l.digest() == null ? ""
+                            : l.digest()), l.format());
                     case LoadStep.Bound b -> {
                         // the names a host binds, never their values: a rotated key keeps the load's identity
                         field(field(sb.append('B'), b.sql()), b.reach().name()).append(b.binds().size()).append(':');
@@ -383,6 +414,17 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
 
         private static StringBuilder field(StringBuilder sb, String text) {
             return sb.append(text.length()).append(':').append(text);
+        }
+
+        private static void format(StringBuilder sb, DataRef.Format format) {
+            switch (format) {
+                case DataRef.Csv csv -> sb.append("csv").append(csv.delimiter()).append(csv.quote()).append(csv.escape())
+                        .append(csv.header()).append(csv.skipped());
+                case DataRef.Statements statements -> sb.append("statements");
+                case DataRef.DetectedCsv detected -> sb.append("detectedCsv");
+                case DataRef.Parquet parquet -> sb.append("parquet");
+                case DataRef.Json json -> sb.append("json");
+            }
         }
 
         /**
@@ -736,38 +778,94 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      * D's Phase 2, raises as SITES, 2026-11-16; the kinds alone since the D-P1 audit's MUST 1): the token {@code LG#<n>}
      * its text raises is site {@code n} here, read back at run ({@code exec.RaisedErrors}), never out of the text --
      * the plan's declared raises ({@code PlanJson.raises}) are theirs.
+     * {@code request}: the statement as its database reads it, where that is a binary protocol and not the text
+     * ({@link Request}: Deephaven's; docs/designs/2026-12-17-deephaven-statement-request.md, plan JSON v63); null for
+     * every other database, as the target's database type says ({@link DatabaseType#sentRequests}, checked here). Such
+     * a statement's text is still what its dialect rendered -- the readable form, with its
+     * raise sites -- and no session sends it: the database's own session sends the request, and a session that sends
+     * text refuses the statement by name ({@link #planned}). It binds no parameter and holds no region (a place of a
+     * request is a session's number, never a typed value).
+     * {@code alone}: where a session that ran none of its target's statements answers it the same, the settings that a
+     * request gives beside it, by name; else null. A host whose every request is a session of its own sends such a
+     * statement by itself, where it is its plan's only one ({@code sql.dialect.SqlDialect.renderAlone}); one that keeps a
+     * session has set it up already, and passes this by.
+     * {@code named}: the same statement with each value it takes named once ({@link Named}), for a host that hands them
+     * over so; null where it takes none, and where every host hands over one for each {@code ?}, as Java does everywhere.
+     * {@code before}: the statements sent just before it on its own session, each time it is sent: what the connection
+     * keeps of their answers is what it reads, and the runner reads none of it (DuckDB's Iceberg tables,
+     * docs/designs/2026-12-27-iceberg-tables.md, point 5).
      */
     public record Sql(String statement, List<Slot> slots, Target target,
             com.legend.sql.@com.legend.base.Nullable SqlQuery tree, List<Region> regions,
             @com.legend.base.Nullable String stamp, java.util.Map<String, String> content,
-            List<Site> sites) {
+            List<Site> sites, @com.legend.base.Nullable Request request,
+            java.util.@com.legend.base.Nullable Map<String, String> alone, @com.legend.base.Nullable Named named,
+            List<String> before) {
         public Sql {
+            before = List.copyOf(before);
             sites = Site.numbered(sites);
             Objects.requireNonNull(statement, "statement");
             slots = List.copyOf(slots);
             Objects.requireNonNull(target, "target");
             regions = List.copyOf(regions);
+            if (request != null && (!slots.isEmpty() || !regions.isEmpty() || stamp != null)) {
+                throw new IllegalArgumentException("a statement sent as its request binds no parameter, holds no region"
+                        + " and mints no stamp");
+            }
+            if ((request != null) != target.database().type().sentRequests()) {
+                // one rule, both ways: a database that reads a binary protocol is sent each statement as its request,
+                // and no other database's statement carries one
+                throw new IllegalArgumentException(request == null
+                        ? "a statement of a database that is sent requests carries its own request, and this one has none"
+                        : "a statement carries a request, and its database (" + target.database().type()
+                                + ") is sent text");
+            }
             Region.check(statement.length(), slots, regions, s -> s.binding() instanceof Binding.Key);
             content = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(content));
-            java.util.Set<String> named = new java.util.TreeSet<>();
+            java.util.Set<String> digests = new java.util.TreeSet<>();
             for (Slot slot : slots) {
                 if (slot.binding() instanceof Binding.Payload payload) {
-                    named.add(payload.digest());
+                    digests.add(payload.digest());
                     if (!content.containsKey(payload.digest())) {
                         throw new IllegalArgumentException("a statement binds the payload " + payload.digest()
                                 + ", which its content lacks");
                     }
                 }
             }
-            if (!named.equals(content.keySet())) {
+            if (!digests.equals(content.keySet())) {
                 throw new IllegalArgumentException("a statement's content holds a payload no slot binds");
+            }
+            if (alone != null) {
+                alone = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(alone));
+                if (!slots.isEmpty() || !regions.isEmpty() || stamp != null) {
+                    throw new IllegalArgumentException("a statement that goes alone is its text and the settings beside it:"
+                            + " it binds no parameter, holds no region and mints no stamp");
+                }
+                if (!before.isEmpty()) {
+                    throw new IllegalArgumentException("a statement that goes alone has none sent before it");
+                }
+            }
+            if (named != null && slots.isEmpty()) {
+                throw new IllegalArgumentException("a statement that takes no value names none");
             }
         }
 
         /** The statement, as the plan holds it: what a session sends ({@link PlannedSql}). A statement with per-key
          *  regions is sent as the runner's keyed expansion writes it, never as this. */
         public PlannedSql planned() {
+            if (request != null) {
+                // never the text in the request's place: Java has no session of such a database (the user,
+                // 2026-11-16: Java right after the tab)
+                throw new com.legend.error.NotImplementedException("this statement is sent as its request (a database"
+                        + " that reads a binary protocol), which a session of that database sends; a session that"
+                        + " sends a statement's text has none for it");
+            }
             return PlannedSql.fromPlan(statement, sites);
+        }
+
+        /** {@link #before}, as {@link #planned} gives this one. */
+        public List<PlannedSql> plannedBefore() {
+            return before.stream().map(asked -> PlannedSql.fromPlan(asked, List.of())).toList();
         }
 
         /** The executions this statement reads, added to {@code into}: its own stamp, and each slot's that reads one
@@ -783,6 +881,21 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             }
         }
 
+        /** A statement its database reads as its text: every database's but one that reads a binary protocol. */
+        public Sql(String statement, List<Slot> slots, Target target,
+                com.legend.sql.@com.legend.base.Nullable SqlQuery tree, List<Region> regions,
+                @com.legend.base.Nullable String stamp, java.util.Map<String, String> content, List<Site> sites) {
+            this(statement, slots, target, tree, regions, stamp, content, sites, null);
+        }
+
+        /** A statement that does not go alone. */
+        public Sql(String statement, List<Slot> slots, Target target,
+                com.legend.sql.@com.legend.base.Nullable SqlQuery tree, List<Region> regions,
+                @com.legend.base.Nullable String stamp, java.util.Map<String, String> content, List<Site> sites,
+                @com.legend.base.Nullable Request request) {
+            this(statement, slots, target, tree, regions, stamp, content, sites, request, null, null, List.of());
+        }
+
         /** A statement whose render wrote no raise (a setup's, a session's, a probe's). */
         public Sql(String statement, List<Slot> slots, Target target,
                 com.legend.sql.@com.legend.base.Nullable SqlQuery tree, List<Region> regions,
@@ -792,7 +905,7 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
 
         /** This statement, sending the raise sites {@code planned} (its render's, planned). */
         public Sql raising(List<Site> planned) {
-            return new Sql(statement, slots, target, tree, regions, stamp, content, planned);
+            return new Sql(statement, slots, target, tree, regions, stamp, content, planned, request, alone, named, before);
         }
 
         /** A statement binding no payload. */
@@ -814,20 +927,144 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             this(statement, slots, target, tree, List.of());
         }
 
-        /** This statement, its own execution-trace stamp bound under {@code name}. */
+        /** This statement, its own execution-trace stamp bound under {@code name}: refused by name for a statement sent
+         *  as its request, which binds nothing (PR #347's audit, should-fix 1, 2026-12-19: a frame's run on Deephaven
+         *  reached the record's defect). */
         public Sql stamped(String name) {
-            return new Sql(statement, slots, target, tree, regions, name, content, sites);
+            if (request != null) {
+                throw new com.legend.error.NotImplementedException("an execution's stamp on " + target.database().type()
+                        + ": its statement is sent as its request, which binds no stamp");
+            }
+            return new Sql(statement, slots, target, tree, regions, name, content, sites, request, null, null, before);
+        }
+
+        /** This statement, {@code asked} just before it. */
+        public Sql after(List<String> asked) {
+            return new Sql(statement, slots, target, tree, regions, stamp, content, sites, request, null, named, asked);
+        }
+
+        /** This statement as a host takes it: on {@code target}, and {@code by} the names of its values where it has them. */
+        public Sql handed(Target target, @com.legend.base.Nullable Named by) {
+            return new Sql(statement, slots, target, tree, regions, stamp, content, sites, request, alone, by, before);
         }
 
         /** This statement minting no stamp. */
         public Sql unstamped() {
-            return new Sql(statement, slots, target, tree, regions, null, content, sites);
+            return new Sql(statement, slots, target, tree, regions, null, content, sites, request, alone, named, before);
         }
 
         /** A statement of no slot and no tree, final for {@code target}: a schema probe's, a setup's, a session
          *  statement's (the doors, 2026-10-29: every statement a body or a seed sends is a plan statement). */
         public static Sql of(String statement, Target target) {
             return new Sql(statement, List.of(), target, null, List.of());
+        }
+    }
+
+    /**
+     * A STATEMENT AS ITS DATABASE READS IT, where that is a binary protocol and not the statement's text
+     * (docs/designs/2026-12-17-deephaven-statement-request.md, signed 2026-12-17; the user, 2026-11-16: "the planner
+     * writes the exact bytes and no runtime encodes"): Deephaven's, one {@code BatchTableRequest}. A session of the
+     * database writes its own numbers into the places listed, sends the bytes as they are, and reads the answers; it
+     * encodes no statement and plans nothing (its driver writes only its protocol's own messages, which decide no
+     * answer: the design's amendment, 2026-12-18). FACTS, no words.
+     *
+     * @param bytes    the request, in base64, as the planner's encoder wrote it
+     * @param exports  each table the request exports, in order, the last the statement's result: the place the session
+     *                 writes the number it holds that table under ({@code at}: four bytes, little-endian, so filling one
+     *                 moves nothing), the operation it is ({@code op}), and, for a read of a store's table, that table as
+     *                 its store declares it ({@code declared}: what a session checks the server's answer against)
+     * @param answers  how many answers the server gives for it: one an operation
+     * @param identity SHA-256 of the bytes with every place zeroed, followed by the identities of the tables it reads
+     *                 ({@code reads}, in order): the name a session holds the made table by, the same for the same
+     *                 operations over the same tables whatever numbers a session wrote
+     * @param reads    each read of a table its session holds, made by an earlier step of the plan (a kept relation let:
+     *                 docs/designs/2026-12-18-deephaven-landing-phase-5.md, its one new piece of plan data, the user,
+     *                 2026-12-19: "5 yes for reads"), in the order its places stand in the bytes: the place the
+     *                 session writes the number it holds that table under ({@code at}: four bytes, little-endian, as an
+     *                 export's), and the identity of the statement that made it ({@code identity}: its request's).
+     *                 Empty where it reads none
+     */
+    public record Request(String bytes, List<Export> exports, int answers, String identity, List<Read> reads) {
+        public Request {
+            Objects.requireNonNull(bytes, "bytes");
+            exports = List.copyOf(exports);
+            Objects.requireNonNull(identity, "identity");
+            reads = List.copyOf(reads);
+            int length = java.util.Base64.getDecoder().decode(bytes).length;
+            if (exports.isEmpty() || answers < 1 || exports.get(exports.size() - 1).op() != answers - 1) {
+                throw new IllegalArgumentException("a request exports its result last, its last operation: "
+                        + exports.size() + " exports of " + answers + " operations");
+            }
+            // each place four bytes of its own, overlapping no other (PR #377's audit, 2026-12-19: until then only a
+            // place that started where another started was refused, and one that started inside another was taken)
+            java.util.NavigableSet<Integer> places = new java.util.TreeSet<>();
+            java.util.Set<Integer> operations = new java.util.HashSet<>();
+            for (Export e : exports) {
+                if (e.at() < 0 || e.at() + 4 > length || e.op() < 0 || e.op() >= answers) {
+                    throw new IllegalArgumentException("a request's export is a place in its " + length
+                            + " bytes and one of its " + answers + " operations: " + e.at() + ", " + e.op());
+                }
+                if (!took(places, e.at()) || !operations.add(e.op())) {
+                    throw new IllegalArgumentException("a request exports an operation once, at a place of its own"
+                            + " (four bytes no other place overlaps): " + e.at() + ", " + e.op());
+                }
+            }
+            for (Read r : reads) {
+                if (r.at() < 0 || r.at() + 4 > length || !took(places, r.at())) {
+                    throw new IllegalArgumentException("a request's read of a held table is a place of its own in its "
+                            + length + " bytes (four bytes no other place overlaps): " + r.at());
+                }
+            }
+            if (!identity.matches("[0-9a-f]{64}")) {
+                throw new IllegalArgumentException("a request's identity is a SHA-256 in hex: " + identity);
+            }
+        }
+
+        /** A request that reads no table its session holds. */
+        public Request(String bytes, List<Export> exports, int answers, String identity) {
+            this(bytes, exports, answers, identity, List.of());
+        }
+
+        /** The four bytes at {@code at} taken beside {@code places}, the places taken so far: false where they overlap
+         *  one of them (two places overlap where they start fewer than four bytes apart). */
+        private static boolean took(java.util.NavigableSet<Integer> places, int at) {
+            return places.subSet(at - 3, true, at + 3, true).isEmpty() && places.add(at);
+        }
+
+        /** One table a request exports: where the session's number goes, which operation it is, and the store's
+         *  table it reads, where it reads one. */
+        public record Export(int at, int op, @com.legend.base.Nullable Declared declared) {
+        }
+
+        /** One read of a table the request's session holds: where the session writes the number it holds the table
+         *  under, and the identity of the statement that made it, an earlier step of the plan. */
+        public record Read(int at, String identity) {
+            public Read {
+                Objects.requireNonNull(identity, "identity");
+                if (!identity.matches("[0-9a-f]{64}")) {
+                    throw new IllegalArgumentException("a held table's identity is a SHA-256 in hex: " + identity);
+                }
+            }
+        }
+
+        /** A store's table as its store declares it, read by an operation: its name on the server and its columns. */
+        public record Declared(String table, List<DeclaredColumn> columns) {
+            public Declared {
+                Objects.requireNonNull(table, "table");
+                columns = List.copyOf(columns);
+            }
+        }
+
+        /** One declared column: its name in the made table, its name on the server, the type the server must hold it
+         *  as (the database's own spelling: {@code int}, {@code java.lang.String}), and the type its store declares
+         *  ({@code VARCHAR(16)}). */
+        public record DeclaredColumn(String name, String column, String type, String declared) {
+            public DeclaredColumn {
+                Objects.requireNonNull(name, "name");
+                Objects.requireNonNull(column, "column");
+                Objects.requireNonNull(type, "type");
+                Objects.requireNonNull(declared, "declared");
+            }
         }
     }
 
@@ -840,8 +1077,11 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      * 2026-11-20 ~16:40 and ~17:00): the product's sentence ({@link #sentence}) and the compatibility edge's are written in Java after the run, from these
      * facts; until v59 the plan carried the product's sentence as {@code message}, and the edge recorded legend-pure's
      * beside it.
+     * {@code codes}: where the statement raises no token for it, what the database refuses the statement with then, each a
+     * SQLSTATE, a number of its own, or how its words begin where it gives neither; its last operand is then the database's own
+     * words, which the run has. Else empty.
      */
-    public record Site(int n, com.legend.sql.RaiseKind kind, List<Operand> operands) {
+    public record Site(int n, com.legend.sql.RaiseKind kind, List<Operand> operands, List<String> codes) {
         public Site {
             if (n < 1) {
                 throw new IllegalArgumentException("a raise site is numbered from 1: " + n);
@@ -852,11 +1092,44 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
                 throw new IllegalArgumentException("a user's fail is no raise site");
             }
             operands = List.copyOf(operands);
+            codes = List.copyOf(codes);
             // its operands one of its kind's forms, refused when the site is made, never first at the raise (the BE
             // audit 3's S2, 2026-11-21: a site no form says threw where the database's raise was read)
             List<Operand> o = operands;
             com.legend.error.ErrorKind.valueOf(kind.name()).form(o.size(),
                     i -> o.get(i) instanceof Operand.Text t && t.value().isEmpty());
+        }
+
+        /** A site whose token the statement raises. */
+        public Site(int n, com.legend.sql.RaiseKind kind, List<Operand> operands) {
+            this(n, kind, operands, List.of());
+        }
+
+        /** How many numbers a raise of this site sends: the place of each operand that is one of several, in their order, and
+         *  then its kind's counts. */
+        public int sends() {
+            return (int) operands.stream().filter(Operand.OneOf.class::isInstance).count() + kind.counts(operands.size());
+        }
+
+        /** This site as a raise of it said it, with the {@code numbers} it sent ({@link #sends}): what is at each place, and
+         *  the counts, its last operands. */
+        public Site told(List<Long> numbers) {
+            java.util.Iterator<Long> next = numbers.iterator();
+            List<Operand> told = operands.stream().map(o -> o instanceof Operand.OneOf one ? new Operand.Text(one.names().get(
+                    Math.toIntExact(next.next()) - 1)) : o).toList();
+            return new Site(n, kind, told, codes).ending(java.util.stream.Stream.generate(next::next).limit(kind.counts(
+                    operands.size()))
+                    .<Operand>map(Operand.Int::new).toList());
+        }
+
+        /** This site as the database's refusal of its statement told it, in {@code words} of its own. */
+        public Site refused(String words) {
+            return ending(List.of(new Operand.Text(words)));
+        }
+
+        private Site ending(List<Operand> last) {
+            return last.isEmpty() ? this : new Site(n, kind, java.util.stream.Stream.concat(operands.subList(0,
+                    operands.size() - last.size()).stream(), last.stream()).toList(), codes);
         }
 
         /** The error kind this site raises: its raise kind's twin of the one name (the catalog's, error.ErrorKind;
@@ -937,6 +1210,51 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
                 if (keyed.test(slots.get(i)) && !inRegion.get(i)) {
                     throw new IllegalArgumentException("slot " + (i + 1) + " binds a key's cell outside a per-key"
                             + " region: no key to bind");
+                }
+            }
+        }
+    }
+
+    /**
+     * A STATEMENT WITH EACH VALUE NAMED ONCE, for a host whose driver, or whose request, takes a value so: psycopg, which
+     * numbers them, and a request of Snowflake's SQL API, which takes values beside one statement alone (docs/designs/
+     * 2026-12-26-query-from-anywhere.md). It says of its text what {@link Sql} says of the statement's own, whose sites are
+     * its too. Its regions take no value: every key's text is one, a list, of which each copy reads its own.
+     *
+     * @param values in the order the driver numbers them, or the request hands them over: last those that only a region reads,
+     *               the keys' among them, which nothing reads where there is no key
+     */
+    public record Named(String statement, List<Value> values, List<Region> regions) {
+        public Named {
+            Objects.requireNonNull(statement, "statement");
+            values = List.copyOf(values);
+            regions = List.copyOf(regions);
+            Region.check(statement.length(), List.of(), regions, s -> false);
+        }
+
+        /** One of the values. */
+        public sealed interface Value permits Value.Parameter, Value.Keys, Value.Payload {
+            /** A declared parameter's, as the caller gave it, one, or its whole list; or an earlier step's count. {@code perKey}
+             *  where only a region reads it; {@code typed} where it is handed over with the type it has. */
+            record Parameter(String name, boolean perKey, boolean typed) implements Value {
+                public Parameter {
+                    Objects.requireNonNull(name, "name");
+                }
+            }
+
+            /** The text in one {@code cell} of every key's row, in the keys' order: a list, as its database takes one. */
+            record Keys(int cell) implements Value {
+                public Keys {
+                    if (cell < 0) {
+                        throw new IllegalArgumentException("the keys' cell " + cell);
+                    }
+                }
+            }
+
+            /** The query's own rows, by the SHA-256 of their text in the statement's {@code content}. */
+            record Payload(String digest) implements Value {
+                public Payload {
+                    Objects.requireNonNull(digest, "digest");
                 }
             }
         }
@@ -1244,8 +1562,8 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
     /** One step of a load or of a target's setup: a statement, the model's data as a content blob of statements (A2,
      *  2026-11-10: until then rows the database's own bulk loader took), or a file by its reference
      *  (docs/DATA_IN_THE_PLAN_2026_11_09.md 2.3; until 2026-11-09 {@code SetupStep}). */
-    public sealed interface LoadStep permits LoadStep.Statement, LoadStep.Statements, LoadStep.File, LoadStep.Bound,
-            LoadStep.Stream, LoadStep.Attach {
+    public sealed interface LoadStep permits LoadStep.Statement, LoadStep.Statements, LoadStep.File, LoadStep.Located,
+            LoadStep.Bound, LoadStep.Stream, LoadStep.Attach {
 
         /** A statement, run as it is. */
         record Statement(String sql) implements LoadStep {
@@ -1302,9 +1620,29 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             }
         }
 
+        /**
+         * A FILE THE DATABASE READS WHERE IT IS (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): what the
+         * plan's statements after it read at {@code address}, in {@code format}, so that a plan says all the data it
+         * loads. A runner sends nothing for it. {@code digest}: the SHA-256 its caller says the file has; null where
+         * nobody here has read it, and then the plan is not pinned to its data: run later, it may read other bytes.
+         */
+        record Located(String address, @com.legend.base.Nullable String digest, DataRef.Format format)
+                implements LoadStep {
+            public Located {
+                Objects.requireNonNull(address, "address");
+                Objects.requireNonNull(format, "format");
+                if (digest != null) {
+                    DataRef.requireDigest(digest);
+                }
+            }
+        }
+
         /** How a file's verified bytes reach its database: chosen at planning for the target's database, as every
          *  spelling is; no delivery edits a statement at run (the copy's path is bound). */
-        sealed interface Delivery permits Delivery.Reads {
+        sealed interface Delivery permits Delivery.Reads, Delivery.Copies, Delivery.AsText {
+
+            /** What its statements raise. */
+            List<Site> sites();
 
             /**
              * THE DATABASE READS THE FILE ITSELF (the user's ruling, 2026-11-09: "reject options we cannot support
@@ -1335,6 +1673,45 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
                 /** The undoing statements, as the plan holds them. */
                 public List<PlannedSql> plannedAfter() {
                     return PlannedSql.allFromPlan(after);
+                }
+            }
+
+            /** THE FILE'S BYTES SENT TO THE DATABASE'S OWN READER, which is on another machine and reads no path of the
+             *  runner's: {@code statement}, the one that reads them (Postgres's {@code COPY ... FROM STDIN}) or, where the
+             *  driver sends a file by itself, the place it goes to (Snowflake's stage), the bytes as they are, and
+             *  {@code then}, what the database makes of them, whose raises {@code sites} are. */
+            record Copies(String statement, List<String> then, List<Site> sites) implements Delivery {
+                public Copies {
+                    Objects.requireNonNull(statement, "statement");
+                    then = List.copyOf(then);
+                    sites = Site.numbered(sites);
+                }
+
+                /** The statements after the bytes, as the plan holds them. */
+                public List<PlannedSql> plannedThen() {
+                    return then.stream().map(text -> PlannedSql.fromPlan(text, sites)).toList();
+                }
+
+                /** The statement, as the plan holds it: what a session sends ({@link PlannedSql}). */
+                public PlannedSql planned() {
+                    return PlannedSql.fromPlan(statement);
+                }
+            }
+
+            /** THE FILE'S TEXT AS THE ONE VALUE OF {@code statement} (docs/designs/2026-12-26-query-from-anywhere.md), for a
+             *  runner whose way to its database takes no file (a page's, over HTTPS): the database writes it, byte for
+             *  byte, where the plan's statements after it read it. {@code away}: what takes it from there. The plan's own
+             *  last statement does so as it ends, and may never have run: a runner whose load did not land sends it. A
+             *  file that is not UTF-8 is refused by its runner. */
+            record AsText(String statement, String away) implements Delivery {
+                public AsText {
+                    Objects.requireNonNull(statement, "statement");
+                    Objects.requireNonNull(away, "away");
+                }
+
+                @Override
+                public List<Site> sites() {
+                    return List.of();
                 }
             }
         }

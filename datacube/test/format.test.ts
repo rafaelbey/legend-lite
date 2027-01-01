@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { FormatterCache, headlineFormat, type ColumnFormat } from '../src/format.ts';
+import { FormatterCache, fullFormat, headlineFormat, type ColumnFormat } from '../src/format.ts';
 
 const EN: Partial<ColumnFormat> = { locale: 'en-US' };
 
@@ -122,6 +122,13 @@ describe('headlineFormat: a KPI\'s number', () => {
     assert.equal(headline(123_456, { kind: 'auto', ...EN }, 'Integer'), '123.5k', 'a number by its type');
     assert.equal(headline(5955, money), '$5,955', 'below 100,000 in full: "$6k" would say less');
     assert.equal(headline(-250_000, money), '-$250k');
+  });
+  it('never a grid\'s bare thousands, which only its column\'s heading explains: a headline, and the number in full', () => {
+    const thousands: ColumnFormat = { kind: 'number', decimals: 0, scale: 1000, negativeParens: true, ...EN };
+    assert.equal(c.format(366_900, thousands), '367', 'in the grid, under "$K"');
+    const headline = (v: number) => c.format(v, headlineFormat(thousands, 'Float', v), 'Float');
+    assert.deepEqual([366_900, 60_306, -84_321, 450].map(headline), ['366.9k', '60,306', '(84,321)', '450']);
+    assert.deepEqual([366_900, 60_306].map((v) => c.format(v, fullFormat(thousands))), ['366,900', '60,306']);
   });
   it('a percentage to one place; a date and a text as they are', () => {
     const percent: ColumnFormat = { kind: 'percent', decimals: 0, ...EN };

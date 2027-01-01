@@ -208,21 +208,24 @@ restoring the items' order; the `WHERE` after `WITH` is a `filter` over the grou
 was a join to the distinct keys -- the edge audit's J19 (a), F's, landed in train 10 (fc767a86c), the user's ruling of
 2026-11-17 "Yes to the rule", register S367. The answers are unchanged: every cypher parity row passes.)
 
+(Re-rendered 2026-12-25: whether a city is there is asked over the firm's own table and the city's, a query of its own
+(`docs/designs/2026-12-25-a-question-is-a-query-of-its-own.md`). The answers are unchanged.)
+
 ```sql
-SELECT t6.firm AS firm, t6.city AS city, t6.headcount AS headcount, t6.avgAge AS avgAge, t6.youngest AS youngest, t6.oldest AS oldest, CASE WHEN t6.avgAge >= 32 THEN 'seasoned' ELSE 'young' END AS band
+SELECT t7.firm AS firm, t7.city AS city, t7.headcount AS headcount, t7.avgAge AS avgAge, t7.youngest AS youngest, t7.oldest AS oldest, CASE WHEN t7.avgAge >= 32 THEN 'seasoned' ELSE 'young' END AS band
 FROM (
   SELECT t3.p_legalname AS firm, t3.HQ_p_name AS city, COUNT(1) AS headcount, AVG(1.0 * t0.p_age) AS avgAge, MIN(t0.p_age) AS youngest, MAX(t0.p_age) AS oldest
   FROM n_person AS t0
   LEFT OUTER JOIN (
-    SELECT t1.id AS id, t1.p_legalname AS p_legalname, t1.r_hq AS r_hq, t2.p_name AS HQ_p_name
+    SELECT t1.id AS id, t1.p_legalname AS p_legalname, t2.p_name AS HQ_p_name
     FROM n_firm AS t1
     LEFT OUTER JOIN n_city AS t2 ON t1.r_hq = t2.id
   ) AS t3 ON t0.r_works_at = t3.id
-  WHERE EXISTS (SELECT * FROM n_firm AS t4 WHERE t0.r_works_at = t4.id) AND EXISTS (SELECT * FROM n_city AS t5 WHERE t3.r_hq = t5.id) AND t0.p_age IS NOT NULL AND t3.HQ_p_name IS NOT NULL AND (t3.HQ_p_name IS DISTINCT FROM 'Nowhere')
+  WHERE EXISTS (SELECT 1 FROM n_firm AS t4 WHERE t0.r_works_at = t4.id) AND EXISTS (SELECT 1 FROM n_firm AS t5 JOIN n_city AS t6 ON t5.r_hq = t6.id WHERE t0.r_works_at = t5.id) AND t0.p_age IS NOT NULL AND t3.HQ_p_name IS NOT NULL AND (t3.HQ_p_name IS DISTINCT FROM 'Nowhere')
   GROUP BY t3.p_legalname, t3.HQ_p_name
   HAVING COUNT(1) >= 1
-) AS t6
-ORDER BY t6.headcount DESC NULLS FIRST, t6.firm NULLS LAST
+) AS t7
+ORDER BY t7.headcount DESC NULLS FIRST, t7.firm NULLS LAST
 ```
 
 ## 9. The SQL for Snowflake (rendered, not run)
@@ -232,20 +235,20 @@ subselect's lower-case labels (`AS "p_legalname"`), which Snowflake would have r
 its label.
 
 ```sql
-SELECT "t6"."firm" AS "firm", "t6"."city" AS "city", "t6"."headcount" AS "headcount", "t6"."avgAge" AS "avgAge", "t6"."youngest" AS "youngest", "t6"."oldest" AS "oldest", CASE WHEN "t6"."avgAge" >= 32 THEN 'seasoned' ELSE 'young' END AS "band"
+SELECT "t7"."firm" AS "firm", "t7"."city" AS "city", "t7"."headcount" AS "headcount", "t7"."avgAge" AS "avgAge", "t7"."youngest" AS "youngest", "t7"."oldest" AS "oldest", CASE WHEN "t7"."avgAge" >= 32 THEN 'seasoned' ELSE 'young' END AS "band"
 FROM (
-  SELECT "t3"."p_legalname" AS "firm", "t3"."HQ_p_name" AS "city", COUNT(1) AS "headcount", CAST(AVG(CAST(1.0 AS NUMBER(2,1)) * "t0"."P_AGE") AS DOUBLE) AS "avgAge", MIN("t0"."P_AGE") AS "youngest", MAX("t0"."P_AGE") AS "oldest"
+  SELECT "t3"."p_legalname" AS "firm", "t3"."HQ_p_name" AS "city", COUNT(1) AS "headcount", CAST(AVG(CAST("t0"."P_AGE" AS DECFLOAT)) AS DOUBLE) AS "avgAge", MIN("t0"."P_AGE") AS "youngest", MAX("t0"."P_AGE") AS "oldest"
   FROM "N_PERSON" AS "t0"
   LEFT OUTER JOIN (
-    SELECT "t1"."ID" AS "id", "t1"."P_LEGALNAME" AS "p_legalname", "t1"."R_HQ" AS "r_hq", "t2"."P_NAME" AS "HQ_p_name"
+    SELECT "t1"."ID" AS "id", "t1"."P_LEGALNAME" AS "p_legalname", "t2"."P_NAME" AS "HQ_p_name"
     FROM "N_FIRM" AS "t1"
     LEFT OUTER JOIN "N_CITY" AS "t2" ON "t1"."R_HQ" = "t2"."ID"
   ) AS "t3" ON "t0"."R_WORKS_AT" = "t3"."id"
-  WHERE EXISTS (SELECT * FROM "N_FIRM" AS "t4" WHERE "t0"."R_WORKS_AT" = "t4"."ID") AND EXISTS (SELECT * FROM "N_CITY" AS "t5" WHERE "t3"."r_hq" = "t5"."ID") AND "t0"."P_AGE" IS NOT NULL AND "t3"."HQ_p_name" IS NOT NULL AND ("t3"."HQ_p_name" IS DISTINCT FROM 'Nowhere')
+  WHERE EXISTS (SELECT 1 FROM "N_FIRM" AS "t4" WHERE "t0"."R_WORKS_AT" = "t4"."ID") AND EXISTS (SELECT 1 FROM "N_FIRM" AS "t5" JOIN "N_CITY" AS "t6" ON "t5"."R_HQ" = "t6"."ID" WHERE "t0"."R_WORKS_AT" = "t5"."ID") AND "t0"."P_AGE" IS NOT NULL AND "t3"."HQ_p_name" IS NOT NULL AND ("t3"."HQ_p_name" IS DISTINCT FROM 'Nowhere')
   GROUP BY "t3"."p_legalname", "t3"."HQ_p_name"
   HAVING COUNT(1) >= 1
-) AS "t6"
-ORDER BY "t6"."headcount" DESC NULLS FIRST, "t6"."firm" NULLS LAST
+) AS "t7"
+ORDER BY "t7"."headcount" DESC NULLS FIRST, "t7"."firm" NULLS LAST
 ```
 
 ## 10. What lite refused on the way
@@ -516,45 +519,45 @@ three-valued condition (`if ... true ... false ... []`); the `CASE` is an `if` o
 **The SQL for DuckDB** (`showcase/hard/duckdb.sql`, rendered and run):
 
 ```sql
-SELECT t0.p_legalname AS firm, t1.p_name AS city, NOT CASE WHEN NOT EXISTS (SELECT * FROM n_city AS t6 WHERE t0.r_hq = t6.id) THEN CAST(NULL AS JSON) ELSE CAST(concat('{"@labels":', '["City"]', CASE WHEN CASE WHEN NOT EXISTS (SELECT * FROM n_city AS t7 WHERE t0.r_hq = t7.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], x -> x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END IS NULL THEN '' ELSE concat(',"@id":', '"', replace(replace(CASE WHEN NOT EXISTS (SELECT * FROM n_city AS t8 WHERE t0.r_hq = t8.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], x -> x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END, '\', '\\'), '"', '\"'), '"') END, CASE WHEN t1.p_name IS NULL THEN '' ELSE concat(',"name":', '"', replace(replace(t1.p_name, '\', '\\'), '"', '\"'), '"') END, '}') AS JSON) END IS NOT NULL AS noHq, CASE WHEN t3.agg_0 IS NOT NULL THEN t3.agg_0 ELSE 0 END AS headcount, CAST(concat('[', substr(t5.agg_0, 2), ']') AS JSON) AS seniors, CASE WHEN t0.p_founded < 2000 THEN TRUE WHEN NOT t0.p_founded IS NOT NULL OR t0.p_founded IS NOT NULL AND NOT (t0.p_founded IS NOT NULL AND t0.p_founded < 2000) THEN FALSE ELSE NULL END AS old, CASE WHEN NOT CASE WHEN NOT EXISTS (SELECT * FROM n_city AS t9 WHERE t0.r_hq = t9.id) THEN CAST(NULL AS JSON) ELSE CAST(concat('{"@labels":', '["City"]', CASE WHEN CASE WHEN NOT EXISTS (SELECT * FROM n_city AS t10 WHERE t0.r_hq = t10.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], x -> x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END IS NULL THEN '' ELSE concat(',"@id":', '"', replace(replace(CASE WHEN NOT EXISTS (SELECT * FROM n_city AS t11 WHERE t0.r_hq = t11.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], x -> x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END, '\', '\\'), '"', '\"'), '"') END, CASE WHEN t1.p_name IS NULL THEN '' ELSE concat(',"name":', '"', replace(replace(t1.p_name, '\', '\\'), '"', '\"'), '"') END, '}') AS JSON) END IS NOT NULL THEN 'no hq' WHEN t1.p_name IS NULL THEN NULL ELSE concat('in ', t1.p_name) END AS "where"
+SELECT t0.p_legalname AS firm, t1.p_name AS city, NOT CASE WHEN NOT EXISTS (SELECT 1 FROM n_city AS t2 WHERE t0.r_hq = t2.id) THEN CAST(NULL AS JSON) ELSE CAST(concat('{"@labels":', '["City"]', CASE WHEN CASE WHEN NOT EXISTS (SELECT 1 FROM n_city AS t3 WHERE t0.r_hq = t3.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], lambda x: x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END IS NULL THEN '' ELSE concat(',"@id":', '"', replace(replace(CASE WHEN NOT EXISTS (SELECT 1 FROM n_city AS t4 WHERE t0.r_hq = t4.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], lambda x: x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END, '\', '\\'), '"', '\"'), '"') END, CASE WHEN t1.p_name IS NULL THEN '' ELSE concat(',"name":', '"', replace(replace(t1.p_name, '\', '\\'), '"', '\"'), '"') END, '}') AS JSON) END IS NOT NULL AS noHq, coalesce(t10.agg, 0) AS headcount, CAST(concat('[', substr(t11.agg, 2), ']') AS JSON) AS seniors, CASE WHEN t0.p_founded < 2000 THEN TRUE WHEN NOT t0.p_founded IS NOT NULL OR t0.p_founded IS NOT NULL AND NOT (t0.p_founded IS NOT NULL AND t0.p_founded < 2000) THEN FALSE ELSE NULL END AS old, CASE WHEN NOT CASE WHEN NOT EXISTS (SELECT 1 FROM n_city AS t7 WHERE t0.r_hq = t7.id) THEN CAST(NULL AS JSON) ELSE CAST(concat('{"@labels":', '["City"]', CASE WHEN CASE WHEN NOT EXISTS (SELECT 1 FROM n_city AS t8 WHERE t0.r_hq = t8.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], lambda x: x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END IS NULL THEN '' ELSE concat(',"@id":', '"', replace(replace(CASE WHEN NOT EXISTS (SELECT 1 FROM n_city AS t9 WHERE t0.r_hq = t9.id) THEN NULL WHEN t1.id IS NOT NULL THEN coalesce(list_aggregate(list_filter(['g::City:', CAST(t1.id AS VARCHAR)], lambda x: x IS NOT NULL), 'string_agg', ''), '') ELSE NULL END, '\', '\\'), '"', '\"'), '"') END, CASE WHEN t1.p_name IS NULL THEN '' ELSE concat(',"name":', '"', replace(replace(t1.p_name, '\', '\\'), '"', '\"'), '"') END, '}') AS JSON) END IS NOT NULL THEN 'no hq' WHEN t1.p_name IS NULL THEN NULL ELSE concat('in ', t1.p_name) END AS "where"
 FROM n_firm AS t0
 LEFT OUTER JOIN n_city AS t1 ON t0.r_hq = t1.id
 LEFT OUTER JOIN (
-  SELECT t2.r_works_at, COUNT(*) AS agg_0
-  FROM n_person AS t2
-  GROUP BY t2.r_works_at
-) AS t3 ON t3.r_works_at = t0.id
+  SELECT t5.r_works_at, COUNT(1) AS agg
+  FROM n_person AS t5
+  GROUP BY t5.r_works_at
+) AS t10 ON t10.r_works_at = t0.id
 LEFT OUTER JOIN (
-  SELECT t4.r_works_at, STRING_AGG(concat(',', CASE WHEN t4.p_name IS NULL THEN 'null' ELSE concat('"', replace(replace(t4.p_name, '\', '\\'), '"', '\"'), '"') END), '') AS agg_0
-  FROM n_person AS t4
-  WHERE t4.p_age IS NOT NULL AND t4.p_age IS NOT NULL AND t4.p_age > 35
-  GROUP BY t4.r_works_at
-) AS t5 ON t5.r_works_at = t0.id
+  SELECT t6.r_works_at, STRING_AGG(concat(',', CASE WHEN t6.p_name IS NULL THEN 'null' ELSE concat('"', replace(replace(t6.p_name, '\', '\\'), '"', '\"'), '"') END), '') AS agg
+  FROM n_person AS t6
+  WHERE t6.p_age IS NOT NULL AND t6.p_age IS NOT NULL AND t6.p_age > 35
+  GROUP BY t6.r_works_at
+) AS t11 ON t11.r_works_at = t0.id
 ORDER BY t0.p_legalname NULLS LAST
 ```
 
 The optional hop is a `LEFT OUTER JOIN` on the foreign key, with an `EXISTS` for "the city is there"; `headcount` is a
-grouped `COUNT(*)` over the people, keyed by their firm, joined back and read as 0 where none; `seniors` is a
+grouped `COUNT(1)` over the people, keyed by their firm, joined back and read as 0 where none; `seniors` is a
 `STRING_AGG` of the JSON pieces over the people older than 35, keyed the same way, cut to a JSON array; the booleans are
 `CASE` chains that keep Cypher's unknown.
 
 **The SQL for Snowflake** (`showcase/hard/snowflake.sql`, rendered only):
 
 ```sql
-SELECT "t0"."P_LEGALNAME" AS "firm", "t1"."P_NAME" AS "city", NOT CASE WHEN NOT EXISTS (SELECT * FROM "N_CITY" AS "t6" WHERE "t0"."R_HQ" = "t6"."ID") THEN TO_VARIANT(NULL) ELSE PARSE_JSON(('{"@labels":' || '["City"]' || COALESCE(CASE WHEN CASE WHEN NOT EXISTS (SELECT * FROM "N_CITY" AS "t7" WHERE "t0"."R_HQ" = "t7"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END IS NULL THEN '' ELSE (',"@id":' || '"' || COALESCE(replace(replace(CASE WHEN NOT EXISTS (SELECT * FROM "N_CITY" AS "t8" WHERE "t0"."R_HQ" = "t8"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END, '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || COALESCE(CASE WHEN "t1"."P_NAME" IS NULL THEN '' ELSE (',"name":' || '"' || COALESCE(replace(replace("t1"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || '}')) END IS NOT NULL AS "noHq", CASE WHEN "t3"."agg_0" IS NOT NULL THEN "t3"."agg_0" ELSE 0 END AS "headcount", PARSE_JSON(('[' || COALESCE(substr("t5"."agg_0", 2), '') || ']')) AS "seniors", CASE WHEN "t0"."P_FOUNDED" < 2000 THEN TRUE WHEN NOT "t0"."P_FOUNDED" IS NOT NULL OR "t0"."P_FOUNDED" IS NOT NULL AND NOT ("t0"."P_FOUNDED" IS NOT NULL AND "t0"."P_FOUNDED" < 2000) THEN FALSE ELSE NULL END AS "old", CASE WHEN NOT CASE WHEN NOT EXISTS (SELECT * FROM "N_CITY" AS "t9" WHERE "t0"."R_HQ" = "t9"."ID") THEN TO_VARIANT(NULL) ELSE PARSE_JSON(('{"@labels":' || '["City"]' || COALESCE(CASE WHEN CASE WHEN NOT EXISTS (SELECT * FROM "N_CITY" AS "t10" WHERE "t0"."R_HQ" = "t10"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END IS NULL THEN '' ELSE (',"@id":' || '"' || COALESCE(replace(replace(CASE WHEN NOT EXISTS (SELECT * FROM "N_CITY" AS "t11" WHERE "t0"."R_HQ" = "t11"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END, '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || COALESCE(CASE WHEN "t1"."P_NAME" IS NULL THEN '' ELSE (',"name":' || '"' || COALESCE(replace(replace("t1"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || '}')) END IS NOT NULL THEN 'no hq' WHEN "t1"."P_NAME" IS NULL THEN NULL ELSE ('in ' || COALESCE("t1"."P_NAME", '')) END AS "where"
+SELECT "t0"."P_LEGALNAME" AS "firm", "t1"."P_NAME" AS "city", NOT CASE WHEN NOT EXISTS (SELECT 1 FROM "N_CITY" AS "t2" WHERE "t0"."R_HQ" = "t2"."ID") THEN TO_VARIANT(NULL) ELSE PARSE_JSON(('{"@labels":' || '["City"]' || COALESCE(CASE WHEN CASE WHEN NOT EXISTS (SELECT 1 FROM "N_CITY" AS "t3" WHERE "t0"."R_HQ" = "t3"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END IS NULL THEN '' ELSE (',"@id":' || '"' || COALESCE(replace(replace(CASE WHEN NOT EXISTS (SELECT 1 FROM "N_CITY" AS "t4" WHERE "t0"."R_HQ" = "t4"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END, '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || COALESCE(CASE WHEN "t1"."P_NAME" IS NULL THEN '' ELSE (',"name":' || '"' || COALESCE(replace(replace("t1"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || '}')) END IS NOT NULL AS "noHq", coalesce("t10"."agg", 0) AS "headcount", PARSE_JSON(('[' || COALESCE(substr("t11"."agg", 2), '') || ']')) AS "seniors", CASE WHEN "t0"."P_FOUNDED" < 2000 THEN TRUE WHEN NOT "t0"."P_FOUNDED" IS NOT NULL OR "t0"."P_FOUNDED" IS NOT NULL AND NOT ("t0"."P_FOUNDED" IS NOT NULL AND "t0"."P_FOUNDED" < 2000) THEN FALSE ELSE NULL END AS "old", CASE WHEN NOT CASE WHEN NOT EXISTS (SELECT 1 FROM "N_CITY" AS "t7" WHERE "t0"."R_HQ" = "t7"."ID") THEN TO_VARIANT(NULL) ELSE PARSE_JSON(('{"@labels":' || '["City"]' || COALESCE(CASE WHEN CASE WHEN NOT EXISTS (SELECT 1 FROM "N_CITY" AS "t8" WHERE "t0"."R_HQ" = "t8"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END IS NULL THEN '' ELSE (',"@id":' || '"' || COALESCE(replace(replace(CASE WHEN NOT EXISTS (SELECT 1 FROM "N_CITY" AS "t9" WHERE "t0"."R_HQ" = "t9"."ID") THEN NULL WHEN "t1"."ID" IS NOT NULL THEN coalesce((CASE WHEN ARRAY_SIZE(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR))))) > 0 THEN ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_COMPACT(ARRAY_CONSTRUCT('g::City:', CAST("t1"."ID" AS VARCHAR)))), '') END), '') ELSE NULL END, '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || COALESCE(CASE WHEN "t1"."P_NAME" IS NULL THEN '' ELSE (',"name":' || '"' || COALESCE(replace(replace("t1"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, '') || '}')) END IS NOT NULL THEN 'no hq' WHEN "t1"."P_NAME" IS NULL THEN NULL ELSE ('in ' || COALESCE("t1"."P_NAME", '')) END AS "where"
 FROM "N_FIRM" AS "t0"
 LEFT OUTER JOIN "N_CITY" AS "t1" ON "t0"."R_HQ" = "t1"."ID"
 LEFT OUTER JOIN (
-  SELECT "t2"."R_WORKS_AT" AS "r_works_at", COUNT(*) AS "agg_0"
-  FROM "N_PERSON" AS "t2"
-  GROUP BY "t2"."R_WORKS_AT"
-) AS "t3" ON "t3"."r_works_at" = "t0"."ID"
+  SELECT "t5"."R_WORKS_AT" AS "r_works_at", COUNT(1) AS "agg"
+  FROM "N_PERSON" AS "t5"
+  GROUP BY "t5"."R_WORKS_AT"
+) AS "t10" ON "t10"."r_works_at" = "t0"."ID"
 LEFT OUTER JOIN (
-  SELECT "t4"."R_WORKS_AT" AS "r_works_at", (CASE WHEN COUNT((',' || COALESCE(CASE WHEN "t4"."P_NAME" IS NULL THEN 'null' ELSE ('"' || COALESCE(replace(replace("t4"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, ''))) = 0 THEN NULL ELSE LISTAGG((',' || COALESCE(CASE WHEN "t4"."P_NAME" IS NULL THEN 'null' ELSE ('"' || COALESCE(replace(replace("t4"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, '')), '') END) AS "agg_0"
-  FROM "N_PERSON" AS "t4"
-  WHERE "t4"."P_AGE" IS NOT NULL AND "t4"."P_AGE" IS NOT NULL AND "t4"."P_AGE" > 35
-  GROUP BY "t4"."R_WORKS_AT"
-) AS "t5" ON "t5"."r_works_at" = "t0"."ID"
+  SELECT "t6"."R_WORKS_AT" AS "r_works_at", (CASE WHEN COUNT((',' || COALESCE(CASE WHEN "t6"."P_NAME" IS NULL THEN 'null' ELSE ('"' || COALESCE(replace(replace("t6"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, ''))) = 0 THEN NULL ELSE LISTAGG((',' || COALESCE(CASE WHEN "t6"."P_NAME" IS NULL THEN 'null' ELSE ('"' || COALESCE(replace(replace("t6"."P_NAME", '\\', '\\\\'), '"', '\\"'), '') || '"') END, '')), '') END) AS "agg"
+  FROM "N_PERSON" AS "t6"
+  WHERE "t6"."P_AGE" IS NOT NULL AND "t6"."P_AGE" IS NOT NULL AND "t6"."P_AGE" > 35
+  GROUP BY "t6"."R_WORKS_AT"
+) AS "t11" ON "t11"."r_works_at" = "t0"."ID"
 ORDER BY "t0"."P_LEGALNAME" NULLS LAST
 ```
 

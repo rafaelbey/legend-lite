@@ -26,6 +26,15 @@ export interface Model {
   readonly elements: Elements;
 }
 
+/** A model whose elements are made when they are read: a load reads them only where a person's file fills a table,
+ *  so a run of a model no file fills never turns the whole model into its JSON. */
+export interface UnreadModel {
+  readonly text: string;
+  readonly elements: () => Promise<Elements>;
+}
+
+const read = (model: Model): UnreadModel => ({ text: model.text, elements: () => Promise.resolve(model.elements) });
+
 /** Where a table's rows are from: a Data element of the model, a person's file, or nothing yet. */
 export type TableSource =
   | { readonly kind: 'test'; readonly element: string }
@@ -120,9 +129,9 @@ export class TabTables {
   }
 
   /** The workspace's database for the model as it is now, and the screens on it. */
-  load(model: Model): Promise<void> {
+  load(model: Model | UnreadModel): Promise<void> {
     return this.#oneAtATime(async () => {
-      await this.#open(model);
+      await this.#open(typeof model.elements === 'function' ? { text: model.text, elements: model.elements } : read(model as Model));
     });
   }
 
@@ -135,11 +144,11 @@ export class TabTables {
   }
 
   async #put(model: Model, schema: string, table: string, file: { readonly name: string; readonly bytes: Uint8Array }): Promise<void> {
-    const { held } = await this.#open(model);
+    const { held } = await this.#open(read(model));
     // the workspace's own database (own: true), always made: its connection takes the put's bound statements
     if (held === undefined) throw new Error("the workspace's database was not made");
     await loadFileTable(this.#fileSink(held), this.#source, this.#host.databaseType, model.text,
-      this.#target(model, schema, table), file, `upload-${++this.#uploads}`);
+      this.#target(model.elements, schema, table), file, `upload-${++this.#uploads}`);
     this.#files.set(key(schema, table), { schema, table, name: file.name, bytes: file.bytes });
     this.#refused.delete(key(schema, table));
     // the database there holds it already: it is as the files are now
@@ -151,7 +160,7 @@ export class TabTables {
     return this.#oneAtATime(async () => {
       if (this.#files.delete(key(schema, table))) this.#filesChanged++;
       this.#refused.delete(key(schema, table));
-      await this.#open(model);
+      await this.#open(read(model));
     });
   }
 
@@ -161,7 +170,7 @@ export class TabTables {
   }
 
   async #tables(model: Model): Promise<TableState[]> {
-    const { engine } = await this.#open(model);
+    const { engine } = await this.#open(read(model));
     const tests = new Map(dataTables(model.elements).map((t) => [key(t.schema, t.table), t.element]));
     const declared = databaseTables(model.elements).map((t) => {
       const refused = this.#refused.get(key(t.schema, t.table));
@@ -216,7 +225,7 @@ export class TabTables {
    * the model changed, the one before is dropped after, so a run the screens began on it finishes there; when only
    * the files did (a reset), the same name is dropped first and made again, so a run on it then fails once.
    */
-  async #open(model: Model): Promise<ProjectEngine> {
+  async #open(model: UnreadModel): Promise<ProjectEngine> {
     // the planner asked first, outside the run: the database's statements (own: always asked), and -- only when the
     // database is made now -- each of the person's files' puts (a file the planner refuses is said, kept out)
     const statements = await this.#projects.statements(model.text);
@@ -248,12 +257,16 @@ export class TabTables {
   }
 
   /** Each of the person's files planned for its table, by `schema.table`: its put and plan, or why it was refused. */
-  async #planPuts(model: Model): Promise<Map<string, Put>> {
+  async #planPuts(model: UnreadModel): Promise<Map<string, Put>> {
     const out = new Map<string, Put>();
+    if (this.#files.size === 0) return out;
+    // the model's elements name each file's table: read only when a file is there to put, and a model whose elements
+    // cannot be read fails the load, where a file that no longer fits its table is only refused
+    const elements = await model.elements();
     for (const [k, file] of this.#files) {
       try {
         out.set(k, await planFilePut(this.#source, this.#host.databaseType, model.text,
-          this.#target(model, file.schema, file.table), file, `upload-${++this.#uploads}`));
+          this.#target(elements, file.schema, file.table), file, `upload-${++this.#uploads}`));
       } catch (e) {
         out.set(k, { refused: e });
       }
@@ -261,10 +274,10 @@ export class TabTables {
     return out;
   }
 
-  /** The table `schema.table` of the one Database of `model` that declares it (databaseOf: none, or two, is refused). */
-  #target(model: Model, schema: string, table: string): { readonly database: string; readonly schema: string; readonly table: string } {
-    const database = databaseOf(model.elements, schema, table, 'a file fills');
-    return databaseTables(model.elements).find((t) => t.database === database && t.schema === schema && t.table === table)!;
+  /** The table `schema.table` of the one Database among `elements` that declares it (databaseOf: none, or two, is refused). */
+  #target(elements: Elements, schema: string, table: string): { readonly database: string; readonly schema: string; readonly table: string } {
+    const database = databaseOf(elements, schema, table, 'a file fills');
+    return databaseTables(elements).find((t) => t.database === database && t.schema === schema && t.table === table)!;
   }
 
   /** Where a file's bytes go on `engine`: registered on the tab's database, the put's statements on `engine`, held. */

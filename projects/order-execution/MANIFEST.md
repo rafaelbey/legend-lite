@@ -60,8 +60,8 @@ associates with these classes must avoid these names:
 * on `trade_capture::ExecutionVenue` — `venuePerformanceLines`
 
 (These are on top of what the dependencies had already added: order-core's
-`instrumentOrders` / `bookOrders` and trade-capture's `trades`, `instrumentLegs`,
-`bookedTrades`, `counterpartyRoles`, `entityAllocations`, `brokerRoles`.)
+`instrumentOrders` / `bookOrders` and trade-capture's `trades`, `instrumentVersions`,
+`bookedTrades`, `bookVersions`, `counterpartyRoles`, `entityAllocations`, `brokerRoles`.)
 
 ## Exports
 

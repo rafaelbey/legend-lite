@@ -1332,10 +1332,18 @@ public final class MappingProtocolParser implements TokenStreamCursor {
             }
             int exprStart = pos;
             int depth = 0;
+            // legend-pure's rule is `mappingLine (COMMA mappingLine)*` with no end of text after it (M3CoreParser.g4,
+            // mapping): what follows a line with no comma between, a ';' or a line, is read by nothing there
+            boolean ended = false;
             while (!atEnd()) {
                 TokenType t = peek();
                 if (depth == 0 && (t == TokenType.COMMA
                         || t == TokenType.BRACE_CLOSE)) {
+                    break;
+                }
+                if (depth == 0 && !dialect.refusesPlatformDialect() && pos > exprStart
+                        && (t == TokenType.SEMI_COLON || isIdentifierToken(t) && peek(1) == TokenType.COLON)) {
+                    ended = true;
                     break;
                 }
                 if (depth == 0 && t == TokenType.SEMI_COLON) {
@@ -1374,6 +1382,12 @@ public final class MappingProtocolParser implements TokenStreamCursor {
             props.add(new Protocol.PPurePropertyMapping(
                     local ? null : target, prop, propSpan, enumId, explode,
                     localProp, body, srcId, tgtId, spanOf(pS, pos - 1)));
+            if (ended) {
+                for (int open = 0; !atEnd() && (open > 0 || peek() != TokenType.BRACE_CLOSE); advance()) {
+                    open += peek() == TokenType.BRACE_OPEN ? 1 : peek() == TokenType.BRACE_CLOSE ? -1 : 0;
+                }
+                break;
+            }
             entryComma(TokenType.BRACE_CLOSE);
         }
         int close = pos;
@@ -1688,50 +1702,16 @@ public final class MappingProtocolParser implements TokenStreamCursor {
         expect(TokenType.BRACKET_OPEN);
         String db = Protocol.unquotePath(parseQualifiedName());
         expect(TokenType.BRACKET_CLOSE);
-        List<Protocol.PJoinPtr> joins = new ArrayList<>();
+        List<Protocol.PJoinPtr> joins = List.of();
         String fdb = db;
-        String name;
-        String firstType = null;
-        if (peek() == TokenType.PAREN_OPEN) {
-            // ~filter [db] (INNER)@J | ... (probe filter-jointype)
-            advance();
-            firstType = parseIdentifier();
-            validateJoinType(firstType);
-            expect(TokenType.PAREN_CLOSE);
-        }
-        if (peek() == TokenType.AT) {
-            String curDb = db;
-            String pendingType = firstType;
-            while (peek() == TokenType.AT) {
-                int jS = pos;                       // span INCLUDES the '@'
-                advance();
-                joins.add(new Protocol.PJoinPtr(curDb, pendingType,
-                        parseIdentifier(), spanOf(jS, pos - 1)));
-                pendingType = null;
-                if (peek() != TokenType.GREATER_THAN) {
-                    break;
-                }
-                advance();
-                if (peek() == TokenType.PAREN_OPEN) {
-                    advance();
-                    pendingType = parseIdentifier();
-                    validateJoinType(pendingType);
-                    expect(TokenType.PAREN_CLOSE);
-                }
-                if (peek() == TokenType.BRACKET_OPEN) {
-                    advance();
-                    curDb = Protocol.unquotePath(parseQualifiedName());
-                    expect(TokenType.BRACKET_CLOSE);
-                }
-            }
+        if (peek() == TokenType.AT || peek() == TokenType.PAREN_OPEN) {
+            joins = parseJoinSequence(db);
             expect(TokenType.PIPE);
             expect(TokenType.BRACKET_OPEN);
             fdb = Protocol.unquotePath(parseQualifiedName());
             expect(TokenType.BRACKET_CLOSE);
-            name = parseIdentifier();
-        } else {
-            name = parseIdentifier();
         }
+        String name = parseIdentifier();
         return new Protocol.PFilterMapping(fdb, name, joins,
                 spanOf(fS, pos - 1));
     }
@@ -2106,99 +2086,65 @@ public final class MappingProtocolParser implements TokenStreamCursor {
                 pk.add(parseIdentifier());
             }
         }
-        List<Protocol.PRelationFnPropertyMapping> props = new ArrayList<>();
-        while (!atEnd() && peek() != TokenType.BRACE_CLOSE) {
-            int pS = pos;
-            boolean local = match(TokenType.PLUS);
-            int identTok = pos;
-            String prop = parseIdentifier();
-            SourceInfo propSpan = spanOf(identTok, pos - 1);
-            if (peek() == TokenType.PAREN_OPEN
-                    && peek(1)
-                            != TokenType.PAREN_CLOSE) {
-                // prop ( street: COL, ... ) — embedded with nested
-                // classless pms; span prop..close paren (probe
-                // relation-embedded)
-                advance();
-                List<Protocol.PRelationFnPropertyMapping> nested =
-                        new ArrayList<>();
-                while (!atEnd() && peek() != TokenType.PAREN_CLOSE) {
-                    int nS = pos;
-                    String nProp = parseIdentifier();
-                    SourceInfo nSpan = spanOf(nS, pos - 1);
-                    expect(TokenType.COLON);
-                    // a NESTED binding's RHS is a full row expression too —
-                    // `legalName: $src.firmName->toOne()` in
-                    // tests/mapping/union/relation. Reading only a bare
-                    // identifier here is the same gap the outer arm had.
-                    String nEnum = enumerationMappingId();
-                    String nBinding = bindingTransformerId();
-                    RelationBinding nb = relationBinding(
-                            TokenType.PAREN_CLOSE);
-                    nested.add(new Protocol.PRelationFnPropertyMapping(null,
-                            nBinding,
-                            nProp, nSpan, nb.column(), null, null, null, null,
-                            nEnum, nb.expr(), exprWrapper(nb, braceLine),
-                            spanOf(nS, pos - 1)));
-                    match(TokenType.COMMA);
-                }
-                int pClose = pos;
-                expect(TokenType.PAREN_CLOSE);
-                props.add(new Protocol.PRelationFnPropertyMapping(target,
-                        null,
-                        prop, propSpan, null, null, nested, null, id,
-                        null, null, null, spanOf(pS, pClose)));
-                match(TokenType.COMMA);
-                continue;
-            }
-            if (peek() == TokenType.PAREN_OPEN) {
-                // prop () Inline [set] (probe relation-inline)
-                advance();
-                expect(TokenType.PAREN_CLOSE);
-                if (!(peek() == TokenType.INLINE)) {
-                    throw error("expected Inline after ()");
-                }
-                advance();
-                expect(TokenType.BRACKET_OPEN);
-                String setId = parseSetId();
-                int bClose = pos;
-                expect(TokenType.BRACKET_CLOSE);
-                props.add(new Protocol.PRelationFnPropertyMapping(target,
-                        null,
-                        prop, propSpan, null, setId, null, null, id,
-                        null, null, null, spanOf(pS, bClose)));
-                match(TokenType.COMMA);
-                continue;
-            }
-            expect(TokenType.COLON);
-            Protocol.PLocalProp lp = null;
-            if (local) {
-                // +prop: Type[m]: COL — local SI = the IDENT, pm span
-                // includes the '+', class KEPT (probe relation-extras)
-                String type = Protocol.unquotePath(parseQualifiedName());
-                MultBounds mb = parseLongMultBounds();
-                expect(TokenType.BRACKET_CLOSE);
-                lp = new Protocol.PLocalProp(type, mb.lower(), mb.upper(), propSpan);
-                expect(TokenType.COLON);
-            }
-            // `prop: EnumerationMapping <id>: <rhs>` — the id is required,
-            // exactly as everywhere else (see #enumerationMappingId).
-            String enumId = enumerationMappingId();
-            String bindingId = bindingTransformerId();
-            RelationBinding rb = relationBinding(TokenType.BRACE_CLOSE);
-            props.add(new Protocol.PRelationFnPropertyMapping(target,
-                    bindingId, prop,
-                    propSpan, rb.column(), null, null, lp, id, enumId,
-                    rb.expr(), exprWrapper(rb, braceLine),
-                    spanOf(pS, pos - 1)));
-            match(TokenType.COMMA);
-        }
+        List<Protocol.PRelationFnPropertyMapping> props =
+                relationProperties(target, id, braceLine, TokenType.BRACE_CLOSE);
         int close = pos;
         expect(TokenType.BRACE_CLOSE);
         return new Protocol.PClassMappingRelation(target, id, extendsId,
                 pk, props,
                 desc, fnSpan, srcLambda,
                 root, spanOf(memberStart, close));
+    }
+
+    /** A relation class mapping's property lines, up to {@code close}: each bound to a column or a row expression
+     *  (where {@code +} may declare a local property), embedded ({@code prop ( lines )}, which nest and name no class or
+     *  set of their own) or inlined ({@code prop () Inline [set]}). */
+    private List<Protocol.PRelationFnPropertyMapping> relationProperties(@com.legend.base.Nullable String target,
+            @com.legend.base.Nullable String id, int braceLine, TokenType close) {
+        List<Protocol.PRelationFnPropertyMapping> props = new ArrayList<>();
+        if (peek() == close) {
+            return props;
+        }
+        do {
+            int pS = pos;
+            boolean local = match(TokenType.PLUS);
+            int identTok = pos;
+            String prop = parseIdentifier();
+            SourceInfo propSpan = spanOf(identTok, pos - 1);
+            if (!local && match(TokenType.PAREN_OPEN)) {
+                List<Protocol.PRelationFnPropertyMapping> nested =
+                        relationProperties(null, null, braceLine, TokenType.PAREN_CLOSE);
+                expect(TokenType.PAREN_CLOSE);
+                String inlined = null;
+                if (nested.isEmpty() && match(TokenType.INLINE)) {
+                    expect(TokenType.BRACKET_OPEN);
+                    inlined = parseSetId();
+                    expect(TokenType.BRACKET_CLOSE);
+                }
+                props.add(new Protocol.PRelationFnPropertyMapping(target, null, prop, propSpan, null, inlined,
+                        inlined == null ? nested : null, null, id, null, null, null, spanOf(pS, pos - 1)));
+            } else {
+                expect(TokenType.COLON);
+                Protocol.PLocalProp lp = null;
+                if (local) {
+                    // +prop: Type[m]: COL — local SI = the IDENT, pm span
+                    // includes the '+', class KEPT (probe relation-extras)
+                    String type = Protocol.unquotePath(parseQualifiedName());
+                    MultBounds mb = parseLongMultBounds();
+                    expect(TokenType.BRACKET_CLOSE);
+                    lp = new Protocol.PLocalProp(type, mb.lower(), mb.upper(), propSpan);
+                    expect(TokenType.COLON);
+                }
+                // `prop: EnumerationMapping <id>: <rhs>` — the id is required,
+                // exactly as everywhere else (see #enumerationMappingId).
+                String enumId = enumerationMappingId();
+                String bindingId = bindingTransformerId();
+                RelationBinding rb = relationBinding(close);
+                props.add(new Protocol.PRelationFnPropertyMapping(target, bindingId, prop, propSpan, rb.column(),
+                        null, null, lp, id, enumId, rb.expr(), exprWrapper(rb, braceLine), spanOf(pS, pos - 1)));
+            }
+        } while (match(TokenType.COMMA));
+        return props;
     }
 
     /** The valueFn WRAPPER span for an expression binding: the RHS columns
@@ -2764,17 +2710,11 @@ public final class MappingProtocolParser implements TokenStreamCursor {
                 throw error("Relation assertion must be ONE element");
             }
             match(TokenType.SEMI_COLON);
-            // assertion expected spans run (braceLine, braceCol+2) ..
-            // (semiLine-1, semiCol) — probe relation-rows; DATA elements
-            // keep path..semi
+            // DATA elements keep path..semi; an assertion's expected one takes the engine's reparse span
             Protocol.PRelationElement re = rels.get(0);
-            SourceInfo es = SourceInfo.parsed(re.sourceInformation());
             Protocol.PRelationElement shifted =
                     new Protocol.PRelationElement(re.columns(), re.paths(),
-                            re.rows(), new SourceInfo("",
-                                    tokens.startLine(braceTok),
-                                    tokens.startColumn(braceTok) + 2,
-                                    es.endLine() - 1, es.endColumn()));
+                            re.rows(), assertionSpan(re, braceTok));
             return new Protocol.PTestAssertion(assertId, shifted,
                     new SourceInfo("", tokens.startLine(rTok),
                             tokens.startColumn(rTok), ri.endLine(),
@@ -2897,6 +2837,19 @@ public final class MappingProtocolParser implements TokenStreamCursor {
      *  the closing }#'s, {@code contentStart}/{@code contentEnd} the content's offsets in the document. */
     record IslandBlock(TokenStream tokens, int endLine,
             int endColumn, int contentStart, int contentEnd) { }
+
+    /** The span legend-engine gives the one relation it reads out of an assertion's island: where the island's trimmed
+     *  content, which is the relation from its first character to its {@code ;}, lands when read again from the
+     *  {@code #{}. It starts two columns past the brace; it ends on the brace's line plus the relation's line breaks, at
+     *  the {@code ;} (past the brace's own columns where the relation is one line). */
+    SourceInfo assertionSpan(Protocol.PRelationElement relation, int braceTok) {
+        SourceInfo read = SourceInfo.parsed(relation.sourceInformation());
+        int line = tokens.startLine(braceTok);
+        int column = tokens.startColumn(braceTok);
+        int breaks = read.endLine() - read.startLine();
+        return new SourceInfo("", line, column + 2, line + breaks,
+                breaks == 0 ? read.endColumn() - read.startColumn() + 1 + column + 3 : read.endColumn());
+    }
 
     IslandBlock readIsland() {
         expect(TokenType.ISLAND_OPEN);
@@ -3154,8 +3107,8 @@ public final class MappingProtocolParser implements TokenStreamCursor {
                 shiftedMember);
     }
 
-    /** One aggregate lambda expr — spans ride a CONSTANT -1 line shift
-     *  (probe agg-off): pad-relex the slice one line short. */
+    /** One aggregate lambda expr, lexed where it stands — its spans ride a CONSTANT line shift (probe agg-off):
+     *  upstream reads it from the line of its {@code ~modelOperation}. */
     private com.legend.protocol.spec.ValueSpecification parseAggLambda() {
         int eS = pos;
         int depth = 0;
@@ -3175,18 +3128,9 @@ public final class MappingProtocolParser implements TokenStreamCursor {
             }
             advance();
         }
-        StringBuilder padded = new StringBuilder();
-        for (int i = 1; i < tokens.startLine(eS) - aggLambdaShift; i++) {
-            padded.append('\n');
-        }
-        for (int i = 1; i < tokens.startColumn(eS); i++) {
-            padded.append(' ');
-        }
-        padded.append(tokens.source(), tokens.start(eS),
-                tokens.end(pos - 1));
         List<com.legend.protocol.spec.ValueSpecification> body =
                 SpecParser.parseCodeBlock(
-                        com.legend.lexer.Lexer.tokenize(padded.toString()),
+                        tokens.lexRange(tokens.start(eS), tokens.end(pos - 1), aggLambdaShift),
                         dialect);
         if (body.size() != 1) {
             throw error("aggregate lambda must be ONE expression");
@@ -3250,11 +3194,8 @@ public final class MappingProtocolParser implements TokenStreamCursor {
             p = eol + 1;
             while (semiPos < 0 && p < end) {
                 int rEol = lineEnd(src, p, end);
+                // a blank line is a row of one empty cell, as legend-engine's grammar has it
                 String line = src.substring(p, rEol).strip();
-                if (line.isEmpty()) {
-                    p = rEol + 1;
-                    continue;
-                }
                 boolean last = line.endsWith(";");
                 if (last) {
                     semiPos = p + src.substring(p, rEol).lastIndexOf(';');

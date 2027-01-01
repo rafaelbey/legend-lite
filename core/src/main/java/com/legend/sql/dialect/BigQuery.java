@@ -16,12 +16,14 @@ import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 
+import static com.legend.sql.dialect.ExplosionMarkers.exploded;
 import static com.legend.sql.dialect.ExplosionMarkers.explodedRead;
 import static com.legend.sql.dialect.ExplosionMarkers.isMarker;
 import static com.legend.sql.dialect.ExplosionMarkers.isUnnest;
 import static com.legend.sql.dialect.ExplosionMarkers.markerColumn;
 import static com.legend.sql.dialect.ExplosionMarkers.nullList;
 import static com.legend.sql.dialect.ExplosionMarkers.nullOverNullList;
+import static com.legend.sql.dialect.ExplosionMarkers.oneList;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -112,6 +114,12 @@ public class BigQuery extends AnsiSqlRenderer {
     // Session and structure
     // ==================================================================
 
+    /** {@inheritDoc} Its {@code TIMESTAMP}'s (measured); its {@code DATETIME}'s takes no zone, {@code Z} neither. */
+    @Override
+    protected boolean readsZonedText() {
+        return true;
+    }
+
     /** {@inheritDoc} 6: its {@code DATETIME} keeps microseconds (a literal of nine digits is refused, measured) (S181, A7, 2026-11-10). */
     @Override
     protected int literalFractionDigits() {
@@ -176,6 +184,11 @@ public class BigQuery extends AnsiSqlRenderer {
     @Override
     public List<String> sessionSetup() {
         return List.of();
+    }
+
+    @Override
+    public BatchLanding batchLanding() {
+        return new BigQueryBatchLanding();
     }
 
     /** No native pivot is used: a static pivot is emulated by the carrier strategies (GROUP BY with one filtered
@@ -329,6 +342,9 @@ public class BigQuery extends AnsiSqlRenderer {
      */
     @Override
     protected SqlWriter select(SqlWriter writer, SqlSelect s, int depth) {
+        if (isMarker(s) && unnestedItself(exploded(s)) != null) {
+            return select(writer, elementsInOrder(s, "__e" + depth), depth);
+        }
         if (isMarker(s)) {
             String alias = "__u" + depth;
             boolean aligned = s.outputs().size() == s.projections().size();
@@ -364,6 +380,29 @@ public class BigQuery extends AnsiSqlRenderer {
             modeCounts.pop();
             laterals.pop();
         }
+    }
+
+    /** A select that only explodes one list: its elements, in its order. */
+    private static SqlSelect elementsInOrder(SqlSelect marker, String alias) {
+        SqlSelect.Projection p = marker.projections().get(0);
+        SqlExpr list = ((SqlExpr.Call) p.expr()).args().get(0);
+        String element = markerColumn(p);
+        SqlSource elements = new SqlSource.ListElements(list, alias,
+                new com.legend.sql.OutputCol(element, java.util.Objects.requireNonNull(listElement(list)), true),
+                new com.legend.sql.OutputCol("__p", SqlType.Scalar.BIGINT, false));
+        SqlType slot = marker.outputs().size() == 1 ? marker.outputs().get(0).type()
+                : p.out() != null ? p.out().type() : null;
+        return new SqlSelect(List.of(new SqlSelect.Projection(explodedRead(alias, p, slot), element, p.out())), false,
+                elements, null, List.of(), null, null,
+                List.of(SqlSelect.SortKey.asc(SqlExpr.Column.derived(alias, "__p"))), null, null, List.of());
+    }
+
+    /** The one list a marker explodes, where it is unnested itself, or null. A list of scalars only: a struct's fields
+     *  are in scope beside it, and one of its own name hides it. */
+    private static @com.legend.base.Nullable SqlExpr unnestedItself(Map<String, SqlExpr> exploded) {
+        SqlExpr list = oneList(exploded);
+        SqlType element = list == null ? null : listElement(list);
+        return element instanceof SqlType.Scalar || element instanceof SqlType.Decimal ? list : null;
     }
 
     /** Per select being written, each MODE in it (a grouped reducer, or a window call) and the column counting its
@@ -600,46 +639,47 @@ public class BigQuery extends AnsiSqlRenderer {
             lateralsOf(j.left(), into);
             lateralsOf(j.right(), into);
         } else if (src instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect m && isMarker(m)) {
-            Map<String, SqlExpr> cols = new LinkedHashMap<>();
-            for (SqlSelect.Projection p : m.projections()) {
-                cols.put(markerColumn(p), ((SqlExpr.Call) p.expr()).args().get(0));
-            }
-            into.put(sub.alias(), cols);
+            into.put(sub.alias(), exploded(m));
         }
     }
 
-    /** An exploded column's read, its list's element at the marker's position, or null for any other column. */
+    /** An exploded column's read, or null for any other column. */
     private SqlWriter.@com.legend.base.Nullable Piece explodedColumn(SqlExpr.Column c) {
         for (Map<String, Map<String, SqlExpr>> scope : laterals) {
             if (c.table() != null) {
                 Map<String, SqlExpr> cols = scope.get(c.table());
                 if (cols != null && cols.containsKey(c.name())) {
-                    return element(c, java.util.Objects.requireNonNull(cols.get(c.name()), "list"), c.table());
+                    return element(c, cols, c.table());
                 }
             } else {
                 List<Map.Entry<String, Map<String, SqlExpr>>> owners = scope.entrySet().stream()
                         .filter(e -> e.getValue().containsKey(c.name())).toList();
                 if (owners.size() == 1) {
-                    return element(c, java.util.Objects.requireNonNull(owners.get(0).getValue().get(c.name()), "list"),
-                            owners.get(0).getKey());
+                    return element(c, owners.get(0).getValue(), owners.get(0).getKey());
                 }
             }
         }
         return null;
     }
 
-    /** {@code xs[SAFE_OFFSET(position)]}; a NULL list's element is its type's NULL (a bare NULL is an INT64 here). */
-    private SqlWriter.Piece element(SqlExpr.Column c, SqlExpr xs, String position) {
+    /** The element of a list unnested itself, else {@code xs[SAFE_OFFSET(position)]}; a NULL list's element is its
+     *  type's NULL (a bare NULL is an INT64 here). */
+    private SqlWriter.Piece element(SqlExpr.Column c, Map<String, SqlExpr> cols, String marker) {
+        if (unnestedItself(cols) != null) {
+            return w -> w.append(aliasIdent(marker));
+        }
+        SqlExpr xs = java.util.Objects.requireNonNull(cols.get(c.name()), "list");
         if (nullList(xs)) {
             SqlType t = typeOf(c);
             return t == null ? w -> w.append("NULL") : w -> w.append("CAST(NULL AS " + castTypeName(t) + ")");
         }
-        return w -> w.expr(xs, 0).append("[SAFE_OFFSET(").append(aliasIdent(position)).append(")]");
+        return w -> w.expr(xs, 0).append("[SAFE_OFFSET(").append(aliasIdent(marker)).append(")]");
     }
 
-    /** A marker's positions: {@code UNNEST(GENERATE_ARRAY(0, n - 1))} over its longest list (DuckDB's parallel UNNEST
-     *  pads the shorter with NULL; a NULL list is none); a lateral one joins its left side correlated (CROSS JOIN
-     *  UNNEST, or LEFT JOIN UNNEST keeping an empty list's row). Any other lateral derived table is {@link #lateral}. */
+    /** A marker's one list unnested, or its positions: {@code UNNEST(GENERATE_ARRAY(0, n - 1))} over its longest list
+     *  (DuckDB's parallel UNNEST pads the shorter with NULL; a NULL list is none); a lateral one joins its left side
+     *  correlated (CROSS JOIN UNNEST, or LEFT JOIN UNNEST keeping an empty list's row). Any other lateral derived table
+     *  is {@link #lateral}. */
     @Override
     protected SqlWriter source(SqlWriter writer, SqlSource src, int depth) {
         if (src instanceof SqlSource.Join j && j.right() instanceof SqlSource.Subselect sub && isMarker(sub.inner())
@@ -649,11 +689,11 @@ public class BigQuery extends AnsiSqlRenderer {
             }
             source(writer, j.left(), depth);
             nl(writer, depth).append(j.kind() == SqlSource.Join.Kind.LEFT_LATERAL ? "LEFT JOIN " : "CROSS JOIN ")
-                    .piece(positions((SqlSelect) sub.inner())).append(" AS ").append(aliasIdent(sub.alias()));
+                    .piece(unnested((SqlSelect) sub.inner())).append(" AS ").append(aliasIdent(sub.alias()));
             return j.kind() == SqlSource.Join.Kind.LEFT_LATERAL ? writer.append(" ON TRUE") : writer;
         }
         if (src instanceof SqlSource.Subselect sub && isMarker(sub.inner())) {
-            return writer.piece(positions((SqlSelect) sub.inner())).append(" AS ").append(aliasIdent(sub.alias()));
+            return writer.piece(unnested((SqlSelect) sub.inner())).append(" AS ").append(aliasIdent(sub.alias()));
         }
         if (src instanceof SqlSource.Join j && (j.kind() == SqlSource.Join.Kind.CROSS_LATERAL
                 || j.kind() == SqlSource.Join.Kind.LEFT_LATERAL)) {
@@ -695,7 +735,11 @@ public class BigQuery extends AnsiSqlRenderer {
         return writer;
     }
 
-    private static SqlWriter.Piece positions(SqlSelect m) {
+    private static SqlWriter.Piece unnested(SqlSelect m) {
+        SqlExpr one = unnestedItself(exploded(m));
+        if (one != null) {
+            return w -> w.append("UNNEST(").expr(one, 0).append(")");
+        }
         List<SqlExpr> lists = m.projections().stream().map(p -> ((SqlExpr.Call) p.expr()).args().get(0))
                 .filter(xs -> !nullList(xs)).toList();
         return w -> {
@@ -1665,8 +1709,7 @@ public class BigQuery extends AnsiSqlRenderer {
             case ERROR -> raiseEnvelope(writer, c.args(), "ERROR");
             case FLOAT_TO_TEXT -> floatToText(writer, c.args().get(0));
             case FLOAT_FULL_TEXT -> castAs(writer, c.args().get(0), "STRING");   // its own cast: SqlFn's javadoc
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
-                    throw expandedFirst(c);
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF -> throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case HASH -> hashSigned(writer, c.args());
             case ROUND -> roundHalfEven(writer, c.args());
@@ -1676,6 +1719,7 @@ public class BigQuery extends AnsiSqlRenderer {
             case PURE_SPLIT_PART -> splitPartCall(writer, c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1785,11 +1829,12 @@ public class BigQuery extends AnsiSqlRenderer {
             // printf-like as DuckDB's: %d takes an INT64, %s a STRING on both (measured)
             case FORMAT -> format(writer, a);
             case JARO_WINKLER -> throw wall(c.fn(), "BigQuery has no Jaro-Winkler similarity");
+            case ASKED_BEFORE -> throw askedNothingBefore();
             case CURRENT_USER_FN -> writer.append("SESSION_USER()");
 
             // ---- temporal
             case TODAY -> writer.append("CURRENT_DATE()");
-            case NOW -> writer.append(typeOf(c) == SqlType.Scalar.TIMESTAMPTZ ? "CURRENT_TIMESTAMP()"
+            case NOW, CLOCK -> writer.append(typeOf(c) == SqlType.Scalar.TIMESTAMPTZ ? "CURRENT_TIMESTAMP()"
                     : "CURRENT_DATETIME()");
             // an offset or a 'Z' converts to UTC, a naive text reads as UTC (DuckDB's cast)
             case PARSE_DATE -> writer.append("DATETIME(CAST(").expr(a.get(0), 0).append(" AS TIMESTAMP))");
@@ -2803,7 +2848,8 @@ public class BigQuery extends AnsiSqlRenderer {
     }
 
     /** Pure round is half-EVEN: ROUND(x, n, 'ROUND_HALF_EVEN') exists over NUMERIC and BIGNUMERIC only (measured), so
-     *  the value is a BIGNUMERIC (a FLOAT64's shortest decimal: 2.675 rounds to 2.68, as DuckDB's round_even does). */
+     *  the value is a BIGNUMERIC (a FLOAT64's shortest decimal: 2.675 rounds to 2.68, as DuckDB 1's round_even did;
+     *  DuckDB 2's rounds the double's exact value, 2.67: register duckdb-2-round-of-a-double). */
     @Override
     protected SqlWriter roundHalfEven(SqlWriter writer, List<SqlExpr> a) {
         writer.append("ROUND(CAST(").expr(a.get(0), 0).append(" AS BIGNUMERIC), ");
@@ -2903,6 +2949,8 @@ public class BigQuery extends AnsiSqlRenderer {
             case VARIANCE -> aggregate(unordered(writer, r), "VARIANCE", r);
             case STDDEV -> aggregate(unordered(writer, r), "STDDEV", r);
             case WAVG, HASH_LIST, IS_DISTINCT_MARK, UNIQUE_VALUE_ONLY -> throw loweringMarker(r);
+            // lite's ema, an ordered window's: no spelling here yet
+            case EMA -> throw unspelled(r);
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
             case ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE,
                  NTH_VALUE -> throw windowFunction(r);
@@ -3186,8 +3234,7 @@ public class BigQuery extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("TO_JSON(IFNULL(ARRAY_AGG(TO_JSON(").expr(j.value(), 0).append(")");
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ",
-                    (w, k) -> w.piece(orderKey(x -> x.expr(k.expr(), 0), !k.desc(), false)));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.piece(aggregateKey(k)));
         }
         return writer.append("), ARRAY<JSON>[]))");
     }
@@ -3241,6 +3288,7 @@ public class BigQuery extends AnsiSqlRenderer {
         return switch (ddl) {
             case com.legend.sql.SqlDdl.CreateTable ct -> {
                 StringBuilder sb = new StringBuilder(ct.temporary() ? "CREATE TEMP TABLE " : "CREATE TABLE ")
+                        .append(ct.ifNotExists() ? "IF NOT EXISTS " : "")
                         .append(qualified(ct.schema(), ct.table(), ct.quoting())).append(" (");
                 List<String> keys = new ArrayList<>();
                 for (int i = 0; i < ct.columns().size(); i++) {
@@ -3262,6 +3310,7 @@ public class BigQuery extends AnsiSqlRenderer {
                     + storedName(cs.schema(), cs.quoted()) + ";";
             case com.legend.sql.SqlDdl.DropSchema ds -> "DROP SCHEMA IF EXISTS " + storedName(ds.schema(), ds.quoted())
                     + " CASCADE;";
+            case com.legend.sql.SqlDdl.Kept k -> throw notRendered(k);
         };
     }
 

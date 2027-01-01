@@ -40,21 +40,29 @@ public final class RelationalTypeInference {
     public static @com.legend.base.Nullable RelationalDataType infer(RelationalOperation op,
             @com.legend.base.Nullable DatabaseDefinition db,
             @com.legend.base.Nullable StoreLookups ctx) {
+        return infer(op, db, ctx, null);
+    }
+
+    /** {@code path}: the views' columns gone into to reach {@code op}. */
+    private static @com.legend.base.Nullable RelationalDataType infer(RelationalOperation op,
+            @com.legend.base.Nullable DatabaseDefinition db,
+            @com.legend.base.Nullable StoreLookups ctx,
+            @com.legend.base.Nullable ViewColumnPath path) {
         return switch (op) {
             case RelationalOperation.ColumnRef c ->
-                    columnType(db, ctx, c.databaseName(), c.table(), c.column());
+                    columnType(db, ctx, c.databaseName(), c.table(), c.column(), path);
             case RelationalOperation.FunctionCall f -> switch (
                     f.name().toLowerCase(java.util.Locale.ROOT)) {
                 // aggregates carry their argument's type (engine
                 // inferDynaFunctionReturnType: max/min/sum/avg family)
                 case "max", "min", "distinct" ->
                         f.args().isEmpty() ? null
-                                : infer(f.args().get(0), db, ctx);
+                                : infer(f.args().get(0), db, ctx, path);
                 // sum/avg PROMOTE float-family to DOUBLE (engine
                 // inferDynaFunctionReturnType aggregation rule)
                 case "sum", "average" -> {
                     RelationalDataType at = f.args().isEmpty() ? null
-                            : infer(f.args().get(0), db, ctx);
+                            : infer(f.args().get(0), db, ctx, path);
                     yield at instanceof RelationalDataType.Float_
                             || at instanceof RelationalDataType.Real
                             ? new RelationalDataType.Double_() : at;
@@ -75,13 +83,13 @@ public final class RelationalTypeInference {
                 case "substring", "left", "right", "trim", "ltrim",
                         "rtrim", "toupper", "tolower", "upper", "lower" ->
                         f.args().isEmpty() ? null
-                                : infer(f.args().get(0), db, ctx);
+                                : infer(f.args().get(0), db, ctx, path);
                 case "position", "length", "charindex", "locate",
                         "indexof" -> new RelationalDataType.Integer_();
                 case "sub" -> {
                     RelationalDataType acc2 = null;
                     for (var arg : f.args()) {
-                        acc2 = safe(acc2, infer(arg, db, ctx));
+                        acc2 = safe(acc2, infer(arg, db, ctx, path));
                     }
                     yield acc2 == null
                             ? new RelationalDataType.Integer_() : acc2;
@@ -94,7 +102,7 @@ public final class RelationalTypeInference {
                 case "concat", "group_concat" -> {
                     int size = 0;
                     for (var arg : f.args()) {
-                        RelationalDataType at2 = infer(arg, db, ctx);
+                        RelationalDataType at2 = infer(arg, db, ctx, path);
                         if (at2 instanceof RelationalDataType.Varchar v2) {
                             size += v2.size();
                         } else if (at2 instanceof RelationalDataType.Char_ c2) {
@@ -108,11 +116,11 @@ public final class RelationalTypeInference {
                 case "case" -> {
                     RelationalDataType acc = null;
                     for (int i = 1; i < f.args().size(); i += 2) {
-                        acc = safe(acc, infer(f.args().get(i), db, ctx));
+                        acc = safe(acc, infer(f.args().get(i), db, ctx, path));
                     }
                     if (f.args().size() % 2 == 1) {
                         acc = safe(acc, infer(
-                                f.args().get(f.args().size() - 1), db, ctx));
+                                f.args().get(f.args().size() - 1), db, ctx, path));
                     }
                     yield acc;
                 }
@@ -121,7 +129,7 @@ public final class RelationalTypeInference {
                 case "plus", "minus", "times", "divide" -> {
                     RelationalDataType acc = null;
                     for (var arg : f.args()) {
-                        acc = safe(acc, infer(arg, db, ctx));
+                        acc = safe(acc, infer(arg, db, ctx, path));
                     }
                     yield acc;
                 }
@@ -142,9 +150,9 @@ public final class RelationalTypeInference {
                         sub = jdb;
                     }
                 }
-                yield infer(j.terminal(), sub, ctx);
+                yield infer(j.terminal(), sub, ctx, path);
             }
-            case RelationalOperation.Group g -> infer(g.inner(), db, ctx);
+            case RelationalOperation.Group g -> infer(g.inner(), db, ctx, path);
             case RelationalOperation.Literal l -> switch (l.value()) {
                 case String str ->
                         new RelationalDataType.Varchar(str.length());
@@ -258,7 +266,7 @@ public final class RelationalTypeInference {
             @com.legend.base.Nullable DatabaseDefinition scope,
             @com.legend.base.Nullable StoreLookups ctx,
             @com.legend.base.Nullable String opDb,
-            String table, String column) {
+            String table, String column, @com.legend.base.Nullable ViewColumnPath path) {
         DatabaseDefinition db = scope;
         if (opDb != null && ctx != null) {
             db = ctx.findDatabase(opDb).orElse(db);
@@ -280,7 +288,7 @@ public final class RelationalTypeInference {
         if (view.isPresent()) {
             for (var cm : view.get().columnMappings()) {
                 if (cm.name().equals(column)) {
-                    return infer(cm.expression(), db, ctx);
+                    return infer(cm.expression(), db, ctx, ViewColumnPath.into(cm, view.get(), dbFqn, path));
                 }
             }
         }

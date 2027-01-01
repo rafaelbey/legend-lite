@@ -586,8 +586,7 @@ public final class SourceSubst {
                 yield new NewInstance(ni.className(), ni.typeArguments(), props);
             }
             case NewInstanceCast nc -> new NewInstanceCast(nc.className(),
-                    nc.typeArguments(), subst(nc.src(), env, renames, call),
-                    nc.targetSetId());
+                    nc.typeArguments(), subst(nc.src(), env, renames, call));
             // a folded quote/eval carrier is a CLOSED term (built from
             // literals — no free variables); substituting through it would
             // re-fold its own original

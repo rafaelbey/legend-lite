@@ -222,3 +222,65 @@ retired on 2026-11-06 with the package they judged, the Java lexer
 > `core/README.md` has its **own** 12-invariant list, also cited by number from
 > code (`TypedElement.java:11`, `Type.java:16` cite "core/README invariant 11").
 > The two lists are separate. Do not merge or renumber either.
+
+## Amended 2026-11-16, and again 2026-12-18: invariant 3 for a runtime whose statements are not SQL text (Deephaven)
+
+The user's ruling of 2026-11-16 (`docs/TENET_CHARTER.md` A3; `docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md`), carried by the
+Deephaven branch (`claude/deephaven-3-browser`; in `AGENTS.md`'s invariant 3 there until main's terse rewrite of
+2026-12-10, moved to this file on the branch the same day): **every request a runtime sends is one the plan declares;
+the runtime chooses only when.** Amended by the user on 2026-12-18 ("Yes write the amendment and then implement it":
+`docs/designs/2026-12-17-deephaven-statement-request.md`, its amendment) and brought to `main` with the tab's session
+(unit 4, #348, of phase 2 of `docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`): **a runtime sends only the plan's statements;
+its driver sends its protocol's own messages (sign in, keep alive, read, release, close), which decide no answer.** A
+statement's request is sent as the planner wrote it, its session's ids written into the places the plan lists, as a `?`
+is bound; the driver chooses only when (a table's release; its rows fetched once, or followed live, published under a
+shared name by a message of the driver's own, from the landing's phase 3); it is given no planner, encodes no statement
+and reads no type to plan with (`DeephavenRequests`, on the branch until 2026-12-18 `DeephavenSteps`; witnessed byte for
+byte by `engine-client/test/deephaven-session.test.ts`).
+
+## Amended 2026-12-23: invariant 3's list gains a fourth case, (d) a clashed write's rerun
+
+On the user's word, with the shared DuckDB file (`docs/designs/2026-12-20-commons-pool.md`, departures (g) and (l)).
+They had asked: "what if we catch and retry a few times then throw if can't retry in short time", and answered "Yes" to
+the design built on it, then "Yes" to adding it to the documents that state the list.
+
+(d) **a clashed write's rerun**: DuckDB refuses the second of two writes that change one row at once and rolls it back
+whole; exec sends the plan's own statements again from the first, in a new transaction, six times at most
+(`ProgramRunner.bracketed`, `Statements.clashed`). It writes no text, and applies and tells nothing twice.
+`docs/TENET_CHARTER.md` A3 says what and why.
+
+## Amended 2026-12-28: case (d) is one rule for every database, and a catalog of Iceberg tables is on its list
+
+The user: "We have a row for retry on query already - should they be generalized to retrying on exec in general?  Or two
+specific rows better?" Offered one rule, narrower than any failure, they answered "I'm okay with these". When a database
+refuses a plan's change only because someone else changed the same thing first, exec sends that plan again from its
+start, six times at most. What counts as a clash is a fixed list for each database: today, DuckDB files and Iceberg
+catalogs. `docs/TENET_CHARTER.md` A3 (d) has it in full.
+
+The same day, of signing in to a catalog: "we need to make sure like everything else that java, JS, and python all do the
+same thing on exec". So the planner writes those statements into the plan, with a `?` for each value, and a runner binds
+the values and sends them.
+
+## Added 2026-12-27: invariant 9, a view and a data product read only what lite loads
+
+The user, 2026-12-26: "We should refuse matview and data product on anything we don't own/load ourselves that should
+stay an invariant / For everything else it should just work exactly like any query lite can run". Of views they had said
+it on 2026-12-24 ("6 refuse", to "Views over tables lite did not load: refused in the first version unless you want
+them"); this makes it the rule for both.
+
+**A materialized view and a data product read only tables that an ingest of the model makes,** however their function
+comes to one: written (`#>{db.table}#`), in SQL, through a store's own view, a function, another access point, a class,
+a link between classes, or a class made of a function's rows. Lite loaded such a table, so it knows which batches the
+table holds and what stood in it at each; of any other it knows neither, so a view of it could not be computed again and
+a data product's readers could not be told what they read.
+
+- **Where it is said, by name** ("the table BOOK of desk::Store, which no ingest makes"): of a data product when its
+  deployment is checked, when it is read there and when it is deployed; of a view when it is read and when it is
+  refreshed, and, where its text names the table, when the model is compiled.
+- **What it does not touch:** a query, which reads any table lite can reach, a data product asked on an ordinary runtime
+  (no deployment) among them.
+- **What holds it:** `OnlyLoadedTablesTest`, ten ways to a table, each as a data product and as a view, over a table no
+  ingest makes (refused) and over one that an ingest does (taken). A new way for a function to come to a table joins
+  that list in the pull request that adds it.
+
+The design: `docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md`.

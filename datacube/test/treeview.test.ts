@@ -84,6 +84,17 @@ describe('assemble', () => {
     levels.get(requestKey({ level: (p as string[]).length + 1, parent: p }))
       ?.paths;
 
+  it('gives two groups that have one text each its own value', () => {
+    const levels = new Map<string, LevelData>([[requestKey({ level: 1, parent: [] }), {
+      request: { level: 1, parent: [] },
+      table: table([{ name: 'region', values: ['1', '1'] }, { name: 'total', values: [100, 7] }]),
+      paths: [['1'], ['1']],
+      truncated: false,
+    }]]);
+    const rows = flattenTree(TreeState.empty(false), 2, childrenOf(levels) as never);
+    assert.deepEqual(assemble(SNAPSHOT, rows, levels).columns.find((c) => c.name === 'total')?.values, [100, 7]);
+  });
+
   it('puts every row in display order with its own value', () => {
     const levels = fixture();
     const state = TreeState.empty(true).expand(['EMEA']);

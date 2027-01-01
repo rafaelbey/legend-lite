@@ -184,16 +184,31 @@ class StoreWritesTest {
     }
 
     @Test
+    void snowflakeWritesTheStandardInsertUpdateAndDelete() {
+        Snowflake sf = new Snowflake();
+        assertEquals("INSERT INTO \"T\" (\"ID\", \"NAME\", \"AGE\") SELECT \"s\".\"ID\" AS \"ID\", \"s\".\"NAME\" AS \"NAME\","
+                + " \"s\".\"AGE\" AS \"AGE\" FROM \"SRC\" AS \"s\";", oneLine(sf.render(insert())));
+        assertEquals("UPDATE \"T\" AS \"t0\" SET \"AGE\" = \"t0\".\"AGE\" + 1 WHERE \"t0\".\"ID\" > 1;",
+                oneLine(sf.render(update())));
+        assertEquals("DELETE FROM \"T\" AS \"t0\" WHERE \"t0\".\"ID\" = 3;", oneLine(sf.render(delete())));
+        refuses(sf, merge());
+    }
+
+    @Test
     void everyOtherDialectRefusesEachWrite() {
         for (SqlDialect d : List.<SqlDialect>of(new SQLite(), new MariaDb(), new MySql(), new Trino(), new ClickHouse(),
-                new Snowflake(), new Databricks(), new BigQuery())) {
+                new Databricks(), new BigQuery())) {
             for (SqlDml dml : List.<SqlDml>of(insert(), update(), delete(), merge())) {
-                DialectCapability refusal = assertThrows(DialectCapability.class, () -> d.render(dml),
-                        d.getClass().getSimpleName() + " " + dml.getClass().getSimpleName());
-                assertTrue(refusal.getMessage().contains(d.getClass().getSimpleName())
-                        && refusal.getMessage().contains("no spelling measured"), refusal.getMessage());
+                refuses(d, dml);
             }
         }
+    }
+
+    private static void refuses(SqlDialect d, SqlDml dml) {
+        DialectCapability refusal = assertThrows(DialectCapability.class, () -> d.render(dml),
+                d.getClass().getSimpleName() + " " + dml.getClass().getSimpleName());
+        assertTrue(refusal.getMessage().contains(d.getClass().getSimpleName())
+                && refusal.getMessage().contains("no spelling measured"), refusal.getMessage());
     }
 
     /** A rendered statement on one line (the query's layout newlines and indents folded). */

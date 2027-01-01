@@ -59,6 +59,14 @@ public sealed interface PropertyMapping
     /** The Pure property name being bound. */
     String propertyName();
 
+    /** The external-format Binding the value is read through ({@code profile: Binding b: [DB] T.JSON},
+     *  legend-engine's transformer; legend-pure's grammar has none), or null. The instance of a property of a class
+     *  comes out of that one value, so the rule that a class is mapped by a join says nothing of it. A property the
+     *  Binding is not read through yet is left out of its set, so a query that reads it is refused. */
+    default @com.legend.base.Nullable String binding() {
+        return null;
+    }
+
     /**
      * Plain column read: {@code propName: [DB] T.COL}.
      *
@@ -69,14 +77,21 @@ public sealed interface PropertyMapping
      *                      table)
      * @param table         table name
      * @param column        column name
+     * @param binding       the Binding the value is read through ({@link PropertyMapping#binding()}), or null
      */
-    record Column(String propertyName, String database, String table, String column)
+    record Column(String propertyName, String database, String table, String column,
+                  @com.legend.base.Nullable String binding)
             implements PropertyMapping {
         public Column {
             Objects.requireNonNull(propertyName, "Property name cannot be null");
             Objects.requireNonNull(database, "Database cannot be null");
             Objects.requireNonNull(table, "Table cannot be null");
             Objects.requireNonNull(column, "Column cannot be null");
+        }
+
+        /** A column read through no Binding. */
+        public Column(String propertyName, String database, String table, String column) {
+            this(propertyName, database, table, column, null);
         }
     }
 
@@ -176,17 +191,19 @@ public sealed interface PropertyMapping
      * @param terminalColumn   the column read after the pipe; typically a
      *                         {@link RelationalOperation.ColumnRef} but any
      *                         relational expression is permitted
+     * @param binding          the Binding the value is read through ({@link PropertyMapping#binding()}), or null
      */
     record JoinTerminalColumn(String propertyName, String database,
                               List<JoinChainElement> joins,
                               RelationalOperation terminalColumn,
-                              @com.legend.base.Nullable String enumMappingId, boolean enumMapped)
+                              @com.legend.base.Nullable String enumMappingId, boolean enumMapped,
+                              @com.legend.base.Nullable String binding)
             implements PropertyMapping {
 
         public JoinTerminalColumn(String propertyName, String database,
                                   List<JoinChainElement> joins,
                                   RelationalOperation terminalColumn) {
-            this(propertyName, database, joins, terminalColumn, null, false);
+            this(propertyName, database, joins, terminalColumn, null, false, null);
         }
 
         public JoinTerminalColumn {
@@ -212,12 +229,19 @@ public sealed interface PropertyMapping
      *
      * @param propertyName  Pure property name
      * @param expression    the value expression
+     * @param binding       the Binding the value is read through ({@link PropertyMapping#binding()}), or null
      */
-    record Expression(String propertyName, RelationalOperation expression)
+    record Expression(String propertyName, RelationalOperation expression,
+                      @com.legend.base.Nullable String binding)
             implements PropertyMapping {
         public Expression {
             Objects.requireNonNull(propertyName, "Property name cannot be null");
             Objects.requireNonNull(expression, "Expression cannot be null");
+        }
+
+        /** A value read through no Binding. */
+        public Expression(String propertyName, RelationalOperation expression) {
+            this(propertyName, expression, null);
         }
     }
 

@@ -21,8 +21,13 @@ import java.util.regex.Pattern;
  * warehouse grants a whole catalog ({@code GRANT USAGE ON CATALOG c TO r}; owners need none), and the
  * Postgres LOGIN ROLE IN THE DSN IS THE DATA SECURITY BOUNDARY: every user of the catalog reads what that
  * role may read. Give it SELECT on what the catalog should show and nothing else; the READ_ONLY attach
- * (DuckDB opens each query in a READ ONLY transaction) and the prepared statement (one statement only)
- * are a second wall, not the first.
+ * (DuckDB opens each query in a READ ONLY transaction), the prepared statement (one statement only) and
+ * the client's text as a subquery of the server's own SELECT ({@link #query}: Postgres parses one SELECT,
+ * and refuses anything else as it binds) are a second wall, not the first: a SELECT still does what the
+ * role may do in one ({@code set_config}, {@code pg_notify}). The subquery is the server's since DuckDB
+ * 2.0.1, whose extension runs a statement that answers no columns, where 1.5.5's refused it as it bound:
+ * a {@code SET}, a {@code DO}, a {@code LISTEN} and a {@code COPY ... TO PROGRAM}, which a read-only
+ * transaction does not refuse, ran (measured on Postgres 16, 2026-12-20, #405).
  *
  * <p>CANCEL: DuckDB's interrupt does not reach Postgres (measured: the query runs to completion). Each
  * statement leads with a comment {@code /* wh:<statementId> *}{@code /}; a cancel or a timeout cancels
@@ -111,9 +116,10 @@ final class Postgres {
     private static final Pattern STATEMENT_ID = Pattern.compile("[0-9a-f-]{36}");
 
     /**
-     * The DuckDB statement that runs the client's Postgres {@code sql}: tagged with the statement id, inside
-     * one string literal (its quotes doubled). A trailing {@code ;} is refused (the text is spliced into
-     * DuckDB's {@code COPY (SELECT ... FROM (<sql>) ...)}); a second statement is Postgres's to refuse.
+     * The DuckDB statement that runs the client's Postgres {@code sql}: tagged with the statement id, a
+     * subquery of the server's own SELECT (so Postgres parses one SELECT, whatever the client sent), inside
+     * one string literal (its quotes doubled). A trailing {@code ;} is refused (it cannot end a subquery); a
+     * second statement is the prepared statement's to refuse.
      */
     static String query(String sql, String statementId) {
         String body = sql.stripTrailing();
@@ -123,10 +129,9 @@ final class Postgres {
                     + " remove the trailing ';'");
         }
         if (body.indexOf('\0') >= 0) throw new IllegalArgumentException("the statement contains a NUL character");
-        // the trailing newline ends a final line comment, and the empty block comment keeps DuckDB from
-        // trimming that newline away: otherwise "-- ..." would swallow DuckDB's closing parenthesis
-        return "SELECT * FROM postgres_query('" + Attachment.ALIAS + "', '" + tag(statementId) + " "
-                + body.replace("'", "''") + "\n/**/')";
+        // the newline ends a final line comment, which would otherwise swallow the closing parenthesis
+        return "SELECT * FROM postgres_query('" + Attachment.ALIAS + "', '" + tag(statementId) + " SELECT * FROM ("
+                + body.replace("'", "''") + "\n) AS q')";
     }
 
     /**

@@ -379,8 +379,9 @@ final class HostJudge {
         // the order the operand answers them (census C12c, 2026-12-03: an executed serialize's values, a
         // print since that day, keep the multiset root an unsorted graph's values had: testexec.HostJudgments' D3)
         TypedSpec actual = args.get(1) instanceof com.legend.compiler.spec.typed.TypedPrinted p ? p.operand() : args.get(1);
+        // the arrays below the root are read from the side once it is planned (HostSides.planChecked)
         return new HostSides.Check(List.of(valueAsk(args.get(0), hook), valueAsk(args.get(1), hook)), new HostJudgment.Json(
-                com.legend.compiler.spec.OrderView.of(actual, letPrefix) == com.legend.compiler.spec.OrderView.INCIDENTAL));
+                JsonArrayOrder.root(com.legend.compiler.spec.OrderView.of(actual, letPrefix, hook))));
     }
 
 }

@@ -61,7 +61,7 @@ final class ChainedExists {
         TypedNavigate midNav = navStep(cs, midHead);
         if (midNav == null
                 || !(midNav.target() instanceof TypedGetAll midG)
-                || !sources.binds(cs.mappingFqn(), midG.classFqn())) {
+                || !sources.bindsTarget(cs, midNav)) {
             return null;
         }
         ClassSource mid = sources.navTarget(cs, midG.classFqn(), midNav, midHead);
@@ -69,7 +69,7 @@ final class ChainedExists {
         TypedNavigate leafNav = navStep(mid, leafHead);
         if (leafNav == null
                 || !(leafNav.target() instanceof TypedGetAll leafG)
-                || !sources.binds(cs.mappingFqn(), leafG.classFqn())) {
+                || !sources.bindsTarget(mid, leafNav)) {
             return null;
         }
         ClassSource t = sources.navTarget(mid, leafG.classFqn(), leafNav, leafHead);

@@ -84,8 +84,11 @@ public final class NativeFn {
          *  this member — the CoreFn parse-name rule, for the front-end forms
          *  the Typer reads before names resolve. */
         default boolean matches(String appliedName) {
-            return appliedName.equals(fqn()) || appliedName.equals(bareName())
-                    || appliedName.endsWith("::" + bareName());
+            // (no text is built: every written call is asked this of several members)
+            String bare = bareName();
+            int cut = appliedName.length() - bare.length();
+            return appliedName.equals(fqn()) || (appliedName.endsWith(bare) && (cut == 0
+                    || (cut >= 2 && appliedName.charAt(cut - 1) == ':' && appliedName.charAt(cut - 2) == ':')));
         }
     }
 
@@ -671,9 +674,16 @@ public final class NativeFn {
         public static Optional<SubtypeForm> of(@com.legend.base.Nullable com.legend.model.FunctionId id) {
             return id == null ? Optional.empty() : Optional.ofNullable(BY_ID.get(id));
         }
+
+        /** Whether {@code id} declares {@code subType} or {@code whenSubType}: a store reads either as the subtype's own
+         *  columns, absent on a row of another type. */
+        public static boolean isDowncast(@com.legend.base.Nullable com.legend.model.FunctionId id) {
+            SubtypeForm form = of(id).orElse(null);
+            return form == SUB_TYPE || form == WHEN_SUB_TYPE;
+        }
     }
 
-    /** forms single resolver / checker sites rewrite: tdsContains (EXISTS), variant get, alloyConfig, the from() mapping markers, the relational-mapper post-processor. */
+    /** forms single resolver / checker sites rewrite: tdsContains (EXISTS), variant get, alloyConfig, an execution environment's get and a data space's, the from() mapping markers, the relational-mapper post-processor. */
     public enum ResolverForm implements Member {
         // (with the compatibility doors' functions beside lite's, builtin.Comparisons.TDS_CONTAINS: the resolver
         // rewrites each as it rewrites lite's)
@@ -687,6 +697,10 @@ public final class NativeFn {
                 Pure.GET__VARIANT_0_1__STRING_1, Pure.GET__VARIANT_0_1__INTEGER_1),
         ALLOY_CONFIG("meta::pure::graphFetch::execution::alloyConfig",
                 Pure.ALLOY_CONFIG__4, Pure.ALLOY_CONFIG__5, Pure.ALLOY_CONFIG__6, Pure.ALLOY_CONFIG__7, Pure.ALLOY_CONFIG__8),
+        ENVIRONMENT_GET("meta::legend::service::get",
+                Pure.GET__EXECUTION_ENVIRONMENT_1__STRING_1, Pure.GET__EXECUTION_ENVIRONMENT_1__STRING_1__STRING_1),
+        DATA_SPACE_GET("meta::pure::metamodel::dataSpace::get",
+                Pure.GET__DATA_SPACE_1__STRING_1),
         WITH_MAPPING("meta::pure::mapping::withMapping",
                 Pure.WITH_MAPPING),
         WITH_CHAINED_MAPPINGS("meta::pure::mapping::withChainedMappings",
@@ -744,9 +758,7 @@ public final class NativeFn {
         OTHERWISE("meta::legend::lite::otherwise",
                 Pure.OTHERWISE__T_1__T_0_1),
         LEGACY_ASSOC_PREDICATE("meta::legend::lite::legacyAssocPredicate",
-                Pure.LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1, Pure.LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1),
-        LEGACY_LOCAL_PROPERTY("meta::legend::lite::legacyLocalProperty",
-                Pure.LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1);
+                Pure.LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1);
 
         private final String fqn;
         private final List<NativeFunctionDefinition> overloads;
@@ -1355,7 +1367,11 @@ public final class NativeFn {
                 m.putIfAbsent(g.property, g);
             }
             BY_PROPERTY = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(m));
+            EACH_PROPERTY = List.copyOf(BY_PROPERTY.values());
         }
+
+        /** {@link #BY_PROPERTY}'s accessors, one a property name. */
+        private static final List<RowGetter> EACH_PROPERTY;
 
         /** The accessor an APPLIED (bare) name spells, or empty. */
         public static Optional<RowGetter> of(@com.legend.base.Nullable String appliedName) {
@@ -1363,7 +1379,19 @@ public final class NativeFn {
                 return Optional.empty();
             }
             int cut = appliedName.lastIndexOf("::");
-            return Optional.ofNullable(BY_PROPERTY.get(cut < 0 ? appliedName : appliedName.substring(cut + 2)));
+            if (cut < 0) {
+                return Optional.ofNullable(BY_PROPERTY.get(appliedName));
+            }
+            // a full name's last part is read in place: every call the typer types is asked, and few are accessors
+            int from = cut + 2;
+            int length = appliedName.length() - from;
+            for (int i = 0; i < EACH_PROPERTY.size(); i++) {
+                RowGetter g = EACH_PROPERTY.get(i);
+                if (g.property.length() == length && appliedName.regionMatches(from, g.property, 0, length)) {
+                    return Optional.of(g);
+                }
+            }
+            return Optional.empty();
         }
 
         /** Whether {@code classFqn} is an ERASED ROW class — an owner of this

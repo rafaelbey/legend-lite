@@ -223,7 +223,9 @@ class EditionReadsLedgerTest {
             // edition package's calls from after the type-checker, uncounted until OutsideAStoreQuery and OfTheDatabase
             // were carriers -- the theme-E spike's 7 (docs/records/spike-theme-e-2026-12-06/SPIKE.md). B1b moves them
             // into the type-checker and takes these rows to zero
-            Map.entry("compiler.spec.UserCallInliner -> compiler.spec.edition.OutsideAStoreQuery.node", 2),
+            // UserCallInliner's node 2 -> 1 (2026-12-22, PR #445, planning visits each part of a program once; a down
+            // move): its two walks that place a statement's calls, all of them or those around its boundaries, are one
+            Map.entry("compiler.spec.UserCallInliner -> compiler.spec.edition.OutsideAStoreQuery.node", 1),
             Map.entry("compiler.spec.UserCallInliner -> compiler.spec.edition.OutsideAStoreQuery.placedAlike", 1),
             Map.entry("planner.BodyPlanner -> compiler.spec.edition.OfTheDatabase.settle", 1),
             Map.entry("resolver.ClassSources -> compiler.spec.edition.OutsideAStoreQuery.all", 1),
@@ -284,6 +286,20 @@ class EditionReadsLedgerTest {
             // (UserCallInliner, step G-half, after the type-checker: to leave); 23 kinds, 34 call sites (25 and 36 since L7's
             // C13 (i) and C05, 2026-12-03)
             Map.entry("compiler.spec.CastChecker -> compiler.spec.edition.EditionRules.castIsItsOwnFunction", 1),
+            // 2026-12-20, a legacy TDS by edition (docs/designs/2026-12-20-legacy-tds-by-edition.md): the type-checker
+            // asks how two Relations concatenate, lite's by position, legend-engine's and legend-pure's by name. UP,
+            // 0 -> 1, ON THE USER'S WORD, 2026-12-20: "Concat yes", asked "Should engine mode and pure mode refuse it
+            // like their upstreams, with lite mode keeping your rule? ... It adds one place where the type checker asks
+            // which mode it's in. The guard that counts those places only grows with your OK, so a yes covers that
+            // too.", and "Go ahead with both" to the design
+            Map.entry("compiler.spec.ConcatenateChecker -> compiler.spec.edition.EditionRules.concatenation", 1),
+            // 2026-12-20, engine parity (CompileParityTest's turned-away rows): the type-checker asks how a legacy
+            // project pairs its functions and names, lite's one name each, legend-engine's and legend-pure's zipped as
+            // legend-engine's tds.pure zips them. UP, 0 -> 1, ON THE USER'S WORD, 2026-12-20: "Yes update project to do
+            // what they do in upstream editions", asked "Should I make legacy project drop the extra names on engine and
+            // pure ...?" with "That needs a new place where the type-checker reads the edition, which only moves on
+            // your word"
+            Map.entry("compiler.spec.ProjectChecker -> compiler.spec.edition.EditionRules.legacyProjectColumns", 1),
             // 2026-12-03, L7 (the user's rulings that day, "4 (i) okay" and "7 okay": two edition rows the type-checker
             // reads): the test-data generator's timestamp cut (C13 (i)) and an activity's comment words (C05)
             // (generatedTimestampsToTheSecond, a boolean: its format since the one-edition program's audit, 2026-12-03)
@@ -293,6 +309,13 @@ class EditionReadsLedgerTest {
             Map.entry("compiler.spec.SpecCompiler -> compiler.spec.edition.Edition.LITE", 2),
             Map.entry("compiler.spec.SpecCompiler -> compiler.spec.edition.EditionRules.comparisonFunction", 1),
             Map.entry("compiler.spec.SpecCompiler -> compiler.spec.edition.EditionRules.crossTypes", 1),
+            // 2026-12-19, PR #336, the compile check by edition (the normalizer on demand, the design's amendment of
+            // 2026-12-18): the type-checker asks which mapping checks its edition runs, in one place
+            // (SpecCompiler.checkEveryBody), and nothing else of the edition reaches the check. UP, 0 -> 1, ON THE
+            // USER'S WORD, 2026-12-19: "Yes", asked "May I add the edition-reads ledger row, keep the
+            // primitive-or-enumeration-property refusal, and land PR #336 with the six posted behaviours as they
+            // are, merging once CI is green apart from that row?"
+            Map.entry("compiler.spec.SpecCompiler -> compiler.spec.edition.EditionRules.mappingChecks", 1),
             Map.entry("compiler.spec.Typer -> compiler.spec.CrossTypeRule.answersAKeptComparisonByItsTypes", 1),
             Map.entry("compiler.spec.Typer -> compiler.spec.CrossTypeRule.atRunTime", 2),
             Map.entry("compiler.spec.Typer -> compiler.spec.CrossTypeRule.atTheCall", 2),
@@ -302,6 +325,13 @@ class EditionReadsLedgerTest {
             Map.entry("compiler.spec.Typer -> compiler.spec.CrossTypeRule.readsBodies", 2),
             Map.entry("compiler.spec.Typer -> compiler.spec.LiteCrossTypeRule.INSTANCE", 3),
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.Edition.LITE", 2),
+            // 2026-12-24, the parity program's time-and-functions lane (register function-package-not-its-own): the
+            // type-checker asks whether a call's path under a platform package that is not the function's own names it by
+            // its last name, legend-engine's rule alone. UP, 0 -> 1, on the user's own word of that day: asked "Built-ins
+            // called under the wrong package: let legend-engine projects do this, as legend-engine does. It adds one more
+            // edition check to the type-checker, and you said only you can add those.", they answered "Yes built ins need
+            // to follow"
+            Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.aPlatformPathIsItsLastName", 1),
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.calledFunction", 1),
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.comparisonFunction", 1),
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.crossTypes", 2),

@@ -236,6 +236,28 @@ class GeneratedTestDataProgramTest {
         assertEquals(List.of(), wrong, what);
     }
 
+    /** The word {@code null} is the NULL in a number's cell, which upstream's insert writes unquoted, in that spelling
+     *  alone; in a text's it is the text. */
+    @ParameterizedTest
+    @MethodSource("backendsUnderTheHost")
+    void theWordNullIsComparedAsUpstreamWritesIt(TestBackend backend, PlanningOptions.JudgeMode judge)
+            throws Exception {
+        ModelContext ctx = Compiler.compileModel(model(backend)
+                .replace("bicycles: t::Bicycle[*];", "bicycles: t::Bicycle[*]; managerId: Integer[0..1];")
+                .replace("name: [t::DB]PERSON.NAME,", "name: [t::DB]PERSON.NAME, managerId: [t::DB]PERSON.MANAGERID,"));
+        String lets = LETS_45.replace("p|$p.bicycles.id", "p|$p.managerId").replace("[4]", "[1]");
+        List<String> wrong = new ArrayList<>();
+        String rows = "default\nPERSON\nID,MANAGERID,NAME\n1,---null---,boss\n5,1,---null---\n";
+        expect(wrong, rows, List.of("assert true"), compare(backend, judge, ctx, lets, rows));
+        String word = rows.replace("1,---null---,boss", "1,null,boss");
+        expect(wrong, word, List.of("assert true"), compare(backend, judge, ctx, lets, word));
+        for (String differs : List.of(rows.replace("1,---null---,boss", "1,NULL,boss"),
+                rows.replace("5,1,---null---", "5,1,null"))) {
+            expectDiffers(wrong, differs, compare(backend, judge, ctx, lets, differs));
+        }
+        assertEquals(List.of(), wrong, backend.name() + " " + judge);
+    }
+
     /** {@code actual} is {@code expected}, else the case {@code label} is named in {@code wrong}. */
     private static void expect(List<String> wrong, String label, Object expected, Object actual) {
         if (!expected.equals(actual)) {

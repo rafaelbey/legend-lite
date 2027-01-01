@@ -5,7 +5,9 @@ package com.legend.server;
 
 
 import com.legend.json.Json;
+import com.legend.json.JsonCursor;
 import com.legend.protocol.ProtocolReader;
+import com.legend.protocol.PureComposer;
 import com.legend.protocol.spec.LambdaFunction;
 
 import java.util.LinkedHashMap;
@@ -69,15 +71,15 @@ public final class LiteV1Api {
 
     /**
      * WHERE A STREAMED ANSWER IS WRITTEN (the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 4,
-     * 2026-12-07): a route whose answer is a stream ({@code query/run} and legend-engine's execute in Arrow) opens its
-     * response once -- a 200, its media type and headers -- writes its body as the run makes it, and answers
-     * {@link Answer#written}. What the client sees is the host's: the server holds the body's first bytes, so a failure
-     * before they go is answered as any refusal and a small body keeps its length; a failure after they go cuts the
-     * answer short, with no terminal chunk (the plan's decision 4, accepted by the owner 2026-12-09: "An explicit
-     * end-of-answer status on lite's own API comes later (#171). legend-engine's door keeps the cut, to match its
-     * format."). A host that holds whole answers ({@link Buffered}) hands the body back as bytes. The stream is
-     * the host's: a route never closes it. A host's response is a class of the product's (the server's,
-     * {@link Buffered}): one the compatibility edge made would be a hook (AGENTS.md, the one-seam goal).
+     * 2026-12-07): a route whose answer is a stream ({@code query/run} and legend-engine's execute, in Arrow since P0
+     * and in JSON since the serving path's step 5, 2026-12-14) opens its response once -- a 200, its media type and
+     * headers -- writes its body as the run makes it, and answers {@link Answer#written}. What the client sees is the
+     * host's: the server holds the body's first bytes, so a failure before they go is answered as any refusal and a
+     * small body keeps its length; a failure after they go cuts the answer short, with no terminal chunk. A host that
+     * holds whole answers ({@link Buffered}) hands the body back whole: a text body (a JSON answer, {@link #openText}:
+     * the serving path's step 5, 2026-12-14) as its text, any other as its bytes. The stream is the host's: a route
+     * never closes it. A host's response is a class of the product's (the server's, {@link Buffered}): one the
+     * compatibility edge made would be a hook (AGENTS.md, the one-seam goal).
      */
     public abstract static class Response {
 
@@ -85,12 +87,27 @@ public final class LiteV1Api {
         public abstract java.io.OutputStream open(String contentType, Map<String, String> headers)
                 throws java.io.IOException;
 
+        /** The body opened as text, under a 200, {@code contentType} and {@code headers}: a JSON answer's, written as
+         *  the run makes it (the serving path's step 5, the owner's ruling of 2026-12-09 on #165, one streaming mode
+         *  for every answer). A stream's host encodes it in UTF-8 onto {@link #open}'s body; a host that holds whole
+         *  answers keeps it as the text it is ({@link Buffered}). */
+        public java.io.Writer openText(String contentType, Map<String, String> headers) throws java.io.IOException {
+            return new java.io.OutputStreamWriter(open(contentType, headers), java.nio.charset.StandardCharsets.UTF_8);
+        }
+
         /** The control of the run this request starts, asked once its body is read and when its run starts, the same
          *  however often it is asked: the server's request's ({@code Exchange#runControl}: the transport stops the run
          *  at its deadline, when its client leaves, or when the server stops), or, for a host with no transport, one
          *  nobody holds. Both doors ask it here, lite's and a mounted module's, legend-engine's, which is handed no
          *  exchange, only its answer's response (the serving path's D29, ruled 2026-12-13). */
         public abstract com.legend.base.RunControl control();
+
+        /** What a route throws where a write of its answer failed: the run's stop, where its control was stopped (its
+         *  client gone, its deadline passed), else the failure itself. */
+        public final RuntimeException unwritten(java.io.IOException failed) {
+            com.legend.base.RunControl.Stopped stopped = control().stoppedBy(failed);
+            return stopped != null ? stopped : new java.io.UncheckedIOException(failed);
+        }
 
         /** Whether any of the opened body has gone to the client. Until some has, the host still answers a failure
          *  as its refusal, so a stream that failed writes no ending into what is held (the serving path's step 7;
@@ -101,15 +118,22 @@ public final class LiteV1Api {
         }
     }
 
-    /** A response held whole in memory: the answer of a host with no stream of its own (the browser's edge and the
-     *  tests), its body handed back as the answer's bytes. */
+    /** A response held whole in memory: the answer of a host with no stream of its own (HTTP/1.0's client, the
+     *  browser's edge, the in-process hosts and the tests), the same writer writing into a buffer (the serving path's
+     *  step 5): its body handed back as the answer's text, where the route opened it as text, or as its bytes. */
     public static final class Buffered extends Response {
         private final java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
-        private @com.legend.base.Nullable String contentType;
-        private Map<String, String> headers = Map.of();
+        /** A text body, held as the text the route wrote: no encoding into bytes and back. */
+        private final java.io.StringWriter text = new java.io.StringWriter();
+        /** How the body was opened, once it is. */
+        private @com.legend.base.Nullable Opened opened;
         /** The run's control, made at the first {@link #control} and held, so every ask is answered the same. */
         private final java.util.concurrent.atomic.AtomicReference<com.legend.base.RunControl> control =
                 new java.util.concurrent.atomic.AtomicReference<>();
+
+        /** A body's media type and headers, and whether it is text. */
+        private record Opened(String contentType, Map<String, String> headers, boolean text) {
+        }
 
         /** {@inheritDoc} One nobody holds: this host has no transport to stop a run (the browser's edge, the tests). The
          *  server holds an HTTP/1.0 client's answer whole in one of these, and answers the exchange's control itself
@@ -121,20 +145,29 @@ public final class LiteV1Api {
 
         @Override
         public java.io.OutputStream open(String contentType, Map<String, String> headers) {
-            if (this.contentType != null) {
+            opened(new Opened(contentType, headers, false));
+            return body;
+        }
+
+        @Override
+        public java.io.Writer openText(String contentType, Map<String, String> headers) {
+            opened(new Opened(contentType, headers, true));
+            return text;
+        }
+
+        private void opened(Opened how) {
+            if (opened != null) {
                 throw new IllegalStateException("an answer's body is opened once");
             }
-            this.contentType = contentType;
-            this.headers = headers;
-            return body;
+            opened = how;
         }
 
         /** {@code routed}, the route's answer, with the body written to this response where the route wrote one: a
          *  refusal stands (the held body dropped); a route that answered {@link Answer#written} with no body opened, or
          *  opened one and answered a body of its own too, is refused by name (G7: neither is guessed at). */
         public Answer answer(Answer routed) {
-            String type = contentType;
-            if (type == null) {
+            Opened how = opened;
+            if (how == null) {
                 if (routed.isWritten()) {
                     throw new IllegalStateException("a route answered that it wrote its body, and opened none");
                 }
@@ -146,7 +179,8 @@ public final class LiteV1Api {
             if (!routed.isWritten()) {
                 throw new IllegalStateException("a route wrote a body and answered a body of its own too");
             }
-            return new Answer(200, "", type, body.toByteArray(), headers);
+            return how.text() ? new Answer(200, text.toString(), how.contentType(), null, how.headers())
+                    : new Answer(200, "", how.contentType(), body.toByteArray(), how.headers());
         }
     }
 
@@ -201,7 +235,7 @@ public final class LiteV1Api {
      *  {@code TypedQuery::projectPlan} (its project databases), the tab's {@code TypedQuery::executionPlan}. */
     @FunctionalInterface
     public interface Plans {
-        com.legend.executionplan.ExecutionPlan plan(com.legend.TypedQuery query, String runtime);
+        com.legend.executionplan.ExecutionPlan plan(com.legend.TypedQuery query, @com.legend.base.Nullable String runtime);
     }
 
     /**
@@ -230,49 +264,96 @@ public final class LiteV1Api {
      * case each, as the server's surface census reads them ({@code PlannerSurfaceTest}).
      */
     public static String operate(String path, String request, Models models, Plans plans) {
+        return switch (asked(path, request, plans)) {
+            case Asked.Answered a -> a.json();
+            case Asked.OnModel m -> models.with(m.text(), m.use());
+        };
+    }
+
+    /** An operation, its request read: answered already, or what it does with the model its request gives as text. */
+    private sealed interface Asked {
+
+        record Answered(String json) implements Asked {
+        }
+
+        record OnModel(String text, java.util.function.Function<com.legend.compiler.element.ModelContext, String> use)
+                implements Asked {
+        }
+    }
+
+    private static Asked onModel(Request in,
+            java.util.function.Function<com.legend.compiler.element.ModelContext, String> use) {
+        return new Asked.OnModel(text(in, "model"), use);
+    }
+
+    /** The operation at {@code path}, its request read. */
+    private static Asked asked(String path, String request, Plans plans) {
         String body = request;
         return switch (path) {
             case "/api/lite/v1/model/check" -> {
-                Json.Obj in = read(body, "a model/check request", java.util.Set.of(), "model");
-                yield LiteV1Planning.modelCheck(text(in, "model"));
+                Request in = read(body, "a model/check request", java.util.Set.of(), "model");
+                yield new Asked.Answered(LiteV1Planning.modelCheck(text(in, "model")));
             }
             case "/api/lite/v1/model/elements" -> {
-                Json.Obj in = read(body, "a model/elements request", java.util.Set.of(), "model");
-                yield LiteV1Planning.modelElements(text(in, "model"));
+                Request in = read(body, "a model/elements request", java.util.Set.of("kinds"), "model");
+                yield new Asked.Answered(LiteV1Planning.modelElements(text(in, "model"), in.has("kinds") ? texts(in,
+                        "kinds") : null));
             }
             case "/api/lite/v1/query/parse" -> {
-                Json.Obj in = read(body, "a query/parse request", java.util.Set.of(), "text");
-                yield LiteV1Planning.queryParse(text(in, "text"));
+                Request in = read(body, "a query/parse request", java.util.Set.of(), "text");
+                yield new Asked.Answered(LiteV1Planning.queryParse(text(in, "text")));
             }
             case "/api/lite/v1/query/print" -> {
-                Json.Obj in = read(body, "a query/print request", java.util.Set.of("style"), "query");
-                yield LiteV1Planning.queryPrint(object(in, "query"), in.has("style") ? text(in, "style") : "pretty");
+                Request in = read(body, "a query/print request", java.util.Set.of("style"), "query");
+                // refused in the order it was when the query was a tree (PR #324's audit, S1): a query that is no JSON
+                // object, then the style, and only then the query read
+                int query = objectAt(in, "query");
+                PureComposer.Style style = LiteV1Planning.printStyle(in.has("style") ? text(in, "style") : "pretty");
+                yield new Asked.Answered(LiteV1Planning.queryPrint(ProtocolReader.lambda(in.body, query, REQUEST), style));
             }
             case "/api/lite/v1/query/type" -> {
-                Json.Obj in = read(body, "a query/type request", java.util.Set.of(), "model", "query");
-                LambdaFunction query = ProtocolReader.lambda(object(in, "query"));
-                yield models.with(text(in, "model"), ctx -> LiteV1Planning.queryType(ctx, query));
+                Request in = read(body, "a query/type request", java.util.Set.of(), "model", "query");
+                LambdaFunction query = lambda(in, "query");
+                yield onModel(in, ctx -> LiteV1Planning.queryType(ctx, query));
             }
             case "/api/lite/v1/query/plan" -> {
-                Json.Obj in = read(body, "a query/plan request", java.util.Set.of(), "model", "query", "runtime");
-                LambdaFunction query = ProtocolReader.lambda(object(in, "query"));
-                String runtime = text(in, "runtime");
-                yield models.with(text(in, "model"), ctx -> LiteV1Planning.queryPlan(ctx, query, runtime, plans));
+                Request in = read(body, "a query/plan request", java.util.Set.of("runtime"), "model", "query");
+                LambdaFunction query = lambda(in, "query");
+                String runtime = in.has("runtime") ? text(in, "runtime") : null;
+                yield onModel(in, ctx -> LiteV1Planning.queryPlan(ctx, query, runtime, plans));
             }
-            case "/api/lite/v1/model/createClass" ->
-                    Json.toCompact(ModelChanges.createClass(requestObject(body, "a model action's request")));
-            case "/api/lite/v1/model/createAssociation" ->
-                    Json.toCompact(ModelChanges.createAssociation(requestObject(body, "a model action's request")));
-            case "/api/lite/v1/model/createDataSpace" ->
-                    Json.toCompact(ModelChanges.createDataSpace(requestObject(body, "a model action's request")));
+            case "/api/lite/v1/deployment/plan" -> {
+                Request in = read(body, "a deployment/plan request", java.util.Set.of(), "model", "deployment", "command");
+                String deployment = text(in, "deployment");
+                com.legend.planner.DeploymentCommand command = CommandRequest.read(object(in, "command"));
+                yield onModel(in, ctx -> LiteV1Planning.deploymentPlan(ctx, deployment, command));
+            }
+            case "/api/lite/v1/deployment/rights" -> {
+                Request in = read(body, "a deployment/rights request", java.util.Set.of(), "model", "deployment");
+                String deployment = text(in, "deployment");
+                yield onModel(in, ctx -> LiteV1Planning.deploymentRights(ctx, deployment));
+            }
+            case "/api/lite/v1/rule/query" -> {
+                Request in = read(body, "a rule/query request", java.util.Set.of("rows", "deployment"), "model", "rule");
+                String rule = text(in, "rule");
+                long rows = in.has("rows") ? whole(in, "rows") : 0;
+                String deployment = in.has("deployment") ? text(in, "deployment") : null;
+                yield onModel(in, ctx -> LiteV1Planning.ruleQuery(ctx, rule, rows, deployment));
+            }
+            case "/api/lite/v1/model/createClass" -> new Asked.Answered(
+                    Json.toCompact(ModelChanges.createClass(requestObject(body, "a model action's request"))));
+            case "/api/lite/v1/model/createAssociation" -> new Asked.Answered(
+                    Json.toCompact(ModelChanges.createAssociation(requestObject(body, "a model action's request"))));
+            case "/api/lite/v1/model/createDataSpace" -> new Asked.Answered(
+                    Json.toCompact(ModelChanges.createDataSpace(requestObject(body, "a model action's request"))));
             case "/api/lite/v1/ts/item" -> {
-                Json.Obj in = read(body, "a ts/item request", java.util.Set.of(), "text");
-                yield tsItemOf(text(in, "text"));
+                Request in = read(body, "a ts/item request", java.util.Set.of(), "text");
+                yield new Asked.Answered(tsItemOf(text(in, "text")));
             }
             case "/api/lite/v1/ts/statement" -> {
-                Json.Obj in = read(body, "a ts/statement request", java.util.Set.of(), "model", "query");
-                LambdaFunction query = ProtocolReader.lambda(object(in, "query"));
-                yield models.with(text(in, "model"), ctx -> tsStatement(ctx, query));
+                Request in = read(body, "a ts/statement request", java.util.Set.of(), "model", "query");
+                LambdaFunction query = lambda(in, "query");
+                yield onModel(in, ctx -> tsStatement(ctx, query));
             }
             // every other path, in lite's own words (B7, the orchestrator's ruling (3) of 2026-11-17: the product names
             // nothing engine-shaped, not even its paths' prefix; with the edge mounted, the edge serves legend-engine's)
@@ -405,8 +486,10 @@ public final class LiteV1Api {
          *  a client that closed its request, so the request's log line says so. */
         GONE(499, "gone"),
         /** The kept database the run needs was in another request's use past the server's wait (the serving path's
-         *  step 6, D13): nothing ran; a 503 with {@code Retry-After}, so a client asks again after it. */
+         *  step 6, D13): nothing ran; a 503 with {@code Retry-After: 1}, so a client asks again after a second. */
         BUSY(503, "busy"),
+        /** The database opens as the person asking, and the request did not show who that is: nothing ran. */
+        SIGN_IN(401, "signIn"),
         /** Anything else: a defect, said as one. */
         INTERNAL(500, "internal");
 
@@ -457,12 +540,21 @@ public final class LiteV1Api {
             return new Answer(kind.status(), json());
         }
 
-        /** {@link #answer}, telling the client when to ask again ({@code Retry-After}, whole seconds, one at least):
-         *  a {@code busy} refusal's. */
-        public Answer answer(java.time.Duration retryAfter) {
-            long seconds = Math.max(1L, (retryAfter.toMillis() + 999L) / 1000L);
-            return new Answer(kind.status(), json(), "application/json", null,
-                    Map.of("Retry-After", Long.toString(seconds)));
+        /** {@link #answer}, telling the client to ask again after a second ({@code Retry-After: 1}): a {@code busy}
+         *  refusal's, whatever the wait the request was given. */
+        public Answer busyAnswer() {
+            return new Answer(kind.status(), json(), "application/json", null, Map.of("Retry-After", "1"));
+        }
+
+        /** {@link #answer}, telling the client how to say who is asking: with a Kerberos ticket. */
+        public Answer signInAnswer() {
+            return new Answer(kind.status(), json(), "application/json", null, Map.of("WWW-Authenticate", "Negotiate"));
+        }
+
+        /** {@link #answer} to someone who said who they are, and whose ticket cannot be used: a 403, since a client told to
+         *  sign in would send the same ticket again, or ask its person for a password. */
+        public Answer knownAnswer() {
+            return new Answer(403, json());
         }
     }
 
@@ -488,7 +580,11 @@ public final class LiteV1Api {
             if (r.kind() == Kind.INTERNAL) {
                 e.printStackTrace();
             }
-            return e instanceof com.legend.error.Busy busy ? r.answer(busy.retryAfter()) : r.answer();
+            return switch (e) {
+                case com.legend.error.Busy b -> r.busyAnswer();
+                case com.legend.error.NotSignedIn n -> n.known() ? r.knownAnswer() : r.signInAnswer();
+                default -> r.answer();
+            };
         }
     }
 
@@ -504,7 +600,8 @@ public final class LiteV1Api {
      * ({@code data}, its kind in {@code raise}); a run's parameter values ({@code parameters}); a malformed request
      * ({@code request}); a run stopped by its control, by its reason ({@code deadline}, {@code stopping}, {@code gone};
      * the serving path's step 3); a kept database in another request's use past the wait its door named ({@code busy},
-     * step 6: lite's own door names the server's {@code --busy-wait}); anything else a defect ({@code internal}, its
+     * step 6: lite's own door names the server's {@code --busy-wait}); a request that did not show who is asking
+     * ({@code signIn}); anything else a defect ({@code internal}, its
      * class named).
      */
     public static Refusal refusal(Throwable e) {
@@ -523,6 +620,9 @@ public final class LiteV1Api {
         }
         if (e instanceof com.legend.error.MissingParameters || e instanceof com.legend.error.InvalidParameters) {
             return new Refusal(Kind.PARAMETERS, String.valueOf(e.getMessage()), null, null);
+        }
+        if (e instanceof com.legend.error.NotSignedIn) {
+            return new Refusal(Kind.SIGN_IN, String.valueOf(e.getMessage()), null, null);
         }
         if (e instanceof MalformedRequest) {
             return new Refusal(Kind.REQUEST, String.valueOf(e.getMessage()), null, null);
@@ -580,40 +680,134 @@ public final class LiteV1Api {
     }
 
     /**
+     * LITE'S REQUEST, READ ONCE (2026-12-16, the one-pass reader's follow-ups; the user: "Let's do the fixes now too";
+     * docs/designs/2026-12-16-pmcd-one-pass-reader.md, amended): the body's fields, each its value's place in the text,
+     * read front to back by one cursor and checked as {@code Json.parse} checks a body; each field read from its place
+     * when a route asks for it ({@link LiteV1Api#text}, {@link LiteV1Api#object}, {@link LiteV1Api#lambda}). A query
+     * is read once, by the lambda's reader, and is never a tree of JSON nodes, as legend-engine's routes read theirs
+     * ({@code com.legend.edge.EngineRequest}).
+     */
+    public static final class Request {
+
+        private final String body;
+        /** The fields in the order written, each its value's place: a key written twice at its first place with its
+         *  last value, as {@code Json.parse} keeps it. */
+        private final Map<String, Integer> fields;
+        /** Each field whose value is a string, that string: read as the fields were found, so a model's text is
+         *  gone through once. */
+        private final Map<String, String> strings;
+
+        private Request(String body, Map<String, Integer> fields, Map<String, String> strings) {
+            this.body = body;
+            this.fields = fields;
+            this.strings = strings;
+        }
+
+        /** Whether the request holds the field {@code key}. */
+        public boolean has(String key) {
+            return fields.containsKey(key);
+        }
+
+        /** The field {@code key}'s value: a cursor at its place; null when the request holds none. */
+        private @com.legend.base.Nullable JsonCursor at(String key) {
+            Integer at = fields.get(key);
+            return at == null ? null : JsonCursor.at(body, at, REQUEST);
+        }
+    }
+
+    /**
      * {@code body} as lite's CLOSED request: a JSON object holding every one of {@code keys} and, where given,
      * {@code optional}'s, and no other key -- anything else refused by name ({@link MalformedRequest}).
      */
-    public static Json.Obj read(String body, String what, java.util.Set<String> optional, String... keys) {
-        Json.Obj request = requestObject(body, what);
+    public static Request read(String body, String what, java.util.Set<String> optional, String... keys) {
+        Map<String, Integer> fields = new LinkedHashMap<>();
+        Map<String, String> strings = new java.util.HashMap<>();
+        try {
+            JsonCursor c = JsonCursor.of(body, REQUEST);
+            if (c.kind() != JsonCursor.OBJECT) {
+                throw new IllegalArgumentException("the request body is not a JSON object");
+            }
+            c.enterObject();
+            for (String k; (k = c.nextKey()) != null; ) {
+                fields.put(k, c.offset());
+                if (c.kind() == JsonCursor.STRING) {
+                    strings.put(k, c.string());
+                } else {
+                    strings.remove(k);
+                    c.skip();
+                }
+            }
+            c.end();
+        } catch (IllegalArgumentException e) {
+            // requestObject's words
+            throw new MalformedRequest(what + " is not a JSON object: " + e.getMessage(), e);
+        }
         java.util.Set<String> wanted = java.util.Set.of(keys);
         String holds = keys.length == 0 && optional.isEmpty() ? "none" : String.join(", ", keys) + (optional.isEmpty()
                 ? "" : "; optional " + String.join(", ", new java.util.TreeSet<>(optional)));
-        for (String key : request.fields().keySet()) {
+        for (String key : fields.keySet()) {
             if (!wanted.contains(key) && !optional.contains(key)) {
                 throw new MalformedRequest(what + " has no key " + key + " (it holds " + holds + ")");
             }
         }
         for (String key : keys) {
-            if (!request.fields().containsKey(key)) {
+            if (!fields.containsKey(key)) {
                 throw new MalformedRequest(what + " names no " + key + " (it holds " + holds + ")");
             }
         }
-        return request;
+        return new Request(body, fields, strings);
     }
 
     /** {@code request}'s {@code key}, a string, else refused by name. */
-    public static String text(Json.Obj request, String key) {
-        if (request.fields().get(key) instanceof Json.Str s) {
-            return s.value();
+    public static String text(Request request, String key) {
+        String value = request.strings.get(key);
+        if (value != null) {
+            return value;
         }
         throw new MalformedRequest("the request's " + key + " is not a string");
     }
 
-    /** {@code request}'s {@code key}, a JSON object, else refused by name. */
-    public static Json.Obj object(Json.Obj request, String key) {
-        if (request.fields().get(key) instanceof Json.Obj o) {
-            return o;
+    /** {@code request}'s {@code key}, a whole number, else refused by name. */
+    static long whole(Request request, String key) {
+        JsonCursor c = request.at(key);
+        if (c != null && c.kind() == JsonCursor.NUMBER && c.tree() instanceof Json.Num n && n.isInteger()) {
+            return n.longValue();
+        }
+        throw new MalformedRequest("the request's " + key + " is not a whole number");
+    }
+
+    /** {@code request}'s {@code key}, an array of strings, else refused by name. */
+    public static java.util.Set<String> texts(Request request, String key) {
+        JsonCursor c = request.at(key);
+        if (c != null && c.kind() == JsonCursor.ARRAY && c.tree() instanceof Json.Arr a
+                && a.items().stream().allMatch(Json.Str.class::isInstance)) {
+            return a.items().stream().map(s -> ((Json.Str) s).value()).collect(java.util.stream.Collectors.toSet());
+        }
+        throw new MalformedRequest("the request's " + key + " is not a list of strings");
+    }
+
+    /** {@code request}'s {@code key}, a JSON object, made a tree of that field alone; else refused by name. */
+    public static Json.Obj object(Request request, String key) {
+        JsonCursor c = request.at(key);
+        if (c != null && c.kind() == JsonCursor.OBJECT) {
+            return (Json.Obj) c.tree();
         }
         throw new MalformedRequest("the request's " + key + " is not a JSON object");
+    }
+
+    /** {@code request}'s {@code key}, a query: its lambda read from its place, at the request's depth limit
+     *  ({@link ProtocolReader#lambda(String, int, Json.Config)}); refused by name, as {@link #object} refuses it, when
+     *  it is no JSON object. */
+    public static LambdaFunction lambda(Request request, String key) {
+        return ProtocolReader.lambda(request.body, objectAt(request, key), REQUEST);
+    }
+
+    /** The place of {@code request}'s {@code key}, a JSON object, else refused by name, as {@link #object} refuses it. */
+    private static int objectAt(Request request, String key) {
+        Integer at = request.fields.get(key);
+        if (at == null || request.body.charAt(at) != '{') {
+            throw new MalformedRequest("the request's " + key + " is not a JSON object");
+        }
+        return at;
     }
 }

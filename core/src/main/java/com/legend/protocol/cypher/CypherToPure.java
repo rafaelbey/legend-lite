@@ -876,9 +876,8 @@ public final class CypherToPure {
             List<NodeConstraint> deferredConstraints, List<Expr> deferredWhere,
             Map<String, List<String>> variableClasses, Map<String, PathSpec> paths,
             Map<String, Boolean> forward, Map<String, List<String>> lists,
-            /** the nodes a second-step hop of a fanning graph reaches: present on the materialized rows where
-             *  their identity is (the study's §12.50; the resolver checks no two-step existence past a bridge
-             *  table in a filter) */
+            /** the nodes a fanning graph reaches past a list, of nodes or of edges: present on the materialized
+             *  rows where their identity is (the study's §12.50) */
             List<String> present) implements State {
         Graph(String rootClass, String row, Map<String, Binding> bindings, List<ValueSpecification> conditions,
                 List<String> candidates) {
@@ -3948,7 +3947,7 @@ public final class CypherToPure {
         RowScope scope = new RowScope(flagged);
         ValueSpecification cond = null;
         for (String name : g.present()) {
-            // a node a second-step hop reached: on the rows where its identity is
+            // a node reached past a list: on the rows where its identity is
             Tx identity = java.util.Objects.requireNonNull(scope.identity(new CypherAst.Var(name, pos)));
             ValueSpecification x = call("isNotEmpty", identity.vs());
             cond = cond == null ? x : call("and", cond, x);
@@ -6093,11 +6092,12 @@ public final class CypherToPure {
             }
             boolean optional = current.optional() || hop.optional();
             boolean fanning = current.fanning() || hop.many();
-            // a hop from a node a fanning hop reached: the rows carry one row per node the first hop found, and
-            // this hop's node is present on a row where its identity is (an optional navigation's identity is
-            // null where it finds none); the graph's filter cannot say it (the resolver reads no two-step
-            // existence past a bridge-table step there: the study's §12.50)
-            boolean onRows = current.fanning() && (hop.optional() || hop.many());
+            // a node reached past a list, of nodes or of an edge class's edges: the rows carry one row per member of
+            // the list, and this hop's node is present on a row where its identity is (an optional navigation's
+            // identity is null where it finds none); the graph's filter cannot say it, a condition on the root:
+            // that some member leads to a node keeps the rows of every member (the study's §12.50)
+            boolean onRows = current.fanning() && (hop.optional() || hop.many())
+                    || hop.many() && hop.edge() != null;
             Binding target = new Binding(true, hop.target(), List.copyOf(path), optional || onRows, fanning);
             if (onRows) {
                 g.present().add(java.util.Objects.requireNonNull(nextVar));
@@ -8404,8 +8404,7 @@ public final class CypherToPure {
             }
             ValueSpecification type = new CString(java.util.Objects.requireNonNull(b.type()));
             if (b.maybeAbsent()) {
-                return Tx.value(call("if", absent(b),
-                        thunk(SqlToPure.nullOf(Kind.STRING).vs()), thunk(type)), Kind.STRING, true);
+                return Tx.value(whereFound(b, Kind.STRING, type), Kind.STRING, true);
             }
             return Tx.value(type, Kind.STRING, false);
         }
@@ -8463,7 +8462,7 @@ public final class CypherToPure {
             ValueSpecification id = call(ELEMENT_ID, b.path().isEmpty() ? new Variable(g.row())
                     : navigate(g.row(), b.path()));
             boolean nullable = !b.path().isEmpty() && b.optional();
-            if (b.guard() != null || b.maybeAbsent()) {
+            if (b.guard() != null || b.maybeAbsent() && !b.fanning()) {
                 return Tx.value(call("if", absent(b), thunk(SqlToPure.nullOf(Kind.STRING).vs()), thunk(id)),
                         Kind.STRING, true);
             }
@@ -8547,8 +8546,7 @@ public final class CypherToPure {
             // an OPTIONAL MATCH's node: its labels where its navigation finds one, null where none (the node's
             // presence, read by the clauses after)
             boolean optional = b.maybeAbsent();
-            ValueSpecification labelsText = optional ? call("if", absent(b),
-                    thunk(SqlToPure.nullOf(Kind.STRING).vs()), thunk(new CString(labelsJson(cls))))
+            ValueSpecification labelsText = optional ? whereFound(b, Kind.STRING, new CString(labelsJson(cls)))
                     : new CString(labelsJson(cls));
             specs.add(new ColSpec(labels, lambda(g.row(), labelsText), null, null));
             columns.add(new Col(labels, Kind.STRING, optional));
@@ -8633,8 +8631,7 @@ public final class CypherToPure {
                 type = SqlToPure.nullOf(Kind.STRING).vs();
                 nullable = true;
             } else if (b.maybeAbsent()) {
-                type = call("if", absent(b), thunk(SqlToPure.nullOf(Kind.STRING)
-                        .vs()), thunk(new CString(java.util.Objects.requireNonNull(b.type()))));
+                type = whereFound(b, Kind.STRING, new CString(java.util.Objects.requireNonNull(b.type())));
                 nullable = true;
             } else {
                 type = new CString(java.util.Objects.requireNonNull(b.type()));
@@ -8650,8 +8647,7 @@ public final class CypherToPure {
                 // order, a constant of the arm (an undirected hop reads either way, one per arm), null where the
                 // relationship is absent
                 ValueSpecification dir = b.absent() ? SqlToPure.nullOf(Kind.BOOLEAN).vs()
-                        : b.maybeAbsent() ? call("if", absent(b), thunk(SqlToPure.nullOf(Kind.BOOLEAN).vs()),
-                                thunk(new CBoolean(stored)))
+                        : b.maybeAbsent() ? whereFound(b, Kind.BOOLEAN, new CBoolean(stored))
                         : new CBoolean(stored);
                 direction = freshName(names);
                 specs.add(new ColSpec(direction, lambda(g.row(), dir), null, null));
@@ -8841,8 +8837,6 @@ public final class CypherToPure {
             return g.bindings().containsKey(name) || g.paths().containsKey(name) || g.lists().containsKey(name);
         }
 
-        /** A bound node's property: the class's, navigated from the root instance (C4: a property the class does not
-         *  declare is an error, not null). */
         /** Whether an OPTIONAL MATCH's binding found nothing: its navigation empty, or its WHERE (the guard, the
          *  study's §12.29) not holding. */
         ValueSpecification absent(Binding b) {
@@ -8850,6 +8844,15 @@ public final class CypherToPure {
             return b.guard() == null ? none : call("or", none, call("not", b.guard()));
         }
 
+        /** {@code constant} where an OPTIONAL MATCH's binding is there, null where it is absent. A binding that fans
+         *  out is there or absent on each of its rows: the constant is a value of each member its navigation finds. */
+        private ValueSpecification whereFound(Binding b, Kind kind, ValueSpecification constant) {
+            return b.fanning() ? call("map", navigate(g.row(), b.path()), lambda("found", constant))
+                    : call("if", absent(b), thunk(SqlToPure.nullOf(kind).vs()), thunk(constant));
+        }
+
+        /** A bound node's property: the class's, navigated from the root instance (C4: a property the class does not
+         *  declare is an error, not null). */
         Tx propertyOf(Binding b, String name, Pos pos) {
             if (!b.node() && b.classPath() == null) {
                 throw CypherErrors.unsupported("a property of a relationship over a property or association (no edge"

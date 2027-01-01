@@ -41,7 +41,18 @@ class ConnectorsTest {
     private static final String Q = "q::C";
 
     /** One of each specification. */
-    private static final Map<Class<?>, ConnectionSpecification> SPECIFICATIONS = specifications();
+    static final Map<Class<?>, ConnectionSpecification> SPECIFICATIONS = specifications();
+
+    /** Every database a plan runs on: a topic store's brokers (Kafka) are none ({@code Databases.answersQueries}; the
+     *  desk roadmap's B2), so no connector opens them and {@code ConnectionPlans} refuses them by name. */
+    private static final java.util.List<DatabaseType> QUERIED = java.util.Arrays.stream(DatabaseType.values())
+            .filter(com.legend.database.Databases::answersQueries).toList();
+
+    /** A specification no session opens: a Kafka cluster's brokers, read by an ingest, never queried; a drop location
+     *  (Files, 2026-11-15: docs/DEPLOYMENT_DESIGN_2026_11_14.md step 4), whose files a deployment lands. */
+    private static final java.util.Set<Class<?>> NO_SESSION = java.util.Set.of(ConnectionSpecification.Kafka.class,
+            ConnectionSpecification.Files.class, ConnectionSpecification.Simulated.class,
+            ConnectionSpecification.Iceberg.class);
 
     private static Map<Class<?>, ConnectionSpecification> specifications() {
         Map<Class<?>, ConnectionSpecification> m = new LinkedHashMap<>();
@@ -53,7 +64,8 @@ class ConnectorsTest {
                 new ConnectionSpecification.Snowflake("d", "a", "w", "r", null, null, null, null, null),
                 new ConnectionSpecification.Spanner("p", "i", "d"),
                 new ConnectionSpecification.Databricks("h", "443", "https", "/sql"),
-                new ConnectionSpecification.BigQuery("p", "d"))) {
+                new ConnectionSpecification.BigQuery("p", "d"),
+                new ConnectionSpecification.Deephaven("dh.example", 10000, true))) {
             m.put(s.getClass(), s);
         }
         return m;
@@ -76,6 +88,7 @@ class ConnectorsTest {
         m.put(new AuthenticationSpec.MiddleTierUserNamePassword("v"), false);
         m.put(new AuthenticationSpec.OAuth("k", "s"), false);
         m.put(new AuthenticationSpec.GcpWorkloadIdentityFederation("e", List.of()), false);
+        m.put(new AuthenticationSpec.PreSharedKey("vault/dh"), false);
         return m;
     }
 
@@ -85,7 +98,8 @@ class ConnectorsTest {
 
     @Test
     void everySpecificationAndAuthenticationIsInTheTable() {
-        assertEquals(names(ConnectionSpecification.class.getPermittedSubclasses()),
+        assertEquals(names(java.util.Arrays.stream(ConnectionSpecification.class.getPermittedSubclasses())
+                        .filter(c -> !NO_SESSION.contains(c)).toArray(Class<?>[]::new)),
                 names(SPECIFICATIONS.keySet().toArray(Class<?>[]::new)),
                 "a specification no row decides: say what each database's connector does with it");
         assertEquals(names(AuthenticationSpec.class.getPermittedSubclasses()),
@@ -148,6 +162,11 @@ class ConnectorsTest {
             // and no JDBC opening reaches it
             case MongoDB -> "refused: connection '" + Q + "' declares MongoDB, which no JDBC opening reaches: its"
                     + " connector opens it, through the plan runner";
+            case Snowflake -> spec instanceof ConnectionSpecification.Snowflake
+                    ? "url jdbc:snowflake://a.r.snowflakecomputing.com/?allowUnderscoresInHost=true&db=d&warehouse=w" : refused;
+            case BigQuery -> spec instanceof ConnectionSpecification.BigQuery
+                    ? "url jdbc:bigquery://https://www.googleapis.com/bigquery/v2:443;ProjectId=p;DefaultDataset=d;"
+                            + "EnableSession=1;" : refused;
             default -> "refused: connections to database type '" + type + "' are not implemented (connection '" + Q
                     + "')";
         };
@@ -155,7 +174,7 @@ class ConnectorsTest {
 
     @Test
     void eachTypeOpensEachSpecificationAsBefore() {
-        for (DatabaseType type : DatabaseType.values()) {
+        for (DatabaseType type : QUERIED) {
             for (ConnectionSpecification spec : SPECIFICATIONS.values()) {
                 ConnectionDefinition def = new ConnectionDefinition(Q, null, type, spec,
                         new AuthenticationSpec.NoAuth());
@@ -179,6 +198,84 @@ class ConnectorsTest {
         assertEquals("refused: a Trino connection over TLS is not implemented (connection '" + Q + "')", opening(tls));
     }
 
+    /** A Snowflake connection opens at the address legend-engine makes of its account's parts. */
+    @Test
+    void aSnowflakeConnectionOpensAtTheEnginesAddress() {
+        Map<List<String>, String> addresses = new LinkedHashMap<>();
+        addresses.put(Arrays.asList(null, "aws", null), "my_co.us-east-2.aws.");
+        addresses.put(Arrays.asList("VPS", "aws", "org"), "my_co.org.us-east-2.aws.privatelink.");
+        addresses.put(Arrays.asList("MultiTenant", "aws", "org"), "my_co.us-east-2.privatelink.");
+        addresses.forEach((parts, address) -> assertEquals("url jdbc:snowflake://" + address + "snowflakecomputing.com/"
+                + "?allowUnderscoresInHost=true&db=D+1&warehouse=W&role=R%26D", opening(new ConnectionDefinition(Q, null,
+                        DatabaseType.Snowflake, new ConnectionSpecification.Snowflake("D 1", "my_co", "W", "us-east-2",
+                                parts.get(0), parts.get(1), null, parts.get(2), "R&D"), new AuthenticationSpec.NoAuth()))));
+    }
+
+    /** What BigQuery refuses only because another program changes the same table, or as one statement too many of its
+     *  user in a second, is sent again, after a wait; what it refuses otherwise, a question about a statement already
+     *  begun among it, is the run's. */
+    @Test
+    void aStatementThatLosesItsTurnIsSentAgain() throws Exception {
+        java.util.Iterator<String> refusals = List.of(
+                "Transaction is aborted due to concurrent update against table t.batch_lock",
+                "Exceeded rate limits: too many table update operations for this table",
+                "Exceeded rate limits: too many api requests per user per method for this user_method (JobService.query).",
+                "Exceeded rate limits: too many api requests per user per method for this user_method"
+                        + " (JobService.getQueryResults).").iterator();
+        java.util.concurrent.Callable<Object> refused = () -> {
+            throw new java.sql.SQLException(refusals.next());
+        };
+        java.util.Iterator<java.util.concurrent.Callable<Object>> answers = List.<java.util.concurrent.Callable<Object>>of(
+                refused, () -> false, refused, () -> 1, refused, () -> true, refused).iterator();
+        java.sql.PreparedStatement sent = standIn(java.sql.PreparedStatement.class, Map.of("execute", () -> answers.next().call(),
+                "executeUpdate", () -> answers.next().call()));
+        Connection c = standIn(Connection.class, Map.of("createStatement", () -> sent, "prepareStatement", () -> sent,
+                "getMetaData", () -> standIn(java.sql.DatabaseMetaData.class, Map.of("getDatabaseProductName",
+                        () -> "Google BigQuery"))));
+        com.legend.executionplan.PlannedSql sql = com.legend.testbackend.Unplanned.sql("SELECT 1");
+        try (var run = com.legend.base.RunScope.enter()) {
+            JdbcStatements session = new JdbcStatements(c, new SessionState());
+            session.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
+                    com.legend.planner.ConnectionPlans.type(DatabaseType.BigQuery), null), List.of(), List.of(), null, null, null));
+            assertEquals(false, session.execute(sql));
+            assertEquals(1, session.update(sql, List.of(), List.of()));
+            assertEquals(true, session.execute(sql));
+            assertThrows(com.legend.error.DataError.class, () -> session.execute(sql));
+        }
+    }
+
+    /** A run stopped while BigQuery runs a statement of its tells BigQuery nothing: stopped, a text that began a
+     *  transaction would keep its tables. A session whose database no plan named is told, as every other is. */
+    @Test
+    void aStatementBigQueryHasBeenSentIsNotToldToStop() throws Exception {
+        for (boolean declared : List.of(true, false)) {
+            com.legend.base.RunControl control = new com.legend.base.RunControl();
+            java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+            java.sql.PreparedStatement sent = standIn(java.sql.PreparedStatement.class, Map.of("execute", () -> {
+                control.stop(com.legend.base.RunControl.Reason.GONE);
+                return false;
+            }, "cancel", told::incrementAndGet));
+            Connection c = standIn(Connection.class, Map.of("createStatement", () -> sent, "getMetaData", () -> standIn(
+                    java.sql.DatabaseMetaData.class, Map.of("getDatabaseProductName", () -> "Google BigQuery"))));
+            try (var run = com.legend.base.RunScope.enter(java.util.UUID.randomUUID(), control)) {
+                JdbcStatements session = new JdbcStatements(c, new SessionState());
+                if (declared) {
+                    session.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
+                            com.legend.planner.ConnectionPlans.type(DatabaseType.BigQuery), null), List.of(), List.of(), null,
+                            null, null));
+                }
+                assertEquals(false, session.execute(com.legend.testbackend.Unplanned.sql("SELECT 1")));
+            }
+            assertEquals(declared ? 0 : 1, told.get());
+        }
+    }
+
+    /** One that answers the methods named, and nothing to any other. */
+    private static <T> T standIn(Class<T> type, Map<String, java.util.concurrent.Callable<?>> answers) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(ConnectorsTest.class.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> answers.containsKey(method.getName()) ? answers.get(method.getName()).call() : null));
+    }
+
     /** Whether a database runs in this process is one fact on both sides: the plan side's (its dialect's, which a plan
      *  writes the system metamodel store's tables by) and the execution side's (its connector's, which opens its
      *  private instance) -- the merge of main, 2026-10-22: the branch's {@code Databases.inProcess} became the
@@ -196,7 +293,7 @@ class ConnectorsTest {
     void aCredentialIsRefusedFirst() {
         AUTHENTICATIONS.forEach((auth, free) -> {
             assertEquals(free, auth.credentialFree(), auth.toString());
-            for (DatabaseType type : DatabaseType.values()) {
+            for (DatabaseType type : QUERIED) {
                 ConnectionDefinition def = new ConnectionDefinition(Q, null, type,
                         new ConnectionSpecification.InMemory(), auth);
                 if (free) {
@@ -224,7 +321,7 @@ class ConnectorsTest {
         products.put(DatabaseType.Trino, "Trino");
         products.put(DatabaseType.ClickHouse, "ClickHouse");
         Set<DatabaseType> inProcess = Set.of(DatabaseType.H2, DatabaseType.DuckDB, DatabaseType.SQLite);
-        for (DatabaseType type : DatabaseType.values()) {
+        for (DatabaseType type : QUERIED) {
             String product = products.get(type);
             if (Connectors.of(com.legend.planner.ConnectionPlans.type(type)).ownSessions()) {
                 // MongoDB (since 59b547a, D12 and D14): no JDBC product; a JDBC session handed for it is refused
@@ -274,7 +371,7 @@ class ConnectorsTest {
                 DatabaseType.H2, "specification: LocalH2 { };\n  auth: DefaultH2",
                 DatabaseType.SQLite, "specification: SQLite { };\n  auth: Test");
         Set<DatabaseType> servers = Set.of(DatabaseType.Postgres, DatabaseType.MariaDB, DatabaseType.MySQL);
-        for (DatabaseType type : DatabaseType.values()) {
+        for (DatabaseType type : QUERIED) {
             if (declared.containsKey(type)) {
                 assertEquals(declared.get(type), Connectors.of(com.legend.planner.ConnectionPlans.type(type)).storelessDeclaration());
                 continue;
@@ -401,6 +498,68 @@ class ConnectorsTest {
         }
     }
 
+    /** A date-time that no count of nanoseconds holds is held in the unit that its database's connector names, whether its
+     *  driver reads {@code java.time} or, as Snowflake's, a {@code Timestamp} alone; and a time of day has its microseconds
+     *  either way. An H2 result stands for each driver's. */
+    @Test
+    void aDateTimeIsHeldInTheUnitItsDatabaseNames() throws Exception {
+        String sql = "SELECT TS, T FROM (VALUES (1, TIMESTAMP '1600-01-01 00:00:00.000001', TIME '10:09:37.123456'),"
+                + " (2, TIMESTAMP '9999-12-31 00:00:00', TIME '00:00:00'), (3, NULL, NULL)) V(K, TS, T) ORDER BY K";
+        List<ExecutionPlan.Column> cols = List.of(JdbcDecodeCases.opt("TS", "DateTime", "TIMESTAMP"),
+                JdbcDecodeCases.opt("T", "StrictTime", "TIME"));
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection(
+                "jdbc:h2:mem:connectors_units" + com.legend.testbackend.TestBackends.h2UrlSettings())) {
+            for (DatabaseConnector its : List.of(DuckDbConnector.INSTANCE, PostgresConnector.INSTANCE,
+                    SnowflakeConnector.INSTANCE)) {
+                try (java.sql.Statement st = c.createStatement(); java.sql.ResultSet rs = st.executeQuery(sql)) {
+                    JdbcDecode.Reader reader = new JdbcDecode.Reader(cols, cols, its.decoding(), rs.getMetaData(), its);
+                    com.legend.result.Batch.Builder filling = reader.builder(4);
+                    while (rs.next()) {
+                        reader.fill(rs, filling);
+                    }
+                    com.legend.result.Batch read = filling.build();
+                    String on = its.type().toString();
+                    assertEquals(com.legend.result.Batch.Unit.MICROSECOND, read.units().get(0), on);
+                    assertEquals(com.legend.values.PureDateLiteral.parse("1600-01-01T00:00:00.000001000"), read.get(0, 0), on);
+                    assertEquals(com.legend.values.PureTimeLiteral.parse("10:09:37.123456"), read.get(0, 1), on);
+                    assertEquals(com.legend.values.PureDateLiteral.parse("9999-12-31T00:00:00.000000000"), read.get(1, 0), on);
+                    assertNull(read.get(2, 0), on);
+                    assertNull(read.get(2, 1), on);
+                }
+            }
+        }
+    }
+
+    /** A day of a month of which a database's driver gives some days for others is refused by name, as a date-time and as a
+     *  date; a database whose driver misreads none answers it. */
+    @Test
+    void aDayThatTheDriverMayGiveForAnotherIsRefused() throws Exception {
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection(
+                "jdbc:h2:mem:connectors_days" + com.legend.testbackend.TestBackends.h2UrlSettings());
+                java.sql.Statement st = c.createStatement()) {
+            for (Map.Entry<String, ExecutionPlan.Column> cell : Map.of(
+                    "TIMESTAMP '1500-03-05 10:30:00'", JdbcDecodeCases.col("V", "DateTime", "TIMESTAMP"),
+                    "DATE '1582-10-20'", JdbcDecodeCases.col("V", "StrictDate", "DATE")).entrySet()) {
+                List<ExecutionPlan.Column> cols = List.of(cell.getValue());
+                for (DatabaseConnector its : List.of(PostgresConnector.INSTANCE, SnowflakeConnector.INSTANCE)) {
+                    try (java.sql.ResultSet rs = st.executeQuery("SELECT " + cell.getKey() + " AS V")) {
+                        JdbcDecode.Reader reader = new JdbcDecode.Reader(cols, cols, its.decoding(), rs.getMetaData(), its);
+                        com.legend.result.Batch.Builder filling = reader.builder(1);
+                        assertTrue(rs.next());
+                        if (its.monthsMisread().isEmpty()) {
+                            reader.fill(rs, filling);
+                            assertEquals(com.legend.values.PureDateLiteral.parse(cell.getKey().contains("1500")
+                                    ? "1500-03-05T10:30:00.000000000" : "1582-10-20"), filling.build().get(0, 0));
+                        } else {
+                            String said = assertThrows(IllegalStateException.class, () -> reader.fill(rs, filling)).getMessage();
+                            assertTrue(said.startsWith("column 'V': the driver of Snowflake gives some days of 1"), said);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** The rows each connector's driver fetches at a time ({@code DatabaseConnector.fetchRows}), and whether it reads
      *  them only inside a transaction ({@code fetchesInTransaction}; the serving path's step 4, PR #275, whose audit
      *  asked that each be pinned, and D10, ruled 2026-12-13): MariaDB's answers read as a cursor, 1,000 rows a fetch,
@@ -430,7 +589,8 @@ class ConnectorsTest {
      *  connector opens. */
     @Test
     void thePlatformMakesExactlyTheDatabasesItsConnectorsOpenAsItsOwn() {
-        for (DatabaseType type : DatabaseType.values()) {
+        // every database a plan runs on: a topic store's brokers (Kafka) are none (Databases.answersQueries)
+        for (DatabaseType type : QUERIED) {
             for (ConnectionSpecification spec : SPECIFICATIONS.values()) {
                 com.legend.executionplan.Connection plan = com.legend.planner.ConnectionPlans.of(
                         new ConnectionDefinition(Q, "q::S", type, spec, new AuthenticationSpec.TestAuth()));

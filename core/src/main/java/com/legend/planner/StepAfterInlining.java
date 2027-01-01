@@ -38,7 +38,7 @@ public final class StepAfterInlining {
      *  program, its fix F3, 2026-12-04.) */
     public static List<TypedSpec> checked(List<TypedSpec> body) {
         for (int i = 0; i < body.size(); i++) {
-            refuseAny(body.get(i), body.subList(0, i));
+            refuseAny(body.get(i), body.subList(0, i), TypedSpec.nodeSet());
         }
         return body;
     }
@@ -86,7 +86,10 @@ public final class StepAfterInlining {
                 || call instanceof com.legend.compiler.spec.typed.TypedTestDataGen g && "plan".equals(g.flavor());
     }
 
-    private static void refuseAny(TypedSpec n, List<TypedSpec> letPrefix) {
+    private static void refuseAny(TypedSpec n, List<TypedSpec> letPrefix, java.util.Set<TypedSpec> seen) {
+        if (!seen.add(n)) {
+            return;
+        }
         if (noValueOfTheCores(n)) {
             throw refusalOf(n);
         }
@@ -106,16 +109,16 @@ public final class StepAfterInlining {
                 // build (FramePlanner.chain), on every door; the build's own arguments and the execute's others are
                 // checked
                 for (TypedSpec c : plan.children()) {
-                    refuseAny(c, letPrefix);
+                    refuseAny(c, letPrefix, seen);
                 }
                 for (TypedSpec c : ex.args().subList(1, ex.args().size())) {
-                    refuseAny(c, letPrefix);
+                    refuseAny(c, letPrefix, seen);
                 }
                 return;
             }
         }
         for (TypedSpec c : n.children()) {
-            refuseAny(c, letPrefix);
+            refuseAny(c, letPrefix, seen);
         }
     }
 }

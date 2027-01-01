@@ -1,0 +1,168 @@
+@@seed V
+S|1|a|10|1|{"n":"j1","l":["u","v"]}
+S|2|b|20|2|{"n":"j2","l":[]}
+S|3|c|30|null|{"n":"j3"}
+E|1|1|x|1
+E|2|1|y|2
+E|3|2|z|1
+G|1|a
+G|2|b
+BR|1|1|5
+BR|2|1|6
+BR|3|2|5
+EMP|5|e5
+EMP|6|e6
+@@model V
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; g: t::SG[0..1]; emps: t::SEmp[*]; }
+Class t::SE { id: Integer[1]; key: Integer[1]; txt: String[1]; g: t::SG[0..1]; s: t::S[0..1]; }
+Class t::SG { label: String[1]; }
+Class t::SEmp { txt: String[1]; }
+Class t::T { k: Integer[1]; words: String[*]; konst: String[1]; ones: t::Part[*]; firstp: t::Part[0..1]; filt: t::Part[*]; filt1: t::Part[0..1]; kept: t::Kept[0..1]; keptMany: t::KeptE[*]; keptOne: t::KeptG[0..1]; emps: t::Emp[*]; empTxt: String[*]; back: t::T2[*]; srcs: t::S[0..1]; raw: t::SE[*]; rawg: t::SG[0..1]; two: t::Part[*]; deepG: t::PG[*]; name: String[1]; nm: String[0..1]; }
+Class t::T2 { k: Integer[1]; }
+Class t::Part { txt: String[1]; g: t::PG[0..1]; }
+Class t::PG { label: String[1]; }
+Class t::Kept { loud: String[1]; }
+Class t::KeptE { txt: String[1]; }
+Class t::KeptG { label: String[1]; }
+Class t::Emp { txt: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL, GID INTEGER, J VARCHAR(200))
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, GID INTEGER)
+  Table G (ID INTEGER PRIMARY KEY, LABEL VARCHAR(20) NOT NULL)
+  Table BR (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, EID INTEGER NOT NULL)
+  Table EMP (ID INTEGER PRIMARY KEY, TXT VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+  Join EG (E.GID = G.ID)
+  Join SG (S.GID = G.ID)
+  Join SB (S.K = BR.SK)
+  Join BE (BR.EID = EMP.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE, g: [t::DB]@SG, emps: [t::DB]@SB > @BE }
+  *t::SE: Relational { ~mainTable [t::DB]E id: [t::DB]E.ID, key: [t::DB]E.KEY, txt: [t::DB]E.TXT, g: [t::DB]@EG, s: [t::DB]@SE }
+  *t::SG: Relational { ~mainTable [t::DB]G label: [t::DB]G.LABEL }
+  *t::SEmp: Relational { ~mainTable [t::DB]EMP txt: [t::DB]EMP.TXT }
+  *t::T: Pure { ~src t::S k: $src.k, words: $src.name, konst: 'c', name: $src.name, nm: $src.g.label, ones: $src.es->filter(e|$e.id == 1), firstp: $src.es->sortBy(e|$e.txt)->first(), filt: $src.es->filter(e|$e.txt != 'x'), filt1: $src.es->filter(e|$e.txt == 'y')->first(), kept: $src, keptMany: $src.es, keptOne: $src.g, emps: $src.emps, empTxt: $src.emps.txt, srcs: $src, raw: $src.es, rawg: $src.g, two: $src.es->filter(e|$e.id == 1)->concatenate($src.es->filter(e|$e.id == 2)), deepG: $src.es.g }
+  *t::T2: Pure { ~src t::S k: $src.k }
+  *t::Part: Pure { ~src t::SE txt: $src.txt, g: $src.g }
+  *t::PG: Pure { ~src t::SG label: $src.label }
+  *t::Kept: Pure { ~src t::S ~filter $src.amt > 10 loud: $src.name->toUpper() }
+  *t::KeptE: Pure { ~src t::SE ~filter $src.txt != 'x' txt: $src.txt }
+  *t::KeptG: Pure { ~src t::SG ~filter $src.label != 'a' label: $src.label }
+  *t::Emp: Pure { ~src t::SEmp txt: $src.txt }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q V words_project t::RT
+t::T.all()->project(~[k: t|$t.k, w: t|$t.words])->sort(~k->ascending())
+@@a in order
+[1, a]
+[2, b]
+[3, c]
+@@q V kept_project t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.kept.loud])->sort(~k->ascending())
+@@a in order
+[1, null]
+[2, B]
+[3, C]
+@@q V emps_project t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.emps.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, e5]
+[1, e6]
+[2, e5]
+[3, null]
+@@q V raw_project t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|$t.raw.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+[3, null]
+@@q V from_sub t::RT
+t::T.all()->filter(t|$t.k->in(t::T2.all()->filter(x|$x.k > 1).k))->project(~[k: t|$t.k])->sort(~k->ascending())
+@@a in order
+[2]
+[3]
+@@q V concat_root t::RT
+t::T.all()->filter(t|$t.k == 1)->concatenate(t::T.all()->filter(t|$t.k == 3))->project(~[k: t|$t.k])->sort(~k->ascending())
+@@a in order
+[1]
+[3]
+@@q V map_leaf t::RT
+t::T.all()->map(t|$t.name)
+@@a
+[a]
+[b]
+[c]
+@@q V map_leaf_nav t::RT
+t::T.all().raw.txt
+@@a
+[x]
+[y]
+[z]
+@@q V size_root t::RT
+t::T.all()->filter(t|$t.k > 1)->size()
+@@a
+[2]
+@@q V isempty_root t::RT
+t::T.all()->filter(t|$t.k > 9)->isEmpty()
+@@a
+[true]
+@@q V distinct_vals t::RT
+t::T.all().deepG.label->distinct()->sort()
+@@a in order
+[a]
+[b]
+@@q V agg_vals t::RT
+t::T.all().k->sum()
+@@a
+[6]
+@@q V old_project t::RT
+t::T.all()->project([t|$t.k, t|$t.raw.txt], ['k','v'])->sort(['k','v'])
+@@a in order
+[1, x]
+[1, y]
+[2, z]
+[3, null]
+@@q V let_q t::RT
+{| let x = 2; t::T.all()->filter(t|$t.k == $x)->project(~[k: t|$t.k]);}
+@@a
+[2]
+@@q V if_col t::RT
+t::T.all()->project(~[k: t|$t.k, v: t|if($t.k > 1, |$t.name, |'one')])->sort(~k->ascending())
+@@a in order
+[1, one]
+[2, b]
+[3, c]
+@@q V nested_exists t::RT
+t::T.all()->filter(t|$t.raw->exists(r|$r.g.label == 'b'))->project(~[k: t|$t.k])
+@@a
+[1]
+@@q V part_nested_exists t::RT
+t::T.all()->filter(t|$t.filt->exists(r|$r.g.label == 'b'))->project(~[k: t|$t.k])
+@@a
+[1]
+@@q V agg_filter t::RT
+t::T.all()->filter(t|$t.raw->size() > 1)->project(~[k: t|$t.k])
+@@a
+[1]
+@@q V agg_col t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.raw->size(), m: t|$t.raw.id->max(), j: t|$t.raw.txt->joinStrings('/')])->sort(~k->ascending())
+@@a in order
+[1, 2, 2, x/y]
+[2, 1, 3, z]
+[3, 0, null, null]
+@@q V part_agg_col t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.filt->size(), j: t|$t.filt.txt->joinStrings('/')])->sort(~k->ascending())
+@@a in order
+[1, 1, y]
+[2, 1, z]
+[3, 0, null]

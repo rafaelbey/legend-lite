@@ -4,6 +4,7 @@ import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.platform.CoreFn;
 import com.legend.protocol.spec.AppliedFunction;
 
 /**
@@ -27,17 +28,28 @@ final class SlicingChecker {
                 && pc.values().isEmpty()) {
             return t.synth(af.parameters().get(0), env);
         }
-        Application a = t.checkGeneric(af, env);
-        return new TypedLimit(a.args().get(0), a.args().get(1), a.out());
+        return of(t, CoreFn.LIMIT, t.checkGeneric(af, env));
     }
 
     static TypedSpec drop(Typer t, AppliedFunction af, Env env) {
-        Application a = t.checkGeneric(af, env);
-        return new TypedDrop(a.args().get(0), a.args().get(1), a.out());
+        return of(t, CoreFn.DROP, t.checkGeneric(af, env));
     }
 
     static TypedSpec slice(Typer t, AppliedFunction af, Env env) {
-        Application a = t.checkGeneric(af, env);
+        return of(t, CoreFn.SLICE, t.checkGeneric(af, env));
+    }
+
+    /** A limit or a take, a drop or a slice ({@code form}), applied as {@code a}. */
+    static TypedSpec of(Typer t, CoreFn form, Application a) {
+        return switch (form) {
+            case LIMIT, TAKE -> new TypedLimit(a.args().get(0), a.args().get(1), a.out());
+            case DROP -> new TypedDrop(a.args().get(0), a.args().get(1), a.out());
+            case SLICE -> sliced(t, a);
+            default -> throw new IllegalStateException("no slice of a list: " + form);
+        };
+    }
+
+    private static TypedSpec sliced(Typer t, Application a) {
         // the slice function the edition means, chosen as any edition's function is (L4 of the one-edition program,
         // 2026-12-02: legend-engine's slice of a list writes no check of inverted bounds inside a store query)
         TypedSpec own = t.doorsOwn(new com.legend.compiler.spec.typed.TypedNativeCall(a.chosen(), a.args(), a.out()));

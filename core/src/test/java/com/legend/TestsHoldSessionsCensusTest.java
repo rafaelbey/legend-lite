@@ -96,7 +96,10 @@ class TestsHoldSessionsCensusTest {
             "core/src/test/java/com/legend/exec/JdbcDecodeDuckDbTest.java",
             "core/src/test/java/com/legend/exec/JdbcDecodeH2Test.java",
             "core/src/test/java/com/legend/exec/JdbcDecodeSqliteTest.java",
-            "core/src/test/java/com/legend/exec/KeeperTest.java",
+            // (KeeperTest.java left 2026-12-20: its pool cases, its only JDBC, moved to CommonsConnectionPoolTest)
+            // 2026-12-20 (docs/designs/2026-12-20-commons-pool.md): KeeperTest's
+            // pool cases, moved with the pool they test to exec's, Commons Pool's
+            "core/src/test/java/com/legend/exec/CommonsConnectionPoolTest.java",
             "core/src/test/java/com/legend/exec/PlantedJdbcSend.java",
             "core/src/test/java/com/legend/exec/PlantedMethodReference.java",
             "core/src/test/java/com/legend/exec/RaiseReadBackTest.java",
@@ -106,6 +109,12 @@ class TestsHoldSessionsCensusTest {
             "core/src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
             "core/src/test/java/com/legend/exec/SnapshotRestoreH2Test.java",
             "core/src/test/java/com/legend/server/ArrowScorecardTimingTest.java",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 6): what Snowflake's driver is given to sign a
+            // person in with, heard by a stand-in for that driver
+            "core/src/test/java/com/legend/server/SnowflakeTokenTest.java",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md; the review of PR #770): a file's upload by
+            // Snowflake's own driver, ended where its run stops, on a stand-in for that driver
+            "core/src/test/java/com/legend/exec/SnowflakeUploadTest.java",
             "core/src/test/java/com/legend/sql/dialect/CatalogGridTest.java",
             "core/src/test/java/com/legend/sql/dialect/H2SettingsReadBackTest.java");
 

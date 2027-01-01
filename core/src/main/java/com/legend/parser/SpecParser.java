@@ -1,5 +1,7 @@
 package com.legend.parser;
 
+import com.legend.protocol.AccessPointValues;
+import com.legend.protocol.IslandScan;
 import com.legend.protocol.Multiplicity;
 import com.legend.protocol.TypeExpression;
 
@@ -223,10 +225,6 @@ public final class SpecParser implements TokenStreamCursor {
         return dialect;
     }
 
-    /** The character-level island scanner (extracted seam — see
-     *  {@link IslandScan}); shares this parser's tokens and error anchor. */
-    private final IslandScan islandScan;
-
     /** A model store's instances ({@link #parseInstanceData}), which legend-engine reads with its model-data
      *  walker, not its expression walker. */
     private final boolean instanceData;
@@ -242,7 +240,6 @@ public final class SpecParser implements TokenStreamCursor {
         this.spanSourceId = spanSourceId;
         this.dialect = dialect;
         this.instanceData = instanceData;
-        this.islandScan = new IslandScan(this);
         constStrings.push(new java.util.HashMap<>());
     }
 
@@ -310,6 +307,91 @@ public final class SpecParser implements TokenStreamCursor {
     public static ValueSpecification parse(TokenStream tokens,
             GrammarLevel dialect) {
         return new SpecParser(tokens, "", dialect).wholeLine();
+    }
+
+    /** A test's value, the whole of {@code tokens}, as the grammar's {@code primitiveValue} has it: a literal, a signed
+     *  number (one literal), an enumeration's value, {@code toBytes('...')}, or a list of those. The engine's grammar
+     *  reads nothing else there; lite's own also reads any expression. */
+    public static ValueSpecification parseTestValue(TokenStream tokens, GrammarLevel dialect) {
+        SpecParser parser = new SpecParser(tokens, "", dialect);
+        ValueSpecification value = parser.primitiveValue();
+        if (value != null && parser.atEnd()) {
+            return value;
+        }
+        if (dialect.refusesLiteExtensions()) {
+            throw parser.error("a test's value is a literal, an enumeration's value or a list of them: unexpected "
+                    + parser.safeText());
+        }
+        return parse(tokens, dialect);
+    }
+
+    /** The {@code primitiveValue} at the cursor; null where there is none, the cursor at the token that is not its. */
+    private @com.legend.base.Nullable ValueSpecification primitiveValue() {
+        int open = pos;
+        if (!match(TokenType.BRACKET_OPEN)) {
+            return primitiveValueAtomic();
+        }
+        List<ValueSpecification> values = new ArrayList<>();
+        if (!match(TokenType.BRACKET_CLOSE)) {
+            do {
+                ValueSpecification value = primitiveValueAtomic();
+                if (value == null) {
+                    return null;
+                }
+                values.add(value);
+            } while (match(TokenType.COMMA));
+            if (!match(TokenType.BRACKET_CLOSE)) {
+                return null;
+            }
+        }
+        return new PureCollection(values, spanOf(open, pos - 1));
+    }
+
+    private @com.legend.base.Nullable ValueSpecification primitiveValueAtomic() {
+        if (atEnd()) {
+            return null;
+        }
+        int from = pos;
+        return switch (peek()) {
+            case INTEGER -> parseInteger();
+            case FLOAT -> parseFloat();
+            case DECIMAL -> parseDecimal();
+            case STRING -> parseString();
+            case DOC_STRING -> parseDocString();
+            case TRUE -> consumeBoolean(true);
+            case FALSE -> consumeBoolean(false);
+            case DATE -> parseDateOrDateTime();
+            case STRICTTIME -> parseStrictTime();
+            case MINUS, PLUS -> {
+                boolean negative = peek() == TokenType.MINUS;
+                pos++;
+                ValueSpecification number = atEnd() ? null : peek() == TokenType.INTEGER ? parseInteger()
+                        : peek() == TokenType.FLOAT ? parseFloat() : null;
+                yield number == null ? null : signedLiteral(number, negative, spanOf(from, pos - 1));
+            }
+            default -> namedPrimitiveValue();
+        };
+    }
+
+    /** {@code toBytes('...')}, or an enumeration's value ({@code my::E.A}); null where neither stands. */
+    private @com.legend.base.Nullable ValueSpecification namedPrimitiveValue() {
+        int from = pos;
+        if (!isFqnSegmentToken(peek())) {
+            return null;
+        }
+        if ("toBytes".equals(safeText()) && peek(1) == TokenType.PAREN_OPEN) {
+            pos += 2;
+            byte[] bytes = consumeStringLiteral("toBytes").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            expect(TokenType.PAREN_CLOSE);
+            return new com.legend.protocol.spec.CByteArray(java.util.Base64.getEncoder().encodeToString(bytes),
+                    spanOf(from, pos - 1));
+        }
+        String enumeration = com.legend.protocol.Protocol.unquotePath(parseQualifiedName());
+        if (!match(TokenType.DOT)) {
+            return null;
+        }
+        // no span of the enumeration alone: the wire's enumValue node, not a property of it
+        return new EnumValue(enumeration, parseIdentifier(), null, spanOf(from, pos - 1));
     }
 
     /** A lambda's text as upstream {@code grammarToJson/lambda} reads it, at the caller's level (the product's
@@ -499,15 +581,7 @@ public final class SpecParser implements TokenStreamCursor {
         constStrings.peek().put(varName, constant == null ? SHADOW : constant);
         // Engine convention (ProbeWireShapes function): letFunction spans the whole
         // `let name = value` statement; its name-string parameter carries NO span.
-        // A statement ENDING on a '''...''' token takes that token's
-        // single-line arithmetic end (ZMissedRowsProbe letStatement 3:35).
         com.legend.protocol.SourceInfo letSpan = spanOf(letTok, pos - 1);
-        if (tokens.type(pos - 1) == TokenType.DOC_STRING) {
-            com.legend.protocol.SourceInfo d = docStringSpan(pos - 1);
-            letSpan = new com.legend.protocol.SourceInfo(letSpan.sourceId(),
-                    letSpan.startLine(), letSpan.startColumn(),
-                    d.endLine(), d.endColumn());
-        }
         return new AppliedFunction(
                 "letFunction",
                 List.of(new CString(varName), value),
@@ -988,7 +1062,7 @@ public final class SpecParser implements TokenStreamCursor {
         String raw = text();
         pos++;
         return new CString(TokenStreamCursor.docStringValue(raw),
-                docStringSpan(tok), true);
+                spanOf(tok, tok), true);
     }
 
     private CBoolean consumeBoolean(boolean value) {
@@ -1252,7 +1326,7 @@ public final class SpecParser implements TokenStreamCursor {
 
     private ValueSpecification parseQualifiedNameStart() {
         int fqnStart = pos;
-        String fqn = parseQualifiedName();
+        String fqn = com.legend.protocol.Protocol.unquotePath(parseQualifiedName());
 
         // Unit name: 'Mass~kilogram'. The TILDE here cannot be a
         // column builder (that requires starting position) nor a
@@ -1310,8 +1384,7 @@ public final class SpecParser implements TokenStreamCursor {
         if (!atEnd() && peek() == TokenType.PAREN_OPEN) {
             List<ValueSpecification> args = parseArgList();
             // Top-level call: span = the function-name tokens (engine call convention).
-            AppliedFunction call = new AppliedFunction(
-                    com.legend.protocol.Protocol.unquotePath(fqn), args,
+            AppliedFunction call = new AppliedFunction(fqn, args,
                     java.util.List.of(), spanOf(fqnStart, fqnEnd));
             // the quoted-code fold: compileLegendValueSpecification('literal')
             // parses HERE — strings die at the parser. The payload parses
@@ -1705,7 +1778,7 @@ public final class SpecParser implements TokenStreamCursor {
             className = ""; // class recovered from $var's static type at typecheck
         } else {
             int cnStart = pos;
-            className = parseQualifiedName();
+            className = com.legend.protocol.Protocol.unquotePath(parseQualifiedName());
             int cnEnd = pos - 1;
             if (!atEnd() && peek() == TokenType.LESS_THAN) {
                 typeArgs = parseTypeArguments(typeMultArgs);
@@ -2445,9 +2518,7 @@ public final class SpecParser implements TokenStreamCursor {
         // Engine convention (exact columns, twice mis-eyeballed): a colSpec ALWAYS
         // anchors at its NAME token — bare specs span the name alone, function-bearing
         // ones span name..body-end. The tilde is never included.
-        com.legend.protocol.SourceInfo span = function1 == null
-                ? colSpecSpan(nameTokIdx, nameTokIdx, startColShift)
-                : colSpecSpan(nameTokIdx, pos - 1, startColShift);
+        com.legend.protocol.SourceInfo span = colSpecSpan(nameTokIdx, pos - 1, startColShift);
         return new ColSpec(name, function1, function2, null, List.of(), false, span,
                 null, null, csStereotypes, csTaggedValues);
     }
@@ -3066,7 +3137,7 @@ public final class SpecParser implements TokenStreamCursor {
 
     /**
      * Charwise scan of a dated path segment's argument list {@code rawSeg[from,to)}.
-     * Scalars via {@link #scanScalar}; {@code [a, b]} recurses one level as a
+     * Scalars via {@link IslandScan#scanScalar}; {@code [a, b]} recurses one level as a
      * span-less collection (probe "pf path exotic"). Offsets are relative to
      * the literal text via {@code base}. Kinds with no probed PATH wire shape
      * (booleans, variables, floats) mark the literal unsupported — a loud
@@ -3094,7 +3165,12 @@ public final class SpecParser implements TokenStreamCursor {
                 i = close + 1;
                 continue;
             }
-            IslandScan.Scalar sc = islandScan.scanScalar(rawSeg, i, to);
+            IslandScan.Scalar sc;
+            try {
+                sc = IslandScan.scanScalar(rawSeg, i, to);
+            } catch (IllegalArgumentException e) {
+                throw error(String.valueOf(e.getMessage()));
+            }
             switch (sc.kind()) {
                 case SKIP -> { }
                 case LATEST -> out.add(new com.legend.protocol.spec.PathLiteral
@@ -3345,6 +3421,35 @@ public final class SpecParser implements TokenStreamCursor {
             // Engine convention (ProbeWireShapes "burn zoo 2" tref): the classInstance
             // spans the whole #>{...}# literal.
             case ">" -> parseTableReference(contentText, spanOf(islandStart, pos - 1));
+            // #P{product.accessPoint}#: a data product's access point read as a relation, with values for its
+            // function's parameters in brackets (legend-studio's accessor kind P;
+            // docs/designs/2026-12-18-querying-data-products.md, item 1); #I{ingest.DATASET}#: an ingest's dataset
+            // (its kind I). legend-pure's legacy graph fetch rooted at a class named P or I (#P{name}#, the default
+            // arm's, at the platform door alone) holds a tree of properties, never a name with a '.', so it parses
+            // as it did
+            case "P", "I" -> {
+                boolean product = dslType.equals("P");
+                com.legend.protocol.SourceInfo span = spanOf(islandStart, pos - 1);
+                ValueSpecification read;
+                try {
+                    read = parseAccessor(product, content.toString(), tokens.end(islandStart), span);
+                } catch (IllegalArgumentException e) {
+                    throw new ParseException("the " + (product ? "access point" : "dataset") + " read '#" + dslType
+                            + "{" + contentText + "}#': " + e.getMessage(), span.startLine(), span.startColumn());
+                }
+                if (read != null) {
+                    yield read;
+                }
+                if (!dialect().refusesPlatformDialect()) {
+                    yield parseGraphFetchTree(tokens.start(islandStart) + 1,
+                            tokens.start(pos - 1) + 1, islandStart);
+                }
+                throw TokenStreamCursor.throwAt(tokens, islandStart, "'#" + dslType + "{" + contentText + "}#' is no "
+                        + (product ? "access point's read: a data product's access point is read as"
+                                + " #P{product.accessPoint}#"
+                                : "dataset's read: an ingest's dataset is read as #I{ingest.DATASET}#")
+                        + ", a name that is no identifier quoted");
+            }
             // #GQL{ query {...} }# — the graphQL extension: the island
             // content parses from the RAW SOURCE SLICE (the token
             // reconstruction drops the spacing GraphQL names need) into
@@ -3378,6 +3483,36 @@ public final class SpecParser implements TokenStreamCursor {
         };
 
         return result;
+    }
+
+    /**
+     * An accessor's content, {@code text} at {@code from} in the source, read by the grammar: an element's name, a
+     * {@code .}, and the name of what is read of it, each as its declaration writes it (one that is no identifier
+     * quoted). After {@code #P{product.accessPoint}#}'s, where the access point's function takes parameters, a value for
+     * each in brackets ({@link AccessPointValues}); after {@code #I{ingest.DATASET}#}'s, where it reads other than the
+     * rows, a bar and the word for it. Null where the content is no such read.
+     */
+    private @com.legend.base.Nullable ValueSpecification parseAccessor(boolean product, String text, int from,
+            com.legend.protocol.SourceInfo span) {
+        SpecParser inner = new SpecParser(tokens.lexRange(from, from + text.length()), spanSourceId, dialect);
+        if (!inner.isIdentifierToken(inner.peek())) {
+            return null;
+        }
+        String element = com.legend.protocol.Protocol.unquotePath(inner.parseQualifiedName());
+        if (inner.peek() != TokenType.DOT || !inner.isIdentifierToken(inner.peek(1))) {
+            return null;
+        }
+        inner.advance();
+        String read = inner.parseIdentifier();
+        String rest = text.substring(inner.tokens.end(inner.pos - 1) - from).strip();
+        if (product) {
+            return !rest.isEmpty() && !(rest.startsWith("(") && rest.endsWith(")")) ? null
+                    : new com.legend.protocol.spec.DataProductAccessor(element, read, rest.isEmpty() ? List.of()
+                            : AccessPointValues.list(rest.substring(1, rest.length() - 1)), span);
+        }
+        return !rest.isEmpty() && !rest.startsWith("|") ? null
+                : new com.legend.protocol.spec.IngestAccessor(element, read, rest.isEmpty() ? null
+                        : com.legend.protocol.spec.IngestAccessor.Qualifier.of(rest.substring(1).strip()), span);
     }
 
     /**

@@ -194,6 +194,21 @@ public final class Corpus {
      *  (1,552 sources) vanished from every gate without a word. */
     static List<Source> engineFixtures() {
         List<Source> out = new ArrayList<>();
+        for (Fixture f : engineFixtureRows()) {
+            out.add(new Source(f.id(), f.text(), "C6 engine-fixtures"));
+        }
+        return out;
+    }
+
+    /** A row of the fixture snapshot as the harvest recorded it: its id (by content), its text, the kind of call that
+     *  gave it ({@code compile}, {@code compile-error}, {@code roundtrip}, ...) and the engine test it came from
+     *  ({@code Class#method}, or {@code ?}). */
+    record Fixture(String id, String text, String kind, String origin) {
+    }
+
+    /** {@link #engineFixtures()}'s rows with what the harvest recorded beside each text, as loud as it is. */
+    static List<Fixture> engineFixtureRows() {
+        List<Fixture> out = new ArrayList<>();
         java.nio.file.Path p = engineFixturesFile();
         if (!java.nio.file.Files.exists(p)) {
             throw new IllegalStateException("engine fixture snapshot for the pinned release "
@@ -219,14 +234,15 @@ public final class Corpus {
                     }
                     continue;
                 }
-                String text = om.readTree(line).get("source").asText();
+                var row = om.readTree(line);
+                String text = row.get("source").asText();
                 String id = fixtureId(text);
                 String clash = ids.put(id, text);
                 if (clash != null) {
                     throw new IllegalStateException("two fixtures share the id " + id
                             + " — lengthen FIXTURE_ID_HEX");
                 }
-                out.add(new Source(id, text, "C6 engine-fixtures"));
+                out.add(new Fixture(id, text, row.get("kind").asText(), row.get("origin").asText()));
             }
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);

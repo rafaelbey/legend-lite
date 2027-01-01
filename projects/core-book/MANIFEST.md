@@ -12,7 +12,7 @@ Prefixes: tables `CB_`, joins `Cb_`, filters `Cb`, set ids `cb`.
 
 | element | kind | note |
 | --- | --- | --- |
-| core_book::Book | class | trading book; recursive via `parentBook` / `childBooks` |
+| core_book::Book | class | trading book; recursive via `parentBook` / `childBooks`; `legalEntityId` is the one entity all its trades belong to (core-party's `ENTITY_ID`) |
 | core_book::Desk | class | trading desk that owns a set of top-level books |
 | core_book::BusinessUnit | class | group of desks reported as one P&L line |
 | core_book::Division | class | top of the roll-up; segment reporting level |

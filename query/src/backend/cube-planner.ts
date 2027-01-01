@@ -42,7 +42,8 @@ export class CubePlanner implements Planner {
     // the values its statement binds (a JSON connection's data: payload), read once here from the plan beside the text
     // (plan-params.ts: by digest, verified; the tenets audit's M3) -- the engine binds them
     const params = planParams(planned.plan);
-    const plan: Plan = { sql: planned.sql, columns: this.#columns(planned.columns), ...(params.length > 0 ? { params } : {}) };
+    const plan: Plan = { sql: planned.sql, columns: this.#columns(planned.columns), ...(params.length > 0 ? { params } : {}),
+      ...(planned.request !== undefined ? { request: planned.request } : {}) };
     this.#plans.set(key, plan);
     return plan;
   }

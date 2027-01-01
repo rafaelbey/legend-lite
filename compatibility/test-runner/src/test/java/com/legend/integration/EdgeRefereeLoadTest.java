@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.cache.Hash;
 import com.legend.compat.RawLedger;
 
 import com.legend.compat.CompatEdge;
@@ -44,7 +45,7 @@ class EdgeRefereeLoadTest {
         Files.write(resources.resolve("ids.csv"), CSV);
         RawLedger.Recorder recorder = new RawLedger.Recorder();
         CompatEdge edge = new CompatEdge(recorder, DataStores.resources(resources));
-        List<Extension> planned = edge.seed(copy(DataStores.sha256(CSV)).steps(), copy(DataStores.sha256(CSV))
+        List<Extension> planned = edge.seed(copy(Hash.of(CSV).hex()).steps(), copy(Hash.of(CSV).hex())
                 .content());
         // every step ran: the statement, the blob's two inserts, the file's statements as one entry
         edge.seeded(planned, List.of(false, false, false));
@@ -63,7 +64,7 @@ class EdgeRefereeLoadTest {
         Files.write(resources.resolve("ids.csv"), CSV);
         RawLedger.Recorder recorder = new RawLedger.Recorder();
         CompatEdge edge = new CompatEdge(recorder, DataStores.resources(resources));
-        LoadSteps copy = copy(DataStores.sha256(CSV));
+        LoadSteps copy = copy(Hash.of(CSV).hex());
         // the run tells the steps before the failure: the statement alone
         edge.seeded(edge.seed(copy.steps(), copy.content()), List.of(false));
         assertEquals(List.of("CREATE TABLE T (ID INTEGER)"), recorder.seeds().stream().map(RawLedger.Raw::sql)
@@ -74,7 +75,7 @@ class EdgeRefereeLoadTest {
     void aFileThatIsNotThePlansIsRefusedByName(@TempDir Path resources) throws Exception {
         Files.write(resources.resolve("ids.csv"), "ID\n9\n".getBytes(StandardCharsets.UTF_8));
         CompatEdge edge = new CompatEdge(new RawLedger.Recorder(), DataStores.resources(resources));
-        LoadSteps copy = copy(DataStores.sha256(CSV));
+        LoadSteps copy = copy(Hash.of(CSV).hex());
         IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> edge.seeded(edge.seed(copy.steps(), copy.content()), List.of(false, false, false)));
         assertTrue(refused.getMessage().startsWith("the referee's copy of the file 'ids.csv' is not the data the plan's"
@@ -83,7 +84,7 @@ class EdgeRefereeLoadTest {
 
     @Test
     void theCopyRoundTripsThroughTheTestPlansFormat() {
-        LoadSteps copy = copy(DataStores.sha256(CSV));
+        LoadSteps copy = copy(Hash.of(CSV).hex());
         RefereeLoad load = new RefereeLoad(copy.steps(), copy.content());
         com.legend.compat.EdgeCodec codec = new com.legend.compat.EdgeCodec();
         Map<String, Object> json = codec.write(load);

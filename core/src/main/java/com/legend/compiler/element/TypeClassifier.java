@@ -221,28 +221,28 @@ final class TypeClassifier {
      * arguments are {@link #requireArity}'s. Lite took any values and dropped them until 2026-11-05 (DecimalKindsTest).
      */
     private void requireTypeVariables(String fqn, List<com.legend.protocol.spec.ValueSpecification> values) {
+        boolean extension = model.primitiveExtensionFqns().contains(fqn);
+        if (!extension && !(findType(fqn).orElse(null) instanceof Type.Primitive)) {
+            return;
+        }
         List<DeclaredVariable> declared = new ArrayList<>();
-        if (model.primitiveExtensionFqns().contains(fqn)) {
+        if (extension) {
             for (com.legend.protocol.ParameterDefinition tv : model.primitiveTypeVariables(fqn)) {
                 String head = headFqn(tv.type());
                 Type.Primitive prim = findType(head).orElse(null) instanceof Type.Primitive p ? p : null;
                 declared.add(new DeclaredVariable(tv.name(), com.legend.protocol.Protocol.splitFqn(head)[1], prim));
             }
-        } else if (findType(fqn).orElse(null) instanceof Type.Primitive) {
+        } else {
             // a platform primitive: an m3 one (by its full path or its reserved bare name) declares none
             for (Type.Primitive.TypeVariable tv : Type.Primitive.typeVariables(fqn).orElseThrow(
                     () -> new IllegalStateException(fqn + " classifies as a platform primitive but is none"))) {
                 declared.add(new DeclaredVariable(tv.name(), tv.type().typeName(), tv.type()));
             }
-        } else {
-            return;
         }
-        String printed = com.legend.protocol.Protocol.splitFqn(fqn)[1] + (declared.isEmpty() ? ""
-                : declared.stream().map(d -> d.name() + ":" + d.typeName())
-                        .collect(java.util.stream.Collectors.joining(",", "(", ")")));
         if (declared.size() != values.size()) {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                    com.legend.error.CompileKind.TYPE_VARIABLES_COUNT, java.util.List.of(String.valueOf(values.size()), printed));
+                    com.legend.error.CompileKind.TYPE_VARIABLES_COUNT,
+                    java.util.List.of(String.valueOf(values.size()), printed(fqn, declared)));
         }
         for (int i = 0; i < values.size(); i++) {
             DeclaredVariable d = declared.get(i);
@@ -255,7 +255,8 @@ final class TypeClassifier {
                 case com.legend.protocol.spec.CBoolean ignored -> Type.Primitive.BOOLEAN;
                 default -> throw new com.legend.error.ModelException(
                         com.legend.error.LegendCompileException.Phase.MODEL,
-                        "a type variable's value must be a literal: " + printed + ", variable '" + d.name() + "'");
+                        "a type variable's value must be a literal: " + printed(fqn, declared) + ", variable '"
+                                + d.name() + "'");
             };
             boolean instance = d.type() != null && (d.type() == valueType
                     || (d.type() == Type.Primitive.NUMBER && valueType.isNumeric()));
@@ -269,9 +270,17 @@ final class TypeClassifier {
                     default -> throw new IllegalStateException("a literal was classified above: " + v);
                 };
                 throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                        "Error for type: " + printed + ", '" + name + "' is not an instance of " + d.typeName());
+                        "Error for type: " + printed(fqn, declared) + ", '" + name + "' is not an instance of "
+                                + d.typeName());
             }
         }
+    }
+
+    /** A primitive with the variables it declares, as an error prints it. */
+    private static String printed(String fqn, List<DeclaredVariable> declared) {
+        return com.legend.protocol.Protocol.splitFqn(fqn)[1] + (declared.isEmpty() ? ""
+                : declared.stream().map(d -> d.name() + ":" + d.typeName())
+                        .collect(java.util.stream.Collectors.joining(",", "(", ")")));
     }
 
     private void requireArity(String fqn, int types, int multiplicities) {

@@ -34,7 +34,8 @@ export class HttpPlanning implements Grammar {
     this.#fetch = fetcher;
   }
 
-  async #call(method: string, path: string, body?: string, contentType = 'application/json',
+  /** A request and its answer, a refusal thrown: the server's execute is asked through it too (engine.ts HttpEngine). */
+  protected async call(method: string, path: string, body?: string, contentType = 'application/json',
     signal?: AbortSignal): Promise<Response> {
     const init: RequestInit = { method, headers: { 'Content-Type': contentType } };
     if (body !== undefined) init.body = body;
@@ -54,14 +55,14 @@ export class HttpPlanning implements Grammar {
     return res;
   }
 
-  /** A JSON request and its JSON answer: the server's execute is asked through it too (engine.ts HttpEngine). */
-  protected async json<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-    const res = await this.#call(method, path, body === undefined ? undefined : toJson(body), 'application/json', signal);
+  /** A JSON request and its JSON answer. */
+  async #json<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await this.call(method, path, body === undefined ? undefined : toJson(body));
     return res.json() as Promise<T>;
   }
 
   async modelJson(text: string): Promise<PureModelContextData> {
-    const res = await this.#call('POST', '/pure/v1/grammar/grammarToJson/model?returnSourceInformation=false', text, 'text/plain');
+    const res = await this.call('POST', '/pure/v1/grammar/grammarToJson/model?returnSourceInformation=false', text, 'text/plain');
     return res.json() as Promise<PureModelContextData>;
   }
 
@@ -75,17 +76,17 @@ export class HttpPlanning implements Grammar {
   }
 
   async #lambdaJsonText(text: string): Promise<string> {
-    const res = await this.#call('POST', '/pure/v1/grammar/grammarToJson/lambda?returnSourceInformation=false', text, 'text/plain');
+    const res = await this.call('POST', '/pure/v1/grammar/grammarToJson/lambda?returnSourceInformation=false', text, 'text/plain');
     return res.text();
   }
 
   async lambdaText(lambda: Lambda, style: 'PRETTY' | 'STANDARD'): Promise<string> {
-    const res = await this.#call('POST', `/pure/v1/grammar/jsonToGrammar/lambda?renderStyle=${style}`, toJson(lambda));
+    const res = await this.call('POST', `/pure/v1/grammar/jsonToGrammar/lambda?renderStyle=${style}`, toJson(lambda));
     return res.text();
   }
 
   async modelText(model: PureModelContextData, style: 'PRETTY' | 'STANDARD'): Promise<string> {
-    const res = await this.#call('POST', `/pure/v1/grammar/jsonToGrammar/model?renderStyle=${style}`, toJson(model));
+    const res = await this.call('POST', `/pure/v1/grammar/jsonToGrammar/model?renderStyle=${style}`, toJson(model));
     return res.text();
   }
 
@@ -94,12 +95,12 @@ export class HttpPlanning implements Grammar {
   // the C4 final fix round's nit, 2026-11-14)
   async relationType(model: PureModelContext, lambda: Lambda): Promise<RelationTypeAnswer> {
     planning('relationType');
-    return this.json('POST', '/pure/v1/compilation/lambdaRelationType', { model, lambda });
+    return this.#json('POST', '/pure/v1/compilation/lambdaRelationType', { model, lambda });
   }
 
   async compile(model: PureModelContext): Promise<CompileResult> {
     planning('compile');
-    return this.json('POST', '/pure/v1/compilation/compile', model);
+    return this.#json('POST', '/pure/v1/compilation/compile', model);
   }
 
   // (a whole model's every compile error is lite's `model/check`, asked by lite's own client, doors/lite-server.ts:
@@ -108,16 +109,16 @@ export class HttpPlanning implements Grammar {
 
   async returnType(model: PureModelContext, lambda: Lambda): Promise<string> {
     planning('returnType');
-    return (await this.json<{ returnType: string }>('POST', '/pure/v1/compilation/lambdaReturnType', { model, lambda })).returnType;
+    return (await this.#json<{ returnType: string }>('POST', '/pure/v1/compilation/lambdaReturnType', { model, lambda })).returnType;
   }
 
   async generatePlan(input: ExecuteInput): Promise<unknown> {
     // a server's planner: refused inside a run of the caller's flow (run-frame.ts; the final audit of 9af16fbe58's T2)
     planning('generatePlan');
-    return this.json('POST', '/pure/v1/execution/generatePlan', withContext(input));
+    return this.#json('POST', '/pure/v1/execution/generatePlan', withContext(input));
   }
 
   currentUser(): Promise<string> {
-    return this.json('GET', '/server/v1/currentUser');
+    return this.#json('GET', '/server/v1/currentUser');
   }
 }

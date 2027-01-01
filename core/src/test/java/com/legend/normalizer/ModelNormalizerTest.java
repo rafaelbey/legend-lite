@@ -123,8 +123,8 @@ class ModelNormalizerTest {
         // same AST node, not a copy or reconstruction. This is the load-bearing
         // property of lifting: the body actually moves through faithfully.
         ClassDefinition cd = clazz(m, "model::Person");
-        assertEquals(1, fn.body().size());
-        assertSame(cd.derivedProperties().get(0).expression().get(0), fn.body().get(0),
+        assertEquals(1, fn.statements().size());
+        assertSame(cd.derivedProperties().get(0).expression().get(0), fn.statements().get(0),
                 "lifted body is the exact parsed `$this.name` AST, not a rebuilt one");
 
         // Provenance: the lifted fn remembers the user-facing site it came from.
@@ -268,8 +268,8 @@ class ModelNormalizerTest {
                 "the `this` receiver is typed as the owning class");
 
         // The lifted body IS the verbatim parsed constraint predicate.
-        assertEquals(1, fn.body().size());
-        assertSame(cd.constraints().get(0).expression(), fn.body().get(0),
+        assertEquals(1, fn.statements().size());
+        assertSame(cd.constraints().get(0).expression(), fn.statements().get(0),
                 "lifted body is the exact parsed `$this.age >= 18` AST");
 
         assertEquals(SynthHat.CONSTRAINT, fn.synthesizedFrom().hat());
@@ -334,8 +334,8 @@ class ModelNormalizerTest {
         assertEquals(Multiplicity.Concrete.ZERO_MANY, fn.returnMultiplicity());
 
         // The lifted body IS the parsed query expression itself (bare |query form).
-        assertEquals(1, fn.body().size());
-        assertSame(sd.functionBody(), fn.body().get(0),
+        assertEquals(1, fn.statements().size());
+        assertSame(sd.functionBody(), fn.statements().get(0),
                 "lifted body is the exact parsed query AST");
         assertEquals(SynthHat.QUERY, fn.synthesizedFrom().hat());
         assertEquals("service query of my::api::GetPeople", fn.synthesizedFrom().describe());
@@ -385,8 +385,8 @@ class ModelNormalizerTest {
         // The body is UNWRAPPED from the lambda: it is the lambda's body
         // (the filter expression), not the LambdaFunction itself.
         LambdaFunction lambda = (LambdaFunction) service(m, "my::api::ByName").functionBody();
-        assertEquals(lambda.body().size(), fn.body().size());
-        assertSame(lambda.body().get(0), fn.body().get(0),
+        assertEquals(lambda.body().size(), fn.statements().size());
+        assertSame(lambda.body().get(0), fn.statements().get(0),
                 "query body is the lambda's inner body, unwrapped, not the lambda node");
     }
 

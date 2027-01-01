@@ -58,7 +58,7 @@ MAPPING = "stress::AllMapping"
 # join conditions' (70-surface-store2.pure): their services are unreached.py's, each through the mapping that holds
 # the form.
 FIXTURE_TABLES = frozenset({"TYPED_VALUE", "BOOK_LIMIT_PT", "BOOK_STATUS_PT", "MARK_REVISION_BI",
-                            "LIMIT_CHECK", "VALUATION_RUN", "OP_A", "OP_B", "OP_C", "OP_CAR", "OP_TRUCK",
+                            "LIMIT_CHECK", "VALUATION_RUN", "OP_A", "OP_B", "OP_C", "OP_CAR", "OP_TRUCK", "OP_ARM",
                             "MG_A", "MG_B", "J1", "J2", "J3", "LEG",
                             # the constraints pack's rows (Phase 8), which violate its constraints by design
                             "CK_DESK", "CK_DEAL", "CK_BASKET", "CK_LINE",

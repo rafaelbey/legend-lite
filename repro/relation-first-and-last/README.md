@@ -4,6 +4,10 @@ Two of the relation family's ordinal operations, two different failures.
 
 ## `first()` — a silent no-op
 
+**Withdrawn 2026-12-24: not a defect** (F41 in `docs/UPSTREAM_FINDINGS.md`). A table is one value, so Pure's
+`first<T>(set:T[*]):T[0..1]` of it is the table, and legend-engine's four rows are right. The stress test now asserts
+them, and the probe expects them. What follows is the entry as it was written.
+
     ->project(~[g, v])->sort([~v->ascending(), ~g->ascending()])->first()
 
 over four rows returns **four rows**. No error, no warning; the operation is simply not
@@ -38,6 +42,6 @@ one that was.
 
     python3 scripts/corpus/probe_relation.py
 
-Both are listed in the probe's KNOWN_BAD with the finding that explains them. They are kept in
+`last()` is listed in the probe's KNOWN_BAD with the finding that explains it. It is kept in
 the case list rather than deleted — a probe that drops what it cannot pass stops being a
 measurement.

@@ -5,10 +5,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { extendWindow } from '../src/query.ts';
-import { renameColumnReferences, type QuerySnapshot, type WindowSpec } from '../src/snapshot.ts';
+import { extendWindow, levelLambda } from '../src/query.ts';
+import { showAsColumns, SHOW_AS_LABELS } from '../src/calc-presets.ts';
+import { candleMeasures, chartQuery, DEFAULT_OPTIONS, type ShowAsKind } from '../src/chart-spec.ts';
+import {
+  renameColumnReferences, WINDOW_FUNCTIONS, type QuerySnapshot, type WindowFrame, type WindowSpec,
+} from '../src/snapshot.ts';
 import { element, from } from '../../pure-protocol/src/index.ts';
-import { print, printLevel } from './lite-compiler.ts';
+import { plannerFor } from './catalog-builder.ts';
+import { print, printLevel, source } from './lite-compiler.ts';
 
 /** A window column over `t`, as the compiler prints the query that extends it. */
 function windowExtend(name: string, w: WindowSpec): Promise<string> {
@@ -113,3 +118,114 @@ describe('a group-level window follows the tree', () => {
     assert.equal(renamed.groupDerived?.[0]?.window?.column, 'amount');
   });
 });
+
+// ON DEEPHAVEN (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md K6): every window DataCube writes -- each function with each
+// frame it takes, each show-as on a cube's level -- plans for a Deephaven runtime as the server's table operations,
+// refused by none but the median. No server is asked here: their rows against a real server are the real-server
+// lanes', a later unit of the phase (docs/designs/2026-12-18-deephaven-landing-phase-2.md).
+const DEEPHAVEN = `###Relational
+Database risk::Ref
+(
+  Table trades (id INTEGER PRIMARY KEY, region VARCHAR(16), desk VARCHAR(16), year INTEGER, notional DOUBLE, pnl DOUBLE)
+  Table prints (seq BIGINT PRIMARY KEY, sym VARCHAR(8) NOT NULL, ts TIMESTAMP NOT NULL, px DOUBLE NOT NULL, sz DOUBLE NOT NULL)
+)
+###Connection
+RelationalDatabaseConnection risk::Conn
+{
+  store: risk::Ref;
+  type: Deephaven;
+  specification: Deephaven { host: '127.0.0.1'; port: 8443; useTls: true; };
+  auth: PreSharedKey { keyVaultReference: 'deephaven.psk'; };
+}
+###Runtime
+Runtime risk::RT
+{
+  mappings: [];
+  connections: [ risk::Ref: [ c: risk::Conn ] ];
+}`;
+
+describe('every window DataCube writes plans on Deephaven', () => {
+  const planner = plannerFor(DEEPHAVEN, 'risk::RT');
+  const planned = async (query: Parameters<typeof planner.plan>[0], what: string, refused: string[]): Promise<void> => {
+    try {
+      const plan = await planner.plan(query);
+      // the statement's text is the dialect's operations, the readable form; a session sends its request
+      if (!plan.sql.startsWith('{"ops": [') || plan.request === undefined) refused.push(`${what}: not Deephaven's operations with their request: ${plan.sql}`);
+    } catch (e) {
+      refused.push(`${what}: ${String(e)}`);
+    }
+  };
+
+  it('each window function, with each frame it takes', async () => {
+    const trades = from(await source('#>{risk::Ref.trades}#'));
+    const refused: string[] = [];
+    for (const meta of WINDOW_FUNCTIONS) {
+      const frames: readonly (WindowFrame | undefined)[] = meta.framed
+        ? [undefined, 'running', 'partition', { lastRows: 3 }] : [undefined];
+      for (const frame of frames) {
+        const w: WindowSpec = {
+          fn: meta.fn, partition: ['desk'], order: [{ column: 'year', direction: 'asc' }, { column: 'id', direction: 'asc' }],
+          ...(meta.column ? { column: 'pnl' } : {}), ...(frame ? { frame } : {}),
+          ...(meta.fn === 'lag' ? { offset: 2 } : {}), ...(meta.fn === 'ntile' ? { buckets: 3 } : {}),
+        };
+        await planned(extendWindow(trades, 'w', w).lambda(), `${meta.fn} ${JSON.stringify(frame)}`, refused);
+      }
+    }
+    assert.equal(WINDOW_FUNCTIONS.length, 16);
+    // the one window with no Deephaven shape yet, refused by name on each frame -- a running or moving median is a
+    // rolling formula there, unmeasured
+    const median = 'PlanError: a window function (MEDIAN) reached Deephaven: no shape yet';
+    assert.deepEqual(refused, [`median undefined: ${median}`, `median "running": ${median}`,
+      `median "partition": ${median}`, `median {"lastRows":3}: ${median}`]);
+  });
+
+  it('each show-as, on a cube\'s levels', async () => {
+    const refused: string[] = [];
+    const kinds = Object.keys(SHOW_AS_LABELS) as ShowAsKind[];
+    for (const kind of kinds) {
+      const cube: QuerySnapshot = {
+        source: { query: await source('#>{risk::Ref.trades}#') },
+        columns: [
+          { name: 'id', type: 'Integer' }, { name: 'region', type: 'String' }, { name: 'desk', type: 'String' },
+          { name: 'year', type: 'Integer' }, { name: 'notional', type: 'Float' }, { name: 'pnl', type: 'Float' },
+        ],
+        derived: [],
+        rows: ['region', 'desk'],
+        pivotOn: [],
+        measures: [{ name: 'notional', column: 'notional', fn: 'sum' }],
+        sorts: [],
+        epoch: 1,
+        groupDerived: showAsColumns({ kind }, 'notional', ['desk'], ['region']),
+      };
+      for (const level of [1, 2]) {
+        await planned(levelLambda(cube, { level, parent: level === 2 ? ['EMEA'] : [] }), `${kind} at level ${level}`,
+          refused);
+      }
+    }
+    assert.equal(kinds.length, 6);
+    assert.deepEqual(refused, []);
+  });
+});
+
+describe('a candlestick plans on Deephaven (K3)', () => {
+  it('a name\'s candles by 5 minutes: its open and close by the print\'s number, its high, low and volume', async () => {
+    const planner = plannerFor(DEEPHAVEN, 'risk::RT');
+    const tape: QuerySnapshot = {
+      source: { query: await source('#>{risk::Ref.prints}#') },
+      columns: [{ name: 'seq', type: 'Integer', kind: 'dimension' }, { name: 'sym', type: 'String' },
+        { name: 'ts', type: 'DateTime' }, { name: 'px', type: 'Float' }, { name: 'sz', type: 'Float' }],
+      derived: [], rows: ['sym'], pivotOn: [], sorts: [], epoch: 1,
+      filter: { kind: 'condition', column: 'sym', operator: 'equal', value: 'AAPL' },
+    };
+    const { query } = chartQuery(tape, { version: 2, mark: 'candlestick', x: 'ts', grain: 'minute5',
+      y: candleMeasures('px', 'seq', 'sz'), options: { ...DEFAULT_OPTIONS, sort: { by: 'x', direction: 'asc' } } });
+    const plan = await planner.plan(query);
+    // the server's own: the bucket its lowerBin, the open and close its sortedFirst and sortedLast by the number
+    const ops: string = plan.sql;
+    assert.ok(ops.startsWith('{"ops": ['), ops);
+    assert.match(ops, /lowerBin\(/);
+    assert.match(ops, /"sortedFirst": \{"columns": \[\{"columnName": "[^"]*seq"\}\]\}/);
+    assert.match(ops, /"sortedLast": \{"columns": \[\{"columnName": "[^"]*seq"\}\]\}/);
+  });
+});
+

@@ -24,6 +24,8 @@ class StoreCompilerTypesTest {
     @Test
     void aNestedValueIsAVariant() {
         assertEquals(VARIANT, StoreCompiler.columnType(new RelationalDataType.SemiStructured()));
+        // a JSON column is a type of its own (2026-12-19), read as a SEMISTRUCTURED one is
+        assertEquals(VARIANT, StoreCompiler.columnType(new RelationalDataType.Json()));
         assertEquals(VARIANT, StoreCompiler.columnType(new RelationalDataType.Array(new RelationalDataType.Varchar(8))));
         assertEquals(VARIANT, StoreCompiler.columnType(
                 new RelationalDataType.Object_(new RelationalDataType.Varchar(8), new RelationalDataType.Integer_())));

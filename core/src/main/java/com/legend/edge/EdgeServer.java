@@ -55,7 +55,7 @@ public final class EdgeServer {
         // planned in the edge's style; a raise says the one catalog's sentence, legend-pure's, as the product's run
         // words it (stage B's BE, 2026-11-21: until then RaisedWords reworded it here)
         return (query, runtime, output) -> com.legend.Execution.runOnProjectDatabases(
-                query, runtime, sources, java.util.Map.of(), output, control.get());
+                query, runtime, sources, java.util.Map.of(), null, output, control.get());
     }
 
     /** The shipped route's runner, by its type: what an edge golden net that claims to record pure/v1 must run
@@ -109,7 +109,7 @@ public final class EdgeServer {
         return new LegendHttpServer(LegendHttpServer.Origins.LOOPBACK, null, LegendHttpServer.NO_SOURCES, UPSTREAM,
                 transport.at(new Transport.Listen(java.net.InetAddress.getLoopbackAddress(), port,
                         Transport.Listen.DEFAULT_STALL, Transport.Listen.DEFAULT_KEEP_ALIVE,
-                        Transport.Limits.named(null, null, null, null, null))), LegendHttpServer.BUSY_WAIT);
+                        Transport.Limits.named(null, null, null, null, null))), LegendHttpServer.BUSY_WAIT, null, null, null);
     }
     /** The product store's routes at legend-engine's path, each answer in legend-engine's shape and words ({@link
      *  StoreWords#engineAnswer}; J9 of the edge audit, 2026-11-17: the envelope moved here from the product's store;

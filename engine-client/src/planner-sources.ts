@@ -5,10 +5,12 @@
 // never names one (//engine-client:run's deps hold no planner module, tools/deps/ts-layers.txt): a run function takes
 // the planner's ANSWER, which its door asked for first. Until C5 they were records beside the requests.
 
+import type { Lambda } from '../../pure-protocol/src/index.ts';
 import type { PlannedSql, PlanText } from './planned-sql.ts';
 import type {
-  FileLoadRequest, HostOperation, ProjectDataStatements, RemoteMountRequest, SnapCopyRequest, SnapStreamRequest,
-  SynthesizeRequest,
+  DeploymentCommand, FileLoadRequest, HostOperation, IngestPlans, IngestPlansRequest, PlannedCommand, ProjectDataStatements,
+  RemoteMountRequest, RuleAsked, RuleQuery,
+  SnapCopyRequest, SnapStreamRequest, SynthesizeRequest,
 } from './requests.ts';
 
 /** Where a remote file's mount's plan comes from: legend-lite's planner (WasmGrammar, DataCube's LitePlanner). */
@@ -32,6 +34,16 @@ export interface SynthesizeSource {
   synthesize(request: SynthesizeRequest): Promise<PlanText>;
 }
 
+/** What says where a model's tables are read: DataCube's LitePlanner. */
+export interface TablesSource {
+  /** Each dataset and access point with the deployments a page reads it on (`on`); and each of those it reads from a
+   *  history, with the database that history is in. */
+  landed(model: string): Promise<{
+    readonly tables: readonly { readonly of: string; readonly name: string; readonly accessPoint: boolean; readonly on: readonly string[] }[];
+    readonly histories: Readonly<Record<string, string>>;
+  }>;
+}
+
 /** What answers a host's operations: legend-lite's planner (WasmGrammar, DataCube's LitePlanner). */
 export interface HostOperationsSource {
   /** Each operation's statements, in order, for a database of `databaseType`. */
@@ -42,6 +54,28 @@ export interface HostOperationsSource {
 export interface FileLoadSource {
   /** The plan, PlanJson's text: one HOST_SESSION load the hosts' runner runs (runLoad). */
   fileLoad(request: FileLoadRequest): Promise<PlanText>;
+}
+
+/** Where a query's plan comes from: legend-lite's planner (WasmGrammar). */
+export interface QuerySource {
+  queryPlan(model: string, query: Lambda, runtime: string): Promise<PlanText>;
+}
+
+/** Where the plan of a command on a deployment comes from, and what follows it: legend-lite's planner (WasmGrammar). */
+export interface DeploymentSource {
+  deploymentPlan(model: string, deployment: string, command: DeploymentCommand): Promise<PlannedCommand>;
+}
+
+/** Where a data quality rule's query comes from: legend-lite's planner (WasmGrammar), or lite's server (LiteServer). */
+export interface RuleSource {
+  ruleQuery(model: string, asked: RuleAsked): Promise<RuleQuery>;
+}
+
+/** What checks the lines of a file a runner is about to send: Java's own routine, in the module (WasmGrammar). */
+export interface FileLinesCheck {
+  /** `file`, its name and its format as a plan says them, refused where a `databaseType` would take a line of its `bytes`,
+   *  without an error, for another than it is. */
+  fileLines(databaseType: string, file: { readonly name: string; readonly format: object }, bytes: Uint8Array): Promise<void>;
 }
 
 /** Where a project's own database's statements come from: legend-lite's planner (WasmGrammar, DataCube's LitePlanner). */
@@ -55,4 +89,10 @@ export interface ProjectDataSource {
 export interface TabDuckDbPlanner extends HostOperationsSource {
   /** The planner's session setup for a database's type (Boundary.sessionSetup: a DuckDB session in UTC). */
   sessionSetup(databaseType: string): Promise<readonly PlannedSql[]>;
+}
+
+/** Where datasets' landing plans come from: legend-lite's planner (WasmGrammar, DataCube's LitePlanner). */
+export interface IngestPlansSource {
+  /** Each table's, in the request's order. */
+  ingestPlans(request: IngestPlansRequest): Promise<IngestPlans[]>;
 }

@@ -15,6 +15,7 @@ of its file (a tree's root, named by a file that sits at it).
 load("@rules_java//java/common:java_common.bzl", "java_common")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load("//tools/deps:pools.bzl", "check_pool_use")
+load("//tools/java:defs.bzl", "WINDOWS_STACK_FLAGS")
 
 # The scheduler's memory for an action that sets memory_mb (Bazel workplan P1-22): a resource_set is a top-level
 # function, so memory_mb is one of these sizes.
@@ -171,5 +172,7 @@ def java_run(name, deps, **kwargs):
     """The java_run rule, after checking the package may use every Maven pool `deps` names (tools/deps/pools.bzl),
     when the BUILD file loads, so a manual or incompatible target is checked too."""
     check_pool_use(name, deps)
+    # on Windows each thread's stack committed at its start, as every junit_test and binary (tools/java/defs.bzl)
+    jvm_flags = kwargs.pop("jvm_flags", []) + WINDOWS_STACK_FLAGS
     # THE SWAP (//core_rust): first on the class path, the overlay the build flag names; unset, a target with no jar
-    _java_run(name = name, deps = ["//core_rust:swap"] + deps, **kwargs)
+    _java_run(name = name, deps = ["//core_rust:swap"] + deps, jvm_flags = jvm_flags, **kwargs)

@@ -67,14 +67,13 @@ public final class Boundary {
         MODELS.release(handle);
     }
 
-    /** {@code query/plan} over a model held ({@code {query, runtime}}; §7a: a held model is the binding's cache): what
+    /** {@code query/plan} over a model held ({@code {query, runtime?}}; §7a: a held model is the binding's cache): what
      *  {@link #queryPlan} answers, the model compiled no more. */
     public static String queryPlanHeld(int handle, String request) {
-        com.legend.json.Json.Obj in = com.legend.server.LiteV1Api.read(request, "a query/plan request",
-                java.util.Set.of(), "query", "runtime");
-        com.legend.protocol.spec.LambdaFunction query = com.legend.protocol.ProtocolReader.lambda(
-                com.legend.server.LiteV1Api.object(in, "query"));
-        String runtime = com.legend.server.LiteV1Api.text(in, "runtime");
+        com.legend.server.LiteV1Api.Request in = com.legend.server.LiteV1Api.read(request, "a query/plan request",
+                java.util.Set.of("runtime"), "query");
+        com.legend.protocol.spec.LambdaFunction query = com.legend.server.LiteV1Api.lambda(in, "query");
+        String runtime = in.has("runtime") ? com.legend.server.LiteV1Api.text(in, "runtime") : null;
         return MODELS.with(handle, ctx -> com.legend.server.LiteV1Planning.queryPlan(ctx, query, runtime,
                 com.legend.TypedQuery::executionPlan));
     }
@@ -82,10 +81,9 @@ public final class Boundary {
     /** {@code query/type} over a model held ({@code {query}}): what {@link #queryType} answers, the model compiled no
      *  more. */
     public static String queryTypeHeld(int handle, String request) {
-        com.legend.json.Json.Obj in = com.legend.server.LiteV1Api.read(request, "a query/type request",
+        com.legend.server.LiteV1Api.Request in = com.legend.server.LiteV1Api.read(request, "a query/type request",
                 java.util.Set.of(), "query");
-        com.legend.protocol.spec.LambdaFunction query = com.legend.protocol.ProtocolReader.lambda(
-                com.legend.server.LiteV1Api.object(in, "query"));
+        com.legend.protocol.spec.LambdaFunction query = com.legend.server.LiteV1Api.lambda(in, "query");
         return MODELS.with(handle, ctx -> com.legend.server.LiteV1Planning.queryType(ctx, query));
     }
 
@@ -135,9 +133,25 @@ public final class Boundary {
         return operate("query/type", request);
     }
 
-    /** {@code query/plan {model, query, runtime}}: {@code {plan}}, lite's execution plan (PlanJson), which is data. */
+    /** {@code query/plan {model, query, runtime?}}: {@code {plan}}, lite's execution plan (PlanJson), which is data. */
     public static String queryPlan(String request) {
         return operate("query/plan", request);
+    }
+
+    /** {@code deployment/plan {model, deployment, command}}: {@code {plan}}, the plan of a load, a refresh or a deploy. */
+    public static String deploymentPlan(String request) {
+        return operate("deployment/plan", request);
+    }
+
+    /** {@code deployment/rights {model, deployment}}: {@code {says, accounts}}, the rights that each of its accounts needs. */
+    public static String deploymentRights(String request) {
+        return operate("deployment/rights", request);
+    }
+
+    /** {@code rule/query {model, rule, rows?, deployment?}}: {@code {query, runtime, rules}}, a data quality rule as a
+     *  query. */
+    public static String ruleQuery(String request) {
+        return operate("rule/query", request);
     }
 
     /** {@code model/createClass}: the action's request, its answer the model's writer's ({@code {changes}}). */
@@ -224,6 +238,64 @@ public final class Boundary {
                 : com.legend.planner.LoadPlanner.hostFile(dialect, type, ref,
                         new com.legend.planner.LoadPlanner.NewTable(into.getString("table")));
         return com.legend.executionplan.PlanJson.write(plan);
+    }
+
+    /**
+     * A FILE'S LINES CHECKED, as Java's runner checks them on their way to a database (docs/designs/
+     * 2026-12-25-load-and-refresh-from-anywhere.md, step 7), for a runner beside this module: {@code request} is
+     * {@code {"databaseType", "name", "format"}}, the file's name and its format as its plan says them, and {@code bytes}
+     * are the file's, read only where that database could take a line of it, without an error, for another than it is
+     * ({@link com.legend.executionplan.CsvAsWritten}). Nothing is planned here and nothing is answered: the file passes, or
+     * it is refused in the words Java's runner has for it.
+     */
+    public static String fileLines(String request, java.io.InputStream bytes) {
+        com.legend.json.Json.Obj in = com.legend.json.Json.parseObject(request);
+        only(in, "a file's lines", "databaseType", "name", "format");
+        java.io.InputStream checked = com.legend.executionplan.CsvAsWritten.readBy(
+                com.legend.planner.ConnectionPlans.type(com.legend.database.Databases.named(in.getString("databaseType"))),
+                in.getString("name"), fileFormat(in), bytes);
+        if (checked != bytes) {
+            byte[] passed = new byte[1 << 16];
+            try {
+                while (checked.read(passed, 0, passed.length) >= 0) {
+                    // each passes as it is, or refuses the file
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        return "";
+    }
+
+    /** The {@code format} a request says a file is in, as a plan writes it. */
+    private static com.legend.executionplan.DataRef.Format fileFormat(com.legend.json.Json.Obj in) {
+        com.legend.json.Json.Obj format = in.getObj("format");
+        only(format, "a file's format", "_type", "delimiter", "quote", "escape", "header", "skipped");
+        return com.legend.executionplan.PlanJson.formatOf(format);
+    }
+
+    /**
+     * WHERE A LARGE CSV FILE IS CUT, as Java's runner cuts one for a database that reads many files at once, each on one
+     * processor ({@link com.legend.executionplan.CsvParts}; docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step
+     * 9), for Python's runner to send its parts: {@code request} is {@code {"format"}}, the file's as its plan says it, and
+     * {@code file} is read here. {@code {"top", "parts"}} out: how many bytes of the file's top each part after the first
+     * begins with, and each part's first byte, its end, and how many of the file's lines its own come after. Nothing is
+     * planned here.
+     */
+    public static String fileParts(String request, java.nio.file.Path file) {
+        com.legend.json.Json.Obj in = com.legend.json.Json.parseObject(request);
+        only(in, "a file's parts", "format");
+        if (!(fileFormat(in) instanceof com.legend.executionplan.DataRef.Csv csv)) {
+            throw new IllegalArgumentException("a file that is no CSV's is not cut");
+        }
+        try (com.legend.executionplan.CsvParts parts = com.legend.executionplan.CsvParts.of(file, csv)) {
+            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("top", parts.top());
+            out.put("parts", parts.all().stream().map(p -> java.util.List.of(p.from(), p.to(), p.after())).toList());
+            return com.legend.json.Json.toCompact(out);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /**
@@ -535,6 +607,96 @@ public final class Boundary {
                         count, knobs)));
     }
 
+    /**
+     * HOW DATASETS' ROWS LAND, AS PLANS (an ingest's plans: docs/DESK_DATA_ROADMAP_2026_10_29.md C0, the user's go of
+     * 2026-11-14): {@code request} is {@code {"databaseType", "model", "tables", "held"}} -- the host's database's type,
+     * the model's text, read once for every table, the tables ({@code {"database", "schema", "table"}}, each one an
+     * ingest's dataset makes, reached from that Database through its includes), and the name the host holds each batch
+     * under. Any other key is refused by name, so no row can ride in one. The answer is an array, each table's
+     * {@code {"make", "land", "keep", "keepEvery", "reads"}} in order: the three plans (PlanJson's text; {@code keep}
+     * and its cadence {@code keepEvery}, rows arrived between two runs, null for a dataset that keeps every row), each one
+     * HOST_SESSION load the host's runner runs ({@code com.legend.planner.IngestPlanner}). {@code reads} is null but
+     * for a materialized view: the tables its function reads, whose {@code land} is a plan of writes that attaches no
+     * batch and puts in its function's rows, for the host to run after each change to one of them. A model this host
+     * holds is read as held, compiled no more.
+     */
+    public static String ingestPlans(String request) {
+        com.legend.json.Json.Obj in = com.legend.json.Json.parseObject(request);
+        only(in, "an ingest's plans", "databaseType", "model", "tables", "held", "deployment");
+        String databaseType = in.getString("databaseType");
+        com.legend.sql.dialect.SqlDialect dialect = dialectOf(databaseType);
+        com.legend.executionplan.DatabaseType type =
+                com.legend.planner.ConnectionPlans.type(com.legend.database.Databases.named(databaseType));
+        return MODELS.withText(in.getString("model"), ctx -> {
+            java.util.List<Object> all = new java.util.ArrayList<>();
+            for (com.legend.json.Json.Node n : in.getArr("tables").items()) {
+                com.legend.json.Json.Obj table = (com.legend.json.Json.Obj) n;
+                only(table, "a table landed", "database", "schema", "table");
+                com.legend.planner.IngestPlanner.Plans plans = com.legend.planner.IngestPlanner.plans(dialect, type,
+                        new com.legend.planner.LoadPlanner.DeclaredTable(ctx, table.getString("database"),
+                                table.getString("schema"), table.getString("table")), in.getString("held"),
+                        // what the table keeps: the deployment's keep for its dataset
+                        // (docs/DEPLOYMENT_DESIGN_2026_11_14.md step 5), else the ingest's own retention
+                        in.has("deployment") ? in.getString("deployment") : null);
+                java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+                out.put("make", com.legend.executionplan.PlanJson.write(plans.make()));
+                out.put("land", com.legend.executionplan.PlanJson.write(plans.land()));
+                out.put("keep", plans.keep() == null ? null : com.legend.executionplan.PlanJson.write(plans.keep()));
+                out.put("keepEvery", plans.keepEvery());
+                out.put("reads", plans.reads());
+                all.add(out);
+            }
+            return com.legend.json.Json.toCompact(all);
+        });
+    }
+
+    /** {@code runtime}'s held tables ({@code DeploymentPlanner.onConnect}), each with the statement that reads it whole
+     *  on its server: its text, and its request, as the plan's JSON writes one (v63; the statement design as amended
+     *  2026-12-18: a session's own requests are its driver's, never the plan's) --
+     *  {@code {"tables": [{"connection", "deployment", "table", "sql", "request"}]}}. */
+    private static String holds(com.legend.compiler.element.ModelContext ctx, String runtime) {
+        java.util.List<Object> out = new java.util.ArrayList<>();
+        for (com.legend.planner.DeploymentPlanner.Held h : com.legend.planner.DeploymentPlanner.onConnect(ctx, runtime)) {
+            com.legend.executionplan.ExecutionPlan.Sql read = com.legend.Compiler.query(ctx, h.query()).plan(runtime)
+                    .statement();
+            if (read.request() == null) {
+                throw new IllegalStateException("a held table's read on " + h.connection() + " is sent as its request,"
+                        + " and its plan carries none: a deployment lands on a server that reads table operations");
+            }
+            java.util.Map<String, Object> t = new java.util.LinkedHashMap<>();
+            t.put("connection", h.connection());
+            t.put("deployment", h.deployment());
+            t.put("table", h.table());
+            t.put("sql", read.statement());
+            t.put("request", com.legend.executionplan.PlanJson.requestJson(read.request()));
+            out.add(t);
+        }
+        return com.legend.json.Json.toCompact(java.util.Map.of("tables", out));
+    }
+
+    /** The topics as JSON: each one's landing table, store, name, columns (name, and the Java type a Deephaven column
+     *  holds it as: a type none holds refused by name), key, retention. */
+    private static String topics(java.util.List<com.legend.planner.IngestTopics.Topic> topics) {
+        java.util.List<Object> out = new java.util.ArrayList<>();
+        for (com.legend.planner.IngestTopics.Topic t : topics) {
+            java.util.Map<String, Object> o = new java.util.LinkedHashMap<>();
+            o.put("table", t.table());
+            o.put("store", t.store());
+            o.put("topic", t.topic());
+            o.put("columns", t.columns().stream().map(c -> {
+                java.util.Map<String, Object> col = new java.util.LinkedHashMap<>();
+                col.put("name", c.name());
+                col.put("type", com.legend.sql.dialect.Deephaven.columnJavaType(c.type(), t.table() + "." + c.name()));
+                return (Object) col;
+            }).toList());
+            o.put("key", t.key());
+            o.put("keepRows", t.keepRows());
+            o.put("keepFor", t.keepFor());
+            out.add(o);
+        }
+        return com.legend.json.Json.toCompact(java.util.Map.of("topics", out));
+    }
+
     /** A knob's value as written: a number's own token, or a text. */
     private static String scalar(com.legend.json.Json.Node v, String column) {
         return switch (v) {
@@ -734,6 +896,88 @@ public final class Boundary {
             out.add(host.statements(op));
         }
         return com.legend.json.Json.toCompact(out);
+    }
+
+    /**
+     * A DEEPHAVEN SERVER'S PLANNING (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8; docs/DEPLOYMENT_DESIGN_2026_11_14.md §9),
+     * one operation by name, its arguments a JSON object each closed by {@code only(...)}: {@code topics}
+     * ({@code model}, {@code database}: the topics a database's streams read), {@code plan} ({@code model},
+     * {@code deployment}: a deployment's plan for its live server, data for lite's fixed loader), {@code holds}
+     * ({@code model}, {@code runtime}: each table a runtime's servers must hold when it connects, with the statement
+     * that reads it), {@code validate} ({@code model}, {@code deployment}: every reason it cannot be landed),
+     * {@code tables} ({@code model}: the datasets and access points a query opens, and the deployments each runs on),
+     * {@code mapped} ({@code model}, {@code lambda}, a query of a class's objects, {@code mapping}, {@code runtime}: the
+     * class's properties the mapping maps, the columns a page offers of it). Planning alone: what a session sends and
+     * reads is its runtime's, from the plans (engine-client's deephaven.ts), never asked here. An operation not listed
+     * is refused by name.
+     */
+    public static String deephaven(String op, String argsJson) {
+        com.legend.json.Json.Obj a = com.legend.json.Json.parseObject(argsJson);
+        return switch (op) {
+            // the topics a database's streams read, from its model (the desk roadmap's B1: the world's feed writes
+            // each landing table's rows to its topic, and the door keeps each as its dataset lands)
+            case "topics" -> {
+                only(a, "a database's topics", "model", "database");
+                yield MODELS.withText(a.getString("model"), ctx -> topics(
+                        com.legend.planner.IngestTopics.of(ctx, a.getString("database"))));
+            }
+            // a deployment's plan for its live Deephaven server (docs/DEPLOYMENT_DESIGN_2026_11_14.md §9): data, for
+            // lite's fixed loader (phase 4's unit 3, docs/designs/2026-12-18-deephaven-landing-phase-4.md); never code
+            case "plan" -> {
+                only(a, "a deployment's plan", "model", "deployment");
+                yield MODELS.withText(a.getString("model"), ctx -> com.legend.json.Json.toCompact(java.util.Map.of(
+                        "plan", com.legend.planner.DeploymentPlanner.deephaven(ctx, a.getString("deployment")).data())));
+            }
+            // what a runtime's servers must hold when it connects (docs/DEPLOYMENT_DESIGN_2026_11_14.md §9): each table
+            // a deployment lands there, with the statement that reads it whole (its columns declared, checked against
+            // the server's: DH16)
+            case "holds" -> {
+                only(a, "what a runtime's servers hold", "model", "runtime");
+                yield MODELS.withText(a.getString("model"), ctx -> holds(ctx, a.getString("runtime")));
+            }
+            // every reason a deployment cannot be landed (its validate), empty when it can
+            case "validate" -> {
+                only(a, "a deployment's validation", "model", "deployment");
+                yield MODELS.withText(a.getString("model"), ctx -> com.legend.json.Json.toCompact(java.util.Map.of(
+                        "problems", com.legend.planner.DeploymentPlanner.validate(ctx, a.getString("deployment")))));
+            }
+            // the datasets and access points a query opens, each with the deployments it runs on, or why there is none
+            case "tables" -> {
+                only(a, "a model's tables", "model");
+                yield MODELS.withText(a.getString("model"), ctx -> com.legend.json.Json.toCompact(java.util.Map.of(
+                        "tables", com.legend.planner.DeploymentPlanner.tables(ctx).stream().map(t -> {
+                            java.util.Map<String, Object> o = new java.util.LinkedHashMap<>();
+                            o.put("of", t.of());
+                            o.put("name", t.name());
+                            o.put("accessPoint", t.accessPoint());
+                            o.put("view", t.view());
+                            o.put("businessDates", t.businessDates());
+                            o.put("on", t.on());
+                            o.put("why", t.why());
+                            return (Object) o;
+                        }).toList(),
+                        // the deployments of them a page reads from a history, each with the database it is in
+                        "histories", com.legend.planner.DeploymentPlanner.histories(ctx))));
+            }
+            // a class's properties its mapping maps, as a query on the runtime reads them
+            case "mapped" -> {
+                only(a, "a class's mapped properties", "model", "lambda", "mapping", "runtime");
+                yield MODELS.withText(a.getString("model"), ctx -> com.legend.json.Json.toCompact(java.util.Map.of(
+                        "properties", com.legend.planner.MappedProperties.of(com.legend.Compiler.query(ctx,
+                                com.legend.protocol.ProtocolReader.lambda(a.getString("lambda"))),
+                                a.getString("mapping"), a.getString("runtime")))));
+            }
+            // whether a query asks its database who is querying
+            case "asksWho" -> {
+                only(a, "whether a query asks who is querying", "model", "lambda", "runtime");
+                yield MODELS.withText(a.getString("model"), ctx -> com.legend.json.Json.toCompact(java.util.Map.of(
+                        "asks", com.legend.planner.AsksWho.of(com.legend.Compiler.query(ctx,
+                                com.legend.protocol.ProtocolReader.lambda(a.getString("lambda"))),
+                                a.getString("runtime")))));
+            }
+            default -> throw new IllegalArgumentException("no Deephaven planning operation '" + op
+                    + "': topics, plan, holds, validate, tables, mapped, asksWho");
+        };
     }
 
     /**

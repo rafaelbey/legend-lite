@@ -1,0 +1,18 @@
+# step 1's final timings, raw (2026-12-17): paired.mjs (Node 22.23.5, --experimental-wasm-exnref) and chrome-paired.mjs (Chromium 158), 10 pairs
+# A = main (381bd615's engine module), B = 9eae5fb0's, Node:
+compile JSON (PMCD)      A median  1229  B median  1209  median of A/B per pair 1.032  (B faster in 7/10)
+compile text             A median  1181  B median  1249  median of A/B per pair 0.930  (B faster in 3/10)
+jsonToGrammar/model      A median   231  B median   238  median of A/B per pair 0.955  (B faster in 3/10)
+lambdaReturnType JSON    A median   479  B median   369  median of A/B per pair 1.407  (B faster in 10/10)
+lambdaRelationType JSON  A median   498  B median   333  median of A/B per pair 1.407  (B faster in 10/10)
+# the same in Chromium 158:
+compile JSON (PMCD)      A median   733  B median   738  median of A/B per pair 1.000  (B faster in 5/10)
+compile text             A median   918  B median   967  median of A/B per pair 1.040  (B faster in 6/10)
+jsonToGrammar/model      A median   183  B median   199  median of A/B per pair 0.956  (B faster in 3/10)
+lambdaReturnType JSON    A median   291  B median   201  median of A/B per pair 1.482  (B faster in 10/10)
+lambdaRelationType JSON  A median   346  B median   235  median of A/B per pair 1.473  (B faster in 10/10)
+# A = 4f8338ab's module (step 1 before the audits' fixes), B = 9eae5fb0's, Node, the type routes:
+lambdaReturnType JSON    A median   309  B median   310  median of A/B per pair 0.981  (B faster in 4/10)
+lambdaRelationType JSON  A median   306  B median   323  median of A/B per pair 0.976  (B faster in 3/10)
+# A = 9eae5fb0's module, B = main's, Chromium 158, jsonToGrammar, the two places swapped:
+jsonToGrammar/model      A median   163  B median   162  median of A/B per pair 0.994  (B faster in 3/10)

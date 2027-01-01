@@ -4,7 +4,9 @@
 package com.legend.planner;
 
 
+import com.legend.base.Nullable;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.sql.SqlDml;
 
 import java.util.List;
 import java.util.Objects;
@@ -17,10 +19,14 @@ import java.util.Objects;
  */
 public sealed interface PlannedStep permits PlannedStep.Product, PlannedStep.FrameRun, PlannedStep.Extension {
 
-    /** A product node. */
-    record Product(ExecutionPlan.Node node) implements PlannedStep {
+    /** A product node, and what a write's statement was rendered from, which its plan does not keep; null for any other. */
+    record Product(ExecutionPlan.Node node, @Nullable SqlDml write) implements PlannedStep {
         public Product {
             Objects.requireNonNull(node, "node");
+        }
+
+        public Product(ExecutionPlan.Node node) {
+            this(node, null);
         }
     }
 

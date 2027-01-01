@@ -45,7 +45,7 @@ class NativeSignatureGeneratorTest {
     static final Path MEMBERSHIP = CoreTree.resource("com/legend/builtin/native-membership.tsv");
     static final Path PURE_JAVA = CoreTree.main("com/legend/builtin/Pure.java");
     @Test
-    @DisplayName("every generated constant is claimed (membership = the implemented surface) and every catalog native outside the block is a Lite invention")
+    @DisplayName("every generated constant is claimed (membership = the implemented surface) and every catalog native outside the block has a name upstream does not have")
     void membershipIsTheCatalog() throws IOException {
         Set<String> members = new LinkedHashSet<>();
         for (Row r : NativesGenerator.readMembership(MEMBERSHIP)) {
@@ -56,12 +56,12 @@ class NativeSignatureGeneratorTest {
             if (members.contains(c.getKey())) {
                 continue;
             }
-            if (!c.getValue().qualifiedName().startsWith(Pure.Lite.PKG)) {
+            if (!Pure.unknownUpstream(c.getValue().qualifiedName())) {
                 stray.add(c.getKey() + " = " + c.getValue().qualifiedName());
             }
         }
-        assertTrue(stray.isEmpty(), () -> "Pure.java constants outside the membership that are"
-                + " not Lite inventions (hand-typed spec claims — add the row, or move to Lite):\n  "
+        assertTrue(stray.isEmpty(), () -> "Pure.java constants outside the membership whose names"
+                + " are upstream's (hand-typed spec claims — add the row, or move to Lite):\n  "
                 + String.join("\n  ", stray));
     }
 }

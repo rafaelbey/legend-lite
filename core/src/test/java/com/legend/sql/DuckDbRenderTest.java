@@ -297,7 +297,7 @@ class DuckDbRenderTest {
         assertEquals("(SELECT * FROM T_FIRM AS t1)",
                 renderExpr(new SqlExpr.ScalarSubquery(SqlSelect.starOf(
                         new SqlSource.Table("T_FIRM", "t1", List.of(), false, java.util.Map.of(), com.legend.sql.NameQuoting.BARE)))));
-        assertEquals("list_filter(t0.XS, x -> x > 1)",
+        assertEquals("list_filter(t0.XS, lambda x: x > 1)",
                 renderExpr(new SqlExpr.Call(SqlFn.LIST_FILTER, List.of(col("XS"),
                         new SqlExpr.Lambda(List.of("x"),
                                 SqlExpr.Call.of(SqlFn.GREATER,

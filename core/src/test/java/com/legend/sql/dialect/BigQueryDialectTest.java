@@ -112,6 +112,70 @@ class BigQueryDialectTest {
         assertFalse(sql.contains("SAFE_OFFSET"), sql);
     }
 
+    /** An exploded list is unnested itself: read by position, it is built again for each of its elements. */
+    @Test
+    void anExplodedListIsUnnestedItself() {
+        SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), X);
+        for (SqlExpr list : List.of(range, SqlExpr.Call.of(SqlFn.LIST_TAIL, range))) {
+            String cross = exploded(SqlSource.Join.Kind.CROSS_LATERAL, list);
+            String left = exploded(SqlSource.Join.Kind.LEFT_LATERAL, list);
+            assertTrue(cross.contains("CROSS JOIN UNNEST(") && cross.endsWith(" AS `u`"), cross);
+            assertTrue(left.contains("LEFT JOIN UNNEST(") && left.endsWith(" AS `u` ON TRUE"), left);
+            for (String sql : List.of(cross, left)) {
+                assertTrue(sql.startsWith("SELECT `u` AS `e0`\n"), sql);
+                assertFalse(sql.contains("SAFE_OFFSET") || sql.contains("ARRAY_LENGTH"), sql);
+            }
+        }
+    }
+
+    /** Alone, a list's rows are in its order, which is not its values' where a range counts down. */
+    @Test
+    void anExplodedListAloneIsInItsOwnOrder() {
+        SqlExpr down = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(5), new SqlExpr.IntLit(1),
+                new SqlExpr.IntLit(-2));
+        String sql = new BigQuery().render(marker(down));
+        assertTrue(sql.startsWith("SELECT `__e0`.`e0` AS `e0`\n"), sql);
+        assertTrue(sql.contains(" AS `e0` WITH OFFSET AS `__o`) AS `__e0`\nORDER BY `__e0`.`__p`"), sql);
+        assertFalse(sql.contains("SAFE_OFFSET"), sql);
+    }
+
+    /** Lists side by side are read by position, and so is a list of structs, whose fields would be in scope. */
+    @Test
+    void structsAndListsSideBySideAreReadByPosition() {
+        SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), X);
+        SqlExpr structs = SqlExpr.Call.of(SqlFn.LIST_TAIL, new SqlExpr.ArrayLit(List.of(new SqlExpr.StructLit(List.of(
+                new SqlExpr.StructLit.Field("e0", new SqlExpr.IntLit(1), SqlType.Scalar.BIGINT))))));
+        for (String sql : List.of(exploded(SqlSource.Join.Kind.CROSS_LATERAL, structs),
+                exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, range))) {
+            assertTrue(sql.contains("UNNEST(GENERATE_ARRAY(0, "), sql);
+            assertTrue(sql.contains("[SAFE_OFFSET(`u`)] AS `e0`"), sql);
+        }
+    }
+
+    private static SqlSelect marker(SqlExpr... lists) {
+        List<SqlSelect.Projection> each = new java.util.ArrayList<>();
+        for (SqlExpr list : lists) {
+            each.add(new SqlSelect.Projection(SqlExpr.Call.of(SqlFn.UNNEST, list), "e" + each.size(), null));
+        }
+        return new SqlSelect(each, false, new SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null,
+                List.of());
+    }
+
+    /** {@code lists} exploded side by side beside each row of a table. */
+    private static String exploded(SqlSource.Join.Kind kind, SqlExpr... lists) {
+        List<SqlSelect.Projection> reads = new java.util.ArrayList<>();
+        for (int i = 0; i < lists.length; i++) {
+            reads.add(new SqlSelect.Projection(SqlExpr.Column.of("u", "e" + i, SqlType.Scalar.BIGINT, true,
+                    OutputCol.Origin.DERIVED), "e" + i, null));
+        }
+        SqlSource t = new SqlSource.Table("t", "t", List.of(new OutputCol("x", SqlType.Scalar.DOUBLE, true)), false,
+                Map.of(), com.legend.sql.NameQuoting.BARE);
+        SqlSource from = new SqlSource.Join(t, new SqlSource.Subselect(marker(lists), "u", null), kind,
+                kind == SqlSource.Join.Kind.LEFT_LATERAL ? new SqlExpr.BoolLit(true) : null);
+        return new BigQuery().render(new SqlSelect(reads, false, from, null, List.of(), null, null, List.of(), null,
+                null, List.of()));
+    }
+
     /** A text cast to a timestamp has its fraction cut to BigQuery's microseconds: the judges' grid decode writes nine
      *  digits ("Invalid datetime string", channel B's lead-adjust tests). */
     @Test

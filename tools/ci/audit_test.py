@@ -95,6 +95,12 @@ class Tiers(unittest.TestCase):
         self.assertEqual(2, tiers.tier(p, self.named, watch, archunit={p}))
         self.assertEqual(frozenset(), tiers.watched(""))
 
+    def test_the_rules_text(self):
+        for p in ("AGENTS.md", "docs/decisions/x.md", "docs/designs/d.md", "docs/register/r.md", "docs/TENETS.md"):
+            self.assertTrue(tiers.is_rule(p, self.named), p)
+        for p in ("docs/notes.md", "tools/ci/AUDIT_BRIEF.md", "core/X.java", "docs/records/q.md"):
+            self.assertFalse(tiers.is_rule(p, self.named), p)
+
     def test_a_pr_takes_its_highest_tier(self):
         self.assertEqual(2, tiers.pr_tier(["README.md", "site/a.js", "AGENTS.md"], self.named))
         self.assertEqual(0, tiers.pr_tier([], self.named))
@@ -356,7 +362,8 @@ class CarriesForward(RealGit):
         self.g("update-ref", "refs/pull/5/head", head)
         self.g("checkout", "-q", "main")  # the clone's HEAD, as audit.yml's checkout of main is
         files = lambda sha: self.g("diff-tree", "--no-commit-id", "-r", "--name-only", "--no-renames", sha).split()
-        repo = FakeRepo(comments=[comment(r) for r in recs or [record(sha=self.audited)]], head=head,
+        repo = FakeRepo(comments=[r if isinstance(r, dict) else comment(r) for r in recs or [record(sha=self.audited)]],
+                        head=head,
                         commit_files=files, contents=contents)
         got = gate.gate_pr(repo, 5, self.clone())
         self.g("checkout", "-q", "pr")
@@ -443,6 +450,42 @@ class CarriesForward(RealGit):
         head = self.commit("a wording fix", {"docs/notes.md": "fixed\n"})
         self.assertEqual(("failure", "the audit's verdict is fail"),
                          self.gate(record(sha=self.audited), record(sha=head, verdict="fail"))[1:])
+
+    def carry_line(self, head, audited=None):
+        return "independent-audit-carry sha=%s from=%s why=fixes S1" % (head, audited or self.audited)
+
+    def test_a_carry_line_carries_it_over_code_and_clean_merges(self):
+        self.commit("the review's should-fix", {"core/X.java": "class X { int z; }\n", "tools/x.py": "x = 1\n"})
+        self.on_main({"core/Y.java": "class Y {}\n"})
+        self.g("merge", "-q", "--no-edit", "main")
+        head = self.g("rev-parse", "HEAD")
+        self.assertEqual(self.carried("1 commit and 1 clean merge of main by its carry line"),
+                         self.gate(record(sha=self.audited), self.carry_line(head))[1:])
+
+    def test_a_carry_line_never_carries_it_over_the_rules(self):
+        links = {"AGENTS.md": "the tenets: `docs/TENETS.md`"}
+        for rel in ("AGENTS.md", "docs/decisions/r.md", "docs/TENETS.md"):
+            self.g("reset", "-q", "--hard", self.audited)
+            c = self.commit("a fix", {rel: "# Changed\n"})
+            head, state, why = self.gate(record(sha=self.audited), self.carry_line(c), contents=links)
+            self.assertEqual(self.not_carried(head, "%s changes %s" % (c[:10], rel)), (state, why), rel)
+
+    def test_a_carry_line_names_the_nearest_audit(self):
+        c = self.commit("a fix", {"core/X.java": "class X { int z; }\n"})
+        head, state, why = self.gate(record(sha=self.audited), self.carry_line(c, OTHER))
+        self.assertEqual(self.not_carried(head, "the carry line names %s" % OTHER[:10]), (state, why))
+
+    def test_a_carry_line_carries_a_failing_review_as_a_failure(self):
+        c = self.commit("a fix", {"core/X.java": "class X { int z; }\n"})
+        self.assertEqual(("failure", "the audit's verdict is fail (audited at %s, carried over 1 commit by its carry "
+                                     "line)" % self.audited[:10]),
+                         self.gate(record(sha=self.audited, verdict="fail"), self.carry_line(c))[1:])
+
+    def test_a_carry_line_for_another_head_or_by_a_passerby_does_not_count(self):
+        c = self.commit("a fix", {"core/X.java": "class X { int z; }\n"})
+        for line in (self.carry_line(self.audited), comment(self.carry_line(c), assoc="NONE", who="passerby")):
+            head, state, why = self.gate(record(sha=self.audited), line)
+            self.assertEqual(self.not_carried(head, "%s changes core/X.java" % c[:10]), (state, why))
 
     def test_a_record_for_a_commit_no_longer_on_the_pr_does_not_carry(self):
         # a rebased PR: its audited commit is gone from the head's history

@@ -7,10 +7,12 @@
 // (//engine-client:records, tools/deps/ts-layers.txt). The questions they are asked in -- fileLoad, projectData, the
 // host's operations -- are the planner's (planner-sources.ts), which the run side never names.
 
+import type { Lambda } from '../../pure-protocol/src/index.ts';
 import type { PlannedSql, PlanText } from './planned-sql.ts';
 
-/** A value a plan's statement binds, as the runner hands it to a database. */
-export type PlanValue = string | number | bigint | boolean | null;
+/** What a statement is handed: a text, which it reads as the type of its value, a truth, or none. Never a number: the page's
+ *  own DuckDB, which is handed each value through JSON, takes one as a double. */
+export type PlanValue = string | boolean | null;
 
 /**
  * A run's value for one of the plan's declared parameters (lite's API v1 spec §2's `params`): a string, a number, a
@@ -71,7 +73,11 @@ export type HostOperation =
   | { readonly op: 'extensions'; readonly names: readonly string[] }
   /** Where the database installs extensions from, on demand (the site's folder). */
   | { readonly op: 'extensionRepository'; readonly url: string }
-  | { readonly op: 'transaction'; readonly step: 'begin' | 'commit' | 'rollback' };
+  /** What a database the host makes runs once, as it is made: the settings DuckDB holds for the whole database. */
+  | { readonly op: 'databaseSetup' }
+  | { readonly op: 'transaction'; readonly step: 'begin' | 'commit' | 'rollback' }
+  /** A database of its own inside the host's: made empty, a connection pointed at it, or dropped with all it holds. */
+  | { readonly op: 'ownDatabase'; readonly step: 'open' | 'use' | 'close'; readonly name: string };
 
 /** An S3 secret's fields, as DuckDB's CREATE SECRET names them (the platform's DuckDbHostOperations.CREDENTIALS), and
  *  URL, a bearer URL's (a presigned link, its query string its token: B3's Q3). */
@@ -161,6 +167,80 @@ export interface FileLoadRequest {
   readonly into: { readonly table: string } | { readonly model: string; readonly database: string; readonly schema: string; readonly table: string };
 }
 
+/** What a batch says of itself, its business date say: a document of the class its ingest names (`batchAttributesType`),
+ *  kept in the batch's record. */
+export type BatchAttributes = Readonly<Record<string, unknown>>;
+
+/**
+ * A COMMAND ON A DEPLOYMENT, as the planner is asked for its plan (lite's API's deployment/plan): a load of an ingest's
+ * files, all of a delivery's, one or more for each dataset, a refresh of its views, or a deploy of the access points. A file is said by its name, its size and its SHA-256:
+ * the planner reads none. Or by its address, where the deployment's database reads it by itself (a Snowflake one, from a
+ * path on a stage or a public s3:// address), with its SHA-256 where the caller has read it; and `sent` where the caller
+ * put it there for this load alone, its lines checked: the load takes it away as it ends. `firstLine` is
+ * the file's own, without its end, by which a CSV one is read by its columns' names; without it, in its model's order.
+ */
+export type DeploymentCommand =
+  | {
+    readonly load: {
+      readonly ingest: string;
+      readonly files: readonly (
+        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string; readonly firstLine?: string }
+        | { readonly dataset: string; readonly address: string; readonly digest?: string }
+        | { readonly dataset: string; readonly address: string; readonly digest: string; readonly sent: true; readonly firstLine?: string }
+        /** One sent as a statement's text, written into `folder`, a name that no other sending has. */
+        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string; readonly folder: string; readonly firstLine?: string }
+      )[];
+      /** How many rows a dataset's files were sent with, all together, where the sender says it: any other number is refused. */
+      readonly rows?: Readonly<Record<string, number>>;
+      /** The datasets whose files may have no rows, or whose snapshot fewer than their ingest keeps. */
+      readonly mayBeEmpty?: readonly string[];
+      /** The columns that a file may lack, which is then empty in each of its rows. */
+      readonly mayBeMissing?: readonly string[];
+      /** The delivery's id: made of its files' digests where none is said, and needed where one has none. */
+      readonly request?: string;
+      readonly attributes?: BatchAttributes;
+      /** Its files read so that a refusal of a row says which it is, which takes longer: asked once it was refused. */
+      readonly byRow?: boolean;
+    };
+  }
+  | { readonly refresh: { readonly ingest: string; readonly mayBeEmpty?: readonly string[]; readonly attributes?: BatchAttributes;
+    /** Where the ingest's barrier does not hold: refused unless said; `wait`, answered with what its views wait for (one a
+     *  run goes on to); `ignore`, landed all the same, its record saying so. */
+    readonly barrier?: 'wait' | 'ignore' } }
+  | { readonly deploy: Readonly<Record<string, never>> };
+
+/** The planner's answer for a command: its plan, and what its run goes on to once that has landed. */
+export interface PlannedCommand {
+  /** PlanJson's text: its steps in one transaction, which the hosts' runner runs (runPlanRows). */
+  readonly plan: PlanText;
+  /** The commands that follow, in their turn, each asked for again as it stands: one whose `after` names a command that
+   *  failed or was passed by is passed by. Or `refused`, why the run goes on to none and ends as failed. `byRow`: a load that
+   *  one of these raises refused, or the database in words of its own of a file, is asked for again with its own `byRow`. */
+  readonly next: { readonly byRow?: readonly string[] } & (
+    | { readonly commands: readonly { readonly name: string; readonly command: DeploymentCommand; readonly after: readonly string[] }[] }
+    | { readonly refused: string });
+}
+
+/** A data quality rule asked for by its name. `deployment`: the one that holds what the rule's query reads, where that query
+ *  names no place to run. `rows`: up to how many of the rows that break each validation are asked for, none unless said. */
+export interface RuleAsked {
+  readonly rule: string;
+  readonly deployment?: string;
+  readonly rows?: number;
+}
+
+/** The planner's answer for a rule: a query as any other, run on `runtime`, a runtime or a deployment. Its rows name one of
+ *  `rules`, the rule's validations as they are written, each in `DQ_RULE_NAME`, and beside it how many rows break it, in
+ *  `DEFECT_COUNT`: a row for each, or, where rows are asked for, one for each of those. Of a rule on a class, `rules` are the
+ *  constraints it names; where rows are asked for the query gives objects, each its value and its defects, and `counts` the
+ *  rows that count them. */
+export interface RuleQuery {
+  readonly query: Lambda;
+  readonly runtime: string;
+  readonly rules: readonly string[];
+  readonly counts?: Lambda;
+}
+
 /** The planner's answer for one project's database: its name, and the statements of each step, in order. */
 export interface ProjectDataStatements {
   /** Its name, from what it holds: the model's Databases and Data rows. */
@@ -176,3 +256,37 @@ export interface ProjectDataStatements {
   readonly close: readonly PlannedSql[];
 }
 
+/** A table an ingest's dataset makes, reached from `database` through its includes. */
+export interface LandedTable {
+  readonly database: string;
+  readonly schema: string;
+  readonly table: string;
+}
+
+/**
+ * HOW DATASETS' ROWS LAND, as the planner is asked for their plans (Boundary.ingestPlans: an ingest's plans, the desk
+ * roadmap's C0, the user's go of 2026-11-14): the host's database, the model's text, the tables -- all of a host's in one
+ * request, which reads the model once -- and the name the host holds each batch under. Never a row.
+ */
+export interface IngestPlansRequest {
+  readonly databaseType: string;
+  readonly model: string;
+  readonly tables: readonly LandedTable[];
+  readonly held: string;
+  /** The deployment whose live target's `keep` decides what the table keeps (docs/DEPLOYMENT_DESIGN_2026_11_14.md step
+   *  5); absent, the ingest's own retention. */
+  readonly deployment?: string;
+}
+
+/** A dataset's three plans, each one HOST_SESSION load the hosts' runner runs (runLoad): its table made as declared,
+ *  one batch landed (the value held under the request's `held` attached by name, put in by the ingest's read and
+ *  write modes: a Snapshot's batch replaces the whole set), and its retention kept, run once `every` rows have
+ *  arrived since the last -- null for a dataset that keeps every row. */
+export interface IngestPlans {
+  readonly make: PlanText;
+  readonly land: PlanText;
+  readonly keep: { readonly plan: PlanText; readonly every: number } | null;
+  /** For a materialized view alone: the tables its function reads. Its `land` is a plan of writes (runPlan) that
+   *  attaches no batch and puts in its function's rows, the whole set, run after each change to one of them. */
+  readonly reads?: readonly string[];
+}

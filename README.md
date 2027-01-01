@@ -306,11 +306,280 @@ bazel build //core:server_folder         # what ships: bazel-bin/core/server_fol
 
 The folder holds `server_deploy.jar` and DuckDB's native library beside it: `java -jar server_deploy.jar` finds the
 library there. The jar moved alone reads DuckDB only where `--duckdb-library FILE` names the library.
+On Windows, start it as `bazel run` does, with each thread's stack committed as it starts:
+`java -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysPreTouchStacks -jar server_deploy.jar` (why: `WINDOWS_STACK_FLAGS` in
+`tools/java/defs.bzl`). Started there without them, it refuses to start and names them.
 
 The server starts on **port 8080**. Point any legend-engine client (DataCube, for one) at `http://localhost:8080`.
 It listens on the loopback interface only and serves pages from loopback origins (any port); set
 `LEGEND_LITE_ALLOWED_ORIGINS` (comma-separated exact origins) to serve another page, and `LEGEND_LITE_BIND` to listen
 on another address. A request whose `Origin` is not allowed is refused with 403.
+
+**List the rights that each account needs**, on Postgres or Snowflake, before anything is deployed:
+
+```bash
+java -jar server_deploy.jar rights --model my-model --deployment trades::OnPostgres
+```
+
+It asks no database. It prints a script with a list for the account that gives rights (an administrator, your entitlements
+service), one for the account that deploys, one for each ingest's account and one for each data product's readers: each right,
+the statement that gives it, and why. Each list says who runs it and when, before the first deploy or after it, and a
+statement says `<loads trades::Trades>` where that account's name goes. legend-lite runs none of it, and gives nobody a right.
+An ingest's account can load and refresh, and can make, drop and give nothing; a reader can read the data product, and no table
+behind it. After a change to the model, run it again: the lines that are new are given again. DuckDB has no accounts, and
+BigQuery and Databricks are not listed yet.
+
+**Make a deployment's tables**, on its history target (DuckDB, Postgres, Snowflake or BigQuery), before the first load, and
+again after each change of the model:
+
+```bash
+java -jar server_deploy.jar deploy --model my-model --deployment trades::OnPostgres
+```
+
+A table that is there already keeps its rows and is given each column that the model has and it lacks: a dataset's has
+to be optional, and a materialized view's is filled by its next refresh. A column taken away or of another type, or
+another key, is refused by name before anything is changed. No other command makes a table or a column: whoever loads
+and refreshes needs no right to make anything.
+
+**Load a delivery's files** as an ingest's next batch, on a deployment's history target (DuckDB, Postgres, Snowflake
+or BigQuery):
+
+```bash
+java -jar server_deploy.jar load --model my-model --deployment trades::OnPostgres --ingest trades::Trades \
+  --file TRADES=emea.csv --file TRADES=amer.csv --rows TRADES=240
+```
+
+All the files of a delivery are named, and it lands whole or not at all. One that is empty is refused by its name, unless
+`--may-be-empty TRADES` says that it is meant, and `--rows` is how many rows were sent: any other number is refused. A file whose format says that it has a header is read by its columns' names, in any order: a column that
+the model lacks is not read, and the answer says so (`not_read`); one that the file lacks is refused, unless
+`--may-be-missing BOOK` says that it may be, and is then empty in each of its rows. A value that its column does not hold
+is refused by its file and the line of it, the header's being line 1. A file is laid out as the ingest's format says, and what that leaves out is Legend's default: a comma between values,
+no header and no quote. A file with a first line of its columns' names and values in double quotes is
+`Delta<CSV(parseHeader=true, quoteCharacter='"')>`. On DuckDB and Snowflake a file may be a Parquet one
+(`Delta<Parquet>`): the dataset's columns are read by their names, any other column of the file is not read, and a
+file that has not one of them is refused. On DuckDB, Postgres and Snowflake it may be a JSON
+one (`Delta<JSON>`): one object a line, a member of a column's name that column's value; a member of any other name
+is not read.
+`java -jar server_deploy.jar load --help` says the rest: a delivery's id, how a model says for good that a file may be empty, how a load
+signs in, what it answers. Snowflake's JDBC driver and BigQuery's are not in the jar: with one, a load is
+`java -cp server_deploy.jar:snowflake-jdbc.jar com.legend.server.jetty.Main load ...`.
+
+On Snowflake a file that is in S3 already need not come down to be sent up again: `--address` says where it is, and
+Snowflake reads it there.
+
+```bash
+java -cp server_deploy.jar:snowflake-jdbc.jar com.legend.server.jetty.Main load --model my-model \
+  --deployment trades::OnSnowflake --ingest trades::Trades --request eod-2026-12-22 \
+  --address TRADES=@LANDING/2026-12-22/trades.csv
+```
+
+`LANDING` is a stage over the bucket, which somebody with the rights makes once and grants to whoever loads: no key to the
+bucket is in the model, the plan or legend-lite. It is looked for in the schema the ingest's tables are in, unless its name
+says another (`@OPS.LANDING/...`). A file in a public bucket is named by its own address (`s3://bucket/trades.csv`). Such a
+load needs a `--request`.
+
+On Snowflake the tables can be Iceberg ones, which other programs read too: the deployment says
+`history: trades::Snowflake as Iceberg;`, and nothing else changes. They are in Snowflake's own
+catalog, in the storage the database or the account names, else Snowflake's own. A text there has no length to be held to,
+and a `Timestamp` keeps nanoseconds from 1677 to April 2262, a `DateTime` microseconds and any year. A view's column that
+may hold a `Timestamp`'s time keeps what that one does, so a "no end" of 9999-12-31 beside one needs a `DateTime`. A table
+that is there already is not turned into one: give the ingest a dataset group of its own.
+
+**The same `deploy` puts a data product's access points** in that database, so that any tool that speaks SQL reads them:
+each becomes a view, or a function where it takes parameters, in a schema named for its product.
+
+```sql
+SELECT * FROM trades__desk.positions;
+SELECT * FROM trades__desk.trades_at('XLON');          -- on Snowflake: FROM TABLE(trades__desk.trades_at('XLON'))
+```
+
+`#P{trades::Desk.positions}#` reads that view, so whoever may read it needs no right on the tables behind it, a product is
+deployed before it is read, and a change to it is seen once it is deployed again. Another team reads it on a deployment of
+its own, on the same database, joined to its own tables and classes. A deployment works out from its tables only what its
+`deploys` names; a team that only asks writes `deploys: [ ]`. `currentUserId()` alone is its reader's, the database user who is querying, so a filter on it gives each
+reader their own rows. Deployed again, one may compute something else and gain columns, and is refused where a column is taken away,
+renamed or of another type: such a change is an access point of its own. A new column may stand anywhere in the model; on
+Postgres and Snowflake each deployed one keeps its place in the view and the new one goes last, and on DuckDB they stand as
+the model gives them. Where nobody uses it yet, its owner may choose to drop it instead, by the statement that the refusal
+gives, and deploy again; whoever read it has to be given the right again. A model that is newer than what is deployed is
+told so: "... is not there as this model has it: deploy trades::OnPostgres first".
+
+After the first deploy an administrator, or your entitlements service, says who may read, on Postgres and Snowflake, by the
+statements that `rights` lists; what they give stays when it is deployed again:
+
+```sql
+GRANT USAGE ON SCHEMA trades__desk TO reader;
+GRANT SELECT ON trades__desk.positions TO reader;
+GRANT EXECUTE ON FUNCTION trades__desk.trades_at(varchar) TO reader;   -- on Snowflake: GRANT USAGE ON FUNCTION
+```
+
+**A team that builds on another's product** keeps rows worked out over it as a materialized view, or shares a product of its
+own over it. For that it is given, beside each access point it reads, the view of that name and `_refreshed`, which every
+deploy makes: which state of its feeds the access point is of, and what it stands on of other teams.
+
+```sql
+GRANT SELECT ON trades__desk.positions_refreshed TO reader;
+```
+
+Its `refresh` lands nothing where the other team has changed no row and no logic, and its record says which state it read. All
+of a refresh is of one state of the others. A deploy that would close a circle is refused, and so is one that may not read
+what it stands on. `refreshed` and `refreshed_from` say the same of a whole product, for people.
+
+`java -jar server_deploy.jar deploy --help` says the rest: what is refused, and who may read.
+
+**Check a data quality rule** over what has landed, or over any table the rule's query reads:
+
+```bash
+java -jar server_deploy.jar check --model my-model --deployment trades::OnPostgres --rule trades::TradeRules --rows 10
+```
+
+It prints how many rows break each of the rule's validations, then up to that many of the rows, each with an id that is
+the same whenever it is asked for. Of a rule on a class, which says itself where it runs, it prints how many objects
+break each constraint the rule names, then those objects, one a line as JSON, each with every constraint it breaks. Of a
+comparison of two relations, as a dataset and the table it is loaded from, it prints how many rows differ, then what
+either side holds of each: a row that changed, one that only one side has, and one that a side has twice. It exits with 1
+where anything breaks the rule, so whatever runs it after a load can hold back who reads. A rule is a query as any other,
+and changes nothing. `java -jar server_deploy.jar check --help` says the rest.
+
+**From anywhere else:** the compiler answers the plan of the same load, refresh or deploy (`POST
+/api/lite/v1/deployment/plan`, on every build of it), and a runner beside your code runs it. A page runs one on its own
+DuckDB, from the files a person chose in it (`engine-client/src/doors/deployment.ts`), and the history it keeps there is
+gone when the tab is closed or reloaded:
+
+```ts
+const file = input.files[0];
+await runsInTab(tab, tab.engine, planner).deploymentRun(model, 'trades::OnDuckDb', {
+  load: { ingest: 'trades::Trades', files: [{ dataset: 'TRADES', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }] },
+});
+```
+
+On Snowflake a page needs no server either: it sends the plan to Snowflake itself, as the person signed in there
+(`engine-client/src/doors/snowflake.ts`), whose own rights decide what they may do. A load names a file that Snowflake can
+already read:
+
+```ts
+const snowflake = runsOnSnowflake({ signIn: async () => ({ token, kind: 'OAUTH' }) }, planner);
+await snowflake.deploymentRun(model, 'trades::OnSnowflake', {
+  load: { ingest: 'trades::Trades', request: 'eod-2026-12-22', files: [{ dataset: 'TRADES', address: '@LANDING/2026-12-22/trades.csv' }] },
+});
+```
+
+One that a person chose on their computer is given by its bytes. The page sends it as text, and Snowflake writes it into the
+person's own storage there (`@~`), which nobody else can read. The load reads it there and takes it away as it ends:
+
+```ts
+await snowflake.deploymentRun(model, 'trades::OnSnowflake', {
+  load: { ingest: 'trades::Trades', files: [{ dataset: 'TRADES', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }] },
+});
+```
+
+That is for a CSV or a JSON file in UTF-8, of 128 MB at most, on an account that lets its people write to their own storage:
+where an administrator has set `PREVENT_UNLOAD_TO_INTERNAL_STAGES`, Snowflake refuses it, in its own words. For those
+accounts, for larger files and for Parquet, give the page a `link`: a service of yours that answers where to send a file, on
+S3. A page that has one sends every file by it, whatever its kind; one that has none sends text, and refuses the others by
+name. Lite never tries the other way.
+
+```ts
+// {name, size, digest} -> {link, headers, address}: S3's signed PUT, the headers it was signed with, where Snowflake reads it:
+// a new address each time, since a load takes away the file at its own
+const link = async (file) => (await fetch('/upload-link', { method: 'POST', body: JSON.stringify(file) })).json();
+const snowflake = runsOnSnowflake({ signIn, link }, planner);
+```
+
+The headers hold the file's SHA-256 (`x-amz-checksum-sha256`), so that S3 takes that file alone. Somebody sets the bucket up
+once: it takes files with such headers from your page's address, and lets the page read that one of the answer; Snowflake may
+read the folder and delete in it, since a load takes its file away as it ends; and what is left there is deleted after a day.
+
+Lite's server gives such links too, to a person it knows by their Kerberos ticket, so to a page on the server's own address. It is
+started with `--kerberos-keytab` and with `--uploads FILE`, which says where the files go and with which key:
+
+```
+bucket = acme-uploads
+region = us-east-2
+folder = lite
+address = @LAKE.LANDING.UPLOADS
+keyId = ...
+secretKey = ...
+```
+
+`address` is the stage that reads that folder. The key needs one right, `s3:PutObject` on `arn:aws:s3:::acme-uploads/lite/*`. FILE is
+a secret, so let the server's own user alone read it; another key put in it signs the next link.
+
+```ts
+const lite = new LiteServer('/api');
+const snowflake = runsOnSnowflake({ signIn, link: (file) => lite.deploymentLink(file) }, planner);
+```
+
+Each of these loads then refreshes the ingests marked `autoTrigger=true` whose materialized views read what it landed, as the
+server's command does, and answers in `next` what each of them did or why it failed.
+
+Python runs one on a DuckDB file, on Postgres, on Snowflake, or by DuckDB on Iceberg tables in a catalog
+([`python/README.md`](python/README.md)).
+
+Lite's server runs one too, in Postgres as the person who asks, so Postgres's own grants say what they may do. It knows them
+by the Kerberos ticket their request hands on, so the server is started with a key (`--kerberos-keytab`) and the model's
+connection says `auth: DelegatedKerberos;`. A load's file goes first, by its SHA-256:
+
+```bash
+curl --negotiate -u : --delegation always -T trades.csv \
+  http://lite.example.com:8080/api/lite/v1/deployment/files/$(sha256sum trades.csv | cut -d' ' -f1)
+curl --negotiate -u : --delegation always -d @load.json http://lite.example.com:8080/api/lite/v1/deployment/run
+```
+
+`load.json` is what `deployment/plan` takes: the model's text, the deployment and the command.
+
+On Snowflake it knows them by a token of their own, in place of the ticket, and needs no key: each request carries it in
+`X-Snowflake-Token`, and its kind, `OAUTH` or `PROGRAMMATIC_ACCESS_TOKEN`, in `X-Snowflake-Token-Type`. The server opens
+Snowflake with it for that request alone, keeps and logs it nowhere, and never uses the key that the model's connection
+names. Put https in front of a server that other machines reach. Snowflake's JDBC driver is not in the jar, and reads its
+answers only in a Java that is started so:
+
+```bash
+java --add-opens=java.base/java.nio=ALL-UNNAMED -cp server_deploy.jar:snowflake-jdbc.jar com.legend.server.jetty.Main 8080
+```
+
+**Ask it a query** from a page's own code, or from Python, as whoever is signed in to that database, so that its own grants
+and row policies say what they see. A page asks Snowflake itself:
+
+```ts
+const query = await planner.queryParse('{desk: String[1]|#I{trades::Trades.TRADES}#->latest()->filter(t|$t.DESK == $desk)}');
+const { columns, rows } = await snowflake.queryRun(model, query, 'trades::OnSnowflake', { desk: 'FX' });
+```
+
+A value that a query takes goes to the database beside it, and is never written into it. A pivot may leave its columns to the
+data: it is two queries then. From a page, Snowflake takes no value declared a `Number`, since only the value itself says
+which kind it is: declare it an `Integer`, a `Decimal` or a `Float`.
+
+Each value comes back exact, as a page's own DuckDB and lite's server (`LiteServer.queryRun`, which a page asks for Postgres)
+give one: a whole number past 2^53 with every digit, a decimal's digits as they are, a day, a time and a date-time as their
+text. Python's `ll.run_query` asks DuckDB, Postgres and Snowflake.
+
+**Check a data quality rule** wherever a query runs, from a page (`engine-client/src/doors/rule-check.ts`) or from
+Python (`ll.check_rule`): each validation, how many rows break it, and those asked for; of a rule on a class, each
+constraint it names, how many objects break it, and those; of a comparison, the rows that its two sides do not hold alike.
+
+```ts
+const asked = { rule: 'trades::TradeRules', deployment: 'trades::OnSnowflake', rows: 10 };
+const { columns, rules } = await checkRule(snowflake, planner, model, asked);
+```
+
+**DataCube opens a deployment or a data space on Snowflake** with no server of lite's: its queries, Load a file (a CSV or a
+JSON one), Refresh and Deploy go from the page to Snowflake as the person signed in there. They paste a token of their own, which stays in the tab, or a
+service of your company's gives the page one, which `config.json` names beside the page:
+
+```json
+{ "signIn": { "Snowflake": "https://auth.example.com/snowflake" } }
+```
+
+The page asks that address with the person's cookies and `?account=<the account's address>`, and again when Snowflake no
+longer takes the token. It answers as OAuth does: `{"access_token": "..."}`.
+
+With `"roads": { "Snowflake": "server" }` beside `legendLite`, the same goes through lite's server, to which the page sends the
+person's token. The address of that server is then the one `config.json` names, and never one that a link to the page does.
+
+**Your own Deephaven server** (queries run on it, and a deployment's data loaded into it): read
+[`docs/USING_DEEPHAVEN.md`](docs/USING_DEEPHAVEN.md) first. Deephaven is not under Apache 2.0, and its licence limits who
+may define the schemas of the tables lite's loader makes there.
 
 ---
 

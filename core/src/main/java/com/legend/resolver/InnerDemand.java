@@ -84,63 +84,48 @@ final class InnerDemand {
         }
     }
 
-    /** GRAPH-terminal demand: tree LEAF paths feed slot demand (a leaf's
-     * binding may read a demanded join slot); an EMBEDDED/INLINE ctor
-     * child reads the PARENT row, so its demanded sub-properties ride as
-     * 2-hop paths (Inline splices with @Join columns). Class-typed
-     * children correlate — materialized by buildGraphNode, not here. */
-    static void treeDemandPaths(
-            java.util.List<com.legend.compiler.spec.typed.TypedGraphTree> tree,
-            ClassSource cs,
-            com.legend.compiler.element.ModelContext ctx,
-            java.util.Set<java.util.List<String>> projectionPaths) {
+    /** What an object a fetch reads takes off its own row, by path: {@code tree}'s values, and those of the
+     * objects embedded in it ({@code firm.legalName}). A list read through a join has a subquery of its own
+     * ({@link ListRead}), and so has any other object. */
+    static Set<List<String>> rowReads(List<com.legend.compiler.spec.typed.TypedGraphTree> tree, ClassSource cs,
+            com.legend.compiler.element.ModelContext ctx) {
+        Set<List<String>> out = new LinkedHashSet<>();
+        rowReads(tree, cs, cs.classFqn(), cs.bindings(), List.of(), ctx, out);
+        return out;
+    }
+
+    /** The properties {@code tree} fetches. */
+    static Set<String> fetched(List<com.legend.compiler.spec.typed.TypedGraphTree> tree) {
+        Set<String> out = new LinkedHashSet<>();
+        tree.stream().map(com.legend.compiler.spec.typed.TypedGraphTree::property).filter(java.util.Objects::nonNull)
+                .forEach(out::add);
+        return out;
+    }
+
+    private static void rowReads(List<com.legend.compiler.spec.typed.TypedGraphTree> tree, ClassSource cs,
+            String classFqn, java.util.Map<String, TypedSpec> bindings, List<String> at,
+            com.legend.compiler.element.ModelContext ctx, Set<List<String>> out) {
         for (com.legend.compiler.spec.typed.TypedGraphTree node : tree) {
-            if (node.children().isEmpty()) {
-                if (!manyPrimSlotLeaf(cs, ctx, node.property())) {
-                    projectionPaths.add(java.util.List.of(node.property()));
-                }
-            } else if (Substitution.embeddedPartialOf(cs.bindings()
-                    .get(node.property())) != null) {
-                for (com.legend.compiler.spec.typed.TypedGraphTree sub
-                        : node.children()) {
-                    projectionPaths.add(java.util.List.of(
-                            node.property(), sub.property()));
-                }
+            List<String> path = new java.util.ArrayList<>(at);
+            path.add(node.property());
+            TypedSpec binding = bindings.get(node.property());
+            var embedded = Substitution.embeddedPartialOf(binding);
+            if (embedded != null && !node.children().isEmpty()) {
+                rowReads(node.children(), cs, embedded.classFqn(), embedded.properties(), path, ctx, out);
+            } else if (node.children().isEmpty() && (binding == null
+                    || ListRead.of(cs, classFqn, node.property(), binding, ctx) == null)) {
+                out.add(path);
             }
         }
     }
 
-    /** A TO-MANY PRIMITIVE leaf reading a column THROUGH a join slot
-     * ({@code $row.<slot>.OTHER_NAME}, declared {@code String[*]}): it
-     * takes the CORRELATED per-root aggregation arm — demanding the slot
-     * would FAN the base out one row per value (engine: otherNames
-     * serializes {@code ["abc","def"]} per person). */
-    private static boolean manyPrimSlotLeaf(ClassSource cs,
-            com.legend.compiler.element.ModelContext ctx, String prop) {
-        TypedSpec b0 = cs.bindings().get(prop);
-        var dp0 = ctx.findProperty(cs.classFqn(), prop).orElse(null);
-        if (b0 == null || dp0 == null
-                || dp0.type() instanceof com.legend.compiler.element.type
-                        .Type.ClassType
-                || (dp0.multiplicity() instanceof com.legend.compiler.element
-                        .type.Multiplicity.Bounded mb0
-                        && Integer.valueOf(1).equals(mb0.upper()))) {
-            return false;
-        }
-        TypedSpec bb = b0;
-        if (bb instanceof TypedNativeCall w && w.args().size() == 1
-                && com.legend.builtin.Pure.isToOneCall(w.callee().qualifiedName())) {
-            bb = w.args().get(0);
-        }
-        return bb instanceof TypedPropertyAccess pa1
-                && pa1.source() instanceof TypedPropertyAccess mid
-                && mid.source()
-                        instanceof com.legend.compiler.spec.typed.TypedVariable v
-                && v.name().equals(cs.rowVar())
-                && (Pipelines.navSteps(cs.pipeline())
-                                .containsKey(mid.property())
-                        || Pipelines.slotAliases(cs.pipeline())
-                                .contains(mid.property()));
+    /** The {@code leaves} read off a row and the {@code tails} that go on from it, as paths: a leaf that a tail goes on
+     * from is read by the tail. */
+    static List<List<String>> reads(java.util.Collection<String> leaves, java.util.Collection<List<String>> tails) {
+        List<List<String>> out = new java.util.ArrayList<>(tails);
+        Set<String> heads = tails.stream().map(tail -> tail.get(0)).collect(java.util.stream.Collectors.toSet());
+        leaves.stream().filter(leaf -> !heads.contains(leaf)).map(List::of).forEach(out::add);
+        return out;
     }
 
     private InnerDemand() {
@@ -312,16 +297,14 @@ final class InnerDemand {
         return demand;
     }
 
-    /** The nav-step ALIAS a binding reads (a bare class-typed slot read,
-     * toOne-wrapped or not), null otherwise. */
+    /** The nav-step ALIAS a binding reads (a class-typed slot read, toOne-wrapped or not, handed on to a
+     * model-to-model set or not), null otherwise. */
     static @com.legend.base.Nullable String navSlotAlias(
             @com.legend.base.Nullable TypedSpec binding, String rowVar,
                                        Set<String> navAliases) {
-        TypedSpec inner = binding;
-        if (inner instanceof TypedNativeCall c
-                && c.args().size() == 1
-                && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
-            inner = c.args().get(0);
+        TypedSpec inner = binding == null ? null : Pipelines.unwrapToOne(binding);
+        while (inner instanceof com.legend.compiler.spec.typed.TypedNewInstanceCast cast) {
+            inner = Pipelines.unwrapToOne(cast.source());
         }
         if (inner instanceof TypedPropertyAccess pa
                 && pa.source() instanceof com.legend.compiler.spec.typed.TypedVariable v
@@ -330,6 +313,12 @@ final class InnerDemand {
             return pa.property();
         }
         return null;
+    }
+
+    /** The property that demanded the step {@code alias}: {@code aliasByHead} holds each demanded property's step. */
+    static String headOf(String alias, java.util.Map<String, String> aliasByHead) {
+        return aliasByHead.entrySet().stream().filter(e -> e.getValue().equals(alias))
+                .map(java.util.Map.Entry::getKey).findFirst().orElse(alias);
     }
 
     private static void demandStep(ClassSource t, Set<String> navStepKeys,
@@ -472,7 +461,7 @@ final class InnerDemand {
         if (p != null && !p.isEmpty()) {
             out.add(p.get(0));
         }
-        for (TypedSpec ch : n.children()) {
+        for (TypedSpec ch : Questions.readBy(n)) {
             collectParamPathHeads(ch, param, out);
         }
     }
@@ -688,7 +677,7 @@ final class InnerDemand {
             // leaf (stc_<Sub>___<leaf>), exactly as the substitution's
             // own inlining reads it (one funnel, batch 107)
             if (am.source() instanceof com.legend.compiler.spec.typed.TypedNativeCall sc
-                    && com.legend.builtin.NativeFn.SubtypeForm.of(sc.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                    && com.legend.builtin.NativeFn.SubtypeForm.isDowncast(sc.callee().id())
                     && !sc.args().isEmpty()
                     && Substitution.pathOf(sc.args().get(0), userVar) != null) {
                 for (com.legend.compiler.spec.typed.TypedSpec mb : am.mapper().body()) {
@@ -708,37 +697,6 @@ final class InnerDemand {
             java.util.List<String> full = new java.util.ArrayList<>(prefix);
             full.addAll(bp);
             out.add(full);
-        }
-    }
-
-    /** tdsContains fn lambdas bind the OUTER object: hand each lambda
-     * body + its own param to the caller's scanner (the shadow stop in
-     * both path walkers would otherwise drop them — task #78). */
-    static void scanTdsContainsFns(com.legend.compiler.spec.typed.TypedSpec n,
-            String userVar,
-            java.util.function.BiConsumer<com.legend.compiler.spec.typed
-                    .TypedSpec, String> each) {
-        if (!(n instanceof com.legend.compiler.spec.typed.TypedNativeCall tdc)
-                || !com.legend.builtin.Comparisons.TDS_CONTAINS.contains(tdc.callee().id())
-                || tdc.args().size() < 2
-                || !(tdc.args().get(0) instanceof
-                        com.legend.compiler.spec.typed.TypedVariable ov)
-                || !ov.name().equals(userVar)) {
-            return;
-        }
-        com.legend.compiler.spec.typed.TypedSpec fns = tdc.args().get(1);
-        java.util.List<com.legend.compiler.spec.typed.TypedSpec> fl =
-                fns instanceof com.legend.compiler.spec.typed
-                        .TypedCollection tcl
-                ? tcl.elements() : java.util.List.of(fns);
-        for (com.legend.compiler.spec.typed.TypedSpec f : fl) {
-            if (f instanceof com.legend.compiler.spec.typed.TypedLambda lam2
-                    && lam2.parameters().size() == 1) {
-                for (com.legend.compiler.spec.typed.TypedSpec b
-                        : lam2.body()) {
-                    each.accept(b, lam2.parameters().get(0));
-                }
-            }
         }
     }
 
@@ -872,8 +830,6 @@ final class InnerDemand {
                 }
             }
         }
-        scanTdsContainsFns(n, userVar,
-                (b, pv) -> memberScan(b, pv, cs, out, isToManyAssocHead));
         // FILTER-POSITION to-many aggregate (audit 9's join-explosion
         // hazard): the node routes through the AGG DEMAND SCAN (the same
         // parent-copy grouped-subselect machinery as projection position —

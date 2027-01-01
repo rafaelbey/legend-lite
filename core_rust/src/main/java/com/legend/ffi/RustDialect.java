@@ -276,7 +276,10 @@ public final class RustDialect implements SqlDialect {
         return m;
     }
 
-    private Json.Obj facts() {
+    /** The library's facts object, read once (named apart from main's {@code SqlDialect.facts()}, a default of
+     *  e1ec68ff6f that composes {@link #floatLiteralKind} and {@link #hasErf} into what the planner tells the
+     *  lowering: this class leaves that default as it is). */
+    private Json.Obj factsObject() {
         Json.Obj f = factsRead;
         if (f == null) {
             f = (Json.Obj) call("facts");
@@ -307,7 +310,7 @@ public final class RustDialect implements SqlDialect {
 
     /** A fact that may be refused ({@code {"refused": {"kind", "message"}}}): its value, or the refusal thrown. */
     private Json.Node factOrRefusal(String fact) {
-        Json.Node n = facts().getOr(fact, Json.Null.INSTANCE);
+        Json.Node n = factsObject().getOr(fact, Json.Null.INSTANCE);
         if (n instanceof Json.Obj o && o.getOr("refused", null) instanceof Json.Obj r) {
             throw rethrown(r.getString("kind"), r.getString("message"));
         }
@@ -499,24 +502,39 @@ public final class RustDialect implements SqlDialect {
 
     @Override
     public List<String> sessionSetup() {
-        return strings(facts().getArr("sessionSetup"));
+        return strings(factsObject().getArr("sessionSetup"));
     }
 
     /** main's 2026-11-19 fact (G10; merged 2026-11-30 at {@code 8d6bc27c5}). */
     @Override
     public List<String> repeatableSessionSetup() {
-        return strings(facts().getArr("testSessionSetup"));
+        return strings(factsObject().getArr("testSessionSetup"));
     }
 
     /** main's S20 fact (2026-11-17; merged 2026-11-30 at {@code 8d6bc27c5}): a Float literal's kind, by name. */
     @Override
     public SqlExpr.FloatLit.Kind floatLiteralKind() {
-        return SqlExpr.FloatLit.Kind.valueOf(facts().getString("floatLiteralKind"));
+        return SqlExpr.FloatLit.Kind.valueOf(factsObject().getString("floatLiteralKind"));
+    }
+
+    /** main's fact of e1ec68ff6f (abstract on {@code SqlDialect}; stage R, the resync): whether the database writes
+     *  {@code erf} itself, read from the facts as every fact is (a library without it is refused by name, "Missing
+     *  required field"). */
+    @Override
+    public boolean hasErf() {
+        return factsObject().getBool("hasErf");
+    }
+
+    /** main's fact of e1ec68ff6f ({@code Postgres.landingSessionSetup}; read for every host plan,
+     *  {@code planner.HostPlans}, and by {@code planner.Targets}): the library's, as {@link #sessionSetup}. */
+    @Override
+    public List<String> landingSessionSetup() {
+        return strings(factsObject().getArr("landingSessionSetup"));
     }
 
     @Override
     public int timestampColumnDigits() {
-        return (int) ((Json.Num) facts().get("timestampColumnDigits")).longValue();
+        return (int) ((Json.Num) factsObject().get("timestampColumnDigits")).longValue();
     }
 
     /** main's fact (#153 8395af6895, ruling 7 of its setup-SQL build, 2026-12-05): the digits of a second the database's
@@ -525,12 +543,12 @@ public final class RustDialect implements SqlDialect {
      *  required field"). */
     @Override
     public int finestTimestampDigits() {
-        return (int) ((Json.Num) facts().get("finestTimestampDigits")).longValue();
+        return (int) ((Json.Num) factsObject().get("finestTimestampDigits")).longValue();
     }
 
     @Override
     public @Nullable RaiseReadBack raiseReadBack() {
-        Json.Node v = facts().get("raiseReadBack");
+        Json.Node v = factsObject().get("raiseReadBack");
         if (v instanceof Json.Obj o) {
             return new RaiseReadBack(o.getString("read"), o.getString("reset"));
         }
@@ -539,7 +557,7 @@ public final class RustDialect implements SqlDialect {
 
     @Override
     public @Nullable DatabaseSettings databaseSettings() {
-        Json.Node v = facts().get("databaseSettings");
+        Json.Node v = factsObject().get("databaseSettings");
         if (v instanceof Json.Obj o) {
             List<Setting> required = new ArrayList<>();
             for (Json.Node n : o.getArr("required").items()) {
@@ -553,17 +571,17 @@ public final class RustDialect implements SqlDialect {
 
     @Override
     public boolean writesEachReadOfAWithAgain() {
-        return facts().getBool("writesEachReadOfAWithAgain");
+        return factsObject().getBool("writesEachReadOfAWithAgain");
     }
 
     @Override
     public boolean stagesSharedRelations() {
-        return facts().getBool("stagesSharedRelations");
+        return factsObject().getBool("stagesSharedRelations");
     }
 
     @Override
     public @Nullable Savepoint failureSavepoint() {
-        Json.Node v = facts().getOr("verdictSavepoint", Json.Null.INSTANCE);
+        Json.Node v = factsObject().getOr("verdictSavepoint", Json.Null.INSTANCE);
         if (v instanceof Json.Obj o) {
             return new Savepoint(o.getString("set"), o.getString("rollbackTo"), o.getString("release"));
         }
@@ -572,33 +590,33 @@ public final class RustDialect implements SqlDialect {
 
     @Override
     public int statementCharacterBudget() {
-        return (int) ((Json.Num) facts().get("fusedStatementBudget")).longValue();
+        return (int) ((Json.Num) factsObject().get("fusedStatementBudget")).longValue();
     }
 
     /** main's 2026-11-22 fact (item 3's S4; merged 2026-11-30 at {@code 8d6bc27c5}). */
     @Override
     public int unionMemberBudget() {
-        return (int) ((Json.Num) facts().get("fusedMembers")).longValue();
+        return (int) ((Json.Num) factsObject().get("fusedMembers")).longValue();
     }
 
     @Override
     public boolean relational() {
-        return facts().getBool("relational");
+        return factsObject().getBool("relational");
     }
 
     @Override
     public boolean inProcess() {
-        return facts().getBool("inProcess");
+        return factsObject().getBool("inProcess");
     }
 
     @Override
     public boolean dropsStagedTablesWithTheirTransaction() {
-        return facts().getBool("dropsStagedTablesWithTheirTransaction");
+        return factsObject().getBool("dropsStagedTablesWithTheirTransaction");
     }
 
     @Override
     public boolean needsStaticPivot() {
-        return facts().getBool("needsStaticPivot");
+        return factsObject().getBool("needsStaticPivot");
     }
 
     @Override
@@ -614,12 +632,12 @@ public final class RustDialect implements SqlDialect {
 
     @Override
     public @Nullable String inMemoryPath() {
-        return facts().getStringOr("inMemoryPath", null);
+        return factsObject().getStringOr("inMemoryPath", null);
     }
 
     @Override
     public @Nullable String scriptAbort() {
-        return facts().getStringOr("scriptAbort", null);
+        return factsObject().getStringOr("scriptAbort", null);
     }
 
     // ---- names and text

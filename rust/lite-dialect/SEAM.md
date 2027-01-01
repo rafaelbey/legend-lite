@@ -287,6 +287,12 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
   nanosecond type (DuckDB, H2, SQLite, Trino, ClickHouse, Snowflake), 6 for Postgres, Databricks, BigQuery, MariaDB and
   MySQL, 3 for MongoDB, as main's Java states each; a finer value is refused, never cut (S181). The JVM shim's
   `finestTimestampDigits` reads it (`ffi.RustDialect`), as it reads `timestampColumnDigits`.
+- `hasErf` (main's at `e1ec68ff6f`, abstract on `SqlDialect`; stage R, the resync, 2027-01-01): whether the database
+  writes `erf` itself -- true for ClickHouse, Postgres and Trino, false for every other (main's renderer base). The
+  JVM shim's `hasErf` reads it, and main's default `SqlDialect.facts()` composes it for the lowering.
+- `landingSessionSetup` (main's at `e1ec68ff6f`; stage R): what a session that writes the rows a table keeps runs
+  after `sessionSetup`, read also for every host plan (`planner.HostPlans`) -- Postgres's `SET DateStyle='ISO'` and
+  `SET extra_float_digits=3`, none elsewhere. Both are the facts object's last two keys.
 - `keysSnapshot`: a `SqlDialect.KeysSnapshot` name (`TRANSACTION`, `REPEATABLE_READ`, `SERIALIZABLE`, `NONE`), or,
   where the dialect refuses it, `{"refused": {"kind": <kind>, "message": <message>}}` (§5's kind and message; the JVM
   throws it when `keysSnapshot()` is called, not when the facts are read).
@@ -761,6 +767,14 @@ matched exactly (a subclass not listed is not its parent's kind):
 | `java.util.NoSuchElementException` | `NO_SUCH_ELEMENT` | `new NoSuchElementException(message)`, or `()` for no message |
 | `java.lang.OutOfMemoryError` | `OUT_OF_MEMORY` | `new OutOfMemoryError(message)` (an `Error`, as main's) |
 | anything else | `INTERNAL` | `new IllegalStateException("INTERNAL: <class>: <Java's message>")` |
+
+A MIR reading failure is `ILLEGAL_ARGUMENT`, its message the reader's -- but a PLACED REFUSAL UNDER THE SWAP that the
+reader meets (stage R, 2027-01-01; rulings 71 and 72: the sources `held`, area `deephaven`, and `deployed`, area
+`deployed-read`; `lite_sql::swap_refusal`), which is `NOT_IMPLEMENTED`: `<what> is not in the Rust SQL layer yet:
+refused under the swap [<area>] (--//core_rust:swap; ruling <n>); main's Java answers it with the flag unset`. The
+keys main's MirJson and the seam's DDL codec write since `e1ec68ff6f` that the reader does not read yet are LOUD
+TEMPORARIES until step R3's replay, `ILLEGAL_ARGUMENT`: `<key> is not replayed yet (stage R, R3)` for
+`raiseText.among`, `quoting.in`, `createTable.ifNotExists`, `createSchema.in`.
 
 The first thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the

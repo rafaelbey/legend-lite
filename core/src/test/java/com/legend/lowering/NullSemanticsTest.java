@@ -3,6 +3,7 @@
 
 package com.legend.lowering;
 
+import com.legend.Compiler;
 import com.legend.exec.Sessions;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * COMPARISON-SITE null tolerance (audit 20a H2): the pure {@code [0..1]}
@@ -30,12 +33,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class NullSemanticsTest {
 
     private static final String MODEL = """
-            Class m::A { name: String[1]; street: String[0..1]; n: Integer[0..1]; }
+            Class m::A { name: String[1]; street: String[0..1]; n: Integer[0..1]; town: m::Town[0..1]; }
+            Class m::Town { size: Integer[1]; region: m::Region[0..1]; }
+            Class m::Region { size: Integer[1]; }
             ###Relational
-            Database s::DB ( Table A (NAME VARCHAR(50), STREET VARCHAR(50), N INTEGER) )
+            Database s::DB ( Table A (NAME VARCHAR(50), STREET VARCHAR(50), N INTEGER, TOWN INTEGER)
+                Table TOWN (ID INTEGER PRIMARY KEY, SIZE INTEGER NOT NULL, REGION INTEGER)
+                Table REGION (ID INTEGER PRIMARY KEY, SIZE INTEGER NOT NULL)
+                Join A_TOWN (A.TOWN = TOWN.ID)
+                Join TOWN_REGION (TOWN.REGION = REGION.ID) )
             ###Mapping
             Mapping m::M ( *m::A: Relational { ~mainTable [s::DB] A
-                name: A.NAME, street: A.STREET, n: A.N } )
+                name: A.NAME, street: A.STREET, n: A.N, town: @A_TOWN }
+                *m::Town: Relational { ~mainTable [s::DB] TOWN size: TOWN.SIZE, region: @TOWN_REGION }
+                *m::Region: Relational { ~mainTable [s::DB] REGION size: REGION.SIZE } )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
@@ -48,9 +59,11 @@ class NullSemanticsTest {
     static void setUp() {
         conn = TestBackends.platform().openSession();
         try (Fixture st = Fixture.on(conn)) {
-            st.execute("CREATE TABLE A (NAME VARCHAR, STREET VARCHAR, N INTEGER)");
-            st.execute("INSERT INTO A VALUES ('a','Loop',5),('b','Main',NULL),"
-                    + "('c',NULL,30)");
+            st.seed(Compiler.parseModel(MODEL).elements(), java.util.Map.of(
+                    "A", List.of(Fixture.cells("a", "Loop", 5, 1), Fixture.cells("b", "Main", null, 2),
+                            Fixture.cells("c", null, 30, null)),
+                    "TOWN", List.of(Fixture.cells(1, 5, null), Fixture.cells(2, 50, 1)),
+                    "REGION", List.of(Fixture.cells(1, 500))));
         }
     }
 
@@ -108,6 +121,52 @@ class NullSemanticsTest {
         assertEquals(List.of("a", "b"),
                 names("{| m::A.all()->filter(x|!($x.n > 10))->map(x|$x.name);}"),
                 "null n: guard makes the comparison FALSE, so not() admits");
+    }
+
+    /** The column a navigation ends in holds a value on every row of its own table; a row that reaches none has no
+     *  value there. */
+    @Test
+    @DisplayName("partition contract through an optional navigation: a row that reaches nothing lands on the NOT side")
+    void partitionContractThroughANavigation() {
+        for (String read : List.of("$x.town.size > 10", "10 < $x.town.size", "$x.town.region.size >= 10")) {
+            assertEquals(List.of("b"), names("{| m::A.all()->filter(x|" + read + ")->map(x|$x.name);}"), read);
+            assertEquals(List.of("a", "c"), names("{| m::A.all()->filter(x|!(" + read + "))->map(x|$x.name);}"), read);
+            assertEquals(List.of("[a, false]", "[b, true]", "[c, false]"), Lean.run(MODEL,
+                    "m::A.all()->project([x|$x.name, x|" + read + "], ['name', 'is'])", "m::RT", conn)
+                    .rows().stream().map(String::valueOf).sorted().toList(), read);
+        }
+    }
+
+    /** A row that reaches nothing and a comparison that is false are one answer in a filter, so its SQL has no test of
+     *  the row's being there; a negation's has. */
+    @Test
+    void aFilterThroughANavigationHasNoNullTest() {
+        String kept = sql("m::A.all()->filter(x|($x.town.size > 10) || ($x.name == 'a'))");
+        assertFalse(kept.contains("IS NOT NULL"), kept);
+        String negated = sql("m::A.all()->filter(x|!($x.town.size > 10))");
+        assertTrue(negated.contains("IS NOT NULL"), negated);
+    }
+
+    private static String sql(String query) {
+        return Compiler.query(Compiler.compileModel(MODEL), query + "->project([x|$x.name], ['name'])")
+                .executionPlan("m::RT").answerSql().statement();
+    }
+
+    @Test
+    void twoNavigationsThatReachNothingAreEqual() {
+        assertEquals(List.of("c"), names("{| m::A.all()->filter(x|$x.town.size == $x.town.region.size)"
+                + "->map(x|$x.name);}"));
+    }
+
+    /** An empty is in no list, also where the list's own query has rows with none. */
+    @Test
+    void anEmptyIsInNoList() {
+        assertEquals(List.of("a", "b"), names("{| m::A.all()->filter(x|$x.street->in(m::A.all().street))"
+                + "->map(x|$x.name);}"));
+        assertEquals(List.of("a", "b"), names("{| m::A.all()->filter(x|$x.town.size->in(m::A.all().town.size))"
+                + "->map(x|$x.name);}"));
+        assertEquals(List.of("c"), names("{| m::A.all()->filter(x|!($x.street->in(m::A.all().street)))"
+                + "->map(x|$x.name);}"));
     }
 
     @Test

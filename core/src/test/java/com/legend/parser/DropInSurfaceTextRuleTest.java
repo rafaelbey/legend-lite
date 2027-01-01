@@ -104,7 +104,9 @@ class DropInSurfaceTextRuleTest {
             // 3 -> 2 (2026-10-10, protocol program leg 8 step 2): the
             // VERBATIM testSuites slice is gone -- the record keeps the
             // parsed suites only, as the JSON does, and nothing read the text
-            "parser/MappingProtocolParser.java", 2);
+            // 2 -> 1 (2026-12-26, the parse phase's profile): the aggregate lambda's padded re-lex is gone --
+            // TokenStream.lexRange lexes it in place, its lines reported from the line of its ~modelOperation
+            "parser/MappingProtocolParser.java", 1);
 
     @Test
     void regexFamilyIsConfinedToTheFrozenWhitelist() throws IOException {

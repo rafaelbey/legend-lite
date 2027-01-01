@@ -108,6 +108,12 @@ class DataSourcesDeliveryTest {
             } catch (com.legend.error.NotImplementedException none) {
                 continue;   // no dialect at all: no query reaches the database
             }
+            if (type == DatabaseType.Deephaven) {
+                // the one database with no delivery, refused by name
+                // (DataDeliveryDeclaredTest.assertRefusedOnDeephaven)
+                com.legend.sql.dialect.DataDeliveryDeclaredTest.assertRefusedOnDeephaven(dialect);
+                continue;
+            }
             assertTrue(BOUND.containsKey(type) || INLINE.contains(type), type + " is bound or inline");
             SqlSource read = dialect.deliver(SqlDialect.DataPayload.alone(source(PAYLOAD), List.of("{\"t\":1}")));
             assertEquals(BOUND.containsKey(type), read instanceof SqlSource.SourceUrl, type.name());
@@ -244,6 +250,124 @@ class DataSourcesDeliveryTest {
         }
     }
 
+    /** Every object {@code root} reaches: through the fields of lite's own objects and the elements of the JDK's
+     *  collections. */
+    private static java.util.Set<Object> reached(Object root) {
+        java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        List<Object> todo = new java.util.ArrayList<>(List.of(root));
+        while (!todo.isEmpty()) {
+            Object o = todo.remove(todo.size() - 1);
+            if (o == null || o instanceof Enum<?> || o instanceof Class<?> || !seen.add(o)) {
+                continue;
+            }
+            if (o.getClass().getName().startsWith("com.legend.")) {
+                for (Class<?> c = o.getClass(); c.getName().startsWith("com.legend."); c = c.getSuperclass()) {
+                    for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                        if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive()) {
+                            f.setAccessible(true);
+                            try {
+                                todo.add(f.get(o));
+                            } catch (IllegalAccessException e) {
+                                throw new AssertionError(e);
+                            }
+                        }
+                    }
+                }
+            } else if (o instanceof java.util.Collection<?> c) {
+                todo.addAll(c);
+            } else if (o instanceof Map<?, ?> m) {
+                todo.addAll(m.keySet());
+                todo.addAll(m.values());
+            } else if (o instanceof Object[] a) {
+                todo.addAll(java.util.Arrays.asList(a));
+            } else if (o instanceof java.util.Optional<?> opt) {
+                todo.add(opt.orElse(null));
+            }
+        }
+        return seen;
+    }
+
+    /** The sources among {@code reached} that still carry a payload, its text or its rows, each named in short. */
+    private static List<String> payloadsCarried(java.util.Set<Object> reached) {
+        List<String> carried = new java.util.ArrayList<>();
+        for (Object o : reached) {
+            if (o instanceof SqlSource.Values v && v.payload() != null) {
+                carried.add("the rows of " + v.alias());
+            } else if (o instanceof SqlSource.SourceUrl u && u.url().startsWith("data:")
+                    && !SqlSource.SourceUrl.namesByDigest(u.url())) {
+                carried.add("the text of " + u.alias() + ", " + u.url().length() + " characters");
+            }
+        }
+        return carried.stream().sorted().toList();
+    }
+
+    /** A tree's payloads named by their digests leave nothing of them behind: the columns a select keeps of a FROM it
+     *  had before hold no part of that FROM, whether or not they were read first. */
+    @Test
+    void aTreeNamedByDigestsHoldsNoPayloadOfAJoin() {
+        String first = "data:application/json,[{\"t\":\"the first payload\"}]";
+        String second = "data:application/json,[{\"t\":\"the second payload\"}]";
+        java.util.Set<String> digests = java.util.Set.of(
+                com.legend.cache.Hash.ofUtf8(first.substring(first.indexOf(',') + 1)).hex(),
+                com.legend.cache.Hash.ofUtf8(second.substring(second.indexOf(',') + 1)).hex());
+        for (boolean readFirst : List.of(false, true)) {
+            SqlSource.SourceUrl right = new SqlSource.SourceUrl(second, "t1", source(second).outputs(),
+                    SqlSource.SourceUrl.Form.RECORDS);
+            SqlSelect tree = SqlSelect.starOf(new SqlSource.Join(source(first), right, SqlSource.Join.Kind.LEFT,
+                    new com.legend.sql.SqlExpr.BoolLit(true)));
+            if (readFirst) {
+                assertEquals(4, tree.outputs().stream().map(OutputCol::name).toList().size());
+            }
+            assertEquals(2, payloadsCarried(reached(tree)).size());
+            SqlQuery carried = DataSources.byDigest(tree, digests);
+            java.util.Set<Object> held = reached(carried);
+            assertEquals(List.of(), payloadsCarried(held), "read first: " + readFirst);
+            assertEquals(0, held.stream().filter(o -> o instanceof String text && text.contains(" payload")).count(),
+                    "read first: " + readFirst);
+            assertEquals(tree.outputs(), ((SqlSelect) carried).outputs());
+        }
+    }
+
+    /** A plan over two joined payloads reaches no source that still carries one: each is in the plan once, as its
+     *  statement's content or its statement's own rows. */
+    @Test
+    void aPlanOverJoinedPayloadsHoldsEachOnce() {
+        java.util.function.BiFunction<String, String, String> payload = (key, mark) -> {
+            StringBuilder records = new StringBuilder("[");
+            for (int i = 0; i < 6_000; i++) {
+                records.append(i == 0 ? "" : ",").append("{\"").append(key).append("\":").append(i).append(",\"note\":\"")
+                        .append(mark).append(" a b c d e f g h i j k l m n o p q r s t u v w x y z\"}");
+            }
+            return records.append(']').toString();
+        };
+        String first = payload.apply("a", "the first payload");
+        String second = payload.apply("b", "the second payload");
+        for (DatabaseType type : List.of(DatabaseType.H2, DatabaseType.Databricks, DatabaseType.DuckDB)) {
+            String model = """
+                    Class s::Item { id: Integer[1]; }
+                    ###Relational
+                    Database s::DB ( Table T ( ID INTEGER PRIMARY KEY ) )
+                    ###Mapping
+                    Mapping s::M ( *s::Item: Relational { ~mainTable [s::DB] T id: [s::DB] T.ID } )
+                    ###Connection
+                    RelationalDatabaseConnection s::Conn { store: s::DB; type: %s; specification: LocalH2 { }; auth: DefaultH2; }
+                    ###Runtime
+                    Runtime s::RT { mappings: [s::M]; connections: [ s::DB: [ c1: s::Conn ] ]; }
+                    """.formatted(type.name());
+            com.legend.executionplan.ExecutionPlan plan = com.legend.Compiler.query(com.legend.Compiler.compileModel(
+                    model), "|sourceUrl('data:application/json," + first + "')->extend(~[a: r|cast(get($r.data, 'a'), "
+                    + "@Integer)])->join(sourceUrl('data:application/json," + second + "')->extend(~[b: r|cast(get("
+                    + "$r.data, 'b'), @Integer)])->select(~[b]), meta::pure::functions::relation::JoinKind.INNER, "
+                    + "{x, y|$x.a == $y.b})->from(s::RT)").executionPlan("s::RT");
+            java.util.Set<Object> held = reached(plan);
+            assertEquals(List.of(), payloadsCarried(held), type + ": a source the plan reaches carries a payload");
+            for (String whole : List.of(first, second)) {
+                assertTrue(held.stream().filter(o -> o instanceof String text && text.contains(whole)).count() <= 1,
+                        type + ": a payload's text is in the plan more than once");
+            }
+        }
+    }
+
     /** The PAYLOAD'S ORDER where a statement asks none, pinned on every database (the orchestrator's finding,
      *  2026-11-11): a select of named columns reading an array's elements reads each element's place and is ordered by
      *  it -- the source's place written by each dialect's own split, or its inline rows' index; a sorted, grouped or
@@ -273,6 +397,65 @@ class DataSourcesDeliveryTest {
             assertTrue(!sortedSql.contains(SqlSource.SourceUrl.PLACE) && !sortedSql.contains(
                     SqlSource.SourceUrl.PLACE.toUpperCase(java.util.Locale.ROOT)), type + ": the query's own sort: "
                     + sortedSql);
+        }
+    }
+
+    /** A record's list projected as a row for each element ({@code Fold.lateralElem}) is in the payload's order on every
+     *  database: its record's place, then the element's own in the list, which is read once wherever it is ordered. */
+    @Test
+    void aProjectedListIsOrderedByItsRecordsPlaceThenItsElementsOnEveryDatabase() {
+        OutputCol element = new OutputCol("data", SqlType.Scalar.JSON, true, OutputCol.Origin.PHYSICAL);
+        SqlType.Array texts = new SqlType.Array(SqlType.Scalar.VARCHAR);
+        OutputCol lst = new OutputCol("lst", texts, true);
+        OutputCol elem = new OutputCol("elem", SqlType.Scalar.VARCHAR, true);
+        com.legend.sql.SqlExpr list = new com.legend.sql.SqlExpr.Cast(com.legend.sql.SqlExpr.Column.of("t0", element),
+                texts, com.legend.sql.SqlExpr.Reason.CARRIER);
+        SqlSelect carry = new SqlSelect(List.of(new SqlSelect.Projection(list, "lst", lst)), false,
+                new SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of());
+        SqlSource rows = new SqlSource.Subselect(SqlSelect.starOf(new SqlSource.Subselect(carry, "t1", null))
+                .withProjections(List.of(new SqlSelect.Projection(com.legend.sql.SqlExpr.Call.of(
+                        com.legend.sql.SqlFn.UNNEST, com.legend.sql.SqlExpr.Column.of("t1", lst)), "elem", elem))),
+                "t2", null);
+        SqlSelect projected = SqlSelect.starOf(new SqlSource.Join(new SqlSource.SourceUrl(PAYLOAD, "t0",
+                List.of(element), SqlSource.SourceUrl.Form.ELEMENTS), rows, SqlSource.Join.Kind.LEFT_LATERAL,
+                new com.legend.sql.SqlExpr.BoolLit(true))).withProjections(List.of(new SqlSelect.Projection(
+                        com.legend.sql.SqlExpr.Column.of("t2", elem), "e", new OutputCol("e", SqlType.Scalar.VARCHAR,
+                                true))));
+        SqlSelect above = SqlSelect.starOf(new SqlSource.Subselect(projected.withLimit(2L), "t3", null))
+                .withWhere(new com.legend.sql.SqlExpr.BoolLit(true));
+        // the query's own sort first, the place after it; and records sorted and cut before their lists are read
+        SqlSelect sorted = projected.withOrderBy(List.of(SqlSelect.SortKey.asc(com.legend.sql.SqlExpr.Column.of("t0",
+                element)))).withLimit(2L);
+        assertEquals(2, ((SqlSelect) DataSources.inPayloadOrder(sorted)).orderBy().size(), "its own key, then the place");
+        SqlSource.SourceUrl payload = new SqlSource.SourceUrl(PAYLOAD, "t9", List.of(element),
+                SqlSource.SourceUrl.Form.ELEMENTS);
+        com.legend.sql.SqlExpr record = com.legend.sql.SqlExpr.Column.of("t9", element);
+        SqlSelect ofSorted = projected.withFrom(new SqlSource.Join(new SqlSource.Subselect(SqlSelect.starOf(payload)
+                .withProjections(List.of(new SqlSelect.Projection(record, "data", element)))
+                .withOrderBy(List.of(SqlSelect.SortKey.asc(record))).withLimit(2L), "t0", null), rows,
+                SqlSource.Join.Kind.LEFT_LATERAL, new com.legend.sql.SqlExpr.BoolLit(true)));
+        SqlSelect cut = (SqlSelect) ((SqlSource.Subselect) ((SqlSource.Join) ((SqlSelect) DataSources.inPayloadOrder(
+                ofSorted)).from()).left()).inner();
+        assertTrue(cut.projections().stream().anyMatch(x -> x.expr() instanceof com.legend.sql.SqlExpr.WindowCall),
+                "each record's place in the sort: " + cut);
+        SqlSelect outer = (SqlSelect) DataSources.inPayloadOrder(above);
+        assertTrue(outer.orderBy().size() == 1 && ((SqlSelect) ((SqlSource.Subselect) outer.from()).inner()).orderBy()
+                .size() == 1, "the limited list under a filter, and the filter above it: " + outer);
+        assertEquals(List.of("e"), outer.outputs().stream().map(OutputCol::name).toList(), "no place in its rows");
+        for (DatabaseType type : java.util.stream.Stream.concat(BOUND.keySet().stream(), INLINE.stream()).toList()) {
+            SqlDialect dialect = dialect(type);
+            for (SqlSelect q : List.of(projected, projected.withLimit(2L), above, sorted, ofSorted)) {
+                SqlQuery read = DataSources.read(q, dialect);
+                if (type == DatabaseType.H2) {
+                    assertTrue(assertThrows(com.legend.sql.DialectCapability.class, () -> dialect.renderStatement(read))
+                            .getMessage().contains("UNNEST"), "H2 writes no list as rows yet");
+                    continue;
+                }
+                String sql = type == DatabaseType.MongoDB ? dialect.render(read) : dialect.renderStatement(read).sql();
+                assertTrue(sql.contains(type == DatabaseType.MongoDB ? "$sort" : "ORDER BY") && sql.contains("4294967296")
+                        && sql.toLowerCase(java.util.Locale.ROOT).contains(SqlSource.SourceUrl.PLACE),
+                        type + ": the record's place, then the element's: " + sql);
+            }
         }
     }
 

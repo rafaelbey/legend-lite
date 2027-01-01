@@ -98,7 +98,7 @@ public final class RustParserProvider implements RustParsers {
                     integer(f.get(3)), integer(f.get(4)), integer(f.get(5))));
         }
         return answer.charAt(0) == 'A'
-                ? new ModelAnswer(FrontReader.pmcd(answer, lineEnd + 1), null, List.copyOf(sections))
+                ? new ModelAnswer(FrontReader.pmcd(answer, lineEnd + 1, text), null, List.copyOf(sections))
                 : new ModelAnswer(null, raised((Json.Obj) Json.parse(answer.substring(lineEnd + 1))),
                         List.copyOf(sections));
     }
@@ -175,7 +175,7 @@ public final class RustParserProvider implements RustParsers {
             }
             paths.add(java.util.Collections.unmodifiableList(of));
         }
-        return new ModelSections(FrontReader.pmcd(answer, lineEnd + 1), List.copyOf(paths));
+        return new ModelSections(FrontReader.pmcd(answer, lineEnd + 1, text), List.copyOf(paths));
     }
 
     @Override

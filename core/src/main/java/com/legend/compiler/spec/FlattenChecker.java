@@ -47,7 +47,7 @@ final class FlattenChecker {
             var row = new Type.RelationType(List.of(new Type.Column(cs.name(), elem,
                     com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE)));
             return new com.legend.compiler.spec.typed.TypedCollectionRelation(source,
-                    cs.name(),
+                    cs.name(), null,
                     new com.legend.compiler.element.type.ExprType(Type.relation(row),
                             com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
         }

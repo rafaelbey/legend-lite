@@ -92,7 +92,7 @@ class NestedExistsCorrelationStampTest {
         }
     }
 
-    /** The stamp of every relation that is the direct first argument of an exists call. */
+    /** The stamp of the filter that ties each asked-about row to the row around it: the one next to the rows. */
     private static List<TypedFilter.Stamp> existsRelationStamps(String query) {
         var ctx = Compiler.compileModel(MODEL);
         SpecCompiler specs = new SpecCompiler(ctx);
@@ -107,9 +107,12 @@ class NestedExistsCorrelationStampTest {
 
     private static void collect(TypedSpec n, List<TypedFilter.Stamp> out) {
         if (n instanceof TypedNativeCall c
-                && c.callee().qualifiedName().equals("meta::pure::functions::collection::exists")
-                && !c.args().isEmpty() && c.args().get(0) instanceof TypedFilter f) {
-            out.add(f.stamp());
+                && c.callee().qualifiedName().equals("meta::pure::functions::collection::isNotEmpty")) {
+            TypedSpec rows = c.args().get(0);
+            while (!(rows instanceof TypedFilter f) || f.source() instanceof TypedFilter) {
+                rows = rows.children().get(0);
+            }
+            out.add(((TypedFilter) rows).stamp());
         }
         for (TypedSpec k : n.children()) {
             collect(k, out);

@@ -103,9 +103,9 @@ public final class PkInference {
                             }
                         }
                     }
-                    if (fd.isPresent() && !fd.get().body().isEmpty()) {
-                        return infer(ctx, fd.get().body()
-                                .get(fd.get().body().size() - 1));
+                    if (fd.isPresent() && !fd.get().statements().isEmpty()) {
+                        return infer(ctx, fd.get().statements()
+                                .get(fd.get().statements().size() - 1));
                     }
                     return List.of();
                 }

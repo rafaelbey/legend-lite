@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * A relation's {@code toOne()} at a statement's root, checked by the DATABASE (decision D2 of
- * docs/GOALS_OF_RECORD_2026_11_07.md, the user, 2026-11-07: "sql guard is good"): the relation's rows, each counted by a
+ * The {@code toOne()} of a table's rows ({@code $tds.rows->toOne()}) at a statement's root, checked by the DATABASE
+ * (decision D2 of docs/GOALS_OF_RECORD_2026_11_07.md): the rows, each counted by a
  * window over the whole relation, left-joined onto a one-row source, so an empty relation still yields the one row the
  * check reads; any count but one raises Pure's own {@code Cannot cast a collection of size N to multiplicity [1]}.
  * One read of the relation; proven on DuckDB and H2 for zero, one and three rows before it landed. Until then the

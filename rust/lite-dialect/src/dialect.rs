@@ -329,6 +329,21 @@ pub trait SqlDialect {
         "DOUBLE"
     }
 
+    /// Whether this dialect writes `erf` itself (Java's `hasErf`, abstract on main's `SqlDialect` since `e1ec68ff6f`;
+    /// the resync of stage R): a fact the JVM's planner hands the lowering (`SqlDialect.facts()`), which writes a
+    /// formula in its place where the answer is no. Main's renderer base answers no ("most databases have none");
+    /// ClickHouse, Postgres and Trino answer yes.
+    fn has_erf(&self) -> bool {
+        false
+    }
+
+    /// What a session that writes the rows a table keeps runs after `session_setup` (Java's `landingSessionSetup`,
+    /// main's at `e1ec68ff6f`; read by `planner.Targets` and, for a host plan of ANY query, by `planner.HostPlans`):
+    /// how this database writes a value as text. Default: none (Postgres states two).
+    fn landing_session_setup(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The digits of a second a `TIMESTAMP` column keeps, as this dialect's DDL declares one (Java's
     /// `timestampColumnDigits`, main's S181, merged 2026-11-23 at `4dfbb5b76`): each dialect states its own.
     fn timestamp_column_digits(&self) -> i32;

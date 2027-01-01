@@ -23,7 +23,8 @@ anchor goes red, so whoever touches the area must close the row or restate it.
 mapping-normalizer audit burndown (FIXLIST P3-1).
 
 **What we do today.** A cross-store (XStore) association's two ends must resolve to a
-single shared predicate: both directions are canonicalized and compared, and a difference
+single shared predicate: both directions are compared as written, each through the rows its
+variables stand for (the operands of `==`, `&&` and `||` commute), and a difference
 is walled with *"has direction-specific conditions; a single shared predicate is required
 for now"*.
 
@@ -42,16 +43,15 @@ round-trip, and cannot be normalized:
 | `testMappingCrossStore.pure:239-242` | four property mappings over two set pairs; we read set ids from the first only |
 | `executionPlanTestSnowflake.pure:493-499` | a one-ended XStore, which the engine accepts |
 
-The rule is also implemented TWICE verbatim (the column-space and property-space paths),
-and neither copy has a test.
+The rule is implemented once (`AssociationConditions.requireOne`; it was two verbatim copies
+until 2026-12-25), and `AssociationConditionTest` holds it.
 
 **Acceptance (what closes this row).** Per-end predicates carried to the resolver, set ids
 read per property mapping rather than from the first, ONE implementation, and the four
 fixtures above normalizing with rows matching the engine.
 
-**Anchor.** The wall text `has direction-specific conditions` appears in exactly two
-product files: `MappingNormalizer.java` and `XStorePureEnds.java`. Implementing per-end
-predicates removes or moves it; unifying the duplicate changes the count.
+**Anchor.** The wall text `has direction-specific conditions` appears in exactly one
+product file, `AssociationConditions.java`. Implementing per-end predicates removes or moves it.
 
 ---
 
@@ -601,7 +601,7 @@ digits, in 15 ms (261 before; TeaVM's old, inexact writer 74); 40,000 short ones
 
 ---
 
-## PARK-25 — the shared element namespace misses services, data, connections, runtimes and clean-sheet mappings
+## PARK-25 — the shared element namespace holds no packages (its element kinds fixed 2026-12-21)
 
 **Recorded** 2026-10-11 by the Bazel program session, from the DataCube line's report: a model holding two mappings of
 one name crashed the normalizer's include ordering (the cycle check counted the parsed mappings against the ordered
@@ -610,41 +610,50 @@ refused"): the check counts the names, and a parsed mapping takes its slot in th
 (`ModelBuilder.internElement`), so a mapping defined twice, or under a class's name, is `ModelIntegrity`'s "Duplicated
 element", as a class's is (the D6b batch, engine parity).
 
-**What happens today.** Services, `###Data` elements, connections (standalone and a runtime's inline ones) and runtimes
-still slot last-wins by plain `intern`: a second definition of one of those names in one text replaces the first
-silently. A clean-sheet (function-form) mapping is never ingested at parse (`ModelBuilder.indexed` answers true for
-it: the index holds nothing for the pre-E surface) and its product registers by plain `intern`, so one defined twice,
-under a class's name, or beside a DSL mapping of its name, is last-wins too. The module parse (`Compiler.parseSources`)
-drops a same-kind duplicate itself and reports it, so the corpora never see the same-kind case; a cross-kind collision
-(a runtime under a service's name, a clean-sheet mapping under a DSL mapping's) reaches the index and is not refused.
-legend-engine refuses every duplicated element. The same namespace holds the PACKAGES: an element whose path is also
-a package (`trades::domain` beside `trades::domain::Trade`) is refused by legend-engine 4.145.0 with "An element named
-'domain' already exists in the package 'trades'" (the DataCube line's audit, 2026-10-11, against the engine); lite's
-index registers no package, so nothing collides (not proven by a run). And the parsed model's side maps (`ParsedModel`'s
-offsets, imports, sources, spans) are keyed by path alone (`ParsedModel.keyOf`), so a cross-kind pair of one name shares
-one entry: the refusal's position is whichever element was recorded under the key (the engine points at the second),
-and parser-equivalence's section planner (`Sectionize.plan`) declines such a snippet as not sectionizable (2026-10-11,
-found by the conformance ratchet on the refusal's own test).
+**What happens today.** Every element's name takes its slot, whatever its kind ("Every kind", below). The same namespace
+holds the PACKAGES: an element whose path is also a package (`trades::domain` beside `trades::domain::Trade`) is refused
+by legend-engine 4.145.0 with "An element named 'domain' already exists in the package 'trades'" (the DataCube line's
+audit, 2026-10-11, against the engine); lite's index registers no package, so nothing collides (not proven by a run).
+And the parsed model's side maps (`ParsedModel`'s offsets, imports, sources, spans) are keyed by path alone
+(`ParsedModel.keyOf`), so a cross-kind pair of one name shares one entry: the refusal's position is whichever element
+was recorded under the key (the engine points at the second), and parser-equivalence's section planner
+(`Sectionize.plan`) declines such a snippet as not sectionizable (2026-10-11, found by the conformance ratchet on the
+refusal's own test).
 
-**The fix.** Each of those kinds registers through `internElement` (a clean-sheet mapping's name takes its slot at
-parse, the surface itself staying out of the index), and every element's package prefixes take theirs as packages,
-so a path that is also a package is refused as the engine refuses it; the side maps key by kind and path, as the module
-parse's dedupe does, so a refusal points at the second element. A runtime's inline connections are named `rt$store$id` (the
-reserved `$` keeps them from a user's names); two inline connections of one runtime with the same store and id would
-then collide with each other, which the fix decides (the engine's answer). The six corpus passes and the render census
-judge whether any corpus model relied on the last win.
+**Mappings: fixed by PR #416** (2026-12-21, the user's word: "2 yes fix"). A clean-sheet (function-form) mapping's name
+takes its slot at parse, the surface itself staying out of the index, and over a library (`Compiler.compileModel(model,
+library)`) each of the library's mappings, which the layer holds expanded, takes its name's slot as the layer joins
+(`ModelBuilder.addLibrary`). So a mapping defined twice in either form, under a class's name (or another kind's the
+index registers by kind and path), or under the name of one of the library's mappings is "Duplicated element" before it
+expands, as in the one text (`IncludeRulesTest`, `IncludeDataSpaceTest`). Before it, such a mapping compiled or was
+refused for another reason, and a query through its name could fail as an internal error or answer from the other
+mapping: PR #413's third review and PR #416's two reviews hold the runs.
 
-**Acceptance.** A test per kind in `IncludeRulesTest`'s shape (the second definition refused by name, the module parse
-reporting the drop), one for a path that is also a package; the corpus passes identical.
+**Every kind: fixed** (2026-12-21, the user's word: "I'm pretty sure can't have any duplicate named elements in
+engine or pure ever"). legend-engine's `PureModelContextDataValidator` refuses every element's path a second time,
+whatever its kind (a function's path is its signature), and legend-pure's parser refuses an element whose path exists
+("The element '<name>' already exists in the package '<package>'"). Now every element but a function and a mapping's
+expansion (named by its surface, above) takes its name's slot as it first joins the index (`ModelBuilder.add`'s first
+phase, once per element by identity): services, `###Data`, data spaces, data products, deployments, ingests,
+connections, runtimes, and the keyed sections' elements (Text, the function activators, Persistence and the rest),
+which took none before. So any of them defined twice, or under another element's name, is "Duplicated element" before
+Phase E reads the index (`IncludeRulesTest.everyKindIsADuplicateElement`). A runtime's inline connections keep their
+reserved `$` names and take no slot, as before.
 
-**Why parked.** The report was the mapping's, fixed in its landing; the other kinds change what a model with a
-collision does, so they take a judged landing of their own. The cost while parked: a cross-kind collision among those
-kinds compiles with the last definition and no word.
+**The fix.** Every element's package prefixes take theirs as packages, so a path that is also a package is refused as
+the engine refuses it; the side maps key by kind and path, as the module parse's dedupe does, so a refusal points at
+the second element.
+
+**Acceptance.** A test of a path that is also a package; a cross-kind refusal pointing at the second element; the
+corpus passes identical.
+
+**Why parked.** Lite's index registers no package, so the first is a new registration, not a slot taken by one more
+kind; the second is a position, not a verdict. The cost while parked: a model with an element and a package of one
+path compiles, and a cross-kind duplicate's refusal may point at the first element.
 
 **When.** Not scheduled: a small landing of its own, the user's call.
 
-**Anchor.** `putAtId(services, intern(sd.qualifiedName()), sd)` in `ModelBuilder.java`: the first of the plain-intern
-slots.
+**Anchor.** `claim` in `ModelBuilder.add`'s first phase: where a package's slot would be taken.
 
 ## PARK-26 — CLOSED 2026-11-15: a mapping included under two spellings is refused as an include cycle
 
@@ -904,15 +913,15 @@ qualifiedName)` in `ModelFromProtocol.java`.
 ## PARK-39 — the class mappings lite skips compile as no mapping
 
 **Parked** 2026-10-21 with PARK-38 (the same item). **What happens today:** the door builds no class mapping for a
-merge Operation, an Operation of a function lite does not model, or a ServiceStore's or MongoDB's class mapping
-(`MappingFromProtocol`, "parse-and-skip"): the mapping compiles, and a query of that class fails later saying the class
+merge Operation of sets that are not relational (one of relational sets is kept since 2026-12-24), an Operation of a function lite does not model, or a ServiceStore's or MongoDB's class mapping
+(`MappingFromProtocol`, "not kept"): the mapping compiles, and a query of that class fails later saying the class
 is not mapped -- true, but not why. **What the engine does:** it compiles each (`ClassMappingSecondPassBuilder`, the
 store extensions). **The cost while parked:** a misleading refusal at query time, and a model the engine checks
 whole left unchecked. **Acceptance:** each such class mapping is either carried and compiled (its set ids, its
 store's references) or refused at compile by name ("a merge Operation mapping is not supported"), a test each.
 **Who / When:** with PARK-38.
 
-**Anchor.** The skip: `return null;    // parse-and-skip, as above` in `MappingFromProtocol.java`.
+**Anchor.** The skip: `return null;    // not kept: its set is counted` in `MappingFromProtocol.java`.
 
 
 ## PARK-40 — the WebAssembly modules are patched after TeaVM writes them

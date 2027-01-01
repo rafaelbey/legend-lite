@@ -1,6 +1,6 @@
 # regulatory-capital
 
-Layer 3. Depends on **exposure-agg**, **regulatory-extract** and **margin-calc**, and on
+Layer 4. Depends on **exposure-agg**, **regulatory-extract** and **margin-calc**, and on
 nothing else. Package root `regulatory_capital::`; prefixes `RCP_` (tables + views), `Rcp_`
 (joins), `Rcp` (filters), `Rcp` (class names), `rcp` (set ids).
 

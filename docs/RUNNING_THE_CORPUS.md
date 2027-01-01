@@ -59,6 +59,12 @@ or a class can change any service's answer. `run` writes `engine-pass.txt` (lite
 form), `engine-verdicts.tsv`, `engine-report.tsv`, `shard.txt` and each JVM's log into `--out`,
 or into a temporary directory it names.
 
+The engine reads the corpus as `run.py`'s `engine_feed` gives it (since 2026-12-19): a file holding
+something of lite's own is given as a variant, written into `--out`'s `feed/`. A `###Lakehouse`
+section becomes its ingests' tables as `###Relational` databases, an `include Ingest` an
+`include`, and a service of `quarantine.LITE_ONLY` is left out by name. Lite's own files are
+never edited.
+
 The whole verdict also runs on GitHub-hosted runners, by hand: `.github/workflows/engine-verdict.yml`
 (dispatched with a platform, `linux`, `linux-arm`, `macos` or `windows`) runs the eight slices
 as eight jobs and merges them. Its merge job's annotations carry the summary and the verdict's
@@ -159,6 +165,7 @@ one of them wrongly, exactly one side of the pair fails and names itself.
 | `HUNG` | it was still running after `--limit` (600 s); it needs a repro and a `HANGS` entry |
 | `DIED` | its JVM exited while it ran |
 | `MISSING` | it ran and reported no test |
+| `NOT RUN` | never run, by name: a hang (`HANGS`, its finding) or a service only lite runs (`LITE_ONLY`, its register row) |
 
 Since 2026-10-21 the runner takes one testable at a time and reports each as it finishes, so
 one service costs only itself. A service that throws during test-suite *initialisation* is

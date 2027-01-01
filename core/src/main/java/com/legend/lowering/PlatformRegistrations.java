@@ -43,8 +43,7 @@ public final class PlatformRegistrations {
     }
 
     private static final com.legend.platform.ImplementationTable CATALOG_TABLE =
-            com.legend.platform.ImplementationTable.build(
-                    com.legend.platform.DeclarationTable.of(Pure.all()), CURRENT);
+            com.legend.platform.ImplementationTable.build(com.legend.platform.DeclarationTable.catalog(), CURRENT);
 
     /** The implementation table over the catalog alone — for a lowering with no model behind it. */
     public static com.legend.platform.ImplementationTable catalogTable() {

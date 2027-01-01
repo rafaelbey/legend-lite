@@ -4,6 +4,7 @@ other text by name, before the database sees it. Its TypeScript twin is engine-c
 guard pinning where the type is made is tools/guards/PlannedSqlTest.java."""
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from typing import ClassVar
@@ -18,10 +19,11 @@ from legend_lite._planned import (
     NotPlanned,
     PlannedSql,
     Unframed,
-    _keyed_text,
     across_the_bridge,
     all_from_plan,
+    connect,
     from_plan,
+    keyed_text,
     plan_from_answer,
     send,
 )
@@ -40,6 +42,34 @@ class _Recording:
     def execute(self, sql, params=None):
         self.sent.append(sql)
         return self
+
+
+class FileFormatTest(unittest.TestCase):
+    def test_a_new_file_is_written_in_the_format_duckdb_1_reads(self):
+        # connect opens a database as the Java binding opens one (DuckDatabase.FIXED_SETTINGS; its twin is
+        # DuckRoundTripTest.aNewFileIsOneDuckDbOneOpens): a new file's header names storage version 64, which DuckDB 1
+        # reads, where DuckDB 2.0.1's own would name one no DuckDB 1 opens
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lite.duckdb"
+            connect(str(path)).close()
+            header = path.read_bytes()[:20]
+        self.assertEqual(header[8:12], b"DUCK")
+        self.assertEqual(int.from_bytes(header[12:20], "little"), 64)
+
+    def test_the_optimizer_that_loses_rows_is_off_for_the_whole_database(self):
+        # connect opens a database as the Java binding opens one (DuckDatabase.FIXED_SETTINGS; its twin is
+        # DuckRoundTripTest.projectionPullupIsOff): DuckDB 2.0.1's projection_pullup off, and a cursor, a session of
+        # its own, has it off too
+        con = connect()
+        try:
+            with in_run("a test's run"):
+                for each in (con, con.cursor()):
+                    self.assertEqual(
+                        send(each, from_plan("SELECT current_setting('disabled_optimizers')")).fetchall(),
+                        [("projection_pullup",)],
+                    )
+        finally:
+            con.close()
 
 
 class OneSendTest(unittest.TestCase):
@@ -234,6 +264,12 @@ class APlanThePlannerAnsweredTest(unittest.TestCase):
         self.assertIs(type(plan), projects.PlanText)
 
 
+def own_connection():
+    """A database a person opens and hands Frames, with the setting Frames refuses one without (DuckDB 2.0.1's
+    projection_pullup off: the user, 2026-12-20)."""
+    return duckdb.connect(config={"disabled_optimizers": "projection_pullup"})
+
+
 class _Witness:
     """A duckdb-python connection that records every text it is handed and every other act asked of it -- what the
     database itself received, not what a runner said it sent (the unfiltered witness: the C final audit's H8 and H13,
@@ -360,6 +396,17 @@ class WitnessTest(unittest.TestCase):
                 compiler.statement_params(statement)
             self.assertEqual(str(refused.exception), "'p' binds a payload its statement does not carry")
 
+    def test_a_statement_sent_as_its_request_is_refused_by_name(self):
+        # plan JSON v63 (docs/designs/2026-12-17-deephaven-statement-request.md): a Deephaven statement's text is its
+        # readable form, which only a session of that database sends, as its request; never sent as text from here
+        with self.assertRaises(compiler.PlanParamsRefused) as refused:
+            compiler.statement_params({"statement": '{"ops": []}', "slots": [], "request": {"bytes": "AA=="}})
+        self.assertEqual(
+            str(refused.exception),
+            "this plan's statement is sent as its request, by a session of its database (one that reads a binary"
+            " protocol): Python has no such session, and never sends the statement's text in its place",
+        )
+
 
 # A SNAPSHOT'S PULL (the user's ruling of 2026-11-12, "that is a real off platform problem"): a stream's request carries
 # the model, its runtime and the query, which the planner plans in the call; never the statement the plane runs
@@ -429,6 +476,18 @@ class ASnapshotsCopyTest(unittest.TestCase):
         self.assertEqual(witness.received[-1], "ROLLBACK")
         self.assertEqual(self.con.execute("SELECT * FROM kept").fetchall(), [(9, "z", 9.5)])
 
+    def test_two_plans_of_one_text_each_say_what_their_own_raise_means(self):
+        plan = json.loads(compiler.snap_copy({"databaseType": "DuckDB", **_pull(), "table": "copied"}))
+        raising = plan["root"]["steps"][-1]["sql"]
+        raising["statement"] = "SELECT error(chr(31) || chr(28) || 'LG#1' || chr(31))"
+        said = {"DIVIDE_BY_ZERO": "Division by zero", "RANGE_STEP_ZERO": "range step must not be 0"}
+        for kind, words in [*said.items(), *said.items()]:
+            raising["sites"] = [{"n": 1, "kind": kind, "operands": []}]
+            written = plan_from_answer(json.dumps({**plan, "raises": [kind]}))
+            with self.assertRaises(duckdb.Error) as raised:
+                projects.run_write(written, Database(self.con))
+            self.assertEqual(str(raised.exception), words)
+
     def test_any_other_plan_and_a_request_carrying_a_statement_are_refused_by_name(self):
         with self.assertRaises(LegendError) as refused:
             compiler.snap_copy({"databaseType": "DuckDB", **_pull(), "sql": "SELECT 1", "table": "t"})
@@ -454,14 +513,16 @@ class TheAuthoredDoorIsNotPythonsTest(unittest.TestCase):
         self.assertRegex(said["error"], "Studio's SQL playground alone")
         self.assertNotIn("authored", _planner.KINDS)
         self.assertFalse(library().exports("lite_authored"), "the native library exports no authored door")
-        _headless.check_interface([*_planner.KINDS, "authored"], library())
+        # and a page's file, which the page's own module checks (Python's runner asks the library by its path)
+        self.assertEqual(set(_planner.REFUSED), {"authored", "fileLines"})
+        _headless.check_interface([*_planner.KINDS, *_planner.REFUSED], library())
         with self.assertRaises(_headless.InterfaceMismatch):
             _headless.check_interface([*_planner.KINDS], library())
 
 
 class KeyedExpansionFixtureTest(unittest.TestCase):
     """THE KEYED EXPANSION'S ONE FIXTURE (the C final audit's H8, 2026-11-12; engine-client/test/fixtures/
-    keyed-expansion.json): the text Python's bridge holds a keyed statement to (_keyed_text) is the text Java's
+    keyed-expansion.json): the text Python's bridge holds a keyed statement to (keyed_text) is the text Java's
     PlanRunner.expand and the tab's expandKeyed write, case by case -- its text alone, the keys' cells being bound."""
 
     def test_each_case_is_written_as_the_other_runners_write_it(self):
@@ -472,7 +533,7 @@ class KeyedExpansionFixtureTest(unittest.TestCase):
         for case in cases:
             with self.subTest(case["name"]):
                 body = case["body"]
-                written = _keyed_text(body["statement"], tuple(body["regions"]), len(case["keys"]))
+                written = keyed_text(body["statement"], tuple(body["regions"]), len(case["keys"]))
                 self.assertEqual(written, case.get("statement"), "refused: no text" if "refused" in case else "")
 
 
@@ -727,7 +788,7 @@ class RunFrameTest(unittest.TestCase):
         # the next call that finds its session (_current), outside any run, lets the session's frames go
         from legend_lite import datacube
 
-        witness = _RunWitness(duckdb.connect())
+        witness = _RunWitness(own_connection())
         session, key = self._gone_session(witness)
         sent = len(witness.runs)
         with in_run("a test's run"):
@@ -761,7 +822,7 @@ class RunFrameTest(unittest.TestCase):
                 log.append((self.who, current_run(), str(sql)))
                 return super().execute(sql, params)
 
-        session, key = self._gone_session(Logged(duckdb.connect(), "gone"))
+        session, key = self._gone_session(Logged(own_connection(), "gone"))
         running = Database(Logged(duckdb.connect(), "run"))
         del log[:]
         with in_run("a test's run"):
@@ -785,8 +846,8 @@ class RunFrameTest(unittest.TestCase):
 
         from legend_lite import datacube
 
-        first, first_key = self._gone_session(duckdb.connect())
-        second, second_key = self._gone_session(duckdb.connect())
+        first, first_key = self._gone_session(own_connection())
+        second, second_key = self._gone_session(own_connection())
         reported = []
         with (
             mock.patch.object(first.frames, "close", side_effect=duckdb.IOException("the drop failed")),
@@ -910,10 +971,11 @@ class C5SplitTest(unittest.TestCase):
             db.rollback()
 
     def test_a_streams_every_pull_is_in_its_run_on_duckdbs_own_thread(self):
-        # A4 (2026-11-15): DuckDB pulls a stream's batches on a thread of its own (measured: duckdb 1.5.5, every pull on
-        # a foreign thread), where a run's frame is not set; each pull -- the plane's next chunk -- runs in the run's
-        # context, so the plane's every chunk is fetched in the run
+        # DuckDB may pull a batch on a thread of its own or on the caller's, whichever is free: the import is called on a
+        # second thread, so no pull is on the thread that holds the run
         import threading
+        from concurrent.futures import ThreadPoolExecutor
+        from types import SimpleNamespace
 
         import pyarrow as pa
         import pyarrow.ipc
@@ -932,11 +994,23 @@ class C5SplitTest(unittest.TestCase):
                     pulls.append((current_run(), threading.current_thread() is threading.main_thread()))
                     yield sink.getvalue().to_pybytes()
 
+        class ImportingElsewhere:
+            def __init__(self, con, importing):
+                self._con, self._importing = con, importing
+
+            def from_arrow(self, reader):
+                made = self._con.from_arrow(reader)
+                return SimpleNamespace(create=lambda table: self._importing.submit(made.create, table).result())
+
+            def __getattr__(self, name):
+                return getattr(self._con, name)
+
         plan = compiler.snap_stream({"databaseType": "DuckDB", "plane": "warehouse", **_pull(), "table": "pulled"})
-        projects.run_host_load(plan, Database(duckdb.connect()), planes={"warehouse": Plane()})
-        self.assertEqual(len(pulls), 3)
-        self.assertTrue(any(not on_main for _, on_main in pulls), f"DuckDB pulled every chunk on the caller: {pulls}")
-        self.assertEqual({run for run, _ in pulls}, {"a host's load"}, pulls)
+        with ThreadPoolExecutor(1) as importing:
+            con = ImportingElsewhere(duckdb.connect(), importing)
+            projects.run_host_load(plan, Database(con), planes={"warehouse": Plane()})
+        # the load reads the first chunk itself, before the import
+        self.assertEqual(pulls, [("a host's load", True), ("a host's load", False), ("a host's load", False)])
 
     def test_a_remote_planes_read_is_a_run_and_its_bindings_calls_see_it_across_the_pool(self):
         # the warehouse's statement is sent, and its answer read, inside a run (engine.py sent it in none until C5-P);
@@ -1018,7 +1092,7 @@ class C5SplitTest(unittest.TestCase):
         from legend_lite import _reads
         from legend_lite.frames import Frames
 
-        con = duckdb.connect()
+        con = own_connection()
         frames = Frames(con)
         sent = []
         real = _reads.send
@@ -1393,7 +1467,7 @@ class TheBridgeTest(unittest.TestCase):
             ).to_pylist()
         ]
         self.assertEqual(len(keys), 2, keys)
-        written = _keyed_text(body["statement"], tuple(body["regions"]), len(keys))
+        written = keyed_text(body["statement"], tuple(body["regions"]), len(keys))
         assert written is not None
         params = []
         for r in body["regions"]:
@@ -1409,7 +1483,7 @@ class TheBridgeTest(unittest.TestCase):
         # each year's total per city, the cities in the order the keys were read
         totals = {2000: {"NYC": 5, "LDN": 3}, 2011: {"NYC": 2}}
         self.assertEqual(sorted(rows), [(yr, *[totals[yr].get(key[0]) for key in keys]) for yr in (2000, 2011)])
-        again = _keyed_text(body["statement"], tuple(body["regions"]), len(keys))
+        again = keyed_text(body["statement"], tuple(body["regions"]), len(keys))
         assert again is not None
         for wrong in (
             written + " ",
@@ -1426,11 +1500,17 @@ class ARaiseIsWorded(unittest.TestCase):
     def test_each_envelope_reads_as_javas_runner_and_the_tabs_read_it(self):
         import os
 
-        from legend_lite._raised import declare_statement_sites, raised_kind, raised_words
+        from legend_lite._raised import declare_statement_sites, raised_kind, raised_words, refused_words
+
+        class Refusal(Exception):
+            """A database's refusal, with what its driver says of it."""
+
+            sqlstate: str | None = None
+            errno: int | None = None
 
         fixture = json.loads(Path(os.environ["LEGEND_LITE_RAISE_FIXTURE"]).read_text(encoding="utf-8"))
         # the sites are the statement's (PlanJson v56; phase D's Phase 2): declared first, as a plan read does
-        declare_statement_sites(fixture["statement"], fixture["sites"], "the fixture")
+        declare_statement_sites(fixture["statement"], fixture["sites"])
         cases = fixture["cases"]
         self.assertGreater(len(cases), 5)
         for case in cases:
@@ -1440,7 +1520,12 @@ class ARaiseIsWorded(unittest.TestCase):
                         raised_words(case["message"], fixture["statement"])
                     continue
                 said = raised_words(case["message"], fixture["statement"])
-                self.assertEqual(case["message"] if said is None else said, case["words"])
+                if said is None and case["kind"].startswith("PRODUCT_"):
+                    refusal = Refusal(case["message"])
+                    refusal.sqlstate, refusal.errno = case.get("sqlstate"), case.get("number")
+                    self.assertEqual(refused_words(refusal, fixture["statement"]), case["words"])
+                    continue
+                self.assertEqual(case["message"] if said is None else said, case.get("python", case["words"]))
                 self.assertEqual(raised_kind(case["message"], fixture["statement"]), case.get("kind"))
 
     def test_a_token_its_statement_does_not_declare_is_refused_by_name(self):
@@ -1457,7 +1542,7 @@ class ARaiseIsWorded(unittest.TestCase):
         token = RuntimeError("Invalid Input Error: \x1f\x1cLG#1\x1f")
         self.assertEqual(engine_words(token, words), "Cannot divide <computed> by zero")
         # the run words a raise in lite's sentence and keeps its site: the door words that site its own way
-        declare_statement_sites("SELECT 7 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}], "a plan")
+        declare_statement_sites("SELECT 7 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}])
         lite = worded(token, "SELECT 7 / 0")
         assert lite is not None
         self.assertNotIn("LG#", str(lite))
@@ -1472,7 +1557,7 @@ class ARaiseIsWorded(unittest.TestCase):
         from legend_lite._raised import declare_statement_sites
 
         # what a plan that divides declares for its statement (PlanJson v56's sites)
-        declare_statement_sites("SELECT 1 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}], "a plan")
+        declare_statement_sites("SELECT 1 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}])
 
         class Failing:
             def fetchall(self):

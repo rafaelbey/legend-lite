@@ -72,7 +72,7 @@ class FrontReaderRoundTripTest {
                             declared = List.class;
                         }
                         case "pmcd" -> {
-                            back = FrontReader.pmcd(json, 0);
+                            back = FrontReader.pmcd(json, 0, text);
                             declared = PmcdParser.Parsed.class;
                         }
                         default -> throw new IllegalArgumentException("no door " + door);

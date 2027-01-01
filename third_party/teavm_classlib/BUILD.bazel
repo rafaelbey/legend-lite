@@ -1,14 +1,16 @@
 # TeaVM's class library CORRECTED where lite needs it exact (docs/WEB_IMAGE_SPIKE_2026_10_10.md, step 2; PARK-23):
-# eight of TeaVM 0.15.0's own classes (Apache 2.0: their headers kept, a notice of each change added; four number
+# eleven of TeaVM 0.15.0's own classes (Apache 2.0: their headers kept, a notice of each change added; four number
 # conversions, the string builder's among them; TCollections and TAbstractMap with TeaVM's own later fixes of their
-# lookups ported; TList, whose copyOf no longer copies an immutable list, lite's own change; the string builder's
-# appends of a string, a character, an object and a boolean, lite's own change too; and TString, whose equals compares
-# in one loop over the two strings' characters, lite's own change) and one new one, ExactDecimal, written from the
-# Java SE specification and the published algorithms under the clean-room rule. teavm_wasm (//tools/teavm) puts this
-# jar ahead of TeaVM's own on the compiler's class path, so these classes are the ones every module compiles.
-# README.md says what changed and why; each class goes when a TeaVM release carries its fix, but for lite's own three
-# changes, TList's, the builder's appends and String's equals, which stay and are re-ported at a bump until TeaVM takes
-# them.
+# lookups ported, and TDistinctStreamImpl with its later fix of distinct; TList, whose copyOf no longer copies an
+# immutable list, lite's own change; TArrayList and TTemplateCollections, whose array lists give an iterator over
+# their array, lite's own change; the string builder's appends of a string, a character, an object, a boolean and a
+# sequence's range, lite's own change too; and TString, whose equals compares in one loop over the two strings'
+# characters and whose join copies each element once, lite's own change) and one new one, ExactDecimal, written from
+# the Java SE specification and the published algorithms under the clean-room rule. teavm_wasm (//tools/teavm) puts
+# this jar ahead of TeaVM's own on the compiler's class path, so these classes are the ones every module compiles.
+# README.md says what changed and why; each class goes when a TeaVM release carries its fix, but for lite's own
+# changes, TList's, the lists' iterators, the builder's appends and String's equals and join, which stay and are
+# re-ported at a bump until TeaVM takes them.
 
 load("//tools/guards:defs.bzl", "guards_package")
 load("//tools/java:defs.bzl", "legend_java_library")
@@ -33,9 +35,11 @@ legend_java_library(
 
 # ExactDecimal and the corrected TBigDecimal held to the JDK on the JVM (both are plain Java), value by value; the
 # corrected TCollections wrappers and TAbstractMap's key set held to the JDK's contract (lookups open no iterator or
-# entry set; mutation refused); TList.copyOf's immutable list answered as it is, every other copied; the builder's
-# appends against the JDK's StringBuilder (the module's own differential is //wasm:conformance_test, which also holds
-# TString's equals to the JDK's: TString reads its characters through TeaVM's intrinsics, so it runs only compiled)
+# entry set; mutation refused); TList.copyOf's immutable list answered as it is, every other copied; distinct's
+# elements once each, however they come; the lists' own iterators against the JDK's (TListIteratorsTest; compiled,
+# //wasm:conformance_test's list.iterator family); the builder's appends against the JDK's StringBuilder (the
+# module's own differential is //wasm:conformance_test, which also holds TString's equals to the JDK's: TString reads
+# its characters through TeaVM's intrinsics, so it runs only compiled)
 junit_test(
     name = "tests",
     memory_mb = 768,

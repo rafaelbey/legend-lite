@@ -28,10 +28,9 @@ alone; it needs no M2M evaluator.
   to-many                  m2m::DealActivity reads whether a to-many end is empty
   local property           75-surface-gaps.pure's `+localTag`, through surface::GapPureSurface on a chain of its own
 
-lite refuses three of these when it builds the model, the enumeration transforms, the passthrough (8115-m2m-gaps.pure)
-and the local property (75-surface-gaps.pure), so it excludes their files, and their M2M services are written to
-94-gap-services.pure, which it excludes with them (the user's choice, 2026-10-30). Their twins, over the source mapping,
-are in 99-m2m-services.pure with the rest, and run in both engines.
+The services of the enumeration transforms, the passthrough (8115-m2m-gaps.pure) and the local property
+(75-surface-gaps.pure) are in 94-gap-services.pure, their twins over the source mapping in 99-m2m-services.pure with
+the rest.
 
 Each shape was probed on the pinned release first. Over a ModelChainConnection the engine inlines a TDS projection's
 transforms into the source's SQL and runs a graph fetch in memory, and the two fail apart (8114-m2m.pure's header),
@@ -42,7 +41,7 @@ from __future__ import annotations
 from query import Apply, DateArg, EnumArg, If, Pred, Proj, Spec
 
 VIEWS = "m2m::Views", "m2m::ViewsRT"
-# The enumeration transforms and the passthrough, in 8115-m2m-gaps.pure, which lite excludes
+# The enumeration transforms and the passthrough, in 8115-m2m-gaps.pure
 GAP_VIEWS = "m2m::GapViews", "m2m::GapViewsRT"
 MERGED = "m2m::Merged", "m2m::MergedRT"
 SOURCE = "m2m::SourceMapping", "m2m::SourceRT"
@@ -432,8 +431,7 @@ NAMES = {s.name for s in SPECS}
 
 
 def is_gap(spec: Spec) -> bool:
-    """The services over a mapping in a file lite excludes (75-surface-gaps.pure, 8115-m2m-gaps.pure), which go with
-    it."""
+    """The services over a mapping of 75-surface-gaps.pure or 8115-m2m-gaps.pure, in a file of their own."""
     return spec.mapping in GAP_MAPPINGS
 
 

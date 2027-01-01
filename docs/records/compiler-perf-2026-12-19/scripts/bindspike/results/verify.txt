@@ -1,0 +1,31 @@
+ids 1525 (classes 906, catalog classes reached 0, enumerations 51, associations 455, databases 55, mappings 55; functions not entered by name 44; duplicates 0)
+  own properties 8536, member-table entries 13717 (own + association ends + inherited)
+  tables 734, columns 7420
+checked: 13717 member-table entries against KnowledgeLayer.propertyType; 9444 mapping property references; 12632 column references against KnowledgeLayer.column
+mismatches: none
+counts:
+  association ends entered: 910
+  class: superclass bound: 104
+  column: a join's target column (not bound here): 5
+  column: bound: 11944
+  column: bound (a view's): 688
+  mapping: association bound: 455
+  mapping: association set bound: 1820
+  mapping: enum value bound: 389
+  mapping: enumeration bound: 53
+  mapping: extends bound: 104
+  mapping: filter bound: 103
+  mapping: include bound: 89
+  mapping: join bound: 2205
+  mapping: main table bound: 738
+  mapping: main table bound (a view): 50
+  mapping: relational sets: 892
+  mapping: set's class bound: 892
+  mapping: target set bound: 930
+  operation: other (Literal): 110
+  property: bound: 9444
+  signature type: bound: 1386
+  store: include bound: 89
+  store: joins: 1114
+  store: tables: 734
+  store: views: 54

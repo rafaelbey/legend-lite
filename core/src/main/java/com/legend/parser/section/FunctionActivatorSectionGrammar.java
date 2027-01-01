@@ -149,12 +149,7 @@ public final class FunctionActivatorSectionGrammar
      *  {@code ExecutionEnvironment} — the HostedService section hosts
      *  them with the SERVICE grammar's shape, probe t2-hostedservice). */
     public Protocol.Element parseElement(TokenStreamCursor c) {
-        int declStart = c.pos();
-        if (!c.isIdentifierToken(c.peek())) {
-            throw c.error("unsupported ###" + section + " element: "
-                    + c.safeText());
-        }
-        String kind = c.safeText();
+        String kind = SectionParse.kind(c);
         if (!kinds.contains(kind)) {
             throw c.error("unsupported ###" + section + " element: " + kind);
         }
@@ -164,12 +159,10 @@ public final class FunctionActivatorSectionGrammar
         if (DEPLOYMENT_CONFIG_KINDS.contains(kind)) {
             return parseDeploymentConfig(c, kind);
         }
-        c.advance();
-        TokenStreamCursor.Decorations dec = c.parseDecorations();
-        String qn = Protocol.unquotePath(c.parseQualifiedName());
-        int cut = qn.lastIndexOf("::");
-        String pkg = cut < 0 ? "" : qn.substring(0, cut);
-        String name = cut < 0 ? qn : qn.substring(cut + 2);
+        // the Deephaven grammar alone lists no documentation before its activator
+        SectionParse.Head head = SectionParse.head(c, kind, !"DeephavenApp".equals(kind));
+        int declStart = head.declStart();
+        String qn = head.qualifiedName();
         c.expect(TokenType.BRACE_OPEN);
 
         Map<String, String> scalars = new java.util.LinkedHashMap<>();
@@ -311,6 +304,12 @@ public final class FunctionActivatorSectionGrammar
             throw com.legend.parser.TokenStreamCursor.throwAt(
                     c.tokens(), declStart, "Field 'ownership' is required");
         }
+        if ("HostedService".equals(kind)) {
+            if (!scalars.containsKey("pattern")) {
+                throw TokenStreamCursor.throwAt(c.tokens(), declStart, "Field 'pattern' is required");
+            }
+            booleans.putIfAbsent("autoActivateUpdates", false);   // the wire always writes it: absent is false
+        }
         if ("DeephavenApp".equals(kind)
                 && !scalars.containsKey("applicationName")) {
             // walker-required (mutant delete-field probe)
@@ -336,8 +335,8 @@ public final class FunctionActivatorSectionGrammar
                         "Field 'deploymentStage' is required");
             }
         }
-        return new Protocol.PFunctionActivator(pkg, name, kind,
-                dec.stereotypes(), dec.taggedValues(), scalars, booleans,
+        return new Protocol.PFunctionActivator(head.pkg(), head.name(), kind,
+                head.dec().stereotypes(), head.dec().taggedValues(), scalars, booleans,
                 functionPath, functionSpan, ownerId, userListUsers, actConn,
                 actConnSpan, c.spanOf(declStart, c.pos() - 1));
     }

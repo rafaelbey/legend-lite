@@ -165,6 +165,12 @@ WATCHED = {
         "HOLDING", "IMPLEMENTATION", "REFEREES"],
     "compatibility/test-runner/src/test/java/com/legend/SystemTestsHoldSessionsCensusTest.java": [
         "HOLDING", "IMPLEMENTATION", "REFEREES"],
+    # compile parity's four counts (2026-12-19, the normalizer on demand's step 3, fidelity: legend-engine's compile
+    # tests asked of lite's legend-engine route): a pin raised admits a new difference from legend-engine's compiler,
+    # and RULED raised a new ruled one (the first audit of PR #382, M1: a difference the user ruled names its
+    # register row and is counted apart)
+    "parser-equivalence/src/test/java/com/legend/equivalence/CompileParityTest.java": [
+        "MISSING_CHECKS", "TURNED_AWAY", "CRASHES", "RULED"],
 }
 
 # THE GROW-ONLY PINS (the review of C.13-CI, S5, 2026-11-18): vocabularies EdgeSeparationTest.found() flags by

@@ -5,6 +5,7 @@ package com.legend.sql.dialect;
 
 import com.legend.sql.DialectCapability;
 import com.legend.sql.OutputCol;
+import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -237,6 +239,88 @@ class SnowflakeDialectTest {
                 from, null, groupBy, null, null, List.of(), null, null, List.of()));
     }
 
+    /** An average is the double nearest to it, as DuckDB's: this database's average of a NUMBER is cut to a fixed scale, so a
+     *  whole number is a DOUBLE before it is averaged, and a decimal is averaged in 38 digits. */
+    @Test
+    void anAverageIsOfNoNumberOfAFixedScale() {
+        assertEquals("AVG(\"t\".\"X\")", averageOf(SqlType.Scalar.DOUBLE, false));
+        assertEquals("CAST(AVG(CAST(\"t\".\"X\" AS DECFLOAT)) AS DOUBLE)", averageOf(SqlType.Scalar.BIGINT, false));
+        assertEquals("CAST(AVG(CAST(\"t\".\"X\" AS DECFLOAT)) AS DOUBLE)", averageOf(new SqlType.Decimal(10, 2), false));
+        assertEquals("CAST(AVG(DISTINCT CAST(\"t\".\"X\" AS DECFLOAT)) AS DOUBLE)", averageOf(new SqlType.Decimal(10, 2), true));
+    }
+
+    @Test
+    void anAverageInAWindowIsTheSameOverTheWindow() {
+        SqlExpr k = SqlExpr.Column.of("t", "k", SqlType.Scalar.BIGINT, true, OutputCol.Origin.PHYSICAL);
+        java.util.function.UnaryOperator<SqlExpr> average = x -> new SqlExpr.WindowCall(average(x, false), List.of(k),
+                List.of(), null, com.legend.sql.SqlTyping.UNKNOWN);
+        assertEquals("AVG(\"t\".\"X\") OVER (PARTITION BY \"t\".\"K\")", written(SqlType.Scalar.DOUBLE, average));
+        for (SqlType exact : List.of(SqlType.Scalar.BIGINT, new SqlType.Decimal(10, 2))) {
+            assertEquals("CAST(AVG(CAST(\"t\".\"X\" AS DECFLOAT)) OVER (PARTITION BY \"t\".\"K\") AS DOUBLE)",
+                    written(exact, average));
+        }
+    }
+
+    @Test
+    void anAverageInAPivotIsTheSameOfEachValuesRows() {
+        String ofOne = "CASE WHEN \"t\".\"k\" = 1 THEN \"t\".\"x\" END";
+        assertEquals("AVG(" + ofOne + ")", averageInAPivotOf(SqlType.Scalar.DOUBLE));
+        for (SqlType exact : List.of(SqlType.Scalar.BIGINT, new SqlType.Decimal(10, 2))) {
+            assertEquals("CAST(AVG(CAST(" + ofOne + " AS DECFLOAT)) AS DOUBLE)", averageInAPivotOf(exact));
+        }
+    }
+
+    /** A pivot of two columns finds what it groups by in its source, all of a table's columns but those two. */
+    @Test
+    void aPivotOfTwoColumnsGroupsByWhatIsLeft() {
+        String sql = com.legend.Compiler.query(com.legend.Compiler.compileModel("""
+                ###Relational
+                Database t::DB ( Table T ( n BIGINT, m BIGINT, k VARCHAR(4), v BIGINT ) )
+                ###Connection
+                RelationalDatabaseConnection t::C { store: t::DB; type: Snowflake;
+                  specification: Snowflake { name: 'lake'; account: 'acme'; warehouse: 'wh'; region: 'us-east-2'; };
+                  auth: SnowflakePublic { publicUserName: 'u'; privateKeyVaultReference: 'K'; passPhraseVaultReference: 'P'; }; }
+                ###Runtime
+                Runtime t::RT { mappings: []; connections: [ t::DB: [ c: t::C ] ]; }
+                """), "|#>{t::DB.T}#->pivot(~[k, m], ~[s: r|$r.v : v|$v->sum()])->cast(@meta::pure::metamodel::relation::Relation<(n:Integer,"
+                + " 'x__|__1__|__s':Integer)>)").executionPlan("t::RT").answerSql().statement();
+        assertTrue(sql.endsWith("GROUP BY \"t0\".\"N\""), sql);
+    }
+
+    /** What the average of a table's column {@code x} of {@code type}, over the rows whose {@code k} is 1, is written as. */
+    private static String averageInAPivotOf(SqlType type) {
+        OutputCol x = new OutputCol("x", type, true);
+        OutputCol k = new OutputCol("k", SqlType.Scalar.BIGINT, true);
+        SqlSource t = new SqlSource.Table("t", "t", List.of(x, k), false, Map.of(), com.legend.sql.NameQuoting.BARE);
+        OutputCol a = new OutputCol("1__|__a", SqlType.Scalar.DOUBLE, true);
+        SqlSource pivot = new SqlSource.Pivot(t, List.of(SqlExpr.Column.of("t", k)), List.of(new SqlExpr.IntLit(1)), List.of(),
+                List.of(new SqlSource.Pivot.Using(average(SqlExpr.Column.of("t", x), false), "a", SqlType.Scalar.DOUBLE)), "p",
+                List.of(a));
+        return asked(rendered(pivot, SqlExpr.Column.of("p", a), List.of()));
+    }
+
+    /** The average the lowering asks of every database: of the value times 1.0. */
+    private static SqlAgg.Reducer average(SqlExpr x, boolean distinct) {
+        return new SqlAgg.Reducer(SqlAgg.Fn.AVG, List.of(SqlExpr.Call.of(SqlFn.TIMES, new SqlExpr.FloatLit(1.0), x)), distinct,
+                List.of());
+    }
+
+    private static String averageOf(SqlType type, boolean distinct) {
+        return written(type, x -> average(x, distinct));
+    }
+
+    /** What {@code of} a table's column {@code x} of {@code type} is written as. */
+    private static String written(SqlType type, java.util.function.UnaryOperator<SqlExpr> of) {
+        SqlSource t = new SqlSource.Table("t", "t", List.of(new OutputCol("x", type, true),
+                new OutputCol("k", SqlType.Scalar.BIGINT, true)), false, Map.of(), com.legend.sql.NameQuoting.BARE);
+        return asked(rendered(t, of.apply(SqlExpr.Column.of("t", "x", type, true, OutputCol.Origin.PHYSICAL)), List.of()));
+    }
+
+    /** The one value {@code sql} asks for. */
+    private static String asked(String sql) {
+        return sql.substring("SELECT ".length(), sql.indexOf(" AS \"p\"")).strip();
+    }
+
     /**
      * An as-of join's condition parenthesized, with a condition that reads its right side only (the #TS library's
      * lag, {@code u IS NOT NULL AND t >= u}, 2026-11-07, docs/TS_DECISIONS_2026_11_07.md item 10): the inequality is
@@ -340,5 +424,60 @@ class SnowflakeDialectTest {
                         back.apply(2000)), List.of()));
         assertTrue(refused.getMessage().contains("MEDIAN over a ROWS frame of more than 1000 rows"),
                 refused.getMessage());
+    }
+
+    /** An exploded list is flattened itself: read at its position, it is built again for each of its elements. */
+    @Test
+    void anExplodedListThatHoldsNoNullIsFlattenedItself() {
+        SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), col("t", "n"));
+        SqlExpr checked = new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.BoolLit(false), SqlExpr.Call.of(
+                SqlFn.ERROR, new SqlExpr.StringLit("refused")))), range, SqlExpr.Reason.RAISE);
+        Map<SqlExpr, String> written = Map.of(range, "ARRAY_GENERATE_RANGE(1, \"t\".\"N\")",
+                checked, " ELSE ARRAY_GENERATE_RANGE(1, \"t\".\"N\") END",
+                new SqlExpr.CompactList(SqlExpr.Call.of(SqlFn.LIST_TAIL, range)), "ARRAY_COMPACT(");
+        for (SqlSource.Join.Kind kind : List.of(SqlSource.Join.Kind.CROSS_LATERAL, SqlSource.Join.Kind.LEFT_LATERAL)) {
+            written.forEach((list, text) -> {
+                String sql = exploded(kind, list);
+                assertTrue(sql.contains(text), sql);
+                assertTrue(sql.endsWith((kind == SqlSource.Join.Kind.LEFT_LATERAL ? ", OUTER => TRUE" : "")
+                        + ") AS \"u\""), sql);
+                assertTrue(sql.contains("(\"u\".VALUE AS "), sql);
+                assertFalse(sql.contains("INDEX") || sql.contains("TRANSFORM"), sql);
+            });
+        }
+    }
+
+    /** A FLATTEN drops a NULL element: where a list may hold one, each element is flattened in a list of its own. */
+    @Test
+    void anExplodedListThatMayHoldANullIsFlattenedElementByElement() {
+        String sql = exploded(SqlSource.Join.Kind.LEFT_LATERAL,
+                new SqlExpr.ArrayLit(List.of(col("t", "n"), new SqlExpr.IntLit(2))));
+        assertTrue(sql.contains("(GET(\"u\".VALUE, 0) AS "), sql);
+        assertTrue(sql.contains("FLATTEN(INPUT => TRANSFORM(ARRAY_CONSTRUCT(\"t\".\"N\", 2), \"x\" VARIANT -> "
+                + "ARRAY_CONSTRUCT(\"x\")), OUTER => TRUE) AS \"u\""), sql);
+    }
+
+    @Test
+    void listsExplodedSideBySideAreReadByPosition() {
+        SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), col("t", "n"));
+        String sql = exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, SqlExpr.Call.of(SqlFn.LIST_TAIL, range));
+        assertTrue(sql.contains("FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, GREATEST_IGNORE_NULLS("), sql);
+        assertTrue(sql.contains("(GET(ARRAY_GENERATE_RANGE(1, \"t\".\"N\"), \"u\".\"INDEX\") AS "), sql);
+        assertFalse(sql.contains(".VALUE"), sql);
+    }
+
+    /** {@code lists} exploded side by side beside each row of a table. */
+    private static String exploded(SqlSource.Join.Kind kind, SqlExpr... lists) {
+        List<SqlSelect.Projection> marker = new java.util.ArrayList<>();
+        List<SqlSelect.Projection> reads = new java.util.ArrayList<>();
+        for (int i = 0; i < lists.length; i++) {
+            marker.add(new SqlSelect.Projection(SqlExpr.Call.of(SqlFn.UNNEST, lists[i]), "e" + i, null));
+            reads.add(new SqlSelect.Projection(SqlExpr.Column.of("u", "e" + i, SqlType.Scalar.BIGINT, true,
+                    OutputCol.Origin.DERIVED), "e" + i, null));
+        }
+        SqlSource u = new SqlSource.Subselect(selectOne(new SqlSource.Dual()).withProjections(marker), "u", null);
+        SqlExpr on = kind == SqlSource.Join.Kind.LEFT_LATERAL ? new SqlExpr.BoolLit(true) : null;
+        return new Snowflake().render(selectOne(new SqlSource.Join(table("t", "n"), u, kind, on))
+                .withProjections(reads));
     }
 }

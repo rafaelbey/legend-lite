@@ -90,7 +90,17 @@ public final class ProductStatements {
     public static Statement prepare(TypedQuery query, List<TypedSpec> statements,
             @Nullable String runtime, @Nullable Integer mark,
             Set<Feature> features, ProgramFrames frames) {
-        return prepared(query, statements, runtime, mark, features, frames, Map.of(), false);
+        return prepared(query, statements, runtime, mark, features, frames, Map.of(), false,
+                java.util.function.UnaryOperator.identity());
+    }
+
+    /** {@link #prepare} for a whole query whose body, once every call in it is inlined and each class it reads stands as
+     *  the tables the class is mapped to, is {@code onItsTables}' reading of it: a materialized view's function, each
+     *  table it reads as of the batch its refresh holds ({@link HistoryPlanner#refresh}). */
+    static Statement prepare(TypedQuery query, List<TypedSpec> statements, @Nullable String runtime,
+            Set<Feature> features, ProgramFrames frames,
+            java.util.function.UnaryOperator<List<TypedSpec>> onItsTables) {
+        return prepared(query, statements, runtime, null, features, frames, Map.of(), false, onItsTables);
     }
 
     /** {@link #prepare} for a frame's own query, run under {@code runtimeRenames}: the table renames of the runtime
@@ -100,7 +110,8 @@ public final class ProductStatements {
     public static Statement prepare(TypedQuery query, List<TypedSpec> statements,
             @Nullable String runtime, @Nullable Integer mark,
             Set<Feature> features, ProgramFrames frames, Map<String, String> runtimeRenames) {
-        return prepared(query, statements, runtime, mark, features, frames, runtimeRenames, true);
+        return prepared(query, statements, runtime, mark, features, frames, runtimeRenames, true,
+                java.util.function.UnaryOperator.identity());
     }
 
     // (prepare with frameAnswered, a TEST program's last execute(...) answered as its frame's rows, asked by the
@@ -112,7 +123,63 @@ public final class ProductStatements {
     private static Statement prepared(TypedQuery query, List<TypedSpec> statements,
             @Nullable String runtime, @Nullable Integer mark,
             Set<Feature> features, ProgramFrames frames, Map<String, String> runtimeRenames,
-            boolean frame) {
+            boolean frame, java.util.function.UnaryOperator<List<TypedSpec>> onItsTables) {
+        ModelContext ctx = query.context();
+        Resolved resolved = resolved(query, statements, runtime, mark, features, frames, runtimeRenames, null);
+        // the SQL is for this runtime's session: the runtime decided first (no runtime is refused there, by name),
+        // then every store the statement touches must be bound to it (C3b)
+        Compiler.executesOn(ctx, runtime);
+        List<TypedSpec> body = CrossStoreGuard.check(onItsTables.apply(resolved.body()), ctx, runtime);
+        // one session per statement: none reads the system metamodel store beside a user store (the walk's route
+        // refuses it alike, SystemRoutes.of)
+        Set<String> stores = SystemRoutes.stores(body);
+        CrossStoreGuard.oneSession(stores);
+        // widened LAST, after resolution: the renames of the frames the statement reads (the walk's order)
+        PlanEnv env = resolved.env();
+        Map<String, String> renames = FramePlanner.renames(statements.get(statements.size() - 1), frames.renames(),
+                env.tableReplace(), statements.subList(0, statements.size() - 1), query.specs());
+        PlanEnv widened = renames == null ? env : env.withTableReplace(renames);
+        return new Statement(BodyPlanner.prepare(body, widened), resolved.reads(), stores);
+    }
+
+    /** {@code query}'s body once every call in it is inlined and each class it reads stands as the tables the class is
+     *  mapped to: what it reads, whatever it is to run on. {@code answers}: what stands in an access point's place. */
+    static List<TypedSpec> resolved(TypedQuery query, com.legend.compiler.spec.AccessPointReads.Served answers) {
+        return resolved(query, query.body(), null, null, Set.of(), new ProgramFrames(), Map.of(), answers).body();
+    }
+
+    /** The data products whose access points {@code query} reads, by its text or through a class, each once in the order it
+     *  reads them; what stands behind one is its own. */
+    static java.util.SequencedSet<String> products(TypedQuery query) {
+        java.util.SequencedSet<String> products = new java.util.LinkedHashSet<>();
+        List<TypedSpec> body = query.body();
+        List<TypedSpec> read = new java.util.ArrayList<>();
+        for (int i = 0; i < body.size(); i++) {
+            read.add(body.get(i));
+            boolean let = body.get(i) instanceof com.legend.compiler.spec.typed.TypedLet;
+            if (!let || i == body.size() - 1) {
+                resolved(query, read, null, null, Set.of(), new ProgramFrames(), Map.of(), (point, dated) -> {
+                    products.add(point.product());
+                    return com.legend.compiler.spec.AccessPointReads.elsewhere(point);
+                });
+            }
+            if (!let) {
+                read.remove(read.size() - 1);
+            }
+        }
+        return products;
+    }
+
+    /** A statement standing on the tables it reads: its body, the environment it is planned on, and what it reads of the
+     *  program's frames. */
+    private record Resolved(List<TypedSpec> body, PlanEnv env, ProgramFrames.Reads reads) {
+    }
+
+    /** {@link #prepared}'s first half: inlined (Phase G½) and resolved (Phase H), held to no database's tables yet. Null for
+     *  {@code answers}: the runtime's. */
+    private static Resolved resolved(TypedQuery query, List<TypedSpec> statements, @Nullable String runtime,
+            @Nullable Integer mark, Set<Feature> features, ProgramFrames frames, Map<String, String> runtimeRenames,
+            com.legend.compiler.spec.AccessPointReads.@Nullable Served answers) {
         ModelContext ctx = query.context();
         SpecCompiler specs = query.specs();
         // no dialect: nothing on this road writes a statement (its caller renders in the runtime's dialect), so the
@@ -127,13 +194,14 @@ public final class ProductStatements {
         // make of legend-engine's calls (OfTheDatabase), and lite's and legend-pure's code holds none of those, so
         // they are the identity there, as in Pure (L4 of the one-edition program, 2026-12-03: until then the door's
         // edition named the flags it read, census C16c)
-        PlanEnv env = made.withFeatures(BodyPlanner.featuresOf(made, statements));
+        PlanEnv featured = made.withFeatures(BodyPlanner.featuresOf(made, statements));
+        PlanEnv env = answers == null ? featured : featured.answering(answers);
         List<TypedSpec> lets = statements.subList(0, statements.size() - 1);
         // P10 (2026-12-02): where code runs, for every program (Placement), by one rule read from the statement's
         // shape: around a frame or a query handed over, the code is outside any store query (piece 2(b), 2026-12-06,
         // the user's rulings 1A and 1b (iii); until then a test body's statements were placed so by the program's
         // kind, ProgramFrames.ofATestBody, and a product's by the query rule alone)
-        Inlined inlined = inline(specs, statements, mark, frames.recorder(lets, specs, env, rows), true);
+        Inlined inlined = inline(specs, env, statements, mark, frames.recorder(lets, specs, env, rows), true);
         // the consumed lets the body still READS free (a graph-tree qualifier's argument keeps its source spelling):
         // the resolver's bindings and the lowering's seeds. A let dissolved everywhere is neither -- bound in the
         // resolver it would rename a lambda parameter of its name, seeded it would spend alias numbers
@@ -158,31 +226,22 @@ public final class ProductStatements {
         // inlining a program installed went with build 3 of the one-edition program's commit Z, 2026-12-04)
         StepAfterInlining.checked(body);
         // the stamp on the model's and the mappings' code its audience's own Java runs, read off the body's shape
-        com.legend.resolver.StampedCode outside = stampedCode(body);
-        body = BodyPlanner.resolver(specs, env, outside).resolve(body, runtime);   // Phase H
-        // the SQL is for this runtime's session: the runtime decided first (no runtime is refused there, by name),
-        // then every store the statement touches must be bound to it (C3b)
-        Compiler.executesOn(ctx, runtime);
-        CrossStoreGuard.check(body, ctx, runtime);
-        // one session per statement: none reads the system metamodel store beside a user store (the walk's route
-        // refuses it alike, SystemRoutes.of)
-        Set<String> stores = SystemRoutes.stores(body);
-        CrossStoreGuard.oneSession(stores);
-        // widened LAST, after resolution: the renames of the frames the statement reads (the walk's order)
-        Map<String, String> renames = FramePlanner.renames(statements.get(statements.size() - 1),
-                frames.renames(), env.tableReplace(), lets, specs);
-        PlanEnv widened = renames == null ? env : env.withTableReplace(renames);
-        return new Statement(BodyPlanner.prepare(body, widened), inlined.reads(), stores);
+        com.legend.resolver.StampedCode outside = stampedCode(body, ctx, runtime);
+        return new Resolved(BodyPlanner.resolver(specs, env, outside).resolve(body, runtime), env, inlined.reads());
     }
 
     /** The model's and the mappings' code that a door's audience's own Java runs where {@code body} reaches it, for the
      *  resolver to stamp as it brings it in ({@code resolver.StampedCode}; the edition program's step 2). Read off the
      *  body: whether it fetches a graph, and whether it reads through a chain of mappings. The query's own filters on a
      *  class a model-to-model mapping makes are its code, placed with the mapping's ({@link Placement}). */
-    private static com.legend.resolver.StampedCode stampedCode(List<TypedSpec> body) {
+    private static com.legend.resolver.StampedCode stampedCode(List<TypedSpec> body, ModelContext ctx,
+            @com.legend.base.Nullable String runtime) {
         boolean fetchesAGraph = reads(body, n -> n instanceof com.legend.compiler.spec.typed.TypedGraphFetch);
-        boolean chained = reads(body, n -> n instanceof com.legend.compiler.spec.typed.TypedFrom f
-                && !f.context().chainMappings().isEmpty());
+        // a chain the query's runtime value carries, or one a declared runtime binds: the statement's, or a from's
+        boolean chained = !ctx.modelChains(runtime).isEmpty()
+                || reads(body, n -> n instanceof com.legend.compiler.spec.typed.TypedFrom f
+                        && (f.chainMappings() != null ? !f.chainMappings().isEmpty() : f.runtime()
+                                .map(r -> !ctx.modelChains(r.fullPath()).isEmpty()).orElse(false)));
         return new com.legend.resolver.StampedCode(true, Placement.transformsOutside(fetchesAGraph, chained),
                 Placement.filtersOutside(fetchesAGraph, chained));
     }
@@ -190,18 +249,14 @@ public final class ProductStatements {
     /** {@link #stampedCode} for a JUDGED SIDE of a test body ({@code BodyPlanner.stagedSide}): a side is the test's
      *  code around its frames, so its mapping code is placed as a statement's is ({@link Placement}, P10,
      *  2026-12-02). */
-    static com.legend.resolver.StampedCode sideStamp(List<TypedSpec> body) {
-        return stampedCode(body);
+    static com.legend.resolver.StampedCode sideStamp(List<TypedSpec> body, ModelContext ctx,
+            @com.legend.base.Nullable String runtime) {
+        return stampedCode(body, ctx, runtime);
     }
 
     /** Whether any node of {@code body} is one {@code what} names. */
     private static boolean reads(List<TypedSpec> body, java.util.function.Predicate<TypedSpec> what) {
-        for (TypedSpec s : body) {
-            if (what.test(s) || reads(s.children(), what)) {
-                return true;
-            }
-        }
-        return false;
+        return body.stream().anyMatch(s -> s.anyNode(what));
     }
 
     /** The planning environment of a statement on this road over {@code planRows}: the model, the runtime, the
@@ -218,15 +273,15 @@ public final class ProductStatements {
 
     /** {@code statements} inlined with the splice hook {@code first} records into; inlined again, its frames read as
      *  their CTE, where it pastes one more than once (M3g, B10). */
-    private static Inlined inline(SpecCompiler specs, List<TypedSpec> statements, @Nullable Integer mark,
+    private static Inlined inline(SpecCompiler specs, PlanEnv env, List<TypedSpec> statements, @Nullable Integer mark,
             ProgramFrames.Recorder first, boolean stamp) {
         ProgramFrames.Recorder recorder = first;
-        UserCallInliner inliner = new UserCallInliner(specs, ResultEnvelopeSplice.hook(recorder));
+        UserCallInliner inliner = new UserCallInliner(specs, ResultEnvelopeSplice.hook(recorder), env::served);
         List<TypedSpec> body = wholeResult(inliner.inlineBody(new ArrayList<>(statements), mark, stamp), recorder);
         ProgramFrames.Recorder again = recorder.again(body);
         if (again != null) {
             recorder = again;
-            inliner = new UserCallInliner(specs, ResultEnvelopeSplice.hook(recorder));
+            inliner = new UserCallInliner(specs, ResultEnvelopeSplice.hook(recorder), env::served);
             body = wholeResult(inliner.inlineBody(new ArrayList<>(statements), mark, stamp), recorder);
         }
         return new Inlined(body, Collections.unmodifiableMap(new LinkedHashMap<>(inliner.queryLets())),
@@ -300,9 +355,9 @@ public final class ProductStatements {
     // cell: deleted by piece 2(b), 2026-12-06 -- no value is no row on every road, constant() below, the user's
     // decision 3A)
 
-    /** Whether {@code root} is a TO-ONE READER: {@code toOne()} over a relation, its exactly-one contract checked by
-     *  the database at the statement's root ({@code lowering.ToOneGuard}, decision D2, 2026-11-07). One rule for the
-     *  test door's body classes and its router. */
+    /** Whether {@code root} is a TO-ONE READER: {@code toOne()} over a relation, which is the table, or over what is by
+     *  now one (a table's rows), held to one row by the database at the statement's root ({@code lowering.ToOneGuard}).
+     *  One rule for the test door's body classes and its router. */
     public static boolean toOneReader(TypedSpec root) {
         return root instanceof TypedNativeCall call
                 && com.legend.builtin.Pure.isToOneCall(call.callee().qualifiedName())
@@ -422,7 +477,7 @@ public final class ProductStatements {
             ObjectSites sites) {
         // the environment's time zone and relation-text facet (PlanEnv.configure, B17 2026-11-17)
         Lowerer made = env.configure(configured(query, streaming, slots, sites)).withOptions(env.options())
-                .withFloatLiteralKind(env::floatLiteralKind);
+                .withTarget(env::targetFacts);
         // a comparison of two whole sides is answered by the planner's statement for it, wherever it stands
         // (RootComparison.over): each side lowered as the statement it is, by a lowerer made as this one. Handed
         // with no condition: the lowering asks for it where the product's own rule lowers the comparison

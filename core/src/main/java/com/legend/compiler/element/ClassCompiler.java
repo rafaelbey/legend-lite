@@ -82,7 +82,7 @@ final class ClassCompiler {
             // Lifted <owner>$constraint$<name> for sugar; the bound FQN for Door 4.
             String fqn = realizedFqn(con.realization(), SynthFqn.constraint(cd.qualifiedName(), con.name()));
             constraints.add(new TypedConstraint(con.name(),
-                    java.util.Optional.empty(),
+                    java.util.Optional.ofNullable(con.externalId()),
                     "Warn".equalsIgnoreCase(con.enforcementLevel())
                             ? TypedConstraint.EnforcementLevel.WARN
                             : TypedConstraint.EnforcementLevel.ERROR,

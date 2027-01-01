@@ -6,7 +6,7 @@
 import { DepotClient } from './client.ts';
 import { SdlcClient } from '../../sdlc-client/src/client.ts';
 import { BrowserRecords } from '../../sdlc-client/src/records.ts';
-import { WASM_API, WASM_DEPOT_API, wasmSdlcServer, type SdlcModule } from '../../sdlc-client/src/wasm-server.ts';
+import { WASM_API, WASM_DEPOT_API, wasmSdlcServer, type ReleasedVersion, type SdlcModule } from '../../sdlc-client/src/wasm-server.ts';
 
 export interface ModelHomeConfig {
   /** `"page"` (no server), or an SDLC's API root, e.g. `http://127.0.0.1:6100/sdlc/api`. */
@@ -17,19 +17,85 @@ export interface ModelHomeConfig {
   readonly vendor: string;
   /** The page's user when the SDLC is the page's own. */
   readonly user?: { readonly userId: string; readonly name: string };
+  /**
+   * The folder of the versions the site releases, for `"page"` (docs/ONE_CONNECTION_DESK_2026_10_28.md D5): its
+   * `index.json` -- `{"versions": [{"groupId", "artifactId", "versionId", "files": ["path/in/folder.pure", ...]}]}` --
+   * and the files, each version's fetched when it is first read and held by the page's model home, never in the browser's
+   * storage. A server's
+   * model home reads its own (`--releases DIR`). Absent: none.
+   */
+  readonly releases?: string;
 }
+
+/** The versions a site releases, as its folder's index names them (`ModelHomeConfig.releases`), each one's files fetched
+ *  when it is first read: refused, in words, when the folder or a file is not served. A file several versions name (the
+ *  site's trading model) is fetched once. */
+export async function releasedVersions(folder: string, fetcher: typeof fetch = fetch): Promise<ReleasedVersion[]> {
+  const base = new URL(folder.endsWith('/') ? folder : `${folder}/`, globalThis.location?.href);
+  const text = async (url: URL): Promise<string> => {
+    const answered = await fetcher(url.href, { cache: 'no-cache' });
+    if (!answered.ok) throw new Error(`the site's released versions: ${url.href} answered ${answered.status}`);
+    return answered.text();
+  };
+  const read = new Map<string, Promise<string>>();
+  const file = (path: string): Promise<string> => {
+    const url = new URL(path, base);
+    let pureCode = read.get(url.href);
+    if (pureCode === undefined) {
+      read.set(url.href, pureCode = text(url));
+      pureCode.catch(() => read.delete(url.href));
+    }
+    return pureCode;
+  };
+  return (await releasesIndex(base, text)).map((v) => ({
+    groupId: v.groupId, artifactId: v.artifactId, versionId: v.versionId, ...(v.title ? { title: v.title } : {}),
+    files: () => Promise.all(v.files.map(async (path) => ({ path, pureCode: await file(path) }))),
+  }));
+}
+
+/** A releases folder's `index.json`: each version, its title and its files' paths in the folder. */
+async function releasesIndex(base: URL, text: (url: URL) => Promise<string>): Promise<readonly {
+  groupId: string; artifactId: string; versionId: string; title?: string; files: readonly string[];
+}[]> {
+  const index = JSON.parse(await text(new URL('index.json', base))) as {
+    readonly versions?: readonly { groupId: string; artifactId: string; versionId: string; title?: string; files: readonly string[] }[];
+  };
+  return index.versions ?? [];
+}
+
+const refOf = (v: { groupId: string; artifactId: string; versionId: string; title?: string }): ReleasedRef =>
+  ({ groupId: v.groupId, artifactId: v.artifactId, versionId: v.versionId, title: v.title ?? v.artifactId });
 
 export interface ModelHome {
   readonly client: SdlcClient;
   readonly depot: DepotClient;
   /** Where the projects live, as a person reads it. */
   readonly where: string;
+  /** The versions the site releases (`ModelHomeConfig.releases`), as its index names them: what an app opens at its
+   *  start (the Query app's projects). Read through `depot` as any version is. */
+  readonly released: readonly ReleasedRef[];
+}
+
+/** A version the site releases, by its coordinates and the title its index gives it. */
+export interface ReleasedRef {
+  readonly groupId: string;
+  readonly artifactId: string;
+  readonly versionId: string;
+  readonly title: string;
 }
 
 export async function connectModelHome(config: ModelHomeConfig): Promise<ModelHome> {
   if (config.sdlc !== 'page') {
     const depot = config.depot ?? config.sdlc.replace(/\/sdlc\/api\/?$/, '/depot/api');
-    return { client: new SdlcClient(config.sdlc), depot: new DepotClient(depot), where: config.sdlc };
+    // a server's model home reads its releases itself (`--releases DIR`): the page reads their index, to know them
+    const base = config.releases === undefined ? undefined
+      : new URL(config.releases.endsWith('/') ? config.releases : `${config.releases}/`, globalThis.location?.href);
+    const released = base === undefined ? [] : (await releasesIndex(base, async (url) => {
+      const answered = await fetch(url.href, { cache: 'no-cache' });
+      if (!answered.ok) throw new Error(`the site's released versions: ${url.href} answered ${answered.status}`);
+      return answered.text();
+    })).map(refOf);
+    return { client: new SdlcClient(config.sdlc), depot: new DepotClient(depot), where: config.sdlc, released };
   }
   const base = new URL(`${config.vendor}sdlc/`, globalThis.location.href).href;
   const runtime = await import(/* @vite-ignore */ `${base}wasm-gc-module-runtime.js`) as {
@@ -41,10 +107,12 @@ export async function connectModelHome(config: ModelHomeConfig): Promise<ModelHo
       imports.teavmConsole = { putcharStdout() {}, putcharStderr() {} };
     },
   });
-  const server = await wasmSdlcServer(module, new BrowserRecords(), config.user ?? { userId: 'local', name: 'Local User' });
+  const released = config.releases === undefined ? [] : await releasedVersions(config.releases);
+  const server = await wasmSdlcServer(module, new BrowserRecords(), config.user ?? { userId: 'local', name: 'Local User' }, released);
   return {
     client: new SdlcClient(WASM_API, server.fetch),
     depot: new DepotClient(WASM_DEPOT_API, server.depotFetch),
     where: 'this browser',
+    released: released.map(refOf),
   };
 }

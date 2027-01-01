@@ -4,6 +4,7 @@
 package com.legend.resolver;
 
 import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.model.MappingDefinition;
@@ -17,7 +18,7 @@ import java.util.Set;
  * The PRIMARY-KEY RULE of a class root, legend-engine's resolvePrimaryKey order: the mapping's declared
  * {@code ~primaryKey} columns first, the root table's PRIMARY KEY flags only when the mapping declares none (audit 19:
  * the mapping's declared keys come FIRST). The product resolver's key rule on executed paths: an object reference's
- * decode, a class source's keys, a correlated subselect's and a graph emission's order keys.
+ * keys and its decode, a class source's keys and a correlated subselect's.
  *
  * <p>Its flat relational form of a bare class root ({@code apply}, the SELECT legend-engine assembles objects from:
  * {@code pk_0}.. plus the property leaves), which only legend-engine's {@code toSQLString} text read, was deleted with
@@ -28,9 +29,9 @@ public final class RelationalRootForm {
     private RelationalRootForm() {
     }
 
-    /** The GraphEmission order-key entry (same rule, pre-node). */
+    /** The primary key columns of {@code classFqn}'s rows, {@code source} its relation; none where neither declares one. */
     static List<String> primaryKeyColumns(@com.legend.base.Nullable String classFqn, TypedSpec source,
-            @com.legend.base.Nullable String mappingFqn, ModelContext ctx) {
+            @com.legend.base.Nullable String mappingFqn, ModelContext ctx, ClassSources sources) {
         if (mappingFqn != null && classFqn != null) {
             var mapping = ctx.findMapping(mappingFqn).orElse(null);
             if (mapping != null) {
@@ -39,12 +40,23 @@ public final class RelationalRootForm {
                 // walked the queried mapping's own bindings only — the
                 // fourth "find the binding" rule of audit 2026-09-15 P2-3
                 for (MappingDefinition.ClassBinding cb
-                        : mapping.classBindingsWithIncludes(classFqn, ctx::findMapping)) {
-                    if (!cb.primaryKeyColumns().isEmpty()) {
+                        : com.legend.compiler.element.MappingIncludes.ofClass(ctx, mapping, classFqn)) {
+                    if (!cb.primaryKeyColumns().isEmpty() && sources.written(cb)) {
                         return dedup(cb.primaryKeyColumns());
                     }
                 }
             }
+        }
+        return ofItsRows(source, ctx);
+    }
+
+    /** The columns that tell the rows of {@code source} apart with no mapping asked: the keys of the document they are
+     *  of, else the primary key of the table they start at; none where neither is. */
+    static List<String> ofItsRows(TypedSpec source, ModelContext ctx) {
+        // what a document holds is told apart by its own keys, in a table's column too
+        List<Type.Column> held = JsonSourceFrame.keys(source);
+        if (!held.isEmpty()) {
+            return held.stream().map(Type.Column::name).toList();
         }
         TypedSpec cur = source;
         TypedTableReference tref = null;

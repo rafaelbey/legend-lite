@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -24,28 +25,30 @@ import java.util.function.UnaryOperator;
  * {@code testDataSetupCsv}, {@code quoteIdentifiers}, {@code timeZone},
  * {@code type}, {@code element}, {@code url}) — over a typed value, a
  * let-bound variable (chased through {@code bind}) or a helper call's raw
- * body (through {@code overloads}; nested helpers depth-capped). Package-
- * private: readers are minted through {@link ExecutionContext#reader()}.
+ * body (through {@code overloads}, nested helpers depth-capped; the model
+ * connections are read off the value alone, its helpers inlined).
+ * Package-private: readers are minted through {@link ExecutionContext#reader()}.
  */
 final class ContextReading {
     private final Function<String, List<com.legend.compiler.element.TypedFunction>> overloads;
     private final UnaryOperator<TypedSpec> bind;
-    private final UnaryOperator<String> canon;
     private final Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy;
+    private final Predicate<String> declaresModelConnection;
 
     ContextReading(Function<String, List<com.legend.compiler.element.TypedFunction>> overloads,
-            UnaryOperator<TypedSpec> bind, UnaryOperator<String> canon,
-            Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy) {
+            UnaryOperator<TypedSpec> bind,
+            Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy,
+            Predicate<String> declaresModelConnection) {
         this.overloads = overloads;
         this.bind = bind;
-        this.canon = canon;
         this.dbOfCopy = dbOfCopy;
+        this.declaresModelConnection = declaresModelConnection;
     }
 
-    /** A helper's raw body by name: the first overload with one (the chain's, the JSON sources' and the setups'
-     *  rule; the database type reads every overload of the call's arity, {@link #rawDatabaseType}). */
+    /** A helper's raw body by name: the first overload with one (the setups' rule; the database type reads every
+     *  overload of the call's arity). */
     private Optional<List<ValueSpecification>> fnBody(String fqn) {
-        return overloads.apply(fqn).stream().map(com.legend.compiler.element.TypedFunction::body)
+        return overloads.apply(fqn).stream().map(com.legend.compiler.element.TypedFunction::statements)
                 .filter(Optional::isPresent).map(Optional::get).findFirst();
     }
 
@@ -54,24 +57,35 @@ final class ContextReading {
         if (runtimeArg == null) {
             return ExecutionContext.of(mapping, Optional.empty());
         }
-        if (runtimeArg instanceof TypedPackageableRef ref) {
-            return ExecutionContext.of(mapping, Optional.of(ref));
+        Optional<TypedPackageableRef> declared = declared(runtimeArg);
+        if (declared.isPresent()) {
+            return ExecutionContext.of(mapping, declared);
         }
         scope(runtimeArg, java.util.Set.of());
         scoped.add(runtimeArg);
-        List<String> chain = new ArrayList<>();
-        collectChain(runtimeArg, chain);
-        Map<String, String> json = new LinkedHashMap<>();
-        collectJson(runtimeArg, json);
         List<String> sql = new ArrayList<>();
         List<ExecutionContext.CsvSetup> csv = new ArrayList<>();
         collectSetups(runtimeArg, sql, csv, null);
         TypedNewInstance conn = connectionInstance(runtimeArg);
-        return new ExecutionContext(mapping, Optional.empty(), chain, json, sql, csv,
+        boolean open = mayHold(runtimeArg);
+        return new ExecutionContext(mapping, Optional.empty(), open ? null : List.of(), open ? null : Map.of(), sql, csv,
                 timeZone(runtimeArg),
                 conn != null ? typeOf(conn) : helperDatabaseType(runtimeArg),
                 false, List.of(), postProcessors(runtimeArg),
                 java.util.Set.of());
+    }
+
+    /** The declared runtime {@code runtime} is: named itself, or by its value ({@code model::RT.runtimeValue}). */
+    Optional<TypedPackageableRef> declared(TypedSpec runtime) {
+        TypedSpec v = peel(runtime, this::chase);
+        return v instanceof TypedPackageableRef ref ? Optional.of(ref)
+                : v instanceof TypedPropertyAccess value && value.source() instanceof TypedPackageableRef ref
+                        && namesARuntime(ref) ? Optional.of(ref) : Optional.empty();
+    }
+
+    private static boolean namesARuntime(TypedSpec n) {
+        return n.info().type() instanceof com.legend.compiler.element.type.Type.ClassType c
+                && c.fqn().equals(PlatformTypes.PACKAGEABLE_RUNTIME);
     }
 
     /** The inline CSV test data {@code runtimeArg} carries, and nothing else of its context: {@link #read}'s
@@ -501,161 +515,111 @@ final class ContextReading {
         return b == null ? v : b;
     }
 
-    // ---- chain mappings -------------------------------------------
+    // ---- model connections ----------------------------------------
 
-    private void collectChain(TypedSpec n, List<String> out) {
+    /** What a runtime value's model connections say: the mappings of its chain, in order, and the url each class's
+     *  JSON is at. */
+    record ModelConnections(List<String> chain, Map<String, String> json) {
+
+        ModelConnections() {
+            this(new ArrayList<>(), new LinkedHashMap<>());
+        }
+    }
+
+    /** Those {@code runtime} holds, a value the functions it calls stand in; empty where a variable stands for one, or
+     *  for what one says. One that cannot be known is refused: without it, a set's source would be read elsewhere. */
+    Optional<ModelConnections> modelConnections(TypedSpec runtime) {
+        scope(runtime, java.util.Set.of());
+        scoped.add(runtime);
+        ModelConnections out = new ModelConnections();
+        return modelConnections(runtime, out) ? Optional.of(out) : Optional.empty();
+    }
+
+    private boolean modelConnections(TypedSpec n, ModelConnections out) {
+        TypedSpec v = peel(n, this::chase);
+        return switch (v) {
+            case TypedSpec none when !mayHold(none) -> true;
+            case TypedCollection c -> c.elements().stream().allMatch(e -> modelConnections(e, out));
+            case TypedNewInstance chain when PlatformTypes.MODEL_CHAIN_CONNECTION.equals(chain.classFqn()) ->
+                    chain(chain, out);
+            case TypedNewInstance json when PlatformTypes.JSON_MODEL_CONNECTION.equals(json.classFqn()) ->
+                    json(json, out);
+            // a function it still holds is called by nothing here
+            case TypedNewInstance other -> other.properties().values().stream()
+                    .filter(p -> PlatformTypes.functionTypeOf(p.info().type()) == null)
+                    .allMatch(p -> modelConnections(p, out));
+            case TypedSpec open when !FreeVars.of(open).isEmpty() -> false;
+            case TypedUserCall call -> throw new NotImplementedException("the model connections of '"
+                    + call.callee().qualifiedName() + "', a function that cannot be inlined, are not supported yet");
+            default -> throw notKnown("a runtime whose model connections are");
+        };
+    }
+
+    private boolean chain(TypedNewInstance connection, ModelConnections out) {
+        List<String> mappings = new ArrayList<>();
+        TypedSpec written = connection.properties().get("mappings");
+        boolean known = written == null
+                || elements(written, mappings, "a ModelChainConnection whose mappings are");
+        mappings.stream().filter(m -> !out.chain().contains(m)).forEach(out.chain()::add);
+        return known;
+    }
+
+    private boolean json(TypedNewInstance connection, ModelConnections out) {
+        List<String> of = new ArrayList<>();
+        TypedSpec url = connection.properties().get("url");
+        if (!elements(connection.properties().get("class"), of, "a JsonModelConnection whose class is")) {
+            return false;
+        }
+        String text = foldLiteral(url);
+        if (text == null && url != null && !FreeVars.of(url).isEmpty()) {
+            return false;
+        }
+        if (text == null) {
+            throw notKnown("a JsonModelConnection of '" + of.get(0) + "' whose url is");
+        }
+        out.json().put(of.get(0), text);
+        return true;
+    }
+
+    /** The elements {@code n} names, into {@code out}; false where a variable stands for one. */
+    private boolean elements(@com.legend.base.Nullable TypedSpec n, List<String> out, String what) {
+        TypedSpec v = n == null ? null : peel(n, this::chase);
+        return switch (v) {
+            case TypedPackageableRef ref -> out.add(ref.fullPath());
+            case TypedCollection c -> c.elements().stream().allMatch(e -> elements(e, out, what));
+            case TypedSpec open when !FreeVars.of(open).isEmpty() -> false;
+            case null, default -> throw notKnown(what);
+        };
+    }
+
+    private static NotImplementedException notKnown(String what) {
+        return new NotImplementedException(what + " not known when the query is planned is not supported yet");
+    }
+
+    /** Whether {@code n} may hold a model connection, by all it is made of: it builds one, or reads a declared runtime
+     *  that has one, or it is what is not known here: a call, until the function stands inlined, and a variable no let
+     *  binds. A value whose type says it holds none does not, a relational connection among them, whatever its
+     *  post-processors call. */
+    private boolean mayHold(TypedSpec n) {
+        boolean none = switch (n.info().type()) {
+            case com.legend.compiler.element.type.Type.Primitive p -> true;
+            case com.legend.compiler.element.type.Type.EnumType e -> true;
+            case com.legend.compiler.element.type.Type.ClassType c ->
+                    PlatformTypes.isRelationalConnectionClass(c.fqn());
+            default -> false;
+        };
+        if (none) {
+            return false;
+        }
         if (n instanceof TypedVariable) {
             TypedSpec b = chase(n);
-            if (b != n) {
-                collectChain(b, out);
-            }
-            return;
+            return b == n ? !lambdaBound.contains(n) : mayHold(b);
         }
-        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
-            // a helper-built runtime: its ModelChainConnection lives in
-            // the callee's raw body (nested helpers through fnBody)
-            for (ValueSpecification b : uc.callee().body().get()) {
-                collectChainRaw(b, out, 0);
-            }
-            return;
-        }
-        if (n instanceof TypedNewInstance ni
-                && PlatformTypes.MODEL_CHAIN_CONNECTION.equals(ni.classFqn())) {
-            TypedSpec ms = ni.properties().get("mappings");
-            List<TypedSpec> els = switch (ms) {
-                case TypedCollection tc -> tc.elements();
-                case null -> List.of();
-                default -> List.of(ms);
-            };
-            for (TypedSpec e : els) {
-                if (e instanceof TypedPackageableRef pr && !out.contains(pr.fullPath())) {
-                    out.add(pr.fullPath());
-                }
-            }
-            return;
-        }
-        for (TypedSpec c : n.children()) {
-            collectChain(c, out);
-        }
-    }
-
-    private void collectChainRaw(ValueSpecification v, List<String> out, int depth) {
-        switch (v) {
-            case com.legend.protocol.spec.NewInstance ni -> {
-                if (PlatformTypes.isModelChainConnection(ni.className())) {
-                    var ms = ni.first("mappings");
-                    List<ValueSpecification> els = ms == null ? List.of()
-                            : ms.value() instanceof com.legend.protocol.spec.PureCollection pc
-                                    ? pc.values() : List.of(ms.value());
-                    for (ValueSpecification e : els) {
-                        if (e instanceof com.legend.protocol.spec.PackageableElementPtr pr
-                                && !out.contains(canon.apply(pr.fullPath()))) {
-                            out.add(canon.apply(pr.fullPath()));
-                        }
-                    }
-                    return;
-                }
-                for (var ke : ni.properties().stream()
-                        .map(com.legend.protocol.spec.NewInstance.KeyBinding::expression)
-                        .toList()) {
-                    collectChainRaw(ke.value(), out, depth);
-                }
-            }
-            case com.legend.protocol.spec.AppliedFunction af -> {
-                for (var p : af.parameters()) {
-                    collectChainRaw(p, out, depth);
-                }
-                if (depth < 3 && !com.legend.compiler.ResolvedNames.names(af,
-                        com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())) {
-                    var body = fnBody(af.function());
-                    if (body.isPresent()) {
-                        for (var b : body.get()) {
-                            collectChainRaw(b, out, depth + 1);
-                        }
-                    }
-                }
-            }
-            case com.legend.protocol.spec.LambdaFunction lf -> {
-                for (var b : lf.body()) {
-                    collectChainRaw(b, out, depth);
-                }
-            }
-            case com.legend.protocol.spec.PureCollection pc -> {
-                for (var e : pc.values()) {
-                    collectChainRaw(e, out, depth);
-                }
-            }
-            default -> { }
-        }
-    }
-
-    // ---- JSON sources ---------------------------------------------
-
-    private void collectJson(TypedSpec n, Map<String, String> out) {
-        if (n instanceof TypedVariable) {
-            TypedSpec b = chase(n);
-            if (b != n) {
-                collectJson(b, out);
-            }
-            return;
-        }
-        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
-            for (ValueSpecification b : uc.callee().body().get()) {
-                collectJsonRaw(b, out);
-            }
-            return;
-        }
-        if (n instanceof TypedNewInstance ni
-                && PlatformTypes.JSON_MODEL_CONNECTION.equals(ni.classFqn())) {
-            TypedSpec cls = ni.properties().get("class");
-            String url = foldLiteral(ni.properties().get("url"));
-            if (cls instanceof TypedPackageableRef pr && url != null) {
-                out.put(pr.fullPath(), url);
-            }
-            return;
-        }
-        for (TypedSpec c : n.children()) {
-            collectJson(c, out);
-        }
-    }
-
-    private void collectJsonRaw(ValueSpecification v, Map<String, String> out) {
-        switch (v) {
-            case com.legend.protocol.spec.NewInstance ni -> {
-                if (PlatformTypes.isJsonModelConnection(ni.className())) {
-                    var cls = ni.first("class");
-                    var url = ni.first("url");
-                    if (cls != null && cls.value()
-                            instanceof com.legend.protocol.spec.PackageableElementPtr pr
-                            && url != null && url.value()
-                                    instanceof com.legend.protocol.spec.CString us) {
-                        out.put(canon.apply(pr.fullPath()), us.value());
-                    }
-                    return;
-                }
-                for (var ke : ni.properties().stream()
-                        .map(com.legend.protocol.spec.NewInstance.KeyBinding::expression)
-                        .toList()) {
-                    collectJsonRaw(ke.value(), out);
-                }
-            }
-            case com.legend.protocol.spec.AppliedFunction af -> {
-                for (var p2 : af.parameters()) {
-                    collectJsonRaw(p2, out);
-                }
-            }
-            case com.legend.protocol.spec.LambdaFunction lf -> {
-                for (var b2 : lf.body()) {
-                    collectJsonRaw(b2, out);
-                }
-            }
-            case com.legend.protocol.spec.PureCollection pc -> {
-                for (var e2 : pc.values()) {
-                    collectJsonRaw(e2, out);
-                }
-            }
-            default -> { }
-        }
+        return n instanceof TypedUserCall
+                || n instanceof TypedNewInstance ni && PlatformTypes.isModelConnection(ni.classFqn())
+                || n instanceof TypedPackageableRef ref && namesARuntime(ref)
+                        && declaresModelConnection.test(ref.fullPath())
+                || n.children().stream().anyMatch(this::mayHold);
     }
 
     // ---- setup SQL / CSV -------------------------------------------
@@ -669,9 +633,9 @@ final class ContextReading {
             }
             return;
         }
-        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
+        if (n instanceof TypedUserCall uc && uc.callee().statements().isPresent()) {
             Map<String, ValueSpecification> lets = new java.util.HashMap<>();
-            for (ValueSpecification b : uc.callee().body().get()) {
+            for (ValueSpecification b : uc.callee().statements().get()) {
                 collectSetupsRaw(b, lets, out, 0, csv, dbRef);
             }
             return;
@@ -739,13 +703,13 @@ final class ContextReading {
                         ? ptr.fullPath() : dbRef;
                 if (com.legend.model.ConnectionSpecification.isTestDataSpecificationClass(ni.className())) {
                     var ke = ni.first("testDataSetupSqls");
-                    String s = ke == null ? null : foldRawLiteral(ke.value(), lets);
+                    String s = ke == null ? null : foldRawLiteral(ke.value(), texts(lets));
                     if (s != null) {
                         out.add(s);
                     }
                 }
                 var kc = ni.first("testDataSetupCsv");
-                String c = kc == null ? null : foldRawLiteral(kc.value(), lets);
+                String c = kc == null ? null : foldRawLiteral(kc.value(), texts(lets));
                 if (c != null) {
                     csv.add(new ExecutionContext.CsvSetup(c, db));
                 }
@@ -811,8 +775,8 @@ final class ContextReading {
             TypedSpec b = chase(t);
             return b == t ? null : enumValue(b, depth);
         }
-        if (t instanceof TypedUserCall uc && uc.args().isEmpty() && uc.callee().body().isPresent() && depth < 3) {
-            List<ValueSpecification> body = uc.callee().body().get();
+        if (t instanceof TypedUserCall uc && uc.args().isEmpty() && uc.callee().statements().isPresent() && depth < 3) {
+            List<ValueSpecification> body = uc.callee().statements().get();
             return body.isEmpty() ? null : rawEnumValue(body.get(body.size() - 1), name -> null, depth + 1);
         }
         return null;
@@ -828,11 +792,11 @@ final class ContextReading {
             case com.legend.protocol.spec.AppliedFunction af when depth < 3 -> {
                 String agreed = null;
                 for (com.legend.compiler.element.TypedFunction f : overloads.apply(af.function())) {
-                    if (f.parameters().size() != af.parameters().size() || f.body().isEmpty()
-                            || f.body().get().isEmpty()) {
+                    if (f.parameters().size() != af.parameters().size() || f.statements().isEmpty()
+                            || f.statements().get().isEmpty()) {
                         continue;
                     }
-                    List<ValueSpecification> body = f.body().get();
+                    List<ValueSpecification> body = f.statements().get();
                     String r = rawEnumValue(body.get(body.size() - 1), rawParams(f, af, params, depth), depth + 1);
                     if (r == null || agreed != null && !agreed.equals(r)) {
                         yield null;
@@ -871,7 +835,7 @@ final class ContextReading {
             TypedSpec b = chase(n);
             return b == n ? null : helperDatabaseType(b);
         }
-        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
+        if (n instanceof TypedUserCall uc && uc.callee().statements().isPresent()) {
             // the helper's parameters, each the enum value its argument names here (my::conn(DatabaseType.DuckDB))
             Function<String, @com.legend.base.Nullable String> params = name -> {
                 for (int i = 0; i < uc.callee().parameters().size(); i++) {
@@ -881,7 +845,7 @@ final class ContextReading {
                 }
                 return null;
             };
-            for (ValueSpecification b : uc.callee().body().get()) {
+            for (ValueSpecification b : uc.callee().statements().get()) {
                 RawType r = rawDatabaseType(b, 0, params);
                 if (r != null) {
                     return r.type();
@@ -928,11 +892,11 @@ final class ContextReading {
             // the database is theirs only when those that declare one agree (testRuntime(db)'s four answer H2)
             RawType agreed = null;
             for (com.legend.compiler.element.TypedFunction f : overloads.apply(af.function())) {
-                if (f.parameters().size() != af.parameters().size() || f.body().isEmpty()) {
+                if (f.parameters().size() != af.parameters().size() || f.statements().isEmpty()) {
                     continue;
                 }
                 RawType r = null;
-                for (ValueSpecification b : f.body().get()) {
+                for (ValueSpecification b : f.statements().get()) {
                     r = rawDatabaseType(b, depth + 1, rawParams(f, af, params, depth));
                     if (r != null) {
                         break;
@@ -982,47 +946,53 @@ final class ContextReading {
 
     // ---- literal folding -------------------------------------------
 
-    /** A '+'-folded string literal, null when any part is non-literal. */
-    private static @com.legend.base.Nullable String foldLiteral(@com.legend.base.Nullable TypedSpec n) {
+    /** A '+'-folded string literal, a let-bound part read as its value; null when any part is non-literal. */
+    private @com.legend.base.Nullable String foldLiteral(@com.legend.base.Nullable TypedSpec value) {
+        TypedSpec n = value;
+        while (n instanceof TypedVariable) {
+            TypedSpec b = chase(n);
+            if (b == n) {
+                return null;
+            }
+            n = b;
+        }
         if (n instanceof TypedCString cs) {
             return cs.value();
         }
-        if (n instanceof TypedNativeCall c
-                && PlatformTypes.isPlus(c.callee().qualifiedName())) {
-            StringBuilder sb = new StringBuilder();
-            for (TypedSpec a : c.args()) {
-                String part = foldLiteral(a);
-                if (part == null) {
-                    return null;
-                }
-                sb.append(part);
-            }
-            return sb.toString();
+        List<TypedSpec> parts;
+        if (n instanceof TypedNativeCall c && PlatformTypes.isPlus(c.callee().qualifiedName())) {
+            parts = c.args();
+        } else if (n instanceof TypedCollection tc) {
+            parts = tc.elements();
+        } else {
+            return null;
         }
-        if (n instanceof TypedCollection tc) {
-            StringBuilder sb = new StringBuilder();
-            for (TypedSpec a : tc.elements()) {
-                String part = foldLiteral(a);
-                if (part == null) {
-                    return null;
-                }
-                sb.append(part);
+        StringBuilder sb = new StringBuilder();
+        for (TypedSpec p : parts) {
+            String part = foldLiteral(p);
+            if (part == null) {
+                return null;
             }
-            return sb.toString();
+            sb.append(part);
         }
-        return null;
+        return sb.toString();
+    }
+
+    /** The text each let of {@code lets} binds its name to; null where it is no literal. */
+    private static Function<String, @com.legend.base.Nullable String> texts(Map<String, ValueSpecification> lets) {
+        return name -> {
+            ValueSpecification bound = lets.get(name);
+            return bound == null ? null : foldRawLiteral(bound, texts(lets));
+        };
     }
 
     /** A raw-spec string literal folded through '+' chains, collections
-     * and let-bound variables; null when any part is non-literal. */
+     * and variables ({@code texts}); null when any part is non-literal. */
     private static @com.legend.base.Nullable String foldRawLiteral(ValueSpecification v,
-            Map<String, ValueSpecification> lets) {
+            Function<String, @com.legend.base.Nullable String> texts) {
         return switch (v) {
             case com.legend.protocol.spec.CString cs -> cs.value();
-            case com.legend.protocol.spec.Variable vr -> {
-                var bound = lets.get(vr.name());
-                yield bound == null ? null : foldRawLiteral(bound, lets);
-            }
+            case com.legend.protocol.spec.Variable vr -> texts.apply(vr.name());
             case com.legend.protocol.spec.AppliedFunction af
                     when PlatformTypes.isPlus(af.function()) -> {
                 // the parser's n-ary carrier plus([a, b, …]) (upstream's
@@ -1032,7 +1002,7 @@ final class ContextReading {
                         ? pc.values() : af.parameters();
                 StringBuilder sb = new StringBuilder();
                 for (var p : run) {
-                    String part = foldRawLiteral(p, lets);
+                    String part = foldRawLiteral(p, texts);
                     if (part == null) {
                         yield null;
                     }
@@ -1043,7 +1013,7 @@ final class ContextReading {
             case com.legend.protocol.spec.PureCollection pc -> {
                 StringBuilder sb = new StringBuilder();
                 for (var e : pc.values()) {
-                    String part = foldRawLiteral(e, lets);
+                    String part = foldRawLiteral(e, texts);
                     if (part == null) {
                         yield null;
                     }

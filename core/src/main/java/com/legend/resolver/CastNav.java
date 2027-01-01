@@ -3,58 +3,18 @@
 
 package com.legend.resolver;
 
-import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNewInstanceCast;
 import com.legend.compiler.spec.typed.TypedSpec;
-import com.legend.error.NotImplementedException;
 
 /**
- * H5c cast navigation: a class-typed MODEL-TO-MODEL binding is the
- * {@code ^Target($src.slot)} cast idiom — the head demands the
- * UPSTREAM navigate slot, and its leaves resolve through the cast
- * TARGET's own composed (M2M) binding table, never the raw source
- * columns (a renaming M2M binding would otherwise silently read the
- * wrong column). The frame identity guard mirrors the graph channel's
- * m2mAssocChild rule: the composed target shares the slot target's
- * row (composition preserves the upstream pipeline).
+ * H5c cast navigation, whole-source form: a class-typed MODEL-TO-MODEL
+ * binding {@code ^Target($src)} reads the parent's own source through
+ * another set. (A cast of a slot read, {@code ^Target($src.slot)}, is a
+ * navigation: {@link ClassSources#navTarget}.)
  */
 final class CastNav {
 
     private CastNav() {
-    }
-
-    /** The cast TARGET class FQN when {@code drill} is a class-typed M2M
-     * cast on a composed source — null otherwise. */
-    static @com.legend.base.Nullable String castTarget(ClassSource cs,
-            @com.legend.base.Nullable TypedSpec drill) {
-        return unwrapToOne(drill) instanceof TypedNewInstanceCast nic
-                && cs.sourceClass() != null ? nic.classFqn() : null;
-    }
-
-    /** The cast's SOURCE expression (the upstream slot read). */
-    static TypedSpec castSource(@com.legend.base.Nullable TypedSpec drill) {
-        return java.util.Objects.requireNonNull(unwrapToOne(
-                ((TypedNewInstanceCast) java.util.Objects.requireNonNull(unwrapToOne(drill)))
-                        .source()));
-    }
-
-    /** The source whose bindings serve the head's LEAVES: the cast
-     * target's composed source when the head is a cast (frame identity
-     * guarded), else the slot target itself. */
-    static ClassSource leafSource(ClassSources sources, ClassSource cs,
-            @com.legend.base.Nullable String castFqn, ClassSource target, String headKey) {
-        if (castFqn == null) {
-            return target;
-        }
-        ClassSource child = sources.get(cs.mappingFqn(), castFqn, cs.scope());
-        if (!child.rowVar().equals(target.rowVar())) {
-            throw new NotImplementedException("M2M cast navigation '"
-                    + headKey + "': the target class '" + castFqn
-                    + "' does not compose the slot target '"
-                    + target.classFqn() + "' — cross-source M2M navigation"
-                    + " is not supported yet");
-        }
-        return child;
     }
 
     /** The CLASS at hop {@code upto} of a navigation path (declared
@@ -76,23 +36,19 @@ final class CastNav {
         return cur;
     }
 
-    private static @com.legend.base.Nullable TypedSpec unwrapToOne(
-            @com.legend.base.Nullable TypedSpec v) {
-        return v instanceof TypedNativeCall c && c.args().size() == 1
-                && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())
-                ? c.args().get(0) : v;
-    }
-
-    /** WHOLE-SOURCE M2M cast heads (details : $src — H5c): the cast
-     * target COMPOSES the same physical row, so its leaves dispatch as a
-     * SAME-ROW AssocSub — empty prefix, shared row var (the frame-
-     * identity rule); slot-read casts keep their own registration route.
-     * {@code childOf}: the CONTEXT-aware (chain-dispatching) class-source
-     * lookup. Returns {@code assocs} unchanged when nothing registers. */
+    /** WHOLE-SOURCE M2M cast heads (details : $src — H5c): the set the cast
+     * goes to is read over the very source the parent is composed over, so
+     * its leaves dispatch as a SAME-ROW AssocSub — empty prefix, shared row
+     * var; slot-read casts keep their own registration route. A set with a
+     * filter of its own has not every row of that source: its loud wall
+     * stands. Returns {@code assocs} unchanged when nothing registers. */
     static java.util.Map<String, Substitution.AssocSub> withWholeSourceCasts(
             ClassSources sources, ClassSource cs,
-            java.util.Map<String, Substitution.AssocSub> assocs,
-            java.util.function.Function<String, ClassSource> childOf) {
+            java.util.Map<String, Substitution.AssocSub> assocs) {
+        ClassSource value = cs.over();
+        if (value == null) {
+            return assocs;
+        }
         java.util.Map<String, Substitution.AssocSub> out = assocs;
         for (var e : cs.bindings().entrySet()) {
             if (out.containsKey(e.getKey())) {
@@ -104,9 +60,9 @@ final class CastNav {
                             instanceof com.legend.compiler.spec.typed
                                     .TypedVariable sv
                     && sv.name().equals(cs.rowVar())) {
-                ClassSource child = childOf.apply(nic.classFqn());
-                if (!child.rowVar().equals(cs.rowVar())) {
-                    continue; // cross-source cast: the loud wall stands
+                ClassSource child = sources.handedOn(cs, nic, value);
+                if (!hasEveryRowOf(value, child)) {
+                    continue;
                 }
                 if (out == assocs) {
                     out = new java.util.LinkedHashMap<>(assocs);
@@ -118,5 +74,15 @@ final class CastNav {
             }
         }
         return out;
+    }
+
+    /** Whether {@code child} is composed over {@code value} with no filter between: its own steps add no row and drop
+     * none. */
+    private static boolean hasEveryRowOf(ClassSource value, ClassSource child) {
+        TypedSpec at = child.pipeline();
+        while (at != value.pipeline() && at instanceof com.legend.compiler.spec.typed.TypedNavigate step) {
+            at = step.source();
+        }
+        return child.over() == value && at == value.pipeline();
     }
 }

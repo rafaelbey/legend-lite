@@ -1,0 +1,74 @@
+PURE	0001.pure	REFUSED PureParserException: expected: ')' found: '|'
+PURE	0002.pure	REFUSED PureParserException: expected: ')' found: '|'
+PURE	0003.pure	REFUSED PureParserException: expected: ')' found: '|'
+PURE	0007.pure	REFUSED PureParserException: expected: ')' found: '='
+PURE	0020.pure	COMPILES
+PURE	0025.pure	REFUSED PureCompilationException: The stereotype 'type3' can't be found in profile 'meta::pure::profiles::storeType'
+PURE	0026.pure	COMPILES
+PURE	0037.pure	REFUSED PureParserException: expected: ')' found: '='
+PURE	0041.pure	REFUSED PureParserException: expected: ')' found: '='
+PURE	0044.pure	REFUSED PureUnresolvedIdentifierException: app::dbInc has not been defined! The system found 4 possible matches:     meta::analytics::lineage::tests::dbInc     meta::external::function::activator::hostedService::tests::dbInc     meta::external::function::activator::snowflakeApp::tests::dbInc     meta::relational::tests::dbInc
+PURE	0046.pure	REFUSED PureParserException: 'Connection' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0047.pure	REFUSED PureParserException: 'Connection' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0049.pure	REFUSED PureParserException: expected: a valid identifier text; found: '('
+PURE	0058.pure	REFUSED PureCompilationException: Column: dummyIn not found in Table: personTable
+PURE	0059.pure	REFUSED PureCompilationException: Column: dummyOut not found in Table: personTable
+PURE	0060.pure	REFUSED PureCompilationException: Column: dummyIn not found in Table: personTable
+PURE	0061.pure	REFUSED PureCompilationException: Column: dummyOut not found in Table: personTable
+PURE	0062.pure	REFUSED PureCompilationException: Column: dummy not found in Table: personTable
+PURE	0063.pure	REFUSED PureCompilationException: Column: dummy not found in Table: personTable
+PURE	0089.pure	COMPILES
+PURE	0094.pure	REFUSED PureParserException: 'ExternalFormat' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0095.pure	REFUSED PureParserException: 'ExternalFormat' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0105.pure	REFUSED PureParserException: expected: a valid identifier text; found: '<'
+PURE	0116.pure	COMPILES
+PURE	0117.pure	REFUSED PureCompilationException: More than one Schema found with the name 'mySchema': Schema names must be unique within a database
+PURE	0119.pure	REFUSED PureParserException: expected: a valid identifier text; found: '<'
+PURE	0121.pure	REFUSED PureParserException: The element 'doc' already exists in the package 'meta::pure::profiles'
+PURE	0123.pure	REFUSED PureParserException: expected: ')' found: '='
+PURE	0124.pure	REFUSED PureCompilationException: Multiple columns named 'ENTITY_ID' found in view LegalEntity_View1
+PURE	0126.pure	REFUSED PureParserException: 'ExternalFormat' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0129.pure	REFUSED PureParserException: expected: a valid identifier text; found: '<'
+PURE	0130.pure	REFUSED PureCompilationException: Multiple columns named 'ENTITY_ID' found in view LegalEntity_View
+PURE	0132.pure	REFUSED PureParserException: expected: '~query' found: 'query'
+PURE	0133.pure	REFUSED PureParserException: expected: '~query' found: 'query'
+PURE	0134.pure	REFUSED PureParserException: expected: '~query' found: 'query'
+PURE	0137.pure	REFUSED PureParserException: expected: '~query' found: 'query'
+PURE	0138.pure	REFUSED PureCompilationException: The class 'A' is mapped by 2 set implementations and has 0 roots. There should be exactly one root set implementation for the class, and it should be marked with a '*'.
+PURE	0142.pure	REFUSED PureCompilationException: Multiplicity Error: The property 'lastName' has a multiplicity range of [1] when the given expression has a multiplicity range of [2]
+PURE	0143.pure	REFUSED PureCompilationException: Type Error: 'Integer' not a subtype of 'String'
+PURE	0144.pure	REFUSED PureCompilationException: Type Error: 'Integer' not a subtype of 'String'
+PURE	0145.pure	REFUSED PureCompilationException: Type Error: 'Integer' not a subtype of 'String'
+PURE	0146.pure	REFUSED PureCompilationException: Type Error: 'Integer' not a subtype of 'String'
+PURE	0148.pure	REFUSED PureCompilationException: Type Error: 'test::OtherPerson' is not 'test::SrcPerson'
+PURE	0156.pure	REFUSED PureCompilationException: Unable to find source class mapping (id:p1) for property 'employer' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'.
+PURE	0157.pure	REFUSED PureCompilationException: Unable to find target class mapping (id:f1) for property 'employer' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'.
+PURE	0256.pure	REFUSED PureCompilationException: Duplicate mapping found with id: 'default' in mapping test::M3
+PURE	0257.pure	REFUSED PureCompilationException: Duplicate mapping found with id: 'default' in mapping test::M3
+PURE	0258.pure	REFUSED PureCompilationException: Duplicate mapping found with id: '2' in mapping test::M3
+PURE	0259.pure	REFUSED PureCompilationException: Duplicate mapping found with id: '1' in mapping test::M3
+PURE	0260.pure	REFUSED PureCompilationException: Duplicate mapping found with id: '1' in mapping test::M3
+PURE	0263.pure	COMPILES
+PURE	0264.pure	COMPILES
+PURE	0265.pure	COMPILES
+PURE	0268.pure	REFUSED PureCompilationException: Enumeration Mapping 'IncType' has Source Types: 'test::Other', 'String'. Only one source Type is allowed for an Enumeration Mapping
+PURE	0269.pure	REFUSED PureCompilationException: Enumeration Mapping 'IncType' has Source Types: 'String', 'Integer'. Only one source Type is allowed for an Enumeration Mapping
+PURE	0270.pure	REFUSED PureCompilationException: Enumeration Mapping 'IncType' has Source Types: 'Integer', 'test::Other'. Only one source Type is allowed for an Enumeration Mapping
+PURE	0277.pure	REFUSED PureParserException: expected: a valid identifier text; found: '<EOF>'
+PURE	0281.pure	REFUSED PureParserException: 'Data' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0282.pure	REFUSED PureParserException: 'Data' is not a known parser. Known parsers are: AggregationAware, Diagram, EnumerationMapping, Mapping, ModelJoin, Operation, Pure, Relation, Relational, XStore
+PURE	0286.pure	REFUSED PureCompilationException: The property 'employer' is milestoned with stereotypes: [ businesstemporal ] and requires date parameters: [ businessDate ]
+PURE	0290.pure	REFUSED PureCompilationException: ModelJoin join condition must return Boolean[1], found: Integer
+PURE	0292.pure	REFUSED PureCompilationException: The property 'a' is unknown in the Element 'test::Firm_Person'
+PURE	0293.pure	REFUSED PureCompilationException: The property 'a' is unknown in the Element 'test::Firm_Person'
+PURE	0303.pure	REFUSED PureCompilationException: The property 'a' is unknown in the Element 'test::Employee_Manager'
+PURE	0306.pure	REFUSED PureUnmatchedFunctionException: The system can't find a match for the function: unitType(_:Mass~Kilogram[1])  No functions, in packages already imported, match the function name.  These functions, in packages not imported, match the function name. Add the package to imports so that the function is in scope. 	meta::pure::executionPlan::engine::java::unitType(Any[1]):String[1] 
+PURE	0307.pure	COMPILES
+PURE	0308.pure	REFUSED PureUnmatchedFunctionException: The system can't find a match for the function: convert(_:Mass~Kilogram[1],_:Unit[1])  No functions, in packages already imported, match the function name.  These functions, in packages not imported, match the function name. Add the package to imports so that the function is in scope. 	meta::json::tests::convert(Any[*], TypeReference<T>[1]):Boolean[1] 	meta::json::tests::convert(Any[*], Type[1]):Boolean[1] 	meta::json::tests::convert(Any[1], TypeReference<T>[1]):Boolean[1] 	meta::pure::executionPlan::engine::java::convert(Any[1], Unit[1]):Any[1] 	meta::relational::functions::sqlQueryToString::clickhouse::convert(GenericType[1]):DataType[1] 	meta::relational::functions::sqlQueryToString::memsql::convert(GenericType[1]):DataType[1] 	meta::relational::functions::sqlQueryToString::postgres::convert(GenericType[1]):DataType[1] 	meta::relational::functions::typeConversion::databricks::convert(GenericType[1]):DataType[1] 	meta::relational::functions::typeConversion::duckDB::convert(GenericType[1]):DataType[1] 	meta::relational::functions::typeConversion::snowflake::convert(GenericType[1]):DataType[1] 
+PURE	0311.pure	COMPILES
+PURE	0312.pure	COMPILES
+PURE	0315.pure	COMPILES
+PURE	0322.pure	REFUSED PureCompilationException: Relation mapping function expecting arguments is not supported!
+PURE	0324.pure	REFUSED PureUnresolvedIdentifierException: my::someRelationFunction__Relation_1_ has not been defined!
+PURE	0329.pure	REFUSED PureCompilationException: Relation mapping function should return a Relation! Found a Any instead.
+PURE	0330.pure	REFUSED PureParserException: expected: a valid identifier text; found: '~'

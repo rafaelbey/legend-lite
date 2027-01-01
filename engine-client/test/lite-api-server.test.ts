@@ -12,9 +12,10 @@ import { describe, it } from 'node:test';
 
 import { runfileFromEnv } from '../../tools/js/runfiles.mts';
 import { liteServer } from '../../query-store/test/lite-server.ts';
-import { parseExact } from '../src/values.ts';
+import { parseExact } from '../src/exact-json.ts';
 import { liteError, LiteRefusal, type LiteErrorKind } from '../src/lite-error.ts';
 import { LiteServer } from '../src/doors/lite-server.ts';
+import { cases, given, holds, modelOn, runtime } from './typed-answers.ts';
 
 const server = liteServer();
 
@@ -64,13 +65,13 @@ function shaped(shape: Readonly<Record<string, string>>, answer: unknown): boole
 /** The status a refusal of each kind is answered with over HTTP (spec §3). */
 const STATUS: Readonly<Record<LiteErrorKind, number>> = {
   parse: 400, compile: 400, unsupported: 400, request: 400, parameters: 400, data: 422, notFound: 404, internal: 500,
-  deadline: 504, stopping: 503, gone: 499, busy: 503,
+  deadline: 504, stopping: 503, gone: 499, busy: 503, signIn: 401,
 };
 
 /** Lite's operations, each one POST of its request to `/api/lite/v1/<op>` (spec §2). */
 const POSTED: ReadonlySet<string> = new Set(['model/check', 'model/elements', 'model/createClass', 'model/createAssociation',
-  'model/createDataSpace', 'query/parse', 'query/print', 'query/type', 'query/plan', 'query/run', 'ts/item',
-  'ts/statement', 'user']);
+  'model/createDataSpace', 'query/parse', 'query/print', 'query/type', 'query/plan', 'query/run', 'deployment/plan', 'deployment/rights',
+  'rule/query', 'ts/item', 'ts/statement', 'user']);
 
 /** The store's reads (the user, 2026-11-17 ~23:31: a record that does not exist is notFound): a GET of the record by
  *  its id, under the store's path. */
@@ -201,6 +202,33 @@ const SINCE = '{since: StrictDate[1]|proj::Party.all()->filter(p|$p.joined >= $s
 const UP_TO = '{n: Integer[1]|proj::Party.all()->filter(p|$p.id <= $n)'
   + '->project(~[id: p|$p.id])->sort(~id->ascending())->from(proj::PartyMapping, proj::RT)}';
 
+/** 200,000 rows over H2, which reads a part at a time, a late row's divisor zero. */
+const LATE = `###Relational
+Database late::DB ( Table LATE ( ID BIGINT PRIMARY KEY, D BIGINT NOT NULL ) )
+###Connection
+RelationalDatabaseConnection late::Conn { store: late::DB; type: H2; specification: LocalH2 {
+  testDataSetupSqls: ['DROP TABLE IF EXISTS LATE', 'CREATE TABLE LATE (ID BIGINT NOT NULL PRIMARY KEY, D BIGINT NOT NULL) AS SELECT X, CASE WHEN X = 150000 THEN 0 ELSE 1 END FROM SYSTEM_RANGE(1, 200000)'];
+}; auth: DefaultH2; }
+###Runtime
+Runtime late::RT { mappings: []; connections: [ late::DB: [ db: late::Conn ] ]; }
+`;
+
+describe('query/run through the TS client, on the values that every runner answers alike', () => {
+  for (const its of cases) {
+    it(`answers ${its.name}`, async () => {
+      const lite = new LiteServer(server.api());
+      holds(its, await lite.queryRun(modelOn('type: DuckDB; specification: DuckDB { }; auth: Test;'), await lite.queryParse(its.query), runtime, given(its)), its.arrow ?? its.server);
+    });
+  }
+});
+
+describe('deployment/link through the TS client', () => {
+  it('is refused by name on a server that was told of nowhere to send a file', async () => {
+    await assert.rejects(new LiteServer(server.api()).deploymentLink({ name: 'trades.csv', size: 1, digest: '0'.repeat(64) }),
+      (e) => e instanceof LiteRefusal && e.kind === 'request' && e.message.includes('started without --uploads'));
+  });
+});
+
 describe("query/run on legend-lite's server through the TS client, in Arrow and in JSON", () => {
   const arrow = (): LiteServer => new LiteServer(server.api());
   const json = (): LiteServer => new LiteServer(server.api(), globalThis.fetch.bind(globalThis), 'json');
@@ -231,4 +259,22 @@ describe("query/run on legend-lite's server through the TS client, in Arrow and 
         (e: unknown) => e instanceof LiteRefusal && e.kind === 'parameters' && e.status === 400 && /since/.test(e.message));
     }
   });
+
+  it("a run that fails after its first rows were sent is the database's error in either format", async () => {
+    const query = await arrow().queryParse('|#>{late::DB.LATE}#->extend(~r: x|$x.ID / $x.D)->select(~r)');
+    for (const server of [arrow(), json()]) {
+      await assert.rejects(server.queryRun(LATE, query, 'late::RT'), (e: unknown) => e instanceof LiteRefusal
+        && e.kind === 'data' && e.raise === 'divideByZero' && e.status === undefined);
+    }
+  });
+});
+
+describe('query/run through the TS client, on a list of several kinds', () => {
+  for (const format of ['arrow', 'json'] as const) {
+    it(`answers a list of several kinds, each as what it is, in ${format}`, async () => {
+      const lite = new LiteServer(server.api(), undefined, format);
+      const answer = await lite.queryRun(modelOn('type: DuckDB; specification: DuckDB { }; auth: Test;'), await lite.queryParse("|[1, 2.5D, 4.5, %2024-01-05, 'a', true]"), runtime);
+      assert.deepEqual(answer.rows.flat(), [1, '2.5', 4.5, '2024-01-05', 'a', true]);
+    });
+  }
 });

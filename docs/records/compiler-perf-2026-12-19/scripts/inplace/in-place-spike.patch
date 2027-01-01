@@ -1,0 +1,1791 @@
+From 884005ceda4a1db210b04341d1df54526a57a46c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 11:19:07 +0000
+Subject: [PATCH] SCRATCH: the in-place spike's timers and swap (never pushed)
+
+---
+ base/src/main/java/com/legend/base/Spike.java |  77 ++
+ core/src/main/java/com/legend/Compiler.java   |  79 +-
+ .../java/com/legend/compiler/BoundModel.java  | 767 ++++++++++++++++++
+ .../com/legend/compiler/KnowledgeLayer.java   |  94 ++-
+ .../com/legend/compiler/NameResolver.java     |  11 +
+ .../compiler/element/ModelIntegrity.java      |  36 +
+ .../compiler/element/PureModelContext.java    |  59 +-
+ .../legend/normalizer/MappingNormalizer.java  |   9 +-
+ .../com/legend/normalizer/MappingPrePass.java |  24 +-
+ .../legend/normalizer/MappingReferences.java  |  58 +-
+ .../legend/normalizer/MappingValidation.java  |  12 +
+ .../legend/normalizer/ModelNormalizer.java    |  17 +-
+ 12 files changed, 1215 insertions(+), 28 deletions(-)
+ create mode 100644 base/src/main/java/com/legend/base/Spike.java
+ create mode 100644 core/src/main/java/com/legend/compiler/BoundModel.java
+
+diff --git a/base/src/main/java/com/legend/base/Spike.java b/base/src/main/java/com/legend/base/Spike.java
+new file mode 100644
+index 0000000000..0210b26c30
+--- /dev/null
++++ b/base/src/main/java/com/legend/base/Spike.java
+@@ -0,0 +1,77 @@
++package com.legend.base;
++
++/** SCRATCH (the in-place spike, 2026-12-20, never committed): per-step accumulating timers over the pipeline's middle. */
++public final class Spike {
++    /** The timers (off unless asked: -Dspike.on, or the wasm bench's switch). */
++    public static boolean ON = Boolean.getBoolean("spike.on");
++    /** The per-class and per-body timers, too fine for the browser's clock calls (-Dspike.fine). */
++    public static boolean FINE = Boolean.getBoolean("spike.fine");
++    /** The swap: the middle's lookups answered by the bound model (on unless -Dspike.noswap). */
++    public static boolean SWAP = !Boolean.getBoolean("spike.noswap");
++    /** Each swapped answer checked against the walk's (-Dspike.verify). */
++    public static boolean VERIFY = Boolean.getBoolean("spike.verify");
++    public static final long[] SWAPPED = new long[16];
++    public static final long[] WALKED = new long[16];
++    public static final long[] MISMATCH = new long[16];
++
++    public static void check(int k, boolean same) {
++        if (!same) {
++            MISMATCH[k]++;
++        }
++    }
++    public static final int N = 64;
++    public static final long[] ACC = new long[N];
++    public static final String[] NAME = new String[N];
++    public static final int[] DEPTH = new int[N];
++
++    private Spike() {}
++
++    public static long t() {
++        return ON ? System.nanoTime() : 0L;
++    }
++
++    public static void add(int id, String name, long t0) {
++        if (ON) {
++            ACC[id] += System.nanoTime() - t0;
++            NAME[id] = name;
++        }
++    }
++
++    public static long tf() {
++        return ON && FINE ? System.nanoTime() : 0L;
++    }
++
++    public static void addf(int id, String name, long t0) {
++        if (ON && FINE) {
++            ACC[id] += System.nanoTime() - t0;
++            NAME[id] = name;
++        }
++    }
++
++    /** Re-entrant guard (a fine timer): true on the outermost entry of {@code id}. */
++    public static boolean enter(int id) {
++        return ON && FINE && DEPTH[id]++ == 0;
++    }
++
++    public static void exit(int id, String name, long t0, boolean outer) {
++        if (ON && FINE) {
++            DEPTH[id]--;
++            if (outer) {
++                ACC[id] += System.nanoTime() - t0;
++                NAME[id] = name;
++            }
++        }
++    }
++
++    public static void reset() {
++        java.util.Arrays.fill(ACC, 0L);
++    }
++
++    public static long[] snapshot() {
++        return ACC.clone();
++    }
++
++    public static String[] names() {
++        return NAME.clone();
++    }
++}
+diff --git a/core/src/main/java/com/legend/Compiler.java b/core/src/main/java/com/legend/Compiler.java
+index 35d55fafa6..b0826c98f8 100644
+--- a/core/src/main/java/com/legend/Compiler.java
++++ b/core/src/main/java/com/legend/Compiler.java
+@@ -245,8 +245,10 @@ public final class Compiler {
+         // the doors that ask the run's wall: door.Parse.model here, ModelFromText's for a text (the final audit of
+         // 9af16fbe58's J5; through the door since C5-J item 1, 2026-11-15: ArchitectureTest.PARSE_BY_THE_DOORS)
+         ParsedModel parsed;
++        long spikeT0 = com.legend.base.Spike.t();
+         try {
+             parsed = com.legend.door.Parse.model(Objects.requireNonNull(model, "model"));
++            com.legend.base.Spike.add(1, "door (Parse.model)", spikeT0);
+         } catch (com.legend.model.ModelFromProtocol.Unrepresentable u) {
+             // a shape the compiler's model cannot represent: a construct legend-lite does not compile. With its
+             // record's position it is the text door's error, word for word and at the same place (2026-10-21, the
+@@ -256,7 +258,41 @@ public final class Compiler {
+             }
+             throw new com.legend.error.NotImplementedException(String.valueOf(u.getMessage()));
+         }
+-        return buildPositioned(parsed);
++        ModelContext spikeCtx = buildPositioned(parsed);
++        com.legend.base.Spike.add(50, "compileModel(records) whole", spikeT0);
++        return spikeCtx;
++    }
++
++    /** SCRATCH (the in-place spike): the timers, for the benches (//base is not visible to them). */
++    public static long[] spikeSnapshot() {
++        return com.legend.base.Spike.snapshot();
++    }
++
++    public static String[] spikeNames() {
++        return com.legend.base.Spike.names();
++    }
++
++    public static void spikeReset() {
++        com.legend.base.Spike.reset();
++    }
++
++    /** SCRATCH (the in-place spike): the wasm bench's switches (the JVM reads -Dspike.*). */
++    public static void spikeSet(boolean on, boolean swap) {
++        com.legend.base.Spike.ON = on;
++        com.legend.base.Spike.SWAP = swap;
++    }
++
++    /** SCRATCH (the in-place spike): each routed lookup's swapped, walked and mismatched counts. */
++    public static String spikeCounts() {
++        String[] what = {"propertyType", "propertyDef", "derivedInline", "table", "column", "findProperty",
++                "MappingReferences.findView", "MappingReferences.column"};
++        StringBuilder out = new StringBuilder();
++        for (int k = 0; k < what.length; k++) {
++            out.append(what[k]).append(": swapped ").append(com.legend.base.Spike.SWAPPED[k]).append(", walked ")
++                    .append(com.legend.base.Spike.WALKED[k]).append(", mismatched ")
++                    .append(com.legend.base.Spike.MISMATCH[k]).append('\n');
++        }
++        return out.toString();
+     }
+ 
+     /** {@link #buildModel}, an element's error decorated with where the element starts ({@code ParsedModel.position}:
+@@ -406,10 +442,20 @@ public final class Compiler {
+     public static ModelContext buildModel(ParsedModel parsed) {
+         // the system metamodel store rides EVERY build (charter §4: one
+         // owner, parsed elements, no parallel lane)
+-        Layer layer = normalizeWithSystem(NameResolver.resolveAlongside(parsed,
+-                bootFqns(), null), null);
+-        return PureModelContext.from(layer.model(), layer.index(), null, boot().checked().without(layer.adopted()),
+-                com.legend.lowering.PlatformRegistrations.current());
++        long t0 = com.legend.base.Spike.t();
++        long spikeB0 = com.legend.base.Spike.ACC[3];
++        ParsedModel spikeResolved = NameResolver.resolveAlongside(parsed, bootFqns(), null);
++        com.legend.base.Spike.add(2, "NR whole (resolveAlongside)", t0);
++        com.legend.base.Spike.ACC[60] += com.legend.base.Spike.ACC[3] - spikeB0;
++        com.legend.base.Spike.NAME[60] = "NR: of which bodies (resolveVs under NR)";
++        t0 = com.legend.base.Spike.t();
++        Layer layer = normalizeWithSystem(spikeResolved, null);
++        com.legend.base.Spike.add(55, "normalizeWithSystem whole", t0);
++        t0 = com.legend.base.Spike.t();
++        PureModelContext spikeCtx = PureModelContext.from(layer.model(), layer.index(), null,
++                boot().checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current());
++        com.legend.base.Spike.add(53, "F whole (PureModelContext.from: gate + ctor + integrity)", t0);
++        return spikeCtx;
+     }
+ 
+     /** A normalized layer with THE index its Phase E read (T4.1 step 2):
+@@ -448,15 +494,24 @@ public final class Compiler {
+     private static Layer normalizeLayer(ParsedModel resolved,
+             java.util.@com.legend.base.Nullable Map<String, String> walls,
+             List<com.legend.model.PackageableElement> below) {
++        long t0 = com.legend.base.Spike.t();
+         ParsedModel adopted = KnowledgeLayer.adoptAssociationQualifiedProperties(resolved, walls);
++        com.legend.base.Spike.add(4, "adopt (KnowledgeLayer.adopt...)", t0);
++        t0 = com.legend.base.Spike.t();
+         ModelBuilder index = ModelBuilder.from(adopted);
++        com.legend.base.Spike.add(5, "index (ModelBuilder.from)", t0);
+         // a name defined twice is refused before Phase E reads the index (the
+         // engine's order; D6b's "element-identity first", 2026-10-11)
++        t0 = com.legend.base.Spike.t();
+         PureModelContext.refuseDuplicates(index, walls);
+         if (!below.isEmpty()) {
+             index.add(below);
+         }
+-        return new Layer(ModelNormalizer.normalize(adopted, index, walls), index);
++        com.legend.base.Spike.add(6, "refuseDuplicates (before E) + library add", t0);
++        t0 = com.legend.base.Spike.t();
++        NormalizedModel spikeE = ModelNormalizer.normalize(adopted, index, walls);
++        com.legend.base.Spike.add(51, "E whole (ModelNormalizer.normalize)", t0);
++        return new Layer(spikeE, index);
+     }
+ 
+     /**
+@@ -657,6 +712,7 @@ public final class Compiler {
+     private static Layer normalizeWithSystem(ParsedModel resolved,
+             java.util.@com.legend.base.Nullable Map<String, String> walls,
+             @com.legend.base.Nullable Library lib, boolean expandNow) {
++        long spikeT0 = com.legend.base.Spike.t();
+         List<com.legend.model.PackageableElement> library = lib == null ? List.of() : lib.model().elements();
+         Boot boot = boot();
+         ParsedModel graph = com.legend.builtin.SystemMetamodel.requireNoSystemElementRedefined(
+@@ -685,9 +741,12 @@ public final class Compiler {
+             }
+             own.add(el);
+         }
+-        Layer user = normalizeLayer(adopted.isEmpty() ? graph
++        ParsedModel spikeGraph = adopted.isEmpty() ? graph
+                 : new ParsedModel(own, graph.imports(), graph.source(), graph.elementOffsets(),
+-                        graph.elementImports(), graph.elementSources(), graph.unclaimedSections()), walls, library);
++                        graph.elementImports(), graph.elementSources(), graph.unclaimedSections());
++        com.legend.base.Spike.add(56, "before the layer (prelude shadows, redefinitions, platform adoption)", spikeT0);
++        Layer user = normalizeLayer(spikeGraph, walls, library);
++        spikeT0 = com.legend.base.Spike.t();
+         if (expandNow) {
+             user = user.expanded();
+         }
+@@ -706,10 +765,12 @@ public final class Compiler {
+         }
+         // the compiled mappings carry their own facts (poisons, unions, the
+         // nullable census) — the layer union has nothing else to merge
+-        return new Layer(new NormalizedModel(elements, user.model().imports(),
++        Layer spikeOut = new Layer(new NormalizedModel(elements, user.model().imports(),
+                 union(user.model().legacySurfaces(), lib == null ? sys.legacySurfaces()
+                         : union(lib.model().legacySurfaces(), sys.legacySurfaces())),
+                 user.model().expansions(), user.model().records()), user.index(), adopted, graphs);
++        com.legend.base.Spike.add(30, "the system merge (after the layer)", spikeT0);
++        return spikeOut;
+     }
+ 
+     private static <V> java.util.Map<String, V> union(
+diff --git a/core/src/main/java/com/legend/compiler/BoundModel.java b/core/src/main/java/com/legend/compiler/BoundModel.java
+new file mode 100644
+index 0000000000..cfd7d8ddbf
+--- /dev/null
++++ b/core/src/main/java/com/legend/compiler/BoundModel.java
+@@ -0,0 +1,767 @@
++package com.legend.compiler;
++
++import com.legend.model.AssociationDefinition;
++import com.legend.model.ClassDefinition;
++import com.legend.model.DatabaseDefinition;
++import com.legend.model.EnumDefinition;
++import com.legend.protocol.DerivedPropertyDefinition;
++import com.legend.protocol.TypeExpression;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * SCRATCH (the in-place spike, 2026-12-20, never committed): the bound model's classes and stores, built where the
++ * knowledge layer is built, answering the lookups the middle asks by name. Ported from the sizing spike's binder
++ * (docs/records/compiler-perf-2026-12-19/scripts/bindspike/Bind.java): ids, each class's member tables built once in
++ * the walks' orders, each database's scopes and each table's columns. A class whose hierarchy does not bind (an
++ * unresolved superclass, a cycle) or a record that is not the one bound answers -1: the caller walks as before.
++ */
++public final class BoundModel {
++
++    static int mix(int h) {
++        return h ^ (h >>> 16);
++    }
++
++    /** String to int (-1 absent). */
++    static final class IntNames {
++        String[] keys;
++        int[] vals;
++        int size;
++        int mask;
++
++        IntNames(int expected) {
++            int cap = 4;
++            while (cap < expected * 2) {
++                cap <<= 1;
++            }
++            keys = new String[cap];
++            vals = new int[cap];
++            mask = cap - 1;
++        }
++
++        int get(String k) {
++            int h = mix(k.hashCode()) & mask;
++            while (true) {
++                String x = keys[h];
++                if (x == null) {
++                    return -1;
++                }
++                if (x == k || x.equals(k)) {
++                    return vals[h];
++                }
++                h = (h + 1) & mask;
++            }
++        }
++
++        boolean putIfAbsent(String k, int v) {
++            if ((size + 1) * 2 > keys.length) {
++                grow();
++            }
++            int h = mix(k.hashCode()) & mask;
++            while (true) {
++                String x = keys[h];
++                if (x == null) {
++                    keys[h] = k;
++                    vals[h] = v;
++                    size++;
++                    return true;
++                }
++                if (x == k || x.equals(k)) {
++                    return false;
++                }
++                h = (h + 1) & mask;
++            }
++        }
++
++        void grow() {
++            String[] ok = keys;
++            int[] ov = vals;
++            keys = new String[ok.length * 2];
++            vals = new int[ok.length * 2];
++            mask = keys.length - 1;
++            size = 0;
++            for (int i = 0; i < ok.length; i++) {
++                if (ok[i] != null) {
++                    putIfAbsent(ok[i], ov[i]);
++                }
++            }
++        }
++    }
++
++    /** String to V. */
++    public static final class Names<V> {
++        String[] keys;
++        Object[] vals;
++        int size;
++        int mask;
++
++        Names(int expected) {
++            int cap = 4;
++            while (cap < expected * 2) {
++                cap <<= 1;
++            }
++            keys = new String[cap];
++            vals = new Object[cap];
++            mask = cap - 1;
++        }
++
++        @SuppressWarnings("unchecked")
++        public @com.legend.base.Nullable V get(String k) {
++            int h = mix(k.hashCode()) & mask;
++            while (true) {
++                String x = keys[h];
++                if (x == null) {
++                    return null;
++                }
++                if (x == k || x.equals(k)) {
++                    return (V) vals[h];
++                }
++                h = (h + 1) & mask;
++            }
++        }
++
++        boolean putIfAbsent(String k, V v) {
++            return put(k, v, false);
++        }
++
++        void put(String k, V v) {
++            put(k, v, true);
++        }
++
++        private boolean put(String k, V v, boolean overwrite) {
++            if ((size + 1) * 2 > keys.length) {
++                grow();
++            }
++            int h = mix(k.hashCode()) & mask;
++            while (true) {
++                String x = keys[h];
++                if (x == null) {
++                    keys[h] = k;
++                    vals[h] = v;
++                    size++;
++                    return true;
++                }
++                if (x == k || x.equals(k)) {
++                    if (overwrite) {
++                        vals[h] = v;
++                    }
++                    return false;
++                }
++                h = (h + 1) & mask;
++            }
++        }
++
++        @SuppressWarnings("unchecked")
++        void grow() {
++            String[] ok = keys;
++            Object[] ov = vals;
++            keys = new String[ok.length * 2];
++            vals = new Object[ok.length * 2];
++            mask = keys.length - 1;
++            size = 0;
++            for (int i = 0; i < ok.length; i++) {
++                if (ok[i] != null) {
++                    put(ok[i], (V) ov[i], false);
++                }
++            }
++        }
++    }
++
++    static final byte K_CLASS = 1, K_ENUM = 2, K_ASSOC = 3, K_DB = 4, K_NATIVE_CLASS = 8;
++
++    /** A member as KnowledgeLayer.propertyType sees it: own stored properties, then the class's association ends,
++     *  then each superclass's members. */
++    public static final class Member {
++        public final String name;
++        public final TypeExpression written;
++        public final boolean associationEnd;
++        /** The definition: a stored property's PropertyDefinition, an end's AssociationEndDefinition. */
++        public final Object def;
++
++        Member(String name, TypeExpression written, boolean associationEnd, Object def) {
++            this.name = name;
++            this.written = written;
++            this.associationEnd = associationEnd;
++            this.def = def;
++        }
++    }
++
++    /** A member as PureModelContext.findProperty sees it: own stored, own derived, each superclass's, own ends. */
++    public static final class FMember {
++        public static final byte STORED = 0, DERIVED = 1, END = 2;
++        public final byte kind;
++        public final String declaredOn;
++        public final @com.legend.base.Nullable AssociationDefinition.AssociationEndDefinition end;
++
++        FMember(byte kind, String declaredOn, @com.legend.base.Nullable AssociationDefinition.AssociationEndDefinition end) {
++            this.kind = kind;
++            this.declaredOn = declaredOn;
++            this.end = end;
++        }
++    }
++
++    static final class DbScope {
++        final IntNames bare;
++        final IntNames top;
++        final Names<IntNames> bySchema;
++        final Names<DatabaseDefinition.ViewDefinition> views;
++        int[] includes = new int[0];
++
++        DbScope(DatabaseDefinition db) {
++            bare = new IntNames(db.tables().size() + db.tabularFunctions().size());
++            top = new IntNames(db.tables().size());
++            bySchema = new Names<>(db.schemas().size());
++            views = new Names<>(db.views().size() + 1);
++        }
++    }
++
++    static final String ANY = "meta::pure::metamodel::type::Any";
++    static final Object NO_DECL = new Object();
++
++    IntNames ids = new IntNames(4);
++    int n;
++    String[] fqn = new String[0];
++    byte[] kind = new byte[0];
++    Object[] decl = new Object[0];
++
++    int[][] supers = new int[0][];
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    Names<Member>[] members = new Names[0];
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    Names<DerivedPropertyDefinition>[] inlineDerived = new Names[0];
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    Names<FMember>[] fmembers = new Names[0];
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    Names<AssociationDefinition.AssociationEndDefinition>[] endsByOwner = new Names[0];
++    byte[] state = new byte[0];
++    boolean[] tainted = new boolean[0];
++    /** findProperty's table is exact only where every class of the hierarchy is a model class. */
++    boolean[] fExact = new boolean[0];
++
++    DbScope[] scopes = new DbScope[0];
++    DatabaseDefinition.TableDefinition[] tables = new DatabaseDefinition.TableDefinition[0];
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    Names<DatabaseDefinition.ColumnDefinition>[] columns = new Names[0];
++    int nTables;
++    int[] dbStamp = new int[0];
++    int stamp;
++
++    /** Built where the knowledge layer is built: the index's classes, enumerations, associations and databases. */
++    static BoundModel of(ModelBuilder model) {
++        long t0 = com.legend.base.Spike.t();
++        BoundModel b = new BoundModel();
++        List<Object> els = new ArrayList<>();
++        model.classes().forEach(els::add);
++        model.enums().forEach(els::add);
++        model.associations().forEach(els::add);
++        model.databases().forEach(els::add);
++        b.declare(els);
++        b.bindClasses();
++        b.bindStores();
++        com.legend.base.Spike.add(61, "swap: the bound model built (classes, stores)", t0);
++        return b;
++    }
++
++    void declare(List<Object> els) {
++        int cap = els.size() + 512;
++        ids = new IntNames(cap);
++        fqn = new String[cap];
++        kind = new byte[cap];
++        decl = new Object[cap];
++        for (int i = 0, size = els.size(); i < size; i++) {
++            Object e = els.get(i);
++            if (e instanceof ClassDefinition cd) {
++                add(cd.qualifiedName(), K_CLASS, cd);
++            } else if (e instanceof EnumDefinition ed) {
++                add(ed.qualifiedName(), K_ENUM, ed);
++            } else if (e instanceof AssociationDefinition ad) {
++                add(ad.qualifiedName(), K_ASSOC, ad);
++            } else if (e instanceof DatabaseDefinition db) {
++                add(db.qualifiedName(), K_DB, db);
++            }
++        }
++    }
++
++    int add(String name, byte k, Object d) {
++        if (n == fqn.length) {
++            int c = fqn.length * 2;
++            fqn = java.util.Arrays.copyOf(fqn, c);
++            kind = java.util.Arrays.copyOf(kind, c);
++            decl = java.util.Arrays.copyOf(decl, c);
++            if (supers != null) {
++                supers = java.util.Arrays.copyOf(supers, c);
++                members = java.util.Arrays.copyOf(members, c);
++                inlineDerived = java.util.Arrays.copyOf(inlineDerived, c);
++                fmembers = java.util.Arrays.copyOf(fmembers, c);
++                endsByOwner = java.util.Arrays.copyOf(endsByOwner, c);
++                state = java.util.Arrays.copyOf(state, c);
++                tainted = java.util.Arrays.copyOf(tainted, c);
++                fExact = java.util.Arrays.copyOf(fExact, c);
++            }
++        }
++        if (!ids.putIfAbsent(name, n)) {
++            return ids.get(name);
++        }
++        fqn[n] = name;
++        kind[n] = k;
++        decl[n] = d;
++        return n++;
++    }
++
++    static @com.legend.base.Nullable String raw(TypeExpression t) {
++        if (t instanceof TypeExpression.NameRef nr) {
++            return nr.name();
++        }
++        if (t instanceof TypeExpression.Generic g) {
++            return g.name();
++        }
++        return null;
++    }
++
++    /** KnowledgeLayer.hierarchyClass's rule: no primitive, native-first. */
++    int hierarchyClass(String name) {
++        if (com.legend.compiler.element.type.Type.Primitive.findByFqn(name).isPresent()) {
++            return -1;
++        }
++        java.util.Optional<ClassDefinition> nat = com.legend.builtin.Pure.findNativeClass(name);
++        int id = ids.get(name);
++        if (nat.isPresent()) {
++            if (id >= 0 && decl[id] == nat.get()) {
++                return id;
++            }
++            if (id >= 0) {
++                return -2;   // a model class shadowed by the catalog's: not bound here
++            }
++            return add(name, K_NATIVE_CLASS, nat.get());
++        }
++        return id >= 0 && kind[id] == K_CLASS ? id : -1;
++    }
++
++    @SuppressWarnings("unchecked")
++    void bindClasses() {
++        int cap = fqn.length;
++        supers = new int[cap][];
++        members = new Names[cap];
++        inlineDerived = new Names[cap];
++        fmembers = new Names[cap];
++        endsByOwner = new Names[cap];
++        state = new byte[cap];
++        tainted = new boolean[cap];
++        fExact = new boolean[cap];
++        // association ends onto the class the opposite end targets; the last wins (ModelBuilder.findAssociationEnd)
++        for (int i = 0; i < n; i++) {
++            if (kind[i] == K_ASSOC) {
++                AssociationDefinition ad = (AssociationDefinition) decl[i];
++                enterEnd(ad.property2().targetClass(), ad.property1());
++                enterEnd(ad.property1().targetClass(), ad.property2());
++            }
++        }
++        for (int i = 0; i < n; i++) {
++            if (kind[i] == K_CLASS) {
++                build(i);
++            }
++        }
++    }
++
++    void enterEnd(TypeExpression ownerRef, AssociationDefinition.AssociationEndDefinition end) {
++        if (!(ownerRef instanceof TypeExpression.NameRef nr)) {
++            return;
++        }
++        int owner = ids.get(nr.name());
++        if (owner < 0) {
++            owner = hierarchyClass(nr.name());
++        }
++        if (owner < 0) {
++            owner = add(nr.name(), (byte) 0, NO_DECL);   // ends onto a name no class has: kept by name
++        }
++        Names<AssociationDefinition.AssociationEndDefinition> ends = endsByOwner[owner];
++        if (ends == null) {
++            endsByOwner[owner] = ends = new Names<>(4);
++        }
++        ends.put(end.propertyName(), end);
++    }
++
++    void build(int c) {
++        if (state[c] == 2) {
++            return;
++        }
++        if (state[c] == 1) {
++            tainted[c] = true;   // a cycle: walked as before
++            return;
++        }
++        state[c] = 1;
++        ClassDefinition cd = (ClassDefinition) decl[c];
++        List<TypeExpression> sups = cd.superClasses();
++        int[] s = new int[sups.size()];
++        int k = 0;
++        boolean taint = false;
++        boolean exact = kind[c] == K_CLASS;
++        for (int i = 0, size = sups.size(); i < size; i++) {
++            String f = raw(sups.get(i));
++            if (f == null || ANY.equals(f)) {
++                continue;
++            }
++            int sid = hierarchyClass(f);
++            if (sid < 0) {
++                taint = true;   // unresolved or shadowed: the walk throws or reads another record, as before
++                continue;
++            }
++            s[k++] = sid;
++        }
++        if (k < s.length) {
++            s = java.util.Arrays.copyOf(s, k);
++        }
++        supers[c] = s;
++        int inherited = 0;
++        for (int sid : s) {
++            build(sid);
++            if (tainted[sid]) {
++                taint = true;
++            }
++            if (!fExact[sid]) {
++                exact = false;
++            }
++            if (members[sid] != null) {
++                inherited += members[sid].size;
++            }
++        }
++        List<ClassDefinition.PropertyDefinition> own = cd.properties();
++        Names<AssociationDefinition.AssociationEndDefinition> ends = endsByOwner[c];
++        Names<Member> m = new Names<>(own.size() + (ends == null ? 0 : ends.size) + inherited);
++        for (int i = 0, size = own.size(); i < size; i++) {
++            ClassDefinition.PropertyDefinition p = own.get(i);
++            m.putIfAbsent(p.name(), new Member(p.name(), p.type(), false, p));
++        }
++        if (ends != null) {
++            for (int i = 0; i < ends.keys.length; i++) {
++                if (ends.keys[i] != null) {
++                    AssociationDefinition.AssociationEndDefinition e =
++                            (AssociationDefinition.AssociationEndDefinition) ends.vals[i];
++                    m.putIfAbsent(e.propertyName(), new Member(e.propertyName(), e.targetClass(), true, e));
++                }
++            }
++        }
++        for (int sid : s) {
++            Names<Member> sm = members[sid];
++            if (sm == null) {
++                continue;
++            }
++            for (int i = 0; i < sm.keys.length; i++) {
++                if (sm.keys[i] != null) {
++                    m.putIfAbsent(sm.keys[i], (Member) sm.vals[i]);
++                }
++            }
++        }
++        // the inline derived properties derivedInline answers: own (list order), then each superclass's
++        List<DerivedPropertyDefinition> dps = cd.derivedProperties();
++        Names<DerivedPropertyDefinition> d = new Names<>(dps.size() + 4);
++        for (int i = 0, size = dps.size(); i < size; i++) {
++            DerivedPropertyDefinition dp = dps.get(i);
++            if (dp.parameters().isEmpty() && dp.realization() instanceof com.legend.protocol.Realization.Inline inl
++                    && inl.body().size() == 1) {
++                d.putIfAbsent(dp.name(), dp);
++            }
++        }
++        for (int sid : s) {
++            Names<DerivedPropertyDefinition> sd = inlineDerived[sid];
++            if (sd == null) {
++                continue;
++            }
++            for (int i = 0; i < sd.keys.length; i++) {
++                if (sd.keys[i] != null) {
++                    d.putIfAbsent(sd.keys[i], (DerivedPropertyDefinition) sd.vals[i]);
++                }
++            }
++        }
++        // findProperty's order: own stored, own derived, each superclass's (its own ends at its end), own ends
++        Names<FMember> f = new Names<>(own.size() + dps.size() + inherited + 4);
++        for (int i = 0, size = own.size(); i < size; i++) {
++            f.putIfAbsent(own.get(i).name(), new FMember(FMember.STORED, cd.qualifiedName(), null));
++        }
++        for (int i = 0, size = dps.size(); i < size; i++) {
++            f.putIfAbsent(dps.get(i).name(), new FMember(FMember.DERIVED, cd.qualifiedName(), null));
++        }
++        for (int sid : s) {
++            Names<FMember> sf = fmembers[sid];
++            if (sf == null) {
++                continue;
++            }
++            for (int i = 0; i < sf.keys.length; i++) {
++                if (sf.keys[i] != null) {
++                    f.putIfAbsent(sf.keys[i], (FMember) sf.vals[i]);
++                }
++            }
++        }
++        if (ends != null) {
++            for (int i = 0; i < ends.keys.length; i++) {
++                if (ends.keys[i] != null) {
++                    AssociationDefinition.AssociationEndDefinition e =
++                            (AssociationDefinition.AssociationEndDefinition) ends.vals[i];
++                    f.putIfAbsent(e.propertyName(), new FMember(FMember.END, cd.qualifiedName(), e));
++                }
++            }
++        }
++        members[c] = m;
++        inlineDerived[c] = d;
++        fmembers[c] = f;
++        tainted[c] = taint || tainted[c];
++        fExact[c] = exact && !tainted[c];
++        state[c] = 2;
++    }
++
++    // ------------------------------------------------------------------ the answers
++
++    /** The bound class of {@code cd}: the very record bound, its hierarchy bound; else -1 (walk as before). */
++    public int classOf(@com.legend.base.Nullable ClassDefinition cd) {
++        if (cd == null) {
++            return -1;
++        }
++        int id = ids.get(cd.qualifiedName());
++        return id >= 0 && decl[id] == cd && state[id] == 2 && !tainted[id] ? id : -1;
++    }
++
++    public @com.legend.base.Nullable Member member(int c, String name) {
++        return members[c].get(name);
++    }
++
++    public @com.legend.base.Nullable DerivedPropertyDefinition inlineDerived(int c, String name) {
++        return inlineDerived[c].get(name);
++    }
++
++    /** findProperty's member of the model class {@code classFqn}; null where the table is not exact (walk as before),
++     *  NONE where nothing declares it. */
++    public static final FMember NONE = new FMember((byte) -1, "", null);
++
++    public @com.legend.base.Nullable FMember fmember(String classFqn, String name) {
++        int id = ids.get(classFqn);
++        if (id < 0 || kind[id] != K_CLASS || state[id] != 2 || !fExact[id]) {
++            return null;
++        }
++        FMember f = fmembers[id].get(name);
++        return f == null ? NONE : f;
++    }
++
++    // ------------------------------------------------------------------ stores
++    @SuppressWarnings("unchecked")
++    void bindStores() {
++        scopes = new DbScope[fqn.length];
++        scopeOk = new boolean[fqn.length];
++        tables = new DatabaseDefinition.TableDefinition[64];
++        columns = new Names[64];
++        for (int d = 0; d < n; d++) {
++            if (kind[d] != K_DB) {
++                continue;
++            }
++            DatabaseDefinition db = (DatabaseDefinition) decl[d];
++            DbScope sc = new DbScope(db);
++            List<DatabaseDefinition.TableDefinition> all = db.tables();
++            int[] allIds = new int[all.size()];
++            for (int i = 0, size = all.size(); i < size; i++) {
++                allIds[i] = table(all.get(i));
++                sc.bare.putIfAbsent(all.get(i).name(), allIds[i]);
++            }
++            List<DatabaseDefinition.TableDefinition> dst = db.defaultSchemaTables();
++            for (int i = 0, j = 0, size = all.size(); i < size && j < dst.size(); i++) {
++                if (all.get(i) == dst.get(j)) {
++                    sc.top.putIfAbsent(all.get(i).name(), allIds[i]);
++                    j++;
++                }
++            }
++            for (DatabaseDefinition.SchemaDefinition s : db.schemas()) {
++                IntNames own = sc.bySchema.get(s.name());
++                if (own == null) {
++                    sc.bySchema.put(s.name(), own = new IntNames(s.tables().size() + s.tabularFunctions().size()));
++                }
++                int from = 0;
++                for (DatabaseDefinition.TableDefinition t : s.tables()) {
++                    int at = indexOf(all, t, from);
++                    int i = at < 0 ? table(t) : allIds[at];
++                    if (at >= 0) {
++                        from = at + 1;
++                    }
++                    own.putIfAbsent(t.name(), i);
++                    sc.bare.putIfAbsent(t.name(), i);
++                }
++                for (DatabaseDefinition.TableDefinition f : s.tabularFunctions()) {
++                    own.putIfAbsent(f.name(), table(f));
++                }
++            }
++            for (DatabaseDefinition.TableDefinition f : db.tabularFunctions()) {
++                int i = table(f);
++                sc.bare.putIfAbsent(f.name(), i);
++                sc.top.putIfAbsent(f.name(), i);
++            }
++            for (DatabaseDefinition.ViewDefinition v : db.defaultSchemaViews()) {
++                sc.views.put(v.name(), v);
++            }
++            for (DatabaseDefinition.SchemaDefinition s : db.schemas()) {
++                for (DatabaseDefinition.ViewDefinition v : s.views()) {
++                    sc.views.put(s.name() + "." + v.name(), v);
++                    sc.views.putIfAbsent(v.name(), v);
++                }
++            }
++            scopes[d] = sc;
++        }
++        for (int d = 0; d < n; d++) {
++            if (kind[d] != K_DB) {
++                continue;
++            }
++            List<String> inc = ((DatabaseDefinition) decl[d]).includes();
++            int[] out = new int[inc.size()];
++            int k = 0;
++            boolean all = true;
++            for (int i = 0, size = inc.size(); i < size; i++) {
++                int id = ids.get(inc.get(i));
++                if (id >= 0 && kind[id] == K_DB) {
++                    out[k++] = id;
++                } else {
++                    all = false;
++                }
++            }
++            scopes[d].includes = k == out.length ? out : java.util.Arrays.copyOf(out, k);
++            scopeOk[d] = all;   // an include the model lacks: walked as before
++        }
++        dbStamp = new int[fqn.length];
++        dbOk = new boolean[fqn.length];
++        for (int d = 0; d < n; d++) {
++            if (kind[d] == K_DB) {
++                dbOk[d] = closureBound(d);
++            }
++        }
++    }
++
++    boolean[] dbOk = new boolean[0];
++    boolean[] scopeOk = new boolean[0];
++
++    static int indexOf(List<DatabaseDefinition.TableDefinition> all, DatabaseDefinition.TableDefinition t, int from) {
++        int size = all.size();
++        for (int k = 0; k < size; k++) {
++            int i = (from + k) % size;
++            if (all.get(i) == t) {
++                return i;
++            }
++        }
++        return -1;
++    }
++
++    @SuppressWarnings("unchecked")
++    int table(DatabaseDefinition.TableDefinition t) {
++        if (nTables == tables.length) {
++            tables = java.util.Arrays.copyOf(tables, nTables * 2);
++            columns = java.util.Arrays.copyOf(columns, nTables * 2);
++        }
++        List<DatabaseDefinition.ColumnDefinition> cols = t.columns();
++        Names<DatabaseDefinition.ColumnDefinition> c = new Names<>(cols.size());
++        for (int i = 0, size = cols.size(); i < size; i++) {
++            c.putIfAbsent(cols.get(i).name(), cols.get(i));
++        }
++        tables[nTables] = t;
++        columns[nTables] = c;
++        return nTables++;
++    }
++
++    /** A database bound with every include, or -1 (walk as before). */
++    public int database(@com.legend.base.Nullable String db) {
++        if (db == null) {
++            return -1;
++        }
++        int id = ids.get(db);
++        return id >= 0 && kind[id] == K_DB && dbOk[id] ? id : -1;
++    }
++
++    private boolean closureBound(int db) {
++        stamp++;
++        return closureBound(db, stamp);
++    }
++
++    private boolean closureBound(int db, int st) {
++        if (dbStamp[db] == st) {
++            return true;
++        }
++        dbStamp[db] = st;
++        if (!scopeOk[db]) {
++            return false;
++        }
++        for (int inc : scopes[db].includes) {
++            if (!closureBound(inc, st)) {
++                return false;
++            }
++        }
++        return true;
++    }
++
++    int ownTable(DbScope sc, String name) {
++        int dot = name.indexOf('.');
++        if (dot <= 0) {
++            return sc.bare.get(name);
++        }
++        String schema = name.substring(0, dot);
++        String t = name.substring(dot + 1);
++        if (schema.equals("default")) {
++            int hit = sc.top.get(t);
++            if (hit >= 0) {
++                return hit;
++            }
++        }
++        IntNames own = sc.bySchema.get(schema);
++        return own == null ? -1 : own.get(t);
++    }
++
++    /** ModelBuilder.findTableDefinition: own first, then the includes depth-first, each database once. */
++    public @com.legend.base.Nullable DatabaseDefinition.TableDefinition resolveTable(int db, String name) {
++        stamp++;
++        int t = resolveTable(db, name, stamp);
++        return t < 0 ? null : tables[t];
++    }
++
++    public @com.legend.base.Nullable Names<DatabaseDefinition.ColumnDefinition> columnsOf(int db, String name) {
++        stamp++;
++        int t = resolveTable(db, name, stamp);
++        return t < 0 ? null : columns[t];
++    }
++
++    private int resolveTable(int db, String name, int st) {
++        if (dbStamp[db] == st) {
++            return -1;
++        }
++        dbStamp[db] = st;
++        DbScope sc = scopes[db];
++        int own = ownTable(sc, name);
++        if (own >= 0) {
++            return own;
++        }
++        for (int inc : sc.includes) {
++            int hit = resolveTable(inc, name, st);
++            if (hit >= 0) {
++                return hit;
++            }
++        }
++        return -1;
++    }
++
++    /** A view reached from {@code db} through the include closure, own first. */
++    public @com.legend.base.Nullable DatabaseDefinition.ViewDefinition resolveView(int db, String name) {
++        stamp++;
++        return resolveView(db, name, stamp);
++    }
++
++    private @com.legend.base.Nullable DatabaseDefinition.ViewDefinition resolveView(int db, String name, int st) {
++        if (dbStamp[db] == st) {
++            return null;
++        }
++        dbStamp[db] = st;
++        DbScope sc = scopes[db];
++        DatabaseDefinition.ViewDefinition own = sc.views.get(name);
++        if (own != null) {
++            return own;
++        }
++        for (int inc : sc.includes) {
++            DatabaseDefinition.ViewDefinition hit = resolveView(inc, name, st);
++            if (hit != null) {
++                return hit;
++            }
++        }
++        return null;
++    }
++}
+diff --git a/core/src/main/java/com/legend/compiler/KnowledgeLayer.java b/core/src/main/java/com/legend/compiler/KnowledgeLayer.java
+index c56543f739..13fac0d504 100644
+--- a/core/src/main/java/com/legend/compiler/KnowledgeLayer.java
++++ b/core/src/main/java/com/legend/compiler/KnowledgeLayer.java
+@@ -55,8 +55,17 @@ public final class KnowledgeLayer {
+      * the {@code ModelContext.derived} idiom, one level down. */
+     private final Map<Class<?>, Object> derived = new java.util.HashMap<>();
+ 
++    /** SCRATCH (the in-place spike): the bound model, built where this layer is built. */
++    private final @com.legend.base.Nullable BoundModel bound;
++
+     KnowledgeLayer(ModelBuilder model) {
+         this.model = Objects.requireNonNull(model, "model");
++        this.bound = com.legend.base.Spike.SWAP ? BoundModel.of(model) : null;
++    }
++
++    /** SCRATCH (the in-place spike). */
++    public @com.legend.base.Nullable BoundModel bound() {
++        return bound;
+     }
+ 
+     /** The memoized derivation {@code key} over this index: computed on
+@@ -348,6 +357,20 @@ public final class KnowledgeLayer {
+      * it; null class, null answer. */
+     public @com.legend.base.Nullable TypeExpression propertyType(
+             @com.legend.base.Nullable ClassDefinition cd, String name) {
++        BoundModel b = bound;
++        if (b != null) {
++            int c = b.classOf(cd);
++            if (c >= 0) {
++                BoundModel.Member m = b.member(c, name);
++                TypeExpression r = m == null ? null : m.written;
++                com.legend.base.Spike.SWAPPED[0]++;
++                if (com.legend.base.Spike.VERIFY) {
++                    com.legend.base.Spike.check(0, Objects.equals(r, propertyType(cd, name, null)));
++                }
++                return r;
++            }
++            com.legend.base.Spike.WALKED[0]++;
++        }
+         return propertyType(cd, name, null);
+     }
+ 
+@@ -402,6 +425,23 @@ public final class KnowledgeLayer {
+      * nearest superclass declaring it (no association ends). */
+     public ClassDefinition.@com.legend.base.Nullable PropertyDefinition propertyDef(
+             @com.legend.base.Nullable ClassDefinition cd, String name) {
++        BoundModel b = bound;
++        if (b != null) {
++            int c = b.classOf(cd);
++            if (c >= 0) {
++                BoundModel.Member m = b.member(c, name);
++                if (m == null || !m.associationEnd) {
++                    ClassDefinition.PropertyDefinition r =
++                            m == null ? null : (ClassDefinition.PropertyDefinition) m.def;
++                    com.legend.base.Spike.SWAPPED[1]++;
++                    if (com.legend.base.Spike.VERIFY) {
++                        com.legend.base.Spike.check(1, r == propertyDef(cd, name, null));
++                    }
++                    return r;
++                }
++            }
++            com.legend.base.Spike.WALKED[1]++;
++        }
+         return propertyDef(cd, name, null);
+     }
+ 
+@@ -446,6 +486,19 @@ public final class KnowledgeLayer {
+      * &mdash; the only shape a join-condition inliner serves. */
+     public com.legend.protocol.@com.legend.base.Nullable DerivedPropertyDefinition derivedInline(
+             @com.legend.base.Nullable ClassDefinition cd, String name) {
++        BoundModel b = bound;
++        if (b != null) {
++            int c = b.classOf(cd);
++            if (c >= 0) {
++                DerivedPropertyDefinition r = b.inlineDerived(c, name);
++                com.legend.base.Spike.SWAPPED[2]++;
++                if (com.legend.base.Spike.VERIFY) {
++                    com.legend.base.Spike.check(2, r == derivedInline(cd, name, null));
++                }
++                return r;
++            }
++            com.legend.base.Spike.WALKED[2]++;
++        }
+         return derivedInline(cd, name, null);
+     }
+ 
+@@ -501,22 +554,55 @@ public final class KnowledgeLayer {
+         if (dbFqn == null || table == null) {
+             return Optional.empty();
+         }
++        BoundModel b = bound;
++        if (b != null) {
++            int d = b.database(dbFqn);
++            if (d >= 0) {
++                DatabaseDefinition.TableDefinition t = b.resolveTable(d, table);
++                com.legend.base.Spike.SWAPPED[3]++;
++                if (com.legend.base.Spike.VERIFY) {
++                    com.legend.base.Spike.check(3, t == model.findTableDefinition(dbFqn, table).orElse(null));
++                }
++                return Optional.ofNullable(t);
++            }
++            com.legend.base.Spike.WALKED[3]++;
++        }
+         return model.findTableDefinition(dbFqn, table);
+     }
+ 
+     /** The physical COLUMN {@code column} of {@link #table}, by exact name. */
+     public Optional<DatabaseDefinition.ColumnDefinition> column(
+             @com.legend.base.Nullable String dbFqn, @com.legend.base.Nullable String table, String column) {
+-        DatabaseDefinition.TableDefinition td = table(dbFqn, table).orElse(null);
++        BoundModel b = bound;
++        if (b != null && dbFqn != null && table != null) {
++            int d = b.database(dbFqn);
++            if (d >= 0) {
++                BoundModel.Names<DatabaseDefinition.ColumnDefinition> cols = b.columnsOf(d, table);
++                DatabaseDefinition.ColumnDefinition r = cols == null ? null : cols.get(column);
++                com.legend.base.Spike.SWAPPED[4]++;
++                if (com.legend.base.Spike.VERIFY) {
++                    com.legend.base.Spike.check(4, r == columnWalked(dbFqn, table, column));
++                }
++                return Optional.ofNullable(r);
++            }
++            com.legend.base.Spike.WALKED[4]++;
++        }
++        return Optional.ofNullable(columnWalked(dbFqn, table, column));
++    }
++
++    private DatabaseDefinition.@com.legend.base.Nullable ColumnDefinition columnWalked(
++            @com.legend.base.Nullable String dbFqn, @com.legend.base.Nullable String table, String column) {
++        DatabaseDefinition.TableDefinition td = dbFqn == null || table == null ? null
++                : model.findTableDefinition(dbFqn, table).orElse(null);
+         if (td == null) {
+-            return Optional.empty();
++            return null;
+         }
+         for (DatabaseDefinition.ColumnDefinition cd : td.columns()) {
+             if (cd.name().equals(column)) {
+-                return Optional.of(cd);
++                return cd;
+             }
+         }
+-        return Optional.empty();
++        return null;
+     }
+ 
+     /** The pure KIND ("String", "Integer", …; {@link RelationalKinds}) of a
+diff --git a/core/src/main/java/com/legend/compiler/NameResolver.java b/core/src/main/java/com/legend/compiler/NameResolver.java
+index f352c6c065..1772570b89 100644
+--- a/core/src/main/java/com/legend/compiler/NameResolver.java
++++ b/core/src/main/java/com/legend/compiler/NameResolver.java
+@@ -1940,6 +1940,17 @@ public final class NameResolver {
+ 
+     private static @com.legend.base.Nullable ValueSpecification resolveVs(
+             @com.legend.base.Nullable ValueSpecification vs, Scope scope) {
++        boolean spikeOuter = com.legend.base.Spike.enter(3);
++        long spikeT0 = spikeOuter ? com.legend.base.Spike.t() : 0L;
++        try {
++            return resolveVs0(vs, scope);
++        } finally {
++            com.legend.base.Spike.exit(3, "NR bodies (resolveVs, outermost)", spikeT0, spikeOuter);
++        }
++    }
++
++    private static @com.legend.base.Nullable ValueSpecification resolveVs0(
++            @com.legend.base.Nullable ValueSpecification vs, Scope scope) {
+         if (vs == null) return null;
+         return switch (vs) {
+             // A path literal KEEPS its node through resolution (its navigation
+diff --git a/core/src/main/java/com/legend/compiler/element/ModelIntegrity.java b/core/src/main/java/com/legend/compiler/element/ModelIntegrity.java
+index 7d71e67dd0..5125e84f7b 100644
+--- a/core/src/main/java/com/legend/compiler/element/ModelIntegrity.java
++++ b/core/src/main/java/com/legend/compiler/element/ModelIntegrity.java
+@@ -60,15 +60,22 @@ final class ModelIntegrity {
+         // before Phase E read the index (Compiler.normalizeLayer); what is
+         // new here is a graph element shadowing a boot FQN, recorded when the
+         // boot layer's elements joined this index at the gate (2026-10-11)
++        long t0 = com.legend.base.Spike.t();
+         refuseDuplicates(model, wallSink);
+         // an ingest whose database could not be made (LITE-DESIGN-lakehouse: the design's checks, a dataset's table
+         // read): its reason, under its name
+         model.ingestErrors().forEach((fqn, msg) -> withElement(fqn, () -> {
+             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, msg);
+         }, wallSink));
++        com.legend.base.Spike.add(33, "F: refuseDuplicates + ingest errors", t0);
++        t0 = com.legend.base.Spike.t();
+         model.classes().filter(fresh).forEach(cd -> withElement(cd.qualifiedName(),
+                 () -> checkClass(cd, classifier, functions, model), wallSink));
++        com.legend.base.Spike.add(58, "F: classes whole (checkClass)", t0);
++        t0 = com.legend.base.Spike.t();
+         checkInheritanceAcyclic(model, classifier, wallSink, fresh);
++        com.legend.base.Spike.add(39, "F: inheritance acyclic", t0);
++        t0 = com.legend.base.Spike.t();
+         // a function's wall is under its KEY, its id (ParsedModel.keyOf): the
+         // overload the signature belongs to, with its own file and position
+         // the functions indexed so far, expanding nothing: a mapping waiting for its expansion lifts functions whose
+@@ -76,6 +83,8 @@ final class ModelIntegrity {
+         // normalizer on demand)
+         model.functionsSoFar().filter(fresh).forEach(f -> withElement(com.legend.model.FunctionId.of(f).qualified(),
+                 () -> checkFunction(f, classifier, model), wallSink));
++        com.legend.base.Spike.add(40, "F: functions (checkFunction)", t0);
++        t0 = com.legend.base.Spike.t();
+         // a mapping waiting for its expansion: each class it maps is a type, as the signature of the function its
+         // expansion lifts for the class (`(): <class>[*]`) names it -- checkFunction's own refusal, where the lifted
+         // function's check stood before the expansion waited
+@@ -86,8 +95,12 @@ final class ModelIntegrity {
+                 }
+             }, wallSink);
+         }
++        com.legend.base.Spike.add(41, "F: waiting expansions' classes classified", t0);
++        t0 = com.legend.base.Spike.t();
+         checkDuplicateSignatures(model, wallSink, fresh,
+                 prior == null ? java.util.Set.of() : prior.signatureKeys());
++        com.legend.base.Spike.add(42, "F: duplicate signatures", t0);
++        t0 = com.legend.base.Spike.t();
+         model.associations().filter(fresh).forEach(a -> withElement(a.qualifiedName(), () -> {
+             classifier.classify(a.property1().targetClass(), List.of());
+             classifier.classify(a.property2().targetClass(), List.of());
+@@ -103,10 +116,14 @@ final class ModelIntegrity {
+         // the property-graph profile's rule over the edge classes (docs/CYPHER_STUDY_2026_10_15.md §5.6): a
+         // misdeclared edge is its class's error, one wall per class (the error names the class declaring the
+         // fault, which an inherited one may be: its own wall then)
++        com.legend.base.Spike.add(43, "F: associations", t0);
++        t0 = com.legend.base.Spike.t();
+         GraphEdges.Source graphSource = GraphEdges.sourceOf(model);
+         GraphEdges.Index graphIndex = GraphEdges.Index.of(graphSource);
+         model.classes().filter(fresh).filter(cd -> !cd.isNative()).forEach(cd -> withElement(cd.qualifiedName(),
+                 () -> GraphEdges.readOne(graphSource, graphIndex, cd), wallSink));
++        com.legend.base.Spike.add(44, "F: graph edges", t0);
++        t0 = com.legend.base.Spike.t();
+         model.enums().filter(fresh).forEach(ed -> withElement(ed.qualifiedName(), () -> {
+             checkEnum(ed);
+             requireAnnotations(ed.stereotypes(), ed.taggedValues(), model);
+@@ -114,15 +131,23 @@ final class ModelIntegrity {
+                 requireAnnotations(va.stereotypes(), va.taggedValues(), model);
+             }
+         }, wallSink));
++        com.legend.base.Spike.add(45, "F: enums", t0);
++        t0 = com.legend.base.Spike.t();
+         model.databases().filter(fresh).forEach(db -> withElement(db.qualifiedName(),
+                 () -> checkDatabase(db, model), wallSink));
++        com.legend.base.Spike.add(46, "F: databases", t0);
++        t0 = com.legend.base.Spike.t();
+         model.mappingsSoFar().filter(fresh).forEach(md -> withElement(md.qualifiedName(),
+                 () -> checkMapping(md, model, classifier, functions), wallSink));
++        com.legend.base.Spike.add(47, "F: mappings so far (checkMapping)", t0);
++        t0 = com.legend.base.Spike.t();
+         // a mapping waiting for its expansion: what checkMapping asks of a compiled one that is not tautological for
+         // the functions its expansion lifts -- its includes' stores, and that every type it maps is a class
+         for (com.legend.model.MappingExpansion waiting : model.waitingExpansions()) {
+             withElement(waiting.mappingFqn(), () -> checkWaitingMapping(waiting, model, classifier), wallSink);
+         }
++        com.legend.base.Spike.add(48, "F: waiting mappings (checkWaitingMapping)", t0);
++        t0 = com.legend.base.Spike.t();
+         // the elements that only NAME others (2026-10-21, ReferenceIntegrityTest): each name is an element of its
+         // kind, as legend-engine's compiler resolves them (PureModel.getMapping / getRuntime / getConnection /
+         // getStore, its own words). Not a connection's store: the engine gives a relational connection naming a
+@@ -139,6 +164,7 @@ final class ModelIntegrity {
+                 requireRuntime(ec.defaultRuntime(), model);
+             }
+         }, wallSink));
++        com.legend.base.Spike.add(49, "F: runtimes, services, data spaces", t0);
+     }
+ 
+     private static void checkRuntime(com.legend.model.RuntimeDefinition rt, ModelBuilder model) {
+@@ -304,10 +330,13 @@ final class ModelIntegrity {
+     private static void checkClass(ClassDefinition cd, TypeClassifier classifier,
+                                    FunctionCompiler functions, ModelBuilder model) {
+         List<String> typeParams = cd.typeParams();
++        long t0 = com.legend.base.Spike.tf();
+         requireAnnotations(cd.stereotypes(), cd.taggedValues(), model);
+         for (ClassDefinition.PropertyDefinition pd : cd.properties()) {
+             requireAnnotations(pd.stereotypes(), pd.taggedValues(), model);
+         }
++        com.legend.base.Spike.addf(34, "F: classes: annotations", t0);
++        t0 = com.legend.base.Spike.tf();
+         for (com.legend.protocol.TypeExpression sup : cd.superClasses()) {
+             // a supertype is a type that exists (its head and each argument: classify) and a class, in legend-engine's
+             // words (ClassCompilerExtension: "Invalid supertype", the class by its NAME), which legend-pure refuses too
+@@ -331,6 +360,8 @@ final class ModelIntegrity {
+                         List.of(com.legend.protocol.Protocol.splitFqn(cd.qualifiedName())[1], supFqn));
+             }
+         }
++        com.legend.base.Spike.addf(35, "F: classes: supertypes (classify, kind)", t0);
++        t0 = com.legend.base.Spike.tf();
+         java.util.Set<String> propertyNames = new java.util.HashSet<>();
+         for (ClassDefinition.PropertyDefinition pd : cd.properties()) {
+             if (!propertyNames.add(pd.name())) {
+@@ -352,6 +383,8 @@ final class ModelIntegrity {
+                         com.legend.error.CompileKind.DEFAULT_ON_OPTIONAL, List.of(pd.name()));
+             }
+         }
++        com.legend.base.Spike.addf(36, "F: classes: properties (duplicates, classify, arity, bounds)", t0);
++        t0 = com.legend.base.Spike.tf();
+         for (DerivedPropertyDefinition dp : cd.derivedProperties()) {
+             requireAnnotations(dp, model);
+             classifier.classify(dp.type(), typeParams);
+@@ -369,6 +402,8 @@ final class ModelIntegrity {
+                     realizedFqn(dp.realization(), SynthFqn.prop(cd.qualifiedName(), dp.name())),
+                     "derived property '" + dp.name() + "' of " + cd.qualifiedName());
+         }
++        com.legend.base.Spike.addf(37, "F: classes: derived properties (classify, requireFunction)", t0);
++        t0 = com.legend.base.Spike.tf();
+         for (ConstraintDefinition con : cd.constraints()) {
+             String fqn = realizedFqn(con.realization(),
+                     SynthFqn.constraint(cd.qualifiedName(), con.name()));
+@@ -377,6 +412,7 @@ final class ModelIntegrity {
+             functions.requireShape(fqn, FunctionCompiler::returnsBooleanOne,
+                     site, "returning Boolean[1]");
+         }
++        com.legend.base.Spike.addf(38, "F: classes: constraints (requireFunction, requireShape)", t0);
+     }
+ 
+     /** Two definitions with the SAME dispatch identity
+diff --git a/core/src/main/java/com/legend/compiler/element/PureModelContext.java b/core/src/main/java/com/legend/compiler/element/PureModelContext.java
+index 1d296a7e27..5945ce0baa 100644
+--- a/core/src/main/java/com/legend/compiler/element/PureModelContext.java
++++ b/core/src/main/java/com/legend/compiler/element/PureModelContext.java
+@@ -85,6 +85,7 @@ public final class PureModelContext implements ModelContext {
+             java.util.@com.legend.base.Nullable Map<String, String> wallSink,
+             @com.legend.base.Nullable CheckedLayer prior,
+             com.legend.platform.Registrations registrations) {
++        long spikeT0 = com.legend.base.Spike.t();
+         this.model = Objects.requireNonNull(model, "model");
+         this.registrations = Objects.requireNonNull(registrations, "registrations");
+         this.tablesOf = null;
+@@ -98,10 +99,13 @@ public final class PureModelContext implements ModelContext {
+         this.overlayRuntime = null;
+         this.overlayConnection = null;
+         this.connectionData = null;
++        com.legend.base.Spike.add(32, "F: the context's own setup (classifier, compilers)", spikeT0);
+         // F.a + F.b: THE eager reference-safety pass — every reference every
+         // element makes (types, realizers, mapping bindings, association ends)
+         // is checked once, whole-model, before this context exists.
++        spikeT0 = com.legend.base.Spike.t();
+         ModelIntegrity.check(model, classifier, this.functions, wallSink, prior);
++        com.legend.base.Spike.add(54, "F: ModelIntegrity.check whole", spikeT0);
+     }
+ 
+     /**
+@@ -202,6 +206,7 @@ public final class PureModelContext implements ModelContext {
+         // stamped on them), the lifted functions — and the boot layer's
+         // prepared elements; the pass-through structural elements are
+         // already there and are skipped. Nothing is re-indexed.
++        long spikeT0 = com.legend.base.Spike.t();
+         index.add(normalized.elements());
+         // the mappings whose expansion waits for the first lookup that needs it (the normalizer on demand,
+         // docs/designs/2026-12-16-normalizer-on-demand.md): the index runs each at most once
+@@ -212,6 +217,7 @@ public final class PureModelContext implements ModelContext {
+         // (static lineage #44) — F+ compilation never reads them
+         normalized.legacySurfaces().values()
+                 .forEach(index::retainLegacySurface);
++        com.legend.base.Spike.add(31, "gate: index.add (E's products + boot layer) + expansions + records", spikeT0);
+         return new PureModelContext(index, wallSink, prior, registrations);
+     }
+ 
+@@ -452,13 +458,60 @@ public final class PureModelContext implements ModelContext {
+         if (tc.isEmpty()) {
+             return Optional.empty();
+         }
+-        for (Property p : tc.get().properties()) {
++        com.legend.compiler.BoundModel b = com.legend.base.Spike.SWAP ? model.knowledge().bound() : null;
++        com.legend.compiler.BoundModel.FMember f = b == null ? null : b.fmember(classFqn, name);
++        if (f != null) {
++            if (f == com.legend.compiler.BoundModel.NONE) {
++                com.legend.base.Spike.SWAPPED[5]++;
++                if (com.legend.base.Spike.VERIFY) {
++                    com.legend.base.Spike.check(5, findPropertyWalked(tc.get(), classFqn, name).isEmpty());
++                }
++                return Optional.empty();
++            }
++            Property p = boundProperty(tc.get(), classFqn, name, f);
++            if (p != null) {
++                com.legend.base.Spike.SWAPPED[5]++;
++                if (com.legend.base.Spike.VERIFY) {
++                    com.legend.base.Spike.check(5, Optional.of(p).equals(findPropertyWalked(tc.get(), classFqn, name)));
++                }
++                return Optional.of(p);
++            }
++        }
++        com.legend.base.Spike.WALKED[5]++;
++        return findPropertyWalked(tc.get(), classFqn, name);
++    }
++
++    /** SCRATCH (the in-place spike): the member the bound model names, read off its declaring class; null to walk. */
++    private @com.legend.base.Nullable Property boundProperty(TypedClass asked, String classFqn, String name,
++            com.legend.compiler.BoundModel.FMember f) {
++        if (f.kind == com.legend.compiler.BoundModel.FMember.END) {
++            com.legend.model.AssociationDefinition.AssociationEndDefinition end = Objects.requireNonNull(f.end);
++            return new Property.Stored(end.propertyName(),
++                    classifier.classify(end.targetClass(), java.util.List.of()),
++                    TypeClassifier.multiplicity(end.multiplicity()));
++        }
++        TypedClass owner = f.declaredOn.equals(classFqn) ? asked : findClass(f.declaredOn).orElse(null);
++        if (owner == null) {
++            return null;
++        }
++        for (Property p : owner.properties()) {
++            if (p.name().equals(name)) {
++                return p;
++            }
++        }
++        return null;
++    }
++
++    private Optional<Property> findPropertyWalked(TypedClass tc0, String classFqn, String name) {
++        for (Property p : tc0.properties()) {
+             if (p.name().equals(name)) {
+                 return Optional.of(p);
+             }
+         }
+-        for (String superFqn : tc.get().superClassFqns()) {
+-            Optional<Property> inherited = findProperty(superFqn, name);
++        for (String superFqn : tc0.superClassFqns()) {
++            Optional<TypedClass> stc = findClass(superFqn);
++            Optional<Property> inherited = stc.isEmpty() ? Optional.empty()
++                    : findPropertyWalked(stc.get(), superFqn, name);
+             if (inherited.isPresent()) {
+                 return inherited;
+             }
+diff --git a/core/src/main/java/com/legend/normalizer/MappingNormalizer.java b/core/src/main/java/com/legend/normalizer/MappingNormalizer.java
+index ce76298fa4..fad722c488 100644
+--- a/core/src/main/java/com/legend/normalizer/MappingNormalizer.java
++++ b/core/src/main/java/com/legend/normalizer/MappingNormalizer.java
+@@ -175,17 +175,22 @@ public final class MappingNormalizer {
+         java.util.Map<String, LegacyMappingDefinition> legacySurfaces =
+                 new java.util.LinkedHashMap<>();
+         // store substitutions resolved ONCE for every mapping, include order (stamped on each)
++        long spikeT0 = com.legend.base.Spike.t();
+         java.util.Map<String, java.util.Map<String, String>> resolvedStores =
+                 StoreSubstitutionRewrite.resolveAllStores(parsed.elements().stream()
+                         .filter(LegacyMappingDefinition.class::isInstance)
+                         .map(LegacyMappingDefinition.class::cast).toList(), model);
++        com.legend.base.Spike.add(9, "E: stores (resolveAllStores)", spikeT0);
+         // EVERY mapping's pre-pass runs to completion first (JSON identity
+         // sets, cycles, declared keys, extends, implicit inheritance, store
+         // refs, implicit ops), then the graph-wide mapped-class fact is
+         // fixed — a mapping's synthesis never depends on which mappings
+         // normalized before it (T4.1 step 2, verified item 1).
++        spikeT0 = com.legend.base.Spike.t();
+         java.util.Map<String, ResolvedMapping> resolved =
+                 MappingPrePass.run(parsed, model, wallSink, views);
++        com.legend.base.Spike.add(52, "E: MappingPrePass.run whole", spikeT0);
++        spikeT0 = com.legend.base.Spike.t();
+         for (PackageableElement el : parsed.elements()) {
+             if (el instanceof LegacyMappingDefinition md) {
+                 ResolvedMapping pp = resolved.get(md.qualifiedName());
+@@ -241,7 +246,9 @@ public final class MappingNormalizer {
+         // (docs/CLEAN_SHEET_INVERSION.md §1) — appended after the
+         // structural elements, never stored on the mapping record.
+         out.addAll(names == null ? lifted : names.resolve(lifted));
+-        return new NormalizedModel(out, parsed.imports(), legacySurfaces, expansions, records);
++        NormalizedModel spikeOut = new NormalizedModel(out, parsed.imports(), legacySurfaces, expansions, records);
++        com.legend.base.Spike.add(25, "E: after the pre-pass (expansions made waiting, elements)", spikeT0);
++        return spikeOut;
+     }
+ 
+     /**
+diff --git a/core/src/main/java/com/legend/normalizer/MappingPrePass.java b/core/src/main/java/com/legend/normalizer/MappingPrePass.java
+index b6f0d6ab5d..2ffa54accc 100644
+--- a/core/src/main/java/com/legend/normalizer/MappingPrePass.java
++++ b/core/src/main/java/com/legend/normalizer/MappingPrePass.java
+@@ -63,7 +63,9 @@ final class MappingPrePass {
+                             // the first, a module build poisons them (by set
+                             // id: the record survives the construction steps
+                             // that rebuild the sets)
++                            long spikeT0 = com.legend.base.Spike.t();
+                             MappingValidation.Findings found = MappingValidation.run(r, model);
++                            com.legend.base.Spike.add(17, "E val: MappingValidation.run (incl. lineNames)", spikeT0);
+                             if (wallSink == null && found.first() != null) {
+                                 throw found.first();
+                             }
+@@ -90,13 +92,16 @@ final class MappingPrePass {
+                     if (wallSink == null && found.first() != null) {
+                         throw found.first();
+                     }
++                    long spikeT0 = com.legend.base.Spike.t();
+                     Map<String, String> reasons = new LinkedHashMap<>();
+                     found.sets().forEach((setId, e) -> reasons.put(setId, String.valueOf(e.getMessage())));
+                     Map<Integer, String> associationReasons = new LinkedHashMap<>();
+                     found.associations().forEach((i, e) ->
+                             associationReasons.put(i, String.valueOf(e.getMessage())));
+-                    return r.withInvalid(reasons, associationReasons,
++                    ResolvedMapping spikeR = r.withInvalid(reasons, associationReasons,
+                             java.util.Objects.requireNonNull(found.expansionMapping()));
++                    com.legend.base.Spike.add(24, "E rec: withInvalid (+ reasons)", spikeT0);
++                    return spikeR;
+                 }));
+             } catch (ModelException e) {
+                 wall(e, wallSink);
+@@ -115,7 +120,10 @@ final class MappingPrePass {
+ 
+     private static ResolvedMapping prePass(LegacyMappingDefinition authored, ModelBuilder model,
+             LiftedViews views) {
++        long t0 = com.legend.base.Spike.t();
+         LegacyMappingDefinition surface = MappingClosures.of(model).surface(authored);
++        com.legend.base.Spike.add(10, "E pre: include surface (MappingClosures.surface)", t0);
++        t0 = com.legend.base.Spike.t();
+         detectM2MCycles(surface);
+         // the sets' OWN key text, captured BEFORE the extends pre-pass
+         // merges the parent's in (metamodel facts, ClassBinding.declared)
+@@ -125,23 +133,35 @@ final class MappingPrePass {
+                 declaredKeys.put(SetKeyFacts.setKey(r0), SetKeyFacts.declaredKeysOf(r0));
+             }
+         }
++        com.legend.base.Spike.add(11, "E pre: M2M cycles + declared keys", t0);
+         // Pre-pass: flatten `extends [parentSetId]` by merging inherited
+         // property mappings into each child mapping (child overrides on
+         // property-name conflict; multi-level resolves recursively). See
+         // docs/MAPPING_LEGACY_TO_FUNCTION.md §5.2.3.
+         // ONE construction (B3.3): every step rewrites the record under
+         // construction and asks its closure questions of that record
++        t0 = com.legend.base.Spike.t();
+         ResolvedMapping r = new ResolvedMapping(surface, surface, declaredKeys, Map.of(),
+                 MappingClosures.of(model).closure(surface.qualifiedName()), views);
++        com.legend.base.Spike.add(12, "E pre: new ResolvedMapping (+ closure)", t0);
++        t0 = com.legend.base.Spike.t();
+         r = r.withMapping(resolveExtends(r, model));
++        com.legend.base.Spike.add(13, "E pre: extends flattening", t0);
++        t0 = com.legend.base.Spike.t();
+         r = r.withMapping(ImplicitInheritance.apply(r, model));
++        com.legend.base.Spike.add(14, "E pre: implicit inheritance (apply)", t0);
+         // Pre-pass: IMPORT-SCOPE store-ref qualification (see
+         // StoreSubstitutionRewrite.qualifyStoreRefs).
++        t0 = com.legend.base.Spike.t();
+         r = r.withMapping(StoreSubstitutionRewrite.qualifyStoreRefs(r.raw(), model));
++        com.legend.base.Spike.add(15, "E pre: store qualification", t0);
+         // Pre-pass: implicit inheritance OPS for unmapped routed targets
+         // (association ends, routed class-typed properties) — must precede
+         // the multi-hop injection (op visibility).
+-        return r.withMapping(ImplicitInheritance.implicitOpsForRoutedTargets(r, model));
++        t0 = com.legend.base.Spike.t();
++        ResolvedMapping spikeR = r.withMapping(ImplicitInheritance.implicitOpsForRoutedTargets(r, model));
++        com.legend.base.Spike.add(16, "E pre: implicit ops (routed targets)", t0);
++        return spikeR;
+     }
+ 
+ 
+diff --git a/core/src/main/java/com/legend/normalizer/MappingReferences.java b/core/src/main/java/com/legend/normalizer/MappingReferences.java
+index 1970acaa43..206744a86e 100644
+--- a/core/src/main/java/com/legend/normalizer/MappingReferences.java
++++ b/core/src/main/java/com/legend/normalizer/MappingReferences.java
+@@ -80,6 +80,45 @@ final class MappingReferences {
+ 
+     /** The record the expansion reads ({@code MappingNormalizer.normalizeMapping}'s first step): the multi-hop and
+      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them. */
++    /** SCRATCH (the in-place spike): a view through the bound model where its database binds whole. */
++    static java.util.Optional<DatabaseDefinition.ViewDefinition> findView(ModelBuilder model,
++            @com.legend.base.Nullable String db, String name) {
++        com.legend.compiler.BoundModel b = com.legend.base.Spike.SWAP ? model.knowledge().bound() : null;
++        int d = b == null ? -1 : b.database(db);
++        if (b != null && d >= 0) {
++            DatabaseDefinition.ViewDefinition v = b.resolveView(d, name);
++            com.legend.base.Spike.SWAPPED[6]++;
++            if (com.legend.base.Spike.VERIFY) {
++                com.legend.base.Spike.check(6, v == model.findView(java.util.Objects.requireNonNull(db), name).orElse(null));
++            }
++            return java.util.Optional.ofNullable(v);
++        }
++        com.legend.base.Spike.WALKED[6]++;
++        return db == null ? java.util.Optional.empty() : model.findView(db, name);
++    }
++
++    /** SCRATCH (the in-place spike): the column check's answer where every name binds; false to check as before. */
++    private static boolean boundColumn(String db, String table, String column, ModelBuilder model) {
++        com.legend.compiler.BoundModel b = model.knowledge().bound();
++        int d = b == null ? -1 : b.database(db);
++        if (b == null || d < 0) {
++            com.legend.base.Spike.WALKED[7]++;
++            return false;
++        }
++        com.legend.base.Spike.SWAPPED[7]++;
++        DatabaseDefinition.ViewDefinition v = b.resolveView(d, MappingNormalizer.canonicalTable(table));
++        if (v != null) {
++            for (DatabaseDefinition.ViewDefinition.ViewColumnMapping vc : v.columnMappings()) {
++                if (vc.name().equalsIgnoreCase(column)) {
++                    return true;
++                }
++            }
++            return false;
++        }
++        com.legend.compiler.BoundModel.Names<DatabaseDefinition.ColumnDefinition> cols = b.columnsOf(d, table);
++        return cols != null && cols.get(column) != null;
++    }
++
+     static ResolvedMapping expansionView(ResolvedMapping r, ModelBuilder model) {
+         return r.withMapping(AssociationSynthesis.injectMultiHopAssociationPMs(r, model));
+     }
+@@ -695,7 +734,7 @@ final class MappingReferences {
+         }
+         String table = MappingNormalizer.canonicalTable(main.table());
+         if (model.knowledge().table(main.database(), table).isEmpty()
+-                && model.findView(main.database(), table).isEmpty()) {
++                && findView(model, main.database(), table).isEmpty()) {
+             throw unknown("table", main.table());
+         }
+     }
+@@ -869,7 +908,7 @@ final class MappingReferences {
+             if (rcm.filter() instanceof FilterMapping.JoinMediated inner && inner.joinType() != null) {
+                 chain(inner.joins(), inner.sourceDb(), null, main == null ? null : main.table(), true, true);
+                 filter(inner);
+-                if (main != null && model.findView(main.database(), main.table()).isEmpty()
++                if (main != null && findView(model, main.database(), main.table()).isEmpty()
+                         && model.knowledge().table(main.database(), main.table()).isEmpty()) {
+                     throw refused(innerMainTableNotFound(main.table(), main.database(), rcm.className(),
+                             md.qualifiedName()));
+@@ -972,7 +1011,7 @@ final class MappingReferences {
+             }
+             RelationalOperation condition;
+             try {
+-                condition = model.findView(mainDb, mainTable).isPresent()
++                condition = findView(model, mainDb, mainTable).isPresent()
+                         ? ViewRelation.frameRewriteIfView(fd.condition(), mainDb, mainTable, md, model)
+                         : ViewRelation.inlineViewRefs(fd.condition(), filterDb, model);
+             } catch (NotImplementedException gap) {
+@@ -1020,7 +1059,7 @@ final class MappingReferences {
+          *  a gap first (a join navigation in the condition, a join over several tables). */
+         private @com.legend.base.Nullable String landing(RelationalOperation condition, String prev, String hopDb,
+                 String join, @com.legend.base.Nullable String property, int i, boolean fromTable) {
+-            if (model.findView(hopDb, prev).isPresent() || namesAView(condition, hopDb)) {
++            if (findView(model, hopDb, prev).isPresent() || namesAView(condition, hopDb)) {
+                 return null;
+             }
+             try {
+@@ -1049,9 +1088,9 @@ final class MappingReferences {
+                 if (o instanceof RelationalOperation.ColumnRef cr) {
+                     String db = cr.databaseName() != null && !cr.databaseName().isEmpty() ? cr.databaseName() : hopDb;
+                     String canonical = MappingNormalizer.canonicalTable(cr.table());
+-                    if (model.findView(db, cr.table()).isPresent() || model.findView(db, canonical).isPresent()
+-                            || model.findView(hopDb, cr.table()).isPresent()
+-                            || model.findView(hopDb, canonical).isPresent()) {
++                    if (findView(model, db, cr.table()).isPresent() || findView(model, db, canonical).isPresent()
++                            || findView(model, hopDb, cr.table()).isPresent()
++                            || findView(model, hopDb, canonical).isPresent()) {
+                         return true;
+                     }
+                 }
+@@ -1466,8 +1505,11 @@ final class MappingReferences {
+      *  view's row), else the table's, through the database's includes. */
+     private static void column(String property, String db, String table, String column, ModelBuilder model,
+             String mapping) {
++        if (com.legend.base.Spike.SWAP && boundColumn(db, table, column, model)) {
++            return;
++        }
+         java.util.Optional<DatabaseDefinition.ViewDefinition> view =
+-                model.findView(db, MappingNormalizer.canonicalTable(table));
++                findView(model, db, MappingNormalizer.canonicalTable(table));
+         if (view.isPresent()) {
+             for (DatabaseDefinition.ViewDefinition.ViewColumnMapping vc : view.get().columnMappings()) {
+                 if (vc.name().equalsIgnoreCase(column)) {
+diff --git a/core/src/main/java/com/legend/normalizer/MappingValidation.java b/core/src/main/java/com/legend/normalizer/MappingValidation.java
+index 29ccb5f460..f47e893144 100644
+--- a/core/src/main/java/com/legend/normalizer/MappingValidation.java
++++ b/core/src/main/java/com/legend/normalizer/MappingValidation.java
+@@ -137,6 +137,7 @@ final class MappingValidation {
+         }
+         Map<String, ModelException> invalid = new LinkedHashMap<>();
+         List<ModelException> inOrder = new ArrayList<>();
++        long spikeT0 = com.legend.base.Spike.t();
+         for (ClassMapping cm : md.classMappings()) {
+             try {
+                 switch (cm) {
+@@ -149,6 +150,7 @@ final class MappingValidation {
+                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
+             }
+         }
++        com.legend.base.Spike.add(18, "E val: of which the sets' checks (validatePmNames/lineNames, M2M, unions)", spikeT0);
+         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null);
+     }
+ 
+@@ -165,8 +167,13 @@ final class MappingValidation {
+             Findings validated) {
+         Map<String, ModelException> invalid = new LinkedHashMap<>(validated.sets());
+         List<ModelException> inOrder = new ArrayList<>();
++        long spikeT0 = com.legend.base.Spike.t();
+         ResolvedMapping view = MappingReferences.expansionView(r, model);
++        com.legend.base.Spike.add(19, "E rec: expansion view (multi-hop association injection)", spikeT0);
++        spikeT0 = com.legend.base.Spike.t();
+         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
++        com.legend.base.Spike.add(20, "E rec: mappedInClosure", spikeT0);
++        spikeT0 = com.legend.base.Spike.t();
+         Map<String, Integer> setsPerClass = new HashMap<>();
+         for (ClassMapping cm : view.classMappings()) {
+             setsPerClass.merge(cm.className(), 1, Integer::sum);
+@@ -181,6 +188,8 @@ final class MappingValidation {
+                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
+             }
+         }
++        com.legend.base.Spike.add(21, "E rec: checkSet", spikeT0);
++        spikeT0 = com.legend.base.Spike.t();
+         // the association mappings, by position (MappingNormalizer.normalizeMapping's association loop)
+         Map<Integer, ModelException> invalidAssociations = new LinkedHashMap<>();
+         List<AssociationMapping> associations = view.associationMappings();
+@@ -192,6 +201,8 @@ final class MappingValidation {
+                 inOrder.add(e);
+             }
+         }
++        com.legend.base.Spike.add(22, "E rec: checkAssociation", spikeT0);
++        spikeT0 = com.legend.base.Spike.t();
+         // the columns the property mappings read, last: an error the expansion raised before stays first
+         for (ClassMapping cm : view.classMappings()) {
+             if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
+@@ -203,6 +214,7 @@ final class MappingValidation {
+                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
+             }
+         }
++        com.legend.base.Spike.add(23, "E rec: checkColumns", spikeT0);
+         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
+         // once)
+         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw());
+diff --git a/core/src/main/java/com/legend/normalizer/ModelNormalizer.java b/core/src/main/java/com/legend/normalizer/ModelNormalizer.java
+index 68083079a2..8e383432b3 100644
+--- a/core/src/main/java/com/legend/normalizer/ModelNormalizer.java
++++ b/core/src/main/java/com/legend/normalizer/ModelNormalizer.java
+@@ -118,33 +118,48 @@ public final class ModelNormalizer {
+         // $prop$ lifting) covers them with no second path. A model that
+         // arrives un-adopted is a pipeline-order bug: loud, never a
+         // silently missing property.
++        long t0 = com.legend.base.Spike.t();
+         requireQualifiedPropertiesAdopted(parsed, wallSink);
++        com.legend.base.Spike.add(29, "E: adoption check + assembly", t0);
+         // E.1 rewrites MappingDefinitions (extends flattening, multi-hop
+         // association injection) and lifts the mapping functions.
+         // E.5 FIRST: the store views as lifted functions — ONE owner of every
+         // view's body, read by the mapping normalizer's expansion sites and by
+         // the accessor's checker alike (LiftedViews)
++        t0 = com.legend.base.Spike.t();
+         LiftedViews views = new LiftedViews(parsed, model);
+         views.liftAll(wallSink);
++        com.legend.base.Spike.add(7, "E: store views (LiftedViews)", t0);
+         // E.6, once a normalization: the mapping functions resolve through it where they are written (now, or when a
+         // waiting mapping is expanded), the views below
++        t0 = com.legend.base.Spike.t();
+         SynthesizedNames names = new SynthesizedNames(parsed);
++        com.legend.base.Spike.add(8, "E: SynthesizedNames (E.6 scope)", t0);
++        t0 = com.legend.base.Spike.t();
+         NormalizedModel normalized = MappingNormalizer.normalize(parsed, model, wallSink, views, names);
++        com.legend.base.Spike.add(57, "E: MappingNormalizer.normalize whole", t0);
++        t0 = com.legend.base.Spike.t();
+         List<FunctionDefinition> lifted = new ArrayList<>();
+         liftDerivedProperties(parsed, lifted);  // E.2
+         liftConstraints(parsed, lifted);        // E.3
+         liftDefaults(parsed, lifted);           // E.3b
+         liftFunctionConstraints(parsed, lifted); // E.3c
+         liftServiceQueries(parsed, lifted);     // E.4
++        com.legend.base.Spike.add(27, "E: lifts (derived properties, constraints, defaults, services)", t0);
+         // E.5: a view's relation is a body this phase WRITES, resolved like text (E.6); the bodies lifted above are
+         // the user's parsed text, which phase D resolved with the model (SynthesizedNames)
++        t0 = com.legend.base.Spike.t();
+         lifted.addAll(names.resolve(views.functions()));
++        com.legend.base.Spike.add(28, "E: the views' functions resolved (E.6)", t0);
++        t0 = com.legend.base.Spike.t();
+         List<PackageableElement> elements =
+                 new ArrayList<>(normalized.elements().size() + lifted.size());
+         elements.addAll(normalized.elements());
+         elements.addAll(lifted);
+-        return new NormalizedModel(elements, normalized.imports(), normalized.legacySurfaces(),
++        NormalizedModel spikeOut = new NormalizedModel(elements, normalized.imports(), normalized.legacySurfaces(),
+                 normalized.expansions(), normalized.records());
++        com.legend.base.Spike.add(29, "E: adoption check + assembly", t0);
++        return spikeOut;
+     }
+ 
+     /**
+-- 
+2.43.0
+

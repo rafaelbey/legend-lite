@@ -109,20 +109,11 @@ final class MappingTestComposer {
                 + tab(base + 1) + "];\n";
     }
 
-    /** The data value a store's test data holds, which the record keeps in one of its forms. */
     private static Protocol.PEmbeddedDataValue data(Protocol.PStoreTestData d) {
-        if (d.relationElements() != null) {
-            return new Protocol.PRelationData(d.relationElements(), d.relationAccessorSourceInformation());
-        }
-        if (d.modelData() != null) {
-            return new Protocol.PModelStoreData(d.modelData(), d.modelStoreSourceInformation());
-        }
-        if (d.dataElement() != null) {
-            return new Protocol.PDataReference(d.dataElement(), d.dataElement().sourceInformation());
-        }
-        if (d.embedded() == null) {
+        Protocol.PEmbeddedDataValue data = d.data();
+        if (data == null) {
             throw Composing.refused("store test data for " + d.store().path() + " that holds no data");
         }
-        return d.embedded();
+        return data;
     }
 }

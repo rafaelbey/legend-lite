@@ -833,7 +833,7 @@ public final class PrintedRelations {
     /** {@code e} read as the values of an {@code execute(...)} whose query's last statement is a serialize (under its
      *  {@code from()}s: {@link com.legend.compiler.spec.ExecuteChainAssembly#serializedRoot}), or null: a {@code .values}
      *  read of the call where it stands (under {@code from()}s, as the result-envelope splice reads it) or of the let
-     *  that binds it, where the read stands or through the lets it is bound to; the query a lambda written in place or
+     *  that binds it, where the read stands, through the lets it is bound to, or under a {@code toOne()}; the query a lambda written in place or
      *  bound by a let, as {@link #envelopeOf} reads one. The side's {@code relation} is the values read, and its print
      *  the whole text, one String, never walked. The query is read as the program states it, through its structural
      *  selections (census C06, 2026-12-03: a query compiled from its text, {@code compileLegendGrammar(...)->at(0)
@@ -843,13 +843,21 @@ public final class PrintedRelations {
     private static @com.legend.base.Nullable Printed executedValues(TypedSpec e, List<TypedSpec> lets) {
         TypedSpec cur = e;
         List<TypedSpec> scope = lets;
-        while (cur instanceof com.legend.compiler.spec.typed.TypedVariable v) {
-            int at = bindingOf(v.name(), scope);
-            if (at < 0) {
-                return null;
+        while (true) {
+            if (cur instanceof com.legend.compiler.spec.typed.TypedVariable v) {
+                int at = bindingOf(v.name(), scope);
+                if (at < 0) {
+                    return null;
+                }
+                cur = ((com.legend.compiler.spec.typed.TypedLet) scope.get(at)).value();
+                scope = scope.subList(0, at);
+            } else if (cur instanceof TypedNativeCall one && one.args().size() == 1
+                    && writtenAs(one, com.legend.builtin.Pure.TO_ONE__T_MANY)) {
+                // the one text a serialize answers, asked for as one
+                cur = one.args().get(0);
+            } else {
+                break;
             }
-            cur = ((com.legend.compiler.spec.typed.TypedLet) scope.get(at)).value();
-            scope = scope.subList(0, at);
         }
         if (!(cur instanceof TypedPropertyAccess read) || !read.property().equals("values")
                 || e.info().type() != com.legend.compiler.element.type.Type.Primitive.STRING

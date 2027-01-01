@@ -48,10 +48,15 @@ final class GroupByChecker {
 
     static TypedSpec check(Typer t, AppliedFunction af, Env env) {
         if (af.parameters().size() == 4) {
-            return check(t, legacyToModern(t, af, env), env);   // desugar, then the modern path
+            // desugar, then the modern path; a TDS, as legend-engine declares groupBy(K[*], Function[*],
+            // AggregateValue[*], String[*]):TabularDataSet[1] (until 2026-12-21 a Relation: LegacyTdsByEditionTest's
+            // grid of TDS functions, after PR #407's third audit, C)
+            return LegacyTdsColumns.legacyTds(check(t, legacyToModern(t, af, env), env));
         }
         if (af.parameters().size() == 3 && isTdsLegacyShape(af)) {
-            return check(t, tdsLegacyToModern(af), env);
+            // a legacy TDS groupBy names its key columns by strings: a missing one is a legacy TDS's (LegacyTdsColumns)
+            AppliedFunction legacy = af;
+            return LegacyTdsColumns.typed(t, legacy, 1, () -> check(t, tdsLegacyToModern(legacy), env));
         }
         if (af.parameters().size() == 2 && af.parameters().get(1) instanceof LambdaFunction) {
             // the COLLECTION groupBy (legend-pure collection/map/groupBy.pure:
@@ -86,6 +91,11 @@ final class GroupByChecker {
      * those subsets. The literal id lists are the store's InstanceValues;
      * a non-literal list walls loud.
      */
+    /** A grouping by key columns with aggregate columns, applied as {@code a}. */
+    static TypedSpec of(Application a) {
+        return new TypedGroupBy(a.args().get(0), groupKeys(a.args().get(1)), Args.aggCols(a.args().get(2)), a.out());
+    }
+
     static TypedSpec checkWindowSubset(Typer t, AppliedFunction af, Env env) {
         List<ValueSpecification> ps = af.parameters();
         if (ps.size() != 6) {

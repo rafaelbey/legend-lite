@@ -1,0 +1,57 @@
+diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
+index 2a6b8757c5..e54eb3fa8f 100644
+--- a/core/src/main/java/com/legend/resolver/SourceQueries.java
++++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
+@@ -222,8 +222,8 @@ final class SourceQueries {
+         String mapping = mappingOf(root.classFqn(), dispatch, context);
+         ClassSources.PureSet set = mapping == null ? null : sources.pureSet(mapping, root.classFqn(), root.setId());
+         StoreResolver.Context in = set != null ? sources.contextOf(set, context)
+-                : mapping != null && (!among.isEmpty() || !sources.links().none() || sources.mayLeadToPure(mapping))
+-                        ? context : null;
++                : mapping != null && (!among.isEmpty() || !sources.links().none() || sources.mayLeadToPure(mapping)
++                        || true) ? context : null;
+         if (in == null) {
+             return null;
+         }
+@@ -411,7 +411,8 @@ final class SourceQueries {
+                 Val of = eval(pa.source(), env);
+                 Val value = read(of, pa);
+                 yield env.ofAMapping() && RowReads.isNone(base(value)) ? nothing(base(value).info().type())
+-                        : led(pa, of, pa.property(), env.ofALine() ? asHeld(pa, env, value) : value);
++                        : led(pa, of, pa.property(), env.ofALine() || true
++                                ? asHeld(pa, env, value) : value);
+             }
+             case TypedMilestonedAccess ma -> {
+                 List<TypedSpec> dates = ma.dates().stream().map(d -> plain(d, env)).toList();
+@@ -423,7 +424,8 @@ final class SourceQueries {
+             case TypedNewInstanceCast c -> throw new Cannot("a cast outside a transform");
+             case TypedRefusal r -> throw r.atUse();
+             case TypedIf i -> choice(i, env);
+-            case TypedNativeCall c -> env.ofALine() && Pipelines.isHeldToOne(c) ? asHeld(c, env, call(c, env)) : call(c, env);
++            case TypedNativeCall c -> (env.ofALine() || true) && Pipelines.isHeldToOne(c)
++                    ? asHeld(c, env, call(c, env)) : call(c, env);
+             case TypedLambda l -> new Plain(inner(l, env));
+             default -> new Plain(n.mapChildren(k -> plain(k, env)));
+         };
+@@ -706,7 +708,20 @@ final class SourceQueries {
+         boolean objects = Type.asClassType(n.info().type()) instanceof Type.ClassType;
+         int column = extent == null ? -1 : columnAt(extent, path);
+         if (extent != null && column >= 0) {
+-            return ofColumn(value, n, java.util.Objects.requireNonNull(row), extent.classFqn(), path, column);
++            Val held = ofColumn(value, n, java.util.Objects.requireNonNull(row), extent.classFqn(), path, column);
++            if (env.ofALine()) {
++                return held;
++            }
++            java.util.function.Predicate<TypedSpec> isHeld = c -> c instanceof TypedPropertyAccess q
++                    && RowReads.heldAt(q.property()) != null;
++            if (held == value || n.anyNode(isHeld) || !base(held).anyNode(isHeld)) {
++                return value;
++            }
++            notInTables.add("a document in a column of " + extent.classFqn());
++            return held;
++        }
++        if (!env.ofALine()) {
++            return value;
+         }
+         // one value behind more than three objects has a row for each, where none of them is held to one
+         boolean far = !objects && toOne(n) && path.size() > 4

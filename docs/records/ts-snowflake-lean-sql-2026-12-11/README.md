@@ -111,6 +111,10 @@ One synthetic line of N rows (one recursion step per row; whole statement, wall)
 | 50,000 | 1.17 s | 1.93 s | | |
 | 100,000 | | | 0.07 s | 1.0 s |
 
+*Corrected 2026-12-18:* the DuckDB figures of this table and of the recursion's row above were taken on DuckDB 2, not
+on the 1.5.6 lite ships, where the same recursion takes 27.7 s for one line of 20,000 rows
+(`docs/records/ema-forms-2026-12-17/README.md`, which reran this record's `scale_lines.py` on both).
+
 **What a recursive CTE gives:**
 - Its compile is the smallest of the three (0.2 s): the recursion is a fence Snowflake does not write out.
 - The average is exact, with no blocks.

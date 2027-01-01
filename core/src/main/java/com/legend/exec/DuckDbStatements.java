@@ -141,6 +141,28 @@ final class DuckDbStatements implements Statements {
         }
     }
 
+    /** Signs the session in to {@code catalog} by the plan's statements, its values bound: in the run that opens it, or in one
+     *  of their own where none runs ({@link JdbcStatements#setUp}'s rule). */
+    void signsIn(DatabaseConnector.Catalog catalog) throws DuckException {
+        if (com.legend.base.RunScope.running()) {
+            signsInNow(catalog);
+        } else {
+            try (var run = com.legend.base.RunScope.enter()) {
+                signsInNow(catalog);
+            }
+        }
+    }
+
+    private void signsInNow(DatabaseConnector.Catalog catalog) throws DuckException {
+        act();
+        send(catalog.way().planned(), st -> {
+            for (int i = 0; i < catalog.values().size(); i++) {
+                st.bindText(i + 1, catalog.values().get(i));
+            }
+        }, Send.EXECUTE, DuckResult::answersRows);
+        send(catalog.at().attached(), Bind.NOTHING, Send.EXECUTE, DuckResult::answersRows);
+    }
+
     @Override
     public long update(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values)
             throws IOException {
@@ -248,6 +270,18 @@ final class DuckDbStatements implements Statements {
         } catch (DuckException e) {
             failure.addSuppressed(e);
         }
+    }
+
+    /** {@inheritDoc} DuckDB has no write wait for another: the later of two on one row fails, as it runs or as it
+     *  commits ({@link DuckException#clash}). */
+    @Override
+    public boolean clashed(com.legend.error.DataError failure) {
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof DuckException e) {
+                return e.clash();
+            }
+        }
+        return false;
     }
 
     @Override
@@ -473,6 +507,13 @@ final class DuckDbStatements implements Statements {
             if (how == Send.DESCRIBE) {
                 List<Reported> out = new ArrayList<>();
                 for (DuckResult.Column column : st.columns()) {
+                    if (column.type().id() == com.legend.duckdb.Duck.INVALID) {
+                        // DuckDB 2 types a PIVOT's columns only when it runs it (2.0.1, measured 2026-12-20: prepared,
+                        // a PIVOT answers one column of no type; 1.5 ran its keys while preparing it)
+                        throw new com.legend.error.NotImplementedException("DuckDB names this statement's columns"
+                                + " only when it runs it (a PIVOT's, since DuckDB 2): read them by running it"
+                                + " (Statements.columns), not by describing it");
+                    }
                     out.add(DuckDbDecode.reported(column));
                 }
                 return (T) out;

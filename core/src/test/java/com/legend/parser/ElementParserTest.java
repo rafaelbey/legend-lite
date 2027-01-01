@@ -153,6 +153,33 @@ final class ElementParserTest {
     }
 
     // ---------------------------------------------------------------
+    // Qualified names
+    // ---------------------------------------------------------------
+
+    @Test
+    void aQualifiedNameReadsTheSameHoweverItIsSpaced() {
+        ClassDefinition tight = parseOneClass("Class a::b::C extends a::b::D { p: a::b::E[1]; }");
+        assertEquals("a::b::C", tight.qualifiedName());
+        assertEquals(tight, parseOneClass("Class a :: b::C extends a::b ::D { p: a::/* gap */b::E[1]; }"));
+        assertEquals(tight, parseOneClass("Class a::b::C\nextends a::\nb::D { p: a::b::\n E [1]; }"));
+    }
+
+    @Test
+    void aQualifiedNameKeepsItsDigitLeadingAndQuotedSegments() {
+        assertEquals("a::2_0_0::C", parseOneClass("Class a::2_0_0::C {}").qualifiedName());
+        assertEquals("a::2_0_0::C", parseOneClass("Class a ::2_0_0:: C {}").qualifiedName());
+        assertEquals(parseOneClass("Class a::C { p: a::'my type'::E[1]; }"),
+                parseOneClass("Class a::C { p: a :: 'my type' ::E[1]; }"));
+    }
+
+    @Test
+    void aQualifiedNameEndingInASeparatorIsRefused() {
+        ParseException tight = assertThrows(ParseException.class,
+                () -> com.legend.testing.Platform.model("Class a::b:: {}"));
+        assertTrue(tight.getMessage().contains("expected identifier after '::' in qualified name"), tight.getMessage());
+    }
+
+    // ---------------------------------------------------------------
     // Imports — full ImportScope record comparisons
     // ---------------------------------------------------------------
 
@@ -855,7 +882,7 @@ final class ElementParserTest {
         assertEquals(nr("String"), f.returnType());
         assertEquals(Multiplicity.exactly(1), f.returnMultiplicity());
         // 'hello' parses to a single CString literal.
-        assertEquals(List.of(new CString("hello")), f.body());
+        assertEquals(List.of(new CString("hello")), f.statements());
         assertEquals(List.of(), f.stereotypes());
         assertEquals(List.of(), f.taggedValues());
     }
@@ -876,7 +903,7 @@ final class ElementParserTest {
                 List.of(new AppliedFunction("plus",
                         List.of(new PureCollection(
                                 List.of(new Variable("a"), new Variable("b")))))),
-                f.body());
+                f.statements());
     }
 
     @Test
@@ -888,15 +915,15 @@ final class ElementParserTest {
         ParsedModel m = com.legend.testing.Platform.model(
                 "function my::f(): Integer[1] { let inc = {x | $x + 1}; $inc->eval(1); }");
         FunctionDefinition f = assertInstanceOf(FunctionDefinition.class, m.elements().get(0));
-        assertEquals(2, f.body().size(),
-                () -> "two-statement body should parse to two ValueSpecs, got: " + f.body());
+        assertEquals(2, f.statements().size(),
+                () -> "two-statement body should parse to two ValueSpecs, got: " + f.statements());
         // Stmt 0: 'let inc = ...' desugars to letFunction(CString("inc"), <lambda>).
-        AppliedFunction letFn = assertInstanceOf(AppliedFunction.class, f.body().get(0));
+        AppliedFunction letFn = assertInstanceOf(AppliedFunction.class, f.statements().get(0));
         assertEquals("letFunction", letFn.function());
         assertEquals(2, letFn.parameters().size());
         assertEquals(new CString("inc"), letFn.parameters().get(0));
         // Stmt 1: '$inc->eval(1)' desugars to eval(Variable(inc), CInteger(1)).
-        AppliedFunction evalCall = assertInstanceOf(AppliedFunction.class, f.body().get(1));
+        AppliedFunction evalCall = assertInstanceOf(AppliedFunction.class, f.statements().get(1));
         assertEquals("eval", evalCall.function());
         assertEquals(
                 List.of(new Variable("inc"), new CInteger(1L)),
@@ -1626,7 +1653,9 @@ final class ElementParserTest {
                 new TableDefinition.Milestoning.Business(
                         "from_z", "thru_z", true, null, "9999-12-31T00:00:00.0000"),
                 new TableDefinition.Milestoning.Processing(
-                        "in_z", "out_z", false, null, "9999-12-31T00:00:00.0000")),
+                        "in_z", "out_z", false, null, "9999-12-31T00:00:00.0000"),
+                // as written: the processing clause first
+                List.of("in_z", "out_z", "from_z", "thru_z")),
                 t.milestoning());
         assertEquals("id", t.columns().get(0).name());
     }
@@ -1648,7 +1677,7 @@ final class ElementParserTest {
         assertEquals(new TableDefinition.Milestoning(
                 new TableDefinition.Milestoning.Business(
                         null, null, false, "snapshotDate", null),
-                null),
+                null, List.of("snapshotDate")),
                 db.tables().get(0).milestoning());
     }
 

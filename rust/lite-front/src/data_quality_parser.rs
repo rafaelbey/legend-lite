@@ -16,10 +16,11 @@ use crate::jnum::parse_double;
 use crate::jtypes::JStr;
 use crate::lexer::TokenType;
 use crate::records::{
-    Element, PDataQualityRelationComparison, PDataQualityRelationValidation, PDataQualityValidation, PDqRelationCheck,
-    PDqStoreData, PDqTest, PDqTestData, PDqTestSuite, PDqTreeNode, PReconStrategy, ValueSpecification,
+    Element, LambdaFunction, PDataQuality, PDataQualityRelationComparison, PDataQualityRelationValidation,
+    PDataQualityValidation, PDqRelationCheck, PDqStoreData, PDqTest, PDqTestData, PDqTestSuite, PDqTreeNode,
+    PReconStrategy,
 };
-use crate::sections::{head, lambda_to_semicolon, spec_to_semicolon, string_value};
+use crate::sections::{head, lambda_function_to_semicolon, string_value};
 use crate::service_parser::{embedded_value_at, test_assertion_at};
 use crate::ustr::eq;
 use std::collections::HashSet;
@@ -34,17 +35,26 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
     if eq(&kind, "DataQualityValidation") {
         let v = parse_validation(c)?;
         let path = qn(&v.pkg.0, &v.name.0);
-        return Ok((Element::PDataQualityValidation(Box::new(v)), path));
+        return Ok((
+            Element::PDataQuality(PDataQuality::PDataQualityValidation(Box::new(v))),
+            path,
+        ));
     }
     if eq(&kind, "DataQualityRelationValidation") {
         let v = parse_relation_validation(c)?;
         let path = qn(&v.pkg.0, &v.name.0);
-        return Ok((Element::PDataQualityRelationValidation(Box::new(v)), path));
+        return Ok((
+            Element::PDataQuality(PDataQuality::PDataQualityRelationValidation(Box::new(v))),
+            path,
+        ));
     }
     if eq(&kind, "DataQualityRelationComparison") {
         let v = parse_relation_comparison(c)?;
         let path = qn(&v.pkg.0, &v.name.0);
-        return Ok((Element::PDataQualityRelationComparison(Box::new(v)), path));
+        return Ok((
+            Element::PDataQuality(PDataQuality::PDataQualityRelationComparison(Box::new(v))),
+            path,
+        ));
     }
     Err(c.error(jcat!("unsupported ###DataQualityValidation element: ", kind)))
 }
@@ -61,7 +71,7 @@ fn parse_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityValidation> {
     let mut ctx_second = None;
     let mut ctx_second_span = None;
     let mut tree = None;
-    let mut filter: Option<ValueSpecification> = None;
+    let mut filter: Option<std::sync::Arc<LambdaFunction>> = None;
     let mut seen: HashSet<Vec<u16>> = HashSet::new();
     while !c.at_end() && c.peek() != T::BRACE_CLOSE {
         let key = c.parse_identifier()?;
@@ -70,29 +80,37 @@ fn parse_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityValidation> {
         }
         c.expect(T::COLON)?;
         if eq(&key, "context") {
+            // main e1ec68ff6f (stage R; items.tsv Q1, forced by the record: `contextSecond` is no longer nullable):
+            // the two context kinds by name, the second argument required and typed by the kind -- a path with its
+            // span for `fromMappingAndRuntime`, a string for `fromDataSpace`
+            let word = c.safe_text();
+            if !eq(&word, "fromMappingAndRuntime") && !eq(&word, "fromDataSpace") {
+                return Err(c.error(jcat!(
+                    "Unexpected token '",
+                    word,
+                    "'. Valid alternatives: ['fromDataSpace', 'fromMappingAndRuntime']"
+                )));
+            }
             let kind = c.parse_identifier()?;
             c.expect(T::PAREN_OPEN)?;
             let s = c.pos();
             ctx_path = Some(JStr(unquote_path_iae(&c.parse_qualified_name()?)?));
             ctx_path_span = c.span(s, c.pos() - 1);
-            if c.match_tok(T::COMMA)? {
+            c.expect(T::COMMA)?;
+            if eq(&kind, "fromMappingAndRuntime") {
                 let s2 = c.pos();
-                let second = if c.peek() == T::STRING {
-                    string_value(c)?
-                } else {
-                    unquote_path_iae(&c.parse_qualified_name()?)?
-                };
-                ctx_second = Some(JStr(second));
-                if eq(&kind, "fromMappingAndRuntime") {
-                    ctx_second_span = c.span(s2, c.pos() - 1);
-                }
+                ctx_second = Some(JStr(unquote_path_iae(&c.parse_qualified_name()?)?));
+                ctx_second_span = c.span(s2, c.pos() - 1);
+            } else {
+                ctx_second = Some(JStr(string_value(c)?));
             }
             ctx_kind = Some(JStr(kind));
             c.expect(T::PAREN_CLOSE)?;
         } else if eq(&key, "validationTree") {
             tree = Some(parse_tree_island(c)?);
         } else if eq(&key, "filter") {
-            let f2 = spec_to_semicolon(c)?;
+            // main e1ec68ff6f (items.tsv Q2): a bare filter is wrapped as a parameterless lambda
+            let f2 = lambda_function_to_semicolon(c)?;
             if filter.is_none() {
                 filter = Some(f2);
             }
@@ -102,7 +120,8 @@ fn parse_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityValidation> {
         c.expect(T::SEMI_COLON)?;
     }
     c.expect(T::BRACE_CLOSE)?;
-    let (Some(ctx_kind), Some(ctx_path), Some(tree)) = (ctx_kind, ctx_path, tree) else {
+    // `ctx_second` is read wherever the kind and the path are (main: `Objects.requireNonNull(ctxSecond)`)
+    let (Some(ctx_kind), Some(ctx_path), Some(ctx_second), Some(tree)) = (ctx_kind, ctx_path, ctx_second, tree) else {
         return Err(throw_at(
             c.tokens(),
             h.decl_start,
@@ -212,7 +231,7 @@ fn parse_relation_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityRelat
         once(&mut seen, &key, c)?;
         c.expect(T::COLON)?;
         if eq(&key, "query") {
-            query = Some(lambda_to_semicolon(c)?);
+            query = Some(lambda_function_to_semicolon(c)?);
         } else if eq(&key, "validations") {
             parse_checks(c, &mut validations, h.decl_start)?;
         } else if eq(&key, "testSuites") {
@@ -377,7 +396,8 @@ fn parse_checks<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDqRelationCheck>
             } else if eq(&k, "description") {
                 description = Some(JStr(string_value(c)?));
             } else if eq(&k, "assertion") {
-                assertion = Some(spec_to_semicolon(c)?);
+                // main e1ec68ff6f (items.tsv Q2): a bare assertion is wrapped as a parameterless lambda
+                assertion = Some(lambda_function_to_semicolon(c)?);
             } else if eq(&k, "type") {
                 let t = c.parse_identifier()?;
                 if !eq(&t, "ROW_LEVEL") && !eq(&t, "AGGREGATE") {
@@ -430,9 +450,9 @@ fn parse_relation_comparison<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityRelat
         once(&mut seen, &key, c)?;
         c.expect(T::COLON)?;
         if eq(&key, "source") {
-            source = Some(lambda_to_semicolon(c)?);
+            source = Some(lambda_function_to_semicolon(c)?);
         } else if eq(&key, "target") {
-            target = Some(lambda_to_semicolon(c)?);
+            target = Some(lambda_function_to_semicolon(c)?);
         } else if eq(&key, "keys") {
             identifier_list(c, &mut keys)?;
         } else if eq(&key, "strategy") {

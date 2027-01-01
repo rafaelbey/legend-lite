@@ -56,7 +56,7 @@ public final class PlanRoundTrip {
 
     private static ExecutionPlan.Node withoutTrees(ExecutionPlan.Node node) {
         return switch (node) {
-            case ExecutionPlan.Sequence s -> new ExecutionPlan.Sequence(s.steps().stream().map(PlanRoundTrip::withoutTrees).toList());
+            case ExecutionPlan.Sequence s -> new ExecutionPlan.Sequence(s.first(), s.steps().stream().map(PlanRoundTrip::withoutTrees).toList(), s.after());
             case ExecutionPlan.TdsResult t -> new ExecutionPlan.TdsResult(t.shape(), t.columns(), withoutTree(t.sql()));
             case ExecutionPlan.Keyed k -> new ExecutionPlan.Keyed(withoutTree(k.keys()), k.keysOf(), k.admitted(),
                     k.keyFields(), k.outputs(), k.perKeyAt(), withoutTree(k.body()), k.snapshot(), k.maxColumns(),
@@ -70,7 +70,8 @@ public final class PlanRoundTrip {
     }
 
     private static ExecutionPlan.Sql withoutTree(ExecutionPlan.Sql sql) {
-        return new ExecutionPlan.Sql(sql.statement(), sql.slots(), sql.target(), null, sql.regions()).raising(sql.sites());
+        return new ExecutionPlan.Sql(sql.statement(), sql.slots(), sql.target(), null, sql.regions()).raising(sql.sites())
+                .after(sql.before());
     }
 
     private static long statementChars(ExecutionPlan.Node node) {

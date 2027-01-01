@@ -10,12 +10,20 @@ requires-python = ">=3.12"
 dependencies = [
     "pyarrow==23.0.1",
     "tzdata==2026.5",
-    # legend_lite's frames (//python): duckdb-python at the warehouse's DuckDB (tools/deps/jars_table.bzl:
-    # duckdb_jdbc_warehouse 1.5.5), and pyarrow above
-    "duckdb==1.5.5",
+    # legend_lite's frames (//python): duckdb-python at core's and the warehouse's DuckDB (tools/deps/jars_table.bzl:
+    # duckdb_jdbc 2.0.1), and pyarrow above
+    "duckdb==2.0.1",
     # the frames' tests only: the two dataframe libraries a frame comes from
     "pandas==3.0.6",
     "polars==2.0.0",
+    # a deployment's commands on Postgres (//python:deployment_postgres_test) only: psycopg, and its build that brings its
+    # own libpq. A person brings theirs, and lite ships none: LGPL-3.0-only, a test's dependency, as MariaDB's driver is
+    # (tools/deps/jars_table.bzl)
+    "psycopg==3.3.11",
+    "psycopg-binary==3.3.11",
+    # the same commands on Snowflake (//python:deployment_snowflake_test, and _live_test on an account) only: Snowflake's own
+    # connector, Apache-2.0, a person's own too
+    "snowflake-connector-python==5.4.0",
     # legend_lite's cube in a notebook (legend_lite/notebook.py; the wheel's `notebook` extra): anywidget, and
     # through it ipywidgets and IPython
     "anywidget==0.11.0",
@@ -82,12 +90,18 @@ python-version = "3.12"
 [tool.ty.analysis]
 allowed-unresolved-imports = [
     "duckdb",
+    "gssapi",
     "legend_lite.datacube",
     "legend_lite.engine",
     "legend_lite.frames",
     "legend_lite.notebook",
     "legend_lite.page",
+    "legend_lite.queries",
+    "legend_lite.rules",
+    "legend_lite.server",
     "legend_lite_engine",
     "marimo.**",
     "pandas",
+    "psycopg.**",
+    "snowflake.**",
 ]

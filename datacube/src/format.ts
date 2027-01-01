@@ -143,10 +143,23 @@ export const COMPACT_FORMAT: ColumnFormat = {
 /** From here up a headline's number is scaled ("$35.7m"); below it, written in full ("$5,955") it reads better. */
 export const HEADLINE_SCALED_FROM = 100_000;
 
+/** A number that stands outside its grid: at a glance (a KPI's, a gauge's), or in full (a KPI's hover). */
+export type Alone = 'headline' | 'full';
+
+/**
+ * A column's format for a number IN FULL, outside its grid: without a bare divisor. In the grid the column's heading says
+ * what 367 stands for ("$K"); alone, it is 366,900.
+ */
+export function fullFormat(format: ColumnFormat = DEFAULT_FORMAT): ColumnFormat {
+  if (format.scale === undefined) return format;
+  const { scale: _scale, ...rest } = format;
+  return rest;
+}
+
 /**
  * A column's format for `value` as a HEADLINE -- a KPI's number, where a dashboard reads it at a glance (the user,
  * 2026-10-23): from HEADLINE_SCALED_FROM up, its own kind, currency and unit scaled to its magnitude with one place
- * ("$35.7m"), and below it its own format; a percentage to one place ("8.2%", never a whole "8%" against a target of
+ * ("$35.7m"), and below it in full; a percentage to one place ("8.2%", never a whole "8%" against a target of
  * 8%). A date or a text is written as it is.
  */
 export function headlineFormat(format: ColumnFormat = DEFAULT_FORMAT, type?: string, value?: Scalar): ColumnFormat {
@@ -157,8 +170,8 @@ export function headlineFormat(format: ColumnFormat = DEFAULT_FORMAT, type?: str
   }
   if (kind !== 'number' && kind !== 'currency') return format;
   const n = typeof value === 'number' ? value : typeof value === 'bigint' || typeof value === 'string' ? Number(value) : NaN;
-  if (value !== undefined && !(Math.abs(n) >= HEADLINE_SCALED_FROM)) return format;
-  const { decimals: _decimals, minimumFractionDigits: _min, scale: _scale, ...rest } = format;
+  if (value !== undefined && !(Math.abs(n) >= HEADLINE_SCALED_FROM)) return fullFormat(format);
+  const { decimals: _decimals, minimumFractionDigits: _min, ...rest } = fullFormat(format);
   return { ...rest, kind, numberScale: 'auto', minimumFractionDigits: 0, maximumFractionDigits: 1 };
 }
 

@@ -39,6 +39,8 @@ import java.util.regex.Pattern;
  */
 public class LegendHttpServer {
 
+    private static final System.Logger REQUESTS = System.getLogger(Transport.REQUESTS);
+
     /** What carries the requests to {@link #handle} ({@link Transport}). */
     private final Transport transport;
     /** The routes, each under its path's prefix: filled where the server is made, read by {@link #handle}. */
@@ -57,6 +59,12 @@ public class LegendHttpServer {
 
     /** How long a request at lite's own door waits for a database other requests hold before it is answered busy. */
     private final java.time.Duration busyWait;
+    /** The server's own Kerberos key, which reads who is asking, or null ({@code --kerberos-keytab}). */
+    private final @com.legend.base.Nullable KerberosKey kerberos;
+    /** What gives links to send a load's file to S3 by, or null ({@code --uploads}). */
+    private final @com.legend.base.Nullable UploadLinks uploads;
+    /** The files people sent for their loads ({@link #FILES}). */
+    private final SentFiles sent = new SentFiles(java.time.Duration.ofHours(1));
     /**
      * A module of routes the server mounts beside lite's own (phase D's D1.0b, 2026-11-12): everything under its
      * {@link #prefix}, answered by {@link #answer}. Lite's own server mounts none; the shipped binary's root, the edge's
@@ -107,8 +115,12 @@ public class LegendHttpServer {
     /** Lite's own server: no module beside its own routes. */
     public static final Mount LITE = context -> new Mounted(List.of(), List.of());
 
-    /** Lite's own routes that run a query on a database ({@link Mounted#runs}'s meaning): {@code query/run}. */
-    static final List<String> RUNS = List.of("/api/lite/v1/query/run");
+    /** Lite's own routes that run a query on a database ({@link Mounted#runs}'s meaning): {@code query/run}, and a
+     *  deployment's command. */
+    static final List<String> RUNS = List.of("/api/lite/v1/query/run", "/api/lite/v1/deployment/run");
+
+    /** Where a person sends a file for a load, by the SHA-256 of its bytes after this. */
+    static final String FILES = "/api/lite/v1/deployment/files/";
 
     /** The paths answered whatever is inside, under no limit of the transport's ({@link Transport.Binder}): health,
      *  which whoever watches the server asks while every turn is taken (the serving path's step 2, D4). */
@@ -131,9 +143,16 @@ public class LegendHttpServer {
      * is answered busy ({@code --busy-wait}, {@link #busyWait}; the serving path's D13). The wait is this door's
      * alone: a mounted module's door names none, so legend-engine's requests wait their turn (the user's ruling of
      * 2026-12-15).
+     *
+     * <p>{@code keytab}: the file of the server's own Kerberos key ({@code --kerberos-keytab}), or null: a connection
+     * that opens as the person asking is then refused. {@code principal}: the account that key signs in as
+     * ({@code --kerberos-principal}), or null: only a ticket handed on is then used. {@code uploads}: the file that says where
+     * a page sends a load's files ({@code --uploads}, {@link UploadLinks}), or null: no link is then given.
      */
     public LegendHttpServer(Origins origins, java.nio.file.@com.legend.base.Nullable Path queryStore, String sources,
-            Mount mount, Transport.Binder transport, java.time.Duration busyWait) throws IOException {
+            Mount mount, Transport.Binder transport, java.time.Duration busyWait,
+            @com.legend.base.Nullable String keytab, @com.legend.base.Nullable String principal,
+            @com.legend.base.Nullable String uploads) throws IOException {
         // the folders validated once, where the server starts: a folder that is none refuses the start, never every
         // query after it (the A delta audit's 5, 2026-11-11)
         validateSources(sources);
@@ -142,6 +161,8 @@ public class LegendHttpServer {
                     + ", not " + busyWait);
         }
         this.busyWait = busyWait;
+        this.kerberos = KerberosKey.in(keytab, principal);
+        this.uploads = UploadLinks.in(uploads, java.time.Clock.systemUTC());
         this.liteSources = sources;
         this.lspServer = new PureLspServer();
         this.origins = origins;
@@ -159,9 +180,9 @@ public class LegendHttpServer {
         this.transport = transport.bind(new Entry(), List.copyOf(runs), ALWAYS);
     }
 
-    /** The wait before busy where the settings name none: a second (the serving path's D13; a setting since the
-     *  user's ruling of 2026-12-15). */
-    public static final java.time.Duration BUSY_WAIT = java.time.Duration.ofSeconds(1);
+    /** The wait before busy where the settings name none: 30 seconds, as long as legend-engine waits
+     *  for a connection. */
+    public static final java.time.Duration BUSY_WAIT = java.time.Duration.ofSeconds(30);
 
     /** No wait before busy is longer than this. */
     static final java.time.Duration LONGEST_BUSY_WAIT = java.time.Duration.ofHours(1);
@@ -292,7 +313,12 @@ public class LegendHttpServer {
         // lite's own API, v1 (lite's API v1 spec §2, 2026-11-17): one POST per operation, /api/lite/v1/<operation>
         // (LiteV1Api.route); legend-engine's pure/v1 routes are the edge's module, mounted by the shipped binary's root
         // (phase D's D1.0b, 2026-11-12; spec §6)
-        route("/api/lite/v1/", new LiteHandler(liteSources, busyWait));
+        route("/api/lite/v1/", new LiteHandler(liteSources, busyWait, kerberos));
+        // a command on a deployment run as the person asking, and the files they send for one
+        // (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10)
+        route("/api/lite/v1/deployment/run", new CommandHandler());
+        route("/api/lite/v1/deployment/files/", new FileHandler());
+        route("/api/lite/v1/deployment/link", new LinkHandler());
         // the saved queries and DataCube's saved pages at lite's own route, queries/ (spec §2 and §7: the same store and
         // the same records; the orchestrator's ruling of 2026-11-12: the store is the product's, legend-engine's
         // /api/pure/v1/query the edge's adapter over it)
@@ -479,11 +505,9 @@ public class LegendHttpServer {
      * client's) and any other in one piece. A streamed answer that failed is answered as its refusal while
      * none of its body has gone, and cut short once some has: the handler throws with its body's stream open, which the
      * transport answers by ending the connection with no end of the body sent ({@link Exchange}; the JDK's server: no
-     * terminal chunk, sun.net.httpserver.ServerImpl.Exchange#run), so no HTTP/1.1 client takes the part for the whole
-     * (the plan's decision 4, accepted by the owner 2026-12-09: "An explicit end-of-answer status on lite's own API
-     * comes later (#171). legend-engine's door keeps the cut, to match its format."). A route that answered
-     * {@link LiteV1Api.Answer#written} with no body opened, or opened one and answered a body of its own, is refused by
-     * name.
+     * terminal chunk, sun.net.httpserver.ServerImpl.Exchange#run), so no HTTP/1.1 client takes the part for the whole.
+     * A route that answered {@link LiteV1Api.Answer#written} with no body opened, or opened one and answered a body of
+     * its own, is refused by name.
      */
     static void respond(Exchange exchange, LiteV1Api.Answer answer, LiteV1Api.Response response)
             throws IOException {
@@ -505,8 +529,13 @@ public class LegendHttpServer {
         } else if (!streamed.committed()) {
             sendWhole(exchange, answer);
         } else {
-            // (no line of the server's own: stderr's prints are frozen until the trace switchboard exists,
-            // ObservabilityGuardrailTest; the JDK's server logs the throw at TRACE)
+            if (response.control().reason() != com.legend.base.RunControl.Reason.GONE) {
+                // the transport's line for this request says 200, the status that went. The error's own words can
+                // quote data, so they are said only where the logger is asked for them
+                REQUESTS.log(System.Logger.Level.WARNING, exchange.method() + " " + exchange.rawPath()
+                        + " cut short: its answer failed (" + answer.status() + ") after its first bytes were sent");
+                REQUESTS.log(System.Logger.Level.DEBUG, answer.json());
+            }
             throw new IOException("the answer failed after its first bytes were sent, cut short (" + answer.status()
                     + "): " + answer.json());
         }
@@ -540,6 +569,14 @@ public class LegendHttpServer {
             return whole.open(contentType, headers);
         }
 
+        /** {@inheritDoc} The held text's own writer ({@link LiteV1Api.Buffered#openText}): the text kept as the route
+         *  writes it, whole however the route left the writer (the serving path's step 5; until it was handed on here,
+         *  2026-12-16, a text body the route never flushed was lost in the default's encoder). */
+        @Override
+        public java.io.Writer openText(String contentType, java.util.Map<String, String> headers) {
+            return whole.openText(contentType, headers);
+        }
+
         /** {@code routed} with the body held here, as {@link LiteV1Api.Buffered#answer} answers it. */
         LiteV1Api.Answer answer(LiteV1Api.Answer routed) {
             return whole.answer(routed);
@@ -558,6 +595,9 @@ public class LegendHttpServer {
 
         private final Exchange exchange;
         private @com.legend.base.Nullable Body body;
+        /** The text writer {@link #openText} handed out, flushed by {@link #finish} before the body ends (the serving
+         *  path's step 5: a route that never flushed it would otherwise end its answer short). */
+        private java.io.@com.legend.base.Nullable Writer text;
 
         Streamed(Exchange exchange) {
             this.exchange = exchange;
@@ -589,6 +629,15 @@ public class LegendHttpServer {
             return body;
         }
 
+        @Override
+        public java.io.Writer openText(String contentType, java.util.Map<String, String> headers) {
+            // each write to the body is a chunk of its own, and the encoder's buffer stays at 512 bytes for small texts
+            java.io.Writer w = new java.io.OutputStreamWriter(
+                    new java.io.BufferedOutputStream(open(contentType, headers), HELD), StandardCharsets.UTF_8);
+            text = w;
+            return w;
+        }
+
         boolean opened() {
             return body != null;
         }
@@ -603,9 +652,15 @@ public class LegendHttpServer {
             return committed();
         }
 
-        /** The body ended: what is held sent with its length, or the chunked body's last chunk. */
+        /** The body ended: a text writer's last characters flushed into it, then what is held sent with its length,
+         *  or the chunked body's last chunk. */
         void finish() throws IOException {
-            java.util.Objects.requireNonNull(body, "no body was opened").finish();
+            Body b = java.util.Objects.requireNonNull(body, "no body was opened");
+            java.io.Writer w = text;
+            if (w != null) {
+                w.flush();
+            }
+            b.finish();
         }
     }
 
@@ -632,29 +687,44 @@ public class LegendHttpServer {
 
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
-            OutputStream out = raw;
-            if (out == null) {
-                if (count + len <= held.length) {
-                    System.arraycopy(b, off, held, count, len);
-                    count += len;
-                    return;
-                }
-                // the answer goes: its headers, its length not stated, then what was held
-                head();
-                raw = exchange.stream(200);
-                out = raw;
-                out.write(held, 0, count);
-                count = 0;
+            if (raw == null && count + len <= held.length) {
+                System.arraycopy(b, off, held, count, len);
+                count += len;
+                return;
             }
-            out.write(b, off, len);
+            try {
+                OutputStream out = raw;
+                if (out == null) {
+                    // the answer goes: its headers, its length not stated, then what was held
+                    head();
+                    raw = exchange.stream(200);
+                    out = raw;
+                    out.write(held, 0, count);
+                    count = 0;
+                }
+                out.write(b, off, len);
+            } catch (IOException failed) {
+                throw gone(failed);
+            }
         }
 
         @Override
         public void flush() throws IOException {
             OutputStream out = raw;
             if (out != null) {
-                out.flush();
+                try {
+                    out.flush();
+                } catch (IOException failed) {
+                    throw gone(failed);
+                }
             }
+        }
+
+        /** The run stopped, its client gone, its open statements cancelled here: a run's control alone says why it
+         *  stopped, and the transport's watch never sees a client that only stalls, and stops nothing after this. */
+        private IOException gone(IOException failed) {
+            exchange.runControl().stop(com.legend.base.RunControl.Reason.GONE);
+            return failed;
         }
 
         @Override
@@ -690,10 +760,12 @@ public class LegendHttpServer {
     private static final class LiteHandler implements RouteHandler {
         private final String sources;
         private final java.time.Duration busyWait;
+        private final @com.legend.base.Nullable KerberosKey kerberos;
 
-        LiteHandler(String sources, java.time.Duration busyWait) {
+        LiteHandler(String sources, java.time.Duration busyWait, @com.legend.base.Nullable KerberosKey kerberos) {
             this.sources = sources;
             this.busyWait = busyWait;
+            this.kerberos = kerberos;
         }
 
         @Override
@@ -708,20 +780,167 @@ public class LegendHttpServer {
                 body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
             String path = exchange.path();
-            // a streamed answer (query/run's Arrow) written to the response as the run makes it
+            // a streamed answer (query/run's, in Arrow and, since the serving path's step 5, in JSON) written to the
+            // response as the run makes it
             LiteV1Api.Response response = Streamed.of(exchange);
             // the request's run under the control its transport stops it by (the serving path's step 3), asked of
             // its response when the run starts, after the body was read above: as legend-engine's door asks it (D29).
             // This door also says how long its run waits for a database other requests hold before it is answered
             // busy (D13, the user's ruling of 2026-12-15: the wait is the door's; legend-engine's names none)
             LiteV1Planning.Runner runner = ConnectionResolver.liteRunner(sources,
-                    () -> response.control().busyAfter(busyWait));
+                    () -> response.control().busyAfter(busyWait), () -> asking(kerberos, exchange));
             LiteV1Api.Answer answer = "POST".equals(exchange.method())
                     ? LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED, response)
                     : LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's operations take POST, not "
                             + exchange.method() + ": " + path);
             respond(exchange, answer, response);
         }
+    }
+
+    /** Who sent {@code exchange}'s request, by their Kerberos ticket, and their token for a database: null where it carries
+     *  neither. The server reads no ticket without a key to read one with. */
+    private static com.legend.caller.@com.legend.base.Nullable Caller asking(
+            @com.legend.base.Nullable KerberosKey kerberos, Exchange exchange) {
+        com.legend.caller.DatabaseToken token = token(exchange);
+        com.legend.caller.Caller who = kerberos == null ? null : kerberos.caller(exchange.header("Authorization"),
+                proof -> exchange.header("WWW-Authenticate", proof));
+        if (token == null) {
+            return who;
+        }
+        return (who != null ? who : com.legend.caller.Caller.unproven("", NO_TICKET)).with(token);
+    }
+
+    private static final String NO_TICKET = "this request carried no Kerberos ticket that was read: send one (Authorization:"
+            + " Negotiate), on a server started with --kerberos-keytab";
+
+    /** The person's own token for a database, in a header of its own beside its kind, or null. It is read here, handed to
+     *  the session it opens, which says whether that database takes one, and kept, logged and answered nowhere. */
+    private static com.legend.caller.@com.legend.base.Nullable DatabaseToken token(Exchange exchange) {
+        for (com.legend.executionplan.DatabaseType type : com.legend.executionplan.DatabaseType.values()) {
+            String database = type.name();
+            String token = exchange.header(com.legend.caller.DatabaseToken.header(database));
+            String kind = exchange.header(com.legend.caller.DatabaseToken.kindHeader(database));
+            if (token == null && kind == null) {
+                continue;
+            }
+            if (token == null || token.strip().isEmpty() || kind == null) {
+                throw new LiteV1Api.MalformedRequest("a " + database + " token is sent in "
+                        + com.legend.caller.DatabaseToken.header(database) + ", and its kind in "
+                        + com.legend.caller.DatabaseToken.kindHeader(database) + ": one of them alone is no sign-in");
+            }
+            return new com.legend.caller.DatabaseToken(database, kind, token.strip());
+        }
+        return null;
+    }
+
+    /** {@code POST /api/lite/v1/deployment/run} ({@link CommandRun#answer}). */
+    private final class CommandHandler implements RouteHandler {
+        @Override
+        public void handle(Exchange exchange) throws IOException {
+            addCorsHeaders(exchange);
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
+                return;
+            }
+            String body;
+            try (InputStream in = exchange.body()) {
+                body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            LiteV1Api.Response response = Streamed.of(exchange);
+            respond(exchange, LiteV1Api.answer(() -> {
+                if (!"POST".equals(exchange.method()) || !exchange.path().equals("/api/lite/v1/deployment/run")) {
+                    throw new LiteV1Api.MalformedRequest("a deployment's command is run by POST /api/lite/v1/deployment/run, not "
+                            + exchange.method() + " " + exchange.path());
+                }
+                try (com.legend.caller.Caller who = asking(kerberos, exchange)) {
+                    return CommandRun.answer(body, somebody(who, "a command is run as the person who asks for it"), sent,
+                            response.control());
+                }
+            }), response);
+        }
+    }
+
+    /** {@code PUT /api/lite/v1/deployment/files/<sha256>}: a file sent for a load, its bytes the body, kept for its sender
+     *  alone until the run that names it ({@link SentFiles}). */
+    private final class FileHandler implements RouteHandler {
+        @Override
+        public void handle(Exchange exchange) throws IOException {
+            addCorsHeaders(exchange);
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
+                return;
+            }
+            String digest = exchange.path().substring(FILES.length());
+            LiteV1Api.Answer answer;
+            try (com.legend.caller.Caller who = asking(kerberos, exchange)) {
+                answer = LiteV1Api.answer(() -> {
+                    if (!"PUT".equals(exchange.method()) || !digest.matches("[0-9a-f]{64}")) {
+                        throw new LiteV1Api.MalformedRequest("a load's file is sent by PUT " + FILES + "<the SHA-256 of its"
+                                + " bytes, in lowercase hex>, not " + exchange.method() + " " + exchange.path());
+                    }
+                    somebody(who, "a file is kept for the person who sends it");
+                    return "{}";
+                });
+                if (answer.status() == 200 && who != null) {
+                    // read once it is known whose it is, and here: a body that stops coming, or is over the transport's
+                    // limit, is the transport's to answer
+                    try (InputStream bytes = exchange.body()) {
+                        if (!sent.keep(who, digest, bytes)) {
+                            answer = LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "the bytes sent are not those of the SHA-256 "
+                                    + digest);
+                        }
+                    }
+                }
+            } catch (LiteV1Api.MalformedRequest e) {
+                // who asks could not be read
+                answer = LiteV1Api.refusal(e).answer();
+            }
+            respond(exchange, answer, Streamed.of(exchange));
+        }
+    }
+
+    /** {@code POST /api/lite/v1/deployment/link}: a link by which a page sends a load's file to S3 ({@link UploadLinks}). */
+    private final class LinkHandler implements RouteHandler {
+        @Override
+        public void handle(Exchange exchange) throws IOException {
+            addCorsHeaders(exchange);
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
+                return;
+            }
+            String body;
+            try (InputStream in = exchange.body()) {
+                body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            respond(exchange, LiteV1Api.answer(() -> {
+                if (!"POST".equals(exchange.method()) || !exchange.path().equals("/api/lite/v1/deployment/link")) {
+                    throw new LiteV1Api.MalformedRequest("a link to send a load's file by is asked for by POST"
+                            + " /api/lite/v1/deployment/link, not " + exchange.method() + " " + exchange.path());
+                }
+                if (uploads == null) {
+                    throw new LiteV1Api.MalformedRequest("this server gives no link to send a file by: it was started without"
+                            + " --uploads");
+                }
+                try (com.legend.caller.Caller who = asking(kerberos, exchange)) {
+                    return uploads.answer(body, known(who, "a link is given to a person the server knows"));
+                }
+            }), Streamed.of(exchange));
+        }
+    }
+
+    /** {@code who}, whose request showed who they are or carried their token for a database, which judges it as it is
+     *  opened; else refused, {@code why} said first. */
+    private static com.legend.caller.Caller somebody(com.legend.caller.@com.legend.base.Nullable Caller who, String why) {
+        return who != null && who.sender() != null ? who : known(who, why);
+    }
+
+    /** {@code who}, whose request showed who they are; else refused, {@code why} said first. */
+    private static com.legend.caller.Caller known(com.legend.caller.@com.legend.base.Nullable Caller who, String why) {
+        if (who == null || !who.known()) {
+            throw new com.legend.error.NotSignedIn(why + ", and " + (who == null
+                    ? NO_TICKET : who.unproven()), false);
+        }
+        return who;
     }
 
     /** Lite's {@code user} operation: {@code {user}}, who the store keeps saved queries for -- its user, the owner of
@@ -759,7 +978,27 @@ public class LegendHttpServer {
         exchange.header("Access-Control-Allow-Origin", origin);
         exchange.header("Vary", "Origin");
         exchange.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        exchange.header("Access-Control-Allow-Headers", "Content-Type");
+        exchange.header("Access-Control-Allow-Headers", "Content-Type" + tokenHeadersAsked(exchange));
+    }
+
+    /** The headers of a person's token for a database that a page asks to send: on a route that opens one, or keeps a file
+     *  for its sender, and on no other. */
+    private static String tokenHeadersAsked(Exchange exchange) {
+        String asked = exchange.header("Access-Control-Request-Headers");
+        if (asked == null || !exchange.path().startsWith(FILES) && !RUNS.contains(exchange.path())) {
+            return "";
+        }
+        List<String> names = List.of(asked.toLowerCase(java.util.Locale.ROOT).split("[ ,]+"));
+        StringBuilder may = new StringBuilder();
+        for (com.legend.executionplan.DatabaseType type : com.legend.executionplan.DatabaseType.values()) {
+            for (String header : List.of(com.legend.caller.DatabaseToken.header(type.name()),
+                    com.legend.caller.DatabaseToken.kindHeader(type.name()))) {
+                if (names.contains(header.toLowerCase(java.util.Locale.ROOT))) {
+                    may.append(", ").append(header);
+                }
+            }
+        }
+        return may.toString();
     }
 
     /** The request's body as text, each line ended by a line feed (the LSP's and the diagram's routes: lite's own
@@ -841,7 +1080,8 @@ public class LegendHttpServer {
             legend-lite server: [PORT] [--query-store DIR] [--sources DIR]... [--engine NAME] [--query-log FILE]
                                 [--write-stall SECONDS] [--keep-alive SECONDS] [--max-queries N] [--max-control N]
                                 [--max-body MIB] [--stop-wait SECONDS] [--run-deadline SECONDS]
-                                [--busy-wait SECONDS] [--duckdb-library FILE] [--help]
+                                [--busy-wait SECONDS] [--kerberos-keytab FILE] [--kerberos-principal NAME]
+                                [--uploads FILE] [--duckdb-library FILE] [--help]
               PORT                the port to listen on (or $PORT; 8080 by default)
               --query-store DIR   the saved queries' directory (DataCube's saved pages in DIR/dataCube)
               --sources DIR       a folder a model's file: sources may read, repeatable (or $LEGEND_LITE_SOURCE_DIRS,
@@ -882,21 +1122,49 @@ public class LegendHttpServer {
                                   run's start, for the whole run). (600 by default; 1 to 86400)
               --busy-wait SECONDS how long a request of lite's own API waits for a database kept open that other
                                   requests hold (an in-memory database, or every connection of a server's pool)
-                                  before it is refused: a 503, kind busy, with Retry-After (1 by default; 0 to
-                                  3600, 0 refusing at once). A request at legend-engine's door is never refused so:
+                                  before it is refused: a 503, kind busy, with Retry-After: 1 (30 by default; 0
+                                  to 3600, 0 refusing at once). A request at legend-engine's door is never refused so:
                                   it waits its turn, until its run is stopped
+              --kerberos-keytab FILE
+                                  the server's own Kerberos key (HTTP/<its name>), alone in FILE: with it a query on a
+                                  Postgres connection that says auth: DelegatedKerberos runs as the person who sent it,
+                                  signed in with the ticket their request hands on (Authorization: Negotiate). Without
+                                  one such a query is refused
+              --kerberos-principal NAME
+                                  the account that key signs in as at the company's login server
+                                  (HTTP/lite.example.com@EXAMPLE.COM): a person who hands no ticket on is then served
+                                  too, on the databases the login server lists for this account (postgres/<its host>;
+                                  Windows: "Trust this user for delegation to specified services only"). Without it
+                                  the server signs in nowhere
+              --uploads FILE      where a page sends a load's files for Snowflake to read: FILE says the S3 bucket, its
+                                  region, the folder in it, the address Snowflake reads that folder at (address =
+                                  @db.schema.stage) and a key (keyId, secretKey, and sessionToken where it has one) that
+                                  may put files there and do nothing else, each a line name = value: a secret, for the
+                                  server's own user alone to read. A person signed in by Kerberos is then given a link
+                                  for one file at a time (POST /api/lite/v1/deployment/link); without FILE nobody is
               --duckdb-library FILE
                                   DuckDB's C library, through which the server reads every DuckDB database: the
                                   native library DuckDB's JDBC jar carries for this platform
                                   (libduckdb_java.so_linux_amd64 and its kin; `bazel run //core:server` names it).
                                   None given, the file of that name beside the server's jar; with neither, a query on
                                   DuckDB is refused by name
-            A DuckDB database file a connection names is kept open between requests, read-only while the server only
-            reads it, until no request has used it for 10 minutes, more than 64 databases are kept (the one unused
-            longest is let go first) or the process ends: while it is kept no other program can write it (one may
-            read it, except while the server writes it or a read it began during a write is open), and a file
-            replaced on disk is read as it was until it is let go. A file kept open has DuckDB's own memory limit,
-            not the share an in-memory database is given.
+            legend-lite load --help says how to land a delivery's files on a deployment's history target,
+            legend-lite refresh --help how to land an ingest's materialized views there, legend-lite rights --help how to
+            print the rights that each account of a deployment needs, and legend-lite check --help how to count what breaks
+            a data quality rule: none of them starts a server.
+            A DuckDB database file a connection names is kept open between requests, to read and write, until no
+            request has used it for 10 minutes, more than 64 databases are kept (the one unused longest is let go
+            first) or the process ends: while it is kept no other program can open it, and a file replaced on disk
+            is read as it was until it is let go. Requests use the file at the same time; a write that another's
+            clashed with (both changed one row) is run again, 6 times at the most, and refused after that. A file the
+            server may not write is opened to read only, and other programs may read it too. A file kept open has
+            DuckDB's own memory limit, not the share an in-memory database is given.
+            Snowflake is opened as the person asking, by a token of theirs that the request carries (X-Snowflake-Token,
+            and its kind, OAUTH or PROGRAMMATIC_ACCESS_TOKEN, in X-Snowflake-Token-Type), and never by a key the model
+            names. It is kept and logged nowhere. Put https in front of a server that other machines reach. The server
+            needs Snowflake's JDBC driver beside its jar, and a Java started with
+            --add-opens=java.base/java.nio=ALL-UNNAMED.
+
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";
@@ -936,12 +1204,22 @@ public class LegendHttpServer {
 
     public void start() {
         transport.start();
+        if (kerberos != null) {
+            kerberos.start();
+        }
         System.out.println("Legend HTTP server started on port " + transport.port());
     }
 
     /** Stopped: its connections closed, its handlers interrupted and waited for ({@link Transport#stop}). */
     public void stop() {
-        transport.stop();
+        try {
+            transport.stop();
+        } finally {
+            sent.close();
+            if (kerberos != null) {
+                kerberos.close();
+            }
+        }
     }
 
     public int getPort() {
@@ -954,6 +1232,30 @@ public class LegendHttpServer {
      *  the transport module's ({@code com.legend.server.jetty.Main}, the serving path's step 2, 2026-12-12), which
      *  calls this with its own {@code transport}: the core names none. */
     public static void launch(String[] args, Transport.Maker transport) throws IOException {
+        if (GenerateJavaCommand.asked(args)) {
+            System.exit(GenerateJavaCommand.run(args, System.out, System.err));
+            return;
+        }
+        if (LoadCommand.asked(args)) {
+            System.exit(LoadCommand.run(args, System.getenv(), System.out, System.err));
+            return;
+        }
+        if (DeployCommand.asked(args)) {
+            System.exit(DeployCommand.run(args, System.getenv(), System.out, System.err));
+            return;
+        }
+        if (RefreshCommand.asked(args)) {
+            System.exit(RefreshCommand.run(args, System.getenv(), System.out, System.err));
+            return;
+        }
+        if (RightsCommand.asked(args)) {
+            System.exit(RightsCommand.run(args, System.out, System.err));
+            return;
+        }
+        if (CheckCommand.asked(args)) {
+            System.exit(CheckCommand.run(args, System.getenv(), System.out, System.err));
+            return;
+        }
         Mount mount;
         try {
             mount = configured(engineOf(args));
@@ -964,6 +1266,15 @@ public class LegendHttpServer {
             return;
         }
         serve(args, mount, transport);
+    }
+
+    /** DuckDB's C library read from {@code library}, refused by name where there is no such file. */
+    static void useLibrary(String library) {
+        java.nio.file.Path file = java.nio.file.Path.of(library).toAbsolutePath();
+        if (!java.nio.file.Files.isRegularFile(file)) {
+            throw new IllegalArgumentException("--duckdb-library " + library + ": no such file");
+        }
+        System.setProperty("legend.duckdb.library", file.toString());
     }
 
     /** The engine the startup settings name: {@code --engine NAME} of {@code args}, else none. */
@@ -1024,6 +1335,9 @@ public class LegendHttpServer {
         String runDeadline = null;
         String busyWait = null;
         String library = null;
+        String keytab = null;
+        String principal = null;
+        String uploads = null;
         for (int i = 0; i < args.length; i++) {
             if ("--help".equals(args[i]) || "-h".equals(args[i])) {
                 System.out.println(USAGE);
@@ -1065,6 +1379,12 @@ public class LegendHttpServer {
                 // the in-process database's C library (the serving path's step 8f, 2026-12-14): its connector loads it
                 // on the first session that needs it, from the file the property names
                 library = args[++i];
+            } else if ("--kerberos-keytab".equals(args[i]) && i + 1 < args.length) {
+                keytab = args[++i];
+            } else if ("--kerberos-principal".equals(args[i]) && i + 1 < args.length) {
+                principal = args[++i];
+            } else if ("--uploads".equals(args[i]) && i + 1 < args.length) {
+                uploads = args[++i];
             } else if ("--query-log".equals(args[i]) && i + 1 < args.length) {
                 // the query log (step 9's S11, 2026-11-30): the planner's typed observer heard by the server, which
                 // owns the file; off unless named
@@ -1083,11 +1403,7 @@ public class LegendHttpServer {
         }
 
         if (library != null) {
-            java.nio.file.Path file = java.nio.file.Path.of(library).toAbsolutePath();
-            if (!java.nio.file.Files.isRegularFile(file)) {
-                throw new IllegalArgumentException("--duckdb-library " + library + ": no such file");
-            }
-            System.setProperty("legend.duckdb.library", file.toString());
+            useLibrary(library);
         }
         String bind = System.getenv("LEGEND_LITE_BIND");
         java.net.InetAddress address = bind == null || bind.strip().isEmpty()
@@ -1111,7 +1427,7 @@ public class LegendHttpServer {
             server = new LegendHttpServer(Origins.fromEnv(System.getenv("LEGEND_LITE_ALLOWED_ORIGINS")), queryStore,
                     sources, mount,
                     transport.at(new Transport.Listen(address, port, Transport.Listen.stall(writeStall),
-                            Transport.Listen.keepAlive(keepAlive), limits)), busy);
+                            Transport.Listen.keepAlive(keepAlive), limits)), busy, keytab, principal, uploads);
         } catch (IllegalArgumentException refused) {
             // a startup setting that names no folder, a --write-stall that is no whole number of seconds from 1 to
             // 29, a --keep-alive out of its range, a limit out of its range, or a --busy-wait out of its: refused by

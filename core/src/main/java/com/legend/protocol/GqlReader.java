@@ -3,7 +3,7 @@
 
 package com.legend.protocol;
 
-import com.legend.json.Json;
+import com.legend.json.JsonCursor;
 import com.legend.protocol.spec.Gql;
 
 import java.util.List;
@@ -13,143 +13,443 @@ import java.util.function.Function;
 /**
  * The GraphQL AST wire read back -- the mirror of {@link GqlEmitter}, rule for rule: a bare-selection
  * operation has no {@code type}, an object type's {@code directives} is always empty, an input value
- * carries {@code defaultValue} only when it has one.
+ * carries {@code defaultValue} only when it has one. Each object is one switch over its fields ({@link Fields}).
  */
 final class GqlReader {
 
     private GqlReader() {
     }
 
-    static Gql.Document document(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL document");
-        w.constant("_type", "executableDocument");
-        return w.done(new Gql.Document(w.list("definitions", GqlReader::definition)));
+    /** The document, its object open. */
+    static Gql.Document document(Fields w) {
+        w.type("executableDocument");
+        List<Gql.Definition> definitions = null;
+        for (String k; (k = w.next()) != null; ) {
+            if (k.equals("definitions")) {
+                definitions = w.list(GqlReader::definition);
+            } else {
+                throw w.unknown();
+            }
+        }
+        return new Gql.Document(w.need(definitions, "definitions"));
     }
 
-    private static final Map<String, Function<Wire, Gql.Definition>> DEFINITIONS = Map.of(
+    private static final Map<String, Function<Fields, Gql.Definition>> DEFINITIONS = Map.of(
             "operationDefinition", GqlReader::operation,
-            "fragmentDefinition", w -> new Gql.Fragment(w.str("name"), w.str("typeCondition"),
-                    directives(w), selections(w, "selectionSet")),
+            "fragmentDefinition", GqlReader::fragment,
             "objectTypeDefinition", GqlReader::objectType,
-            "schemaDefinition", w -> new Gql.SchemaDef(directives(w),
-                    w.list("rootOperationTypeDefinitions", GqlReader::rootOp)),
-            "directiveDefinition", w -> new Gql.DirectiveDef(w.str("name"),
-                    w.list("argumentDefinitions", GqlReader::inputValue),
-                    w.strings("executableLocation"), w.strings("typeSystemLocation")),
-            "scalarTypeDefinition", w -> new Gql.ScalarType(w.str("name"), directives(w)),
-            "interfaceTypeDefinition", w -> new Gql.InterfaceType(w.str("name"), directives(w),
-                    w.list("fields", GqlReader::fieldDef), w.strings("_implements")),
-            "unionTypeDefinition", w -> new Gql.UnionType(w.str("name"), directives(w), w.strings("members")),
-            "enumTypeDefinition", w -> new Gql.EnumType(w.str("name"), directives(w),
-                    w.list("values", GqlReader::enumValueDef)),
-            "inputObjectTypeDefinition", w -> new Gql.InputObjectType(w.str("name"), directives(w),
-                    w.list("fields", GqlReader::inputValue)));
+            "schemaDefinition", GqlReader::schema,
+            "directiveDefinition", GqlReader::directiveDef,
+            "scalarTypeDefinition", GqlReader::scalarType,
+            "interfaceTypeDefinition", GqlReader::interfaceType,
+            "unionTypeDefinition", GqlReader::unionType,
+            "enumTypeDefinition", GqlReader::enumType,
+            "inputObjectTypeDefinition", GqlReader::inputObjectType);
 
-    private static Gql.Definition definition(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL definition");
-        return w.done(Wire.rule(DEFINITIONS, w.type(), "GraphQL definition").apply(w));
+    private static Gql.Definition definition(JsonCursor c) {
+        Fields w = Fields.open(c, "GraphQL definition");
+        return w.read(DEFINITIONS, w.type(), "GraphQL definition");
     }
 
-    private static Gql.Definition operation(Wire w) {
-        return new Gql.Operation(w.optStr("type"), w.optStr("name"), w.list("variables", GqlReader::variableDef),
-                directives(w), selections(w, "selectionSet"));
+    private static Gql.Definition operation(Fields w) {
+        String type = null;
+        String name = null;
+        List<Gql.VariableDef> variables = null;
+        List<Gql.Directive> directives = null;
+        List<Gql.Selection> selections = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "type" -> type = w.str();
+                case "name" -> name = w.str();
+                case "variables" -> variables = w.list(GqlReader::variableDef);
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "selectionSet" -> selections = w.list(GqlReader::selection);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.Operation(type, name, w.need(variables, "variables"), w.need(directives, "directives"),
+                w.need(selections, "selectionSet"));
     }
 
-    private static Gql.Definition objectType(Wire w) {
-        w.emptyArray("directives");
-        return new Gql.ObjectType(w.str("name"), w.list("fields", GqlReader::fieldDef), w.strings("_implements"));
+    private static Gql.Definition fragment(Fields w) {
+        String name = null;
+        String typeCondition = null;
+        List<Gql.Directive> directives = null;
+        List<Gql.Selection> selections = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "typeCondition" -> typeCondition = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "selectionSet" -> selections = w.list(GqlReader::selection);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.Fragment(w.need(name, "name"), w.need(typeCondition, "typeCondition"),
+                w.need(directives, "directives"), w.need(selections, "selectionSet"));
     }
 
-    private static Gql.RootOp rootOp(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL root operation");
-        return w.done(new Gql.RootOp(w.str("operationType"), w.str("type")));
+    private static Gql.Definition objectType(Fields w) {
+        boolean directives = false;
+        String name = null;
+        List<Gql.FieldDef> fields = null;
+        List<String> implementsList = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "directives" -> {
+                    w.emptyArray();
+                    directives = true;
+                }
+                case "name" -> name = w.str();
+                case "fields" -> fields = w.list(GqlReader::fieldDef);
+                case "_implements" -> implementsList = w.strings();
+                default -> throw w.unknown();
+            }
+        }
+        w.need(directives, "directives");
+        return new Gql.ObjectType(w.need(name, "name"), w.need(fields, "fields"),
+                w.need(implementsList, "_implements"));
     }
 
-    private static Gql.EnumValueDef enumValueDef(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL enum value");
-        return w.done(new Gql.EnumValueDef(w.str("value"), directives(w)));
+    private static Gql.Definition schema(Fields w) {
+        List<Gql.Directive> directives = null;
+        List<Gql.RootOp> rootOps = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "rootOperationTypeDefinitions" -> rootOps = w.objects("GraphQL root operation",
+                        GqlReader::rootOp);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.SchemaDef(w.need(directives, "directives"), w.need(rootOps, "rootOperationTypeDefinitions"));
     }
 
-    private static Gql.FieldDef fieldDef(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL field definition");
-        return w.done(new Gql.FieldDef(w.str("name"), typeRef(w.take("type")),
-                w.list("argumentDefinitions", GqlReader::inputValue), directives(w)));
+    private static Gql.Definition directiveDef(Fields w) {
+        String name = null;
+        List<Gql.InputValueDef> args = null;
+        List<String> executable = null;
+        List<String> typeSystem = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "argumentDefinitions" -> args = w.list(GqlReader::inputValue);
+                case "executableLocation" -> executable = w.strings();
+                case "typeSystemLocation" -> typeSystem = w.strings();
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.DirectiveDef(w.need(name, "name"), w.need(args, "argumentDefinitions"),
+                w.need(executable, "executableLocation"), w.need(typeSystem, "typeSystemLocation"));
     }
 
-    private static Gql.InputValueDef inputValue(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL input value");
-        Json.Node dv = w.opt("defaultValue");
-        return w.done(new Gql.InputValueDef(w.str("name"), typeRef(w.take("type")),
-                dv == null ? null : value(dv), directives(w)));
+    private static Gql.Definition scalarType(Fields w) {
+        String name = null;
+        List<Gql.Directive> directives = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.ScalarType(w.need(name, "name"), w.need(directives, "directives"));
     }
 
-    private static Gql.VariableDef variableDef(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL variable definition");
-        Json.Node dv = w.opt("defaultValue");
-        w.emptyArray("directives");
-        return w.done(new Gql.VariableDef(w.str("name"), typeRef(w.take("type")), dv == null ? null : value(dv)));
+    private static Gql.Definition interfaceType(Fields w) {
+        String name = null;
+        List<Gql.Directive> directives = null;
+        List<Gql.FieldDef> fields = null;
+        List<String> implementsList = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "fields" -> fields = w.list(GqlReader::fieldDef);
+                case "_implements" -> implementsList = w.strings();
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.InterfaceType(w.need(name, "name"), w.need(directives, "directives"), w.need(fields, "fields"),
+                w.need(implementsList, "_implements"));
     }
 
-    private static List<Gql.Selection> selections(Wire w, String key) {
-        return w.list(key, GqlReader::selection);
+    private static Gql.Definition unionType(Fields w) {
+        String name = null;
+        List<Gql.Directive> directives = null;
+        List<String> members = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "members" -> members = w.strings();
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.UnionType(w.need(name, "name"), w.need(directives, "directives"), w.need(members, "members"));
     }
 
-    private static Gql.Selection selection(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL selection");
+    private static Gql.Definition enumType(Fields w) {
+        String name = null;
+        List<Gql.Directive> directives = null;
+        List<Gql.EnumValueDef> values = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "values" -> values = w.objects("GraphQL enum value", GqlReader::enumValueDef);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.EnumType(w.need(name, "name"), w.need(directives, "directives"), w.need(values, "values"));
+    }
+
+    private static Gql.Definition inputObjectType(Fields w) {
+        String name = null;
+        List<Gql.Directive> directives = null;
+        List<Gql.InputValueDef> fields = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "fields" -> fields = w.list(GqlReader::inputValue);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.InputObjectType(w.need(name, "name"), w.need(directives, "directives"),
+                w.need(fields, "fields"));
+    }
+
+    private static Gql.RootOp rootOp(Fields w) {
+        String operationType = null;
+        String type = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "operationType" -> operationType = w.str();
+                case "type" -> type = w.str();
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.RootOp(w.need(operationType, "operationType"), w.need(type, "type"));
+    }
+
+    private static Gql.EnumValueDef enumValueDef(Fields w) {
+        String value = null;
+        List<Gql.Directive> directives = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "value" -> value = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.EnumValueDef(w.need(value, "value"), w.need(directives, "directives"));
+    }
+
+    private static Gql.FieldDef fieldDef(JsonCursor c) {
+        return Fields.open(c, "GraphQL field definition").read(w -> {
+            String name = null;
+            Gql.TypeRef type = null;
+            List<Gql.InputValueDef> args = null;
+            List<Gql.Directive> directives = null;
+            for (String k; (k = w.next()) != null; ) {
+                switch (k) {
+                    case "name" -> name = w.str();
+                    case "type" -> type = typeRef(w.value());
+                    case "argumentDefinitions" -> args = w.list(GqlReader::inputValue);
+                    case "directives" -> directives = w.list(GqlReader::directive);
+                    default -> throw w.unknown();
+                }
+            }
+            return new Gql.FieldDef(w.need(name, "name"), w.need(type, "type"), w.need(args, "argumentDefinitions"),
+                    w.need(directives, "directives"));
+        });
+    }
+
+    private static Gql.InputValueDef inputValue(JsonCursor c) {
+        return Fields.open(c, "GraphQL input value").read(w -> {
+            String name = null;
+            Gql.TypeRef type = null;
+            Gql.Value defaultValue = null;
+            List<Gql.Directive> directives = null;
+            for (String k; (k = w.next()) != null; ) {
+                switch (k) {
+                    case "name" -> name = w.str();
+                    case "type" -> type = typeRef(w.value());
+                    case "defaultValue" -> defaultValue = value(w.value());
+                    case "directives" -> directives = w.list(GqlReader::directive);
+                    default -> throw w.unknown();
+                }
+            }
+            return new Gql.InputValueDef(w.need(name, "name"), w.need(type, "type"), defaultValue,
+                    w.need(directives, "directives"));
+        });
+    }
+
+    private static Gql.VariableDef variableDef(JsonCursor c) {
+        return Fields.open(c, "GraphQL variable definition").read(w -> {
+            String name = null;
+            Gql.TypeRef type = null;
+            Gql.Value defaultValue = null;
+            boolean directives = false;
+            for (String k; (k = w.next()) != null; ) {
+                switch (k) {
+                    case "name" -> name = w.str();
+                    case "type" -> type = typeRef(w.value());
+                    case "defaultValue" -> defaultValue = value(w.value());
+                    case "directives" -> {
+                        w.emptyArray();
+                        directives = true;
+                    }
+                    default -> throw w.unknown();
+                }
+            }
+            w.need(directives, "directives");
+            return new Gql.VariableDef(w.need(name, "name"), w.need(type, "type"), defaultValue);
+        });
+    }
+
+    private static Gql.Selection selection(JsonCursor c) {
+        Fields w = Fields.open(c, "GraphQL selection");
         String type = w.type();
         if ("field".equals(type)) {
-            return w.done(new Gql.Field(w.optStr("alias"), w.str("name"), arguments(w, "arguments"), directives(w),
-                    selections(w, "selectionSet")));
+            return w.read(GqlReader::field);
         }
         if ("fragmentSpread".equals(type)) {
-            return w.done(new Gql.FragmentSpread(w.str("name"), directives(w)));
+            return w.read(GqlReader::fragmentSpread);
         }
-        throw Wire.refuse("no reader rule for GraphQL selection _type '" + type + "'");
+        throw w.refuseHere("no reader rule for GraphQL selection _type '" + type + "'");
     }
 
-    private static List<Gql.Argument> arguments(Wire w, String key) {
-        return w.list(key, GqlReader::argument);
+    private static Gql.Selection field(Fields w) {
+        String alias = null;
+        String name = null;
+        List<Gql.Argument> arguments = null;
+        List<Gql.Directive> directives = null;
+        List<Gql.Selection> selections = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "alias" -> alias = w.str();
+                case "name" -> name = w.str();
+                case "arguments" -> arguments = w.objects("GraphQL argument", GqlReader::argument);
+                case "directives" -> directives = w.list(GqlReader::directive);
+                case "selectionSet" -> selections = w.list(GqlReader::selection);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.Field(alias, w.need(name, "name"), w.need(arguments, "arguments"),
+                w.need(directives, "directives"), w.need(selections, "selectionSet"));
     }
 
-    private static Gql.Argument argument(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL argument");
-        return w.done(new Gql.Argument(w.str("name"), value(w.take("value"))));
+    private static Gql.Selection fragmentSpread(Fields w) {
+        String name = null;
+        List<Gql.Directive> directives = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "directives" -> directives = w.list(GqlReader::directive);
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.FragmentSpread(w.need(name, "name"), w.need(directives, "directives"));
     }
 
-    private static List<Gql.Directive> directives(Wire w) {
-        return w.list("directives", GqlReader::directive);
+    private static Gql.Argument argument(Fields w) {
+        String name = null;
+        Gql.Value value = null;
+        for (String k; (k = w.next()) != null; ) {
+            switch (k) {
+                case "name" -> name = w.str();
+                case "value" -> value = value(w.value());
+                default -> throw w.unknown();
+            }
+        }
+        return new Gql.Argument(w.need(name, "name"), w.need(value, "value"));
     }
 
-    private static Gql.Directive directive(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL directive");
-        return w.done(new Gql.Directive(w.str("name"), arguments(w, "arguments")));
+    private static Gql.Directive directive(JsonCursor c) {
+        return Fields.open(c, "GraphQL directive").read(w -> {
+            String name = null;
+            List<Gql.Argument> arguments = null;
+            for (String k; (k = w.next()) != null; ) {
+                switch (k) {
+                    case "name" -> name = w.str();
+                    case "arguments" -> arguments = w.objects("GraphQL argument", GqlReader::argument);
+                    default -> throw w.unknown();
+                }
+            }
+            return new Gql.Directive(w.need(name, "name"), w.need(arguments, "arguments"));
+        });
     }
 
-    private static Gql.TypeRef typeRef(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL type reference");
+    private static Gql.TypeRef typeRef(JsonCursor c) {
+        Fields w = Fields.open(c, "GraphQL type reference");
         String type = w.type();
-        if ("namedTypeReference".equals(type)) {
-            return w.done(new Gql.NamedType(w.str("name"), w.bool("nullable")));
+        boolean named = "namedTypeReference".equals(type);
+        if (!named && !"listTypeReference".equals(type)) {
+            throw w.refuseHere("no reader rule for GraphQL type reference _type '" + type + "'");
         }
-        if ("listTypeReference".equals(type)) {
-            return w.done(new Gql.ListType(typeRef(w.take("itemType")), w.bool("nullable")));
-        }
-        throw Wire.refuse("no reader rule for GraphQL type reference _type '" + type + "'");
+        return w.read(t -> {
+            String name = null;
+            Gql.TypeRef item = null;
+            Boolean nullable = null;
+            for (String k; (k = t.next()) != null; ) {
+                switch (k) {
+                    case "name" -> {
+                        if (!named) {
+                            throw t.unknown();
+                        }
+                        name = t.str();
+                    }
+                    case "itemType" -> {
+                        if (named) {
+                            throw t.unknown();
+                        }
+                        item = typeRef(t.value());
+                    }
+                    case "nullable" -> nullable = t.bool();
+                    default -> throw t.unknown();
+                }
+            }
+            boolean n = t.need(nullable, "nullable");
+            return named ? new Gql.NamedType(t.need(name, "name"), n) : new Gql.ListType(t.need(item, "itemType"), n);
+        });
     }
 
-    private static final Map<String, Function<Wire, Gql.Value>> VALUES = Map.of(
-            "intValue", w -> new Gql.IntValue(w.lng("value")),
-            "floatValue", w -> new Gql.FloatValue(w.dbl("value")),
-            "stringValue", w -> new Gql.StringValue(w.str("value")),
-            "booleanValue", w -> new Gql.BooleanValue(w.bool("value")),
-            "nullValue", w -> new Gql.NullValue(),
-            "enumValue", w -> new Gql.EnumValue(w.str("value")),
-            "variable", w -> new Gql.VariableRef(w.str("name")),
-            "listValue", w -> new Gql.ListValue(w.list("values", GqlReader::value)),
-            "objectValue", w -> new Gql.ObjectValue(arguments(w, "fields")));
+    private static final Map<String, Function<Fields, Gql.Value>> VALUES = Map.of(
+            "intValue", w -> one(w, "value", f -> new Gql.IntValue(f.lng())),
+            "floatValue", w -> one(w, "value", f -> new Gql.FloatValue(f.dbl())),
+            "stringValue", w -> one(w, "value", f -> new Gql.StringValue(f.str())),
+            "booleanValue", w -> one(w, "value", f -> new Gql.BooleanValue(f.bool())),
+            "nullValue", GqlReader::nullValue,
+            "enumValue", w -> one(w, "value", f -> new Gql.EnumValue(f.str())),
+            "variable", w -> one(w, "name", f -> new Gql.VariableRef(f.str())),
+            "listValue", w -> one(w, "values", f -> new Gql.ListValue(f.list(GqlReader::value))),
+            "objectValue", w -> one(w, "fields",
+                    f -> new Gql.ObjectValue(f.objects("GraphQL argument", GqlReader::argument))));
 
-    private static Gql.Value value(Json.Node node) {
-        Wire w = Wire.of(node, "GraphQL value");
-        return w.done(Wire.rule(VALUES, w.type(), "GraphQL value").apply(w));
+    /** A value of one field, {@code key}, read by {@code read}. */
+    private static Gql.Value one(Fields w, String key, Function<Fields, Gql.Value> read) {
+        Gql.Value out = null;
+        for (String k; (k = w.next()) != null; ) {
+            if (k.equals(key)) {
+                out = read.apply(w);
+            } else {
+                throw w.unknown();
+            }
+        }
+        return w.need(out, key);
+    }
+
+    private static Gql.Value nullValue(Fields w) {
+        if (w.next() != null) {
+            throw w.unknown();
+        }
+        return new Gql.NullValue();
+    }
+
+    private static Gql.Value value(JsonCursor c) {
+        Fields w = Fields.open(c, "GraphQL value");
+        return w.read(VALUES, w.type(), "GraphQL value");
     }
 }

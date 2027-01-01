@@ -64,8 +64,8 @@ This file is the state, the rulings and the runbook on top of those documents. I
 
 The goal is **total plan/exec separation (G4)**:
 - The plan is SQL and data only.
-- Exec runs only the plan's statements and edits no SQL at run, beyond the charter's three named forms (A3: keyed
-  regions, planned branches, declared read-backs; §5.5).
+- Exec runs only the plan's statements and edits no SQL at run, beyond the charter's four named forms (A3: keyed
+  regions, planned branches, declared read-backs, a clashed write's rerun; §5.5).
 - Data enters a database only through a load the plan carries.
 - Every compatibility spelling lives at the edge, and the product depends on no edge.
 
@@ -161,7 +161,8 @@ C, D and E pile on; the user has not ruled. Ask once at B's checkpoint; without 
 - **The matrix:** `DataDeliveryMatrixTest` (in process) and `DataDeliveryMatrixPostgresTest`. Every data kind on every
   door and every database. Its `RED` lists the expected-red cells.
 - **Exec's SQL edits:** the edits exec makes to SQL at run, pinned by `SentStatementsAreThePlansTest`. D3 and D4 went
-  with C1 and C2 (2026-11-12); what remains is the charter's three named forms (A3, §5.5).
+  with C1 and C2 (2026-11-12); what remains is the charter's named forms (A3, §5.5); the fourth, a clashed write's
+  rerun, edits nothing.
 
 **Records and sessions**
 
@@ -637,6 +638,9 @@ and the briefs' "RULED" items.
       program, and a stored function would be DDL in the user's database. So the message waits in `@legend_raise`
       and is read back after the failure.
     - H2's settings, which the database compares on a session lite did not open.
+  - (d) a clashed write's rerun (added on the user's word, 2026-12-23): DuckDB refuses the second of two writes that
+    change one row at once and rolls it back whole; exec sends the plan's own statements again from the first, six times
+    at most (`ProgramRunner.bracketed`).
   - A bound parameter is not an exception: it is a value the plan names, bound at its placeholder.
 
 ### 5.6 pure/v1 and the native protocol (2026-11-11)

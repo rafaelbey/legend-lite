@@ -56,9 +56,42 @@ public record LoadSteps(List<ExecutionPlan.LoadStep> steps, Map<String, String> 
      *  sites, planned -- each one's kind, where and operands, no words (phase D's Phase 2, raises as SITES,
      *  2026-11-16; stage B's B1, 2026-11-20). */
     public static ExecutionPlan.LoadStep.Delivery.Reads reads(com.legend.sql.dialect.SqlDialect.CsvLoad load) {
-        return new ExecutionPlan.LoadStep.Delivery.Reads(load.statements(), load.after(), load.sites().stream()
-                .map(w -> new ExecutionPlan.Site(w.n(), w.kind(),
-                        w.operands().stream().map(com.legend.executionplan.Operand::of).toList())).toList());
+        return new ExecutionPlan.LoadStep.Delivery.Reads(load.statements(), load.after(), sites(load.sites()));
+    }
+
+    private static List<ExecutionPlan.Site> sites(List<com.legend.sql.dialect.RaiseSite> written) {
+        return written.stream().map(w -> new ExecutionPlan.Site(w.n(), w.kind(),
+                com.legend.executionplan.Operand.all(w.operands(), w.among()))).toList();
+    }
+
+    /** {@code file} read into the table {@code staging} makes for it: by its database's own reader from a copy the
+     *  runner keeps, or from the session its bytes are sent to; with no platform limit on its size. */
+    public static LoadSteps delivered(DataRef file, com.legend.sql.dialect.LandingInSteps.Staging staging) {
+        Builder steps = new Builder();
+        staging.make().forEach(steps::statement);
+        return steps.add(of(List.of(new ExecutionPlan.LoadStep.File(file, switch (staging.reading()) {
+            case com.legend.sql.dialect.LandingInSteps.Reading.AtItsPath p -> reads(p.load());
+            case com.legend.sql.dialect.LandingInSteps.Reading.FromTheSession s ->
+                    new ExecutionPlan.LoadStep.Delivery.Copies(s.statement(), s.then(), sites(s.sites()));
+        }, Integer.MAX_VALUE)))).build();
+    }
+
+    /** {@code file}'s bytes sent as they are to {@code place}, where a later statement reads them. */
+    public static LoadSteps sent(DataRef file, String place) {
+        return of(List.of(new ExecutionPlan.LoadStep.File(file, new ExecutionPlan.LoadStep.Delivery.Copies(place, List.of(),
+                List.of()), Integer.MAX_VALUE)));
+    }
+
+    /** {@code file}'s text as the one value of {@code write}, by which its database writes it where a later statement reads
+     *  it; {@code away}: what takes it from there. */
+    public static LoadSteps text(DataRef file, String write, String away) {
+        return of(List.of(new ExecutionPlan.LoadStep.File(file, new ExecutionPlan.LoadStep.Delivery.AsText(write, away),
+                Integer.MAX_VALUE)));
+    }
+
+    /** The file its database reads at {@code address}, in {@code format}: what the statements after it read. */
+    public static LoadSteps located(String address, @com.legend.base.Nullable String digest, DataRef.Format format) {
+        return of(List.of(new ExecutionPlan.LoadStep.Located(address, digest, format)));
     }
 
     /**

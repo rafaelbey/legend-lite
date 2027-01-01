@@ -1,0 +1,322 @@
+"&&" and "||" stop at the side that decides them, wherever they are read, as in Pure: the side after is not worked
+out, so a guard keeps what it guards from raising. The guarded side here divides by an age that is 0 in the second
+row. Read as a value: a column of a projection (and_column, or_column; three sides: three_column; under a "!":
+not_and_column) and of a relation (and_extend), a derived property as a column and in a fetch (derived_column,
+derived_fetch), a line of a class mapped in Pure, fetched, as a column and in a filter (mapped_fetch, mapped_column,
+mapped_filter), a rule's verdict in a checked fetch (rule), a lambda over a list (list_map, list_filter,
+list_exists), a sort's key (sort_key) and a group's value (group_count). Read as a test, where every database stops
+by itself: an if's (and_in_if_column), a filter's of a class (and_filter, or_filter) and of a relation
+(and_relation_filter). A group's key, read again by a filter (key_filter; with a second condition: key_filter_or,
+key_filter_and, key_of_classes), by an if (key_if) and by a sort (key_sorted): each reading is written as the key is,
+so the database knows it for the key. Where a guard is missing (n: an age and a flag that the table leaves NULL) the
+answer is the "&&"'s and the "||"'s own, a filter's rows and a column's NULL alike (missing_and_filter,
+missing_and_filter_passes, missing_flag_filter, missing_and_column, missing_or_column; no side that can raise:
+missing_no_raise). An object that is not there (o: two persons have no firm) has no value for a derived property that
+holds such an "&&" or "||", read through the link as a column, by isEmpty, by "== false", under a "!", by an if, as a
+group's key and by a count (gone_column, gone_empty, gone_false, gone_not, gone_if, gone_group, gone_count); a
+mapping's own and(...) and or(...) of a property that may be missing keep the database's NULL (mapped_and,
+mapped_and_empty).
+@@seed d
+PT|1|Ann|30
+PT|2|Bob|0
+PT|3|Cy|12
+@@model d
+###Pure
+Class s::P [ ok: ($this.age != 0) && ((100 / $this.age) > 5) ]
+{
+  id: Integer[1]; first: String[1]; age: Integer[1];
+  fine() { ($this.age != 0) && ((100 / $this.age) > 5) }: Boolean[1];
+  either() { ($this.age == 0) || ((100 / $this.age) > 5) }: Boolean[1];
+}
+Class s::T { id: Integer[1]; fine: Boolean[1]; either: Boolean[1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, FIRST VARCHAR(20), AGE INTEGER NOT NULL) )
+###Mapping
+Mapping t::M
+(
+  *s::P[sp]: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID, first: [t::DB]PT.FIRST, age: [t::DB]PT.AGE }
+)
+Mapping t::MM
+(
+  include t::M
+  *s::T: Pure { ~src s::P id: $src.id, fine: ($src.age != 0) && ((100 / $src.age) > 5), either: ($src.age == 0) || ((100 / $src.age) > 5) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+Runtime t::RTM { mappings: [ t::MM ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q d and_column t::RT
+s::P.all()->project([x|$x.id, x|($x.age != 0) && ((100 / $x.age) > 5)], ['id','ok'])
+@@a
+[1, false]
+[2, false]
+[3, true]
+@@q d or_column t::RT
+s::P.all()->project([x|$x.id, x|($x.age == 0) || ((100 / $x.age) > 5)], ['id','ok'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+@@q d three_column t::RT
+s::P.all()->project([x|$x.id, x|($x.id > 0) && ($x.age != 0) && ((100 / $x.age) > 5)], ['id','ok'])
+@@a
+[1, false]
+[2, false]
+[3, true]
+@@q d not_and_column t::RT
+s::P.all()->project([x|$x.id, x|!(($x.age != 0) && ((100 / $x.age) > 5))], ['id','ok'])
+@@a
+[1, true]
+[2, true]
+[3, false]
+@@q d and_in_if_column t::RT
+s::P.all()->project([x|$x.id, x|if(($x.age != 0) && ((100 / $x.age) > 5), |'y', |'n')], ['id','ok'])
+@@a
+[1, n]
+[2, n]
+[3, y]
+@@q d and_extend t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~ok: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))
+@@a
+[1, 30, false]
+[2, 0, false]
+[3, 12, true]
+@@q d and_filter t::RT
+s::P.all()->filter(x|($x.age != 0) && ((100 / $x.age) > 5))->project([x|$x.id], ['id'])
+@@a
+[3]
+@@q d or_filter t::RT
+s::P.all()->filter(x|($x.age == 0) || ((100 / $x.age) > 5))->project([x|$x.id], ['id'])
+@@a
+[2]
+[3]
+@@q d and_relation_filter t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->filter(r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))
+@@a
+[3, 12]
+@@q d derived_column t::RT
+s::P.all()->project([x|$x.id, x|$x.fine, x|$x.either], ['id','fine','either'])
+@@a
+[1, false, false]
+[2, false, true]
+[3, true, true]
+@@q d derived_fetch t::RT
+s::P.all()->graphFetch(#{s::P{id,fine,either}}#)->serialize(#{s::P{id,fine,either}}#)
+@@a
+[{"id":1,"fine()":false,"either()":false}]
+[{"id":2,"fine()":false,"either()":true}]
+[{"id":3,"fine()":true,"either()":true}]
+@@q d mapped_fetch t::RTM
+s::T.all()->graphFetch(#{s::T{id,fine,either}}#)->serialize(#{s::T{id,fine,either}}#)
+@@a
+[{"id":1,"fine":false,"either":false}]
+[{"id":2,"fine":false,"either":true}]
+[{"id":3,"fine":true,"either":true}]
+@@q d mapped_column t::RTM
+s::T.all()->project([x|$x.id, x|$x.fine, x|$x.either], ['id','fine','either'])
+@@a
+[1, false, false]
+[2, false, true]
+[3, true, true]
+@@q d mapped_filter t::RTM
+s::T.all()->filter(x|$x.fine)->project([x|$x.id], ['id'])
+@@a
+[3]
+@@q d rule t::RT
+s::P.all()->graphFetchChecked(#{s::P{id}}#)->serialize(#{s::P{id}}#)
+@@a
+[{"defects":[],"value":{"id":3}}]
+[{"defects":[{"id":"ok","externalId":null,"message":"Constraint :[ok] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"id":1}}]
+[{"defects":[{"id":"ok","externalId":null,"message":"Constraint :[ok] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"id":2}}]
+@@q d list_map t::RT
+[30, 0, 12]->map(a|($a != 0) && ((100 / $a) > 5))
+@@a in order
+[false]
+[false]
+[true]
+@@q d list_filter t::RT
+[30, 0, 12]->filter(a|($a != 0) && ((100 / $a) > 5))
+@@a
+[12]
+@@q d list_exists t::RT
+[30, 0, 12]->exists(a|($a != 0) && ((100 / $a) > 5))
+@@a
+[true]
+@@q d sort_key t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~ok: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->sort([~ok->descending(), ~id->ascending()])->select(~[id])
+@@a in order
+[3]
+[1]
+[2]
+@@q d group_count t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->groupBy(~[], ~n: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5) : c|$c->filter(v|$v)->size())
+@@a
+[1]
+@@q d key_filter t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne())
+@@a
+[true, 1]
+@@q d key_filter_or t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne() || ($r.n > 1))
+@@a
+[false, 2]
+[true, 1]
+@@q d key_filter_and t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age == 0) || ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne() && ($r.n > 0))
+@@a
+[true, 2]
+@@q d key_if t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->extend(~z: r|if($r.k->toOne(), |'y', |'n'))->select(~[z, n])
+@@a
+[n, 2]
+[y, 1]
+@@q d key_of_classes t::RT
+s::P.all()->groupBy([x|($x.age != 0) && ((100 / $x.age) > 5)], [agg(x|$x.id, y|$y->count())], ['k','n'])->filter(r|$r.getBoolean('k') || ($r.getInteger('n') > 1))
+@@a
+[false, 2]
+[true, 1]
+@@q d key_sorted t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->sort(~k->descending())
+@@a in order
+[true, 1]
+[false, 2]
+@@seed n
+PT|1|30|true
+PT|2|0|true
+PT|3|12|null
+PT|4|null|false
+PT|5|12|null
+@@model n
+###Pure
+Class s::P { id: Integer[1]; age: Integer[1]; flag: Boolean[1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, AGE INTEGER, FLAG BIT) )
+###Mapping
+Mapping t::M
+(
+  *s::P: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID, age: [t::DB]PT.AGE, flag: [t::DB]PT.FLAG }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q n missing_and_filter t::RT
+s::P.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))->project([x|$x.id], ['id'])
+@@a
+[2]
+[5]
+@@q n missing_and_filter_passes t::RT
+s::P.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) < 90)))->project([x|$x.id], ['id'])
+@@a
+[1]
+[2]
+@@q n missing_flag_filter t::RT
+s::P.all()->filter(x|!($x.flag && ((100 / $x.id) > 20)))->project([x|$x.id], ['id'])
+@@a
+[4]
+[5]
+@@q n missing_and_column t::RT
+s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) && ((100 / $x.id) > 20), x|$x.flag && ((100 / $x.id) > 20)], ['id','a','f'])
+@@a
+[1, true, true]
+[2, false, true]
+[3, true, null]
+[4, null, false]
+[5, false, false]
+@@q n missing_or_column t::RT
+s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) || ((100 / $x.id) > 20), x|$x.flag || ((100 / $x.id) > 20)], ['id','a','f'])
+@@a
+[1, true, true]
+[2, true, true]
+[3, true, true]
+[4, true, true]
+[5, true, null]
+@@q n missing_no_raise t::RT
+s::P.all()->filter(x|!((($x.age + 1) > 5) && ($x.id > 1)))->project([x|$x.id], ['id'])
+@@a
+[1]
+[2]
+@@seed o
+FT|10|Acme|20
+FT|11|Bobco|25
+FT|12|Cyco|50
+PT|1|30|10
+PT|2|0|11
+PT|3|12|12
+PT|4|null|null
+PT|5|12|null
+@@model o
+###Pure
+Class s::F { id: Integer[1]; name: String[1]; size: Integer[1];
+  good() { $this.name->startsWith('A') && ((100 / $this.id) > 3) }: Boolean[1];
+  either() { $this.name->startsWith('B') || ((100 / $this.id) > 9) }: Boolean[1];
+}
+Class s::P { id: Integer[1]; both: Boolean[0..1]; one: Boolean[0..1]; firm: s::F[0..1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, AGE INTEGER, FID INTEGER) Table FT (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), SIZE INTEGER) Join PF(PT.FID = FT.ID) )
+###Mapping
+Mapping t::M
+(
+  *s::F[sf]: Relational { ~mainTable [t::DB]FT id: [t::DB]FT.ID, name: [t::DB]FT.NAME, size: [t::DB]FT.SIZE }
+  *s::P[sp]: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID,
+    both: and(greaterThan([t::DB]PT.AGE, 5), greaterThan(divide(100, [t::DB]PT.ID), 20)),
+    one: or(greaterThan([t::DB]PT.AGE, 20), greaterThan(divide(100, [t::DB]PT.ID), 90)), firm[sf]: [t::DB]@PF }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q o gone_column t::RT
+s::P.all()->project([x|$x.id, x|$x.firm.good, x|$x.firm.either], ['id','g','e'])
+@@a
+[1, true, true]
+[2, false, true]
+[3, false, false]
+[4, null, null]
+[5, null, null]
+@@q o gone_empty t::RT
+s::P.all()->filter(x|$x.firm.good->isEmpty())->project([x|$x.id], ['id'])
+@@a
+[4]
+[5]
+@@q o gone_false t::RT
+s::P.all()->filter(x|$x.firm.good == false)->project([x|$x.id], ['id'])
+@@a
+[2]
+[3]
+@@q o gone_not t::RT
+s::P.all()->filter(x|!$x.firm.good->toOne())->project([x|$x.id], ['id'])
+@@a
+[2]
+[3]
+@@q o gone_if t::RT
+s::P.all()->project([x|$x.id, x|if($x.firm.good->isEmpty(), |'no firm', |'firm')], ['id','k'])
+@@a
+[1, firm]
+[2, firm]
+[3, firm]
+[4, no firm]
+[5, no firm]
+@@q o gone_group t::RT
+s::P.all()->groupBy([x|$x.firm.good], [agg(x|$x.id, y|$y->count())], ['k','n'])
+@@a
+[false, 2]
+[null, 2]
+[true, 1]
+@@q o gone_count t::RT
+s::P.all()->groupBy([], [agg(x|$x.firm.good, y|$y->count())], ['n'])
+@@a
+[3]
+@@q o mapped_and t::RT
+s::P.all()->project([x|$x.id, x|$x.both, x|$x.one], ['id','b','o'])
+@@a
+[1, true, true]
+[2, false, false]
+[3, true, false]
+[4, null, null]
+[5, false, false]
+@@q o mapped_and_empty t::RT
+s::P.all()->filter(x|$x.both->isEmpty())->project([x|$x.id], ['id'])
+@@a
+[4]

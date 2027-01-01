@@ -226,9 +226,15 @@ association ends and 5 root classes) produces **17 zero-count cells**. All 17 co
 1, and **no other cell in the battery is wrong**. The non-empty counts are all correct —
 2, 3, 4, 9 — so this is specifically the empty case, not aggregation in general.
 
-The cleanest control is `F5_TraderChildCounts`: it is the only battery service whose data
-contains no childless entity, and it is the only one that **passes**. It is deliberately
-left out of the quarantine for that reason.
+The cleanest control was `F5_TraderChildCounts`: it was the only battery service whose data
+contained no childless entity, and the only one that **passed**. It was deliberately left
+out of the quarantine for that reason until 2026-12-19. The trading desk's data (PR #343)
+gave it a childless trader: the spines pass copies `TRD-002` as `TRD-002-SP1` for the desk's
+new chains (an order's trader, a request's dealer), and the copy has no trades and no daily
+P&L. legend-engine answers 1 for both of the copy's counts, where 0 is right, and every
+other cell as expected (`engine-verdict.yml`, run 50434189139; the whole answer from a run
+by hand at the same pin, 2026-12-19), so it is quarantined beside the others. The four
+other traders' counts in its answer are the control now.
 
 **Confirmed by a second implementation.** legend-lite, given the same corpus and the same
 139 rows in DuckDB, returns 0 — agreeing with the reference evaluator on all 19 services
@@ -254,15 +260,26 @@ is what legend-engine's result implies — cannot distinguish "one child" from "
 padding row".
 
 Affected: `F0` instruments, `F1` counterparties, `F2` books, `F3` desks, `F4` sectors,
-`F6` positions — quarantined in `scripts/corpus/quarantine.py` with their CORRECT
-expectations intact. `scripts/corpus/run.py` reports them as KNOWN-FAIL and will fail the
-build if any of them starts passing, so the fix will not go unnoticed.
+`F5` traders (since 2026-12-19), `F6` positions — quarantined in
+`scripts/corpus/quarantine.py` with their CORRECT expectations intact.
+`scripts/corpus/run.py` reports them as KNOWN-FAIL and will fail the build if any of them
+starts passing, so the fix will not go unnoticed.
 
 ---
 
-## F7 — legend-lite has no `orElse`
+## F7 — legend-lite had no `orElse` (declared 2026-12-19)
 
-**Severity: missing platform function in legend-lite — RE-READ 2026-09-16: non-idiomatic corpus authoring, not a user-visible gap.**
+**CLOSED 2026-12-19.** lite declares `orElse` (`Pure.OR_ELSE__T_0_1__T_1`, its one rule the `coalesce` it is
+upstream; `OrElseTest`). The re-reading of 2026-09-16 did not hold for models: the projects under `projects/` call it
+in derived properties (the one way to discharge an optional value before arithmetic, below), and a model that called it
+anywhere did not compile on any door. Measured 2026-12-19 on Studio's compile route: the benchmark model built from
+those projects (216 calls) answered HTTP 400 on lite and compiled on legend-engine 4.145.0. The engine's core function
+library as a whole is still undecided, as the 2026-09-16 paragraph leaves it: this is one function of it.
+
+*What follows is the finding as it stood until then, kept as history: lite no longer rejects the model below, and the
+severity line and the error text are what they were.*
+
+**Severity (until 2026-12-19): missing platform function in legend-lite — RE-READ 2026-09-16: non-idiomatic corpus authoring, not a user-visible gap.**
 
 Measured across the engine checkout: `orElse` is called 121 times in 61 files, almost all
 inside the engine's own implementation code (the SQL binding compiler, the RelationalAI
@@ -392,6 +409,13 @@ question.
 Quarantined as `stress::F8_SettlementTradeDerived`.
 
 ---
+
+**The model-to-model matrix (2026-12-24).** A Pure set's transform that does not read its value from the source alone, `if($src.notional > x, |'large',
+|'small')` or the constant `'deal'`, is computed for an object that is not there: `$x.view.kind` through a link that
+reaches nothing, or an object its set's `~filter` leaves out, answers `'deal'` where Pure has no object to transform.
+Pinned by five `stress::MXC_Band_*` and `MXC_Kind_*` services (quarantined); `KeptLinkKind` in
+`scripts/corpus/repro/m2m-nested-filter/` is the smallest.
+
 
 ## F9 — a table whose name is a reserved SQL word generates unquoted DDL
 
@@ -1428,6 +1452,15 @@ about a GROUP BY they never wrote.
 
 ## F41 — `first()` on a relation returns every row
 
+**WITHDRAWN 2026-12-24: not a defect.** Pure declares `first<T>(set:T[*]):T[0..1]`, and a table is one value (a
+`TabularDataSet` or a `Relation`, as `project` returns it), so its first is the table: legend-engine's four rows are
+Pure's answer, and the reasoning below, that `first` "means" one row, is where it went wrong. It read a table as its
+rows, which are `$tds.rows`, many values of another type. legend-engine's own mapping feature tests expect the whole
+table eleven times (`relational/tests/mft`, run 2026-12-24 on a legacy table and on a relation). Lite answers the
+same since PR #525, for `first()`, `head()`, `last()` and `at(0)`; `stress::F41_RelationFirst` left quarantine and
+asserts the four rows, in order. A caller who wants the first row writes `take(1)` or `limit(1)`. The original entry
+follows.
+
     ->project(~[g, v])->sort([~v->ascending(), ~g->ascending()])->first()
 
 over four rows returns four rows. The operation is not applied, and nothing says so.
@@ -1496,7 +1529,8 @@ merely unhelpful but self-contradictory. `distinct`, `removeDuplicates`, `take`,
 no function, no property and no mapping, and its single concrete assertion is a contradiction.
 An author who writes `$x.kids->take(2)` — an entirely ordinary thing to write — gets this.
 
-`first`, `last`, `sort`, `sortBy` and `reverse` are silently not applied (F41). `contains` is
+`first`, `last`, `sort`, `sortBy` and `reverse` are silently not applied (not F41's case, which is withdrawn: there
+the receiver is one table, here it is a property's many values). `contains` is
 rejected with *"Parameter to IN operation isn't a literal!"* and `concatenate` with *"Cannot
 cast a collection of size 2 to multiplicity [1]"* — diagnosable, at least.
 
@@ -1516,6 +1550,10 @@ do, so the parents with children are not reduced at all, and the parent with non
 `joinStrings` still answer 1, NULL and NULL over the empty parent (F6).
 
 `repro/collection-over-tomany/`.
+
+**The model-to-model matrix (2026-12-24).** `$x.views->filter(v|...)->size()` over a class mapped by a Pure set fails as it does over a relational one,
+for every way of computing the property the filter reads: thirteen `stress::MXC_*_Counted_*` services (quarantined).
+
 
 ## F44 — The projection spelling decides which database the query runs on
 
@@ -1888,6 +1926,10 @@ a project had just been linked into the executable corpus, which changed what wa
 Repro: `repro/qualified-property-broken-chain/`,
 `scripts/corpus/probe_qualified_broken_chain.py`.
 
+**The model-to-model matrix (2026-12-24).** A Pure set's transform that adds text, `ref: $src.dealId + ':' + $src.currency`, answers `':'` for an object
+that is not there. Pinned by five `stress::MXC_Ref_*` and `MXC_Tag_*` services (quarantined).
+
+
 ## F55 — `graphFetch` of a sub-object mapped in an INCLUDED mapping dies at initialisation
 
     Mapping down::M ( include up::M   ... down::Root ... )
@@ -2216,6 +2258,11 @@ query, concatenate `left(1)` with `substr(1)`), `[$v, 7]->greatest()` and `least
 `VN_ToLowerFirstCharacter`, `VN_Greatest`, `VN_Least` and `VN_Between` (quarantined); each function's `VP_` and `VF_`
 over the required property pass.
 
+**The model-to-model matrix (2026-12-24).** The same through a model-to-model property: `$x.view.partyName->map(v|$v + '?')` answers `'?'` where the
+view, or its party, is absent. Pinned by `stress::MXC_PartyName_Compute_Plain_Same1`, `MXC_Status_Compute_Routed_Link1`
+and `MXC_DeskName_Project_Kept_Link2` (quarantined).
+
+
 ## F69 — On DuckDB, `regexpIndexOf` reports where the matched text first occurs, not where the match is
 
 **A wrong answer, silently.** Found 2026-10-28 by the improvement plan's Phase 4 adjudication. legend-engine defines
@@ -2324,6 +2371,12 @@ OVER (PARTITION BY ...)` and the count as a bare `count(...)` with no `OVER`, so
 `stress::VR_WindowCount` (quarantined); `VR_WindowSum`, `VR_WindowMax` and `VT_WindowCount` pass. Repro:
 `scripts/corpus/repro/window-count/` (`WindowSum` passes; `WindowCount` errors).
 
+A frame changes nothing. The trading desk's services (PR #343) count over a window four times, and each errors in the
+same way in its first whole verdict (`engine-verdict.yml`, run 50434189139, 2026-12-19): `stress::TF_TradeBookTotals`
+over a book's partition, `TF_TradeMoving` in a `rows(-2, 0)` frame, and `TF_TradeLastFifteenMinutes` and
+`TF_TapeRollingFiveMinutes` in a `_range` of minutes. All four are quarantined since 2026-12-19. Over the repro's
+model, a count in a `rows(-1, 0)` frame errors and a sum in the same frame passes (a probe at the pin, 2026-12-19).
+
 ## F78 — `bitShiftLeft` of a negative Integer errors on DuckDB
 
 **An execution error.** Found 2026-10-29 by the improvement plan's Phase 4 (stage 5, the scalars stage 2 left out).
@@ -2355,6 +2408,11 @@ second argument, so SQL takes its default of 1: `lag($r, 2)` answers the previou
 (quarantined), over the trades of each trade date ordered by notional; `VR_Lag`, `VR_Lead` and `VR_Nth` pass. Repro:
 `scripts/corpus/repro/lag-offset/` (`Lag` passes; `Lag2` and `Lead2` fail).
 
+Also pinned, since 2026-12-19, by the trading desk's `stress::TF_TradeRunning` (PR #343; quarantined): its `twoBack`,
+`lag($r, 2)` over each instrument's trades in time order, is the previous row's price in all twenty rows, and so wrong
+in 15 of them. Its running sums, row number, `lag`, `lead` and `first` are as expected (`engine-verdict.yml`, run
+50434189139; the whole answer from a run by hand at the same pin, 2026-12-19).
+
 ## F81 — A `let` inside a column lambda fails in the router
 
 **An execution error.** Found 2026-10-29 by the improvement plan's Phase 4 (stage 6). A column lambda of two
@@ -2376,6 +2434,15 @@ native never reduces an empty group, where this is a plain Pure function over an
 F6. Pinned by `stress::VC_MapSumTrades` (quarantined), whose six books with no trades total null; the three with
 trades agree. Repro: `scripts/corpus/repro/sum-over-empty-to-many/` (`IsEmpty` passes; `MapSum` and `PathSum` fail on
 the parent with no children).
+
+**The model-to-model matrix (2026-12-24).** A transform `sliced: $src.slices.qty->sum()` answers null for a source with no slices, and a second layer's
+`$src.sliced + 1.0` stays null, so a total over it misses that 1. Pinned by four `stress::MXC_Sliced_*` services
+(quarantined).
+
+`stress::MXC_Sliced_TreeKept_Union_Link1`, which legend-engine fails for its union (F86), keeps what it links to where the total is not
+0. lite's total of no slices is null too, by the signed design (`docs/designs/2026-12-25-a-question-is-a-query-of-its-own.md`), and is
+not 0, so lite answers one slip more than the test expects.
+
 
 ## F83 — A literal list in a relational property mapping or join fails at test setup
 
@@ -2416,6 +2483,11 @@ which may be where the transform's read misses; that is observed, not traced in 
 `scripts/corpus/repro/m2m-derived-source-graphfetch/` (`DerivedTds` and `InlineGraph` pass; `DerivedGraph` answers
 null; `DerivedGraphInteger` fails).
 
+**The model-to-model matrix (2026-12-24).** A source's derived property that takes an argument, `tripled: $src.scaled(3.0)`, does not compile there: the
+Java legend-engine writes for the transform calls `src.getScaled(3.0)`, which the fetched source's class does not have
+("cannot find symbol"). Pinned by `stress::MXC_Tripled_Tree_KeptByDesk_Link1` (quarantined).
+
+
 ## F85 — In an M2M transform, `^Class(prop = a + b).prop` answers `a`
 
 **A wrong answer, silently.** Found 2026-10-30 by the improvement plan's Phase 5. A transform may instantiate a class
@@ -2443,6 +2515,10 @@ ModelChainConnection's not supported yet!"), so a merge over relational data has
 `stress::MX_PartyProfileTree` (quarantined), a merge of two Pure sets over two source classes of COUNTERPARTY joined
 on their key. Repro: `scripts/corpus/repro/m2m-merge-chain/` (`OneSet`, one of the sets alone, passes; `Merged` fails).
 
+**The model-to-model matrix (2026-12-24).** A union of two Pure sets over a `ModelChainConnection`, its own or one layer below, fails the same way in all 33
+services of the matrix's `Union` shape (quarantined).
+
+
 ## F87 — Projected over a ModelChainConnection, an M2M enumeration transform of an absent code answers ''
 
 **A wrong answer, silently.** Found 2026-10-30 by the improvement plan's Phase 5. An M2M enumeration transform,
@@ -2453,6 +2529,10 @@ transform into the source's SQL) answers the empty string. An unmapped code answ
 graph fetch raises ("Unmapped value: X"). Pinned by `stress::MX_PartyGrade` (quarantined), whose counterparty CP-0004
 has no rating; `MX_PartyGradeTree`, the same transform fetched, passes. Repro: `scripts/corpus/repro/m2m-absent-enum-tds/`
 (`RelationalTds` and `M2mGraph` pass; `M2mTds` answers '' for T3).
+
+**The model-to-model matrix (2026-12-24).** An object that is not there answers `''` for it too, not only an absent code
+(`stress::MXC_Role_Distinct_KeptByDesk_Link2`, quarantined).
+
 
 ## F88 — A relation-API projection over a class mapped from a grouped relation fails
 
@@ -2557,3 +2637,324 @@ but Windows (`run.py`'s `_LAUNCHER_FLAGS`), so the stub always writes its manife
 `file:` URLs. Nothing is quarantined. Repro, on any platform: a class that prints `new ClassGraph().getClasspath()`,
 run from a directory `d` with `-cp <classgraph-4.8.25.jar>`, `.` and `../e/eclipse-collections-api-10.2.0.jar`, lists
 no eclipse-collections jar. Make that entry absolute and it lists it.
+
+## F95 — `minBy` or `maxBy` over a `rowMapper` with a computed argument is written with that argument alone
+
+**Not a wrong answer: a construct that cannot execute.** Found 2026-12-19 by legend-engine's verdict over the trading
+desk's services (PR #343; the whole verdict is `.github/workflows/engine-verdict.yml`'s run 50434189139).
+legend-engine's Pure defines `minBy` over `rowMapper($v, $k)` as `minBy($v, $k)`, the value of the row whose key is
+least, and `maxBy` as the value of the row whose key is greatest (`core_functions_standard/math/aggregator/minBy.pure`
+and `maxBy.pure`). legend-engine 4.145.0 writes a relation `groupBy`'s aggregate from the columns of its map function
+(`processRelationMap`, `pureToSQLQuery.pure`), and when any of them is computed, a DynaFunction, it keeps the last
+computed one and drops the rest: `pair(|$dynaFns->isNotEmpty(), |$dynaFns->last())`. DuckDB's `MIN_BY(%s)` and
+`MAX_BY(%s)` join what is left. So `rowMapper($x.px, $x.epoch)`, with `epoch:x|toEpochValue($x.ts)` in the projection
+before it, reaches DuckDB as `MIN_BY(datediff(...))`, the key alone, and `rowMapper($x.px2, $x.seq)`, with
+`px2:x|$x.px * 2.0`, as `MIN_BY(("root".PX * 2.0))`, the value alone. DuckDB refuses each: "No function matches the
+given name and argument types 'min_by(BIGINT)'" (`'min_by(DOUBLE)'` for the second). A key computed inside the
+`rowMapper` itself, `rowMapper($x.px, toEpochValue($x.ts))`, fails the same way (a probe at the pin, 2026-12-19). Two
+columns are written `MIN_BY(v, k)` and pass. Pinned by `stress::TF_InstrumentVwap` (quarantined), whose first and last
+prices are a `minBy` and a `maxBy` keyed by `toEpochValue` of the trade's time; `TF_TapeCandles`, keyed by a print's
+sequence number, and `VG_MinByName` and `VG_MaxByName` pass. Lite writes both arguments, `ARG_MIN(v, k)` and
+`ARG_MAX(v, k)` on DuckDB and the first of the group's values ordered by the key on H2 (`H2.java`'s `argExtreme`), and
+`TF_InstrumentVwap` passes on both (`docs/records/deephaven-corpus-2026-12-17/`). Repro:
+`scripts/corpus/repro/minby-computed-argument/` (`MinByColumns` passes; `MinByEpoch`, `MaxByEpoch` and
+`MinByDoubledValue` error). Run on 2026-12-19 by `//tools/engine-runner:testable` at the pin, each error's
+`java.lang.RuntimeException: java.sql.SQLException:` and DuckDB's list of candidate functions cut:
+
+```
+PASS  MinByColumns_suite / pure
+ERROR MinByEpoch_suite / pure
+      Binder Error: No function matches the given name and argument types 'min_by(BIGINT)'. ...
+ERROR MaxByEpoch_suite / pure
+      Binder Error: No function matches the given name and argument types 'max_by(BIGINT)'. ...
+ERROR MinByDoubledValue_suite / pure
+      Binder Error: No function matches the given name and argument types 'min_by(DOUBLE)'. ...
+1 passed, 0 failed, 3 errored, 4 total
+```
+
+The statements, as DuckDB's errors quote them: `select "root".SYM as "sym", MIN_BY(datediff('second',TIMESTAMP
+'1970-01-01 00:00:00...` (`MinByEpoch`; `MaxByEpoch` the same with `MAX_BY`) and `select "root".SYM as "sym",
+MIN_BY(("root".PX * 2.0)) as "first" from T as "root" group...` (`MinByDoubledValue`).
+
+## F96 to F108 — how a class is mapped, where legend-engine 4.145.0 fails it
+
+Found 2026-12-24 by the generator of class mappings (`scripts/corpus/classmap.py`): small models that cross how a class
+is mapped with what a query asks of it answer as the calculator does (the committed ones, and 891 of 900 more drawn at
+random, whose other 9 are F106 to F108), and the shapes below do not. Each is
+minimized to one model, a quarantined service; the generator leaves the shape out of its other models. To write a
+model alone, for `//tools/engine-runner:testable`:
+
+```
+python3 scripts/corpus/classmap.py CM_Distinct_Grouped > one.pure
+```
+
+### F96 — A class's `groupBy` takes the place of its mapping's `~distinct` or `~groupBy`
+
+**A wrong answer with no error.** `Person.all()->groupBy([x | $x.name], [agg(x | $x.id, y | $y->count())], ...)` over a
+`~distinct` mapping counts the table's rows, duplicates among them: the subselect that would hold the distinct rows is
+not written. Over a `~groupBy` mapping whose `id` is `max(ID)` the query is `count(max("root".ID))`, which H2 refuses
+("Invalid use of aggregate function"). The same grouping after a Relation `project` is right. Pinned by
+`stress::CM_Distinct_Grouped`.
+
+### F97 — A mapping's `case` answers its else over a join that lands on nothing
+
+**A wrong answer with no error,** F54's in a property mapping. `name: case(equal(CM_PERSON.KIND, 'E'), 'staff', 'other')`,
+read through `$x.person.name` from a task with no person, answers `other`: the conditional is computed over the row of
+NULLs the outer join leaves. `toUpper` of a column reads as absent there. Lite answers the same. Pinned by
+`stress::CM_Case_Reached`.
+
+### F98 — A `~distinct` mapping over a view fails plan generation
+
+"Cannot cast a collection of size 0 to multiplicity [1]" (`pureToSQLQuery.pure` line 5271). Over a table it runs, and a
+view runs under `~filter`, `~groupBy` and `~primaryKey`. Pinned by `stress::CM_View_Distinct`.
+
+### F99 — A union of model-to-model mappings cannot be projected over a model chain
+
+"OperationSetImplementation cannot be cast to PureInstanceSetImplementation" (`core/store/m2m/chain.pure` line 245). The
+same union fetched as a graph runs. F86 is the merge's. Pinned by `stress::CM_M2M_Union`.
+
+### F100 — An XStore end that names one of a class's relation mappings fails plan generation
+
+`employer[p, f]: $this.firmRef == $that.id, employer[q, f]: ...`, over two relation (`~func`) mappings of one class,
+fails with "Match failure: [XStorePropertyMappingObject instanceOf XStorePropertyMapping]" (`pureToSQLQuery.pure` line
+1908), whether the class has a root or a union. With one mapping of the class it runs. Pinned by
+`stress::CM_Func_Two_Association`.
+
+### F101 — A union adds columns to its sets' `~distinct` and `~groupBy`
+
+**A wrong answer with no error** for `~distinct`: the union selects each set's primary key beside its properties, so
+two rows alike in every property are both kept. For `~groupBy` over a milestoned table it selects the date columns,
+which are not grouped, and both databases refuse the statement ("must appear in the GROUP BY clause"); without dates
+it runs. Pinned by `stress::CM_Union_Distinct` and `stress::CM_Union_GroupBy_Business`.
+
+### F102 — An inline embedded property in a union of relation mappings fails plan generation
+
+"Cannot find a mapping for property 'name' in an embedded mapping for class classmap::Firm". The same property embedded
+in place runs, and so does the union of relational mappings with an inline one. Pinned by
+`stress::CM_Func_Union_Inline`.
+
+### F103 — A union fetched as a graph is cut set by set
+
+**A wrong answer with no error.** `Person.all()->sortBy(x | $x.id->toOne())->limit(2)->graphFetch(...)` over a union of
+two sets answers four objects, two of each set; `drop` and `slice` go wrong the same way. The same cut after a
+projection is right. Pinned by `stress::CM_Union_Cut_Graph`.
+
+### F104 — `exists` over an embedded object of a relation mapping fails plan generation
+
+`$x.firm->exists(o | $o.name == 'Acme Ltd')`, `firm` embedded in a relation (`~func`) mapping: "The system is trying to
+get an element at offset 0 where the collection is of size 0" (`pureToSQLQuery.pure` line 5738). `$x.firm.name ==` runs,
+and so does `exists` over an embedded object of a relational mapping. Pinned by `stress::CM_Func_Embedded_Exists`.
+
+### F105 — A TDS `extend` after a projection over a model chain fails plan generation
+
+"Match failure: BasicColumnSpecificationObject instanceOf BasicColumnSpecification" (`core/store/m2m/chain.pure` line
+245). Pinned by `stress::CM_M2M_Extended`.
+
+### F106 — A bitemporal class whose mapping filters through a join cannot be reached from another class
+
+`Task.all()->project([x | $x.person(<processing>, <business>).name], ...)` where Person's mapping has `~filter (INNER)
+@Person_Firm | InLondon`. On H2 plan generation fails ("trying to get an element at offset 0", `toPostgresModel.pure`
+line 517); on DuckDB the SQL does not parse ("syntax error at or near ")""). With one kind of dates it runs, and so does
+`Person.all(...)`. Pinned by `stress::CM_JoinFilter_Bitemporal_Reached`.
+
+### F107 — A graph fetch through a union to an object fails when that object's class is reached a second time
+
+`Firm.all()->graphFetch(#{Firm{id, staff{id, firm{name}}}}#)`, `staff` landing on a union of two sets that each reach
+Firm: "Cannot cast a collection of size 2 to multiplicity [1]" (`relationalGraphFetch.pure` line 482). Through an
+association's end it fails from any class above the union. Objects reached one to many, or embedded, run. Pinned by
+`stress::CM_Union_ToOne_Back_Graph`.
+
+### F108 — A filter on an enumeration column of a relation mapping fails plan generation
+
+`->project([x | $x.id, x | $x.kind], ['id', 'leaf'])->filter(r | $r.getEnum('leaf') == Kind.Contractor)`, or the same on
+a Relation, over a relation (`~func`) mapping: "Missing an EnumerationMapping for the enum property 'kind'"
+(`pureToSQLQuery.pure` line 8607), though the property has one. A filter on the property before the projection runs, and
+so does this one over a relational mapping. Pinned by `stress::CM_Func_Enum_Kept`.
+
+## F120 — A projected `==` or `in` over an absent value answers nothing, not false
+
+**A wrong answer, silently.** Found 2026-12-24 by comparing each function over an absent value, a column's and a
+navigation's that reaches no row. legend-pure's `[] == 7` and `[]->in([7])` are false. legend-engine 4.145.0 projects
+them bare, so `project([x|$x.id, x|$x.i->in([7])], ...)`, `$x.i == 7` and `today() == $x.day` answer SQL's NULL for a row
+whose `i` or `day` is absent, a group by them makes a group of nothing, and `!($x.i->in([7]) || $x.id == 1)` in a filter
+drops the row (F64). A filter by the comparison alone, or by its negation, keeps the rows Pure keeps. Lite answers false.
+
+## F178 — A projection over a JSON model connection is refused
+
+`|to::Group.all()->project([x | $x.id, x | $x.main.name], ['id', 'leaf'])`, or the same to a Relation, over a
+model-to-model mapping whose source is a `JsonModelConnection`: "Found unexpected connection type for TabularDataSet
+Query: JsonModelConnection", whatever the mapping reads. The graph fetch of the same properties runs. The calculator's
+rows are the query's own functions over the objects the graph fetch answers, a row for each value and one where there is
+none, as legend-engine answers the same projection over a relational source. Pinned by the `_Tds`, `_Kept`, `_Cut` and
+`_Totals` services of `99-nested-services.pure` and `stress::NJ_One_Relation`.
+
+## F179 — A query's filter over a model chain above JSON fails plan generation
+
+`|to::Group.all()->filter(x | $x.main.name == 'M' || $x.main.name == 'G')->graphFetch(...)` over a mapping whose source
+is another model-to-model mapping (`ModelChainConnection`), itself over JSON: "eval_Function_1__T_n__V_m_ is
+prohibited!" (`expressionGeneration.pure` line 305). Over the JSON itself the same query runs, and a chain without the
+filter does. Pinned by `stress::NJ_Where_Over`, `NJ_Where_Under`, `NJ_Where_Many_Over` and `NJ_Where_Many_Under`.
+
+## F130 — A mapping test that gives the model store several classes' documents has the first one's alone
+
+`ModelStoreTestConnectionFactory.buildModelStoreConnectionsForStore` walks a `ModelStore #{ ... }#`'s classes and returns
+from inside the loop, so the first class's document gets a connection and the others none. A mapping test whose data is
+`ModelStore: ModelStore #{ a::In: ..., a::Other: ... }#` passes where its query reads a class mapped from `a::In` and
+errors where it reads one mapped from `a::Other`: "No connection available for source class - Other"
+(`modelToModel.pure`). Swapping the two documents swaps the two verdicts. Written as two entries, `ModelStore: ModelStore
+#{ a::In: ... }#, ModelStore: ModelStore #{ a::Other: ... }#`, both queries error. Lite refuses such data by name in a mapping's
+test (`ServiceTestDocumentsTest`). Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin:
+
+```
+PASS  s1 / first
+ERROR s2 / second
+      "No connection available for source class - Other"
+```
+
+## F131 — A blank line between test data's rows fails a test of the relation API alone
+
+A service test's data is loaded on DuckDB where the query is of the relation API and on H2 where it is not
+(`RelationalConnectionFactory.buildRelationalTestConnection`, `hints.isRelation()`). The DuckDB loader reads a blank line as a
+row of one cell and asks it for the second: "The system is trying to get an element at offset 1 where the collection is of
+size 1" (`toDDL.pure`). So the same data passes under `project([x|$x.id], ['id'])` and errors under `project(~[id: x|$x.id])`,
+given as a table's CSV or as a relation's rows. Lite skips the line in both (`ServiceTestRelationRowsTest`). Run on
+2026-12-24 by `//tools/engine-runner:testable` at the pin, `ID,NAME`, `1,Ann`, a blank line, `2,Bob`:
+
+```
+PASS  CsvTdsMid / s / t
+ERROR CsvRelMid
+      The system is trying to get an element at offset 1 where the collection is of size 1
+```
+
+## F141 — A `~distinct` set cannot be read through an embedded or inlined line, and forgets an embedded join
+
+A relational set with `~distinct` is read from an inner `select distinct` of its own columns, its computed values and the
+keys of its joins, and its joins are made outside it. A line inside an embedded mapping, or of a set inlined with
+`Inline[...]`, is left out of that inner select. So a query that reads the line fails in the database (`Values list
+"root" does not have a column named "KIND"` for `inner ( name: case(...) )` and for `inner() Inline[in1]`; `... named
+"FIRM"` for `inner ( kind: @PF | FIRM.NAME )` and for `firm (...) Otherwise([f1]: @PF)`), and a query that does not read
+it is distinct by less than the mapping says: two rows that differ by the embedded join's key are one. Lite counts the
+line and answers both. Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on the model of
+`DistinctMappingIntegrationTest` (`d::Host`, `d::Inlined`) and two more with a join inside the embedded mapping.
+
+## F142 — In a union, a set reads the line it replaced of the set it extends
+
+**A wrong answer, silently.** A set that `extends` another and maps a property its parent maps replaces the parent's
+line (legend-pure's `allPropertyMappings`), and legend-engine 4.145.0 answers so for the set on its own. In a union that
+also holds the parent, or another set that inherits the parent's line, the set reads both lines. With `[xBase]` mapping
+`site[site1]: @Person_Firm2`, `[x1] extends [xBase]` mapping `site[site2]: @Person_Firm` and the class's root
+`union(x1, xBase)`, the rows of `x1` are 1 London, 2 Paris, 4 London (its own line) and 1 Bond, 2 Acme, 3 Bond (its
+parent's). In a union beside an unrelated set its own line stands alone. Run on 2026-12-24 by
+`//tools/engine-runner:testable` at the pin, on the model of `ExtendedSetOverridesTest`. Lite's own line stands alone in
+each (register: childs-line-in-a-union).
+
+## F160 — A nested Pure set's `~filter` is applied to its parent, or not at all
+
+**A wrong answer, silently, or an error.** Found 2026-12-24 by the model-to-model matrix (`scripts/corpus/m2m_cross.py`).
+A class-typed property mapped with the parent's own source, `view: $src`, targets a Pure set that has a `~filter`.
+legend-pure answers no `view` for a parent whose source the filter leaves out, and keeps the parent; legend-engine does
+so in a graph fetch. Projected over a `ModelChainConnection`, legend-engine 4.145.0 writes the filter where it does
+not belong:
+
+- **A filter on the source's own columns** goes into the statement's `WHERE`, over the parent's row: `select "root".ID,
+  "root".ID as "v" from DEAL as "root" where "root".STATUS = 'DONE'`. The parents it leaves out disappear, and
+  `->filter(x|$x.view.id->isEmpty())`, which asks for exactly those, answers none.
+- **A filter through a link of the source** (`$src.desk.currency == 'USD'`) becomes a join back to the source with the
+  filter inside, and the columns are still read from the parent's row, so the filter does nothing: every parent has
+  its `view`. A constant transform is answered likewise through a to-one or a to-many link. Asked for `isEmpty()`,
+  through a comparison, in a group or a sort, it fails: "RootJoinTreeNode cannot be cast to JoinTreeNode", "Found 0
+  nodes to find", or a column of a join the statement does not have (`Column "desk_0.CURRENCY" not found`).
+
+Through a to-one or a to-many link to another source the first form is right: the filter is in the join. Pinned by 24
+`stress::MXC_*` services of the shapes `Kept`, `Routed` and `KeptByDesk` (quarantined). Repro:
+`scripts/corpus/repro/m2m-nested-filter/`, 24 services, 16 of which pass; its header lists the others.
+
+
+## F161 — A filter through a link to a class with a `~filter` drops the rows whose link reaches nothing
+
+**A wrong answer, silently.** Found 2026-12-24 by the model-to-model matrix, and there without one. `Deal.party` is a
+`[0..1]` association to a class whose relational set has a `~filter`. `Deal.all()->filter(x|$x.party.name != 'A')` keeps a
+deal with no party in legend-pure (`[] == 'A'` is false), and legend-engine 4.145.0 agrees when the class has no
+`~filter`. When it has one, the join is written without it and the filter goes beside the comparison: `... left outer
+join PARTY as "party_0" on ("root".PARTY = "party_0".ID) where "party_0".GONE = 'N' and "party_0".NAME is distinct from
+'A'`, which no row without a party passes. `!($x.party.name == 'A')` is written alike. `$x.party.name->isEmpty()` keeps
+the filter in the join and is right, but not when the name is a model-to-model transform over the link. Projected, the
+same comparison answers `true` for the row. Pinned by `stress::MXC_PartyName_Differs_Routed_Link1` and
+`MXC_PartyName_Absent_Included_Root1` (quarantined). Repro: `scripts/corpus/repro/filtered-link-not-equals/`, the same
+nine questions of an unfiltered class, which all pass, and of a filtered one, of which seven fail.
+
+
+## F162 — A count or a sum inside a model-to-model transform is written with no GROUP BY
+
+**A wrong answer, silently, or an error.** Found 2026-12-24 by the model-to-model matrix. A transform that counts or
+sums a to-many end of its source, `count: $src.slices->size()` or `total: $src.slices.qty->sum()`. legend-engine 4.145.0
+answers one form of it: the sum, read from the class itself (and null, not 0, over no slices: F82). The count, even
+there, and either of them through a to-one or a to-many link, is written as a plain aggregate over the whole
+statement: the database refuses it beside another column ("must be in the GROUP BY list"), in a filter ("Invalid use of
+aggregate function") or in a group, and alone it answers ONE row, the count or the sum over every object:
+`Ticket.all()->project([x|$x.view.count], ['v'])` answers 4 where three tickets have 2, 1 and 0. Some filters fail
+before the database ("no columns found when processing IsEmpty or IsNotEmpty"). Pinned by 15 `stress::MXC_Slices_*` and
+`MXC_Sliced_*` services (quarantined). Repro: `scripts/corpus/repro/m2m-aggregate-transform/`, 18 services, of which
+one passes.
+
+
+## F163 — Text added twice to a value read through a link fails
+
+**Not a wrong answer: a query that cannot run.** Found 2026-12-24 by the model-to-model matrix, and there without one.
+`$x.desk.name->map(n|$n + '!')->map(v|$v + '?')` fails at plan generation: "Execution error at (resource:
+/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:1656 column:56), Cannot cast a collection of size 0
+to multiplicity [1]" (`resolveTableAliasColumn`). So does the second addition over a derived property or a
+model-to-model transform that already added text to the name. One addition passes, and so do two over a column of the
+row itself. Pinned by `stress::MXC_DeskName_Compute_KeptByDesk_Link2` (quarantined). Repro:
+`scripts/corpus/repro/concat-of-concat-over-link/`, ten services, of which four fail.
+
+## F111 — a checked graph fetch does not check the objects below an inherited property
+
+`graphFetchChecked` checks each object of the tree and the objects below it, but goes on only through the properties
+the fetched class declares itself. Where `Clerk extends Person` and `firm` is `Person`'s, `Person.all()` reports a defect
+of the firm under the path `firm`, and of its addresses under `firm.addresses[1]`; `Clerk.all()`, over the same rows and
+the same tree, reports none. A constraint of the subclass that reads the firm (`$this.firm.legalName != 'bad'`) is
+reported itself, and the firm it reads is not checked, where a class that declares `firm` and the same constraint
+reports both. The code is `createLegacyAllConstraintsMethod` (`legendJavaPlatformBinding/shared/constraints.pure`): its
+calls for the objects below are made from `$typeInfo.properties`, the class's own, where the class's constraints are
+taken with its supertypes'. Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on the model of
+`GraphFetchCheckedIntegrationTest.anObjectBelowAnInheritedPropertyIsChecked`. Lite reports the defects (register:
+checked-below-inherited-property).
+
+## F112 — what a set of a union, a merge or an inheritance leaves out: fails in a constraint, and is answered from another set's row elsewhere
+
+Where the objects of a class come from several sets and one set leaves out a property that an expression reads,
+legend-engine does one of three things, none of them Pure's (the object of that set has no such value).
+
+- **A constraint fails.** A value: "Property \"b\" is not mapped in the set: \"one\"" (`relationalGraphFetch.pure` line
+  668), whatever reads it (`exists`, `forAll`, a `filter`, a count of `$this.ts.b`), over a union, a merge or an
+  inheritance alike; a property of an embedded object: "Cannot find a mapping for property 'y' in an embedded mapping".
+  An object, in the class's own constraint: "The system is trying to get an element at offset 0 where the collection is
+  of size 0" (`pureToSQLQuery.pure` line 1909).
+- **An object below another object is given to every set's object of the same row.** Two sets of a class read the same
+  table under a union (or a merge), and only the first maps the class-typed `n`: `P{id, ts{k, n{nid}}}` answers
+  `ts: [{k: k1, n: {nid: k1}}, {k: k1, n: {nid: k1}}]`. A constraint is checked over that graph, so
+  `$this.ts->forAll(t|$t.n->isNotEmpty())` holds.
+- **A derived property is answered from another set, or fails.** Over that union, `hasB() { $this.b->isNotEmpty() }` is
+  true of both objects of the row, the one whose set leaves `b` out included. Over an inheritance whose subclasses read
+  different tables, `rv() { $this.v->isNotEmpty() }` is true of every object of the subclass whose set leaves `v` out
+  (the other set's column, read by its name on this set's table), and `rd() { $this.o.nid }` fails
+  ("meta::pure::router::store::routing::Void not supported!"). A subtype's derived property under `->subType(@X)` is
+  answered as Pure means where X's own set maps what it reads, whatever its sibling's set leaves out.
+
+Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on the models of `MergeOperationIntegrationTest` (with
+a union in the merge's place too) and `InheritanceSetsExpressionTest`. Lite refuses by name a constraint's or a derived
+property's read of what a set it runs over leaves out, and answers the subtype's.
+
+## F180 — A grouped class or view whose filter goes through an outer join is grouped by the wrong table's column
+
+**A query that cannot run.** Found 2026-12-24. A relational class mapping with `~groupBy`, or a view with one, whose
+`~filter` goes through an `(OUTER)` join or one of no written type: `~filter [DB] @Spare | [DB] Late
+~groupBy([DB] ORDERS.SPARE)`. The database refuses its SQL: "Column "root.SPARE" must be in the GROUP BY list".
+`pureToSQLQuery.pure`'s `applyGroupBy` (line 5331 at the pin) names each key by the last node of the join tree, which
+the filter's own join is by then, not the main table. An `(INNER)` filter is a subselect under the root, and answers.
+
+Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on `FilterThroughJoinsTest`'s model: a class grouped by
+its own column under a self join, and a view grouped under a join to another table, `(OUTER)` and untyped, all four
+refused by the database, and both answered under an `(INNER)` join. Lite groups the rows the filter keeps by the main
+table's column under all three, the `(INNER)` answer's meaning.

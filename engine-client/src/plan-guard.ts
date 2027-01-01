@@ -20,8 +20,9 @@ export function readRunsWith(reader: () => string | undefined): void {
 /** The planner protocol's kinds that plan nothing, let through inside a run: a held model let go, which a page's
  *  teardown or a planner's release may do at any point, a run's included -- Python's `_NOT_PLANNING` holds
  *  `lite_release_model` so (the final audit of 9af16fbe58's T6, 2026-11-14: until then a release inside a run was
- *  refused, LitePlanner's let-go swallowed the refusal, and the model stayed held). */
-export const NOT_PLANNING: ReadonlySet<string> = new Set(['release']);
+ *  refused, LitePlanner's let-go swallowed the refusal, and the model stayed held). And a file's lines checked, which is
+ *  a runner's own work: it asks as it delivers the file. */
+export const NOT_PLANNING: ReadonlySet<string> = new Set(['release', 'fileLines']);
 
 /** A planner entry, asked for `kind` (the planner protocol's kind of request): refused inside a run of its own flow,
  *  unless it plans nothing (NOT_PLANNING). */

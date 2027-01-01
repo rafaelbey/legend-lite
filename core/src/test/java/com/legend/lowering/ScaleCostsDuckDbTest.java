@@ -427,6 +427,92 @@ class ScaleCostsDuckDbTest {
         assertEquals(direct(fib(9)), island(fib(9)));
     }
 
+    @Test
+    @DisplayName("what a line reads behind the objects of a JSON record stays linear in the SQL, however it is read")
+    void whatLiesBehindARecordsObjectsStaysLinear() {
+        // each object may be written as a list of one, so what is read of it is written for either way it comes: where
+        // no name held it, that doubled at every object, and a list behind ten of them ran out of memory
+        for (String path : List.of("$src{n}.tags", "$src{n}.its.k", "$src.its{n}.k", "$src{n}.k", "$src{one}.tags",
+                "$src{one}.its.k", "$src{one}.k", "$src{one}.k->toOne()")) {
+            int four = behind(path, 4).length();
+            int seven = behind(path, 7).length();
+            int ten = behind(path, 10).length();
+            // three objects more cost what the three before them did, but for longer names
+            assertTrue(ten - seven < (seven - four) * 1.1, path + ": " + four + ", " + seven + ", " + ten);
+            assertTrue(ten < 10_000, path + ": " + ten + " characters");
+        }
+    }
+
+    @Test
+    @DisplayName("what a line reads behind the objects of a JSON record is a chain of functions, none inside another")
+    void whatLiesBehindARecordsObjectsIsNotWrittenInsideItself() {
+        // DuckDB pays double for each function written inside another, which the SQL's size does not show
+        for (String path : List.of("$src{n}.tags", "$src{n}.its.k", "$src.its{n}.k", "$src{n}.k", "$src{one}.tags",
+                "$src{one}.its.k", "$src{one}.k", "$src{one}.k->toOne()")) {
+            int four = functionsInside(behind(path, 4));
+            assertEquals(four, functionsInside(behind(path, 12)), path + ": functions inside one another, 12 objects");
+            assertTrue(four <= 3, path + ": " + four + " functions inside one another");
+        }
+        assertEquals(List.of("a", "b"), ran("$src{n}.tags", 18));
+        assertEquals(List.of("i1", "i2"), ran("$src{n}.its.k", 18));
+        assertEquals(List.of("deep"), ran("$src.its{n}.k", 18));
+        assertEquals(List.of("a", "b"), ran("$src{one}.tags", 30));
+    }
+
+    /** How many of {@code sql}'s functions over a list's values are written one inside another, at most. */
+    private static int functionsInside(String sql) {
+        java.util.ArrayDeque<Integer> open = new java.util.ArrayDeque<>();
+        int brackets = 0;
+        int most = 0;
+        for (int i = 0; i < sql.length(); i++) {
+            char c = sql.charAt(i);
+            if (c == '(' || c == '[') {
+                brackets++;
+            } else if (c == ')' || c == ']') {
+                brackets--;
+                while (!open.isEmpty() && open.peek() > brackets) {
+                    open.pop();
+                }
+            } else if (sql.startsWith("lambda ", i)) {
+                open.push(brackets);
+                most = Math.max(most, open.size());
+            }
+        }
+        return most;
+    }
+
+    /** What {@link #behind} reads, a row a value, of a record whose object {@code n} deep, reached through an
+     *  {@code its} of one where the path starts with it, has two tags and two items. */
+    private static List<String> ran(String path, int n) {
+        String object = "{\"k\":\"deep\",\"tags\":[\"a\",\"b\"],\"its\":[{\"k\":\"i1\"},{\"k\":\"i2\"}]}";
+        for (int i = 0; i < n; i++) {
+            object = "{\"n\":" + object + "}";
+        }
+        String record = path.startsWith("$src.its") ? "{\"its\":[" + object + "]}" : object;
+        return Lean.run(behindModel(path, n, record), "|t::N.all()->project(~[v: x|$x.v])", "t::RT", session).rows()
+                .stream().map(row -> SqlIslandCases.cell(row.get(0))).toList();
+    }
+
+    /** The SQL of a mapping's line that reads {@code path} of a JSON record, its {@code {n}} {@code n} objects, its
+     *  {@code {one}} as many that {@code toOne()} holds. */
+    private static String behind(String path, int n) {
+        return Compiler.query(Compiler.compileModel(behindModel(path, n, "{\"k\":\"a\"}")),
+                "|t::N.all()->project(~[v: x|$x.v])").plan("t::RT").sql();
+    }
+
+    private static String behindModel(String path, int n, String record) {
+        String line = path.replace("{n}", ".n".repeat(n)).replace("{one}", ".n->toOne()".repeat(n));
+        return """
+                Class s::N { k: String[0..1]; tags: String[*]; its: s::N[*]; n: s::N[0..1]; }
+                Class t::N { v: String[*]; }
+                ###Mapping
+                Mapping t::M ( *t::N: Pure { ~src s::N v: $src.path } )
+                ###Runtime
+                Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ json: #{ JsonModelConnection {
+                    class: s::N; url: 'data:application/json,[$record]'; } }# ] ]; }
+                """.replace("$src.path", line).replace("$record", record);
+    }
+
     /** {@code n} levels of {@code SELECT *, c(k-2) + c(k-1) AS ck FROM (...) qk} over two copies of the age. */
     private static String fib(int n) {
         String sql = "SELECT age AS c0, age AS c1 FROM " + EMP;

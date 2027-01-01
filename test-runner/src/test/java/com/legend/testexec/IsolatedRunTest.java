@@ -85,6 +85,25 @@ class IsolatedRunTest {
         assertTrue(e.getMessage().contains("ended differently") && e.getMessage().contains("boom"), e.getMessage());
     }
 
+    /** One database error, quoted from where it stood in each judge's own statement (DuckDB's line and carets,
+     *  PostgreSQL's offset), is one error; a different error quoted alike is not. */
+    @Test
+    void whereInEachJudgesStatementIsNotCompared() {
+        String words = "Conversion Error: date field value out of range: \"33803336-12-17\"";
+        String host = words + "\n\nLINE 1: SELECT DATE '33803336-12-17' AS value\n               ^^^^^^^^^^^^^^^^^^^^^";
+        String database = words + "\n\nLINE 3:     SELECT DATE '33803336-12-17' AS value\n                   ^";
+        RuntimeException hostFailure = new IllegalStateException(host);
+        assertSame(hostFailure, assertThrows(RuntimeException.class, () -> IsolatedRun.conclude(
+                run(hostFailure, false, host), run(new IllegalStateException(database), false, database), null)));
+        assertDoesNotThrow(() -> IsolatedRun.conclude(run(null, false, "ERROR: date out of range\n  Position: 8"),
+                run(null, false, "ERROR: date out of range\n  Position: 31"), null));
+        String other = "Conversion Error: date field value out of range: \"800002016-02-29\""
+                + "\n\nLINE 1: SELECT DATE '33803336-12-17' AS value\n               ^^^^^^^^^^^^^^^^^^^^^";
+        assertThrows(IsolatedRun.JudgesDisagree.class,
+                () -> IsolatedRun.conclude(run(null, false, host), run(null, false, other), null));
+        assertEquals(words, IsolatedRun.withoutWhereInTheStatement(host));
+    }
+
     @Test
     void theNamesAreNotCompared() {
         IsolatedRun.Recording host = new IsolatedRun.Recording();

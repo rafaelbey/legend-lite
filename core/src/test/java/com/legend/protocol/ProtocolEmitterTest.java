@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Structural facts of {@link ProtocolEmitter} that need no referee: an absent
@@ -48,5 +49,27 @@ class ProtocolEmitterTest {
         assertEquals("\"A\\\"B\\\\C\\nD\"",
                 ProtocolEmitter.emit(new PureModelContextData(List.of(c)))
                         .replaceAll(".*\"name\":(\".*?[^\\\\]\"),\"original.*", "$1"));
+    }
+
+    /** The room a model's text starts with is how much is set aside, never what is written: with a span and
+     *  without one, since a model missing a span is written a second time. */
+    @Test
+    void aModelIsWrittenTheSameWhateverRoomItStartsWith() {
+        for (SourceInfo span : new SourceInfo[] {new SourceInfo("", 1, 1, 1, 1), null}) {
+            PClass c = new PClass("m", "C", List.of(), List.of(), List.of(),
+                    List.of(), List.of(), List.of(), List.of(), false, span);
+            PureModelContextData model = new PureModelContextData(List.of(c));
+            String written = ProtocolEmitter.emit(model);
+            assertEquals(span != null, written.contains("sourceInformation"), written);
+            String elements = ProtocolEmitter.emitElements(List.of(c), null, 1024);
+            assertTrue(written.contains(elements), elements);
+            for (int room : new int[] {0, 1, written.length() - 1, written.length(), 1 << 20}) {
+                assertEquals(written, ProtocolEmitter.emit(model, room), "started with room for " + room);
+                assertEquals(elements, ProtocolEmitter.emitElements(List.of(c), null, room),
+                        "the elements, started with room for " + room);
+                assertEquals("[]", ProtocolEmitter.emitElements(List.of(c), java.util.Set.of("mapping"), room),
+                        "no element of the kind asked for, started with room for " + room);
+            }
+        }
     }
 }

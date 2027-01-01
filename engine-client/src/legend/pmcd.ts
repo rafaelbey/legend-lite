@@ -85,7 +85,8 @@ export interface PMapping extends ElementBase {
   readonly classMappings?: readonly PClassMapping[];
   readonly associationMappings?: readonly { readonly association?: string; readonly propertyMappings?: readonly PPropertyMapping[] }[];
   readonly enumerationMappings?: readonly { readonly enumeration: string }[];
-  readonly includedMappings?: readonly { readonly includedMapping?: string; readonly _type?: string }[];
+  /** Each a mapping, or a data space whose default context's mapping is included. */
+  readonly includedMappings?: readonly { readonly includedMapping?: string; readonly includedDataSpace?: string; readonly _type?: string }[];
 }
 
 export interface PRuntime extends ElementBase {
@@ -107,7 +108,22 @@ export interface PDataSpaceExecutionContext {
   readonly title?: string;
   readonly description?: string;
   readonly mapping?: PElementRef;
+  /** The context's mapping named by who publishes it: a data product's model access group. */
+  readonly mappingProvider?: { readonly element: PElementRef; readonly keys: readonly string[] };
   readonly defaultRuntime?: PElementRef;
+}
+
+export interface PDataProduct extends ElementBase {
+  readonly _type: 'dataProduct';
+  readonly title?: string;
+  readonly description?: string;
+  readonly accessPointGroups?: readonly {
+    readonly id: string;
+    readonly description?: string;
+    /** A model access group's; absent, the group holds access points alone. */
+    readonly mapping?: PElementRef;
+    readonly accessPoints?: readonly { readonly id: string; readonly description?: string; readonly func: Lambda }[];
+  }[];
 }
 
 export type PDataSpaceExecutable =
@@ -177,7 +193,7 @@ export interface PFunction extends ElementBase {
 }
 
 export type PElement =
-  | PClass | PEnumeration | PAssociation | PProfile | PMapping | PRuntime | PDataSpace | PService | PFunction
+  | PClass | PEnumeration | PAssociation | PProfile | PMapping | PRuntime | PDataSpace | PDataProduct | PService | PFunction
   | (ElementBase & { readonly _type: 'relational' | 'connection' | 'sectionIndex' | 'diagram' | string });
 
 export interface PureModelContextData {

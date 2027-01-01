@@ -3,7 +3,9 @@ package com.legend.warehouse;
 import static com.legend.warehouse.WarehouseServerTest.API;
 import static com.legend.warehouse.WarehouseServerTest.rowsOn;
 import static com.legend.warehouse.WarehouseServerTest.runOn;
+import static com.legend.warehouse.WarehouseServerTest.sendFile;
 import static com.legend.warehouse.WarehouseServerTest.sendTo;
+import static com.legend.warehouse.WarehouseServerTest.sha256;
 import static com.legend.warehouse.WarehouseServerTest.str;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -59,6 +61,16 @@ class WarehouseEntitlementsTest {
                 INSERT INTO secret VALUES ('the secret');
                 CREATE MACRO by_region(r) AS TABLE SELECT id, amount FROM sales.orders WHERE region = r;
                 CREATE MACRO double_it(x) AS x * 2;
+                CREATE MACRO half_it(x) AS x / 2;
+                CREATE TABLE sales.members (region VARCHAR, person VARCHAR);
+                INSERT INTO sales.members VALUES ('east', 'carol'), ('west', 'dave');
+                CREATE MACRO region_orders(least) AS TABLE SELECT t0.id, t0.amount FROM sales.orders AS t0
+                  WHERE EXISTS (SELECT 1 FROM sales.members AS t1 WHERE t1.region = t0.region
+                    AND t1.person = system.main.authenticated_user() AND t0.amount >= CAST(least AS INTEGER));
+                CREATE MACRO region_total(least) AS (SELECT sum(t0.amount) FROM sales.orders AS t0
+                  WHERE EXISTS (SELECT 1 FROM sales.members AS t1 WHERE t1.region = t0.region
+                    AND t1.person = system.main.authenticated_user() AND t0.amount >= CAST(least AS INTEGER)));
+                CREATE MACRO total_and_one(least) AS main.region_total(least) + 1;
                 CREATE VIEW my_orders AS
                   SELECT id, amount FROM sales.orders WHERE owner = system.main.authenticated_user();
                 CREATE SCHEMA pub;
@@ -69,6 +81,9 @@ class WarehouseEntitlementsTest {
         ok(alice, "GRANT analysts TO carol");
         ok(alice, "GRANT SELECT ON VIEW sales.v_orders TO analysts");
         ok(alice, "GRANT SELECT ON FUNCTION by_region TO carol");
+        for (String function : List.of("half_it", "region_orders", "region_total", "total_and_one")) {
+            ok(alice, "GRANT SELECT ON FUNCTION " + function + " TO carol");
+        }
         ok(alice, "GRANT SELECT ON my_orders TO carol");
         ok(alice, "GRANT SELECT ON main.my_orders TO dave");
         ok(alice, "GRANT SELECT ON SCHEMA pub TO dave");
@@ -80,6 +95,14 @@ class WarehouseEntitlementsTest {
     }
 
     // -- what a reader may not do ------------------------------------------------------------------
+
+    @Test
+    void readersSendNoFileForTheServerToKeep() throws Exception {
+        String session = API.session(sendTo(server, API.openSession("main", null, carol))).sessionId();
+        SqlApiBinding.HttpResult refused = sendFile(server, session, sha256("a"), "a", carol);
+        assertEquals(403, refused.status(), refused.body());
+        assertTrue(refused.body().contains("only an owner may send a file"), refused.body());
+    }
 
     @Test
     void readersReadOnlyWhatIsGranted() throws Exception {
@@ -133,6 +156,21 @@ class WarehouseEntitlementsTest {
                 "SELECT current_setting('threads')",
                 "SELECT sleep_ms(1)",
                 "SELECT nextval('seq')",
+                // DuckDB 2.0.1's: a sequence set, and a table's index read by its name (2026-12-20, #405)
+                "SELECT setval('seq', 1000)",
+                "SELECT index_key({'table': 'secret'}, 'k')",
+                // DuckDB's own macros over a catalog table function, which the check saw by name alone (on DuckDB 1.5.5
+                // too): any view's text, any constraint's, any type's name, a database's block size (#405's audit 4)
+                "SELECT pg_get_viewdef(0)",
+                "SELECT pg_get_constraintdef(0)",
+                "SELECT format_type(0, 0)",
+                "SELECT get_block_size('memory')",
+                // a column's smallest and largest value over the whole table; a plan, of a query named in a string
+                "SELECT stats(amount) FROM my_orders",
+                "SELECT amount.stats() FROM my_orders",
+                "SELECT system.main.stats(amount) FROM my_orders",
+                "SELECT json_serialize_plan('SELECT * FROM secret')",
+                "SELECT json_serialize_plan('SELECT s FROM secret WHERE length(s) > 5', optimize := true)",
                 "GRANT SELECT ON secret TO carol",
                 "CREATE ROLE mine",
                 "GRANT analysts TO dave",
@@ -141,6 +179,34 @@ class WarehouseEntitlementsTest {
         }
         // a parse error is a parse error, whoever sends it
         assertEquals(ErrorCode.SQL_PARSE, fail(carol, StatementRequest.of("SELEC 1")));
+    }
+
+    /** DuckDB writes what a deployed function is given into the function's own text: a column named there is one of the
+     *  function's own tables', of the rows it hides too. */
+    @Test
+    void aDeployedFunctionIsGivenValuesAndNeverAColumn() throws Exception {
+        assertEquals("30", cell(carol, "SELECT sum(amount) FROM region_orders(10 + 5)"));
+        assertEquals("30", cell(carol, "SELECT sum(amount) FROM region_orders(least := CAST('15' AS INTEGER))"));
+        assertEquals("30", cell(carol, "SELECT region_total(15)"));
+        assertEquals("31", cell(carol, "SELECT total_and_one(15)"));
+        // DuckDB's words for the date and for who is asking are a column's name where the function's table has one
+        assertEquals("30", cell(carol, "SELECT region_total(CASE WHEN current_date() > DATE '2026-01-01' AND"
+                + " current_user() = 'carol' THEN 15 END)"));
+        String word = "SELECT region_total(extract(year FROM current_date) - 2000)";
+        forbidden(carol, word);
+        assertTrue(runOn(server, carol, StatementRequest.of(word)).toString().contains("write current_date()"), word);
+        for (String given : List.of("error(t0.owner)", "error(owner)", "least := error(owner)",
+                "error(CAST(t0 AS VARCHAR))", "CASE WHEN owner = 'dave' THEN error('so') ELSE 1 END",
+                "(SELECT error(t0.owner))", "(SELECT max(amount) FROM my_orders)", "COLUMNS('owner')", "#3",
+                "list_transform([1], lambda x: error(owner))[1]")) {
+            forbidden(carol, "SELECT * FROM region_orders(" + given + ")");
+            forbidden(carol, "SELECT region_total(" + given + ")");
+            forbidden(carol, "SELECT total_and_one(" + given + ")");
+        }
+        forbidden(carol, "SELECT r.id FROM my_orders AS o, region_orders(o.amount) AS r");
+        forbidden(carol, "SELECT region_total(5) FILTER (WHERE error(owner))");
+        // one that only computes is given the reader's own columns
+        assertEquals("15", cell(carol, "SELECT CAST(sum(half_it(amount)) AS INTEGER) FROM my_orders"));
     }
 
     @Test
@@ -197,7 +263,7 @@ class WarehouseEntitlementsTest {
                 "SELECT * FROM (VALUES (1)) v(a) POSITIONAL JOIN (VALUES (2)) w(b)",
                 "SELECT * FROM (SELECT 1 AS a, 2 AS b) UNPIVOT (v FOR k IN (a, b))",
                 "SELECT DATE '2020-01-01' + INTERVAL 1 DAY, CASE WHEN 1 = 1 THEN 1 END, 'a' LIKE 'b', 1 IN (1, 2),"
-                        + " list_transform([1], x -> x + 1), MAP {'a': 1}, TRY_CAST('1' AS INTEGER)",
+                        + " list_transform([1], lambda x: x + 1), MAP {'a': 1}, TRY_CAST('1' AS INTEGER)",
                 "SELECT unnest([1, 2]), generate_series(1, 2)",
                 "SELECT a.id FROM sales.v_orders a JOIN sales.v_orders b USING (id) WHERE a.id IN"
                         + " (SELECT id FROM sales.v_orders) INTERSECT SELECT id FROM sales.v_orders",

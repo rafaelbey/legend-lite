@@ -219,6 +219,9 @@ public final class QueryDoor {
                 + fqn + "', which the model does not hold"));
         for (var binding : rt.connectionBindings().entrySet()) {
             for (String connFqn : binding.getValue()) {
+                if (ctx.isModelConnection(connFqn)) {
+                    continue;   // it has no database to seed
+                }
                 var cd = ctx.findConnection(connFqn).orElseThrow(() -> new IllegalStateException("the runtime '"
                         + fqn + "' binds the connection '" + connFqn + "', which the model does not hold"));
                 if (cd.specification() != null) {
