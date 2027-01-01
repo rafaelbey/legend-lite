@@ -211,7 +211,9 @@ three rounds. The test takes the best of three rounds, so it reads the top of th
 draw it: 1 take of the 5 did (11:48: 4.7 to 4.9 ms), and under the allowance of the first six takes (8.9%) that take
 was red on this one row of 52. ("No overlap" above is measured against that one session's Bazel log only; a
 video-call program was running, and no sampler of other processes ran before 12:09.) The row's line is therefore
-1.425 times, which is weak: a real regression of up to 42% in the large `lex` p95 alone would pass. Every other
+1.425 times, which is weak: a real regression of up to 42% in the large `lex` p95 alone would pass. (Ruled by the
+owner on 2027-01-01, ruling 70: "Switch at the resync re-gate" -- the p95 of per-item medians is adopted inside the
+resync stage, where this record is retaken; until then the 32.5% stands.) Every other
 row's line is between 10% and 17.8%. (The first measurement, of 2026-12-22, was over two takes on a machine in use
 against the mimalloc v3 record, and reached 13.2%: in history.) A clean row that goes red on a quiet machine is a
 reason to measure again with more takes, never to edit a number. A row with no allowance is red, and so

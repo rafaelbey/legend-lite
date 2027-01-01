@@ -942,6 +942,9 @@ no-verdict budget was not used: no judged take gave no verdict.
 Every registered criterion is met, as measured above. The sign-off of the layer is the owner's. The commit that adds
 this paragraph and criterion 5's differs from 22eaeade0e, where both commands ran, by this documentation only.
 
+**Signed: the owner signed off the SQL generation gate on 2027-01-01 ("Sign off, start the resync"; ruling 70,
+`PHASE3_SHIM_DESIGN.md`), with the limits that ruling lists.**
+
 **The suite re-executed after the calendar rolled (2027-01-01 04:41:25 to 06:08:02, at 16ec408d3b, AC):**
 `core_rust/swap/gate.sh sql` without bench and with `--cache_test_results=no`: exit 0. Swapped: 771 of 776 executed
 (5 skipped), 5 failing targets (the same five as on 2026-12-31), 39 failing cases = the list's 39, 0 differences, no

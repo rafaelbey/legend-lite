@@ -2176,6 +2176,7 @@ evidence here -- every table of this round is of 62f78777ac.
 ### Not done / open
 
 1. The owner's ruling on the class `resource-limit, heap-dependent` (the row says NOT RULED).
+   *Ruled by the owner on 2027-01-01 (ruling 70): "List it, no change". The row stays listed under its class.*
 2. `IN_PLACE_FROM` (65,536 bytes): below it the old path runs, so two paths exist. Both read every oracle answer
    alike; one path (threshold 0) is a one-line change, not made because the small answers' cost was not measured.
 3. The margin over main is thin where main's builder ends nearly full (24 MiB of 1,169 at MongoDb's joins). What is
@@ -2279,6 +2280,7 @@ ladder of deep or wide shapes is built for them.
    exact size; at every suite heap measured (256 MB to 4,096 MB) the swapped product answers every level main
    answers, with main's bytes. What is left is the class `resource-limit, heap-dependent` (Rust answering where
    main's own heap ends): the owner's ruling at sign-off.*
+   *2027-01-01, ruling 70: the owner ruled "List it, no change" and signed off the SQL generation gate.*
 3. **A refusal whose message holds a NUL is `ERR INTERNAL` at the C boundary** (`an answer held a NUL character`,
    as SEAM.md section 5 says): the message quotes a string of the input. 109 at the lane size, 5,097 at the full
    size, 25 of them of an input the reader read (16 at MongoDb). At the seam the same refusals keep their class
