@@ -827,6 +827,7 @@ junit_test(
         "//core:drivers",
     ],
     deps = [
+        ":ffi",
         ":rust_dialect",
         ":sql_doors",
         "//core",

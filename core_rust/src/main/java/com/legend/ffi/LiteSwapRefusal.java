@@ -3,6 +3,7 @@
 
 package com.legend.ffi;
 
+import com.legend.base.Nullable;
 import com.legend.error.NotImplementedException;
 
 /**
@@ -17,8 +18,19 @@ import com.legend.error.NotImplementedException;
  * [<area>] (--//core_rust:swap; ruling <n>); main's Java answers it with the flag unset} -- here for what the shadows
  * and the seam's writer meet, in Rust {@code lite_sql::swap_refusal} for what the MIR's reader meets (its text crosses
  * the seam as the kind {@code NOT_IMPLEMENTED}). The token {@code refused under the swap [<area>]} is what the census
- * greps: byte-exact. Thrown as main's own {@link NotImplementedException}, the class main's callers catch around a
- * database that is not implemented ({@code CapabilityMatrix}, a build action under the swap, among them).
+ * greps: byte-exact.
+ *
+ * <p>THE CLASS IT IS THROWN AS IS CHOSEN PER AREA (ruling 73: a refusal never ends as an answer). Main's production
+ * Java catches {@link NotImplementedException} at 50 places and {@code RuntimeException} at more, and some of them
+ * give a value in the exception's place. Where such a catch stands between an area's refusal and whoever asked
+ * (the inventory: {@code port-scratch/stageR/helpers3/catches/SUMMARY.md}, and the tap {@link LiteSwapTrace}), the area
+ * is thrown as {@link LiteSwapRefused}, an {@code Error} -- main's own device for the same need
+ * ({@code com.legend.base.RunScope.Refused}) -- which no {@code catch (RuntimeException)} takes: {@code deephaven},
+ * {@code landing}, {@code deployed-views} ({@code HistoryPlanner.viewAsks} returns null; {@code PlanAllocations},
+ * {@code UserCallInliner}, {@code GraphEmission}, {@code StoreResolver}, {@code ClassSources} fall back to another
+ * route). No JDK unchecked exception passes those: five of them catch {@code RuntimeException}. The other areas have
+ * no such catch on their paths and stay main's {@link NotImplementedException}, which main's doors report by name
+ * ({@code LiteV1Api}: kind {@code unsupported}).
  *
  * <p>No state and no native call: the class loads without the Rust library.
  */
@@ -30,25 +42,33 @@ public final class LiteSwapRefusal {
     /** An area of the SQL selection's refusals: its census token's name and the ruling that refuses it. */
     public enum Area {
         /** Main's Deephaven dialect and what only it builds. */
-        DEEPHAVEN("deephaven", 71),
+        DEEPHAVEN("deephaven", 71, true),
         /** The landing of batches: {@code batchLanding}, {@code icebergLanding}, {@code landingInACatalog},
          *  {@code signsIn}. */
-        LANDING("landing", 71),
+        LANDING("landing", 71, true),
         /** The views and functions lite deploys: {@code deployedViews}, {@code ofAFunction}, the kept texts. */
-        DEPLOYED_VIEWS("deployed-views", 71),
+        DEPLOYED_VIEWS("deployed-views", 71, true),
         /** The rights an account needs: {@code hasAccounts}, {@code accountRights}. */
-        ACCOUNT_RIGHTS("account-rights", 72),
+        ACCOUNT_RIGHTS("account-rights", 72, false),
         /** A query's read of a deployed source ({@code SqlSource.Deployed}): refused by the Rust reader. */
-        DEPLOYED_READ("deployed-read", 72),
+        DEPLOYED_READ("deployed-read", 72, false),
         /** A statement rendered again with each value named once: {@code renderNamed}. */
-        NAMED_RENDERING("named-rendering", 72);
+        NAMED_RENDERING("named-rendering", 72, false);
 
         private final String token;
         private final int ruling;
+        private final boolean pastEveryCatch;
 
-        Area(String token, int ruling) {
+        Area(String token, int ruling, boolean pastEveryCatch) {
             this.token = token;
             this.ruling = ruling;
+            this.pastEveryCatch = pastEveryCatch;
+        }
+
+        /** Whether the area's refusal is thrown as {@link LiteSwapRefused} (an {@code Error}): a catch of main's
+         *  on its paths would give a value in a {@code RuntimeException}'s place (ruling 73). */
+        public boolean pastEveryCatch() {
+            return pastEveryCatch;
         }
 
         /** The area's name inside the census token's brackets. */
@@ -68,10 +88,36 @@ public final class LiteSwapRefusal {
                 + "] (--//core_rust:swap; ruling " + area.ruling() + "); main's Java answers it with the flag unset";
     }
 
-    /** The placed refusal, to throw: {@code throw LiteSwapRefusal.of(...)}. */
-    public static NotImplementedException of(String what, Area area) {
-        String message = message(what, area);
-        LiteSwapTrace.seen("com.legend.error.NotImplementedException", message);
+    /** The placed refusal, to throw: {@code throw LiteSwapRefusal.of(...)}. For an area that is
+     *  {@linkplain Area#pastEveryCatch() thrown past every catch} this never returns: it throws the
+     *  {@link LiteSwapRefused} itself (an {@code Error} is not this method's type), and the caller's {@code throw}
+     *  is what tells the compiler that nothing follows. */
+    public static RuntimeException of(String what, Area area) {
+        return thrown(message(what, area), area, true);
+    }
+
+    /** A refusal of the Rust library's that crossed the seam with {@code message}: the class its area is thrown as,
+     *  or null when the text holds no census token (an ordinary refusal: the seam's kind decides). */
+    public static @Nullable RuntimeException crossing(@Nullable String message) {
+        if (message == null) {
+            return null;
+        }
+        for (Area area : Area.values()) {
+            if (message.contains("refused under the swap [" + area.token() + "]")) {
+                return thrown(message, area, false);   // the tap saw it cross (LiteRefusal)
+            }
+        }
+        return null;
+    }
+
+    private static RuntimeException thrown(String message, Area area, boolean tapped) {
+        if (tapped) {
+            LiteSwapTrace.seen((area.pastEveryCatch() ? LiteSwapRefused.class : NotImplementedException.class).getName(),
+                    message);
+        }
+        if (area.pastEveryCatch()) {
+            throw new LiteSwapRefused(message);
+        }
         return new NotImplementedException(message);
     }
 

@@ -36,10 +36,8 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
      * main's constructor of a dialect RENDERED BY MAIN'S JAVA BASE over its own lexicon, which the twelve shadows never
      * call: of the product's dialects only main's {@code Deephaven} does ({@code Databases.dialect}, its
      * {@code super(LEXICON)}), a dialect new at main e1ec68ff6f that the Rust library has not. REFUSED UNDER THE SWAP,
-     * placed (the owner's ruling 71, area {@code deephaven}; stage R): as main's own
-     * {@code NotImplementedException}, which main's callers catch around {@code Databases.dialect(type)} for a
-     * database that is not implemented ({@code CapabilityMatrix} among them). Until it was declared the call ended in
-     * {@code NoSuchMethodError}.
+     * placed (the owner's ruling 71, area {@code deephaven}; stage R), in the class {@link LiteSwapRefusal} throws
+     * the area as (ruling 73). Until it was declared the call ended in {@code NoSuchMethodError}.
      */
     protected AnsiSqlRenderer(Lexicon lexicon) {
         throw LiteSwapRefusal.of("the dialect " + getClass().getName() + ", which main's Java renderer base renders"
@@ -50,7 +48,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
      *  overrides since e1ec68ff6f and the Rust library has not: refused under the swap in {@code area} (the owner's
      *  rulings 71 and 72; {@link LiteSwapRefusal} holds the one wording). Only on the (dialect, member) pairs main
      *  overrides: elsewhere {@link SqlDialect}'s default is main's own answer. */
-    static com.legend.error.NotImplementedException refusedUnderTheSwap(String member, LiteSwapRefusal.Area area) {
+    static RuntimeException refusedUnderTheSwap(String member, LiteSwapRefusal.Area area) {
         return LiteSwapRefusal.of(member, area);
     }
 

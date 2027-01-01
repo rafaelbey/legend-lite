@@ -242,6 +242,12 @@ public final class RustDialect implements SqlDialect {
      *  overflow, {@code ArrayDeque.getFirst}'s {@code new NoSuchElementException()}). An {@code OUT_OF_MEMORY} is
      *  main's {@link OutOfMemoryError} at its {@code StringBuilder}'s limit, thrown likewise, with the seam's words. */
     static RuntimeException rethrown(String kind, String message) {
+        // a placed refusal of the Rust reader's (the census token in its text): the class its area is thrown as
+        // (ruling 73), whatever kind it crossed with
+        RuntimeException placed = LiteSwapRefusal.crossing(message);
+        if (placed != null) {
+            return placed;
+        }
         return switch (kind) {
             case "DIALECT_CAPABILITY" -> new DialectCapability(message);
             case "ILLEGAL_STATE" -> new IllegalStateException(message);

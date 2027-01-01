@@ -5,6 +5,8 @@ package com.legend.sql.dialect;
 
 import com.legend.database.Databases;
 import com.legend.error.NotImplementedException;
+import com.legend.ffi.LiteSwapRefusal;
+import com.legend.ffi.LiteSwapRefused;
 import com.legend.executionplan.SeamMirJson;
 import com.legend.json.Json;
 import com.legend.model.ConnectionDefinition.DatabaseType;
@@ -40,8 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the state of the other tests' library, the layer first on its class path: main's two new facts ({@code hasErf},
  * {@code landingSessionSetup}) answered by the Rust library for each of the twelve; THE PLACED REFUSALS of the SQL
  * selection (the owner's rulings 71 and 72: {@code deephaven}, {@code landing}, {@code deployed-views},
- * {@code account-rights}, {@code deployed-read}, {@code named-rendering}) arriving as main's own
- * {@link NotImplementedException} with the census token, on exactly the (dialect, member) pairs main overrides --
+ * {@code account-rights}, {@code deployed-read}, {@code named-rendering}) arriving in the class of their area (ruling
+ * 73: {@link LiteSwapRefused} or main's own {@link NotImplementedException}) with the census token, on exactly the (dialect, member) pairs main overrides --
  * every other pair still main's default; and the LOUD TEMPORARIES that step R3's replay ends, each an error that names
  * what is missing.
  */
@@ -75,13 +77,42 @@ class SqlResyncShadowTest {
         return d;
     }
 
-    /** The one wording (stageR/helpers2/COMMON.md), its census token byte-exact, thrown as main's class. */
-    private static void refused(String area, int ruling, Executable asked, String about) {
-        NotImplementedException e = assertThrows(NotImplementedException.class, asked, about);
-        String m = e.getMessage();
+    /** The areas thrown as {@link LiteSwapRefused}, an {@code Error} no catch of main's turns into a value (ruling
+     *  73); the others arrive as main's own {@link NotImplementedException}. */
+    private static final Set<String> PAST_EVERY_CATCH = Set.of("deephaven", "landing", "deployed-views");
+
+    /** The one wording (stageR/helpers2/COMMON.md), its census token byte-exact, thrown in its area's class. */
+    private static Throwable refused(String area, int ruling, Executable asked, String about) {
+        Class<? extends Throwable> as = PAST_EVERY_CATCH.contains(area) ? LiteSwapRefused.class
+                : NotImplementedException.class;
+        Throwable e = assertThrows(as, asked, about);
+        String m = String.valueOf(e.getMessage());
         assertTrue(m.contains(" is not in the Rust SQL layer yet: refused under the swap [" + area
                 + "] (--//core_rust:swap; ruling " + ruling + "); main's Java answers it with the flag unset"),
                 about + ": " + m);
+        return e;
+    }
+
+    @Test
+    void theAreasWithACatchOnTheirPathsAreThrownPastIt() {
+        for (LiteSwapRefusal.Area area : LiteSwapRefusal.Area.values()) {
+            assertEquals(PAST_EVERY_CATCH.contains(area.token()), area.pastEveryCatch(), area.token());
+            Throwable e = assertThrows(Throwable.class, () -> {
+                throw LiteSwapRefusal.of("x", area);
+            });
+            assertEquals(area.pastEveryCatch() ? LiteSwapRefused.class : NotImplementedException.class, e.getClass());
+            // what the Rust reader refuses crosses the seam into the same class
+            Throwable crossed = assertThrows(Throwable.class, () -> {
+                RuntimeException placed = LiteSwapRefusal.crossing(e.getMessage());
+                throw placed == null ? new AssertionError("no token") : placed;
+            });
+            assertEquals(e.getClass(), crossed.getClass(), area.token());
+            assertEquals(e.getMessage(), crossed.getMessage());
+        }
+        assertEquals(null, LiteSwapRefusal.crossing("an ordinary refusal"));
+        // an Error: neither of the catches main's droppers use takes it
+        assertFalse(RuntimeException.class.isAssignableFrom(LiteSwapRefused.class));
+        assertTrue(Error.class.isAssignableFrom(LiteSwapRefused.class));
     }
 
     // ---- the two facts main added
@@ -109,7 +140,7 @@ class SqlResyncShadowTest {
     void mainsDeephavenIsRefusedWhereItIsMade() {
         refused("deephaven", 71, Deephaven::new, "new Deephaven()");
         refused("deephaven", 71, () -> Databases.dialect(DatabaseType.Deephaven), "Databases.dialect(Deephaven)");
-        NotImplementedException e = assertThrows(NotImplementedException.class, Deephaven::new);
+        LiteSwapRefused e = assertThrows(LiteSwapRefused.class, Deephaven::new);
         assertTrue(e.getMessage().startsWith("the dialect com.legend.sql.dialect.Deephaven, which main's Java renderer"
                 + " base renders"), e.getMessage());
         // every other database type is answered or refused as main answers or refuses it: none by this refusal
@@ -173,10 +204,8 @@ class SqlResyncShadowTest {
                 String about = d.getKey() + "." + member.name();
                 SqlDialect dialect = d.getValue();
                 if (member.overriddenBy().contains(d.getKey())) {
-                    refused(member.area(), member.ruling(), () -> member.ask().apply(dialect), about);
-                    NotImplementedException e = assertThrows(NotImplementedException.class,
-                            () -> member.ask().apply(dialect));
-                    assertTrue(e.getMessage().startsWith(d.getKey() + "."), about + ": " + e.getMessage());
+                    Throwable e = refused(member.area(), member.ruling(), () -> member.ask().apply(dialect), about);
+                    assertTrue(String.valueOf(e.getMessage()).startsWith(d.getKey() + "."), about + ": " + e.getMessage());
                     refusedPairs++;
                 } else {
                     Object mains = member.mainsDefault().apply(dialect);
