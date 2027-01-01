@@ -1638,6 +1638,62 @@ Each with my recommendation first.
       lower bound: 8 to 11 working days for the two gated layers, plus the replay above, and 12 to 16 hours of an
       untouched machine on AC for the records and the gates with bench. Every count of listed cases is an upper bound
       by annotation until the first swapped run.
+73. **The resync (stage R): the merge is made (step R2); the coordinator's calls on what it showed** (the coordinator,
+    2027-01-01; no ruling of the owner's is changed, one is corrected in its letter). The merge commit is `5a3c081dda`
+    (parents `454a2c07e6` and main's `e1ec68ff6f`). It is NOT a verified head and is not pushed under the standing
+    rule: the baseline of 718 targets belongs to the old pin, and 12 of the port's own targets are red with the flag
+    unset until the replay (step R3).
+    - **What was checked before accepting it.** Conflicts: the trial's 9, none in Java. Against main at `e1ec68ff6f`
+      the merged tree modifies or deletes no `.java` file of main's; the 16 build and tool files it modifies carry the
+      port's hunks with the same line counts as before the merge (`core/BUILD.bazel` 3/2, `tools/junit/defs.bzl` 3/1,
+      `tools/java_run/defs.bzl` 2/1: the overlay's visibility and the swap on the class path); the 915 deleted files
+      are the docs clean-up, the same 915 as before. `bazel build //...` unset: exit 0, 2,662 targets. Unset suite
+      (run U1, 168 of 851 rows cache-served): 823 pass, 13 fail, 15 skipped. The 13: ten Rust differential, table and
+      generated-file tests of crates not yet replayed, the two entry-point guards, and one target of main's own
+      (below).
+    - **The first swapped runs (P1 parser, Q1 SQL; both cache-served in part; no evidence, a census).** Parser: 785
+      targets pass, 49 fail; 813 cases that pass unset fail in a class that meets a refusal (64 classes, 27 targets).
+      By the failure's own text: `###Lakehouse` 628, a connection kind 69, an accessor 26, `###DataProduct` 8; the
+      rest fail downstream of one (a class that cannot initialise, another exception type). The per-area figures of
+      the hand-back (744, 214, 178, 146) are attributions by class and overlap. SQL: 702 pass, 121 fail; 765 cases
+      hold a refusal token (landing 631, Deephaven 110, deployed views 13, named rendering 13, account rights 0,
+      deployed read 0). These SQL counts are lower bounds: 2,211 cases stop earlier on DuckDB's lambda spelling and
+      424 on the new shape of `jsonArrayAgg.orderKeys` (Rust at the old pin, both replay items), and
+      `//core:core_tests_integration_h2` lost its result file (one failure text over JAXP's 100,000 limit; its log has
+      648 failures, none with a token).
+    - **A refusal never ends as an answer: the exception's class is chosen per area.** Ruling 72 threw
+      `NotImplementedException` for Deephaven. R2 threw it for every SQL area. Main's production Java catches that
+      class at 50 sites (42 in `core`), and one of them turns the landing refusal into an answer:
+      `HistoryPlanner.viewAsks` (`:899`) catches it and returns `null`, so the compile check of a deployed view
+      reports 0 errors where main reports 1 (`DeployedViewByEditionTest`, 6 cases, no token). That is a wrong answer
+      without an error, which rulings 58 to 63 and 71 do not allow. The rule: step R3 begins with an inventory of
+      every catch reachable from each refusal site (the 50, and the catches of `RuntimeException`, `Exception` and
+      `Throwable`); where a reachable catch ends in an answer with no token, that area's refusal is thrown with an
+      unchecked class the catch does not take (one of the JDK's if one escapes every such catch, else one class in
+      `core_rust`), the message and the token kept. Where the catch keeps the message (`HistoryPlanner.named:419`,
+      `IngestPlanner.planned:373`, `DeploymentPlanner.queried:1025`) nothing changes. A path that cannot be made loud
+      comes back to the coordinator by name. Test code that catches a refusal (`TestBackendsTest`, 1 case) and the
+      wasm and native sides of `//wasm:differential_test` and `//python:bindings_test` (main's Java compiled, which
+      answers) are listed by name.
+    - **Correction to ruling 72's letter: five database types, not three.** Main's `###Connection` grammar adds the
+      database types Deephaven, Kafka, Files, Simulated and Iceberg; ruling 72 named the first three and all five
+      specifications. All five are refused under the parser swap, as the owner ruled for the new kinds. Size: of the
+      69 cases whose failure names a kind, Iceberg 47, Deephaven 13, Kafka 7, Files 2, Simulated 0.
+    - **Main's own nondeterministic red at the pin.** `//core:core_tests_integration` fails in the pristine checkout
+      of `e1ec68ff6f` 3 runs of 3, each with a different set of `UseCasesTest.answers(Asked)` cases (reviews-789,
+      main's #796: the order of tied rows); seen so far: 3322, 3633, 3635, 3637, 3638. The pin is frozen, so the new
+      baseline carries it as main's: step R4 runs the target 10 times in the pristine checkout and names the cases
+      that ever fail as main's nondeterministic set; those cases are held neither way, every other case of the target
+      is held as usual, and a failure outside the set is red. The defect joins the collection offered to main (not
+      sent). `//python:ruff_test` and `ty_test` are SKIPPED (incompatible on this machine in pristine main too): the
+      new baseline carries SKIPPED.
+    - **Named rendering: the stop at 50 is neither tripped nor cleared.** 13 is a lower bound, since a statement that
+      fails on the two replay items above never reaches `HostPlans.named`. Order in R3: the lambda spelling, then
+      `orderKeys`, then the SQL census again; over 50, the question returns to the owner (ruling 72).
+    - **The one silent temporary.** Until its port lands (ruled, 72) the Snowflake shadow answers main's default for
+      `renderAlone` and loses the `alone` settings and the lone form. Accepted only because this head is neither
+      pushed as verified nor used for evidence; it and every other row of `port-scratch/stageR/TEMPORARIES.md` (T1 to
+      T13) are closed before the re-freeze (step R4).
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
