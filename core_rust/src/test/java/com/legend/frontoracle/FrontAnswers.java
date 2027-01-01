@@ -64,6 +64,11 @@ public final class FrontAnswers {
                 differ[0] = engine ? FrontEngineAnswers.compare(questions, frozen) : compare(questions, frozen);
             } catch (Exception e) {
                 failed[0] = e;
+            } catch (Error e) {
+                // an Error on the worker (RecordCodec.Unwritable; a stack overflow outside an ask) ends the run as a
+                // failure too: before stage R the thread died and main exited 0 over a cut-short file
+                e.printStackTrace();
+                failed[0] = new IllegalStateException("the run died on " + e, e);
             }
         }, "front-shim", 1L << 30);
         t.start();
