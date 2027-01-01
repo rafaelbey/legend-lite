@@ -283,16 +283,7 @@ pub fn accumulator(d: &MongoDb, w: &mut SqlWriter, node: &SqlExpr, field: &Group
                 pushed_with_keys(d, w, &of(value), &keys)?;
             }
             w.append("}");
-            let keys: Vec<SortKey> = order_keys
-                .iter()
-                .map(|k| SortKey {
-                    expr: k.expr.clone(),
-                    ascending: !k.desc,
-                    null_order: None,
-                    output_name: None,
-                })
-                .collect();
-            let values = pushed_values(path, keys);
+            let values = pushed_values(path, order_keys.clone());
             Ok(pc(move |d, x| {
                 x.append("{\"$ifNull\": [");
                 values(d, x)?;

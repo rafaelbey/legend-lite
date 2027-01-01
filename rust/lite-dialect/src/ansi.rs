@@ -16,9 +16,9 @@ use crate::statement::{AsText, Bind, Binding, RaiseSite, RenderedStatement, list
 use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
-    GridReportPart, JoinKind, JsonArrayAggKey, ListElements, NameQuoting, NullOrder, Offset, Origin, OutputCol,
-    Projection, RaiseKind, Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn,
-    SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    GridReportPart, JoinKind, ListElements, NameQuoting, NullOrder, Offset, Origin, OutputCol, Projection, RaiseKind,
+    Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 
@@ -1588,12 +1588,14 @@ pub fn json_array<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, elements: &[SqlE
     Ok(())
 }
 
-/// An aggregate over zero rows is NULL; the graph contract says the empty array.
+/// An aggregate over zero rows is NULL; the graph contract says the empty array. Its keys are an aggregate's own
+/// ([`aggregate_order_key`]; main's at `e1ec68ff6f`, stage R's T13: a key's declared null placement is written, and
+/// none where it declares none -- before it every key was written `NULLS LAST`).
 pub fn json_array_agg<D: AnsiSqlRenderer>(
     d: &D,
     w: &mut SqlWriter,
     value: &SqlExpr,
-    order_keys: &[JsonArrayAggKey],
+    order_keys: &[SortKey],
 ) -> Result<(), Refusal> {
     if order_keys.is_empty() {
         w.append("coalesce(json_group_array(")
@@ -1603,12 +1605,7 @@ pub fn json_array_agg<D: AnsiSqlRenderer>(
         w.append("coalesce(to_json(list(")
             .expr(d, value, 0)?
             .append(" ORDER BY ");
-        w.join(order_keys, ", ", |w, k| {
-            w.expr(d, &k.expr, 0)?
-                .append(if k.desc { " DESC" } else { " ASC" })
-                .append(" NULLS LAST");
-            Ok(())
-        })?;
+        w.join(order_keys, ", ", |w, k| aggregate_order_key(d, w, k))?;
         w.append(")), '[]')");
     }
     Ok(())

@@ -7,10 +7,10 @@
 //! planParam's `enumMapFn` and a raise text's type, merged 2026-11-30 at `8d6bc27c5`).
 
 use crate::mir::{
-    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, ListElements, NameQuoting,
-    Offset, OutputCol, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
-    SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot,
-    TypeFact, When,
+    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, Lambda, ListElements, NameQuoting, Offset,
+    OutputCol, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource,
+    SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact,
+    When,
 };
 use crate::names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
@@ -643,15 +643,8 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
         },
         "jsonArrayAgg" => SqlExpr::JsonArrayAgg {
             value: boxed(o, "value")?,
-            order_keys: objs(o.arr("orderKeys")?)
-                .map(|k| {
-                    let k = k?;
-                    Ok(JsonArrayAggKey {
-                        expr: read_expr(k.obj("expr")?)?,
-                        desc: k.bool("desc")?,
-                    })
-                })
-                .collect::<Result<_, Error>>()?,
+            // main's `readSortKeys` since `e1ec68ff6f` (stage R, T13): the ordinary sort keys, no `{expr, desc}`
+            order_keys: sort_keys(o.arr("orderKeys")?)?,
             r#type,
         },
         "windowCall" => SqlExpr::WindowCall {

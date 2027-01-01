@@ -18,10 +18,9 @@ use crate::rewriter::SqlRewriter;
 use crate::statement::RenderedStatement;
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
-    AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
-    JsonKind, Lambda, NameQuoting, OutputCol, ParamValueType, Projection, RaiseKind, Reason, Reducer, Scalar, SortKey,
-    SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField,
-    TypeFact, When,
+    AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonKind, Lambda,
+    NameQuoting, OutputCol, ParamValueType, Projection, RaiseKind, Reason, Reducer, Scalar, SortKey, SqlAgg, SqlDdl,
+    SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -397,12 +396,7 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::json_array(self, w, elements)
     }
 
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         ansi::json_array_agg(self, w, value, order_keys)
     }
 

@@ -26,8 +26,8 @@ use crate::refusal::{Refusal, arg};
 use crate::rewriter::{Rw, SqlRewriter};
 use crate::typing::{children, source_alias, source_outputs};
 use lite_sql::{
-    AggFn, Column, JoinKind, JsonArrayAggKey, Lambda, NullOrder, Origin, OutputCol, PivotUsing, Projection, Reducer,
-    Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructLitField, TypeFact, When,
+    AggFn, Column, JoinKind, Lambda, NullOrder, Origin, OutputCol, PivotUsing, Projection, Reducer, Scalar, SortKey,
+    SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructLitField, TypeFact, When,
 };
 
 /// Java's `CarrierStrategies.Caps`: a dialect's collection capabilities.
@@ -338,9 +338,11 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
             let value = next();
             let ks = order_keys
                 .iter()
-                .map(|k| JsonArrayAggKey {
+                .map(|k| SortKey {
                     expr: next(),
-                    desc: k.desc,
+                    ascending: k.ascending,
+                    null_order: k.null_order,
+                    output_name: k.output_name.clone(),
                 })
                 .collect();
             build::json_array_agg(value, ks)

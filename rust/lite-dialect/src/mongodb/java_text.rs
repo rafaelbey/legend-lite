@@ -389,7 +389,7 @@ pub fn expr(e: &SqlExpr) -> String {
         } => format!(
             "JsonArrayAgg[value={}, orderKeys={}, type={}]",
             expr(value),
-            list(order_keys, |k| format!("Key[expr={}, desc={}]", expr(&k.expr), k.desc)),
+            list(order_keys, sort_key),
             t(r#type)
         ),
         SqlExpr::WindowCall {

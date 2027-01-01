@@ -13,9 +13,9 @@
 use crate::refusal::Refusal;
 use crate::typing::{self, scalar};
 use lite_sql::{
-    AggFn, BigDecimal, Column, Cte, Double, Frame, Hoist, JoinKind, JsonArrayAggKey, Lambda, NullOrder, Origin,
-    OutputCol, Projection, Quantifier, Reason, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, SqlUnion, SqlWith, StructLitField, TaggedCandidate, TaggedChannel, TaggedOrder, TypeFact, When,
+    AggFn, BigDecimal, Column, Cte, Double, Frame, Hoist, JoinKind, Lambda, NullOrder, Origin, OutputCol, Projection,
+    Quantifier, Reason, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType,
+    SqlUnion, SqlWith, StructLitField, TaggedCandidate, TaggedChannel, TaggedOrder, TypeFact, When,
 };
 
 // ---- literals
@@ -518,7 +518,7 @@ pub fn json_array(elements: Vec<SqlExpr>) -> SqlExpr {
 }
 
 /// `new SqlExpr.JsonArrayAgg(value, orderKeys)`.
-pub fn json_array_agg(value: SqlExpr, order_keys: Vec<JsonArrayAggKey>) -> SqlExpr {
+pub fn json_array_agg(value: SqlExpr, order_keys: Vec<SortKey>) -> SqlExpr {
     SqlExpr::JsonArrayAgg {
         value: Box::new(value),
         order_keys,

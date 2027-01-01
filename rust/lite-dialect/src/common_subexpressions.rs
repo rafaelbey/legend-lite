@@ -958,8 +958,11 @@ fn shallow_into(e: &SqlExpr, out: &mut String) {
         E::JsonObject { kv, r#type } => put!("JsonObject {} {type:?}", kv.len()),
         E::JsonArray { elements, r#type } => put!("JsonArray {} {type:?}", elements.len()),
         E::JsonArrayAgg { order_keys, r#type, .. } => {
-            let own: Vec<bool> = order_keys.iter().map(|k| k.desc).collect();
-            put!("JsonArrayAgg {own:?} {type:?}")
+            let keys: Vec<(bool, &Option<lite_sql::NullOrder>, &Option<String>)> = order_keys
+                .iter()
+                .map(|k| (k.ascending, &k.null_order, &k.output_name))
+                .collect();
+            put!("JsonArrayAgg {keys:?} {type:?}")
         }
         E::Reducer(r) => {
             let keys: Vec<(bool, &Option<lite_sql::NullOrder>, &Option<String>)> = r

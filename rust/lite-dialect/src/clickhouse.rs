@@ -31,9 +31,9 @@ use crate::typing::{source_alias, unscaled};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
 use lite_sql::{
-    AggFn, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin,
-    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonKind, Lambda, NameQuoting, Origin, OutputCol,
+    Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -2145,12 +2145,7 @@ impl AnsiSqlRenderer for ClickHouse {
         self.json_array_arm(w, elements)
     }
 
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         self.json_array_agg_arm(w, value, order_keys)
     }
 

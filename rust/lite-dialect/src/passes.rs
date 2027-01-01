@@ -261,9 +261,9 @@ fn unqualify(e: SqlExpr) -> SqlExpr {
             unqualify(*value),
             order_keys
                 .into_iter()
-                .map(|k| lite_sql::JsonArrayAggKey {
+                .map(|k| lite_sql::SortKey {
                     expr: unqualify(k.expr),
-                    desc: k.desc,
+                    ..k
                 })
                 .collect(),
         ),

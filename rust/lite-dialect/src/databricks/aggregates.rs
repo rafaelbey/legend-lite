@@ -152,7 +152,7 @@ impl Databricks {
     }
 
     /// A collected list's key from a sort key: NULLs where the key says, else where they sort (Java's `sortKeyOf`).
-    fn sort_key_of<'a>(&'a self, k: &'a SortKey) -> Key<'a> {
+    pub(super) fn sort_key_of<'a>(&'a self, k: &'a SortKey) -> Key<'a> {
         let nulls_first = match k.null_order {
             Some(o) => o == NullOrder::NullsFirst,
             None => !k.ascending,

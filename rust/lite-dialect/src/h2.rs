@@ -22,9 +22,9 @@ use crate::rewriter::SqlRewriter;
 use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, JsonArrayAggKey,
-    JsonKind, NameQuoting, NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr,
-    SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
+    AggFn, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, JsonKind, NameQuoting,
+    NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::sync::LazyLock;
 
@@ -1892,20 +1892,11 @@ impl AnsiSqlRenderer for H2 {
     }
 
     /// `COALESCE(JSON_ARRAYAGG(v ORDER BY ...), JSON '[]')`: the empty array over zero rows.
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         w.append("COALESCE(JSON_ARRAYAGG(").expr(self, value, 0)?;
         if !order_keys.is_empty() {
-            w.append(" ORDER BY ").join(order_keys, ", ", |w, k| {
-                w.expr(self, &k.expr, 0)?
-                    .append(if k.desc { " DESC" } else { " ASC" })
-                    .append(" NULLS LAST");
-                Ok(())
-            })?;
+            w.append(" ORDER BY ")
+                .join(order_keys, ", ", |w, k| ansi::aggregate_order_key(self, w, k))?;
         }
         w.append("), JSON '[]')");
         Ok(())

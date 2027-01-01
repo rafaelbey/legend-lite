@@ -26,9 +26,9 @@ use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, shared_passes};
 use lite_sql::{
-    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
-    NameQuoting, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonKind, Lambda, NameQuoting,
+    Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -1300,20 +1300,11 @@ impl AnsiSqlRenderer for Trino {
         Ok(())
     }
 
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         w.append("coalesce(CAST(array_agg(").piece(&*self.to_variant(value))?;
         if !order_keys.is_empty() {
-            w.append(" ORDER BY ").join(order_keys, ", ", |w, k| {
-                w.expr(self, &k.expr, 0)?
-                    .append(if k.desc { " DESC" } else { " ASC" })
-                    .append(" NULLS LAST");
-                Ok(())
-            })?;
+            w.append(" ORDER BY ")
+                .join(order_keys, ", ", |w, k| ansi::aggregate_order_key(self, w, k))?;
         }
         w.append(") AS JSON), json_parse('[]'))");
         Ok(())

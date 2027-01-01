@@ -14,8 +14,8 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DateFmtPart, Frame, FrameKind, JsonArrayAggKey, NullOrder, Offset,
-    Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlType,
+    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DateFmtPart, Frame, FrameKind, NullOrder, Offset, Reducer, Scalar,
+    SortKey, SqlAgg, SqlExpr, SqlFn, SqlType,
 };
 
 /// Java's private `SortKey` record: a key piece, its direction, where its NULLs go, and its type.
@@ -872,7 +872,7 @@ impl ClickHouse {
         &self,
         w: &mut SqlWriter,
         value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
+        order_keys: &[SortKey],
     ) -> Result<(), Refusal> {
         let values: P<'_> = if order_keys.is_empty() {
             let json = self.json(value);
@@ -881,15 +881,7 @@ impl ClickHouse {
                 Ok(())
             })
         } else {
-            let keys = order_keys
-                .iter()
-                .map(|k| Key {
-                    key: self.ex(&k.expr, 0),
-                    ascending: !k.desc,
-                    nulls_first: false,
-                    r#type: type_of(&k.expr),
-                })
-                .collect();
+            let keys = order_keys.iter().map(|k| self.sort_key_of(k)).collect();
             self.collected(self.json(value), keys, None)
         };
         w.append("concat('[', arrayStringConcat(")

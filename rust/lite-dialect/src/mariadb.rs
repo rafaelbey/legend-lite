@@ -48,9 +48,9 @@ use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
 use lite_base::identity::{Addr, addr_of};
 use lite_sql::{
-    AggFn, BigDecimal, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
-    NameQuoting, NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
-    SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, BigDecimal, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonKind, Lambda, NameQuoting, NullOrder,
+    Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -2354,21 +2354,12 @@ impl AnsiSqlRenderer for MariaDb {
     }
 
     /// A JSON array of the values, NULLs kept; over no rows the empty array.
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         let order = if order_keys.is_empty() {
             None
         } else {
             Some(pc(move |v| {
-                v.join(order_keys, ", ", |w, k| {
-                    let key = aggregates::element_sort_of(self.ex(&k.expr, 0), !k.desc);
-                    w.piece(&*key)?;
-                    Ok(())
-                })?;
+                v.join(order_keys, ", ", |w, k| self.sort_key(w, k))?;
                 Ok(())
             }))
         };

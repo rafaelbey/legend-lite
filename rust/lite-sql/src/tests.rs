@@ -422,10 +422,7 @@ fn every_expression_tag_round_trips() {
         e(
             "jsonArrayAgg",
             &unknown_fact(),
-            &[
-                ("value", &col("a")),
-                ("orderKeys", &a(&[&o(&[("expr", &col("b")), ("desc", "true")])])),
-            ],
+            &[("value", &col("a")), ("orderKeys", &a(&[&sort_key()]))],
         ),
         window(&ranking, "null"),
         lambda(),

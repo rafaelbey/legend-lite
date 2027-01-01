@@ -33,9 +33,9 @@ use crate::typing::{self, source_alias, unscaled};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, common_subexpressions, passes, shared_passes};
 use lite_sql::{
-    AggFn, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin,
-    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonKind, Lambda, NameQuoting, Origin, OutputCol,
+    Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -2159,18 +2159,13 @@ impl AnsiSqlRenderer for BigQuery {
     }
 
     /// A JSON array of the values, NULLs kept as JSON nulls; over no rows the empty array.
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         w.append("TO_JSON(IFNULL(ARRAY_AGG(TO_JSON(")
             .expr(self, value, 0)?
             .append(")");
         if !order_keys.is_empty() {
             w.append(" ORDER BY ").join(order_keys, ", ", |w, k| {
-                w.piece(&*aggregates::order_key(self.ex(&k.expr, 0), !k.desc, false))?;
+                w.piece(&*self.aggregate_key(k))?;
                 Ok(())
             })?;
         }

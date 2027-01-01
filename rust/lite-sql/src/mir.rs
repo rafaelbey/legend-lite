@@ -495,9 +495,12 @@ pub enum SqlExpr {
         elements: Vec<SqlExpr>,
         r#type: TypeFact,
     },
+    /// Java's `SqlExpr.JsonArrayAgg(value, orderKeys, type)`: `order_keys` the order the elements were asked for in,
+    /// empty where none was -- the ordinary sort keys since main's `e1ec68ff6f` (the resync of stage R, T13; before it
+    /// a `Key(expr, desc)` of its own, written NULLS LAST by every dialect): a key's null placement travels with it.
     JsonArrayAgg {
         value: Box<SqlExpr>,
-        order_keys: Vec<JsonArrayAggKey>,
+        order_keys: Vec<SortKey>,
         r#type: TypeFact,
     },
     WindowCall {
@@ -939,13 +942,6 @@ pub struct Hoist {
     pub path: Vec<String>,
     pub envelope: SqlExpr,
     pub to_many: bool,
-}
-
-/// Java's `SqlExpr.JsonArrayAgg.Key`.
-#[derive(Debug, Clone, PartialEq, Hash)]
-pub struct JsonArrayAggKey {
-    pub expr: SqlExpr,
-    pub desc: bool,
 }
 
 /// Java's `SqlExpr.WindowCall.Frame`: `ROWS|RANGE BETWEEN <from> AND <to>`. `checked` (main's `fa9ecbe27`, merged

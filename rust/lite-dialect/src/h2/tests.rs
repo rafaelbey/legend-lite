@@ -862,12 +862,28 @@ fn collections_and_objects_ride_the_json_carrier() {
     assert_eq!(
         render(&crate::build::json_array_agg(
             col("A"),
-            vec![lite_sql::JsonArrayAggKey {
+            vec![lite_sql::SortKey {
                 expr: col("B"),
-                desc: true
+                ascending: false,
+                null_order: Some(lite_sql::NullOrder::NullsLast),
+                output_name: None,
             }]
         )),
         "COALESCE(JSON_ARRAYAGG(\"t0\".A ORDER BY \"t0\".B DESC NULLS LAST), JSON '[]')"
+    );
+    // the keys are the ordinary sort keys (main's at e1ec68ff6f, stage R's T13): a key that declares no null
+    // placement is written with none
+    assert_eq!(
+        render(&crate::build::json_array_agg(
+            col("A"),
+            vec![lite_sql::SortKey {
+                expr: col("B"),
+                ascending: true,
+                null_order: None,
+                output_name: None,
+            }]
+        )),
+        "COALESCE(JSON_ARRAYAGG(\"t0\".A ORDER BY \"t0\".B ASC), JSON '[]')"
     );
     assert_eq!(
         render(&call(SqlFn::ToVariant, vec![col("A")])),

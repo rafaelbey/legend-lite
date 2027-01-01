@@ -66,9 +66,9 @@ use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier};
 use lite_sql::{
-    AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
-    JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, Projection, RaiseKind, Reducer, Scalar, SortKey, SqlAgg,
-    SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame, JsonKind,
+    Lambda, NameQuoting, Origin, Projection, RaiseKind, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
+    SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::sync::LazyLock;
 
@@ -3939,20 +3939,11 @@ impl AnsiSqlRenderer for Postgres {
     }
 
     /// json_agg keeps NULL elements; zero rows aggregate to NULL, so the empty array is coalesced in.
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         w.append("coalesce(json_agg(").expr(self, value, 0)?;
         if !order_keys.is_empty() {
-            w.append(" ORDER BY ").join(order_keys, ", ", |w, k| {
-                w.expr(self, &k.expr, 0)?
-                    .append(if k.desc { " DESC" } else { " ASC" })
-                    .append(" NULLS LAST");
-                Ok(())
-            })?;
+            w.append(" ORDER BY ")
+                .join(order_keys, ", ", |w, k| ansi::aggregate_order_key(self, w, k))?;
         }
         w.append("), '[]')");
         Ok(())

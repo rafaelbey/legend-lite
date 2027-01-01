@@ -46,9 +46,9 @@ use crate::statement::RenderedStatement;
 use crate::typing::{children, source_alias};
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, DeclaredKind, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
-    NameQuoting, Origin, OutputCol, Projection, Quantifier, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
+    AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, DeclaredKind, JoinKind, JsonKind, Lambda, NameQuoting, Origin,
+    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -2814,22 +2814,12 @@ impl AnsiSqlRenderer for Sqlite {
     }
 
     /// A JSON array of the values, NULLs kept as JSON nulls; over no rows the empty array.
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         w.append("json_group_array(");
         self.json(value)(w)?;
         if !order_keys.is_empty() {
             w.append(" ORDER BY ");
-            w.join(order_keys, ", ", |w, k| {
-                w.expr(self, &k.expr, 0)?
-                    .append(if k.desc { " DESC" } else { " ASC" })
-                    .append(" NULLS LAST");
-                Ok(())
-            })?;
+            w.join(order_keys, ", ", |w, k| ansi::aggregate_order_key(self, w, k))?;
         }
         w.append(")");
         Ok(())

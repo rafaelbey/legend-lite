@@ -164,7 +164,7 @@ impl BigQuery {
     }
 
     /// An aggregate's own order key: its declared null placement, else NULLs last (Java's `aggregateKey`).
-    fn aggregate_key<'a>(&'a self, k: &'a SortKey) -> P<'a> {
+    pub(super) fn aggregate_key<'a>(&'a self, k: &'a SortKey) -> P<'a> {
         order_key(
             self.ex(&k.expr, 0),
             k.ascending,

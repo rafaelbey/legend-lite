@@ -26,9 +26,9 @@ use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes};
 use lite_sql::{
-    AggFn, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
-    NameQuoting, Origin, OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
-    SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonKind, Lambda, NameQuoting, Origin,
+    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::sync::LazyLock;
 
@@ -1354,20 +1354,8 @@ impl AnsiSqlRenderer for Databricks {
         Ok(())
     }
 
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
-        let keys = order_keys
-            .iter()
-            .map(|k| aggregates::Key {
-                key: self.ex(&k.expr, 0),
-                ascending: !k.desc,
-                nulls_first: false,
-            })
-            .collect();
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
+        let keys = order_keys.iter().map(|k| self.sort_key_of(k)).collect();
         w.append("to_variant_object(")
             .piece(&*self.collected(self.to_variant(value), keys))?
             .append(")");

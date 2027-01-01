@@ -30,8 +30,8 @@ use crate::rewriter::SqlRewriter;
 use crate::statement::{Bind, Binding, RenderedStatement};
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Column, ColumnKind, ColumnType, DateFmt, Frame, JsonArrayAggKey, JsonKind, Lambda, Origin, Reducer, Scalar,
-    SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, Column, ColumnKind, ColumnType, DateFmt, Frame, JsonKind, Lambda, Origin, Reducer, Scalar, SortKey, SqlAgg,
+    SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -1050,12 +1050,7 @@ impl AnsiSqlRenderer for MongoDb {
         Ok(())
     }
 
-    fn json_array_agg(
-        &self,
-        w: &mut SqlWriter,
-        value: &SqlExpr,
-        order_keys: &[JsonArrayAggKey],
-    ) -> Result<(), Refusal> {
+    fn json_array_agg(&self, w: &mut SqlWriter, value: &SqlExpr, order_keys: &[SortKey]) -> Result<(), Refusal> {
         let _ = (w, value, order_keys);
         Err(Refusal::illegal_state(
             "a JSON array aggregate reached the expression writer outside a group stage",

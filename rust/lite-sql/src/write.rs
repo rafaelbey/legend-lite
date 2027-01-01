@@ -546,16 +546,7 @@ pub fn write_expr(e: &SqlExpr) -> Node {
         SqlExpr::JsonObject { kv, .. } => o.insert("kv", exprs(kv)),
         SqlExpr::JsonArrayAgg { value, order_keys, .. } => {
             o.insert("value", write_expr(value));
-            let keys = order_keys
-                .iter()
-                .map(|k| {
-                    let mut ko = Obj::new();
-                    ko.insert("expr", write_expr(&k.expr));
-                    ko.insert("desc", Node::Bool(k.desc));
-                    Node::Obj(ko)
-                })
-                .collect();
-            o.insert("orderKeys", Node::Arr(keys));
+            o.insert("orderKeys", sort_keys(order_keys));
         }
         SqlExpr::WindowCall {
             r#fn,
