@@ -16,7 +16,7 @@ use crate::statement::{AsText, Bind, Binding, RaiseSite, RenderedStatement, list
 use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
-    GridReportPart, JoinKind, JsonArrayAggKey, Lambda, ListElements, NameQuoting, NullOrder, Offset, Origin, OutputCol,
+    GridReportPart, JoinKind, JsonArrayAggKey, ListElements, NameQuoting, NullOrder, Offset, Origin, OutputCol,
     Projection, RaiseKind, Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn,
     SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
@@ -4332,13 +4332,4 @@ fn ddl_qualified<D: AnsiSqlRenderer>(d: &D, schema: Option<&str>, table: &str, q
 /// its `multiply(2)` write them (`0.01`, `0.005`, `0.02`).
 pub fn decimal_unit(n: i64) -> (String, String, String) {
     (plain(false, "1", n), plain(false, "5", n + 1), plain(false, "2", n))
-}
-
-/// The lambda's parameters as DuckDB writes them: one bare, several parenthesized.
-pub fn lambda_params(l: &Lambda) -> String {
-    if l.params.len() == 1 {
-        l.params[0].clone()
-    } else {
-        format!("({})", l.params.join(", "))
-    }
 }

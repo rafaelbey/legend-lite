@@ -1113,7 +1113,11 @@ impl AnsiSqlRenderer for DuckDb {
     }
 
     /// A sub-query inside a list's function is refused by name here (main's, the equality measure of 2026-11-27): DuckDB
-    /// runs none there ("subqueries in lambda expressions are not supported").
+    /// runs none there ("subqueries in lambda expressions are not supported"). The lambda is written with the keyword,
+    /// `lambda x: body` / `lambda a, b: body` (main's `091b366da1`, 2026-12-20: DuckDB 2 refuses the arrow, "Deprecated
+    /// lambda arrow (->) detected"; the keyword is DuckDB's own spelling since 1.3), here and in the two texts this
+    /// dialect writes itself (REPEAT_VALUE's `list_transform`, the Variant elements check). JSON's `->` and `->>` are
+    /// operators, not lambdas, and stay.
     fn lambda(&self, w: &mut SqlWriter, l: &Lambda) -> Result<(), Refusal> {
         if holds_a_subquery(&l.body) {
             return Err(Refusal::capability(
@@ -1122,8 +1126,10 @@ impl AnsiSqlRenderer for DuckDb {
                  function",
             ));
         }
-        let params = ansi::lambda_params(l);
-        w.append(&params).append(" -> ").expr(self, &l.body, 0)?;
+        w.append("lambda ")
+            .append(&l.params.join(", "))
+            .append(": ")
+            .expr(self, &l.body, 0)?;
         Ok(())
     }
 
@@ -1228,7 +1234,7 @@ impl AnsiSqlRenderer for DuckDb {
             F::RepeatValue => {
                 w.append("list_transform(range(")
                     .expr(self, arg(args, 1)?, 0)?
-                    .append("), _i -> ");
+                    .append("), lambda _i: ");
                 w.expr(self, arg(args, 0)?, 0)?.append(")");
                 Ok(())
             }
@@ -1382,7 +1388,7 @@ impl AnsiSqlRenderer for DuckDb {
     /// A value that holds a check of its own ([`holds_a_check`]) is written ONCE (Java's `variantElements`, main's #150,
     /// lean SQL on DuckDB, 2026-12-05): the check reads its value five times, so writing a nested `toMany(@Variant)` in
     /// each place made the TEXT five times larger per level. It is bound as the one element of a list and read by the
-    /// lambda's name (`list_extract(list_transform([v], __vj -> ...), 1)`): a lambda reads no row, so the bound value
+    /// lambda's name (`list_extract(list_transform([v], lambda __vj: ...), 1)`): a lambda reads no row, so the bound value
     /// may be a lateral's or a nested check's, and the answer, its type (`JSON[]`) and the raised text are the five-fold
     /// form's. A nested check stands in the list, outside the lambda's body, so the one name never shadows itself. Every
     /// other value -- a column, a navigation, a cast, a stored read -- is written in each place, as before (DuckDB
@@ -1422,7 +1428,7 @@ impl AnsiSqlRenderer for DuckDb {
         };
         if holds_a_check(v) {
             w.append("list_extract(list_transform([").piece(&json)?;
-            w.append("], __vj -> CASE WHEN json_type(__vj) = 'ARRAY' THEN CAST(json_extract(__vj,");
+            w.append("], lambda __vj: CASE WHEN json_type(__vj) = 'ARRAY' THEN CAST(json_extract(__vj,");
             w.append(" '$[*]') AS JSON[]) WHEN __vj IS NULL OR json_type(__vj) = 'NULL' THEN NULL ELSE");
             w.append(" error('Expect variant that contains an ''ARRAY'', but got ''' || json_type(__vj) || '''')");
             w.append(" END), 1)");
@@ -1619,7 +1625,7 @@ impl AnsiSqlRenderer for DuckDb {
         Ok(())
     }
 
-    /// splitPart over the list encoding: `list_extract(list_filter(string_split(s, t), x -> x <> ''), p)`.
+    /// splitPart over the list encoding: `list_extract(list_filter(string_split(s, t), lambda x: x <> ''), p)`.
     fn split_part_call(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
         use crate::build::{call, derived, lambda, string_lit};
         let parts = call(SqlFn::Split, vec![arg(a, 0)?.clone(), arg(a, 1)?.clone()]);

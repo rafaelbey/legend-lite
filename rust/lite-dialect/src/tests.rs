@@ -1152,3 +1152,24 @@ fn a_floats_nan_is_nan_whatever_sign_printf_writes() {
          '.000000', '.#'), '0'), '#', '0'), '-?nan', 'NaN'), 'inf', 'Infinity')"
     );
 }
+
+#[test]
+fn duckdb_writes_a_lambda_with_the_keyword() {
+    // main's 091b366da1 (2026-12-20; the resync at e1ec68ff6f, stage R's T12): `lambda x: body`, `lambda a, b: body`,
+    // never the arrow DuckDB 2 refuses ("Deprecated lambda arrow (->) detected"); the three places the dialect writes one
+    let xs = col("t0", "xs", Origin::Physical);
+    assert_eq!(render(crate::build::lambda(&["x"], int_lit(1))), "lambda x: 1");
+    assert_eq!(render(crate::build::lambda(&["a", "b"], int_lit(1))), "lambda a, b: 1");
+    assert_eq!(
+        render(call(SqlFn::RepeatValue, vec![int_lit(1), int_lit(3)])),
+        "list_transform(range(3), lambda _i: 1)"
+    );
+    let checked = render(call(
+        SqlFn::VariantElements,
+        vec![call(SqlFn::Coalesce, vec![call(SqlFn::VariantElements, vec![xs])])],
+    ));
+    assert!(
+        checked.contains("], lambda __vj: CASE WHEN json_type(__vj) = 'ARRAY' THEN") && !checked.contains("__vj ->"),
+        "{checked}"
+    );
+}
