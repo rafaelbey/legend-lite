@@ -29,7 +29,7 @@ use crate::records::{
     PRelationElement, PRelationalCsvData, PRelationalCsvTable, PStereotype, PSuperType, PTaggedValue, PTestAssertion,
     PTestData, PTestParam, PTestSuite, PUnit, ParameterDefinition, SourceInfo, TypeExpression, ValueSpecification,
 };
-use crate::spec_parser::{parse_code_block_tokens, parse_tokens};
+use crate::spec_parser::{parse_code_block_tokens, parse_test_value_tokens, parse_tokens};
 use crate::ustr::{eq, index_of, index_of_units, last_index_of_str, strip, trim, u};
 use lite_javacompat::character::is_whitespace;
 use std::collections::HashSet;
@@ -79,6 +79,12 @@ fn java_case(s: &[u16], upper: bool) -> Vec<u16> {
 impl<'s> ElementCursor<'_, 's> {
     fn slice_spec(&self, from: usize, to: usize) -> R<ValueSpecification> {
         parse_tokens(&self.tokens.slice(from, to), self.dialect)
+    }
+
+    /// `SpecParser.parseTestValue(tokens.slice(from, to), dialect)`: a function test's parameter value or expected
+    /// value, the grammar's `primitiveValue` (main at e1ec68ff6f, `ElementParser.java:1785, :1835`; item E1).
+    fn slice_test_value(&self, from: usize, to: usize) -> R<ValueSpecification> {
+        parse_test_value_tokens(&self.tokens.slice(from, to), self.dialect)
     }
 
     fn slice_block(&self, from: usize, to: usize) -> R<Vec<ValueSpecification>> {
@@ -1486,7 +1492,7 @@ impl<'s> ElementCursor<'_, 's> {
             }
             let idx = params.len();
             let name = sig.params.get(idx).map(|p| p.name.clone());
-            let value = self.slice_spec(v_start, self.pos)?;
+            let value = self.slice_test_value(v_start, self.pos)?;
             params.push(Box::new(PTestParam {
                 name,
                 value,
@@ -1540,7 +1546,7 @@ impl<'s> ElementCursor<'_, 's> {
                 }
                 self.advance()?;
             }
-            let expected = self.slice_spec(e_start, self.pos)?;
+            let expected = self.slice_test_value(e_start, self.pos)?;
             default_assertion(
                 PAssertionValue::PEqualToValue(Box::new(PEqualToValue { value: expected })),
                 self.span(e_start, self.pos - 1),
@@ -1662,8 +1668,15 @@ impl<'s> ElementCursor<'_, 's> {
         let mut columns = Vec::new();
         let mut rows = Vec::new();
         let mut first = true;
-        for line in lines_of(body) {
-            if strip(line).is_empty() {
+        let mut lines = lines_of(body);
+        if matches!(body.last(), Some(&c) if c == u16::from(b'\n') || c == u16::from(b'\r')) {
+            // the line the block's end stands on, with nothing before it (main at e1ec68ff6f,
+            // `ElementParser.java:2035-2043`; item E3 of stage R)
+            lines.push(&[]);
+        }
+        for line in lines {
+            // a blank line under the columns is a row of one empty cell, as legend-engine's grammar has it
+            if first && strip(line).is_empty() {
                 continue;
             }
             let cells = csv_cells(line);
