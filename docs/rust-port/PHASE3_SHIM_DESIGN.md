@@ -1511,6 +1511,49 @@ Each with my recommendation first.
     - **Open for the owner at sign-off.** The `resource-limit, heap-dependent` row (Rust answers where main's own heap
       ends); the `lex` p95 statistic of the parser layer (carried from ruling 66); whether the record rule's sql
       allowance file is kept beside the reference rule; the sign-off of the SQL generation gate.
+70. **The SQL generation gate is signed off** (the owner, 2027-01-01: "Sign off, start the resync"), at `c9f1168d1d`,
+    the product source frozen at `cf5e465a72`; with it the owner's rulings on the heap row and on the `lex` statistic.
+    Second layer signed, after the parser (ruling 67).
+    - **What the owner signed, the seven items as measured (rulings 68 and 69 carry the detail).** (1) 699,041
+      distinct statements, 699,035 identical and 6 listed, 0 unlisted. (2) The refusals listed, each class apart; the
+      heap row ruled below. (3) Main's suite with only `//core_rust:sql` swapped: 39 failing cases, equal to the list;
+      every test re-executed on 2027-01-01 at `16ec408d3b`, flag unset 771 of 771 executed pass, against the baseline
+      moved 0, new 58, gone 0. (4) 757,566 fuzz inputs, 0 panics, aborts or hangs. (5) 106 classes and 785 members, 0
+      open, from a full reach run. (6) `core_rust/swap/gate.sh sql` and `gate.sh parser`, each with its bench step,
+      exit 0 at `22eaeade0e`; the commits after it are docs only. (7) Native Rust beats warm Java on 612 of 612 gated
+      rows, and the 10% regression test, redesigned once by the owner's ruling, met its six registered criteria.
+    - **The limits the owner signed with.** The rule before the redesign also read the seven unplanted takes green, so
+      the two rules are not separated out of sample. A strict variant (1.10 on all 540 rows, none unheld) is red on 3
+      of the 7 takes, all on the ten unheld tail rows. The record was not re-taken with the bench binary that carries
+      the planting knob. One night, one machine. The bench gate ran at `22eaeade0e`, not at the signed tip.
+    - **The owner, on the `resource-limit, heap-dependent` row: "List it, no change".** On nests whose SQL text is
+      10^8 to 10^9 characters main ends in `OutOfMemoryError: Java heap space` at the heap it runs with (its writer is
+      one doubling `StringBuilder`; the smallest heap that answers is 2.10 to 3.12 times the text), and Rust answers:
+      natively at any JVM heap, under the swap where the text fits the heap twice. Measured at the suite's heaps, 256
+      to 4,096 MB: the swapped product answers every level main answers. The row stays listed under its own class, no
+      bound is added, no source changes. Cells still inferred stay marked so in
+      `docs/rust-port/sql-fuzz/s4.canon23-partBC.txt`: the swapped product at BigQuery 18 levels (1,024 and 2,048 MB)
+      and SQLite 16 (768 MB); both sides at SQLite 18 and BigQuery 19 and more.
+    - **The owner, on the parser's `lex` p95 statistic (carried from ruling 66): "Switch at the resync re-gate".** The
+      row's p95 over calls is the slowest call of the one 4.1 MB item; over 30 takes the Rust-to-Java ratio spreads
+      1.491 in that form and 1.062 as the p95 of per-item medians. Ruled: the p95 of per-item medians is adopted,
+      inside the resync stage, where the parser's record is retaken and its gate re-run anyway (`spread` measures the
+      row's allowance then). Until then the 32.5% allowance stands and branch `stageS-lexj` stays unmerged. Known
+      cost: a per-item median does not see a tail regression inside one item.
+    - **The coordinator's calls.** The record rule stays selectable for the sql layer (`BENCH_REGRESS_RULE=record`)
+      with its allowance file: it is the parser's code too. The native-only decimal-literal bound goes in at the next
+      source change (ruling 68). The helper worktrees of stage S are removed once the owner has confirmed the list,
+      `stageS-lexj` excepted.
+    - **What follows.** The resync with main, as its own stage (ruling 68): the oracles frozen again, the parser's and
+      SQL's twins extended, both gates re-run; Deephaven, `###Lakehouse`, `###DataProduct` and the landing and
+      deployed-views SQL family stay Java, listed out of scope; after it the rewriter's walk is memoised over
+      `Args::Shared`. Asked of the owner before it starts: the linking mechanism for the Java that stays, the `#P{}`
+      and `#I{}` accessors, and where the WebAssembly and Python builds sit in the gate order. Then the compiler and
+      plan layers, swapped together, then the server.
+    - **Carried open, none blocking.** Causes not found: the first-round fast state of a process's first doors, Rust's
+      large-class p95 high state (H2, Trino), why `cameracaptured` ran during one take. Decimal exponents 6e8 and 7e8:
+      Rust natively answers, main's constructor gave no result in 180 s. The scope of ruling 68's evidence on the
+      23-level rule. The setup ops that are reported and not gated, where Rust does not win 157 of 336 figures.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
