@@ -2335,7 +2335,7 @@ main's jars, a fresh JVM a cell). Rows: `rust/oracles/mir/listed-differences.tsv
   main's statement is a short text and its time is three times a level's, as Rust's: H2 at -Xmx512m 17 levels
   318.2 s, 18 levels 963.4 s; Rust natively 316.6 s and 919.6 s, the same bytes. INFERRED: main answers 23 levels
   after about 2.8 days at H2 and 33 to 96 days at the other five. Those six cells are NOT both-fail. The owner ruled
-  on 2026-12-30 (to be numbered 68): **list now, memoise after the resync** — the row of class
+  on 2026-12-30 (ruling 68): **list now, memoise after the resync** — the row of class
   `behaviour-owner-ruled`. The cause is the passes' walk of the one shared operand as a tree (3^levels, no memo),
   main's and, copied, this side's.
 - **Cases 690536 and 632276** (a decimal literal `1E+2147483647`, `1.01E+2147483647`). MEASURED: main refuses in
