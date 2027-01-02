@@ -1,6 +1,12 @@
 # The 19 asks of the suite retaken at e1ec68ff6f (stage R, R3; helper front4) that fall under ruling 18 part A: truncated
 # texts at the platform dialect; both sides refuse with the same class and words, main at the last token, Rust at the
 # end of the input. MEASURED per row (main by FrontAnswers on the jars of main at e1ec68ff6f, Rust by the differential).
+# CHECKED per row by the lead against the text (suite-questions.jsonl.zst, by sha): in all 19 main's place is one past
+# the last non-blank character (the end of the last token); Rust's place is the end of the input (one past its last
+# character) in 17, and the input's last character in 2 (5116711e5b.. "expected identifier, got EOF" [11:4] of an
+# input ending at [11:5]; ecfc3e186f.. "expected BRACE_CLOSE" [8:4] of an input ending at [8:5]): the class's expect
+# family, as stage G's evidence has it (suite-listed-2026-12-21-stageG.tsv: "stands one column less than one past the
+# input's last character").
 # door	dialect	sha	kind	cause	main class	main place	main words	Rust class	Rust place	Rust words
 pmcd	LEGEND_PLATFORM	203283952672c0b62cf9b45a39ae70cc1127de06c372b5a2c6a81c00a30760bb	listed	ruling 18 part A: a refusal stands at the end of the input	com.legend.parser.ParseException	9:2	[9:2] expected BRACE_CLOSE but found EOF ('<EOF>')	com.legend.parser.ParseException	10:1	[10:1] expected BRACE_CLOSE but found EOF ('<EOF>')
 pmcd	LEGEND_PLATFORM	235f413262df793be21f7a0571c16c71a6ee03eb400028bb53c1443c61d53c88	listed	ruling 18 part A: a refusal stands at the end of the input	com.legend.parser.ParseException	12:4	[12:4] expected PAREN_CLOSE but found EOF ('<EOF>')	com.legend.parser.ParseException	13:5	[13:5] expected PAREN_CLOSE but found EOF ('<EOF>')

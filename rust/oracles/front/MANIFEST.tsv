@@ -284,7 +284,7 @@ suite-answers.tsv.zst	FrontAnswers over main's Java from the tree at 561f81f9ec:
 suite-engine.tsv.zst	the doors' engine JSON over main's Java from the tree at 561f81f9ec (FrontEngineAnswers.shimForms' calls): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 7,878 lines (live file 99fc3337d9d5fce7105b26b8fe8b985e2734724fd5e76146df7716573e87e290)	9a6155130f2bb675baa02aee000aac0c7997c8ebace281ce01820d747c53098c
 suite-deliberate-differences.tsv	the suite store's 60 listed asks (41 of stage G + 19 of ruling 18 part A on the suite retaken at e1ec68ff6f, stage R R3), the saved list's eight columns (its header is the contract) (plain text: its own SHA-256)	e6fa421d56f622193f4cdd94e32e83062f66557ed1e48cb215877ff775f93779
 suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-error, listed), cause, both sides' class, place and words (plain text: its own SHA-256)	48a823482afcd9ca125e9573771a887ef33b0abae46aacb7e58264c2b01501af
-suite-listed-2027-01-stageR.tsv	the 19 ruling-18 asks' evidence (stage R, R3): both sides' class, place and words (plain text: its own SHA-256)	e3bef964536c3c1358cb0e8fc1039cfd1dfc450efbddb0fd07640aba90522be6
+suite-listed-2027-01-stageR.tsv	the 19 ruling-18 asks' evidence (stage R, R3): both sides' class, place and words (plain text: its own SHA-256)	6d746b8a0f36466971b3ce92cb8b038b61d2038cb3c9adf36171cf071fd3e877
 # THE SECTIONS DOOR (stage G, G5 round 2, the holes of the parser gate's items 1 and 2; 2026-12-21, the holes helper;
 # port-scratch/stageG/g5/holes). ORACLES FROM PRISTINE MAIN. The suite capture above counted 13,709 calls (8,445
 # distinct texts) of PmcdParser.parseSections(String) and asked them as the MODEL door at LEGEND_ENGINE; since the

@@ -55,7 +55,8 @@ listed-differences.tsv	the port's five compile kinds main's Java does not have (
 # run-dependent and none is left out (no UNSTABLE file). catalog.tsv 27 -> 173 compile kinds: the pin's 27 lines
 # identical, 146 kinds new in main (error/CompileKind.java; attribution-2027-01-stageR.tsv); SHA-256
 # 6830e7418fc3da7f61435f5a89742ffe50bdbe70905556943e2eb377cae7ddf0 <-
-# e711af0781925bce428f0ddd37aaff6c255d4edca1efae1e17c51dc221693c5a. listed-differences.tsv (the port's six kinds) is
-# NOT touched (R4's). //rust/lite-error:catalog_differential_test is expected red until lite-error holds main's 173
-# kinds (AFTER.tsv).
+# e711af0781925bce428f0ddd37aaff6c255d4edca1efae1e17c51dc221693c5a. listed-differences.tsv (the port's six kinds) was
+# not touched by the re-freeze; then, in the same stage (4909c4c233): lite-error holds main's 173 kinds (helper
+# crBuiltin) and MISSING_PROPERTY_IN_HIERARCHY, main's own kind now, left the list (five port-only kinds):
+# //rust/lite-error:catalog_differential_test passes.
 attribution-2027-01-stageR.tsv	the stage R re-freeze's new kinds: file, table, category, lines, cause (read), example (plain text: its own SHA-256)	b67924754dd127a6b10f6544a08c029e8f17d84de1359f3a0fb503f30f95ca47
