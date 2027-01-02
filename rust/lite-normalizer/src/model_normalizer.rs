@@ -658,7 +658,10 @@ mod tests {
         assert_eq!(type_name(&adult.return_type), j("meta::pure::metamodel::type::Boolean"));
         assert_eq!(adult.return_multiplicity, pure_one());
         // the lifted body IS the parsed predicate (the same node)
-        assert!(same_statement(&adult.statements()[0], cd.constraints[0].expression().unwrap()));
+        assert!(same_statement(
+            &adult.statements()[0],
+            cd.constraints[0].expression().unwrap()
+        ));
         assert_eq!(provenance(adult), (SynthHat::CONSTRAINT, j("a::P"), j("adult")));
         let message = &lifted[2];
         assert_eq!(

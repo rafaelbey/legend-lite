@@ -259,7 +259,13 @@ fn platform_pure_section(out: &mut Out) {
         .map(|(_, f)| f)
         .collect();
     for (k, f) in sys.iter().enumerate() {
-        adopt(out, "bodiless", k, &with_body(f, f.parameters.clone(), lite_model::FunctionBody::of(empty())), f);
+        adopt(
+            out,
+            "bodiless",
+            k,
+            &with_body(f, f.parameters.clone(), lite_model::FunctionBody::of(empty())),
+            f,
+        );
         if let Some(last) = f.parameters.last() {
             let mut ps: Vec<Arc<FunctionDefinitionParameterDefinition>> = f.parameters.to_vec();
             let renamed = Arc::new(FunctionDefinitionParameterDefinition {
