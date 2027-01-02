@@ -16,6 +16,7 @@ pub const ILLEGAL_STATE: &str = "java.lang.IllegalStateException";
 pub const ILLEGAL_ARGUMENT: &str = "java.lang.IllegalArgumentException";
 pub const UNSUPPORTED_OPERATION: &str = "java.lang.UnsupportedOperationException";
 pub const NULL_POINTER: &str = "java.lang.NullPointerException";
+pub const MODEL_EXCEPTION: &str = "com.legend.error.ModelException";
 
 /// A converter's throw.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +40,13 @@ impl From<JavaError> for Thrown {
 /// `new IllegalStateException(message)`.
 pub fn illegal_state(message: JStr) -> Thrown {
     Thrown::Java(JavaError::java(ILLEGAL_STATE, message))
+}
+
+/// `new ModelException(Phase.MODEL, kind, operands, elementFqn)` as the door's canonical text holds it: the class and
+/// the kind's sentence over its operands (`message`). The record (kind, operands, element) is lite-error's, a crate
+/// above this one; the converter's one compile error is raised by its class and sentence.
+pub fn model_exception(message: JStr) -> Thrown {
+    Thrown::Java(JavaError::java(MODEL_EXCEPTION, message))
 }
 
 /// `new IllegalArgumentException(message)`.

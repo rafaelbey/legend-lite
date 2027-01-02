@@ -14,7 +14,7 @@ use lite_front::records as p;
 
 use crate::error::{Thrown, illegal_argument, illegal_state, null_pointer};
 use crate::linked::{LinkedMap, list};
-use crate::names::{is_default_set_id, join_type_from_identifier};
+use crate::names::is_default_set_id;
 use crate::records::*;
 use crate::rel_op_from_protocol as relop;
 use crate::text::{is, last_index_of};
@@ -118,12 +118,14 @@ fn realization_of(
     })
 }
 
-/// The includes, a data space's skipped (its compile semantic needs data space resolution); every substitution pair
-/// kept.
+/// The includes: an include of a data space kept in its place among them, naming the data space (the compiler
+/// replaces it by the mapping of the data space's default execution context before the model is indexed,
+/// `compiler.DataSpaceIncludes`); every substitution pair kept.
 fn includes_of(m: &p::PMapping) -> Result<Arc<[Arc<MappingInclude>]>, Thrown> {
     let mut includes = Vec::new();
     for inc in &m.included_mappings {
-        if inc.included_data_space.is_some() {
+        if let Some(data_space) = &inc.included_data_space {
+            includes.push(Arc::new(MappingInclude::of_data_space(data_space.clone())));
             continue;
         }
         let subs = inc
@@ -142,6 +144,7 @@ fn includes_of(m: &p::PMapping) -> Result<Arc<[Arc<MappingInclude>]>, Thrown> {
         includes.push(Arc::new(MappingInclude {
             mapping_path: path,
             substitutions: list(subs),
+            names_data_space: false,
         }));
     }
     Ok(list(includes))
@@ -151,8 +154,16 @@ fn includes_of(m: &p::PMapping) -> Result<Arc<[Arc<MappingInclude>]>, Thrown> {
 pub fn to_mapping_definition(m: &p::PMapping, qn: JStr) -> Result<LegacyMappingDefinition, Thrown> {
     let includes = includes_of(m)?;
     let mut class_mappings = Vec::with_capacity(m.class_mappings.len());
+    // the head of every class mapping as written, kept below or not: the rules about a mapping's sets read these
+    // (LegacyMappingDefinition.writtenSets, main's 2026-12-19)
+    let mut written = Vec::with_capacity(m.class_mappings.len());
     for cm in &m.class_mappings {
-        if let Some(built) = class_mapping(cm)? {
+        written.push(Arc::new(written_set(cm)));
+        let built = match cm {
+            p::PClassMapping::PClassMappingMergeOperation(merge) => merge_operation(merge, m),
+            _ => class_mapping(cm)?,
+        };
+        if let Some(built) = built {
             class_mappings.push(built);
         }
     }
@@ -170,11 +181,62 @@ pub fn to_mapping_definition(m: &p::PMapping, qn: JStr) -> Result<LegacyMappingD
         class_mappings: list(class_mappings),
         association_mappings: list(associations),
         enumeration_mappings: list(enums),
+        written_sets: list(written),
+        // its tests: the model's checks read them (legend-engine's rules of them)
+        tests: Arc::new(LegacyMappingDefinitionMappingTests {
+            suites: list(m.test_suites.clone()),
+            legacy: list(m.tests.clone()),
+        }),
     })
 }
 
-/// A class mapping's model form, `None` where it is deliberately not modelled (a foreign store's, a merge, an
-/// operation that is neither inheritance nor a union, a relational one with no database).
+/// `writtenSet(cm)`: the head of a class mapping as written -- its class, its id, its star, whatever its kind.
+fn written_set(cm: &p::PClassMapping) -> LegacyMappingDefinitionWrittenSet {
+    let (class_name, set_id, root) = match cm {
+        p::PClassMapping::PClassMappingRel(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PClassMappingPure(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PClassMappingOperation(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PClassMappingMergeOperation(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PClassMappingRelation(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PClassMappingAggregationAware(c) => (&c.class_name, Some(c.id.clone()), c.root),
+        p::PClassMapping::PClassMappingFunction(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PServiceStoreClassMapping(c) => (&c.class_name, c.id.clone(), c.root),
+        p::PClassMapping::PClassMappingMongoDb(c) => (&c.class_name, c.id.clone(), c.root),
+    };
+    LegacyMappingDefinitionWrittenSet {
+        class_name: class_name.clone(),
+        set_id,
+        root,
+    }
+}
+
+/// `merge(merge, m)`: a merge of relational sets `m` writes, whose router resolves it to its sets as a union's does
+/// (legend-engine's `router_operations.pure`); any other is not kept: its set is counted (`writtenSets`) and a query
+/// that needs it is refused.
+fn merge_operation(merge: &p::PClassMappingMergeOperation, m: &p::PMapping) -> Option<ClassMapping> {
+    let mut relational: std::collections::HashSet<JStr> = std::collections::HashSet::new();
+    for cm in &m.class_mappings {
+        if let p::PClassMapping::PClassMappingRel(r) = cm {
+            relational.insert(crate::names::set_id_of(r.id.as_ref(), &r.class_name));
+        }
+    }
+    if merge.parameters.is_empty() || !merge.parameters.iter().all(|p| relational.contains(p)) {
+        return None;
+    }
+    Some(ClassMapping::ClassMappingUnion(Arc::new(ClassMappingUnion {
+        class_name: merge.class_name.clone(),
+        set_id: merge.id.clone(),
+        extends_set_id: merge.extends_class_mapping_id.clone(),
+        root: merge.root,
+        member_set_ids: list(merge.parameters.clone()),
+        merge: true,
+    })))
+}
+
+/// A class mapping's model form, `None` where it is deliberately not modelled (a foreign store's, an operation that
+/// is neither inheritance nor a union, a relational one with no database). A merge operation is the mapping's to
+/// read ([`merge_operation`]: it needs the mapping's other sets); one met here (inside an AggregationAware node) is
+/// refused as any unported kind is.
 fn class_mapping(cm: &p::PClassMapping) -> Result<Option<ClassMapping>, Thrown> {
     match cm {
         p::PClassMapping::PServiceStoreClassMapping(_) | p::PClassMapping::PClassMappingMongoDb(_) => Ok(None),
@@ -186,7 +248,9 @@ fn class_mapping(cm: &p::PClassMapping) -> Result<Option<ClassMapping>, Thrown> 
         p::PClassMapping::PClassMappingOperation(op) => operation(op),
         p::PClassMapping::PClassMappingRelation(rel) => Ok(Some(relation_function(rel)?)),
         p::PClassMapping::PClassMappingAggregationAware(agg) => aggregation_aware(agg),
-        p::PClassMapping::PClassMappingMergeOperation(_) => Ok(None),
+        p::PClassMapping::PClassMappingMergeOperation(_) => Err(mapping_shape(JStr::from(
+            "class mapping kind PClassMappingMergeOperation is not ported yet",
+        ))),
     }
 }
 
@@ -238,7 +302,6 @@ fn aggregation_aware(agg: &p::PClassMappingAggregationAware) -> Result<Option<Cl
                     group_by: v.group_by.clone(),
                     primary_key: v.primary_key.clone(),
                     property_mappings: v.property_mappings.clone(),
-                    source_url: v.source_url.clone(),
                     property_target_sets: v.property_target_sets.clone(),
                     aggregation: None,
                 }),
@@ -256,15 +319,42 @@ fn aggregation_aware(agg: &p::PClassMappingAggregationAware) -> Result<Option<Cl
                 group_by: r.group_by.clone(),
                 primary_key: r.primary_key.clone(),
                 property_mappings: r.property_mappings.clone(),
-                source_url: r.source_url.clone(),
                 property_target_sets: r.property_target_sets.clone(),
                 aggregation: Some(Arc::new(ClassMappingAggregationAware { views: list(views) })),
             },
         ))));
     }
     if let p::PClassMapping::PClassMappingPure(pm) = &agg.main_set_implementation {
-        // a Pure main serves as it is, with the outer element's set id
-        return Ok(Some(pure_instance(pm, agg_id)?));
+        // a Pure main serves as it is, with the outer element's set id; its views ride it, checked as legend-engine
+        // compiles them
+        let pure_main = pure_set(pm, agg_id)?;
+        let mut views = Vec::new();
+        for asi in &agg.aggregate_set_implementations {
+            if let p::PClassMapping::PClassMappingPure(vp) = &asi.set_implementation {
+                let avs = asi
+                    .aggregate_values
+                    .iter()
+                    .map(|av| {
+                        Arc::new(ClassMappingAggregateValue {
+                            map_fn: av.map_fn.clone(),
+                            aggregate_fn: av.aggregate_fn.clone(),
+                        })
+                    })
+                    .collect();
+                views.push(Arc::new(ClassMappingPurePureAggregateView {
+                    index: asi.index,
+                    can_aggregate: asi.can_aggregate,
+                    group_by_functions: list(asi.group_by_functions.clone()),
+                    aggregate_values: list(avs),
+                    set: Arc::new(pure_set(vp, vp.id.clone())?),
+                }));
+            }
+        }
+        // `views.isEmpty() ? pureMain : pureMain.withAggregateViews(views)`
+        return Ok(Some(ClassMapping::ClassMappingPure(Arc::new(ClassMappingPure {
+            aggregate_views: list(views),
+            ..pure_main
+        }))));
     }
     if main.is_none() {
         return Err(mapping_shape(JStr::from(
@@ -306,11 +396,37 @@ fn operation(op: &p::PClassMappingOperation) -> Result<Option<ClassMapping>, Thr
         extends_set_id: op.extends_class_mapping_id.clone(),
         root: op.root,
         member_set_ids: list(op.parameters.clone()),
+        merge: false,
     }))))
 }
 
 /// A Pure instance mapping; `owner_id` is the set id the model carries, which a route echoing it is not.
 fn pure_instance(pure: &p::PClassMappingPure, owner_id: Option<JStr>) -> Result<ClassMapping, Thrown> {
+    Ok(ClassMapping::ClassMappingPure(Arc::new(pure_set(pure, owner_id)?)))
+}
+
+/// `new ClassMapping.Pure.LocalType(p.type(), p.multiplicity())` of a mapping-local property: its declared type and
+/// its multiplicity as written (`PLocalProp.multiplicity()`: a `Multiplicity.Concrete` of its bounds as ints, whose
+/// constructor refuses a negative lower bound).
+fn local_type(p: &p::PLocalProp) -> Result<Arc<ClassMappingPureLocalType>, Thrown> {
+    let lower_bound = p.lower_bound as i32;
+    if lower_bound < 0 {
+        return Err(illegal_argument(crate::cat!(
+            "lowerBound must be >= 0, got ",
+            lower_bound.to_string()
+        )));
+    }
+    Ok(Arc::new(ClassMappingPureLocalType {
+        r#type: p.r#type.clone(),
+        multiplicity: p::Multiplicity::MultiplicityConcrete(Box::new(p::MultiplicityConcrete {
+            lower_bound,
+            upper_bound: p.upper_bound.map(|u| u as i32),
+        })),
+    }))
+}
+
+/// [`pure_instance`]'s record (`(ClassMapping.Pure) pureInstance(...)`), with no aggregate view.
+fn pure_set(pure: &p::PClassMappingPure, owner_id: Option<JStr>) -> Result<ClassMappingPure, Thrown> {
     let mut bindings = Vec::with_capacity(pure.property_mappings.len());
     for pm in &pure.property_mappings {
         let source = if pm.source == owner_id { None } else { pm.source.clone() };
@@ -322,6 +438,10 @@ fn pure_instance(pure: &p::PClassMappingPure, owner_id: Option<JStr>) -> Result<
             explode: pm.explode_property,
             local: pm.local_mapping_property.is_some(),
             enum_mapping_id: pm.enum_mapping_id.clone(),
+            local_type: match &pm.local_mapping_property {
+                None => None,
+                Some(l) => Some(local_type(l)?),
+            },
         }));
     }
     let filter = match &pure.filter {
@@ -333,7 +453,7 @@ fn pure_instance(pure: &p::PClassMappingPure, owner_id: Option<JStr>) -> Result<
             "a ~filter needs a ~src: the filter reads $src, so the mapping must declare its type",
         )));
     }
-    Ok(ClassMapping::ClassMappingPure(Arc::new(ClassMappingPure {
+    Ok(ClassMappingPure {
         class_name: pure.class_name.clone(),
         set_id: owner_id,
         extends_set_id: pure.extends_class_mapping_id.clone(),
@@ -341,13 +461,14 @@ fn pure_instance(pure: &p::PClassMappingPure, owner_id: Option<JStr>) -> Result<
         source_class: pure.src_class.clone(),
         filter,
         property_bindings: list(bindings),
-    })))
+        aggregate_views: list(Vec::new()),
+    })
 }
 
 fn relation_function(rel: &p::PClassMappingRelation) -> Result<ClassMapping, Thrown> {
     let mut cols = Vec::with_capacity(rel.property_mappings.len());
     for pm in &rel.property_mappings {
-        cols.push(relation_col(pm));
+        cols.push(relation_col(pm)?);
     }
     let func_ref = match &rel.relation_function {
         Some(f) => Some(f.clone()),
@@ -514,12 +635,14 @@ fn java_strip(s: &[u16]) -> &[u16] {
     &s[start..end]
 }
 
-fn relation_col(pm: &p::PRelationFnPropertyMapping) -> Arc<ClassMappingRelationFunctionCol> {
-    let nested = match &pm.nested {
-        None => Vec::new(),
-        Some(n) => n.iter().map(|sub| relation_col(sub)).collect(),
-    };
-    Arc::new(ClassMappingRelationFunctionCol {
+fn relation_col(pm: &p::PRelationFnPropertyMapping) -> Result<Arc<ClassMappingRelationFunctionCol>, Thrown> {
+    let mut nested = Vec::new();
+    if let Some(n) = &pm.nested {
+        for sub in n {
+            nested.push(relation_col(sub)?);
+        }
+    }
+    Ok(Arc::new(ClassMappingRelationFunctionCol {
         property: pm.property.clone(),
         column: pm.column.clone(),
         local: pm.local_mapping_property.is_some(),
@@ -527,7 +650,13 @@ fn relation_col(pm: &p::PRelationFnPropertyMapping) -> Arc<ClassMappingRelationF
         embedded: list(nested),
         inline_set_id: pm.inline_set_id.clone(),
         expr: pm.expr.clone(),
-    })
+        // a mapping-local column's declared type (`+key: Integer[1]: KEY`), and the Binding the value is read through
+        local_type: match &pm.local_mapping_property {
+            None => None,
+            Some(l) => Some(local_type(l)?),
+        },
+        binding: pm.binding_transformer.clone(),
+    }))
 }
 
 fn association_mapping(am: &p::PAssociationMapping) -> Result<AssociationMapping, Thrown> {
@@ -542,7 +671,7 @@ fn association_mapping(am: &p::PAssociationMapping) -> Result<AssociationMapping
                 pms.push(Arc::new(AssociationPropertyMapping {
                     source_set_id: src,
                     target_set_id: tgt,
-                    body: body_of(&pm.property, &pm.relational_operation, None, None, None)?,
+                    body: body_of(&pm.property, &pm.relational_operation, None, None, None, None)?,
                 }));
             }
             Ok(AssociationMapping::AssociationMappingRelational(Arc::new(
@@ -745,13 +874,13 @@ fn relational_inner(rel: &p::PClassMappingRel) -> Result<ClassMapping, Thrown> {
         group_by: list(group_by),
         primary_key: list(primary_key),
         property_mappings: list(pms),
-        source_url: None,
         property_target_sets: target_sets.freeze(),
         aggregation: None,
     })))
 }
 
-/// `~filter [DB] F` and `~filter [DB] @J | [DB] F`: the leading join type hangs on the filter, a later one on its hop.
+/// `~filter [DB] F` and `~filter [DB] @J | [DB] F`: the leading join type hangs on the filter, a later one on its hop
+/// (`FromProtocol.joinMediated`, the view's filter's too since main e1ec68ff6f).
 fn filter_mapping(f: &p::PFilterMapping) -> Result<FilterMapping, Thrown> {
     let ptr = FilterPointer::FilterPointerCross(Arc::new(FilterPointerCross {
         db: f.db.clone(),
@@ -762,23 +891,8 @@ fn filter_mapping(f: &p::PFilterMapping) -> Result<FilterMapping, Thrown> {
             filter: ptr,
         })));
     }
-    let hops = &f.joins;
-    let filter_join_type = hops[0].join_type.clone();
-    let mut chain = Vec::with_capacity(hops.len());
-    for (i, hop) in hops.iter().enumerate() {
-        let hop_type = if i == 0 { None } else { hop.join_type.as_ref() };
-        chain.push(Arc::new(JoinChainElement {
-            join_name: hop.name.clone(),
-            join_type: match hop_type {
-                None => None,
-                Some(t) => Some(join_type_from_identifier(t)?),
-            },
-            database_name: hop.db.clone(),
-            include_self: false,
-        }));
-    }
-    let source = require(hops[0].db.clone(), "join-mediated filter source database")?;
-    crate::from_protocol::join_mediated(Some(source), chain, ptr, filter_join_type)
+    require(f.joins[0].db.clone(), "join-mediated filter source database")?;
+    crate::from_protocol::join_mediated_of(&f.joins, ptr)
 }
 
 /// The wire splits schema from table; the model carries the name as written (`schema.table` for a named schema),
@@ -844,7 +958,7 @@ fn property_mapping(
             for sub in &oth.property_mappings {
                 subs.push(property_mapping(sub, main_db, target_sets)?);
             }
-            let fallback = body_of(&oth.property, &oth.otherwise_op, main_db, None, None)?;
+            let fallback = body_of(&oth.property, &oth.otherwise_op, main_db, None, None, None)?;
             Ok(PropertyMapping::PropertyMappingOtherwiseEmbedded(Arc::new(
                 PropertyMappingOtherwiseEmbedded {
                     property_name: oth.property.clone(),
@@ -873,6 +987,7 @@ fn property_mapping(
                             main_db,
                             rel.enum_mapping_id.as_ref(),
                             rel.target.as_ref(),
+                            None,
                         )?,
                     },
                 )));
@@ -886,19 +1001,23 @@ fn property_mapping(
                 main_db,
                 rel.enum_mapping_id.as_ref(),
                 rel.target.as_ref(),
+                rel.binding_transformer.as_ref(),
             )
         }
     }
 }
 
 /// The dispatch: one wire operation to one of five model variants by its shape -- a join navigation to an instance or
-/// a terminal column, a column (enumerated or not), any other expression (enumerated or not).
+/// a terminal column, a column (enumerated or not), any other expression (enumerated or not). `binding`: the
+/// external-format Binding a line reads its value through (`PropertyMapping.binding()`), none for an association's
+/// line; one with an enumeration mapping reads through none (the grammar's transformer is one or the other).
 fn body_of(
     property: &JStr,
     raw_op: &p::PRelOp,
     main_db: Option<&JStr>,
     enum_mapping_id: Option<&JStr>,
     target_set_id: Option<&JStr>,
+    binding: Option<&JStr>,
 ) -> Result<PropertyMapping, Thrown> {
     let db = protocol_db(raw_op).or_else(|| main_db.cloned());
     let op = relop::op(raw_op, db.as_ref())?;
@@ -942,6 +1061,7 @@ fn body_of(
                             terminal_column: terminal.clone(),
                             enum_mapping_id: enum_mapping_id.cloned(),
                             enum_mapped: enum_mapping_id.is_some(),
+                            binding: binding.cloned(),
                         },
                     )))
                 }
@@ -958,6 +1078,7 @@ fn body_of(
                     database: col_db,
                     table: cr.table.clone(),
                     column: cr.column.clone(),
+                    binding: binding.cloned(),
                 })),
                 Some(e) => {
                     PropertyMapping::PropertyMappingEnumeratedColumn(Arc::new(PropertyMappingEnumeratedColumn {
@@ -974,6 +1095,7 @@ fn body_of(
             None => PropertyMapping::PropertyMappingExpression(Arc::new(PropertyMappingExpression {
                 property_name: property.clone(),
                 expression: op.clone(),
+                binding: binding.cloned(),
             })),
             Some(e) => {
                 PropertyMapping::PropertyMappingEnumeratedExpression(Arc::new(PropertyMappingEnumeratedExpression {

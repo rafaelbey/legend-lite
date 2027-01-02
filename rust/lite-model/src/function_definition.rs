@@ -7,6 +7,11 @@
 //! here by what each leaves out: [`FunctionDefinition::user_written`] (nine: no provenance, no constraints block) and
 //! [`FunctionDefinition::without_constraints`] (ten: no constraints block -- a rebuild through it DROPS the function's
 //! pre- and post-conditions, as `ModelNormalizer`'s body rewrite does).
+//!
+//! Since main e1ec68ff6f (stage R, 2027-01-02) a function's body is a [`FunctionBody`]: the statements it was written
+//! as, or -- of a function lite writes itself -- what writes it (`FunctionBody.Generated`, crate::open). The nine-
+//! argument constructor takes STATEMENTS (`FunctionBody.of`), the ten-argument one a body; a function carries its
+//! test suites (none from either short form); [`FunctionDefinition::statements`] is what reads Pure.
 
 use std::sync::Arc;
 
@@ -15,9 +20,16 @@ use lite_front::records::{Multiplicity, TypeExpression, ValueSpecification};
 
 use crate::linked::empty;
 use crate::records::{
-    FunctionDefinition, FunctionDefinitionParameterDefinition, FunctionDefinitionSynthesized, StereotypeApplication,
-    SynthHat, TaggedValue,
+    FunctionBody, FunctionBodyStatements, FunctionDefinition, FunctionDefinitionParameterDefinition,
+    FunctionDefinitionSynthesized, StereotypeApplication, SynthHat, TaggedValue,
 };
+
+impl FunctionBody {
+    /// `FunctionBody.of(statements)`: the body of `statements`.
+    pub fn of(statements: Arc<[ValueSpecification]>) -> FunctionBody {
+        FunctionBody::FunctionBodyStatements(Arc::new(FunctionBodyStatements { statements }))
+    }
+}
 
 impl FunctionDefinition {
     /// `new FunctionDefinition(qualifiedName, ..., taggedValues, synthesizedFrom)`: a function with no constraints
@@ -30,7 +42,7 @@ impl FunctionDefinition {
         parameters: Arc<[Arc<FunctionDefinitionParameterDefinition>]>,
         return_type: TypeExpression,
         return_multiplicity: Multiplicity,
-        body: Arc<[ValueSpecification]>,
+        body: FunctionBody,
         stereotypes: Arc<[Arc<StereotypeApplication>]>,
         tagged_values: Arc<[Arc<TaggedValue>]>,
         synthesized_from: Option<Arc<FunctionDefinitionSynthesized>>,
@@ -48,6 +60,7 @@ impl FunctionDefinition {
             synthesized_from,
             pre_constraints: empty(),
             post_constraints: empty(),
+            test_suites: empty(),
         }
     }
 
@@ -62,7 +75,7 @@ impl FunctionDefinition {
         parameters: Arc<[Arc<FunctionDefinitionParameterDefinition>]>,
         return_type: TypeExpression,
         return_multiplicity: Multiplicity,
-        body: Arc<[ValueSpecification]>,
+        statements: Arc<[ValueSpecification]>,
         stereotypes: Arc<[Arc<StereotypeApplication>]>,
         tagged_values: Arc<[Arc<TaggedValue>]>,
     ) -> FunctionDefinition {
@@ -73,11 +86,21 @@ impl FunctionDefinition {
             parameters,
             return_type,
             return_multiplicity,
-            body,
+            FunctionBody::of(statements),
             stereotypes,
             tagged_values,
             None,
         )
+    }
+
+    /// `statements()`: the statements the function was written as. Of a body lite writes itself Java throws
+    /// (`IllegalStateException`: "the function '...' is held as the normalizer built it: it has no Pure to read");
+    /// no such body can be built here yet (`open::FunctionBodyGenerated` is uninhabited), so this is total.
+    pub fn statements(&self) -> &Arc<[ValueSpecification]> {
+        match &self.body {
+            FunctionBody::FunctionBodyStatements(written) => &written.statements,
+            FunctionBody::FunctionBodyGenerated(g) => match *g {},
+        }
     }
 
     /// `isSynthesized()`: whether this function was synthesized from a body site in phase E.
@@ -101,6 +124,7 @@ impl FunctionDefinition {
             synthesized_from: Some(provenance),
             pre_constraints: self.pre_constraints.clone(),
             post_constraints: self.post_constraints.clone(),
+            test_suites: self.test_suites.clone(),
         }
     }
 }

@@ -81,6 +81,9 @@ pub fn to_connection(qualified_name: JStr, c: &p::PMongoDbConnection) -> Result<
         row_mappers: crate::linked::list(Vec::new()),
         // the five-component form declares no query timeout (main's #300, 66f421d677: null where none is declared)
         query_time_out_in_seconds: None,
+        // and no generation feature, no relational mapper (`GenerationFeatures.NONE`, `List.of()`: main e1ec68ff6f)
+        generation_features: ConnectionDefinitionGenerationFeatures::none(),
+        relational_mappers: crate::linked::list(Vec::new()),
     })
 }
 
@@ -134,6 +137,8 @@ pub fn to_database_definition(db: &p::PMongoDatabase) -> Result<DatabaseDefiniti
         joins: empty(),
         filters: empty(),
         multi_grain_filters: empty(),
+        // the nine-component constructor: a database whose store elements carry no stereotype or tagged value
+        annotations: empty(),
     })
 }
 
