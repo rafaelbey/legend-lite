@@ -123,9 +123,9 @@ schema.json	{"records":{tag:[[component, declared type], ...]},"sealed":{tag:[su
 # tokens: FrontTokens (Java's lexer), main's Java at 4dfbb5b76 since stage A (//core:front_tokens at 1245f88bb before, live ef73a34d352891783c9221648b6ab017ed1236afc04db861c1f9eda114031c38, its first 52,143 lines again); live tokens.tsv 9f535bdbca450b9f12ccbd5bdcfe5b878926117945a4bbb582786297b8efa839
 tokens.tsv.zst	FrontTokens over main's Java at 8d6bc27c5 (stage B; 4dfbb5b76 at stage A; //core:front_tokens at 1245f88bb before): [the token stream's canonical form's sha (FrontTokens.canonical), its token count] per text, 52,261 lines	365a2a90a905c684f32bb714a9006a1962abf4ef84d689a8b2a6a5603eed352e
 # answers: FrontAnswers (Java's four doors, the toy overlay registered), main's Java at 4dfbb5b76 since stage A (above; //core:front_answers at 1245f88bb before, live 612023ef03f53d566b848226a6c4126a55e28eb39c80c84be00962a67e4a1b37); live answers.tsv a2ae51f42608f163d6ff55f9db190f6441cf3ac1838b7755ecc95c5c54e91e04 (its first 110,596 lines 1c83a996a8febdf40dfb78b64142d43abad6e1c84b48789c538c92ad9183812c, the re-freeze's)
-answers.tsv.zst	FrontAnswers over main's Java at 8d6bc27c5 (stage B; 4dfbb5b76 at stage A; //core:front_answers at 1245f88bb before): [door, dialect, the answer's canonical form's sha (FrontAnswers.canonical), A or E] per ask, 156,935 lines	eb64f7c0686faaade8855660b204c307570da879f2b07bd3e71798dd1865abc0
+answers.tsv.zst	FrontAnswers over main's Java at 8d6bc27c5 (stage B; 4dfbb5b76 at stage A; //core:front_answers at 1245f88bb before): [door, dialect, the answer's canonical form's sha (FrontAnswers.canonical), A or E] per ask, 156,935 lines	e34d5acbf389a427ac89b5e2c98a27eef1c02e9cdf6b92fe8a495b58aec0272b
 # engine: FrontEngineAnswers (Java's parser and ProtocolEmitter), main's Java at 4dfbb5b76 since stage A (//core:front_engine_answers at 1245f88bb before, live 271c7794729b70cc153badbdf1e850752f3133a69168e52708b22ec6b8f6c84d, its first 30,064 lines again); live engine.tsv db5c675ee30e08a03ced54a07342cf049fee2874ff26d2330a8d3e9809b4d0d0
-engine.tsv.zst	the doors' engine JSON over main's Java at 8d6bc27c5 (stage B: FrontEngineAnswers.shimForms' calls, the bare form main's SourceInformation.stripAll; FrontEngineAnswers at 4dfbb5b76 at stage A and //core:front_engine_answers at 1245f88bb before, the bare form withoutSpans): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 30,111 lines	8f104586f54b2c1f20edf86d5b5aa4cdf005d5a6cb123e5f9161940108a32a06
+engine.tsv.zst	the doors' engine JSON over main's Java at 8d6bc27c5 (stage B: FrontEngineAnswers.shimForms' calls, the bare form main's SourceInformation.stripAll; FrontEngineAnswers at 4dfbb5b76 at stage A and //core:front_engine_answers at 1245f88bb before, the bare form withoutSpans): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 30,111 lines	94518f286686f03e7ea5378a96f1338dcb1422f72d583025a26d58101cb62570
 attribution-2026-11-23-stageA-front.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them, and stage A's supplement's added keys: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	24a0a919d34fe25f3bc728a4f411ebcf53893ba46e06b63e9a41fb4edf7c70c1
 attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by the commit of main that moved them, and the stage B supplement's added keys: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	8e93b9d9109ee98a10f97ff4a7887c0df4c14156e9fb5951adf3a0a39a8b9e69
 # THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
@@ -278,10 +278,10 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # native library's hosts among the tests DID write, the 17 files above; the 2 py_test not built would have been
 # such hosts, INFERRED); (5) 46 java_binary and 157 java_run targets are covered only where a test or a build action
 # of `bazel test //...` ran them (51 action processes wrote).
-suite-questions.jsonl.zst	{"sha","asks":[[door, dialect], ...],"text"} per text, by sha: the suite's texts with their NEW asks (85,253 lines, 86,211 asks; 25 lines a lexed text with no ask)	2226b14c0e126f298067d4a63f67e2132a1aa6837878d64cc83fd3eb5010bf5c
-suite-tokens.tsv.zst	FrontTokens over main's Java from the tree at 561f81f9ec: [the token stream's canonical form's sha, its token count] per text, 85,253 lines (live file 51b5b77bfe23296306ce6922c9ba1c37e615ded18f2b0ea512f09fdf066f2fcf)	e446880d1ff13dff547260ce50869747cf0b857f4d20c2909a8336fa877b0e7c
-suite-answers.tsv.zst	FrontAnswers over main's Java from the tree at 561f81f9ec: [door, dialect, the answer's canonical form's sha, A or E] per ask, 86,211 lines (live file 3c2569ed9768e8eb0d6152caf37b97a9602835eb8550ae09f1982e421e268370)	a2c15362595a27ad3525ade13eddd8bd6440f085461fee2717543e4a36f8baa5
-suite-engine.tsv.zst	the doors' engine JSON over main's Java from the tree at 561f81f9ec (FrontEngineAnswers.shimForms' calls): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 7,878 lines (live file 99fc3337d9d5fce7105b26b8fe8b985e2734724fd5e76146df7716573e87e290)	51ca4d62f9b2e6051a0154a8e140ce33cf940f60f18adc02a22ed4956c8b25c0
+suite-questions.jsonl.zst	{"sha","asks":[[door, dialect], ...],"text"} per text, by sha: the suite's texts with their NEW asks (85,253 lines, 86,211 asks; 25 lines a lexed text with no ask)	ddd4fd70b62870a17f397770dc39d14f94bbe3c98730c39695c574cc75f55d41
+suite-tokens.tsv.zst	FrontTokens over main's Java from the tree at 561f81f9ec: [the token stream's canonical form's sha, its token count] per text, 85,253 lines (live file 51b5b77bfe23296306ce6922c9ba1c37e615ded18f2b0ea512f09fdf066f2fcf)	3929d5a4ea622a7720fc9100b86d9cb306c1e29ac5dd1405a14fdf7aad81e55a
+suite-answers.tsv.zst	FrontAnswers over main's Java from the tree at 561f81f9ec: [door, dialect, the answer's canonical form's sha, A or E] per ask, 86,211 lines (live file 3c2569ed9768e8eb0d6152caf37b97a9602835eb8550ae09f1982e421e268370)	43911098d8367aced576394937b809d1b5ccbd6853a2370ff9ed4d7e84cb00d5
+suite-engine.tsv.zst	the doors' engine JSON over main's Java from the tree at 561f81f9ec (FrontEngineAnswers.shimForms' calls): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 7,878 lines (live file 99fc3337d9d5fce7105b26b8fe8b985e2734724fd5e76146df7716573e87e290)	9a6155130f2bb675baa02aee000aac0c7997c8ebace281ce01820d747c53098c
 suite-deliberate-differences.tsv	the suite store's 41 listed asks, the saved list's eight columns (its header is the contract) (plain text: its own SHA-256)	b501ff573f871f4491e46f6895b1a32cb9c68ac27f3eddb8b3dde820b737b864
 suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-error, listed), cause, both sides' class, place and words (plain text: its own SHA-256)	48a823482afcd9ca125e9573771a887ef33b0abae46aacb7e58264c2b01501af
 # THE SECTIONS DOOR (stage G, G5 round 2, the holes of the parser gate's items 1 and 2; 2026-12-21, the holes helper;
@@ -370,6 +370,43 @@ suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-er
 # that reach the entries in tests at the commit before this one, error-only differences alone: main's raw exception
 # against the overlay's placed refusal, and a null stream's NullPointerException in other words; the texts main
 # crashes on are rust/lite-front/PARITY.md's "The token entries").
-sections.tsv.zst	FrontSections over main's Java from the tree (jars-e4a93cf2cd == the tree at 311217c1be outside the port's directories): [the question's sha, the sections form's sha, A or E] per question of questions.jsonl.zst with the ask ["pmcd","LEGEND_ENGINE"], in its order, 29,210 lines	b5a7db91ff952e87c9666e9a52948d678c0a72b072861100ebe80ae989663af4
-suite-sections.tsv.zst	the same over suite-questions.jsonl.zst, 7,675 lines	99a51f25f087d0e6819188c8b73fafa5765ede3a62b53b276902f599b146a150
+sections.tsv.zst	FrontSections over main's Java from the tree (jars-e4a93cf2cd == the tree at 311217c1be outside the port's directories): [the question's sha, the sections form's sha, A or E] per question of questions.jsonl.zst with the ask ["pmcd","LEGEND_ENGINE"], in its order, 29,210 lines	0921c4d6fca203fd2ad9787f580ecd6e6f0682514be88a280250707ef405831c
+suite-sections.tsv.zst	the same over suite-questions.jsonl.zst, 7,675 lines	a7ee203a34295b3175254a1cdb66633261ae106a77dfdff3f19b2017c164ca6a
 suite-uncovered-targets.tsv	the 104 targets the suite-inputs capture did not cover: rule, the TeaVM modules, native images, java_binary servers and java_run actions under each, its status in the swapped reference, and its reason (accepted as listed: ruling 4, the coordinator, 2026-12-22) (plain text: its own SHA-256)	906d900634eb289f6fce632c4976451d65914b98c4b7271e8fb5c4eb1fcb82f3
+# THE RESYNC WITH MAIN AT e1ec68ff6f (stage R, R3 step "stores"). RE-FROZEN 2027-01-01 (the coordinator's ruling of
+# 2027-01-01: every oracle store re-frozen on main at the tip before the replay is graded; the stores helper):
+# FrontTokens, FrontAnswers, FrontEngineAnswers and FrontSections (core_rust/src/test/java/com/legend/frontoracle, as
+# committed at 0c85abe0bd) on MAIN'S JARS AT e1ec68ff6f (pristine ~/.local/legend-lite/mainR-base, nothing edited; the
+# jar snapshot port-scratch/stageR/helpers3/inputs/jars; the flag //core_rust:swap unset, no FFI library; JDK
+# 25.0.4+7-LTS), over questions.jsonl.zst (unchanged: 52,261 texts) and over the suite's questions, THREE runs in
+# three fresh JVMs (stores/dumps/frontA, B, C): every file byte-identical in the three runs, and the base set and the
+# suite's first 85,253 texts byte-identical to the inputs helper's run too (a fourth JVM). Nothing run-dependent;
+# nothing left out. THE SUITE'S INPUTS RETAKEN: the parse tap over main's own suite at e1ec68ff6f (the tap full2:
+# pristine mainR-base, one run of its `bazel test //...`, not void: 775 passed, 1 failed --
+# //core:core_tests_integration, main's own -- 15 skipped; stores/tap/runs/full2): 262,027 captured keys over 159,851
+# texts; against the saved set (questions.jsonl + the committed suite-questions.jsonl: 137,508 texts, 243,146 asks)
+# 25,800 question lines are new (a text with a new ask, or a new text). suite-questions.jsonl.zst = the committed
+# 85,253 lines, byte for byte, then those 25,800: 111,053 lines. tokens.tsv: unchanged (52,261 identical). answers.tsv
+# 156,935 lines: 156,087 identical, 830 moved A->A, 9 moved E->A, 9 moved E->E. engine.tsv 30,111: 30,107 identical, 1
+# moved A->A, 3 moved E->E. sections.tsv 29,210: 28,936 identical, 271 moved A->A, 3 moved E->E. suite-tokens.tsv
+# 85,253 -> 111,053 lines: 85,253 identical, 25,800 new line (the tap's new texts and asks). suite-answers.tsv 86,211
+# -> 113,270: 86,147 identical, 64 moved A->A, 27,059 new line (the tap's new texts and asks). suite-engine.tsv 7,878
+# -> 8,821: 7,878 identical, 943 new line (the tap's new texts and asks). suite-sections.tsv 7,675 -> 8,583: 7,642
+# identical, 33 moved A->A, 908 new line (the tap's new texts and asks). schema.json is main's at the tip (SchemaDump;
+# records added: the ###DataProduct, ###Lakehouse ingest and Deephaven/Iceberg/Files specs' records; removed:
+# PAssertion's and PTestPayload's arms; the Rust codec follows in the replay). Lines by file and category:
+# attribution-2027-01-stageR.tsv (a moved line's cause READ from main's diff of parser/, protocol/, door/, model/
+# between the pins: every moved line UNATTRIBUTED to a source line). No line was removed (the files are in the
+# questions' order; no question was dropped). The rows above keep their `what` texts (the counts there are the earlier
+# freezes'); this section's counts are the files'. suite-deliberate-differences.tsv,
+# suite-listed-2026-12-21-stageG.tsv and the floors (rust/lite-front/tests) are NOT touched: the front differentials
+# are graded against these files in R4. Previous SHA-256s: answers.tsv.zst
+# eb64f7c0686faaade8855660b204c307570da879f2b07bd3e71798dd1865abc0, engine.tsv.zst
+# 8f104586f54b2c1f20edf86d5b5aa4cdf005d5a6cb123e5f9161940108a32a06, suite-questions.jsonl.zst
+# 2226b14c0e126f298067d4a63f67e2132a1aa6837878d64cc83fd3eb5010bf5c, suite-tokens.tsv.zst
+# e446880d1ff13dff547260ce50869747cf0b857f4d20c2909a8336fa877b0e7c, suite-answers.tsv.zst
+# a2c15362595a27ad3525ade13eddd8bd6440f085461fee2717543e4a36f8baa5, suite-engine.tsv.zst
+# 51ca4d62f9b2e6051a0154a8e140ce33cf940f60f18adc02a22ed4956c8b25c0, sections.tsv.zst
+# b5a7db91ff952e87c9666e9a52948d678c0a72b072861100ebe80ae989663af4, suite-sections.tsv.zst
+# 99a51f25f087d0e6819188c8b73fafa5765ede3a62b53b276902f599b146a150.
+attribution-2027-01-stageR.tsv	the stage R re-freeze's lines by category against the pin's file: file, category, lines, cause (read), example (plain text: its own SHA-256)	97e53fedd3b221e0f79ee8d1cec3860a7b797956e3ccacf6ff61746d173f17e5
