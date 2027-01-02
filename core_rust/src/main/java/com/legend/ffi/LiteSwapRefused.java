@@ -4,18 +4,20 @@
 package com.legend.ffi;
 
 /**
- * A PLACED REFUSAL UNDER THE SWAP THAT NO CATCH OF MAIN'S MAY TURN INTO AN ANSWER (stage R, step R3;
- * docs/rust-port/PHASE3_SHIM_DESIGN.md ruling 73). An {@code Error}, as main's own
- * {@code com.legend.base.RunScope.Refused} is and for its reason: main's production Java has catches of
- * {@code NotImplementedException} and of {@code RuntimeException} that give a value in the exception's place
- * ({@code HistoryPlanner.viewAsks} returns null and the compile check of a deployed view reports nothing; the
- * resolver falls back to another route), and under the swap that value would be an answer main does not give, with
- * no error. Thrown only by {@link LiteSwapRefusal} for the areas it marks; the message is the one wording with the
- * census token.
+ * A PLACED REFUSAL UNDER THE SWAP THAT NO CATCH OF MAIN'S MAY TAKE (stage R, step R3;
+ * docs/rust-port/PHASE3_SHIM_DESIGN.md ruling 73: "one class in core_rust", for an area where no class of the JDK's
+ * escapes every catch). An {@code Error}, as main's own {@code com.legend.base.RunScope.Refused} is and for its
+ * reason: main's production Java has catches of {@code NotImplementedException} and of {@code RuntimeException}
+ * that put something else in the exception's place. Thrown only by {@link LiteSwapRefusal}, for the areas it marks
+ * {@link LiteSwapRefusal.Thrown#PAST_EVERY_CATCH}: today deployed-views alone, where a read of an access point stands
+ * under {@code UserCallInliner:1049}, {@code PlanAllocations:363} (NotImplementedException) and
+ * {@code GraphEmission:1511}, {@code ClassSources:1786} (RuntimeException): driven in
+ * {@code SwapRefusalReadPathsTest}. The message is the one wording with the census token.
  *
  * <p>What it costs, knowingly (the swap is temporary and never a production state): the doors that report a
  * refusal by its class ({@code LiteV1Api}, the server's commands) do not take it either, so there the process ends
- * with this error and its text, not with the door's own answer.
+ * with this error and its text, not with the door's own answer; an HTTP route ends with no answer at all
+ * (measured for landing while it was thrown in this class; landing is the JDK's UnsupportedOperationException now).
  */
 public final class LiteSwapRefused extends Error {
 
