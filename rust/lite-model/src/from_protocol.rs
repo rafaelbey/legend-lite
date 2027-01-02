@@ -449,7 +449,11 @@ fn filter_mapping(f: Option<&p::PViewFilter>) -> Result<Option<FilterMapping>, T
 pub fn join_mediated_of(joins: &[Box<p::PJoinPtr>], filter: FilterPointer) -> Result<FilterMapping, Thrown> {
     let mut chain = Vec::with_capacity(joins.len());
     for join in joins {
-        let hop_type = if chain.is_empty() { None } else { join.join_type.as_ref() };
+        let hop_type = if chain.is_empty() {
+            None
+        } else {
+            join.join_type.as_ref()
+        };
         chain.push(Arc::new(JoinChainElement {
             join_name: join.name.clone(),
             join_type: match hop_type {

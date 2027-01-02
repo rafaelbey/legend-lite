@@ -179,7 +179,9 @@ fn differential() {
             match (f[1] == NOT_FROZEN, unstable.get(&key)) {
                 (false, None) => {}
                 (true, None) => {
-                    differs(format!("the store holds {NOT_FROZEN} and the unstable file does not name the ask"));
+                    differs(format!(
+                        "the store holds {NOT_FROZEN} and the unstable file does not name the ask"
+                    ));
                     continue;
                 }
                 (false, Some(_)) => {

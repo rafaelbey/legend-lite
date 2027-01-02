@@ -39,9 +39,25 @@
 //!   `ConnectionData.declared` and the product's session settings, `ConnectionDefinition.inRuntime` and `withData`
 //!   ([`connection`]).
 //!
+//! - Main at e1ec68ff6f (stage R, step R3, 2027-01-02): the records regenerated and the converters following main's
+//!   there (a `FunctionBody`; a service's `checked`, keyed executions and runtime components; a database's
+//!   annotations; a mapping's written sets, tests, merge unions and data space includes; relational mappers; data
+//!   quality rules; a Binding's carried fields, in the order declared: main's is a JVM's `Map.of` order). The methods
+//!   that came with them: `FunctionBody.of`, `FunctionDefinition.statements`, `NormalizationFacts.withheldSet`,
+//!   `LegacyMappingDefinition.WrittenSet.id`, `MappingInclude.ofDataSpace`, `FromProtocol.joinMediated`. The model's
+//!   two open interfaces are [`open`]'s, uninhabited until what implements them is replayed.
+//!
 //! What `com.legend.model` holds that is not here yet, for the slice that first calls it: the lookups on
 //! `MappingDefinition`'s bindings (`ClassBindings`, `AssociationBindings`: the resolver's; `position` re-expressed as a
-//! binding's index), `ClassMapping`'s witness-column names and the `RuntimeDefinition` helpers.
+//! binding's index), `ClassMapping`'s witness-column names and the `RuntimeDefinition` helpers; and, new at main
+//! e1ec68ff6f with no caller in Rust yet: `AssociationDefinition.between`, `ConnectionSpecification`'s
+//! `databaseIdentity`, `database` and `runsOn`, `DatabaseDefinition`'s `defaultSchemaFunctions` and `declaresSchema`,
+//! `FilterMapping.JoinMediated.inner`, `ClassBinding.throughBinding` as the interface's accessor,
+//! `NormalizedModel.expanded`, `RelationalDataType.Varchar.anyLength`, `RelationalMapperDefinition.withDatabases` and
+//! its pointers' `key`, `SignatureMangle.typeSegment`, `Withheld`'s `by`, `and` and `refusing`, and all of
+//! `IngestDefinition`'s and `DataProductDefinition`'s own logic (built only by what the Rust parser refuses: rulings
+//! 71, 72). `ClassMapping.RelationFunction.Col.bindSrc`, which main removed, stays for lite-normalizer, its one
+//! caller.
 
 #![forbid(unsafe_code)]
 

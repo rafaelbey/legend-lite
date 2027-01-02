@@ -22,6 +22,18 @@
 //!
 //! The record codec (`RecordCodec`) has no rule for an implementor that is not a record and throws; a value of
 //! either type here would have to say the same, and there is none to say it.
+//!
+//! STILL SO AFTER THE MODEL'S REPLAY (stage R, R3, 2027-01-02): this crate follows every record of main's at
+//! e1ec68ff6f and its door answers as main's does, and no answer of the door holds either type (main's door builds
+//! `FunctionBody.Statements` alone and no `NormalizedModel`). What implements them is above this crate and not
+//! replayed: the normalizer on demand (`normalizer.MappingNormalizer.LegacyExpansion`) and the type-checker's
+//! `compiler.spec.BodyWriter`. The shape for the crate that replays them: each a trait this module declares with the
+//! interface's methods, held as `Arc<dyn _>` and equal by identity (neither implementor is a record), written by the
+//! codec through the implementor's named form (`RecordCodec.FORMS`: `mappingFqn`, `mappedClasses`,
+//! `substitutedStores` for an expansion); `MappingExpansion`'s nested records (`Expanded`, `Refusal`, `Program`,
+//! `Derived`, `PropertyTyping`) are not generated today -- the generator's walk does not enter an open interface --
+//! and `Refusal` holds a `RuntimeException`, which is a `JavaError` here and has no codec form (`RecordCodec` refuses
+//! one).
 
 use lite_front::codec::{Codec, Writer};
 

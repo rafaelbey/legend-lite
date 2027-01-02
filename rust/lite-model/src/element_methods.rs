@@ -279,7 +279,10 @@ mod tests {
         let f = facts();
         assert_eq!(f.poison(&for_class("a::P")), Some(&withheld("class poison")));
         assert_eq!(f.poison(&for_set("a::P", "p1")), Some(&withheld("set poison")));
-        assert_eq!(f.poison(&for_association("a::PA")), Some(&withheld("association poison")));
+        assert_eq!(
+            f.poison(&for_association("a::PA")),
+            Some(&withheld("association poison"))
+        );
         // a set's poison by its id alone, whichever its class (main e1ec68ff6f's withheldSet)
         assert_eq!(f.withheld_set(&j("p1")), Some(&withheld("set poison")));
         assert_eq!(f.withheld_set(&j("p2")), None);
