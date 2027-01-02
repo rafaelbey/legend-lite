@@ -43,7 +43,8 @@ pub fn column_type(dt: &T) -> Result<Type<'static>, Thrown> {
         T::RelationalDataTypeDistinct(_) => Type::Primitive(Primitive::String),
         T::RelationalDataTypeOther(_) => Type::Primitive(Primitive::String),
         // nested values are Variant -- the get()/to(@Type) navigation surface (engine GetChecker's source shape)
-        T::RelationalDataTypeSemiStructured(_) => Type::ClassType(platform::VARIANT),
+        // a JSON column as a SEMISTRUCTURED one (its own type since main e1ec68ff6f)
+        T::RelationalDataTypeSemiStructured(_) | T::RelationalDataTypeJson(_) => Type::ClassType(platform::VARIANT),
         T::RelationalDataTypeArray(_) => Type::ClassType(platform::VARIANT),
         T::RelationalDataTypeObject_(_) => Type::ClassType(platform::VARIANT),
     })
