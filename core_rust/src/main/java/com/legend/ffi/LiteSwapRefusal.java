@@ -54,7 +54,10 @@ public final class LiteSwapRefusal {
          *  ({@code LiteV1Api.answer}) still take it: measured over every target that meets a landing refusal
          *  (stageR/r3/uoe). As {@link LiteSwapRefused} an HTTP route ended with no answer at all. */
         LANDING("landing", 71, Thrown.JDK),
-        /** The views and functions lite deploys: {@code deployedViews}, {@code ofAFunction}, the kept texts. */
+        /** The views and functions lite deploys: {@code deployedViews}, {@code ofAFunction}, the kept texts. Past every
+         *  catch: as a RuntimeException {@code ClassSources.java:1786} drops it, and a door with no plan after it
+         *  ({@code MappedProperties.of}) then ANSWERS (driven, {@code SwapRefusalReadPathsTest}); the cost is an HTTP
+         *  route that gives no response (driven there too). */
         DEPLOYED_VIEWS("deployed-views", 71, Thrown.PAST_EVERY_CATCH),
         /** The rights an account needs: {@code hasAccounts}, {@code accountRights}. */
         ACCOUNT_RIGHTS("account-rights", 72, Thrown.MAINS),

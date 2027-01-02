@@ -5,11 +5,25 @@ package com.legend.ffi;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.json.Json;
+import com.legend.parser.SpecParser;
+import com.legend.planner.MappedProperties;
+import com.legend.server.LegendHttpServer;
+import com.legend.server.LiteV1Planning;
+import com.legend.server.Transport;
+import com.legend.server.jetty.JettyTransport;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.testplan.PlanningOptions;
 import com.legend.testplan.TestPlanner;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -50,7 +64,11 @@ class SwapRefusalReadPathsTest {
             OF_DEEPHAVEN);
 
     private static ModelContext model(String history) {
-        return Compiler.compileModel("""
+        return Compiler.compileModel(text(history));
+    }
+
+    private static String text(String history) {
+        return ("""
                 ###Lakehouse
                 Ingest t::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
                 [ TRADE( ID: BigInt[1], VENUE: Varchar(8), QTY: Double, DAY: StrictDate, SEEN: Timestamp ) pk=[ ID ]; ]
@@ -97,7 +115,7 @@ class SwapRefusalReadPathsTest {
 
                 ###Connection
                 RelationalDatabaseConnection t::History { store: t::DB; %s }
-                """.formatted(history));
+                """).formatted(history);
     }
 
     /** The refusal reaches whoever asked. An area thrown past every catch ({@code deployed-views}) arrives as {@link
@@ -111,6 +129,66 @@ class SwapRefusalReadPathsTest {
         }
         LiteSwapRefused refused = assertThrows(LiteSwapRefused.class, asked::run, shape);
         assertTrue(refused.getMessage().contains(token), shape + ": " + refused.getMessage());
+    }
+
+    /** WHY {@code deployed-views} IS AN ERROR AND NOT THE JDK'S CLASS landing is thrown in (the coordinator's check of
+     *  2027-01-01). {@code MappedProperties.of} (the {@code properties} request of {@code wasm/.../planner/Boundary.java:966})
+     *  builds the class's source with no plan after it: {@code StoreResolver.mappedProperties:3940 -> ClassSources.build
+     *  :1785 -> get} of the subclass {@code -> AccessPointPlanner.asDeployed:100}. Measured with deployed-views thrown as
+     *  UnsupportedOperationException: {@code ClassSources.java:1786} dropped it and the door ANSWERED {@code [id]} on the
+     *  server and the file, no refusal after it (the query door goes on to {@code HistoryPlanner.LastBatches.apply} and
+     *  meets {@code [landing]}; this door does not). {@code [id]} is main's answer too, flag unset; it is an answer all
+     *  the same, so the refusal is thrown past that catch. */
+    @Test
+    void theMappedPropertiesOfAParentWhoseSubclassReadsTheAccessPoint() {
+        for (String history : List.of(SERVER, FILE)) {
+            ModelContext ctx = model(history);
+            refusedWithItsToken(DEPLOYED_VIEWS, "the mapped properties of t::Trade on " + history,
+                    () -> MappedProperties.of(Compiler.query(ctx, "|t::Trade.all()"), "t::LitSub", "t::On"));
+        }
+    }
+
+    /** WHAT THE ERROR COSTS, DRIVEN (listed by name in stageR/TEMPORARIES.md): {@code POST /api/lite/v1/query/plan} of a
+     *  read of the access point. {@code LiteV1Api.answer} ({@code :578}) catches {@code RuntimeException |
+     *  StackOverflowError}, so the refusal passes it, and {@code JettyTransport$Routes.handle} ({@code :384-397}: "a
+     *  route that throws before any answer is answered by nothing") closes the connection: the client gets NO RESPONSE
+     *  (the JDK's client: {@code IOException: HTTP/1.1 header parser received no bytes}); the server's log has the
+     *  refusal with its token (Jetty's {@code writeError: status=500, message=com.legend.ffi.LiteSwapRefused: ..}).
+     *  Beside it the same route on a statement that meets the landing refusal, thrown as the JDK's class: answered, kind
+     *  {@code internal}, the words and the token whole. Main answers a plan for both, flag unset. */
+    @Test
+    void anHttpReadOfTheAccessPointIsAnsweredByNothing() throws Exception {
+        Transport.Binder binder = JettyTransport.MAKER.at(new Transport.Listen(InetAddress.getLoopbackAddress(), 0,
+                Transport.Listen.DEFAULT_STALL, Transport.Listen.DEFAULT_KEEP_ALIVE,
+                new Transport.Limits(4, 4, 64L << 20, Duration.ofSeconds(1), Duration.ofMinutes(1))));
+        Transport[] made = new Transport[1];
+        LegendHttpServer server = new LegendHttpServer(LegendHttpServer.Origins.LOOPBACK, null, LegendHttpServer.NO_SOURCES,
+                LegendHttpServer.LITE, (routes, runs, always) -> {
+                    made[0] = binder.bind(routes, runs, always);
+                    return made[0];
+                }, LegendHttpServer.BUSY_WAIT, null, null, null);
+        server.start();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            for (String history : List.of(SERVER, FILE)) {
+                assertThrows(IOException.class, () -> planAsked(client, made[0].port(), history, "|#P{t::Desk.trades}#"),
+                        history);
+                HttpResponse<String> landing = planAsked(client, made[0].port(), history, "|t::lit()");
+                Json.Obj said = Json.parseObject(landing.body());
+                assertEquals("internal", said.getString("kind"), landing.body());
+                assertTrue(said.getString("message").startsWith("UnsupportedOperationException: ")
+                        && said.getString("message").contains("refused under the swap [landing]"), landing.body());
+            }
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static HttpResponse<String> planAsked(HttpClient client, int port, String history, String query)
+            throws IOException, InterruptedException {
+        String body = Json.toCompact(Map.of("model", text(history), "runtime", "t::On", "query",
+                Json.parse(SpecParser.lambdaJson(query, false))));
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + LiteV1Planning.API + "query/plan"))
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private static void planned(ModelContext ctx, String query) {

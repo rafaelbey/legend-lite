@@ -549,7 +549,7 @@ legend_java_library(
         "@jetty_util//jar",
         "@slf4j_api//jar",
     ],
-    visibility = ["//compatibility/test-runner:__pkg__"],
+    visibility = ["//compatibility/test-runner:__pkg__", "//core_rust:__pkg__"],
 )
 
 # THE COMPATIBILITY EDGE (docs/PLAN_AS_DATA_2026_11_07.md 2.7, the plan-as-data design's step 8, 2026-11-08): the

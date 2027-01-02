@@ -843,7 +843,9 @@ junit_test(
 # area deployed-views (Postgres, DuckDB) or deephaven. Thrown as main's NotImplementedException each ended without its
 # census token (measured 2027-01-01), as another refusal's words, never as an answer; deployed-views, thrown as
 # LiteSwapRefused, reaches the caller with it; deephaven keeps main's class (rulings 72, 73) and the test holds only
-# that it ends as a refusal. The SQL selection always: the layer first, the shadows ahead of core, whatever the flag
+# that it ends as a refusal. Two more doors, driven: MappedProperties.of, which answers once ClassSources:1786 has
+# dropped a RuntimeException (why deployed-views is an Error), and POST /api/lite/v1/query/plan, which the Error leaves
+# with no response (main's Jetty transport, hence //core:jetty_transport). The SQL selection always: the layer first, the shadows ahead of core, whatever the flag
 # (under the parser selection its model text meets the ###Lakehouse refusal instead).
 junit_test(
     name = "sql_refusal_read_paths_test",
@@ -859,6 +861,7 @@ junit_test(
     deps = [
         ":ffi",
         "//core",
+        "//core:jetty_transport",
         "//test-runner:test_execution",
         "//test-runner:testplan",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
