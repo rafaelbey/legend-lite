@@ -60,7 +60,7 @@ attribution-2026-11-15-normalizer-batch.tsv	the batch's re-freezes' attribution:
 #   4e: 42 asks over 14 texts -- item 4 (e) (ruling 34, ruling 29's second policy), superseding 47d13b73f (d) where legend-engine refuses at compile: a ModelJoin's parameter pairing (types 9 / 3, self-association names 9 / 3, cannot pair 9 / 3), a shared parameter name's body property 6 / 2, an XStore line's property 9 / 3 -- each in the engine's words (42 / 14, ENGINE-SOURCED, read and run)
 # RE-FROZEN BY THE NORMALIZER'S SECOND BATCH (end)
 attribution-2026-11-15-normalizer-batch2.tsv	the second batch's re-freezes' attribution: item, text sha, dialect, hash before, hash after (plain text: its own SHA-256)	f9f9314582a1384ab4d25aef294e62b3ceda0633c8502e89f136e90c06418313
-answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,383 lines since stage A's supplement (74,364 before); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,419 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,419 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,419 lines, 55,376 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,438 lines, the 19 keys added; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 74,438 lines; at the end); re-frozen 2026-12-21 from pristine main, stage G G4 (74,438 lines; at the stage G section)	1b146e8e5101775821efa7818f7952ab5685c4a76afc99ca531e52d55c10b831
+answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,383 lines since stage A's supplement (74,364 before); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,419 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,419 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,419 lines, 55,376 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,438 lines, the 19 keys added; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 74,438 lines; at the end); re-frozen 2026-12-21 from pristine main, stage G G4 (74,438 lines; at the stage G section)	d61ff49f1aa0ce490c4478ca19fe7c78b8a286f75d88173875860972a82f88b9
 # CASES: the slice's targeted model texts for the oracle-blind sites (EF_CENSUS.md §10 item 3, E's), in the front
 # oracle's question form ({"sha","asks","text"}, the sha the SHA-256 of the text's UTF-16 units, asked at every
 # dialect), written by port-scratch/normalizer/tools/make_cases.py: ten cases -- a view-on-view cycle mapped and alone,
@@ -215,3 +215,37 @@ attribution-2026-12-20-stageE-normalizer.tsv	the stage E re-freeze's moved keys,
 # `zstd -d --long=27`, SHA-256 in normalizer-texts-main-2026-12-21-stageG.sha256; the port's texts are stage E's archive.
 # Previous SHA-256: answers.tsv df606354341d05181c0a0892efbf8b0d17539c1df36476e3de9868b74bb77d3f.
 listed-differences.tsv	stage G G4: every key where lite-normalizer answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause; read by the differential (plain text: its own SHA-256)	0b3350919a565f7a7e4619593793c9c73ed7963461e5bd8ef86785c7d2833b63
+# THE RESYNC WITH MAIN AT e1ec68ff6f (stage R, R3 step "stores"). RE-FROZEN 2027-01-01 (the coordinator's ruling of
+# 2027-01-01: every oracle store re-frozen on main at the tip before the replay is graded; the stores helper):
+# NormalizerAnswers -Dnormalizer.unwritable=report on MAIN'S JARS AT e1ec68ff6f (pristine
+# ~/.local/legend-lite/mainR-base, nothing edited; the jar snapshot port-scratch/stageR/helpers3/inputs/jars; the flag
+# //core_rust:swap unset, no FFI library; JDK 25.0.4+7-LTS), the dumper as committed at 0c85abe0bd (RecordCodec's
+# NAMED FORMS, the lead's form rule: MappingNormalizer$LegacyExpansion by mappingFqn, mappedClasses,
+# substitutedStores; ResolvedMapping by md; private records opened reflectively), THREE full runs
+# (stores/dumps/normalizerA, B, C): byte-identical, the unwritable lists too. 74,447 asks = the 74,375 pmcd asks main
+# parses (9 more than at the pin: texts main refused there) + the 24 cases x 3 dialects. answers.tsv: 74,438 -> 74,447
+# lines = 83 identical + 64,094 moved + 468 UNSTABLE + 9,802 UNWRITABLE. UNWRITABLE (the form rule's STOP, reported to
+# the lead): main's answer reaches something a record form cannot say -- a FunctionBody.Generated that is a LAMBDA
+# (normalizer/MappingNormalizer.java:833-839, the Pure / Union / Inheritance / RelationFunction class mappings'
+# bodies: 5,186 asks; normalizer/AssociationSynthesis's: 3,611; normalizer/LiftedViews.java:208: 3) or
+# normalizer.LiftedViews itself (held by ViewRelation.Read.views; its writers are lambdas: 1,002). The 9 new asks are
+# among them. Listed: UNWRITABLE-2027-01-stageR.tsv.zst (file, text sha, dialect, the codec's reason). Before the form
+# rule 20,240 asks were unwritable (the inputs helper's run). RUN-DEPENDENT ASKS ARE LEFT OUT: main's answer of a text
+# holding an ###ExternalFormat Binding is not the same in every JVM -- model/ModelFromProtocol.java:204 builds the
+# Binding's fields with Map.of of three entries, whose iteration order is per JVM (ImmutableCollections' salt);
+# GenericSectionElementDefinition keeps it and the codec writes a map in iteration order (the codec is NOT changed to
+# sort maps: the brief's rule; the Rust twin needs a rule for it). The three full runs AGREED BY CHANCE (three JVMs
+# can share an order); the asks were found by re-asking the 314 texts holding an ###ExternalFormat section in six more
+# fresh JVMs one after another (port-scratch/stageR/helpers3/stores/runs/unst) and by the inputs helper's full run of
+# the same day. 468 asks (156 texts x 3 dialects) here, two hashes each; the inputs helper's two runs differed on 306
+# of them (the others were unwritable then). Listed: UNSTABLE-2027-01-stageR.tsv. A left-out ask KEEPS ITS LINE, `text
+# sha, dialect, NOT-FROZEN:unstable | NOT-FROZEN:unwritable` (never a hash): the file stays in main's ask order (the
+# model dump's A lines, then cases.jsonl's order), and //rust/lite-normalizer:normalizer_differential_test counts such
+# an ask among its differences. That test walks the asks RUST's door parses: until Rust parses the 9 new texts it
+# stops at the first of them (`out of step`). Moved lines: attribution-2027-01-stageR.tsv (cause READ: main's diff of
+# normalizer/, model/, compiler/; all 64,094 moved keys UNATTRIBUTED to a source line). NOTHING REMOVED. cases.jsonl
+# and listed-differences.tsv are NOT touched. SHA-256
+# d61ff49f1aa0ce490c4478ca19fe7c78b8a286f75d88173875860972a82f88b9; 2,073,089 bytes compressed.
+UNSTABLE-2027-01-stageR.tsv	the stage R re-freeze's run-dependent asks, left out: file, ask key, the differing hashes seen, cause class, main's source line; 468 rows (plain text: its own SHA-256)	aab832d8adc9b750bcc5474b9eef8cb5760cfd0a3f6017404c112269e5bece25
+UNWRITABLE-2027-01-stageR.tsv.zst	the stage R re-freeze's asks the codec cannot write, left out: file, text sha, dialect, the codec's reason; 9802 rows (SHA-256 of the uncompressed text)	376122e005cf00792a6c5b961de19c114fdad3d5906530cfe4a3eb947bf2f362
+attribution-2027-01-stageR.tsv	the stage R re-freeze's lines by category against the pin's file: file, category, keys, cause (read), example key (plain text: its own SHA-256)	0b7176b56ed3bfda8815ce10c19f1f5acf33a72c4f118fb26804b0afbabf3fdb

@@ -1,0 +1,10 @@
+# Stage R (the resync with main at e1ec68ff6f), R3 step "stores", 2027-01-01: the normalizer re-freeze.
+# Every line of the re-frozen files by category against the pin's file (the committed one before this commit; the
+# moved keys are `git diff` of the two files). A moved key's cause is READ (main's diff between the pins over the
+# packages the dumper reads), not measured per key: the store holds hashes, so every moved key is UNATTRIBUTED to a
+# source line; the counts are below.
+# answers.tsv: 74438 -> 74447 lines = identical 83 + moved 64094 + unstable (left out) 468 + unwritable (left out) 9802
+file	category	keys	cause	example key
+answers.tsv	moved	64094	READ, not measured per key: main's diff 5947f98e7b..e1ec68ff6f of core/src/main/java/com/legend/normalizer core/src/main/java/com/legend/model core/src/main/java/com/legend/compiler: 229 files, +28409 -9048; the largest: core/src/main/java/com/legend/normalizer/MappingNormalizer.java (+1063 -1754); core/src/main/java/com/legend/compiler/element/ModelIntegrity.java (+1291 -76); core/src/main/java/com/legend/normalizer/ResolvedSet.java (+1281 -0)	00003c383d4d1419750248d50bef8bf0d0d00f72df98569a1916af6df66eb595 LEGEND_ENGINE
+answers.tsv	unstable (left out)	468	map-order: a Binding's fields are a Map.of of three entries, whose iteration order is per JVM (java.util.ImmutableCollections' salt); GenericSectionElementDefinition keeps that order and the codec writes a map in iteration order (core/src/main/java/com/legend/model/ModelFromProtocol.java:204)	01ef30438fd6f77bec01a6561930c7937581c8544d7742c17b5acf7fa5ada23a LEGEND_ENGINE
+answers.tsv	unwritable (left out)	9802	the form rule's stop: main's answer holds a lambda (FunctionBody.Generated) or LiftedViews; UNWRITABLE-2027-01-stageR.tsv	000b91b9ea305567d9c436e2b2f4ec3b4353bc1af1faaf77cf5519e568787f72 LEGEND_ENGINE
