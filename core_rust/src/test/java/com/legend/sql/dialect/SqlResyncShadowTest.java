@@ -77,14 +77,20 @@ class SqlResyncShadowTest {
         return d;
     }
 
-    /** The areas thrown as {@link LiteSwapRefused}, an {@code Error} no catch of main's turns into a value (ruling
-     *  73); the others arrive as main's own {@link NotImplementedException}. */
-    private static final Set<String> PAST_EVERY_CATCH = Set.of("landing", "deployed-views");
+    /** The class each area's refusal is thrown in (ruling 73): landing the JDK's UnsupportedOperationException (none of
+     *  the four types {@code HistoryPlanner.viewAsks} turns into a value, and a {@code RuntimeException} the doors
+     *  still answer with its words); deployed-views {@link LiteSwapRefused}, an {@code Error} (a {@code catch
+     *  (RuntimeException)} of main's stands on its paths); the others main's own {@link NotImplementedException}. */
+    private static final Map<String, Class<? extends Throwable>> THROWN_AS = Map.of(
+            "landing", UnsupportedOperationException.class, "deployed-views", LiteSwapRefused.class);
+
+    private static Class<? extends Throwable> thrownAs(String area) {
+        return THROWN_AS.getOrDefault(area, NotImplementedException.class);
+    }
 
     /** The one wording (stageR/helpers2/COMMON.md), its census token byte-exact, thrown in its area's class. */
     private static Throwable refused(String area, int ruling, Executable asked, String about) {
-        Class<? extends Throwable> as = PAST_EVERY_CATCH.contains(area) ? LiteSwapRefused.class
-                : NotImplementedException.class;
+        Class<? extends Throwable> as = thrownAs(area);
         Throwable e = assertThrows(as, asked, about);
         String m = String.valueOf(e.getMessage());
         assertTrue(m.contains(" is not in the Rust SQL layer yet: refused under the swap [" + area
@@ -96,11 +102,12 @@ class SqlResyncShadowTest {
     @Test
     void theAreasWithACatchOnTheirPathsAreThrownPastIt() {
         for (LiteSwapRefusal.Area area : LiteSwapRefusal.Area.values()) {
-            assertEquals(PAST_EVERY_CATCH.contains(area.token()), area.pastEveryCatch(), area.token());
+            assertEquals(thrownAs(area.token()), area.thrown().as(), area.token());
+            assertEquals(thrownAs(area.token()) == LiteSwapRefused.class, area.pastEveryCatch(), area.token());
             Throwable e = assertThrows(Throwable.class, () -> {
                 throw LiteSwapRefusal.of("x", area);
             });
-            assertEquals(area.pastEveryCatch() ? LiteSwapRefused.class : NotImplementedException.class, e.getClass());
+            assertEquals(thrownAs(area.token()), e.getClass());
             // what the Rust reader refuses crosses the seam into the same class
             Throwable crossed = assertThrows(Throwable.class, () -> {
                 RuntimeException placed = LiteSwapRefusal.crossing(e.getMessage());
@@ -113,6 +120,11 @@ class SqlResyncShadowTest {
         // an Error: neither of the catches main's droppers use takes it
         assertFalse(RuntimeException.class.isAssignableFrom(LiteSwapRefused.class));
         assertTrue(Error.class.isAssignableFrom(LiteSwapRefused.class));
+        // landing's class: none of the four types HistoryPlanner.viewAsks (:899) catches and answers null for
+        for (Class<?> taken : List.of(com.legend.error.LegendCompileException.class, NotImplementedException.class,
+                IllegalArgumentException.class, IllegalStateException.class)) {
+            assertFalse(taken.isAssignableFrom(UnsupportedOperationException.class), taken.getName());
+        }
     }
 
     // ---- the two facts main added

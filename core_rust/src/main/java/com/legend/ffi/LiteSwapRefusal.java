@@ -45,33 +45,43 @@ public final class LiteSwapRefusal {
          *  NotImplementedException unless a production path ANSWERS without the token; none was found: driven in
          *  {@code SwapRefusalReadPathsTest}, three catches of main's replace it by another refusal's words on a
          *  deployment whose history target is a Deephaven connection, which main's own query door cannot plan). */
-        DEEPHAVEN("deephaven", 71, false),
+        DEEPHAVEN("deephaven", 71, Thrown.MAINS),
         /** The landing of batches: {@code batchLanding}, {@code icebergLanding}, {@code landingInACatalog},
-         *  {@code signsIn}. */
-        LANDING("landing", 71, true),
+         *  {@code signsIn}. The JDK's class (ruling 73): {@code HistoryPlanner.viewAsks} ({@code :899}) turned main's
+         *  NotImplementedException into "the view asks nothing"; no {@code catch (RuntimeException)} of main's that
+         *  ends in a value is on landing's paths (the only chain, {@code AccessPointPlanner.asDeployed:164}, stands
+         *  behind the deployed-views refusal of {@code :100}), and the doors that keep a refusal's words
+         *  ({@code LiteV1Api.answer}) still take it: measured over every target that meets a landing refusal
+         *  (stageR/r3/uoe). As {@link LiteSwapRefused} an HTTP route ended with no answer at all. */
+        LANDING("landing", 71, Thrown.JDK),
         /** The views and functions lite deploys: {@code deployedViews}, {@code ofAFunction}, the kept texts. */
-        DEPLOYED_VIEWS("deployed-views", 71, true),
+        DEPLOYED_VIEWS("deployed-views", 71, Thrown.PAST_EVERY_CATCH),
         /** The rights an account needs: {@code hasAccounts}, {@code accountRights}. */
-        ACCOUNT_RIGHTS("account-rights", 72, false),
+        ACCOUNT_RIGHTS("account-rights", 72, Thrown.MAINS),
         /** A query's read of a deployed source ({@code SqlSource.Deployed}): refused by the Rust reader. */
-        DEPLOYED_READ("deployed-read", 72, false),
+        DEPLOYED_READ("deployed-read", 72, Thrown.MAINS),
         /** A statement rendered again with each value named once: {@code renderNamed}. */
-        NAMED_RENDERING("named-rendering", 72, false);
+        NAMED_RENDERING("named-rendering", 72, Thrown.MAINS);
 
         private final String token;
         private final int ruling;
-        private final boolean pastEveryCatch;
+        private final Thrown thrown;
 
-        Area(String token, int ruling, boolean pastEveryCatch) {
+        Area(String token, int ruling, Thrown thrown) {
             this.token = token;
             this.ruling = ruling;
-            this.pastEveryCatch = pastEveryCatch;
+            this.thrown = thrown;
+        }
+
+        /** The class the area's refusal is thrown in (ruling 73). */
+        public Thrown thrown() {
+            return thrown;
         }
 
         /** Whether the area's refusal is thrown as {@link LiteSwapRefused} (an {@code Error}): a catch of main's
          *  on its paths would give a value in a {@code RuntimeException}'s place (ruling 73). */
         public boolean pastEveryCatch() {
-            return pastEveryCatch;
+            return thrown == Thrown.PAST_EVERY_CATCH;
         }
 
         /** The area's name inside the census token's brackets. */
@@ -82,6 +92,31 @@ public final class LiteSwapRefusal {
         /** The owner's ruling that refuses it. */
         public int ruling() {
             return ruling;
+        }
+    }
+
+    /** The class a refusal is thrown in, chosen per area (ruling 73: "an unchecked class the catch does not take
+     *  (one of the JDK's if one escapes every such catch, else one class in core_rust)"). */
+    public enum Thrown {
+        /** Main's own {@link NotImplementedException}: no catch on the area's paths ends in an answer. */
+        MAINS(NotImplementedException.class),
+        /** The JDK's {@link UnsupportedOperationException}: the catches that would end in an answer name
+         *  NotImplementedException, IllegalArgumentException, IllegalStateException or LegendCompileException, and
+         *  the doors that keep a refusal's words ({@code catch (RuntimeException)}) still take it. */
+        JDK(UnsupportedOperationException.class),
+        /** {@link LiteSwapRefused}, an {@code Error}: a {@code catch (RuntimeException)} on the area's paths would
+         *  end in an answer or in another refusal's words. */
+        PAST_EVERY_CATCH(LiteSwapRefused.class);
+
+        private final Class<? extends Throwable> as;
+
+        Thrown(Class<? extends Throwable> as) {
+            this.as = as;
+        }
+
+        /** The exception class. */
+        public Class<? extends Throwable> as() {
+            return as;
         }
     }
 
@@ -115,13 +150,13 @@ public final class LiteSwapRefusal {
 
     private static RuntimeException thrown(String message, Area area, boolean tapped) {
         if (tapped) {
-            LiteSwapTrace.seen((area.pastEveryCatch() ? LiteSwapRefused.class : NotImplementedException.class).getName(),
-                    message);
+            LiteSwapTrace.seen(area.thrown().as().getName(), message);
         }
-        if (area.pastEveryCatch()) {
-            throw new LiteSwapRefused(message);
-        }
-        return new NotImplementedException(message);
+        return switch (area.thrown()) {
+            case PAST_EVERY_CATCH -> throw new LiteSwapRefused(message);
+            case JDK -> new UnsupportedOperationException(message);
+            case MAINS -> new NotImplementedException(message);
+        };
     }
 
     /** A LOUD TEMPORARY (stage R, step R2): what main's callers may hand the seam since e1ec68ff6f that the Rust
