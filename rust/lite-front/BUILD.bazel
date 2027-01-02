@@ -79,6 +79,7 @@ rust_test(
     srcs = [
         "tests/front_parser_differential.rs",
         "tests/support/deliberate.rs",
+        "tests/support/refused.rs",
     ],
     args = ["--include-ignored"],
     crate_root = "tests/front_parser_differential.rs",
@@ -93,6 +94,8 @@ rust_test(
         "tests/suite-block-floor.txt",
         "tests/suite-lambda-floor.txt",
         "tests/suite-pmcd-floor.txt",
+        "tests/suite-refused-under-the-swap.tsv",
+        "tests/suite-refused-under-the-swap-pins.tsv",
         "tests/suite-sections-floor.txt",
         "tests/suite-spec-floor.txt",
         "//rust/oracles:front_answers",
@@ -127,6 +130,10 @@ rust_test(
             "$(rootpath tests/suite-spec-floor.txt)",
         ]),
         "LITE_FRONT_SUITE_QUESTIONS": "$(rootpath //rust/oracles:front_suite_questions)",
+        # the class `refused-under-the-swap` (stage R, R3; rulings 71, 72; tests/support/refused.rs): the suite's asks
+        # in a refused area, held by class and by a pinned count per door and area
+        "LITE_FRONT_SUITE_REFUSED": "$(rootpath tests/suite-refused-under-the-swap.tsv)",
+        "LITE_FRONT_SUITE_REFUSED_PINS": "$(rootpath tests/suite-refused-under-the-swap-pins.tsv)",
         "LITE_FRONT_SUITE_SECTIONS": "$(rootpath //rust/oracles:front_suite_sections)",
     },
     visibility = ["//gates:__pkg__"],
@@ -145,6 +152,7 @@ rust_test(
     srcs = [
         "tests/front_engine_differential.rs",
         "tests/support/deliberate.rs",
+        "tests/support/refused.rs",
     ],
     args = ["--include-ignored"],
     crate_root = "tests/front_engine_differential.rs",
@@ -155,6 +163,8 @@ rust_test(
         "tests/lambdaJson-floor.txt",
         "tests/suite-document-floor.txt",
         "tests/suite-lambdaJson-floor.txt",
+        "tests/suite-refused-under-the-swap.tsv",
+        "tests/suite-refused-under-the-swap-pins.tsv",
         "//rust/oracles:front_engine",
         "//rust/oracles:front_questions",
         "//rust/oracles:front_suite_engine",
@@ -177,6 +187,9 @@ rust_test(
             "$(rootpath tests/suite-lambdaJson-floor.txt)",
         ]),
         "LITE_FRONT_SUITE_QUESTIONS": "$(rootpath //rust/oracles:front_suite_questions)",
+        # the class `refused-under-the-swap` (the parser differential's comment)
+        "LITE_FRONT_SUITE_REFUSED": "$(rootpath tests/suite-refused-under-the-swap.tsv)",
+        "LITE_FRONT_SUITE_REFUSED_PINS": "$(rootpath tests/suite-refused-under-the-swap-pins.tsv)",
     },
     visibility = ["//gates:__pkg__"],
     deps = [":lite_front"],

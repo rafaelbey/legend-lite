@@ -9,6 +9,10 @@
 //! rust/oracles/front/engine.tsv: `//core:front_engine_answers`' output frozen before the Java parser was deleted,
 //! step 6a -- one line per engine ask, in the questions file's order; rust/oracles/front/MANIFEST.tsv).
 //!
+//! A question of the suite's set that holds a construct the Rust parser refuses while the swap stands is HELD, by
+//! class and count (`support/refused.rs`, the class `refused-under-the-swap`; rulings 71 and 72): identical + listed +
+//! held == total.
+//!
 //! A question is identical when both its forms are. One test per door asserts at least its floor
 //! (`tests/<door>-floor.txt` among `LITE_FRONT_FLOORS`) of its questions identical; a floor only rises. Each prints its
 //! counts by kind and form and its first mismatches; with `LITE_FRONT_MISMATCHES` naming a directory, each mismatch's
@@ -23,11 +27,14 @@
 
 #[path = "support/deliberate.rs"]
 mod deliberate;
+#[path = "support/refused.rs"]
+mod refused;
 
 use deliberate::{Deliberate, is_the_new_answer, raw_answer};
 use lite_front::doors::engine_forms;
 use lite_front::sha256::sha256_utf16le;
 use lite_front::wire;
+use refused::{Refused, Tally};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -105,6 +112,8 @@ fn differential(suite: bool, door: &str) {
     let (mut asked, mut matched, mut listed) = (0usize, 0usize, 0usize);
     let mut differ: Vec<String> = Vec::new();
     let deliberate = Deliberate::load_from(&var(suite, "DELIBERATE"));
+    let refused = Refused::load(suite, &deliberate);
+    let mut held = Tally::default();
     let mut wrong: Vec<String> = Vec::new();
     for line in BufReader::new(File::open(env(&var(suite, "QUESTIONS"))).unwrap()).lines() {
         let line = line.unwrap();
@@ -151,15 +160,26 @@ fn differential(suite: bool, door: &str) {
                         "{door} {sha}: listed, yet a form is identical to Java's frozen answer"
                     ));
                 }
+                if suite && java_kind != "E" {
+                    wrong.push(format!(
+                        "{door} {sha}: listed, yet Java answers (a listed row of the suite is error-only)"
+                    ));
+                }
                 for form in [&spans, &bare] {
                     if let Err(m) = is_the_new_answer(form, expected) {
                         wrong.push(format!("{door} {sha}: {m}"));
                     }
                 }
+            } else if let Some(row) = refused.row(door, "-", &sha) {
+                match Refused::held(row, &[&spans, &bare], text, java_kind, spans_same || bare_same) {
+                    Ok(()) => held.count(row),
+                    Err(m) => wrong.push(format!("{door} {sha}: {m}")),
+                }
             } else if spans_same && bare_same {
                 matched += 1;
                 c.3 += 1;
             } else {
+                held.candidate(door, "-", &sha, &spans, java_kind);
                 let head: String = String::from_utf16_lossy(&spans[..spans.len().min(160)]);
                 let which = match (spans_same, bare_same) {
                     (false, false) => "both forms",
@@ -185,9 +205,11 @@ fn differential(suite: bool, door: &str) {
         }
     }
     println!(
-        "[front-{door}] {asked} questions: {matched} answered as Java answers them, {listed} listed differences, {} differ",
+        "[front-{door}] {asked} questions: {matched} answered as Java answers them, {listed} listed differences, {}, {} differ",
+        held.said(),
         differ.len()
     );
+    held.write_candidates(suite, door);
     for (k, (n, s, b, m)) in &counts {
         println!("[front-{door}]   {k}: {m} of {n} identical (the spans form {s}, the bare form {b})");
     }
@@ -200,23 +222,29 @@ fn differential(suite: bool, door: &str) {
     );
     assert!(
         wrong.is_empty(),
-        "{door}: the deliberate differences and the raw-answer pin: {wrong:#?}"
+        "{door}: the deliberate differences, the asks held as refused and the raw-answer pin: {wrong:#?}"
     );
     assert_eq!(
         listed,
         deliberate.listed(door),
         "{door}: every listed question was asked"
     );
+    held.assert_pins(&refused, door);
     assert!(
         differ.is_empty(),
-        "{door}: {} questions neither identical nor listed",
+        "{door}: {} questions neither identical, listed nor held as refused under the swap",
         differ.len()
     );
-    assert_eq!(matched + listed, asked, "{door}: identical + listed == total");
+    assert_eq!(
+        matched + listed + held.total(),
+        asked,
+        "{door}: identical + listed + held == total"
+    );
     let floor = floor(suite, door);
     assert!(
-        matched + listed >= floor,
-        "{door}: {matched} identical and {listed} listed, below its floor of {floor}"
+        matched + listed + held.total() >= floor,
+        "{door}: {matched} identical, {listed} listed and {} held, below its floor of {floor}",
+        held.total()
     );
 }
 

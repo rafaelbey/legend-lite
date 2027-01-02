@@ -1,0 +1,12 @@
+# THE PINNED COUNTS OF THE CLASS `refused-under-the-swap` (suite-refused-under-the-swap.tsv; stage R, step R3,
+# 2027-01-02): per door and area, the asks a differential must hold, exactly. The token door of `spec`
+# (front_parser_differential's token_spec) is held to the text door's rows and pins. A pin moves only with the store
+# (a re-freeze that adds or drops such texts) or when an area is ported (its rows and its pin go together).
+# door	area	count
+spec	accessor	1048
+lambda	accessor	30
+pmcd	lakehouse-section	3371
+pmcd	dataproduct-section	35
+pmcd	accessor	58
+pmcd	connection-kind	647
+lambdaJson	accessor	26

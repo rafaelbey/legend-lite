@@ -2,4 +2,7 @@
 # spec questions (rust/oracles/front/suite-questions.jsonl.zst, its MANIFEST section) must be answered as main's Java
 # answers them or be listed (rust/oracles/front/suite-deliberate-differences.tsv). A floor only rises.
 # Measured 2026-12-21 (stage G, G5; main's Java from the tree at 561f81f9ec, flag unset): all 73331 (73330 identical, 1 listed).
-73331
+# Re-measured 2027-01-02 (stage R, R3): the store re-frozen on main at e1ec68ff6f with the suite's questions retaken;
+# the floor is the store's own size, 73331 -> 82428 (81,379 identical, 1 listed, 1,048 held). An ask held as refused under the
+# swap (tests/support/refused.rs, suite-refused-under-the-swap.tsv) counts towards it: identical + listed + held.
+82428
