@@ -155,6 +155,8 @@ final class RecordCodec {
             out.append(']');
         } else if (o.getClass().isRecord()) {
             record(out, (Record) o, exact);
+        } else if (FORMS.containsKey(o.getClass().getName())) {
+            named(out, o);
         } else {
             throw new Unwritable("the record codec has no rule for " + o.getClass().getName()
                     + " (declared " + declared.getTypeName() + ")", null);
@@ -198,11 +200,102 @@ final class RecordCodec {
             out.append(':');
             Object v;
             try {
-                v = c.getAccessor().invoke(r);
-            } catch (ReflectiveOperationException e) {
+                java.lang.reflect.Method accessor = c.getAccessor();
+                if (!accessor.canAccess(r)) {
+                    // a record main keeps private (MappingNormalizer.SetWriter, ViewRelation.Read): opened, the codec
+                    // is the port's test-tree code (stage R, the form rule)
+                    accessor.setAccessible(true);
+                }
+                v = accessor.invoke(r);
+            } catch (ReflectiveOperationException | RuntimeException e) {
                 throw new Unwritable("cannot read " + tag + "." + c.getName(), e);
             }
             value(out, v, c.getGenericType());
+        }
+        out.append('}');
+    }
+
+    /**
+     * THE NAMED FORMS (stage R, R3 step "stores", 2027-01-01; the lead's form rule). A class of main's that is NOT a
+     * record and that a dumped answer reaches is written by an explicit rule of this table, in the form of a record:
+     * {@code {"@": <the class's simple name>, <member>: <value>, ...}} -- the tag always written (a named form is
+     * never taken for a record of that name), then the rule's listed members in the listed order, each written as the
+     * codec writes a record's component, by the member's declared generic type. A member is a no-argument method of
+     * the class (or of a class it extends) or, where it has no such method, a field; one main keeps non-public is
+     * opened reflectively. NO GENERIC FALLBACK: a class without a rule here still fails the run as
+     * {@link Unwritable}, and so does a rule naming a member the class has not. What a record form cannot say -- a
+     * lambda, an object that is what it is by identity -- has no rule and gets none.
+     *
+     * <p>The rules (main at e1ec68ff6f), and what reaches each:
+     * <ul>
+     * <li>{@code normalizer.MappingNormalizer$LegacyExpansion} (a {@code model.MappingExpansion}: a mapping whose
+     *     expansion WAITS in the normalized model, {@code MappingNormalizer.java:236}): the three members main's
+     *     interface declares of a waiting expansion, {@code mappingFqn}, {@code mappedClasses},
+     *     {@code substitutedStores} ({@code MappingExpansion.java:27-36}). {@code expand()} is the computation, not a
+     *     member of the form. Reached by the normalized model's mapping index.</li>
+     * <li>{@code normalizer.ResolvedMapping} (a mapping resolved for synthesis, {@code ResolvedMapping.java:33}): its
+     *     one member {@code md}, the pre-passed mapping record every other field of the class is built from. Reached
+     *     through {@code MappingNormalizer.SetWriter.md} and {@code ViewRelation.Frame.md}: the body of a function
+     *     lite writes itself ({@code model.FunctionBody.Generated}).</li>
+     * </ul>
+     */
+    static final Map<String, List<String>> FORMS = forms();
+
+    private static Map<String, List<String>> forms() {
+        Map<String, List<String>> m = new java.util.LinkedHashMap<>();
+        m.put("com.legend.normalizer.MappingNormalizer$LegacyExpansion",
+                List.of("mappingFqn", "mappedClasses", "substitutedStores"));
+        m.put("com.legend.normalizer.ResolvedMapping", List.of("md"));
+        return java.util.Collections.unmodifiableMap(m);
+    }
+
+    /** The named forms written in this codec's life, by class name: how many times each. */
+    final Map<String, Integer> formsWritten = new TreeMap<>();
+
+    private void named(StringBuilder out, Object o) {
+        Class<?> c = o.getClass();
+        formsWritten.merge(c.getName(), 1, Integer::sum);
+        out.append("{\"@\":");
+        string(out, c.getSimpleName());
+        for (String member : FORMS.get(c.getName())) {
+            out.append(',');
+            string(out, member);
+            out.append(':');
+            Object v;
+            Type declared;
+            try {
+                java.lang.reflect.Method m = null;
+                java.lang.reflect.Field f = null;
+                for (Class<?> k = c; k != null && m == null; k = k.getSuperclass()) {
+                    try {
+                        m = k.getDeclaredMethod(member);
+                    } catch (NoSuchMethodException e) {
+                        // a field of that name, or a class above
+                    }
+                }
+                for (Class<?> k = c; k != null && m == null && f == null; k = k.getSuperclass()) {
+                    try {
+                        f = k.getDeclaredField(member);
+                    } catch (NoSuchFieldException e) {
+                        // a class above
+                    }
+                }
+                if (m != null) {
+                    m.setAccessible(true);
+                    v = m.invoke(o);
+                    declared = m.getGenericReturnType();
+                } else if (f != null) {
+                    f.setAccessible(true);
+                    v = f.get(o);
+                    declared = f.getGenericType();
+                } else {
+                    throw new Unwritable("the named form of " + c.getName() + " lists " + member
+                            + ", which the class has not", null);
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                throw new Unwritable("cannot read " + c.getName() + "." + member + " (a named form's member)", e);
+            }
+            value(out, v, declared);
         }
         out.append('}');
     }

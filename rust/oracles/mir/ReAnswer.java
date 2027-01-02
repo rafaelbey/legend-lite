@@ -89,10 +89,11 @@ public final class ReAnswer {
 
     /** The ops whose input is MIR (or a payload holding MIR), read and written again. */
     static final Set<String> QUERY_OPS = Set.of("query.render", "query.renderInline", "query.renderStatement",
-            "sharedRelationsInPlace", "passed");
+            "query.renderAlone", "sharedRelationsInPlace", "passed");
 
     /** Every op answered here (raw: listed before this set is asked). */
-    static final Set<String> OPS = Set.of("query.render", "query.renderInline", "query.renderStatement", "ddl.render",
+    static final Set<String> OPS = Set.of("query.render", "query.renderInline", "query.renderStatement",
+            "query.renderAlone", "ddl.render",
             "dml.render", "dml.renderStatement", "csvLoad", "deliver", "sharedRelationsInPlace", "physicalName",
             "storedName", "insertColumnName", "wireTypeName", "typingWireName", "deliversOwn", "script",
             "catalogType", "catalogColumnsQuery", "bareNameReaches", "copySelectList", "host.openDatabase",
@@ -460,6 +461,10 @@ public final class ReAnswer {
             case "query.render" -> quote(d.render(query(mir)));
             case "query.renderInline" -> quote(d.renderInline(query(mir)));
             case "query.renderStatement" -> statement(d.renderStatement(query(mir)));
+            // main's at e1ec68ff6f (stage R, T4): a query that is the whole of what a plan sends, asked of every
+            // dialect (planner/PlanMaker.java:1543; only Snowflake overrides); the answer carries "alone" where the
+            // statement goes alone
+            case "query.renderAlone" -> statement(d.renderAlone(query(mir)));
             case "ddl.render" -> quote(d.render(SeamMirJson.readDdl((Json.Obj) mir)));
             case "dml.render" -> quote(d.render(SeamMirJson.readDml((Json.Obj) mir)));
             case "dml.renderStatement" -> statement(d.renderStatement(SeamMirJson.readDml((Json.Obj) mir)));
@@ -654,9 +659,14 @@ public final class ReAnswer {
         return SEAM ? SeamMirJson.source(s) : MirJson.source(s);
     }
 
+    /** A statement's answer. STAGE R (main at e1ec68ff6f, T4): {@code "alone"}, the settings a statement that goes
+     *  alone is sent beside (the map's Java text, as the three lists are), is written ONLY where main's statement holds
+     *  one ({@code SqlDialect.renderAlone}, Snowflake's), so every other statement's answer is byte for byte what it
+     *  was. {@code RenderedStatement.named} is not held (named rendering is refused under the swap, ruling 72). */
     static String statement(RenderedStatement s) {
         return "{\"sql\":" + quote(s.sql()) + ",\"binds\":" + quote(String.valueOf(s.binds())) + ",\"regions\":"
-                + quote(String.valueOf(s.regions())) + ",\"sites\":" + quote(String.valueOf(s.sites())) + "}";
+                + quote(String.valueOf(s.regions())) + ",\"sites\":" + quote(String.valueOf(s.sites()))
+                + (s.alone() == null ? "" : ",\"alone\":" + quote(String.valueOf(s.alone()))) + "}";
     }
 
     /** A frozen answer as the dialect differential reads it: a statement frozen before main's raise sites holds none

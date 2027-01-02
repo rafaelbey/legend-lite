@@ -73,6 +73,21 @@ import java.util.TreeSet;
  *                                               MirJson text as frozen, the answer `text\0<sql>` or
  *                                               `throws\0<class>\0<message>`), and each distinct deliver payload's
  *                                               inlineRows as a line
+ *   OpsArms.java alone ALONE.tsv IN.jsonl...    (stage R, T4; main at e1ec68ff6f) over the frozen files: main's
+ *                                               renderAlone of each distinct query input (a query.render,
+ *                                               query.renderStatement or query.renderAlone line's MirJson, by
+ *                                               dialect and configuration), asked of every one of the twelve
+ *                                               dialects (main calls it for every planned statement,
+ *                                               planner/PlanMaker.java:1543; only Snowflake overrides), as a row
+ *                                               `dialect, config, fnv(mir), statement|throws, fnv(answer), class,
+ *                                               alone, fnv(sql)`: the answer `statement\0<sql>\0<binds>\0<regions>
+ *                                               \0<sites>` (the three lists' Java text, as the frozen statements
+ *                                               hold them) and, ONLY where the statement goes alone,
+ *                                               `\0alone\0<the settings map's Java text>`; or `throws\0<class>
+ *                                               \0<message>`. `alone` is that map's text (`{TIMEZONE=UTC}`) or `-`;
+ *                                               fnv(sql) the statement's text alone, `-` of a refusal.
+ *                                               RenderedStatement.named is NOT held (named rendering is refused
+ *                                               under the swap, ruling 72).
  *   OpsArms.java hostops IN.jsonl OUT.jsonl     the suite's host operations, which its probe saved as the records' text
  *                                               (`RelationExists[name=Name[...]]`: port-scratch/mergeE/helpers/inputs/
  *                                               suite-5947f98e7b.hostops.unanswered.jsonl), read back into main's
@@ -128,6 +143,8 @@ public final class OpsArms {
         METHODS.put("floatLiteralKind()", "fact floatLiteralKind");
         METHODS.put("render(SqlQuery)", "query.render (the frozen files)");
         METHODS.put("renderInline(SqlQuery)", "query.renderInline (inline-answers.tsv)");
+        // main's at e1ec68ff6f (stage R, T4): mode `alone`
+        METHODS.put("renderAlone(SqlQuery)", "query.renderAlone (alone-answers.tsv)");
         METHODS.put("renderStatement(SqlQuery)", "query.renderStatement (the frozen files)");
         METHODS.put("sessionSetup()", "fact sessionSetup");
         METHODS.put("repeatableSessionSetup()", "fact testSessionSetup");
@@ -212,11 +229,12 @@ public final class OpsArms {
             case "make" -> make(Path.of(args[1]));
             case "answer" -> answerAgain(Path.of(args[1]), Path.of(args[2]));
             case "derive" -> derive(Path.of(args[1]), Path.of(args[2]), Arrays.asList(args).subList(3, args.length));
+            case "alone" -> alone(Path.of(args[1]), Arrays.asList(args).subList(2, args.length));
             case "depth" -> depth(Path.of(args[1]));
             case "hostops" -> hostops(Path.of(args[1]), Path.of(args[2]));
             case "catalog" -> catalog(Path.of(args[1]), args.length > 2 ? Path.of(args[2]) : null);
             case "size" -> size(Path.of(args[1]), Integer.parseInt(args[2]));
-            default -> throw new IllegalArgumentException("make, answer, derive, catalog or depth, not " + args[0]);
+            default -> throw new IllegalArgumentException("make, answer, derive, alone, catalog or depth, not " + args[0]);
         }
     }
 
@@ -1910,6 +1928,82 @@ public final class OpsArms {
                 + " duckdb.joinCondition " + joins + " lines");
         for (Map.Entry<String, Integer> e : kinds.entrySet()) {
             System.out.println("  inline " + e.getKey() + ": " + e.getValue());
+        }
+        for (Map.Entry<String, Integer> e : unread.entrySet()) {
+            System.out.println("  unread " + e.getKey() + ": " + e.getValue());
+        }
+    }
+
+    // ==================================================================
+    // derived from the frozen files: renderAlone (hashes; stage R, T4)
+    // ==================================================================
+
+    static void alone(Path out, List<String> files) throws IOException {
+        Set<String> seen = new HashSet<>();
+        int rows = 0;
+        int unreadable = 0;
+        Map<String, Integer> kinds = new TreeMap<>();
+        Map<String, Integer> unread = new TreeMap<>();
+        try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
+            for (String file : files) {
+                try (BufferedReader r = Files.newBufferedReader(Path.of(file), StandardCharsets.UTF_8)) {
+                    for (String l = r.readLine(); l != null; l = r.readLine()) {
+                        if (!l.contains(",\"op\":\"query.render\",") && !l.contains(",\"op\":\"query.renderStatement\",")
+                                && !l.contains(",\"op\":\"query.renderAlone\",")) {
+                            continue;
+                        }
+                        int d0 = "{\"dialect\":\"".length();
+                        String dialect = l.substring(d0, l.indexOf('"', d0));
+                        if (!DIALECTS.contains(dialect)) {
+                            continue; // a constructed line: no dialect's answer
+                        }
+                        String config = field(l, "config", ",\"fresh\":");
+                        String mir = rawMir(l);
+                        if (!seen.add(dialect + "\t" + config + "\t" + fnv(mir))) {
+                            continue;
+                        }
+                        com.legend.sql.SqlQuery q;
+                        try {
+                            q = MirJson.readQuery((Json.Obj) Json.parse(mir, DEEP));
+                        } catch (RuntimeException e) {
+                            // the seam's own form (a tagged value): main's MirJson reads none
+                            unreadable++;
+                            unread.merge(file.substring(file.lastIndexOf('/') + 1) + "\t" + dialect + "\t"
+                                    + String.valueOf(e.getMessage()).replaceAll("[0-9]+", "N"), 1, Integer::sum);
+                            continue;
+                        }
+                        String kind;
+                        String hash;
+                        String cls = "-";
+                        String beside = "-";
+                        String sqlHash = "-";
+                        try {
+                            com.legend.sql.dialect.RenderedStatement s = fresh(dialect, config).renderAlone(q);
+                            kind = "statement";
+                            String text = "statement\0" + s.sql() + "\0" + s.binds() + "\0" + s.regions() + "\0" + s.sites();
+                            if (s.alone() != null) {
+                                beside = String.valueOf(s.alone());
+                                text += "\0alone\0" + beside;
+                            }
+                            hash = hex(fnv(text));
+                            sqlHash = hex(fnv(s.sql()));
+                        } catch (RuntimeException e) {
+                            kind = "throws";
+                            cls = e.getClass().getName();
+                            hash = hex(fnv("throws\0" + cls + "\0" + e.getMessage()));
+                        }
+                        kinds.merge(dialect + " " + kind + (beside.equals("-") ? "" : " alone " + beside), 1, Integer::sum);
+                        w.write(dialect + "\t" + config + "\t" + hex(fnv(mir)) + "\t" + kind + "\t" + hash + "\t" + cls
+                                + "\t" + beside + "\t" + sqlHash + "\n");
+                        rows++;
+                    }
+                }
+            }
+        }
+        System.out.println("OpsArms alone: " + files.size() + " files, renderAlone " + rows + " rows (" + unreadable
+                + " inputs main's MirJson does not read left out)");
+        for (Map.Entry<String, Integer> e : kinds.entrySet()) {
+            System.out.println("  alone " + e.getKey() + ": " + e.getValue());
         }
         for (Map.Entry<String, Integer> e : unread.entrySet()) {
             System.out.println("  unread " + e.getKey() + ": " + e.getValue());
