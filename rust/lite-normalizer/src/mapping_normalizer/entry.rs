@@ -120,6 +120,10 @@ pub fn normalize(
         elements: list(out),
         imports: parsed.imports.clone(),
         legacy_surfaces: legacy_surfaces.freeze(),
+        // main e1ec68ff6f's components (lite-model follows them; the open type MappingExpansion has no value here
+        // yet): not computed
+        expansions: lite_model::linked::empty(),
+        records: lite_model::linked::empty(),
     })
 }
 
@@ -279,6 +283,8 @@ pub fn normalize_mapping(
             assoc_bindings.push(Arc::new(MappingDefinitionAssociationBinding {
                 association_fqn,
                 predicate_function_fqn: f.qualified_name.clone(),
+                // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+                ends: lite_model::linked::empty(),
             }));
         }
     }
@@ -333,9 +339,11 @@ fn class_binding(
                 function_fqn: function_fqn.clone(),
                 primary_key_columns,
                 declared,
-                source,
+                source: Some(Arc::new(source)),
                 aggregate_views,
                 property_pins,
+                // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+                through_binding: false,
             }),
         ));
     }
@@ -356,6 +364,8 @@ fn class_binding(
                 primary_key_columns,
                 inheritance: matches!(cm, ClassMapping::ClassMappingInheritance(_)),
                 member_set_ids: list(member_set_ids),
+                // a merge operation's (`ClassMapping.Union.merge`, main e1ec68ff6f)
+                merge: matches!(cm, ClassMapping::ClassMappingUnion(u) if u.merge),
             }),
         ));
     }
@@ -367,6 +377,10 @@ fn class_binding(
             root,
             function_fqn: function_fqn.clone(),
             primary_key_columns: list(declared_primary_key_columns(cm)),
+            // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+            mapped_again: lite_model::linked::empty(),
+            taken: lite_model::linked::empty(),
+            through_binding: false,
         }),
     ))
 }

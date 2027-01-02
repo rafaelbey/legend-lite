@@ -501,7 +501,6 @@ pub fn through_frame(
         group_by: list(group_by),
         primary_key: list(pk),
         property_mappings: list(pms),
-        source_url: None,
         ..rcm.clone()
     }))
 }
@@ -522,6 +521,7 @@ pub fn pm_through_frame(
                 database: col.database.clone(),
                 table: r.table.clone(),
                 column: r.column.clone(),
+                binding: col.binding.clone(),
             }))
         }
         PropertyMapping::PropertyMappingEnumeratedColumn(ec) => {
@@ -539,6 +539,7 @@ pub fn pm_through_frame(
             PropertyMapping::PropertyMappingExpression(Arc::new(PropertyMappingExpression {
                 property_name: ex.property_name.clone(),
                 expression: frame_rewrite(&ex.expression, view, view_name, md)?,
+                binding: ex.binding.clone(),
             }))
         }
         PropertyMapping::PropertyMappingLocalProperty(lp) => {
@@ -847,15 +848,14 @@ Mapping a::M
             expression: RelationalOperation::RelationalOperationLiteral(Arc::new(RelationalOperationLiteral {
                 value: lite_model::JValue::String(j("x")),
             })),
+            binding: None,
         }));
-        let mut rcm = relational(
+        let rcm = relational(
             "a::Person",
             Some("p"),
             vec![join_pm("firm", Some("f")), enumerated.clone(), literal.clone()],
         );
-        rcm.source_url = Some(j("data:x"));
         let out = through_frame(&rcm, &view, &j("PV"), &md).unwrap();
-        assert_eq!(out.source_url, None);
         assert_eq!(
             out.property_mappings.to_vec(),
             vec![join_pm("firm", Some("f")), enumerated.clone(), literal]
@@ -868,12 +868,6 @@ Mapping a::M
             panic!()
         };
         assert!(same(e, o));
-        assert_eq!(
-            ClassMappingRelational {
-                source_url: Some(j("data:x")),
-                ..(*out).clone()
-            },
-            rcm
-        );
+        assert_eq!((*out).clone(), rcm);
     }
 }

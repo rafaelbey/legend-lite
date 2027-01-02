@@ -311,6 +311,8 @@ Mapping t::M (
             embedded: empty(),
             inline_set_id: None,
             expr,
+            binding: None,
+            local_type: None,
         })
     }
 

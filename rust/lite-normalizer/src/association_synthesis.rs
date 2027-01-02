@@ -1318,6 +1318,7 @@ Mapping a::Plain
                     database: j("a::db"),
                     table: j("PERSON"),
                     column: j("ID"),
+                    binding: None,
                 })),
             }],
         ));

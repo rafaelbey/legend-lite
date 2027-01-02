@@ -1792,6 +1792,7 @@ Mapping a::M
         let expr = PropertyMapping::PropertyMappingExpression(Arc::new(lite_model::PropertyMappingExpression {
             property_name: j("y"),
             expression: nav(&["E"], None, None),
+            binding: None,
         }));
         let pms = vec![inline, expr];
         let mut bare = Vec::new();
@@ -1878,6 +1879,7 @@ Mapping a::M
             database: j("a::db"),
             table: j("PERSON"),
             column: j("NAME"),
+            binding: None,
         }))
     }
 
@@ -1925,6 +1927,7 @@ Mapping a::M
                 terminal_column: column("FIRM", "NAME"),
                 enum_mapping_id: None,
                 enum_mapped: false,
+                binding: None,
             },
         ));
         emit(&mut p, &jtc).unwrap();

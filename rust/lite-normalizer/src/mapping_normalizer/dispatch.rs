@@ -134,6 +134,7 @@ mod tests {
             source_class: None,
             filter: None,
             property_bindings: empty(),
+            aggregate_views: lite_model::linked::empty(),
         }));
         let e = synthesize_class_mapping(&md, &no_src, &idx, false, &mut ledger).unwrap_err();
         assert!(e.is_model());

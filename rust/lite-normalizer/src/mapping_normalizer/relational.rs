@@ -16,12 +16,11 @@ use lite_front::records as p;
 use lite_model::linked::list;
 use lite_model::{
     ClassMappingRelational, DatabaseDefinitionViewDefinition, JStr, LegacyMappingDefinitionTableReference as TableRef,
-    MappingDefinitionEnumColumn, MappingDefinitionRelationalSource, MappingDefinitionRelationalSourceJson,
-    MappingDefinitionRelationalSourceTable, PropertyMapping, RelationalOperation, cat,
+    MappingDefinitionEnumColumn, MappingDefinitionRelationalSource, PropertyMapping, RelationalOperation, cat,
 };
-use lite_names::{ModelIndex, calls};
+use lite_names::ModelIndex;
 
-use super::{Fields, build_new_instance_to_one, synth_table_backed_mapping};
+use super::synth_table_backed_mapping;
 use crate::error::{Thrown, require};
 use crate::jdk::LinkedSet;
 use crate::mapping_ledger::MappingLedger;
@@ -36,11 +35,8 @@ pub fn synth_relational(
     model: &ModelIndex,
     ledger: &mut MappingLedger,
 ) -> Result<p::ValueSpecification, Thrown> {
-    // JSON-source: synthesized by ModelBuilder cross-baking from a RuntimeDefinition's JsonModelConnection; mainTable
-    // is null, sourceUrl carries the inline VARIANT subquery source
-    if rcm.source_url.is_some() {
-        return synth_json_source_mapping(md, rcm, model);
-    }
+    // (the JSON-source set -- a Relational with a `sourceUrl`, cross-baked from a runtime's JsonModelConnection -- went
+    // with its record component at main e1ec68ff6f: ClassMapping.Relational has no sourceUrl)
     let mut rcm = rcm.clone();
     if rcm.main_table.is_none() {
         // the model told, so one table's name under two databases is told one table from two (exact, as upstream)
@@ -68,27 +64,17 @@ pub fn synth_relational(
     synth_table_backed_mapping(md, &rcm, model, ledger, None)
 }
 
-/// `MappingNormalizer.resolvedMainTable` (:1372): the set's main table, declared or inferred; none for a JSON source.
+/// `MappingNormalizer.resolvedMainTable` (:1372): the set's main table, declared or inferred.
 pub fn resolved_main_table(rcm: &ClassMappingRelational) -> Result<Option<Arc<TableRef>>, Thrown> {
-    if rcm.source_url.is_some() {
-        return Ok(None);
-    }
     match &rcm.main_table {
         Some(main) => Ok(Some(main.clone())),
         None => infer_main_table(rcm),
     }
 }
 
-/// `MappingNormalizer.relationalSourceOf` (:1387): the binding's `RelationalSource` stamp (JSON, or the table with
+/// `MappingNormalizer.relationalSourceOf` (:1387): the binding's `RelationalSource` stamp (the table with
 /// `aggregationAwareMain` and the enumerated columns); an internal error for a set whose synthesis must have walled.
 pub fn relational_source_of(rcm: &ClassMappingRelational) -> Result<MappingDefinitionRelationalSource, Thrown> {
-    if let Some(url) = &rcm.source_url {
-        return Ok(
-            MappingDefinitionRelationalSource::MappingDefinitionRelationalSourceJson(Arc::new(
-                MappingDefinitionRelationalSourceJson { url: url.clone() },
-            )),
-        );
-    }
     let Some(main) = resolved_main_table(rcm)? else {
         // unreachable on a lifted binding: synthRelational THROWS on exactly this condition before the binding is
         // constructed
@@ -109,16 +95,12 @@ pub fn relational_source_of(rcm: &ClassMappingRelational) -> Result<MappingDefin
             }));
         }
     }
-    Ok(
-        MappingDefinitionRelationalSource::MappingDefinitionRelationalSourceTable(Arc::new(
-            MappingDefinitionRelationalSourceTable {
-                database: main.database.clone(),
-                table: main.table.clone(),
-                aggregation_aware_main: rcm.aggregation_aware_main(),
-                enum_columns: list(ecs),
-            },
-        )),
-    )
+    Ok(MappingDefinitionRelationalSource {
+        database: main.database.clone(),
+        table: main.table.clone(),
+        aggregation_aware_main: rcm.aggregation_aware_main(),
+        enum_columns: list(ecs),
+    })
 }
 
 /// `MappingNormalizer.inferMainTable(rcm)` (:1594): [`infer_main_table_told`] with no model (a probe: one table's
@@ -309,95 +291,6 @@ pub fn collect_expr_tables(op: &RelationalOperation, sink: &mut Vec<Arc<TableRef
     }
 }
 
-/// `MappingNormalizer.synthJsonSourceMapping` (:1565): `sourceUrl(url) -> map(row | ^C(p = to(get(...))))`.
-pub fn synth_json_source_mapping(
-    md: &ResolvedMapping<'_>,
-    rcm: &Arc<ClassMappingRelational>,
-    model: &ModelIndex,
-) -> Result<p::ValueSpecification, Thrown> {
-    let url = require(
-        rcm.source_url.as_ref(),
-        Some("sourceUrl-backed set without a source url"),
-    )?;
-    let source = applied(calls::exact(
-        &JStr::from(lite_builtin::pure::lite::SOURCE_URL),
-        vec![c_string(url.clone())],
-    ));
-    let row_bind = variable("row");
-    let cd = model
-        .knowledge()
-        .hierarchy_class(Some(&rcm.class_name))
-        .ok_or_else(|| {
-            Thrown::model(
-                Phase::Normalize,
-                cat!(
-                    "JSON-source mapping references unknown class '",
-                    &rcm.class_name,
-                    "'; mapping=",
-                    md.qualified_name()
-                ),
-                None,
-            )
-        })?;
-    let mut fields = Fields::new();
-    for prop in cd.properties.iter() {
-        // get($row.data, 'propName') -- 2-arg variant access (the only `get` native is get(Variant[1], Any[1])); the
-        // single VARIANT `data` column fanned into property values by key (ours: the engine reads a
-        // JsonModelConnection in memory and generates no SQL for it)
-        let get = applied(calls::platform(
-            &JStr::from("get"),
-            vec![
-                p::ValueSpecification::AppliedProperty(Arc::new(p::AppliedProperty {
-                    receiver: p::ValueSpecification::Variable(row_bind.clone()),
-                    property: JStr::from("data"),
-                    pos: None,
-                    owner_class: None,
-                })),
-                c_string(prop.name.clone()),
-            ],
-        ));
-        // to(get(...), @Type) -- typed text extraction + cast
-        let value = match &prop.r#type {
-            p::TypeExpression::TypeExpressionNameRef(nr) => applied(calls::platform(
-                &JStr::from("to"),
-                vec![
-                    get,
-                    p::ValueSpecification::TypeAnnotation(p::TypeAnnotation::TypeAnnotationNamed(Arc::new(
-                        p::TypeAnnotationNamed {
-                            r#type: p::TypeExpression::TypeExpressionNameRef(Box::new(p::TypeExpressionNameRef {
-                                name: nr.name.clone(),
-                                pos: None,
-                            })),
-                            pos: None,
-                        },
-                    ))),
-                ],
-            )),
-            _ => get,
-        };
-        fields.put(
-            prop.name.clone(),
-            p::KeyExpression {
-                value,
-                is_add: false,
-                is_local: false,
-            },
-        );
-    }
-    let terminal = build_new_instance_to_one(Some(&rcm.class_name), &fields, model)?;
-    Ok(applied(calls::platform(
-        &JStr::from("map"),
-        vec![
-            source,
-            p::ValueSpecification::LambdaFunction(Arc::new(p::LambdaFunction {
-                parameters: list(vec![row_bind]),
-                body: list(vec![terminal]),
-                pos: None,
-            })),
-        ],
-    )))
-}
-
 /// `MappingNormalizer.synthViewBackedMapping` (:1625): a set on a view -- the view's lifted body as the source, the
 /// PMs re-pointed through the frame (`ViewRelation.throughFrame`).
 pub fn synth_view_backed_mapping(
@@ -416,30 +309,6 @@ pub fn synth_view_backed_mapping(
     let view_source = md.views().body(view)?;
     let over_view = view_relation::through_frame(rcm, view, &view_name, md)?;
     synth_table_backed_mapping(md, &over_view, model, ledger, Some(&view_source))
-}
-
-/// A built call as a value.
-fn applied(af: p::AppliedFunction) -> p::ValueSpecification {
-    p::ValueSpecification::AppliedFunction(Arc::new(af))
-}
-
-/// `new CString(value)`.
-fn c_string(value: JStr) -> p::ValueSpecification {
-    p::ValueSpecification::CString(Arc::new(p::CString {
-        value,
-        pos: None,
-        multi_line: false,
-    }))
-}
-
-/// `new Variable(name)`.
-fn variable(name: &str) -> Arc<p::Variable> {
-    Arc::new(p::Variable {
-        name: JStr::from(name),
-        r#type: None,
-        multiplicity: None,
-        pos: None,
-    })
 }
 
 #[cfg(test)]
@@ -507,6 +376,7 @@ mod tests {
                 table: j("FIRM"),
                 column: j("ID"),
             })),
+            binding: None,
         }));
         // two table names name no main table, the tables checked first (legend-pure's words, the class's simple name:
         // ruling 48, main's aa9b01bf9 and 8a4d11fae; until the merge of main at 8d6bc27c5 legend-engine's, the set's id)
@@ -527,6 +397,7 @@ mod tests {
                 table: j("PERSON"),
                 column: j("ID"),
             })),
+            binding: None,
         }));
         let r3 = relational("a::P", None, vec![column_pm("name", "PERSON", "NAME"), same]);
         let e = infer_main_table(&r3).unwrap_err();
@@ -545,6 +416,7 @@ mod tests {
                 table: j("FIRM"),
                 column: j("ID"),
             })),
+            binding: None,
         }));
         let r2 = relational("a::P", None, vec![column_pm("name", "PERSON", "NAME"), bare]);
         assert_eq!(infer_main_table(&r2), Ok(Some(table("db", "PERSON"))));
@@ -567,6 +439,7 @@ mod tests {
                     database: j(db),
                     table: j("T"),
                     column: j(column),
+                    binding: None,
                 }))
             };
             let two = relational("w::P", Some("pid"), vec![pm("w::Db", "NAME"), pm("w::Db2", "ID")]);
@@ -596,20 +469,7 @@ mod tests {
     }
 
     #[test]
-    fn the_stamp_is_json_or_the_table_with_its_enum_columns() {
-        let mut json = relational("a::P", None, vec![]);
-        json.source_url = Some(j("data:application/json,[]"));
-        assert_eq!(resolved_main_table(&json), Ok(None));
-        assert_eq!(
-            relational_source_of(&json),
-            Ok(
-                MappingDefinitionRelationalSource::MappingDefinitionRelationalSourceJson(Arc::new(
-                    MappingDefinitionRelationalSourceJson {
-                        url: j("data:application/json,[]")
-                    }
-                ))
-            )
-        );
+    fn the_stamp_is_the_table_with_its_enum_columns() {
         let ec = |id: Option<&str>| {
             PropertyMapping::PropertyMappingEnumeratedColumn(Arc::new(PropertyMappingEnumeratedColumn {
                 property_name: j("kind"),
@@ -622,20 +482,16 @@ mod tests {
         let r = relational("a::P", None, vec![ec(Some("k")), ec(None)]);
         assert_eq!(
             relational_source_of(&r),
-            Ok(
-                MappingDefinitionRelationalSource::MappingDefinitionRelationalSourceTable(Arc::new(
-                    MappingDefinitionRelationalSourceTable {
-                        database: j("db"),
-                        table: j("PERSON"),
-                        aggregation_aware_main: false,
-                        enum_columns: list(vec![Arc::new(MappingDefinitionEnumColumn {
-                            table: j("PERSON"),
-                            column: j("KIND"),
-                            enum_mapping_id: j("k"),
-                        })]),
-                    }
-                ))
-            )
+            Ok(MappingDefinitionRelationalSource {
+                database: j("db"),
+                table: j("PERSON"),
+                aggregation_aware_main: false,
+                enum_columns: list(vec![Arc::new(MappingDefinitionEnumColumn {
+                    table: j("PERSON"),
+                    column: j("KIND"),
+                    enum_mapping_id: j("k"),
+                })]),
+            })
         );
         let walled = relational("a::P", None, vec![join_pm("firm", None)]);
         assert_eq!(

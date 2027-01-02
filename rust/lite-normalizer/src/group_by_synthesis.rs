@@ -577,6 +577,7 @@ Mapping a::M
             expression: RelationalOperation::RelationalOperationLiteral(Arc::new(RelationalOperationLiteral {
                 value: lite_model::JValue::Long(1),
             })),
+            binding: None,
         }));
         assert!(!is_aggregate_pm(&literal).unwrap());
         assert_eq!(

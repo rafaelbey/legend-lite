@@ -615,7 +615,7 @@ Mapping t::M (
             (SynthHat::ASSOC, &j("t::M"), &j("t::Firm_Person"))
         );
         assert_eq!(
-            show(&f.body[0]),
+            show(&f.statements()[0]),
             "meta::legend::lite::legacyAssocPredicate($a, $b, 'f', 'p', {srcRow, tgtRow | meta::pure::functions::boolean::equal($srcRow.id, $tgtRow.firmId)})"
         );
     }
@@ -628,7 +628,7 @@ Mapping t::M (
         )
         .unwrap();
         assert_eq!(
-            show(&f.body[0]),
+            show(&f.statements()[0]),
             "meta::legend::lite::legacyAssocPredicate($a, $b, 'f', 'p', \
              {srcRow, tgtRow | and(meta::pure::functions::boolean::equal($srcRow.id, $tgtRow.firmId), meta::pure::functions::boolean::equal($tgtRow.name, 'n'))})"
         );
@@ -682,7 +682,7 @@ Mapping t::M (
     fn a_set_local_read_is_the_local_property_marker_and_is_rooted_at_its_row() {
         let f = synthesized("employees: $this.code == $that.firmId, firm: $this.firmId == $that.code").unwrap();
         assert_eq!(
-            show(&f.body[0]),
+            show(&f.statements()[0]),
             "meta::legend::lite::legacyAssocPredicate($a, $b, 'f', 'p', \
              {srcRow, tgtRow | meta::pure::functions::boolean::equal(meta::legend::lite::legacyLocalProperty($srcRow, 'code'), $tgtRow.firmId)})"
         );
@@ -832,7 +832,7 @@ Mapping t::M (
                 .unwrap();
                 // a [1]-declared property reads through trustOne (both are Integer[1])
                 assert_eq!(
-                    show(&f.body[0]),
+                    show(&f.statements()[0]),
                     "meta::legend::lite::legacyAssocPredicate($a, $b, 'fr', 'pr', {srcRow, tgtRow | \
                      meta::pure::functions::boolean::equal(meta::legend::lite::trustOne($srcRow.ID), meta::legend::lite::trustOne($tgtRow.FIRM_ID))})"
                 );
@@ -896,7 +896,7 @@ Mapping t::M (
             let f = synthesize_xstore_mapping(md, &cross(md), idx, &j("t::Node"), &j("t::Node")).unwrap();
             // parent (property1): $that (the parent) on tgtRow, $this on srcRow
             assert_eq!(
-                show(&f.body[0]),
+                show(&f.statements()[0]),
                 "meta::legend::lite::legacyAssocPredicate($a, $b, 'n', 'n', {srcRow, tgtRow | meta::pure::functions::boolean::equal($srcRow.parentId, $tgtRow.id)})"
             );
         });

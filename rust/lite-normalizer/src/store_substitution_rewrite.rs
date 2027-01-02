@@ -99,7 +99,6 @@ fn relational(r: &ClassMappingRelational, m: &mut StoreMapper<'_>) -> ClassMappi
         group_by,
         primary_key,
         property_mappings,
-        source_url: r.source_url.clone(),
         property_target_sets: r.property_target_sets.clone(),
         aggregation,
     }
@@ -185,6 +184,7 @@ pub fn pm(p: &PropertyMapping, m: &mut StoreMapper<'_>) -> PropertyMapping {
                 database: m(&c.database),
                 table: c.table.clone(),
                 column: c.column.clone(),
+                binding: c.binding.clone(),
             }))
         }
         PropertyMapping::PropertyMappingEnumeratedExpression(e) => {
@@ -224,12 +224,14 @@ pub fn pm(p: &PropertyMapping, m: &mut StoreMapper<'_>) -> PropertyMapping {
                 terminal_column,
                 enum_mapping_id: j.enum_mapping_id.clone(),
                 enum_mapped: j.enum_mapped,
+                binding: j.binding.clone(),
             }))
         }
         PropertyMapping::PropertyMappingExpression(e) => {
             PropertyMapping::PropertyMappingExpression(Arc::new(PropertyMappingExpression {
                 property_name: e.property_name.clone(),
                 expression: op(&e.expression, m),
+                binding: e.binding.clone(),
             }))
         }
         // Java's two-argument constructor: the block's `~primaryKey` is dropped (the module's note)
@@ -589,6 +591,8 @@ pub fn qualify_store_refs(
         class_mappings: list(class_mappings),
         association_mappings: list(association_mappings),
         enumeration_mappings: md.enumeration_mappings.clone(),
+        written_sets: md.written_sets.clone(),
+        tests: md.tests.clone(),
     }))
 }
 
@@ -615,6 +619,7 @@ mod tests {
                     })
                     .collect(),
             ),
+            names_data_space: false,
         })
     }
 
@@ -886,6 +891,7 @@ mod tests {
                         database: j("db"),
                         table: j("T"),
                         column: j("NAME"),
+                        binding: None,
                     },
                 ))],
             ))]),
@@ -911,6 +917,7 @@ mod tests {
                         database: j("elsewhere"),
                         table: j("T"),
                         column: j("NAME"),
+                        binding: None,
                     },
                 ))],
             ))]),

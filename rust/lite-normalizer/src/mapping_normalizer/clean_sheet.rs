@@ -21,8 +21,7 @@ use lite_model::{
     CleanSheetMappingDefinitionKind, Function, FunctionDefinition, FunctionDefinitionParameterDefinition,
     FunctionDefinitionSynthesized, JStr, MappingDefinition, MappingDefinitionAssociationBinding,
     MappingDefinitionClassBinding, MappingDefinitionClassBindingDeclaredKeys, MappingDefinitionClassBindingPure,
-    MappingDefinitionClassBindingRelational, MappingDefinitionRelationalSource, MappingDefinitionRelationalSourceTable,
-    SynthHat, cat,
+    MappingDefinitionClassBindingRelational, MappingDefinitionRelationalSource, SynthHat, cat,
 };
 use lite_names::{ModelIndex, synth_fqn};
 
@@ -71,9 +70,11 @@ pub fn clean_sheet_to_canonical(
                     function_fqn: fn_fqn,
                     primary_key_columns: cb.primary_key_columns.clone(),
                     declared: MappingDefinitionClassBindingDeclaredKeys::none(),
-                    source,
+                    source: Some(Arc::new(source)),
                     aggregate_views: empty(),
                     property_pins: empty(),
+                    // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+                    through_binding: false,
                 }),
             ));
         } else {
@@ -85,6 +86,10 @@ pub fn clean_sheet_to_canonical(
                     root: cb.root,
                     function_fqn: fn_fqn,
                     primary_key_columns: cb.primary_key_columns.clone(),
+                    // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+                    mapped_again: empty(),
+                    taken: empty(),
+                    through_binding: false,
                 }),
             ));
         }
@@ -99,12 +104,15 @@ pub fn clean_sheet_to_canonical(
                 assoc_bindings.push(Arc::new(MappingDefinitionAssociationBinding {
                     association_fqn: ab.association_fqn.clone(),
                     predicate_function_fqn: fn_fqn,
+                    // none: a clean-sheet mapping's pairs the two classes' roots (main e1ec68ff6f)
+                    ends: empty(),
                 }));
             }
             p::Realization::RealizationRef(r) => {
                 assoc_bindings.push(Arc::new(MappingDefinitionAssociationBinding {
                     association_fqn: ab.association_fqn.clone(),
                     predicate_function_fqn: r.function_fqn.clone(),
+                    ends: empty(),
                 }));
             }
         }
@@ -128,7 +136,7 @@ pub fn ref_body(
 ) -> Result<Arc<[p::ValueSpecification]>, Thrown> {
     for f in model.find_function(fn_fqn) {
         if let Function::FunctionDefinition(fd) = f {
-            return Ok(fd.body.clone());
+            return Ok(fd.statements().clone());
         }
     }
     Err(Thrown::model(
@@ -187,16 +195,12 @@ pub fn inline_root_source(
         && let p::ValueSpecification::PackageableElementPtr(db) = &tr.parameters[0]
         && let p::ValueSpecification::CString(t) = &tr.parameters[1]
     {
-        return Ok(
-            MappingDefinitionRelationalSource::MappingDefinitionRelationalSourceTable(Arc::new(
-                MappingDefinitionRelationalSourceTable {
-                    database: db.full_path.clone(),
-                    table: t.value.clone(),
-                    aggregation_aware_main: false,
-                    enum_columns: empty(),
-                },
-            )),
-        );
+        return Ok(MappingDefinitionRelationalSource {
+            database: db.full_path.clone(),
+            table: t.value.clone(),
+            aggregation_aware_main: false,
+            enum_columns: empty(),
+        });
     }
     Err(Thrown::model(
         Phase::Normalize,
@@ -215,7 +219,7 @@ pub fn inline_root_source(
 pub fn user_function_body(callee_fqn: &JStr, model: &ModelIndex) -> Option<Arc<[p::ValueSpecification]>> {
     for f in model.find_function(callee_fqn) {
         if let Function::FunctionDefinition(fd) = f {
-            return Some(fd.body.clone());
+            return Some(fd.statements().clone());
         }
     }
     None
@@ -419,14 +423,12 @@ Mapping acme::Refs
     }
 
     fn table(db: &str, t: &str) -> MappingDefinitionRelationalSource {
-        MappingDefinitionRelationalSource::MappingDefinitionRelationalSourceTable(Arc::new(
-            MappingDefinitionRelationalSourceTable {
-                database: j(db),
-                table: j(t),
-                aggregation_aware_main: false,
-                enum_columns: empty(),
-            },
-        ))
+        MappingDefinitionRelationalSource {
+            database: j(db),
+            table: j(t),
+            aggregation_aware_main: false,
+            enum_columns: empty(),
+        }
     }
 
     fn name_of(t: &p::TypeExpression) -> JStr {
@@ -464,7 +466,7 @@ Mapping acme::Refs
         };
         assert_eq!(b.function_fqn, j("acme::M$class$model::Person"));
         assert!(b.root);
-        assert_eq!(b.source, table("acme::DB", "T_PERSON"));
+        assert_eq!(b.source, Some(Arc::new(table("acme::DB", "T_PERSON"))));
         assert_eq!(b.declared, MappingDefinitionClassBindingDeclaredKeys::none());
         // the association's lambda: param names from the user's lambda, types from the ends, Boolean[1]
         let assoc_fn = &lifted[1];
@@ -500,7 +502,7 @@ Mapping acme::Refs
         };
         assert_eq!(
             (b.function_fqn.clone(), b.source.clone()),
-            (j("acme::viaRows"), table("acme::DB", "T_PERSON"))
+            (j("acme::viaRows"), Some(Arc::new(table("acme::DB", "T_PERSON"))))
         );
         // a Pure ref binding is not stamped (its function need not reach a table)
         assert!(

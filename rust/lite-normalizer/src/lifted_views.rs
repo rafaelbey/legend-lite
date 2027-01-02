@@ -77,7 +77,7 @@ impl<'m> LiftedViews<'m> {
     /// mapping's).
     pub fn body(&self, view: &View) -> Result<p::ValueSpecification, Thrown> {
         if let Some(f) = self.functions.borrow().get(view) {
-            return Ok(f.body[0].clone());
+            return Ok(f.statements()[0].clone());
         }
         if let Some(wall) = self.walls.borrow().get(view) {
             return Err(wall.clone());

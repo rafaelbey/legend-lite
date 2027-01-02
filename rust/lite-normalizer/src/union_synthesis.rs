@@ -824,7 +824,6 @@ fn relational_key(w: &mut Writer, r: &ClassMappingRelational) {
         key_list(w, r.group_by.iter(), |w, o| o.write(w, false));
         key_list(w, r.primary_key.iter(), |w, o| o.write(w, false));
         key_list(w, r.property_mappings.iter(), property_mapping_key);
-        key_opt_str(w, r.source_url.as_ref());
         // a map's keys are distinct: its entries in key order are one text exactly when `Map.equals` holds
         let mut targets: Vec<&(JStr, JStr)> = r.property_target_sets.iter().collect();
         targets.sort();
@@ -1458,6 +1457,7 @@ Mapping a::Z
             source_class: None,
             filter: None,
             property_bindings: empty(),
+            aggregate_views: lite_model::linked::empty(),
         }))
     }
 
@@ -2142,7 +2142,9 @@ Mapping a::Z
                     explode: false,
                     local: false,
                     enum_mapping_id: None,
+                    local_type: None,
                 })]),
+                aggregate_views: lite_model::linked::empty(),
             }))
         };
         assert!(java_record_equal(&pure(at(1, 1.5)), &pure(at(9, 1.5))));
