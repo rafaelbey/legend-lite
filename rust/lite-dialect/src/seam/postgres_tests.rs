@@ -64,11 +64,14 @@ fn queries_render_as_postgres_writes_them() {
     let length = format!("LENGTH({value})");
     assert!(
         declared.starts_with(&format!(
-            r#"{{"sql":"SELECT CAST(CASE WHEN {length} > 19 AND SUBSTRING({value}, {length} - 2) <> '000' THEN CAST(CAST(chr(31) || ('\u001cLG#1') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) WHEN {length} > 19 THEN SUBSTRING({value}, 1, {length} - 3) ELSE {value} END AS TIMESTAMP) AS \"x\"","binds":[{{"parameter":"t","binding":{{"_type":"one","nullType":"TIMESTAMP","asText":{{"fraction":6}}}}}},"#
+            r#"{{"sql":"SELECT CAST(CASE WHEN {length} > 19 AND SUBSTRING({value}, {length} - 2) <> '000' THEN CAST(CAST(chr(31) || ('\u001cLG#1') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) WHEN {length} > 19 THEN SUBSTRING({value}, 1, {length} - 3) ELSE {value} END AS TIMESTAMP) AS \"x\"","binds":[{{"parameter":"t","binding":{{"_type":"one","nullType":"TIMESTAMP","asText":{{"fraction":6}},"declared":"DATE_TIME"}}}},"#
         )),
         "{declared}"
     );
-    assert_eq!(declared.matches(r#""asText":{"fraction":6}"#).count(), 7);
+    assert_eq!(
+        declared.matches(r#""asText":{"fraction":6},"declared":"DATE_TIME"}"#).count(),
+        7
+    );
     // raw text written for the engine's H2 is run as written (main's 21102e98f5)
     assert_eq!(
         ok(PG, "query.render", &wrap("query", RAW_SELECT)),

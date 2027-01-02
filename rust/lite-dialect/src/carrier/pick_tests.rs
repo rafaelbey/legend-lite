@@ -200,7 +200,8 @@ fn statement(r: &mut Rng, levels: u32) -> String {
     let inner = select(&projections, &table(), filter.as_deref());
     if r.below(5) == 0 {
         // the statement under a subselect, a pick over it
-        let from = format!(r#"{{"_type":"subselect","inner":{inner},"alias":"t0","outputs":[]}}"#);
+        // (a subselect's keys are MirJson's: `inner`, `alias`, `frameName`; the reader refuses any other by name)
+        let from = format!(r#"{{"_type":"subselect","inner":{inner},"alias":"t0","frameName":null}}"#);
         select(&[value(r, levels.min(2))], &from, None)
     } else {
         inner

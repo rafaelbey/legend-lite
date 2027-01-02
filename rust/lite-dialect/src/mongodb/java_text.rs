@@ -338,7 +338,16 @@ pub fn expr(e: &SqlExpr) -> String {
             t(r#type)
         ),
         SqlExpr::CompactList { list: l, r#type } => format!("CompactList[list={}, type={}]", expr(l), t(r#type)),
-        SqlExpr::RaiseText { kind, operands } => format!("RaiseText[kind={kind}, operands={}]", exprs(operands)),
+        // main's record at e1ec68ff6f: its `among` too, a `TreeMap`'s text (`{0=[a, b]}`; `{}` of none)
+        SqlExpr::RaiseText { kind, operands, among } => format!(
+            "RaiseText[kind={kind}, operands={}, among={{{}}}]",
+            exprs(operands),
+            among
+                .iter()
+                .map(|(operand, texts)| format!("{operand}=[{}]", texts.join(", ")))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
         SqlExpr::Tagged {
             tag,
             comparable,

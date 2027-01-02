@@ -28,12 +28,15 @@ pub struct DdlColumn {
 /// Java's `SqlDdl`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SqlDdl {
+    /// `if_not_exists` (main's at `e1ec68ff6f`; stage R, step R3): the statement makes the table only where there
+    /// is none (`IF NOT EXISTS`). The seam's codec writes it only when set: a read of none gives `false`.
     CreateTable {
         schema: Option<String>,
         table: String,
         quoting: NameQuoting,
         columns: Vec<DdlColumn>,
         temporary: bool,
+        if_not_exists: bool,
     },
     /// `temporary` (main's `b820ed841`, merged 2026-11-23): the table is a session's own, so the drop reaches no table
     /// of the database's where the session's is gone. The merged MirJson does not carry it: a read gives `false`.

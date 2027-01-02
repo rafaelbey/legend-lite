@@ -169,7 +169,19 @@ pub const OPS: &[&str] = &[
     "catalogModel.copyConversions",
     "catalogModel.ident",
     "catalogModel.sqlIdent",
+    "query.renderAlone",
+    "inASessionsZone",
+    "snowflake.columnName",
+    "snowflake.plainDate",
+    "snowflake.plainDateTime",
 ];
+/// The ops named until stage R (main at `e1ec68ff6f`): the first of [`OPS`]. The ones after them (step R3's
+/// `query.renderAlone`) are named here and asked NO case yet: the ops oracles hold no line of them until the re-freeze
+/// at the tip (the stores are the pin's), and a case of theirs would move the digest. Until then such an op is held by
+/// its own tests (`query.renderAlone`: the library's `snowflake::lone` tests and the differential's
+/// `render_alone_is_the_statement_of_a_run_or_goes_alone_over_every_frozen_query`, every frozen query input).
+pub const OPS_UNTIL_R: usize = 44;
+
 /// The ops the test named until stage S step S4: the first of [`OPS`]. The cases that were asked then are made from
 /// these alone and keep their numbers (a case's number seeds its mutation and is folded into its share of the
 /// digest), so none of them moved when the later ops were named: the later ops' cases stand AFTER every case of
@@ -1801,7 +1813,7 @@ fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> C
     }
 }
 
-// ---- the later ops' cases (the ops named since stage S step S4: `OPS[OPS_UNTIL_S4..]`)
+// ---- the later ops' cases (the ops named since stage S step S4: `OPS[OPS_UNTIL_S4..OPS_UNTIL_R]`)
 
 /// A line of the ops oracles (`LITE_OPS_ORACLES`: rust/oracles/mir/ops-*.jsonl, whose `mir` is an op's argument, not
 /// always a MIR) as the seam is asked it: the seam's op and its args, as the differential maps them
@@ -1826,13 +1838,13 @@ fn later_op(op: &str, mir: &J) -> Option<(&'static str, J)> {
         "catalogModel.sqlIdent" => ("catalogModel.sqlIdent", under("name")),
         _ => return None,
     };
-    debug_assert!(OPS[OPS_UNTIL_S4..].contains(&op));
+    debug_assert!(OPS[OPS_UNTIL_S4..OPS_UNTIL_R].contains(&op));
     Some((op, args))
 }
 
 /// Whether the oracle line's op is a later op's (its head alone, the line unread).
 fn later_head(op: &str) -> bool {
-    OPS[OPS_UNTIL_S4..].contains(&op) || matches!(op, "ddlSpelling.sized" | "ddlSpelling.scaled")
+    OPS[OPS_UNTIL_S4..OPS_UNTIL_R].contains(&op) || matches!(op, "ddlSpelling.sized" | "ddlSpelling.scaled")
 }
 
 /// A later op's args mutated: the args object is itself the tree (under no key, as a template's is), one mutation of
@@ -1905,7 +1917,7 @@ fn later_line_case(index: usize, t: usize, line: &str, pool: &Pool) -> Case {
         asks.push(ask(format!("{third} {op}"), spec_of(&third, config.as_ref()), op, args.clone()));
     }
     if rng.one_in(8) {
-        let (spec, bent_op, bent_args, did) = bend(&asks[0].spec, op, &args, &mut rng, OPS);
+        let (spec, bent_op, bent_args, did) = bend(&asks[0].spec, op, &args, &mut rng, &OPS[..OPS_UNTIL_R]);
         asks.push(ask(format!("bent: {did}"), spec, &bent_op, bent_args));
     }
     let bytes = asks.iter().map(|a| a.args.len()).sum();
@@ -3271,7 +3283,7 @@ impl Plan {
             *n += 1;
             true
         });
-        for op in &OPS[OPS_UNTIL_S4..] {
+        for op in &OPS[OPS_UNTIL_S4..OPS_UNTIL_R] {
             assert!(
                 later_seeds.get(op).is_some_and(|s| !s.is_empty()),
                 "LITE_OPS_ORACLES hold no line of the op {op}"
@@ -3279,7 +3291,7 @@ impl Plan {
         }
         let later_lines = later_chosen.iter().filter(|c| **c).count();
         let mut later_fixed = Vec::new();
-        for op in OPS_UNTIL_S4..OPS.len() {
+        for op in OPS_UNTIL_S4..OPS_UNTIL_R {
             for dialect in 0..DIALECTS.len() {
                 for variant in 0..variants {
                     later_fixed.push((op, dialect, variant));
@@ -3757,7 +3769,7 @@ impl Rec {
         }
         // a later op's calls, by op: asked, answered, and answered as main was asked (told with the classes; no
         // part of the digest)
-        if let Some(op) = OPS[OPS_UNTIL_S4..].iter().find(|o| **o == ask.op) {
+        if let Some(op) = OPS[OPS_UNTIL_S4..OPS_UNTIL_R].iter().find(|o| **o == ask.op) {
             *self.classes.entry(format!("{LATER}asked:{op}")).or_default() += 1;
             if matches!(out, Out::Answer(..)) {
                 *self.classes.entry(format!("{LATER}answered:{op}")).or_default() += 1;
@@ -4376,7 +4388,7 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     );
     println!(
         "[{name}] and the later ops' cases (the {} ops named since stage S step S4), numbered from {}: {} ops oracle lines x 1 mutation + {} fixed cases = {} inputs; {} inputs in all{}",
-        OPS.len() - OPS_UNTIL_S4,
+        OPS_UNTIL_R - OPS_UNTIL_S4,
         plan.before(),
         plan.later_lines,
         plan.later() - plan.later_lines,
@@ -4458,7 +4470,7 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     // the later ops, each: its calls, its answers, and its oracle lines answered as main was asked them
     let later = |what: &str, op: &str| all.classes.get(&format!("{LATER}{what}:{op}")).copied().unwrap_or(0);
     let mut unanswered = Vec::new();
-    for op in &OPS[OPS_UNTIL_S4..] {
+    for op in &OPS[OPS_UNTIL_S4..OPS_UNTIL_R] {
         println!(
             "[{name}]   later op {op}: {} calls, {} answers ({} of them an oracle line main answered, asked as main was asked it)",
             later("asked", op),

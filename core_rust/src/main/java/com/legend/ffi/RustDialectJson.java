@@ -160,26 +160,74 @@ final class RustDialectJson {
                 o.put("op", "icebergDataFiles");
                 o.put("url", f.url());
             }
-            // main's seven operations of e1ec68ff6f (stage R, step R2), LOUD TEMPORARIES until step R3 replays them in
-            // rust/lite-dialect's host_ops: none is built only behind a member refused under the swap -- an ingest's
-            // landing on a live target (planner.IngestPlanner.plans :144, :149, :182: Clear, Upsert, Bound) asks
-            // HostOperations.of(dialect) with no refused member before it, and the four of a host's own database are
-            // read from a host's request (wasm planner/HostOperationsJson) -- so each is an error naming it, never
-            // the placed refusal of an area and never statements the library did not write
-            case HostOperation.Clear c -> throw notReplayed("Clear");
-            case HostOperation.Upsert u -> throw notReplayed("Upsert");
-            case HostOperation.Bound b -> throw notReplayed("Bound");
-            case HostOperation.OwnDatabase d -> throw notReplayed("OwnDatabase");
-            case HostOperation.DatabaseSetup s -> throw notReplayed("DatabaseSetup");
-            case HostOperation.DatabaseSetupHeld h -> throw notReplayed("DatabaseSetupHeld");
-            case HostOperation.AttachedDatabases a -> throw notReplayed("AttachedDatabases");
+            // main's seven operations of e1ec68ff6f (stage R, step R3: replayed in rust/lite-dialect's host_ops). None
+            // is built only behind a member refused under the swap: an ingest's landing on a live target
+            // (planner.IngestPlanner.plans :144, :149, :182: Clear, Upsert, Bound) asks HostOperations.of(dialect) with
+            // no refused member before it -- no host sends those three, so they are written by their records'
+            // components -- and the four of a host's own database are written as the browser's planner reads them
+            // (wasm planner/HostOperationsJson: ownDatabase, databaseSetup, databaseSetupHeld, attachedDatabases)
+            case HostOperation.Clear c -> {
+                o.put("op", "clear");
+                o.put("target", name(c.target()));
+                o.put("whole", whole(c.whole()));
+                o.put("from", source(c.from()));
+            }
+            case HostOperation.Upsert u -> {
+                o.put("op", "upsert");
+                o.put("target", name(u.target()));
+                List<Object> columns = new ArrayList<>();
+                for (HostOperation.Column c : u.columns()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("target", c.target());
+                    m.put("from", c.from());
+                    columns.add(m);
+                }
+                o.put("columns", columns);
+                o.put("key", u.key());
+                o.put("from", source(u.from()));
+                Map<String, Object> milestones = new LinkedHashMap<>();
+                milestones.put("digest", u.milestones().digest());
+                milestones.put("batchIn", u.milestones().batchIn());
+                milestones.put("batchOut", u.milestones().batchOut());
+                milestones.put("openBatch", u.milestones().openBatch());
+                o.put("milestones", milestones);
+                HostOperation.DeleteWhen delete = u.delete();
+                if (delete == null) {
+                    o.put("delete", null);
+                } else {
+                    Map<String, Object> d = new LinkedHashMap<>();
+                    d.put("field", delete.field());
+                    d.put("values", delete.values());
+                    o.put("delete", d);
+                }
+                HostOperation.Whole whole = u.whole();
+                o.put("whole", whole == null ? null : whole(whole));
+            }
+            case HostOperation.Bound b -> {
+                o.put("op", "bound");
+                o.put("target", name(b.target()));
+                o.put("rows", b.rows());
+            }
+            case HostOperation.OwnDatabase d -> {
+                o.put("op", "ownDatabase");
+                o.put("step", switch (d.step()) {
+                    case OPEN -> "open";
+                    case USE -> "use";
+                    case CLOSE -> "close";
+                });
+                o.put("name", d.name());
+            }
+            case HostOperation.DatabaseSetup s -> o.put("op", "databaseSetup");
+            case HostOperation.DatabaseSetupHeld h -> o.put("op", "databaseSetupHeld");
+            case HostOperation.AttachedDatabases a -> o.put("op", "attachedDatabases");
         }
         return o;
     }
 
-    /** "HostOperation.X is not replayed yet (stage R, R3)". */
-    private static IllegalStateException notReplayed(String operation) {
-        return LiteSwapRefusal.notReplayed("HostOperation." + operation);
+    private static Map<String, Object> whole(HostOperation.Whole w) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("partitions", w.partitions());
+        return o;
     }
 
     private static String kind(HostOperation.Kind k) {

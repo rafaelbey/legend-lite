@@ -622,6 +622,14 @@ impl AnsiSqlRenderer for DuckDb {
                 return Err(ansi::lowering_marker(r));
             }
             // a window function is a ranking or value function, never an aggregate (window_call writes it)
+            // an exponential moving average (main's EMA at e1ec68ff6f): DuckDB writes an ordered window's as a fold of its
+            // frame's values (`DuckDb.windowCall`, new at the tip), which is not replayed yet; a plain aggregate's is main's
+            // `windowFunction`, which no plan holds (the lowering refuses one outside an ordered window)
+            AggFn::Ema => {
+                return Err(crate::refusal::not_replayed(
+                    "AggFn.EMA on DuckDb (DuckDb.windowCall's fold of an ordered window)",
+                ));
+            }
             AggFn::RowNumber
             | AggFn::Rank
             | AggFn::DenseRank
@@ -744,6 +752,29 @@ impl AnsiSqlRenderer for DuckDb {
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
             F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
+            // main's five functions of e1ec68ff6f (stage R, step R3: T11), each as main's own arm here: ERF
+            // (the lowering writes a formula where the dialect has none: `hasErf`), ASKED_BEFORE
+            // (DuckDB reads the connection's variable a landing keeps), LIST_HOLDS_OTHER (a function's list: no
+            // statement's), JSON_DATE_TIME (expanded by the base renderer's pass, which is not replayed yet); CLOCK is
+            // beside NOW
+            F::Erf => Err(ansi::expanded_first(f)),
+            F::AskedBefore => {
+                // Java: `(SqlExpr.IntLit) c.args().getFirst()`, its value in the connection's variable of that number
+                // (`DuckDb.asked(n)`: `lite_asked_<n>`)
+                let Some(n) = a.first() else {
+                    return Err(Refusal {
+                        class: Refusal::NO_SUCH_ELEMENT,
+                        message: String::new(),
+                    });
+                };
+                let SqlExpr::IntLit { value, .. } = n else {
+                    return Err(Refusal::class_cast(crate::java::simple_name(n), "IntLit"));
+                };
+                w.append(&format!("CAST(getvariable('lite_asked_{value}') AS BIGINT)"));
+                Ok(())
+            }
+            F::ListHoldsOther => Err(ansi::of_a_given_list(self)),
+            F::JsonDateTime => Err(crate::refusal::json_date_time_not_expanded()),
             // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
             F::BinaryCollate => {
                 w.expr(self, arg(a, 0)?, parent_prec)?;
@@ -756,7 +787,7 @@ impl AnsiSqlRenderer for DuckDb {
             F::Acos => self.domain_guarded(w, "acos", a),
             F::Asin => self.domain_guarded(w, "asin", a),
             // now(): DuckDB's TIMESTAMPTZ cast to the engine's plain TIMESTAMP (the session is pinned UTC)
-            F::Now => {
+            F::Now | F::Clock => {
                 w.append("CAST(now() AS TIMESTAMP)");
                 Ok(())
             }

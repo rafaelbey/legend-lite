@@ -119,6 +119,168 @@ fn every_unreadable_statement_is_refused() {
     );
 }
 
+/// A key no record of main's has.
+const NO_KEY: &str = "noSuchKey";
+
+/// NO KEY IS DROPPED (stage R, step R3; the coordinator's call under ruling 72), OVER EVERY KIND OF OBJECT the dumped
+/// statements hold: a kind is an object's tag or, of an object with none (a projection, a sort key, a quoting, a
+/// frame, ...), the key it is under and its own keys. The first [`HELD_A_KIND`] objects of each kind, in the files'
+/// order, are given a key no record has -- first among their keys, then last -- and the statement's reader must
+/// refuse each by that key's name. A statement this reader does not read as it stands is not asked.
+#[test]
+#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
+fn a_key_of_no_record_is_refused_in_every_kind_of_object_the_dumped_statements_hold() {
+    const HELD_A_KIND: usize = 3;
+    let paths = std::env::var("LITE_ORACLES")
+        .expect("LITE_ORACLES is unset: it names the JVM's oracle files (JSON lines), separated by whitespace");
+    let paths: Vec<String> = paths.split_whitespace().map(str::to_owned).collect();
+    assert!(!paths.is_empty(), "LITE_ORACLES names no file");
+    let mut held: BTreeMap<String, usize> = BTreeMap::new();
+    let mut seen = HashSet::new();
+    let (mut statements, mut asked, mut unread) = (0usize, 0usize, 0usize);
+    let mut failures = Vec::new();
+    for path in &paths {
+        let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("cannot open {path}: {e}"));
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+        for (i, line) in BufReader::new(file).lines().enumerate() {
+            let line = line.unwrap_or_else(|e| panic!("{path}:{}: {e}", i + 1));
+            if line.is_empty() || raw_mir(&line).is_some_and(|raw| raw.starts_with('"')) {
+                continue;
+            }
+            if let Some(raw) = raw_input(&line).or_else(|| raw_mir(&line))
+                && !seen.insert(text_hash(raw))
+            {
+                continue;
+            }
+            let Ok(doc) = parse_with_depth(&line, MAX_DEPTH) else {
+                continue;
+            };
+            let Ok(doc) = doc.as_obj() else { continue };
+            let op = doc.str("op").unwrap_or("?").to_owned();
+            // what the reader reads: the input where the line has one; of a delivery's payload, its source
+            let Some(mut root) = doc.get("input").or_else(|| doc.get("mir")) else {
+                continue;
+            };
+            let mut reader = op.as_str();
+            if op.starts_with("deliver") {
+                match root.as_obj().ok().and_then(|p| p.get("source")) {
+                    Some(source) => (root, reader) = (source, "source"),
+                    None => continue,
+                }
+            }
+            statements += 1;
+            // the statement's records whose kind is not held yet
+            let mut kinds = Vec::new();
+            record_kinds(root, None, &mut kinds);
+            let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
+            let new: Vec<(usize, &String)> = kinds
+                .iter()
+                .enumerate()
+                .filter(|(_, kind)| {
+                    let n = taken.entry(kind.as_str()).or_default();
+                    *n += 1;
+                    held.get(*kind).copied().unwrap_or(0) + *n <= HELD_A_KIND
+                })
+                .collect();
+            if new.is_empty() {
+                continue;
+            }
+            let Ok(obj) = root.as_obj() else { continue };
+            if read_as(reader, obj).is_err() {
+                unread += 1;
+                continue;
+            }
+            for (at, kind) in new {
+                for first in [true, false] {
+                    let mutated = with_no_key(root, None, &mut (at as isize), first);
+                    asked += 1;
+                    match read_as(reader, mutated.as_obj().unwrap()) {
+                        Err(e) if e.0.starts_with(&format!("unknown key '{NO_KEY}' of ")) => {}
+                        Err(e) => failures.push(format!("{name}:{}: {op}: a {kind}: refused, not by the key: {}", i + 1, e.0)),
+                        Ok(()) => failures.push(format!("{name}:{}: {op}: a {kind} was read with the key DROPPED", i + 1)),
+                    }
+                }
+                *held.entry(kind.clone()).or_default() += 1;
+            }
+        }
+    }
+    let tagged = held.keys().filter(|k| !k.contains('{')).count();
+    println!(
+        "[no-key-dropped] {statements} statements walked ({unread} with a kind not held yet are not read as they \
+         stand: not asked); {} kinds of object held ({tagged} by tag, {} by the key they are under and their keys), \
+         {asked} reads of a statement with a key of no record's, each refused by the key's name but {}",
+        held.len(),
+        held.len() - tagged,
+        failures.len()
+    );
+    println!("[no-key-dropped] kinds: {}", held.keys().cloned().collect::<Vec<_>>().join(" "));
+    for f in failures.iter().take(SHOWN) {
+        println!("  {f}");
+    }
+    assert!(failures.is_empty(), "{} reads dropped a key or refused it otherwise", failures.len());
+    // the floor: the frozen statements hold at least these many kinds (measured 2027-01-01 at the pin's stores)
+    assert!(tagged >= HELD_TAGS_FLOOR, "{tagged} kinds by tag held: the stores hold fewer kinds than they did");
+}
+
+/// The kinds by tag the pin's stores hold at the least ([`a_key_of_no_record_is_refused_in_every_kind_of_object_the_dumped_statements_hold`]).
+const HELD_TAGS_FLOOR: usize = 100;
+
+/// Each record of `node`, in order, by its kind; a map's object (`storedTypes`: its keys are columns' names) is none.
+fn record_kinds(node: &Node, under: Option<&str>, into: &mut Vec<String>) {
+    match node {
+        Node::Obj(o) => {
+            if under != Some("storedTypes") {
+                into.push(match o.get("_type") {
+                    Some(Node::Str(tag)) => tag.clone(),
+                    _ => {
+                        let mut keys: Vec<&str> = o.iter().map(|(k, _)| k).collect();
+                        keys.sort_unstable();
+                        format!("{}{{{}}}", under.unwrap_or(""), keys.join(","))
+                    }
+                });
+            }
+            for (k, v) in o.iter() {
+                record_kinds(v, Some(k), into);
+            }
+        }
+        Node::Arr(items) => items.iter().for_each(|v| record_kinds(v, under, into)),
+        _ => {}
+    }
+}
+
+/// `node` with [`NO_KEY`] put in its `at`-th record (in [`record_kinds`]' order), first or last among its keys.
+fn with_no_key(node: &Node, under: Option<&str>, at: &mut isize, first: bool) -> Node {
+    match node {
+        Node::Obj(o) => {
+            let here = under != Some("storedTypes") && {
+                *at -= 1;
+                *at == -1
+            };
+            let mut out = Obj::new();
+            if here && first {
+                out.insert(NO_KEY, Node::Null);
+            }
+            for (k, v) in o.iter() {
+                out.insert(k, with_no_key(v, Some(k), at, first));
+            }
+            if here && !first {
+                out.insert(NO_KEY, Node::Bool(true));
+            }
+            Node::Obj(out)
+        }
+        Node::Arr(items) => Node::Arr(items.iter().map(|v| with_no_key(v, under, at, first)).collect()),
+        other => other.clone(),
+    }
+}
+
+/// `obj` read by `op`'s reader (a delivery's source by the source's).
+fn read_as(op: &str, obj: &Obj) -> Result<(), lite_sql::Error> {
+    match op {
+        "source" => read_source(obj).map(|_| ()),
+        _ => read_back(op, obj).map(|_| ()),
+    }
+}
+
 /// The MirJson text `obj` read by its op's reader and written back.
 fn read_back(op: &str, obj: &Obj) -> Result<Node, lite_sql::Error> {
     match op.split('.').next() {

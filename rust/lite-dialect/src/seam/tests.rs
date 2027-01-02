@@ -206,7 +206,7 @@ fn queries_render_as_text_inline_and_statements() {
     assert_eq!(r.class, Refusal::ILLEGAL_STATE, "{r}");
     assert_eq!(
         r.message,
-        "a statement with bound parameters [Bind[parameter=#count, binding=One[nullType=BIGINT, asText=null]]] was asked \
+        "a statement with bound parameters [Bind[parameter=#count, binding=One[nullType=BIGINT, asText=null, declared=null]]] was asked \
          for as text: render it as a statement"
     );
 }
@@ -592,6 +592,273 @@ fn host_operations_through_the_seam() {
     );
 }
 
+/// Main's seven host operations of e1ec68ff6f (stage R, step R3: T2), as `RustDialectJson` writes them: DuckDB's
+/// statements are main's `DuckDbHostOperations` arms, each record's constructor checks the reader's, each operation
+/// closed over its keys, and a database with no host operations refuses each by its record's name.
+#[test]
+fn the_seven_host_operations_of_mains_tip_through_the_seam() {
+    let asked = |operation: &str| ok("host.statements", &format!(r#"{{"operation":{operation}}}"#));
+    let refused_as = |operation: &str| refused("host.statements", &format!(r#"{{"operation":{operation}}}"#)).message;
+    let (t, l) = (r#"{"database":null,"schema":null,"name":"t","declared":false}"#, r#"{"relation":{"name":"l"}}"#);
+    assert_eq!(
+        asked(&format!(r#"{{"op":"clear","target":{t},"whole":{{"partitions":[]}},"from":{l}}}"#)),
+        r#"["DELETE FROM \"t\""]"#
+    );
+    assert_eq!(
+        asked(&format!(r#"{{"op":"clear","target":{t},"whole":{{"partitions":["p","q"]}},"from":{l}}}"#)),
+        r#"["DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM \"l\" AS \"p\" WHERE \"t\".p IS NOT DISTINCT FROM \"p\".\"p\" AND \"t\".q IS NOT DISTINCT FROM \"p\".\"q\")"]"#
+    );
+    let upsert = |key: &str, delete: &str, whole: &str| {
+        format!(
+            r#"{{"op":"upsert","target":{t},"columns":[{{"target":"k","from":"k"}},{{"target":"v","from":"w"}}],"key":{key},"from":{l},"milestones":{{"digest":"d","batchIn":"i","batchOut":"o","openBatch":999999999}},"delete":{delete},"whole":{whole}}}"#
+        )
+    };
+    let latest = r#"(SELECT *, row_number() OVER (PARTITION BY \"k\" ORDER BY rowid DESC) AS \"__latest\" FROM \"l\")"#;
+    let insert = format!(
+        r#"INSERT OR REPLACE INTO \"t\" (k, v, d, i, o) SELECT \"k\", \"w\", sha256(CAST(ROW(\"k\", \"w\") AS VARCHAR)), (SELECT coalesce(max(i), 0) + 1 FROM \"t\"), 999999999 FROM {latest} WHERE \"__latest\" = 1"#
+    );
+    assert_eq!(asked(&upsert(r#"["k"]"#, "null", "null")), format!(r#"["{insert}"]"#));
+    let delete = r#"{"field":"f","values":["D","it's"]}"#;
+    assert_eq!(
+        asked(&upsert(r#"["k"]"#, delete, "null")),
+        format!(
+            r#"["{insert} AND NOT coalesce(CAST(\"f\" AS VARCHAR) IN ('D', 'it''s'), false)","DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND CAST(\"l\".\"f\" AS VARCHAR) IN ('D', 'it''s') AND \"t\".k = \"l\".\"k\")"]"#
+        )
+    );
+    assert_eq!(
+        asked(&upsert(r#"["k"]"#, "null", r#"{"partitions":[]}"#)),
+        format!(
+            r#"["{insert}","DELETE FROM \"t\" WHERE NOT EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND \"t\".k = \"l\".\"k\")"]"#
+        )
+    );
+    assert_eq!(
+        asked(&upsert(r#"["k"]"#, delete, r#"{"partitions":["p"]}"#)),
+        format!(
+            r#"["{insert} AND NOT coalesce(CAST(\"f\" AS VARCHAR) IN ('D', 'it''s'), false)","DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM \"l\" AS \"p\" WHERE \"t\".p IS NOT DISTINCT FROM \"p\".\"p\") AND NOT EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND NOT coalesce(CAST(\"l\".\"f\" AS VARCHAR) IN ('D', 'it''s'), false) AND \"t\".k = \"l\".\"k\")"]"#
+        )
+    );
+    assert_eq!(
+        asked(&format!(r#"{{"op":"bound","target":{t},"rows":10}}"#)),
+        r#"["DELETE FROM \"t\" WHERE rowid < (SELECT rowid FROM \"t\" ORDER BY rowid DESC LIMIT 1 OFFSET 9)"]"#
+    );
+    for (step, statement) in [
+        ("open", r#"["ATTACH ':memory:' AS \"h\""]"#),
+        ("use", r#"["USE \"h\""]"#),
+        ("close", r#"["DETACH DATABASE IF EXISTS \"h\""]"#),
+    ] {
+        assert_eq!(asked(&format!(r#"{{"op":"ownDatabase","step":"{step}","name":"h"}}"#)), statement);
+    }
+    assert_eq!(
+        asked(r#"{"op":"databaseSetup"}"#),
+        r#"["SET disabled_optimizers = 'projection_pullup'"]"#
+    );
+    assert_eq!(
+        asked(r#"{"op":"databaseSetupHeld"}"#),
+        r#"["SELECT count(*) AS n FROM duckdb_settings() WHERE name = 'disabled_optimizers' AND list_contains(string_split(value, ','), 'projection_pullup')"]"#
+    );
+    assert_eq!(
+        asked(r#"{"op":"attachedDatabases"}"#),
+        r#"["SELECT database_name AS name, type, path, options['endpoint'] AS endpoint FROM duckdb_databases()"]"#
+    );
+    // the records' constructors, and each operation's own keys
+    assert_eq!(refused_as(&upsert("[]", "null", "null")), "an upsert names its table's key");
+    assert_eq!(
+        refused_as(&upsert(r#"["k","z"]"#, "null", "null")),
+        "an upsert puts in its key's column z"
+    );
+    assert_eq!(
+        refused_as(&upsert(r#"["k"]"#, r#"{"field":"f","values":[]}"#, "null")),
+        "a delete indicator names at least one value"
+    );
+    assert_eq!(
+        refused_as(&format!(r#"{{"op":"bound","target":{t},"rows":0}}"#)),
+        "a table keeps at least one row, not 0"
+    );
+    assert_eq!(
+        refused_as(r#"{"op":"ownDatabase","step":"drop","name":"h"}"#),
+        "a database's step is open, use or close, not drop"
+    );
+    assert_eq!(
+        refused_as(r#"{"op":"databaseSetup","name":"h"}"#),
+        "a host's databaseSetup operation has no key name (names and fields only, never a value)"
+    );
+    assert_eq!(
+        refused_as(&format!(
+            r#"{{"op":"clear","target":{t},"whole":{{"partitions":[]}},"from":{{"hostFile":{{"format":"csv"}}}}}}"#
+        )),
+        "an operation's from is a relation of the database (a table the batch is attached as)"
+    );
+    // a database with no host operations: each refused by its record's name (main's `HostOperations.Refused`)
+    for (op, record) in [
+        (format!(r#"{{"op":"bound","target":{t},"rows":1}}"#), "Bound"),
+        (r#"{"op":"attachedDatabases"}"#.to_owned(), "AttachedDatabases"),
+        (upsert(r#"["k"]"#, "null", "null"), "Upsert"),
+    ] {
+        let r = dispatch(
+            r#"{"dialect":"Postgres","server":null}"#,
+            "host.statements",
+            &format!(r#"{{"operation":{op}}}"#),
+        )
+        .unwrap_err();
+        assert_eq!(
+            r.message,
+            format!("a host's {record} on Postgres is not built (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md D5)")
+        );
+    }
+}
+
+/// `SELECT <e> AS "v"` over no table, as MirJson writes one.
+fn of_one(e: &str) -> String {
+    format!(
+        r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"dual"}},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}}}}"#
+    )
+}
+
+fn tip_call(f: &str, args: &[&str]) -> String {
+    format!(
+        r#"{{"_type":"call","type":{{"_type":"unknown"}},"fn":"{f}","args":[{}]}}"#,
+        args.join(",")
+    )
+}
+
+/// Main's names of e1ec68ff6f (stage R, step R3: T11) are read, and each dialect answers main's own arm: the five
+/// functions, the aggregate EMA and a raise of a new kind. What a pass of main's writes before a dialect's arm
+/// (`JsonDateTime`, DuckDB's window fold of EMA, a counting raise's numbers) is a loud temporary by its name.
+#[test]
+fn the_names_of_mains_tip_are_read_and_each_dialect_answers_mains_arm() {
+    let spec = |d: &str| format!(r#"{{"dialect":"{d}","server":null}}"#);
+    let render = |d: &str, e: &str| dispatch(&spec(d), "query.render", &of_one(e));
+    let x = r#"{"_type":"column","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"DOUBLE"},"nullable":true},"table":null,"name":"x","origin":"PHYSICAL"}"#;
+    let one = r#"{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1}"#;
+    let all = [
+        "DuckDb", "H2", "Postgres", "SQLite", "Trino", "Databricks", "ClickHouse", "BigQuery", "Snowflake", "MariaDb",
+        "MySql",
+    ];
+    // ERF: the three that write it themselves; any other's is the lowering's formula, so main's arm is its bug's
+    for (d, text) in [
+        ("Postgres", "SELECT erf(x) AS "),
+        ("ClickHouse", r#"SELECT erf(toFloat64(\"x\")) AS "#),
+        (
+            "Trino",
+            r#"SELECT (2 * normal_cdf(0, 0.7071067811865475, CAST(\"x\" AS DOUBLE)) - 1) AS "#,
+        ),
+    ] {
+        let written = render(d, &tip_call("ERF", &[x])).unwrap();
+        assert!(written.starts_with(&format!("\"{text}")), "{d}: {written}");
+    }
+    for d in ["DuckDb", "H2", "SQLite", "Databricks", "BigQuery", "Snowflake", "MariaDb", "MySql", "MongoDb"] {
+        let r = render(d, &tip_call("ERF", &[x])).unwrap_err();
+        assert_eq!(
+            (r.class, r.message.as_str()),
+            (Refusal::ILLEGAL_STATE, "renderer bug: ERF is expanded before any dialect reads it"),
+            "{d}"
+        );
+    }
+    // CLOCK: beside NOW everywhere but Postgres, whose NOW is when the transaction began
+    for d in all {
+        let (now, clock) = (render(d, &tip_call("NOW", &[])).unwrap(), render(d, &tip_call("CLOCK", &[])).unwrap());
+        if d == "Postgres" {
+            assert!(clock.starts_with("\"SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS "), "{clock}");
+            assert!(now.starts_with("\"SELECT (now() AT TIME ZONE 'UTC') AS "), "{now}");
+        } else {
+            assert_eq!(clock, now, "{d}");
+        }
+    }
+    // ASKED_BEFORE: a landing's, which DuckDB alone writes (the connection's variable of that number); main's
+    // refusal elsewhere
+    assert!(
+        render("DuckDb", &tip_call("ASKED_BEFORE", &[one]))
+            .unwrap()
+            .starts_with("\"SELECT CAST(getvariable('lite_asked_1') AS BIGINT) AS "),
+    );
+    assert_eq!(
+        render("DuckDb", &tip_call("ASKED_BEFORE", &[x])).unwrap_err().class,
+        Refusal::CLASS_CAST
+    );
+    for d in &all[1..] {
+        let r = render(d, &tip_call("ASKED_BEFORE", &[one])).unwrap_err();
+        assert_eq!(
+            (r.class, r.message.as_str()),
+            (
+                Refusal::DIALECT_CAPABILITY,
+                "a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far"
+            ),
+            "{d}"
+        );
+    }
+    // LIST_HOLDS_OTHER: a function's list, in a statement that is no function's
+    for d in all {
+        let r = render(d, &tip_call("LIST_HOLDS_OTHER", &[x])).unwrap_err();
+        assert_eq!(r.class, Refusal::DIALECT_CAPABILITY, "{d}");
+        assert!(
+            r.message
+                .starts_with("whether a given list holds another value, in a statement that is no function's, reached "),
+            "{d}: {}",
+            r.message
+        );
+    }
+    // JSON_DATE_TIME: the base renderer's pass is not replayed yet -- loud, by its name
+    for d in all {
+        let r = render(d, &tip_call("JSON_DATE_TIME", &[x])).unwrap_err();
+        assert_eq!(
+            r.message, "SqlFn.JSON_DATE_TIME (the base renderer's pass dialect.JsonDateTime) is not replayed yet (stage R, R3)",
+            "{d}"
+        );
+    }
+    // EMA: no spelling but DuckDB's, whose window fold is not replayed yet
+    let ema = format!(
+        r#"{{"_type":"reducer","type":{{"_type":"unknown"}},"fn":"EMA","args":[{x},{one}],"distinct":false,"orderBy":[]}}"#
+    );
+    for d in &all[1..] {
+        let r = render(d, &ema).unwrap_err();
+        assert_eq!(r.class, Refusal::DIALECT_CAPABILITY, "{d}: {}", r.message);
+        assert!(r.message.starts_with("aggregate EMA reached "), "{d}: {}", r.message);
+        assert!(r.message.ends_with(": no spelling yet"), "{d}: {}", r.message);
+    }
+    assert_eq!(
+        render("DuckDb", &ema).unwrap_err().message,
+        "AggFn.EMA on DuckDb (DuckDb.windowCall's fold of an ordered window) is not replayed yet (stage R, R3)"
+    );
+    // a raise of a new kind is a site of its statement, by its name; one that counts is not written yet
+    let raise = |kind: &str, operands: &[&str]| {
+        tip_call(
+            "ERROR",
+            &[&format!(
+                r#"{{"_type":"raiseText","type":{{"_type":"unknown"}},"kind":"{kind}","operands":[{}]}}"#,
+                operands.join(",")
+            )],
+        )
+    };
+    let statement = dispatch(
+        &spec("DuckDb"),
+        "query.renderStatement",
+        &of_one(&raise("PARAMETER_OF_TOO_FEW", &[one])),
+    )
+    .unwrap();
+    assert!(statement.contains(r#""kind":"PARAMETER_OF_TOO_FEW""#), "{statement}");
+    assert!(statement.contains("LG#1"), "{statement}");
+    for (kind, operands) in [
+        ("FILES_ROWS_DIFFER", vec![one]),
+        ("SNAPSHOT_TOO_SMALL", vec![one, one]),
+        ("FILE_ROW_WIDTH_DIFFERS", vec![one, one]),
+    ] {
+        let r = dispatch(&spec("DuckDb"), "query.renderStatement", &of_one(&raise(kind, &operands))).unwrap_err();
+        assert_eq!(
+            r.message,
+            format!("RaiseKind.{kind}'s counts (sent(site)) is not replayed yet (stage R, R3)")
+        );
+    }
+    // a row's kind written with no more operands than its row's facts sends no count: a site like any other
+    assert!(
+        dispatch(
+            &spec("DuckDb"),
+            "query.renderStatement",
+            &of_one(&raise("FILE_ROW_WIDTH_DIFFERS", &[one]))
+        )
+        .is_ok()
+    );
+}
+
 #[test]
 fn the_seam_refuses_what_it_cannot_read() {
     let r = dispatch(r#"{"dialect":"Oracle"}"#, "facts", "{}").unwrap_err();
@@ -761,6 +1028,7 @@ fn a_statement_writes_every_records_components_and_reads_back() {
                 binding: Binding::One {
                     null_type: "TIMESTAMP".into(),
                     as_text: Some(AsText::new(Some(6)).unwrap()),
+                    declared: None,
                 },
             },
             Bind {
@@ -818,6 +1086,65 @@ fn a_statement_writes_every_records_components_and_reads_back() {
             .message,
         "a 'one' binding has no field 'hole'"
     );
+}
+
+/// Main's components of `e1ec68ff6f` on the output seam (stage R, T5): a site's `among` and `codes` and a binding's
+/// `declared`, each written only where it holds something and read back.
+#[test]
+fn the_components_of_mains_tip_cross_the_seam_where_they_hold_something() {
+    use std::collections::BTreeMap;
+    let operands = vec![crate::build::string_lit("a.csv"), crate::build::int_lit(2)];
+    let among = BTreeMap::from([(0, vec!["a.csv".to_owned(), "b.csv".to_owned()])]);
+    let site = RaiseSite::with(1, RaiseKind::SizeNotMultiplicity, operands.clone(), among, vec!["42000".to_owned()])
+        .unwrap();
+    assert!(
+        site.to_string().ends_with(", among={0=[a.csv, b.csv]}, codes=[42000]]"),
+        "{site}"
+    );
+    let s = RenderedStatement::plain("SELECT 1".into()).raising(vec![site]).unwrap();
+    let text = to_compact(&statement_json(&s));
+    assert!(
+        text.ends_with(r#""value":2}],"among":[{"operand":0,"texts":["a.csv","b.csv"]}],"codes":["42000"]}]}"#),
+        "{text}"
+    );
+    assert_eq!(read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap(), s);
+    // a site of before them: no key of either
+    let plain = RaiseSite::new(1, RaiseKind::SizeNotMultiplicity, operands).unwrap();
+    assert!(plain.to_string().ends_with(", among={}, codes=[]]"), "{plain}");
+    let plain = to_compact(&sites_json(&[plain]));
+    assert!(!plain.contains("among") && !plain.contains("codes"), "{plain}");
+    // a binding's declared kind
+    let declared = Binding::One {
+        null_type: "DECIMAL".to_owned(),
+        as_text: None,
+        declared: Some(lite_sql::DeclaredKind::Number),
+    };
+    assert_eq!(declared.to_string(), "One[nullType=DECIMAL, asText=null, declared=NUMBER]");
+    assert_eq!(
+        to_compact(&binding_json(&declared)),
+        r#"{"_type":"one","nullType":"DECIMAL","asText":null,"declared":"NUMBER"}"#
+    );
+    let none = Binding::One {
+        null_type: "BIGINT".to_owned(),
+        as_text: None,
+        declared: None,
+    };
+    assert_eq!(none.to_string(), "One[nullType=BIGINT, asText=null, declared=null]");
+    assert_eq!(
+        to_compact(&binding_json(&none)),
+        r#"{"_type":"one","nullType":"BIGINT","asText":null}"#
+    );
+    let bound = RenderedStatement::new(
+        "SELECT ?".into(),
+        vec![Bind {
+            parameter: "n".into(),
+            binding: declared,
+        }],
+        vec![],
+    )
+    .unwrap();
+    let text = to_compact(&statement_json(&bound));
+    assert_eq!(read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap(), bound);
 }
 
 #[test]
@@ -1571,9 +1898,29 @@ fn a_refusal_under_the_swap_is_not_implemented_at_the_seam() {
     assert_eq!((r.kind(), r.message.as_str()), ("ILLEGAL_ARGUMENT", "unknown source tag 'nope'"));
     let ddl = r#"{"_type":"createSchema","schema":"S","quoted":false,"in":{"name":"lake","schema":"main"}}"#;
     let r = refused("ddl.render", &wrap("ddl", ddl));
+    // a schema made in a catalog, a name's quoting in one: the landing of a batch in a catalog's (stage R, step R3)
     assert_eq!(
         (r.kind(), r.message.as_str()),
-        ("ILLEGAL_ARGUMENT", "createSchema.in is not replayed yet (stage R, R3)")
+        (
+            "NOT_IMPLEMENTED",
+            "a schema made in a catalog beside the connection's own database (a createSchema's 'in', which only the \
+             landing of a batch in a catalog builds) is not in the Rust SQL layer yet: refused under the swap \
+             [landing] (--//core_rust:swap; ruling 71); main's Java answers it with the flag unset"
+        )
+    );
+    let dml = r#"{"_type":"deleteAll","schema":null,"table":"T","quoting":{"schema":false,"table":false,"in":{"name":"lake","schema":"main"}}}"#;
+    let r = refused("dml.render", &wrap("dml", dml));
+    assert_eq!(r.kind(), "NOT_IMPLEMENTED");
+    assert!(r.message.contains("refused under the swap [landing] (--//core_rust:swap; ruling 71)"), "{}", r.message);
+    // a key of no record of main's is refused by its name at the seam too, as the reader's other refusals are
+    let r = refused("ddl.render", &wrap("ddl", r#"{"_type":"dropSchema","schema":"S","quoted":false,"cascade":true}"#));
+    assert_eq!(
+        (r.kind(), r.message.as_str()),
+        (
+            "ILLEGAL_ARGUMENT",
+            "unknown key 'cascade' of a 'dropSchema': the Rust SQL layer's reader does not read it (refused by name, \
+             never dropped)"
+        )
     );
 }
 

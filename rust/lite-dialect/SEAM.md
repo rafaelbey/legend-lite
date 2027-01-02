@@ -225,6 +225,7 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `query.render` | `{"query": MIR query}` | string: `render(SqlQuery)` |
 | `query.renderInline` | `{"query": MIR query}` | string: `renderInline(SqlQuery)` (one line) |
 | `query.renderStatement` | `{"query": MIR query}` | STATEMENT: `renderStatement(SqlQuery)` |
+| `query.renderAlone` | `{"query": MIR query}` | STATEMENT: `renderAlone(SqlQuery)` (main's at `e1ec68ff6f`; stage R, T4, the owner's ruling 72: ported). Every dialect's but Snowflake's is its `query.renderStatement` (the interface's default, answered here and not by main's Java). Snowflake's §3i: the statement written to go alone, `alone` beside it (§4), where nothing keeps it; else its `query.renderStatement` |
 | `ddl.render` | `{"ddl": MIR DDL}` | string: `render(SqlDdl)` |
 | `dml.render` | `{"dml": MIR DML}` | string: `render(SqlDml)` (a `createTableAs` -- a host's copy, main's 2026-11-12 -- DuckDB's `CREATE TABLE ["<schema>".]"<table>" AS <query>`, every other dialect's refused by name) |
 | `dml.renderStatement` | `{"dml": MIR DML}` | STATEMENT: `renderStatement(SqlDml)` (a `loadCsv` refused: `IllegalStateException`, its placeholders are the runner's) |
@@ -253,6 +254,9 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `passed` | `{"query": MIR query}` | MIR query: `AnsiSqlRenderer.passed(query)` (main's E-4 of 2026-11-12, the cast-and-case census's reader, `PassedTrees`; stage B's replay, 2026-11-30): the query after the dialect's render passes (`ansi::passed`: the expansions first, the dialect's `passes()`, the stored reads last), before its result's labels and its text, as MirJson writes it. The JVM asks it through `RustDialects.passed(dialect, query)`: a shim's dialect by its class's simple name, or a `RustDialect` itself |
 | `inlineRows` | `{"payload": ...}` (as `deliver`'s) | MIR source (every dialect's, one answer): Java's `SqlDialect.inlineRows(DataPayload)`, the interface's default no dialect overrides -- the payload's elements as the statement's own rows (`dialect::inline_rows`); H2's, Databricks' and MongoDB's `deliver` call it. The JVM's `RustDialect` and every dialect shadow answer the method here, so main's default method's body is not run on the swapped path (stage S, 2026-12-23, the SQL gate's call 1) |
 | `quotedIdentifier` | `{"name": string, "quote": string}` | (every dialect's; the JVM asks DuckDb's) boolean: Java's static `AnsiSqlRenderer.quotedIdentifier(name, quote)` (`ansi::quoted_identifier`); `quote` is one character (a `char` that is half a surrogate pair is not expressible: refused) |
+| `inASessionsZone` | `{"expr": MIR expression}` | (every dialect's; the JVM asks DuckDb's) boolean: Java's static `AnsiSqlRenderer.inASessionsZone(e)` at `e1ec68ff6f` (`ansi::in_a_sessions_zone`): whether `e` is typed `TIMESTAMPTZ`. Asked by main's un-shadowed `SnowflakeLoneStatements.keptBy`, which its own test alone runs under the swap (stage R, T4) |
+| `snowflake.columnName` | `{"column": MIR column}` | (answered with Snowflake's, whatever the spec) string: Java's protected `Snowflake.columnName(Column)` (a stored column declared bare its physical name, any other as it is spelled); a `column` that is no column refused (`IllegalArgumentException`: `field 'column' is a column`) |
+| `snowflake.plainDate`, `snowflake.plainDateTime` | `{"iso": string}` | (answered with Snowflake's, whatever the spec) boolean: Java's statics `Snowflake.plainDate(iso)` and `plainDateTime(iso)` at `e1ec68ff6f` -- whether the text is `dddd-dd-dd`, or `dddd-dd-dd[T ]dd:dd:dd` and nothing or a point and one to nine digits after it (a digit Java's `Character.isDigit` of a UTF-16 unit) |
 | `operandsInAQuery` | `{}` | (Postgres and SQLite only) `[string]`: Java's `Postgres.OPERANDS_IN_A_QUERY` / `SQLite.OPERANDS_IN_A_QUERY`, each a `SqlFn` name, in the library's order (`SelectMerge`'s `Queried::By` constant) |
 | `ddlSpelling.engineText` | `{"type": MIR column type}` | (every dialect's; the JVM asks DuckDb's) string: Java's static `DdlSpelling.engineText(ColumnType)` (`ddl_spelling::engine_text`), which `setup.Ddl` writes a store's engine-text DDL with; a plain `DISTINCT`, `ARRAY` or `OBJECT` refused, `IllegalStateException`: `no DDL spelling for declared column type <KIND>`. `DdlSpelling.sized` and `scaled` are this op over a sized / scaled type |
 | `ddlSpelling.unspelled` | `{"kind": string}` | (every dialect's) string: the message of Java's `DdlSpelling.unspelled(kind)` (the JVM makes the `IllegalStateException` it returns) |
@@ -490,6 +494,7 @@ differs from DuckDB's it is:
 | `forServer` | `"Snowflake"` whatever the version |
 | the renders | Snowflake's (`PARITY.md`): every identifier and CTE name double-quoted (a valid double-quoted declaration as it is), a string literal's backslash escaped and its quote doubled (a NUL as `chr(0)`), a decimal or Float literal whose trailing zeros carry its scale spelled with its type (`CAST(1.0 AS NUMBER(2,1))`), NaN and the infinities as FLOAT text, a date-time literal's every digit (Snowflake keeps nine), `LIMIT NULL OFFSET n`; lists as semi-structured `ARRAY`s of VARIANT elements, each cast to its type where it is read, structs and maps as `OBJECT`s, Variants as `VARIANT`; lambdas of one parameter (an index lambda over the positions, a captured name carried through a REDUCE's OBJECT state, any other read of an enclosing lambda's name refused); an explosion a `FLATTEN` over its marker's positions read at its `INDEX` (`CROSS JOIN LATERAL FLATTEN(...)`, `OUTER => TRUE` for a LEFT one), an as-of join's inequality its `MATCH_CONDITION`, a VALUES of constants only (else a UNION ALL of selects), error() a sentinel-wrapped message cast to its slot's type, a Float's text, literal spelling and print form from its shortest digits computed in SQL, Jaro-Winkler as three REDUCEs; Snowflake's passes (the carrier strategies standing aside, its own static pivot as a grouped CASE aggregation, the checked defects as lists, the substring clamp, the three explosion-marker passes, constant keys typed, the root's numeric types stated) |
 | `ddl.render` | the base's statements with every name quoted, Snowflake's types (`BOOLEAN` for a BIT, `TIMESTAMP_NTZ` and `TIMESTAMP_NTZ(9)`, `VARIANT` for JSON, `ARRAY`, `OBJECT`; `OTHER` and `DISTINCT` refused) |
+| `query.renderAlone` | Java's `Snowflake.renderAlone` (`src/snowflake/lone.rs`, `src/statement_forms.rs`, `ansi::alone`): the query after the passes and its labels is asked what keeps it (`SnowflakeLoneStatements.keptBy`: a form outside `FORMS`, a document answered, a value handed to it, a table a function makes or written in it, a name a session may read in capitals or two it may read as one, an instant, a date or date-time text with no plain form, a comparison of no known type or of a text beside a date). Nothing: the statement in a text ANY SESSION reads (`anySession()`) with `"alone": {"TIMEZONE": "UTC"}` -- a date `TO_DATE('<iso>', 'YYYY-MM-DD')`, a date-time `TO_TIMESTAMP_NTZ('<date> <time to nine digits>', 'YYYY-MM-DD HH24:MI:SS[.FF9]')`, a time `TO_TIME(...)`, today `CAST(SYSDATE() AS DATE)`, now `SYSDATE()`, a date-time of parts `TIMESTAMP_NTZ_FROM_PARTS`, a week's first day `CAST(DATEADD(DAY, 1 - DAYOFWEEKISO(x), x) AS DATE)`, a date to text `TO_CHAR(x, 'YYYY-MM-DD')` (a cast and a `%s`). Anything: its `query.renderStatement`, no `alone`. `query.render`, `query.renderInline` and `query.renderStatement` never write the lone forms. NOT PORTED with it: the other half of main's mode, a deployed view's kept text (`keptText()`, `renderNamed`: areas `deployed-views` and `named-rendering`, rulings 71 and 72) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name quoted; the store writes and a temporary table from a query refused naming Snowflake |
 | `physicalName`, `storedName`, `insertColumnName` | every name double-quoted (a quote doubled), a valid double-quoted declaration as it is |
 | `wireTypeName`, `typingWireName` | the driver's `NUMBER` (trimmed, in any case) `"DECIMAL"` at the wire and null for typing (its scale, not its name, says integer or decimal); any other name through `WireNames.fold`, the same for both; null the empty string |
@@ -631,6 +636,16 @@ enum by its `name()`; an absent nullable component `null`, always written.
 Every position (`start`, `end`, `counters`) is Java's: a UTF-16 index into `sql` (`String.length()`
 counts), so the JVM uses them as they come. The JVM builds its records through their constructors, whose checks hold.
 
+`alone` (main's `RenderedStatement.alone` at `e1ec68ff6f`; stage R, T4): after `sites`, WRITTEN ONLY WHERE THE
+STATEMENT GOES ALONE -- `"alone": {<setting>: <value>, ...}`, the settings its request is sent beside, each a string,
+in the library's order (`query.renderAlone` of Snowflake's: `{"TIMEZONE": "UTC"}`). A statement that does not go alone
+has no such key (Java's null), so every statement of the ops that were here before it is byte for byte what it was
+(the committed stores hold them). This is the one component §4's "an absent nullable component `null`, always written"
+does not hold for. Read: a missing or null `alone` is none; an object of strings is the settings; anything else is
+refused (`IllegalArgumentException`); a statement with `alone` and a bind or a region is refused as Java's constructor
+refuses it (`a statement that goes alone holds every value it reads, and this one is handed <n> and written per key
+<m> times`).
+
 **RAISE SITE** (`RaiseSite`, main's phase D Phase 2, raises as sites at `8d6bc27c5`, merged 2026-11-30): the `n`th raise
 the render wrote, numbered 1..k as written (the statement's text raises its token `LG#<n>`), its kind a `RaiseKind`'s
 `name()`, its operands MirJson expressions; read strictly, exactly these components, through `RaiseSite`'s constructor
@@ -639,6 +654,13 @@ the render wrote, numbered 1..k as written (the statement's text raises its toke
 ```json
 {"n": n, "kind": string, "operands": [MIR expr]}
 ```
+
+Main's two components of `e1ec68ff6f` (stage R, T5), each WRITTEN ONLY WHERE IT HOLDS SOMETHING (a site of before
+them is byte for byte what it was; the JVM reads a missing one as empty): `"among": [{"operand": n, "texts":
+[string]}]` after `operands`, in the order of the places -- as the raise's own (`SqlExpr.RaiseText.among`, MirJson's
+form); and `"codes": [string]` -- what the database refuses the statement with where it raises no token. Main writes
+codes only for what a statement reads as it is deployed (`AnsiSqlRenderer.refusals`, the area `deployed-read`, ruling
+72), so the library writes none.
 
 **BINDING**, by its record (main's at `4dfbb5b76`: the type hole and its `TYPEHOLE` went with P4, `4793298ba`, merged
 2026-11-23; the JVM reads a binding strictly, exactly its components):
@@ -651,6 +673,9 @@ the render wrote, numbered 1..k as written (the statement's text raises its toke
 {"_type": "payload", "json": string}
 ```
 
+- `declared` (`one`'s, main's at `e1ec68ff6f`; stage R, T5): `"declared": <DeclaredKind name>` after `asText`,
+  WRITTEN ONLY WHERE THE PARAMETER HAS A DECLARED KIND (`SqlExpr.PlanParam.declared`: `FLOAT`, `DECIMAL`, `NUMBER`,
+  `DATE`, `DATE_TIME`); missing is Java's null.
 - `asText` (`RenderedStatement.AsText`): set where the placeholder is a date or date-time cast to its declared type's SQL
   type, the value bound as its text; `fraction` the digits of a second the slot keeps (0 to 9), a finer value refused by
   the statement's own raise (S181), null for all nine.
@@ -709,7 +734,21 @@ fields:
 | `icebergManifestLists` | `url` | `IcebergManifestLists` |
 | `icebergManifests` | `lists` `[string]` | `IcebergManifests` |
 | `icebergDataFiles` | `url` | `IcebergDataFiles` |
+| `clear` | `target` NAME, `whole` WHOLE, `from` `{"relation": NAME}` | `Clear` (main's at `e1ec68ff6f`, as the six below; stage R, step R3) |
+| `upsert` | `target` NAME, `columns` `[{"target","from"}]`, `key` `[string]` (at least one, each a column's `target`), `from` `{"relation": NAME}`, `milestones` `{"digest","batchIn","batchOut","openBatch" n}`, `delete`? `{"field","values" [string]}` (at least one value), `whole`? WHOLE | `Upsert` |
+| `bound` | `target` NAME, `rows` n (at least 1) | `Bound` |
+| `ownDatabase` | `step`: `open`, `use` or `close`; `name` | `OwnDatabase` (the statements of `host.openDatabase`, `host.useDatabase`, `host.closeDatabase`) |
+| `databaseSetup` | | `DatabaseSetup` |
+| `databaseSetupHeld` | | `DatabaseSetupHeld` |
+| `attachedDatabases` | | `AttachedDatabases` |
 
+- WHOLE is `{"partitions": [string]}`: the whole set, or of each partition (columns of the target and the source
+  alike) the source has a row in. `ownDatabase`, `databaseSetup`, `databaseSetupHeld` and `attachedDatabases` are
+  written as the browser's planner reads them; `clear`, `upsert` and `bound` are an ingest's plans' (no host sends
+  them), written by their records' components. Their refusals: `an upsert names its table's key`, `an upsert puts
+  in its key's column <k>`, `a delete indicator names at least one value`, `a table keeps at least one row, not <n>`,
+  `a database's step is open, use or close, not <s>`, `an operation's from is a relation of the database (a table the
+  batch is attached as)`.
 - `kind` is `table` or `view`. NAME is `{"database"?, "schema"?, "name", "declared"?}`; a declared name's schema
   `default` is no schema (`HostOperation.Name`'s constructor).
 - SOURCE is `{"relation": NAME}`, `{"hostFile": {"format": "csv" | "csvText" | "parquet" | "json"}}` (a host's own
@@ -770,11 +809,34 @@ matched exactly (a subclass not listed is not its parent's kind):
 
 A MIR reading failure is `ILLEGAL_ARGUMENT`, its message the reader's -- but a PLACED REFUSAL UNDER THE SWAP that the
 reader meets (stage R, 2027-01-01; rulings 71 and 72: the sources `held`, area `deephaven`, and `deployed`, area
-`deployed-read`; `lite_sql::swap_refusal`), which is `NOT_IMPLEMENTED`: `<what> is not in the Rust SQL layer yet:
-refused under the swap [<area>] (--//core_rust:swap; ruling <n>); main's Java answers it with the flag unset`. The
-keys main's MirJson and the seam's DDL codec write since `e1ec68ff6f` that the reader does not read yet are LOUD
-TEMPORARIES until step R3's replay, `ILLEGAL_ARGUMENT`: `<key> is not replayed yet (stage R, R3)` for
-`raiseText.among`, `quoting.in`, `createTable.ifNotExists`, `createSchema.in`.
+`deployed-read`; a name's quoting `in` and a createSchema's `in`, a catalog beside the connection's own database, which
+only the landing of a batch in a catalog builds, area `landing`; `lite_sql::swap_refusal`), which is
+`NOT_IMPLEMENTED`: `<what> is not in the Rust SQL layer yet: refused under the swap [<area>] (--//core_rust:swap;
+ruling <n>); main's Java answers it with the flag unset`.
+
+NO KEY IS DROPPED (stage R, step R3; the coordinator's call under ruling 72). A key of a MIR object that the reader
+does not read is `ILLEGAL_ARGUMENT`: `unknown key '<key>' of a '<tag>'` (`of an object` where the object has no tag)
+`: the Rust SQL layer's reader does not read it (refused by name, never dropped)` -- so a component main's records
+gain is a refusal that names it until the reader reads it, and never a statement written without it. The rule is
+the reader's own (`lite-sql/src/read.rs`, `Keyed`: every object is read through getters that mark the key asked
+for), held by `lite-sql`'s unit tests over every tag's sample and by `mir_round_trip_test` over every kind of
+object the frozen statements hold. The keys main's MirJson and the seam's DDL codec write since `e1ec68ff6f`:
+`createTable.ifNotExists` is read and written (`if not exists `; BigQuery's `IF NOT EXISTS `); `raiseText.among`
+is read and carried to the renderer, where the base does not write it yet -- `ILLEGAL_ARGUMENT`,
+`raiseText.among is not replayed yet (stage R, R3)` (the base renderer's replay closes it); `quoting.in` and
+`createSchema.in` are the landing's placed refusal above.
+
+**The names of main's tip** (`e1ec68ff6f`; stage R, step R3): the reader knows every constant main's MirJson can
+write -- `SqlFn` 203 (`ERF`, `CLOCK`, `ASKED_BEFORE`, `LIST_HOLDS_OTHER`, `JSON_DATE_TIME`), `SqlAgg.Fn` 41 (`EMA`),
+`RaiseKind` 103 (a kind travels by its name; the statement sends its site's token) -- and each dialect answers main's
+own arm: `ERF` written by Postgres, ClickHouse and Trino (`hasErf`), `renderer bug: ERF is expanded before any dialect
+reads it` elsewhere (the lowering wrote its formula); `CLOCK` beside `NOW` (Postgres: `(clock_timestamp() AT TIME ZONE
+'UTC')`); `ASKED_BEFORE` main's `DialectCapability` everywhere but DuckDB (`CAST(getvariable('lite_asked_<n>') AS
+BIGINT)`); `LIST_HOLDS_OTHER` main's `DialectCapability` (a function's list: no kept text is written
+here); `EMA` `aggregate EMA reached <Dialect>: no spelling yet`. Three are LOUD TEMPORARIES, `<what> is not replayed
+yet (stage R, R3)`, each where a pass of main's is not in the library yet: `SqlFn.JSON_DATE_TIME (the base renderer's
+pass dialect.JsonDateTime)`, `AggFn.EMA on DuckDb (DuckDb.windowCall's fold of an ordered window)`,
+`RaiseKind.<KIND>'s counts (sent(site))` (a raise of a kind that counts: a landing's).
 
 The first thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the

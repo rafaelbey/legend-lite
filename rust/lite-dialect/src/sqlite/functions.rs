@@ -187,6 +187,15 @@ impl Sqlite {
             F::FloatFullText => crate::sqlite::exact_text(self.ex(arg(a, 0)?, 0))(w),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
             F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
+            // main's five functions of e1ec68ff6f (stage R, step R3: T11), each as main's own arm here: ERF
+            // (the lowering writes a formula where the dialect has none: `hasErf`), ASKED_BEFORE
+            // (a landing's, written for DuckDB alone), LIST_HOLDS_OTHER (a function's list: no
+            // statement's), JSON_DATE_TIME (expanded by the base renderer's pass, which is not replayed yet); CLOCK is
+            // beside NOW
+            F::Erf => Err(ansi::expanded_first(f)),
+            F::AskedBefore => Err(ansi::asked_nothing_before()),
+            F::ListHoldsOther => Err(ansi::of_a_given_list(self)),
+            F::JsonDateTime => Err(crate::refusal::json_date_time_not_expanded()),
             // main's (d8276418e): the text in this database's binary collation
             F::BinaryCollate => {
                 w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE BINARY)");
@@ -427,7 +436,7 @@ impl Sqlite {
                 w.append("date('now')");
                 Ok(())
             }
-            F::Now => {
+            F::Now | F::Clock => {
                 w.append("strftime('%Y-%m-%d %H:%M:%f', 'now')");
                 Ok(())
             }

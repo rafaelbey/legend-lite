@@ -284,7 +284,7 @@ public final class RustDialect implements SqlDialect {
 
     /** The library's facts object, read once (named apart from main's {@code SqlDialect.facts()}, a default of
      *  e1ec68ff6f that composes {@link #floatLiteralKind} and {@link #hasErf} into what the planner tells the
-     *  lowering: this class leaves that default as it is). */
+     *  lowering: written out at this class's end, as every default of the interface is). */
     private Json.Obj factsObject() {
         Json.Obj f = factsRead;
         if (f == null) {
@@ -353,6 +353,17 @@ public final class RustDialect implements SqlDialect {
         String spec = spec();
         return handed(() -> statement(
                 (Json.Obj) call(spec, "query.renderStatement", () -> args("query", SeamMirJson.query(query)))));
+    }
+
+    /** main's {@code renderAlone} of e1ec68ff6f (stage R, T4; the owner's ruling 72: ported): the seam's
+     *  {@code query.renderAlone} -- the library's statement, written to go alone where its dialect has such a form
+     *  (Snowflake's: {@code alone} beside it), for every dialect the library's answer and never main's default's. */
+    @Override
+    public RenderedStatement renderAlone(SqlQuery query) {
+        com.legend.base.RunScope.planning("render a query");
+        String spec = spec();
+        return handed(() -> statement(
+                (Json.Obj) call(spec, "query.renderAlone", () -> args("query", SeamMirJson.query(query)))));
     }
 
     @Override
@@ -430,24 +441,58 @@ public final class RustDialect implements SqlDialect {
                     r.getString("separator"), r.getStringOr("empty", null), r.getInt("firstBind"),
                     r.getInt("bindCount"), counters));
         }
-        return new RenderedStatement(o.getString("sql"), binds, regions, sites(o.getArr("sites")));
+        return new RenderedStatement(o.getString("sql"), binds, regions, sites(o.getArr("sites")), alone(o), null);
+    }
+
+    /** SEAM.md §4's {@code alone} (main's {@code RenderedStatement.alone}, e1ec68ff6f; stage R, T4): the settings a
+     *  statement that goes alone is sent beside, each by name, in the library's order; null where the statement
+     *  carries none (it does not go alone). */
+    private static @Nullable Map<String, String> alone(Json.Obj o) {
+        Json.Node n = o.getOr("alone", Json.Null.INSTANCE);
+        if (n == null || n instanceof Json.Null) {
+            return null;
+        }
+        Map<String, String> beside = new LinkedHashMap<>();
+        for (Map.Entry<String, Json.Node> setting : ((Json.Obj) n).fields().entrySet()) {
+            beside.put(setting.getKey(), string(setting.getValue()));
+        }
+        return beside;
     }
 
     /** SEAM.md §4's RAISE SITES (main's raises as sites at 8d6bc27c5, merged 2026-11-30), read strictly through
      *  {@link RaiseSite}'s constructor: each exactly {@code n}, {@code kind} (a {@link com.legend.sql.RaiseKind}'s name)
-     *  and {@code operands} (MirJson expressions). */
+     *  and {@code operands} (MirJson expressions), and -- main's two components of e1ec68ff6f (stage R, T5), each
+     *  written only where it holds something -- {@code among} ({@code [{"operand", "texts"}]}, what an operand is one
+     *  of) and {@code codes}. */
     private static List<RaiseSite> sites(Json.Arr a) {
         List<RaiseSite> sites = new ArrayList<>();
         for (Json.Node n : a.items()) {
             Json.Obj s = (Json.Obj) n;
-            components(s, "n", "kind", "operands");
+            components(s, List.of("n", "kind", "operands"), "among", "codes");
             List<SqlExpr> operands = new ArrayList<>();
             for (Json.Node e : s.getArr("operands").items()) {
                 operands.add(SeamMirJson.readExpr((Json.Obj) e));
             }
-            sites.add(new RaiseSite(s.getInt("n"), com.legend.sql.RaiseKind.valueOf(s.getString("kind")), operands));
+            Map<Integer, List<String>> among = new LinkedHashMap<>();
+            if (s.has("among")) {
+                for (Json.Node e : s.getArr("among").items()) {
+                    Json.Obj one = (Json.Obj) e;
+                    components(one, "operand", "texts");
+                    among.put(one.getInt("operand"), strings(one.getArr("texts")));
+                }
+            }
+            sites.add(new RaiseSite(s.getInt("n"), com.legend.sql.RaiseKind.valueOf(s.getString("kind")), operands,
+                    among, s.has("codes") ? strings(s.getArr("codes")) : List.of()));
         }
         return sites;
+    }
+
+    private static List<String> strings(Json.Arr a) {
+        List<String> out = new ArrayList<>();
+        for (Json.Node n : a.items()) {
+            out.add(string(n));
+        }
+        return out;
     }
 
     /** SEAM.md §4's BINDING, read strictly: exactly its record's components, each present (main's bindings at
@@ -457,8 +502,11 @@ public final class RustDialect implements SqlDialect {
         // one switch over the seam's tags: each arm checks its record's components, then builds it
         return switch (tag) {
             case "one" -> {
-                components(o, "_type", "nullType", "asText");
-                yield new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")));
+                // declared: main's component of e1ec68ff6f (stage R, T5), written only where the parameter has a
+                // declared kind
+                components(o, List.of("_type", "nullType", "asText"), "declared");
+                yield new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")),
+                        o.has("declared") ? com.legend.sql.DeclaredKind.valueOf(o.getString("declared")) : null);
             }
             case "array" -> {
                 components(o, "_type", "elementSqlType", "fraction");
@@ -486,6 +534,17 @@ public final class RustDialect implements SqlDialect {
         if (!o.fields().keySet().equals(java.util.Set.of(names))) {
             throw new IllegalStateException("a seam record of the components " + List.of(names) + " has "
                     + o.fields().keySet());
+        }
+    }
+
+    /** {@code o} holds exactly {@code names}, and any of {@code whereSet} (SEAM.md §4: a component of main's
+     *  e1ec68ff6f that the library writes only where it holds something). */
+    private static void components(Json.Obj o, List<String> names, String... whereSet) {
+        java.util.Set<String> has = new java.util.LinkedHashSet<>(o.fields().keySet());
+        has.removeAll(java.util.Set.of(whereSet));
+        if (!has.equals(java.util.Set.copyOf(names))) {
+            throw new IllegalStateException("a seam record of the components " + names + " (and, where set, "
+                    + List.of(whereSet) + ") has " + o.fields().keySet());
         }
     }
 
@@ -832,5 +891,98 @@ public final class RustDialect implements SqlDialect {
     @Override
     public String toString() {
         return name + " (Rust)";
+    }
+
+    // ---- main's defaults of SqlDialect, written out (stage R, step R3; //core_rust:sql_entry_points_test holds that no
+    // method of the interface is left to it): each of the fourteen below is a `default` of main's SqlDialect at
+    // e1ec68ff6f whose body is the answer of every dialect that does not override it, copied here word for word so
+    // that WHERE the dialect behind the shadows answers is read in this class and no Java of main's answers through the swap. Where main's own class
+    // of a dialect overrides one, that dialect's shadow declares it (ported, or the placed refusal of its area).
+
+    /** Main's default: no rights an account is to be given are stated. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable AccountRights accountRights() {
+        return null;
+    }
+
+    /** Main's default: this dialect lands no batch. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable BatchLanding batchLanding() {
+        return null;
+    }
+
+    /** Main's default: this dialect keeps no deployed views. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable DeployedViews deployedViews() {
+        return null;
+    }
+
+    /** Main's default: what the planner tells the lowering of this dialect's database, of its two facts. */
+    @Override
+    public com.legend.sql.TargetFacts facts() {
+        return new com.legend.sql.TargetFacts(floatLiteralKind(), hasErf());
+    }
+
+    /** Main's default: the database has accounts. */
+    @Override
+    public boolean hasAccounts() {
+        return true;
+    }
+
+    /** Main's default: this dialect lands no batch in Iceberg tables. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable BatchLanding icebergLanding() {
+        return null;
+    }
+
+    /** Main's default: a relation a let names is not kept by the session. */
+    @Override
+    public boolean keepsRelationLets() {
+        return false;
+    }
+
+    /** Main's default: this dialect lands no batch in a catalog. */
+    @Override
+    public java.util.function.@com.legend.base.Nullable Function<com.legend.sql.NameQuoting.Catalog,
+            com.legend.sql.dialect.BatchLanding> landingInACatalog() {
+        return null;
+    }
+
+    /** Main's default: a function's body is written by this dialect itself. */
+    @Override
+    public com.legend.sql.dialect.SqlDialect ofAFunction() {
+        return this;
+    }
+
+    /** Main's default: this dialect names no value of a query's statement. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable RenderedStatement renderNamed(
+            com.legend.sql.SqlQuery query) {
+        return null;
+    }
+
+    /** Main's default: this dialect names no value of a write's statement. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable RenderedStatement renderNamed(com.legend.sql.SqlDml dml) {
+        return null;
+    }
+
+    /** Main's default: this dialect signs in to no catalog. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable CatalogSignIn signsIn(String name, String uri,
+            String warehouse) {
+        return null;
+    }
+
+    /** Main's default: no table is made when the database starts. */
+    @Override
+    public boolean tablesMadeAtStartup() {
+        return false;
+    }
+
+    /** Main's default: a table's operations are not written. */
+    @Override
+    public boolean writesTableOperations() {
+        return false;
     }
 }

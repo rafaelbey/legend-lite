@@ -217,6 +217,39 @@ impl Formula {
     }
 }
 
+/// Java's `HostOperation.Whole` (main's at `e1ec68ff6f`; stage R, step R3): a source that is the whole set, or, with
+/// `partitions` -- columns of the target and of the source alike -- the whole set of each partition it has a row in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Whole {
+    pub partitions: Vec<String>,
+}
+
+/// Java's `HostOperation.Milestones`: a milestoned table's three columns after its own, and the open version's batch
+/// id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Milestones {
+    pub digest: String,
+    pub batch_in: String,
+    pub batch_out: String,
+    pub open_batch: i64,
+}
+
+/// Java's `HostOperation.DeleteWhen`: a delete indicator's test of a row -- its `field`, read as text, among
+/// `values` (at least one: the record's constructor).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteWhen {
+    pub field: String,
+    pub values: Vec<String>,
+}
+
+/// Java's `HostOperation.OwnDatabase.Step`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OwnStep {
+    Open,
+    Use,
+    Close,
+}
+
 /// A named operation a host runs on its own database (Java's sealed `HostOperation`), each record a variant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostOperation {
@@ -304,6 +337,38 @@ pub enum HostOperation {
     },
     CurrentDatabase,
     Platform,
+    // ---- main's seven of `e1ec68ff6f` (stage R, step R3: T2)
+    /// the rows of a table that a `whole` source stands for, removed (a snapshot's landing in an appended table)
+    Clear {
+        target: Name,
+        whole: Whole,
+        /// Java's `Source.Relation from`: the relation's name
+        from: Name,
+    },
+    /// rows put into a batch milestoned table kept current, from a table of the database (an ingest's landing on a
+    /// live target); the record's constructor checks with its reading ([`read_operation`])
+    Upsert {
+        target: Name,
+        columns: Vec<Column>,
+        key: Vec<String>,
+        from: Name,
+        milestones: Milestones,
+        delete: Option<DeleteWhen>,
+        whole: Option<Whole>,
+    },
+    /// every row older, by arrival, than the latest `rows` removed (`rows` at least 1: the record's constructor)
+    Bound {
+        target: Name,
+        rows: i64,
+    },
+    /// a step of a project's own database, as an operation a host names
+    OwnDatabase {
+        step: OwnStep,
+        name: String,
+    },
+    DatabaseSetup,
+    DatabaseSetupHeld,
+    AttachedDatabases,
     IcebergManifestLists {
         url: String,
     },
@@ -341,6 +406,13 @@ impl HostOperation {
             HostOperation::SchemaExists { .. } => "SchemaExists",
             HostOperation::CurrentDatabase => "CurrentDatabase",
             HostOperation::Platform => "Platform",
+            HostOperation::Clear { .. } => "Clear",
+            HostOperation::Upsert { .. } => "Upsert",
+            HostOperation::Bound { .. } => "Bound",
+            HostOperation::OwnDatabase { .. } => "OwnDatabase",
+            HostOperation::DatabaseSetup => "DatabaseSetup",
+            HostOperation::DatabaseSetupHeld => "DatabaseSetupHeld",
+            HostOperation::AttachedDatabases => "AttachedDatabases",
             HostOperation::IcebergManifestLists { .. } => "IcebergManifestLists",
             HostOperation::IcebergManifests { .. } => "IcebergManifests",
             HostOperation::IcebergDataFiles { .. } => "IcebergDataFiles",
@@ -573,6 +645,43 @@ impl HostOperations for DuckDbHostOperations {
             )],
             HostOperation::CurrentDatabase => vec!["SELECT current_database() AS name".to_owned()],
             HostOperation::Platform => vec!["PRAGMA platform".to_owned()],
+            // ---- main's seven of e1ec68ff6f (stage R, step R3: T2), each Java's arm
+            HostOperation::Clear { target, whole, from } => vec![format!(
+                "DELETE FROM {}{}",
+                name(target),
+                if whole.partitions.is_empty() {
+                    String::new()
+                } else {
+                    format!(" WHERE {}", in_partitions_of(target, whole, from))
+                }
+            )],
+            HostOperation::Upsert {
+                target,
+                columns,
+                key,
+                from,
+                milestones,
+                delete,
+                whole,
+            } => upsert(target, columns, key, from, milestones, delete.as_ref(), whole.as_ref())?,
+            HostOperation::Bound { target, rows } => vec![bound(target, *rows)],
+            HostOperation::OwnDatabase { step, name } => match step {
+                OwnStep::Open => self.open_database(name)?,
+                OwnStep::Use => self.use_database(name)?,
+                OwnStep::Close => self.close_database(name)?,
+            },
+            // DuckDB's projection_pullup off, for the whole database (main's note: it loses rows of a query lite writes)
+            HostOperation::DatabaseSetup => vec![format!("SET disabled_optimizers = {}", literal(PULLUP))],
+            // the same setting read back: DuckDB keeps the disabled optimizers as one text, lower case, comma-separated
+            HostOperation::DatabaseSetupHeld => vec![format!(
+                "SELECT count(*) AS n FROM duckdb_settings() WHERE name = 'disabled_optimizers' AND \
+                 list_contains(string_split(value, ','), {})",
+                literal(PULLUP)
+            )],
+            HostOperation::AttachedDatabases => vec![
+                "SELECT database_name AS name, type, path, options['endpoint'] AS endpoint FROM duckdb_databases()"
+                    .to_owned(),
+            ],
             HostOperation::IcebergManifestLists { url } => {
                 vec![format!(
                     "SELECT manifest_list AS path FROM iceberg_snapshots({})",
@@ -591,6 +700,124 @@ impl HostOperations for DuckDbHostOperations {
             }
         })
     }
+}
+
+/// Java's `PULLUP`: the optimizer a database's setup switches off (`DatabaseSetup`) and its check reads
+/// (`DatabaseSetupHeld`).
+const PULLUP: &str = "projection_pullup";
+
+/// Java's `upsert`: the source's last row of each key (its row order) as the key's version, replacing the target's,
+/// its milestoning columns computed here -- the digest DuckDB's SHA-256 of the row's own values as text, the batch
+/// the table's largest plus one, the open batch id -- and, with a delete indicator, a last row it marks removing its
+/// key instead. A whole set's second statement removes every key the source does not hold as a version, of the
+/// partitions it has a row in where it is their whole set.
+fn upsert(
+    target: &Name,
+    columns: &[Column],
+    key: &[String],
+    from: &Name,
+    milestones: &Milestones,
+    delete: Option<&DeleteWhen>,
+    whole: Option<&Whole>,
+) -> Result<Vec<String>, Refusal> {
+    // Java's `fromOf`: the source column the target's column is read from (`findFirst().orElseThrow()`)
+    let from_of = |target: &str| {
+        columns
+            .iter()
+            .find(|c| c.target == target)
+            .map(|c| c.from.as_str())
+            .ok_or_else(|| Refusal {
+                class: Refusal::NO_SUCH_ELEMENT,
+                message: "No value present".to_owned(),
+            })
+    };
+    let table = name(target);
+    let keys_from: Vec<String> = key.iter().map(|k| from_of(k).map(quoted)).collect::<Result<_, _>>()?;
+    let latest = format!(
+        "(SELECT *, row_number() OVER (PARTITION BY {} ORDER BY rowid DESC) AS \"__latest\" FROM {})",
+        keys_from.join(", "),
+        name(from)
+    );
+    let marked = delete.map(|d| marked_of(d, ""));
+    let own: Vec<String> = columns.iter().map(|c| quoted(&c.from)).collect();
+    let insert = format!(
+        "INSERT OR REPLACE INTO {table} ({}, {}, {}, {}) SELECT {}, sha256(CAST(ROW({}) AS VARCHAR)), (SELECT \
+         coalesce(max({}), 0) + 1 FROM {table}), {} FROM {latest} WHERE \"__latest\" = 1{}",
+        columns.iter().map(|c| physical_name(&c.target)).collect::<Vec<_>>().join(", "),
+        physical_name(&milestones.digest),
+        physical_name(&milestones.batch_in),
+        physical_name(&milestones.batch_out),
+        own.join(", "),
+        own.join(", "),
+        physical_name(&milestones.batch_in),
+        milestones.open_batch,
+        marked.as_ref().map_or_else(String::new, |m| format!(" AND NOT coalesce({m}, false)"))
+    );
+    if delete.is_none() && whole.is_none() {
+        return Ok(vec![insert]);
+    }
+    let same_key = key
+        .iter()
+        .zip(&keys_from)
+        .map(|(k, from)| format!("{table}.{} = \"l\".{from}", physical_name(k)))
+        .collect::<Vec<_>>()
+        .join(" AND ");
+    if let Some(whole) = whole {
+        return Ok(vec![
+            insert,
+            format!(
+                "DELETE FROM {table} WHERE {}NOT EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = \
+                 1{} AND {same_key})",
+                if whole.partitions.is_empty() {
+                    String::new()
+                } else {
+                    format!("{} AND ", in_partitions_of(target, whole, from))
+                },
+                delete.map_or_else(String::new, |d| format!(" AND NOT coalesce({}, false)", marked_of(d, "\"l\".")))
+            ),
+        ]);
+    }
+    let delete = delete.expect("a delete indicator or a whole set: checked above");
+    Ok(vec![
+        insert,
+        format!(
+            "DELETE FROM {table} WHERE EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND {} \
+             AND {same_key})",
+            marked_of(delete, "\"l\".")
+        ),
+    ])
+}
+
+/// Java's `inPartitionsOf`: the test of a row of `target` -- `from` has a row in its partition.
+fn in_partitions_of(target: &Name, whole: &Whole, from: &Name) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM {} AS \"p\" WHERE {})",
+        name(from),
+        whole
+            .partitions
+            .iter()
+            .map(|c| format!("{}.{} IS NOT DISTINCT FROM \"p\".{}", name(target), physical_name(c), quoted(c)))
+            .collect::<Vec<_>>()
+            .join(" AND ")
+    )
+}
+
+/// Java's `marked`: a delete indicator's test -- the field, as text, among its values.
+fn marked_of(d: &DeleteWhen, qualifier: &str) -> String {
+    format!(
+        "CAST({qualifier}{} AS VARCHAR) IN ({})",
+        quoted(&d.field),
+        d.values.iter().map(|v| literal(v)).collect::<Vec<_>>().join(", ")
+    )
+}
+
+/// Java's `bound`: every row older, by arrival, than the latest `rows` (DuckDB's row order is its rows' arrival).
+fn bound(target: &Name, rows: i64) -> String {
+    let table = name(target);
+    format!(
+        "DELETE FROM {table} WHERE rowid < (SELECT rowid FROM {table} ORDER BY rowid DESC LIMIT 1 OFFSET {})",
+        rows - 1
+    )
 }
 
 fn kind_text(kind: Kind) -> &'static str {
@@ -826,7 +1053,11 @@ fn keys(op: &str) -> Option<&'static [&'static str]> {
         "transaction" => &["op", "step"],
         "nameTaken" | "relationExists" => &["op", "name"],
         "tablesIn" | "schemaExists" => &["op", "database", "schema"],
-        "currentDatabase" | "platform" => &["op"],
+        "currentDatabase" | "platform" | "databaseSetup" | "databaseSetupHeld" | "attachedDatabases" => &["op"],
+        "ownDatabase" => &["op", "step", "name"],
+        "clear" => &["op", "target", "whole", "from"],
+        "upsert" => &["op", "target", "columns", "key", "from", "milestones", "delete", "whole"],
+        "bound" => &["op", "target", "rows"],
         "icebergManifests" => &["op", "lists"],
         _ => return None,
     })
@@ -971,12 +1202,115 @@ pub fn read_operation(node: &Node) -> Result<HostOperation, Refusal> {
         },
         "currentDatabase" => HostOperation::CurrentDatabase,
         "platform" => HostOperation::Platform,
+        // ---- main's seven of e1ec68ff6f (stage R, step R3: T2): the four a host names as the browser's planner
+        // reads them (wasm planner/HostOperationsJson: ownDatabase, databaseSetup, databaseSetupHeld,
+        // attachedDatabases), the three an ingest's plans build (no host sends them) by their records' components
+        "databaseSetup" => HostOperation::DatabaseSetup,
+        "databaseSetupHeld" => HostOperation::DatabaseSetupHeld,
+        "attachedDatabases" => HostOperation::AttachedDatabases,
+        "ownDatabase" => HostOperation::OwnDatabase {
+            step: match string(o, "step")?.as_str() {
+                "open" => OwnStep::Open,
+                "use" => OwnStep::Use,
+                "close" => OwnStep::Close,
+                other => {
+                    return Err(Refusal::illegal_argument(format!(
+                        "a database's step is open, use or close, not {other}"
+                    )));
+                }
+            },
+            name: string(o, "name")?,
+        },
+        "clear" => HostOperation::Clear {
+            target: read_name(object_field(o, "target")?)?,
+            whole: read_whole(object_field(o, "whole")?)?,
+            from: read_relation(o)?,
+        },
+        "upsert" => {
+            let columns = read_columns(o)?;
+            let key = string_list(o, "key")?;
+            // Java's `Upsert` constructor
+            if key.is_empty() {
+                return Err(Refusal::illegal_argument("an upsert names its table's key"));
+            }
+            if let Some(k) = key.iter().find(|k| columns.iter().all(|c| c.target != **k)) {
+                return Err(Refusal::illegal_argument(format!("an upsert puts in its key's column {k}")));
+            }
+            let m = object_field(o, "milestones")?;
+            only(m, "an upsert's milestones", &["digest", "batchIn", "batchOut", "openBatch"])?;
+            let delete = match o.get("delete") {
+                None | Some(Node::Null) => None,
+                Some(d) => {
+                    let d = object(d, "an operation's delete")?;
+                    only(d, "a delete indicator", &["field", "values"])?;
+                    let values = string_list(d, "values")?;
+                    // Java's `DeleteWhen` constructor
+                    if values.is_empty() {
+                        return Err(Refusal::illegal_argument("a delete indicator names at least one value"));
+                    }
+                    Some(DeleteWhen {
+                        field: string(d, "field")?,
+                        values,
+                    })
+                }
+            };
+            let whole = match o.get("whole") {
+                None | Some(Node::Null) => None,
+                Some(w) => Some(read_whole(object(w, "an operation's whole")?)?),
+            };
+            HostOperation::Upsert {
+                target: read_name(object_field(o, "target")?)?,
+                columns,
+                key,
+                from: read_relation(o)?,
+                milestones: Milestones {
+                    digest: string(m, "digest")?,
+                    batch_in: string(m, "batchIn")?,
+                    batch_out: string(m, "batchOut")?,
+                    open_batch: long(m, "openBatch")?,
+                },
+                delete,
+                whole,
+            }
+        }
+        "bound" => {
+            let rows = long(o, "rows")?;
+            // Java's `Bound` constructor
+            if rows < 1 {
+                return Err(Refusal::illegal_argument(format!(
+                    "a table keeps at least one row, not {rows}"
+                )));
+            }
+            HostOperation::Bound {
+                target: read_name(object_field(o, "target")?)?,
+                rows,
+            }
+        }
         "icebergManifestLists" => HostOperation::IcebergManifestLists { url: string(o, "url")? },
         "icebergManifests" => HostOperation::IcebergManifests {
             lists: string_list(o, "lists")?,
         },
         _ => HostOperation::IcebergDataFiles { url: string(o, "url")? },
     })
+}
+
+/// A `whole`: its partitions' columns, and no other key.
+fn read_whole(w: &Obj) -> Result<Whole, Refusal> {
+    only(w, "a whole set", &["partitions"])?;
+    Ok(Whole {
+        partitions: string_list(w, "partitions")?,
+    })
+}
+
+/// An operation's `from` that Java's record types as a relation (`Source.Relation`): the relation's name; any other
+/// source is refused.
+fn read_relation(o: &Obj) -> Result<Name, Refusal> {
+    match read_source(object_field(o, "from")?)? {
+        Source::Relation(name) => Ok(name),
+        _ => Err(Refusal::illegal_argument(
+            "an operation's from is a relation of the database (a table the batch is attached as)",
+        )),
+    }
 }
 
 fn kind(kind: &str) -> Result<Kind, Refusal> {

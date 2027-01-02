@@ -103,6 +103,8 @@ java_enum! {
         Log10 => "LOG10",
         Pow => "POW",
         Pi => "PI",
+        // the error function (main at `e1ec68ff6f`; stage R, step R3, as the four below)
+        Erf => "ERF",
         Sin => "SIN",
         Cos => "COS",
         Tan => "TAN",
@@ -177,6 +179,8 @@ java_enum! {
         Extract => "EXTRACT",
         Today => "TODAY",
         Now => "NOW",
+        // the time in UTC as the statement runs, where NOW may be when its transaction began
+        Clock => "CLOCK",
         DateTruncDay => "DATE_TRUNC_DAY",
         MakeDate => "MAKE_DATE",
         MakeTimestamp => "MAKE_TIMESTAMP",
@@ -203,7 +207,11 @@ java_enum! {
         JaroWinkler => "JARO_WINKLER",
         DecodeBase64 => "DECODE_BASE64",
         CurrentUserFn => "CURRENT_USER_FN",
+        // the number the statement asked before this one answered, which its connection keeps (a landing's)
+        AskedBefore => "ASKED_BEFORE",
         ListLength => "LIST_LENGTH",
+        // whether a list a function is given holds a value that is none of the texts written after it
+        ListHoldsOther => "LIST_HOLDS_OTHER",
         ListZip => "LIST_ZIP",
         ListDistinct => "LIST_DISTINCT",
         ListAppend => "LIST_APPEND",
@@ -236,6 +244,8 @@ java_enum! {
         ParseDate => "PARSE_DATE",
         ListReverse => "LIST_REVERSE",
         Typeof => "TYPEOF",
+        // the date-time a JSON document's text spells, in UTC, as Pure reads one
+        JsonDateTime => "JSON_DATE_TIME",
         RoundHalfUp => "ROUND_HALF_UP",
         // the database's own ROUND, and its own cast to a bare DECIMAL (main's, the edition program's step 5)
         RoundRaw => "ROUND_RAW",
@@ -284,6 +294,7 @@ impl SqlFn {
         SqlFn::AddIntervalTemporal,
         SqlFn::Strptime,
         SqlFn::ParseDate,
+        SqlFn::JsonDateTime,
         SqlFn::DecimalRaw,
         SqlFn::Error,
     ];
@@ -360,6 +371,7 @@ impl SqlFn {
         SqlFn::ListBoolOr,
         SqlFn::ParseDate,
         SqlFn::ListReverse,
+        SqlFn::JsonDateTime,
         SqlFn::RoundHalfUp,
         SqlFn::ToVariant,
         SqlFn::BoolToText,
@@ -416,6 +428,8 @@ java_enum! {
         UniqueValueOnly => "UNIQUE_VALUE_ONLY",
         Variance => "VARIANCE",
         Stddev => "STDDEV",
+        // an ordered window's exponential moving average: its value, then alpha (main at `e1ec68ff6f`; stage R, R3)
+        Ema => "EMA",
         RowNumber => "ROW_NUMBER",
         Rank => "RANK",
         DenseRank => "DENSE_RANK",
@@ -662,10 +676,75 @@ java_enum! {
         IntegerPast64Bits => "INTEGER_PAST_64_BITS",
         MixedRankInexact => "MIXED_RANK_INEXACT",
         ParameterFractionNotKept => "PARAMETER_FRACTION_NOT_KEPT",
+        // main's 62 kinds of `e1ec68ff6f` (stage R, step R3) are in Java's declaration order below: a parameter's, a
+        // text's fraction, and those of a landing, of the deployed views and of a deployed read, which are refused
+        // under the swap before a statement holds one -- a kind travels by its name, its words by its site's number
+        ParameterNotOfEnumeration => "PARAMETER_NOT_OF_ENUMERATION",
+        ParameterOfTooFew => "PARAMETER_OF_TOO_FEW",
         SecondFractionNotKept => "SECOND_FRACTION_NOT_KEPT",
+        TextFractionNotKept => "TEXT_FRACTION_NOT_KEPT",
         JudgedInstantNotHeld => "JUDGED_INSTANT_NOT_HELD",
         JudgedTreeNotTyped => "JUDGED_TREE_NOT_TYPED",
         CsvTooWide => "CSV_TOO_WIDE",
+        TableNotAsDeclared => "TABLE_NOT_AS_DECLARED",
+        TableColumnOfAnotherType => "TABLE_COLUMN_OF_ANOTHER_TYPE",
+        TableWithoutAColumn => "TABLE_WITHOUT_A_COLUMN",
+        TableKeyedOtherwise => "TABLE_KEYED_OTHERWISE",
+        TableKeptOtherwise => "TABLE_KEPT_OTHERWISE",
+        TableNotDeployed => "TABLE_NOT_DEPLOYED",
+        TableNotIceberg => "TABLE_NOT_ICEBERG",
+        FileHeaderDiffers => "FILE_HEADER_DIFFERS",
+        FileNotAsDeclared => "FILE_NOT_AS_DECLARED",
+        FileNotWhole => "FILE_NOT_WHOLE",
+        FileHeaderBreaksOtherwise => "FILE_HEADER_BREAKS_OTHERWISE",
+        FileColumnTwice => "FILE_COLUMN_TWICE",
+        FileRowWidthDiffers => "FILE_ROW_WIDTH_DIFFERS",
+        FileLineNotAnObject => "FILE_LINE_NOT_AN_OBJECT",
+        FileValueMissing => "FILE_VALUE_MISSING",
+        FileNumberNotWhole => "FILE_NUMBER_NOT_WHOLE",
+        FileDateWrittenOtherwise => "FILE_DATE_WRITTEN_OTHERWISE",
+        FileTextTooLong => "FILE_TEXT_TOO_LONG",
+        FileDocumentNotKept => "FILE_DOCUMENT_NOT_KEPT",
+        FileKeyTwice => "FILE_KEY_TWICE",
+        FilePeriodBackwards => "FILE_PERIOD_BACKWARDS",
+        FilePeriodsOverlap => "FILE_PERIODS_OVERLAP",
+        FileNotThere => "FILE_NOT_THERE",
+        FileReplaced => "FILE_REPLACED",
+        TimeZoneNotKnown => "TIME_ZONE_NOT_KNOWN",
+        TableOfAnotherIngest => "TABLE_OF_ANOTHER_INGEST",
+        PeriodsLandedOtherwise => "PERIODS_LANDED_OTHERWISE",
+        RequestLandedOtherwise => "REQUEST_LANDED_OTHERWISE",
+        RequestLandedWithOtherAttributes => "REQUEST_LANDED_WITH_OTHER_ATTRIBUTES",
+        BarrierDoesNotHold => "BARRIER_DOES_NOT_HOLD",
+        FileEmpty => "FILE_EMPTY",
+        FileGivenTwice => "FILE_GIVEN_TWICE",
+        FilesKeyTwice => "FILES_KEY_TWICE",
+        FilesRowsDiffer => "FILES_ROWS_DIFFER",
+        FileColumnMissing => "FILE_COLUMN_MISSING",
+        FilesColumnMissing => "FILES_COLUMN_MISSING",
+        FileColumnNeeded => "FILE_COLUMN_NEEDED",
+        RequestReadOtherwise => "REQUEST_READ_OTHERWISE",
+        FileLandedAlready => "FILE_LANDED_ALREADY",
+        SnapshotEmpty => "SNAPSHOT_EMPTY",
+        SnapshotTooSmall => "SNAPSHOT_TOO_SMALL",
+        FileLandedBefore => "FILE_LANDED_BEFORE",
+        DeployedNameTaken => "DEPLOYED_NAME_TAKEN",
+        DeployedKindChanged => "DEPLOYED_KIND_CHANGED",
+        DeployedParametersChanged => "DEPLOYED_PARAMETERS_CHANGED",
+        DeployedColumnChanged => "DEPLOYED_COLUMN_CHANGED",
+        DeployedColumnLost => "DEPLOYED_COLUMN_LOST",
+        DeployedFormOld => "DEPLOYED_FORM_OLD",
+        FunctionsAreEverybodys => "FUNCTIONS_ARE_EVERYBODYS",
+        ProductNotDeployed => "PRODUCT_NOT_DEPLOYED",
+        ProductNotAllowed => "PRODUCT_NOT_ALLOWED",
+        ProductNotFound => "PRODUCT_NOT_FOUND",
+        ProductAmongOthers => "PRODUCT_AMONG_OTHERS",
+        ProductMoved => "PRODUCT_MOVED",
+        ProductStandsOn => "PRODUCT_STANDS_ON",
+        ProductCircle => "PRODUCT_CIRCLE",
+        ReaderUnknown => "READER_UNKNOWN",
+        ViewKeyTwice => "VIEW_KEY_TWICE",
+        ViewValueChanged => "VIEW_VALUE_CHANGED",
         WindowFrameInverted => "WINDOW_FRAME_INVERTED",
         WindowFrameOffsetInvalid => "WINDOW_FRAME_OFFSET_INVALID",
         SubstringOutOfRange => "SUBSTRING_OUT_OF_RANGE",
@@ -688,21 +767,68 @@ impl RaiseKind {
         format!("{}{n}", RaiseKind::TOKEN)
     }
 
-    /// Java's `RaiseKind.siteNumber(text)`: the site number `text` is the token of -- the mark, `LG#` and at most nine
-    /// digits, nothing else, at least 1 -- or -1 where it is no token.
-    pub fn site_number(text: &str) -> i32 {
-        let Some(digits) = text.strip_prefix(RaiseKind::TOKEN) else {
-            return -1;
-        };
-        // Java counts UTF-16 units; a digit is one, so a text past nine of them, or with any other character, is none
-        if digits.is_empty() || digits.encode_utf16().count() > 9 || !digits.bytes().all(|b| b.is_ascii_digit()) {
-            return -1;
-        }
-        match digits.parse::<i32>() {
-            Ok(n) if n >= 1 => n,
-            _ => -1,
+    /// Java's `RaiseKind.COUNT`: what stands before each number a raise's text ends with.
+    pub const COUNT: char = ',';
+
+    /// Java's `RaiseKind.counts(operands)` (main at `e1ec68ff6f`): how many numbers a raise of this kind, written with
+    /// `operands` operands, sends after its site's number -- a row's kind one where it is written with more operands
+    /// than its row's facts, the files' rows one, a snapshot's size two, any other none.
+    pub fn counts(self, operands: usize) -> usize {
+        match self.row_facts() {
+            Some(facts) => usize::from(operands > facts),
+            None => match self {
+                RaiseKind::FilesRowsDiffer => 1,
+                RaiseKind::SnapshotTooSmall => 2,
+                _ => 0,
+            },
         }
     }
+
+    /// Java's `RaiseKind.ofARow()`: whether the kind is of one row of a file.
+    pub fn of_a_row(self) -> bool {
+        self.row_facts().is_some()
+    }
+
+    /// Java's `RaiseKind.OF_A_ROW`: the facts a row's kind is written with.
+    fn row_facts(self) -> Option<usize> {
+        match self {
+            RaiseKind::FileRowWidthDiffers | RaiseKind::FileLineNotAnObject => Some(1),
+            RaiseKind::FileValueMissing | RaiseKind::FileNumberNotWhole | RaiseKind::FileDocumentNotKept => Some(2),
+            RaiseKind::FileDateWrittenOtherwise | RaiseKind::FileTextTooLong => Some(3),
+            _ => None,
+        }
+    }
+
+    /// Java's `RaiseKind.sent(text)` (main at `e1ec68ff6f`, where it replaces `siteNumber`): what `text` sends where it
+    /// is a raise's -- the mark, `LG#`, its site's number (at least 1, at most nine digits) and then each number after
+    /// a [`RaiseKind::COUNT`] (one to eighteen digits), nothing else -- or none where it is no token (a user's `LG#1`,
+    /// unmarked, is none).
+    pub fn sent(text: &str) -> Option<Sent> {
+        let mut parts = text.strip_prefix(RaiseKind::TOKEN)?.split(RaiseKind::COUNT);
+        let digits = |t: &str, most: usize| !t.is_empty() && t.len() <= most && t.bytes().all(|b| b.is_ascii_digit());
+        let site = parts.next()?;
+        if !digits(site, 9) || site.starts_with('0') {
+            return None;
+        }
+        let mut numbers = Vec::new();
+        for n in parts {
+            if !digits(n, 18) {
+                return None;
+            }
+            numbers.push(n.parse::<i64>().ok()?);
+        }
+        Some(Sent {
+            site: site.parse().ok()?,
+            numbers,
+        })
+    }
+}
+
+/// Java's `RaiseKind.Sent`: what a raise's text sends -- its site's number, and the numbers written after it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sent {
+    pub site: i32,
+    pub numbers: Vec<i64>,
 }
 
 /// Java's `SqlExpr.Reason` (main's E-4, the cast-and-case rule, ruled 2026-11-12; merged 2026-11-30 at `8d6bc27c5`): WHY

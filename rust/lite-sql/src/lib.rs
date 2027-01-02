@@ -45,8 +45,8 @@ pub use mir::{
 };
 pub use names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart,
-    JoinKind, JsonKind, NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn,
-    TaggedOrder,
+    JoinKind, JsonKind, NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, Sent, SourceUrlForm,
+    SqlFn, TaggedOrder,
 };
 pub use read::{
     EXPR_TAGS, SEAM_EXPR_TAGS, read_agg, read_column_type, read_ddl, read_dml, read_expr, read_fact, read_query,

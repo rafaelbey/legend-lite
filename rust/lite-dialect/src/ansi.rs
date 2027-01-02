@@ -37,6 +37,82 @@ pub fn render_statement<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<Re
     collecting_raises(d, || write(d, query)?.into_statement())
 }
 
+/// Java's `alone(query, goes, beside)` (main's `e1ec68ff6f`; stage R, T4): `query`'s statement; where it `goes` alone,
+/// as this dialect's passes leave it (labeled: Java's `written`), written for a stranger's session
+/// ([`AnsiSqlRenderer::any_session`]) and sent `beside` those settings of its request. The question is asked of the
+/// written tree with no stranger set, as Java asks it before `forAStranger`; the stranger ends with the text however
+/// it ends (Java's `finally`).
+pub fn alone<D: AnsiSqlRenderer>(
+    d: &D,
+    query: SqlQuery,
+    goes: impl FnOnce(&mut SqlQuery) -> Result<bool, Refusal>,
+    beside: &[(&str, &str)],
+) -> Result<RenderedStatement, Refusal> {
+    collecting_raises(d, || {
+        let mut written = labeled(d, passed(d, query)?)?;
+        if !goes(&mut written)? {
+            let mut w = SqlWriter::statement();
+            d.query(&mut w, &written, 0)?;
+            return w.into_statement();
+        }
+        /// Java's `finally { stranger = null; }`.
+        struct Ended<'a>(&'a std::cell::Cell<bool>);
+        impl Drop for Ended<'_> {
+            fn drop(&mut self) {
+                self.0.set(false);
+            }
+        }
+        let stranger = &d.ansi_state().stranger;
+        stranger.set(true);
+        let _ended = Ended(stranger);
+        let mut w = SqlWriter::statement();
+        d.query(&mut w, &written, 0)?;
+        w.into_statement()?
+            .alone(beside.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect())
+    })
+}
+
+/// Java's `AnsiSqlRenderer.inASessionsZone(e)`: whether `e` is an instant, which each session reads in its own time
+/// zone.
+pub fn in_a_sessions_zone(e: &SqlExpr) -> bool {
+    matches!(e.r#type(), TypeFact::Typed { r#type, .. } if *r#type == SqlType::Scalar(Scalar::Timestamptz))
+}
+
+/// Java's `writtenBySessions`: whether a session's settings can say how a value of `type` is written as text, or read
+/// from it, on some database -- a date and a time.
+fn written_by_sessions(r#type: &SqlType) -> bool {
+    matches!(
+        r#type,
+        SqlType::Scalar(Scalar::Date | Scalar::Timestamp | Scalar::Timestamptz | Scalar::Time)
+    )
+}
+
+/// The condition of Java's `keptCast` (main's `e1ec68ff6f`): whether the cast of `value` to `target`, in a text any
+/// session reads, turns a date or a time into text, or text into one -- then the dialect's `keptTextCast` is asked
+/// with the value's type (`Some(from)`; `from` none where the tree holds none); any other cast is written as a
+/// statement of a run writes it (`None`). A value that is no value (NULL) is the same text and the same date in every
+/// session.
+pub fn kept_cast<'a>(value: &'a SqlExpr, target: &SqlType) -> Option<Option<&'a SqlType>> {
+    if matches!(value.r#type(), TypeFact::Bottom) {
+        return None;
+    }
+    let from = match value.r#type() {
+        TypeFact::Typed { r#type, .. } => Some(r#type),
+        _ => None,
+    };
+    let varchar = SqlType::Scalar(Scalar::Varchar);
+    let to_text = *target == varchar;
+    let from_text = from == Some(&varchar);
+    if *target == SqlType::Scalar(Scalar::Timestamptz)
+        || to_text && from.is_none_or(written_by_sessions)
+        || (from_text || from.is_none()) && written_by_sessions(target)
+    {
+        Some(from)
+    } else {
+        None
+    }
+}
+
 /// Java's `collectingRaises`: `render`'s statement with the sites of every raise written while it ran -- the outermost
 /// render collects, a nested one adds to it.
 pub fn collecting_raises<D: AnsiSqlRenderer>(
@@ -187,6 +263,8 @@ pub fn site<D: AnsiSqlRenderer>(d: &D, kind: RaiseKind, operands: &[SqlExpr]) ->
         // the user's own message, its one operand (Java's operands().get(0))
         return arg(operands, 0).cloned();
     }
+    // main's `sent(site)` at e1ec68ff6f writes each count of a kind that counts behind the token: not written yet
+    crate::refusal::counts_not_written(kind, operands.len())?;
     let mut state = d.ansi_state().raise_sites.borrow_mut();
     let Some(sites) = state.as_mut() else {
         return Err(Refusal::illegal_state(format!(
@@ -207,9 +285,10 @@ pub fn raised<'a, D: AnsiSqlRenderer>(d: &D, r#fn: SqlFn, args: &'a [SqlExpr]) -
     if r#fn != SqlFn::Error {
         return Ok(Cow::Borrowed(args));
     }
-    let Some(SqlExpr::RaiseText { kind, operands }) = args.first() else {
+    let Some(SqlExpr::RaiseText { kind, operands, among }) = args.first() else {
         return Ok(Cow::Borrowed(args));
     };
+    crate::refusal::among_not_written(among)?;
     let mut out = args.to_vec();
     out[0] = d.raise_message(*kind, operands)?;
     Ok(Cow::Owned(out))
@@ -267,6 +346,7 @@ pub fn judged_raise<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, kept: i64) -> 
         vec![SqlExpr::RaiseText {
             kind: RaiseKind::JudgedInstantNotHeld,
             operands: vec![crate::build::string_lit(d.product()), crate::build::int_lit(kept)],
+            among: Default::default(),
         }],
     );
     d.raise_as(w, &raise, &SqlType::Scalar(Scalar::Timestamp))
@@ -289,6 +369,7 @@ pub fn judged_range_raise<D: AnsiSqlRenderer>(
                 crate::build::string_lit(first),
                 crate::build::string_lit(last),
             ],
+            among: Default::default(),
         }],
     );
     d.raise_as(w, &raise, &SqlType::Scalar(Scalar::Timestamp))
@@ -1124,6 +1205,7 @@ pub fn checked_one<D: AnsiSqlRenderer>(
             vec![SqlExpr::RaiseText {
                 kind: RaiseKind::SizeNotMultiplicity,
                 operands,
+                among: Default::default(),
             }],
         )
     };
@@ -1434,7 +1516,8 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::Tagged { r#type, candidates, .. } => return Err(tagged_reached(candidates.len(), r#type)),
         // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as sites,
         // merged 2026-11-30)
-        SqlExpr::RaiseText { kind, operands } => {
+        SqlExpr::RaiseText { kind, operands, among } => {
+            crate::refusal::among_not_written(among)?;
             let message = d.raise_message(*kind, operands)?;
             return d.expr(w, &message, parent_prec);
         }
@@ -1473,6 +1556,20 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             target: SqlType::Tagged { .. },
             ..
         } => return d.expr(w, value, parent_prec),
+        // in a text any session reads (Java's `anySession() ? keptCast(writer, c) : runCast(writer, c)`, main's
+        // e1ec68ff6f): a cast between text and a date or a time by the dialect's own format where it has one
+        // (`keptTextCast`); every other cast, and every cast of a dialect with no such form, as a run's statement
+        // writes it -- the arms below, Java's `runCast`
+        SqlExpr::Cast { value, target, .. }
+            if d.any_session()
+                && kept_cast(value, target).is_some_and(|from| d.writes_kept_text_cast(value, target, from)) =>
+        {
+            let from = match value.r#type() {
+                TypeFact::Typed { r#type, .. } => Some(r#type),
+                _ => None,
+            };
+            return d.kept_text_cast(w, value, target, from);
+        }
         // the judge's instant of a value the database already types as a date-time: compared as it holds it (register
         // S399; main's judgesAsHeld, merged 2026-11-30)
         SqlExpr::Cast {
@@ -2083,7 +2180,14 @@ pub fn is_parse_float(value: &SqlExpr, target: &SqlType, reason: Reason) -> bool
 
 /// `ERROR` of `kind`'s raise over `operands` (Java's `SqlExpr.Call.of(ERROR, new SqlExpr.RaiseText(kind, operands))`).
 pub fn raise_call(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
-    crate::build::call(SqlFn::Error, vec![SqlExpr::RaiseText { kind, operands }])
+    crate::build::call(
+        SqlFn::Error,
+        vec![SqlExpr::RaiseText {
+            kind,
+            operands,
+            among: Default::default(),
+        }],
+    )
 }
 
 /// Java's `guardedParseFloat` (main's Phase 8): `s` held to legend-pure's parseFloat grammar in this dialect's own
@@ -2603,6 +2707,7 @@ pub fn frame_guarded(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
             vec![SqlExpr::RaiseText {
                 kind,
                 operands: Vec::new(),
+                among: Default::default(),
             }],
         )
     };
@@ -2839,6 +2944,30 @@ pub fn catalog<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, catalog: &SqlSource
 /// A lowering-internal pseudo-aggregate reached a renderer: the lowering's bug.
 pub fn lowering_marker(r: &Reducer) -> Refusal {
     Refusal::illegal_state(format!("lowering marker {} reached the renderer", r.r#fn))
+}
+
+/// Java's `unspelled(r)` (main at `e1ec68ff6f`): an aggregate this dialect writes no spelling of.
+pub fn unspelled_aggregate<D: AnsiSqlRenderer>(d: &D, r: &Reducer) -> Refusal {
+    Refusal::capability(format!("aggregate {} reached {}: no spelling yet", r.r#fn, d.simple_name()))
+}
+
+/// Java's `askedNothingBefore` (main at `e1ec68ff6f`): `ASKED_BEFORE` where no question is answered in more
+/// statements than one.
+pub fn asked_nothing_before() -> Refusal {
+    Refusal::capability(
+        "a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far",
+    )
+}
+
+/// Java's `ofAGivenList` (main at `e1ec68ff6f`): `LIST_HOLDS_OTHER` where the text is no function's -- only a function
+/// is given such a list. (Main's base writes `holdsOther` for one before any dialect's `call`, where `takesLists()`:
+/// a function's body or a kept text, the deployed views' and functions', refused under the swap and not in this
+/// library -- so every such call here is in a statement that is no function's.)
+pub fn of_a_given_list<D: AnsiSqlRenderer>(d: &D) -> Refusal {
+    Refusal::capability(format!(
+        "whether a given list holds another value, in a statement that is no function's, reached {}",
+        d.product()
+    ))
 }
 
 /// A window function as an aggregate: it is a ranking or value function, which `window_call` writes.
@@ -3195,6 +3324,7 @@ pub fn placeholder<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, p: &PlanParam<'
                 crate::build::string_lit(d.product()),
                 crate::build::int_lit(i64::from(kept)),
             ],
+            among: Default::default(),
         }],
     );
     let value = |w: &mut SqlWriter| -> Result<(), Refusal> {
@@ -3273,7 +3403,10 @@ pub fn parameter_type<D: AnsiSqlRenderer>(d: &D, kind: DeclaredKind) -> Result<O
 /// `scalar_bind` of a date or date-time bound as its text (Java's `textBind`).
 pub fn text_bind(p: &PlanParam<'_>, as_text: AsText) -> Result<Bind, Refusal> {
     let one = scalar_bind(p)?;
-    let Binding::One { null_type, .. } = one.binding else {
+    let Binding::One {
+        null_type, declared, ..
+    } = one.binding
+    else {
         unreachable!("scalar_bind binds one value")
     };
     Ok(Bind {
@@ -3281,6 +3414,7 @@ pub fn text_bind(p: &PlanParam<'_>, as_text: AsText) -> Result<Bind, Refusal> {
         binding: Binding::One {
             null_type,
             as_text: Some(as_text),
+            declared,
         },
     })
 }
@@ -3294,6 +3428,7 @@ pub fn scalar_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
         binding: Binding::One {
             null_type: null_type(p)?,
             as_text: None,
+            declared: p.declared,
         },
     })
 }
@@ -3592,12 +3727,15 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
             quoting,
             columns,
             temporary,
+            if_not_exists,
         } => {
             let mut sb = String::from(if *temporary {
                 "Create Temporary Table "
             } else {
                 "Create Table "
             });
+            // main's CreateTable.ifNotExists (e1ec68ff6f): `.append(ct.ifNotExists() ? "if not exists " : "")`
+            sb.push_str(if *if_not_exists { "if not exists " } else { "" });
             sb.push_str(&ddl_qualified(d, schema.as_deref(), table, *quoting));
             sb.push('(');
             sb.push_str(&d.ddl_columns(columns)?);
@@ -3931,6 +4069,7 @@ pub fn csv_record_check<D: AnsiSqlRenderer>(d: &D, width: usize) -> Result<Strin
                 vec![SqlExpr::RaiseText {
                     kind: RaiseKind::CsvTooWide,
                     operands: vec![crate::build::int_lit(width_lit)],
+                    among: Default::default(),
                 }],
             ),
         )],

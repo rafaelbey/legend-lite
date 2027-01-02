@@ -102,6 +102,14 @@ pub const OPS: &[&str] = &[
     "catalogModel.copyConversions",
     "catalogModel.ident",
     "catalogModel.sqlIdent",
+    // main's at e1ec68ff6f (stage R, T4): named last, so that no op before it moves (the mutation test numbers its
+    // cases by an op's place)
+    "query.renderAlone",
+    // what main's un-shadowed `SnowflakeLoneStatements` asks of the classes the shadows stand for
+    "inASessionsZone",
+    "snowflake.columnName",
+    "snowflake.plainDate",
+    "snowflake.plainDateTime",
 ];
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
@@ -427,6 +435,22 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             let required = settings_of(a)?.ok_or_else(|| Refusal::illegal_argument("missing field 'settings'"))?;
             database_settings_json(crate::h2::database_settings(&required))
         }
+        // Java's `AnsiSqlRenderer.inASessionsZone(e)` (static): whether `e` is an instant, which each session reads
+        // in its own time zone -- main's `SnowflakeLoneStatements.keptBy` asks the class (stage R, T4)
+        "inASessionsZone" => {
+            let e = read_expr(a.obj("expr").map_err(json)?).map_err(json)?;
+            Node::Bool(crate::ansi::in_a_sessions_zone(&e))
+        }
+        // Java's protected `Snowflake.columnName(Column)`, and its statics `plainDate(iso)` and `plainDateTime(iso)`:
+        // what `SnowflakeLoneStatements.keptBy` asks the dialect it is handed and its class
+        "snowflake.columnName" => {
+            let lite_sql::SqlExpr::Column(c) = read_expr(a.obj("column").map_err(json)?).map_err(json)? else {
+                return Err(Refusal::illegal_argument("field 'column' is a column"));
+            };
+            text(<Snowflake as crate::renderer::AnsiSqlRenderer>::column_name(&Snowflake::new(), &c)?)
+        }
+        "snowflake.plainDate" => Node::Bool(crate::snowflake::plain_date(string(a, "iso")?)),
+        "snowflake.plainDateTime" => Node::Bool(crate::snowflake::plain_date_time(string(a, "iso")?)),
         // Java's `H2.FREED_BY_THE_ENGINE`: H2's own keywords the engine's list leaves bare, lower case, sorted
         "h2.freedByTheEngine" => texts(crate::h2::FREED_BY_THE_ENGINE.clone()),
         // Java's `DuckDb.joinCondition(kind, on)` (protected): `{"kept": true}` where the ON is returned as it came
@@ -476,6 +500,9 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
         "query.render" => text(d.render(query(a)?)?),
         "query.renderInline" => text(d.render_inline(query(a)?)?),
         "query.renderStatement" => statement_json(&d.render_statement(query(a)?)?),
+        // main's `renderAlone` (e1ec68ff6f; stage R, T4): a query that is the whole of what a plan sends, written to go
+        // alone where this dialect's database has such a form (Snowflake's); every other dialect's is its statement
+        "query.renderAlone" => statement_json(&d.render_alone(query(a)?)?),
         "ddl.render" => text(d.render_ddl(&read_ddl(a.obj("ddl").map_err(json)?).map_err(json)?)?),
         "dml.render" => text(d.render_dml(&read_dml(a.obj("dml").map_err(json)?).map_err(json)?)?),
         "dml.renderStatement" => {
@@ -749,28 +776,62 @@ thread_local! {
 
 // ---- the records' JSON forms
 
-/// A rendered statement: `{"sql", "binds": [Bind], "regions": [Region], "sites": [RaiseSite]}`.
+/// A rendered statement: `{"sql", "binds": [Bind], "regions": [Region], "sites": [RaiseSite]}`, and `"alone":
+/// {setting: value, ...}` after them WHERE IT GOES ALONE (Java's `RenderedStatement.alone`, main's `e1ec68ff6f`;
+/// stage R, T4): a statement that does not carries no such key, so every statement written before the field was is
+/// written as it was (SEAM.md section 4).
 pub fn statement_json(s: &RenderedStatement) -> Node {
-    object(vec![
+    let mut fields = vec![
         ("sql", Node::Str(s.sql.clone())),
         ("binds", Node::Arr(s.binds.iter().map(bind_json).collect())),
         ("regions", Node::Arr(s.regions.iter().map(region_json).collect())),
         ("sites", sites_json(&s.sites)),
-    ])
+    ];
+    if let Some(beside) = &s.alone {
+        let mut settings = Obj::new();
+        for (name, value) in beside {
+            settings.insert(name, Node::Str(value.clone()));
+        }
+        fields.push(("alone", Node::Obj(settings)));
+    }
+    object(fields)
 }
 
 /// A statement's raise sites (main's raises as sites, merged 2026-11-30): each `{"n", "kind", "operands": [MIR expr]}`,
-/// its kind by its `name()`, its operands in MirJson's form.
+/// its kind by its `name()`, its operands in MirJson's form. Main's two components of `e1ec68ff6f` (stage R, T5) are
+/// written ONLY WHERE THEY HOLD SOMETHING, so a site of before them is byte for byte what it was (the pin's stores
+/// hold them): `"among": [{"operand": n, "texts": [string]}]` in the order of the places (MirJson's form of a raise's
+/// own), and `"codes": [string]`.
 pub fn sites_json(sites: &[RaiseSite]) -> Node {
     Node::Arr(
         sites
             .iter()
             .map(|r| {
-                object(vec![
+                let mut fields = vec![
                     ("n", number(i64::from(r.n))),
                     ("kind", Node::Str(r.kind.as_str().to_owned())),
                     ("operands", Node::Arr(r.operands.iter().map(write_expr).collect())),
-                ])
+                ];
+                if !r.among.is_empty() {
+                    fields.push((
+                        "among",
+                        Node::Arr(
+                            r.among
+                                .iter()
+                                .map(|(operand, among)| {
+                                    object(vec![
+                                        ("operand", number(i64::from(*operand))),
+                                        ("texts", texts(among.clone())),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ));
+                }
+                if !r.codes.is_empty() {
+                    fields.push(("codes", texts(r.codes.clone())));
+                }
+                object(fields)
             })
             .collect(),
     )
@@ -784,7 +845,7 @@ pub fn read_sites(sites: &[Node]) -> Result<Vec<RaiseSite>, Refusal> {
         .map(|n| {
             let o = n.as_obj().map_err(json)?;
             for (key, _) in o.iter() {
-                if !["n", "kind", "operands"].contains(&key) {
+                if !["n", "kind", "operands", "among", "codes"].contains(&key) {
                     return Err(Refusal::illegal_argument(format!(
                         "a raise site has no component '{key}'"
                     )));
@@ -801,7 +862,23 @@ pub fn read_sites(sites: &[Node]) -> Result<Vec<RaiseSite>, Refusal> {
                 .iter()
                 .map(|e| read_expr(e.as_obj().map_err(json)?).map_err(json))
                 .collect::<Result<Vec<_>, Refusal>>()?;
-            RaiseSite::new(n, kind, operands)
+            let mut among = std::collections::BTreeMap::new();
+            if let Some(Node::Arr(entries)) = o.get("among") {
+                for entry in entries {
+                    let entry = entry.as_obj().map_err(json)?;
+                    let operand = entry.i64("operand").map_err(json)?;
+                    let operand = i32::try_from(operand)
+                        .map_err(|_| Refusal::illegal_argument(format!("a raise site's operand {operand}")))?;
+                    among.insert(operand, strings(entry, "texts")?);
+                }
+            } else if o.get("among").is_some() {
+                return Err(Refusal::illegal_argument("a raise site's 'among' is a list"));
+            }
+            let codes = match o.get("codes") {
+                None => Vec::new(),
+                Some(_) => strings(o, "codes")?,
+            };
+            RaiseSite::with(n, kind, operands, among, codes)
         })
         .collect()
 }
@@ -817,19 +894,31 @@ fn bind_json(b: &Bind) -> Node {
 /// type hole gone with P4, a date bound as its text, a list's fraction, a live source's location, a payload's JSON).
 pub fn binding_json(b: &Binding) -> Node {
     match b {
-        Binding::One { null_type, as_text } => object(vec![
-            ("_type", Node::Str("one".to_owned())),
-            ("nullType", Node::Str(null_type.clone())),
-            (
-                "asText",
-                as_text.map_or(Node::Null, |t| {
-                    object(vec![(
-                        "fraction",
-                        t.fraction.map_or(Node::Null, |f| number(i64::from(f))),
-                    )])
-                }),
-            ),
-        ]),
+        Binding::One {
+            null_type,
+            as_text,
+            declared,
+        } => {
+            let mut fields = vec![
+                ("_type", Node::Str("one".to_owned())),
+                ("nullType", Node::Str(null_type.clone())),
+                (
+                    "asText",
+                    as_text.map_or(Node::Null, |t| {
+                        object(vec![(
+                            "fraction",
+                            t.fraction.map_or(Node::Null, |f| number(i64::from(f))),
+                        )])
+                    }),
+                ),
+            ];
+            // main's `declared` of e1ec68ff6f (stage R, T5): written only where the parameter has a declared kind,
+            // so a binding of before it is byte for byte what it was
+            if let Some(kind) = declared {
+                fields.push(("declared", Node::Str(kind.as_str().to_owned())));
+            }
+            object(fields)
+        }
         Binding::Array {
             element_sql_type,
             fraction,
@@ -971,13 +1060,32 @@ pub fn read_statement(o: &Obj) -> Result<RenderedStatement, Refusal> {
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
     let sites = read_sites(o.arr("sites").map_err(json)?)?;
-    RenderedStatement::new(o.str("sql").map_err(json)?.to_owned(), binds, regions)?.raising(sites)
+    let read = RenderedStatement::new(o.str("sql").map_err(json)?.to_owned(), binds, regions)?.raising(sites)?;
+    // where it goes alone: the settings beside it, each a text, in their order
+    match o.get_or_null("alone") {
+        None => Ok(read),
+        Some(Node::Obj(settings)) => {
+            let mut beside = Vec::new();
+            for (name, value) in settings.iter() {
+                let Node::Str(value) = value else {
+                    return Err(Refusal::illegal_argument(format!(
+                        "a statement's setting '{name}' is a text"
+                    )));
+                };
+                beside.push((name.to_owned(), value.clone()));
+            }
+            read.alone(beside)
+        }
+        Some(_) => Err(Refusal::illegal_argument(
+            "a statement's 'alone' is its settings, each by name",
+        )),
+    }
 }
 
 fn read_binding(o: &Obj) -> Result<Binding, Refusal> {
     let tag = o.str("_type").map_err(json)?;
     let fields: &[&str] = match tag {
-        "one" => &["_type", "nullType", "asText"],
+        "one" => &["_type", "nullType", "asText", "declared"],
         "array" => &["_type", "elementSqlType", "fraction"],
         "key" => &["_type", "cell"],
         "source" => &["_type", "location"],
@@ -998,9 +1106,18 @@ fn read_binding(o: &Obj) -> Result<Binding, Refusal> {
                 None => None,
                 Some(t) => Some(AsText::new(int_or_null(t, "fraction")?)?),
             };
+            let declared = match o.get("declared") {
+                None | Some(Node::Null) => None,
+                Some(Node::Str(name)) => Some(
+                    lite_sql::DeclaredKind::from_name(name)
+                        .ok_or_else(|| Refusal::illegal_argument(format!("no declared kind '{name}'")))?,
+                ),
+                Some(_) => return Err(Refusal::illegal_argument("a binding's 'declared' is a declared kind's name")),
+            };
             Ok(Binding::One {
                 null_type: o.str("nullType").map_err(json)?.to_owned(),
                 as_text,
+                declared,
             })
         }
         "array" => Ok(Binding::Array {

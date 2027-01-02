@@ -459,9 +459,13 @@ pub enum SqlExpr {
     /// A RAISE'S MESSAGE (Java's `SqlExpr.RaiseText`, main's phase D, D1.1; merged 2026-11-30 at `8d6bc27c5`): the kind
     /// of what a guard refuses and its operands, typed SQL -- the message argument of `Call(ERROR, ...)`. Its type is
     /// always `VARCHAR` ([`SqlExpr::r#type`]); MirJson writes it and its reader reads and drops it, as Java's does.
+    /// `among` (main's at `e1ec68ff6f`; stage R, step R3): what an operand is one of, by the operand's place in
+    /// `operands`, from 0 -- texts that the plan holds, the statement sending the operand's place among them (Java's
+    /// `TreeMap`: sorted by place). Empty for every raise but the landing of a batch's.
     RaiseText {
         kind: RaiseKind,
         operands: Vec<SqlExpr>,
+        among: std::collections::BTreeMap<i32, Vec<String>>,
     },
     /// A MIXED SELECTION (Java's `SqlExpr.Tagged`; the dialect seam's form, 2026-11-30): a value whose Pure kind the
     /// database decides among statically-kinded candidates -- `tag` the winner's 1-based position, `comparable` the

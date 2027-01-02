@@ -66,7 +66,7 @@ shared types' reasons and who called each shared, five constants' doors and two 
   call of the layer outside its own class: an accessor, a plain constructor -- the line is this file's, the count is in
   the row); `logic, answered by main's Java itself` (a record's checks, a carrier's own methods: the row gives the
   instruction count and what it calls of the layer); `a default, never run on the swapped path` (the 25 default methods
-  of `SqlDialect`: every one of its 41 methods is declared by each of the twelve dialect shadows AND by
+  of `SqlDialect`: every one of its 41 methods -- 58, 41 of them defaults, at main's `e1ec68ff6f`: the stage R section below -- is declared by each of the twelve dialect shadows AND by
   `com.legend.ffi.RustDialect`, the dialect behind them -- held statically by the table's test, from class files;
   dynamically, the reach run and the guard saw no default entered from an origin that is not a test).
 - `out-of-scope`: `no-outside-caller` (no class outside main's layer links it), `test-direct` (linked from outside the
@@ -591,6 +591,48 @@ overlay's `CatalogModel` mirror alone, for a dialect that is itself Java and is 
 test's classes only). `OPEN` 0, `PRODUCT` 0, `generator` 0; the 28 methods of logic entered from product code are
 unchanged.
 
+## Stage R step R3 (2027-01-01): main at `e1ec68ff6f` -- what the class files say, and what waits for the re-measure
+
+The tables are NOT re-measured here: they are the pin's (`5947f98e7b`), and the re-measure below (a reach run) writes
+them. MEASURED on the helper branch `stageR-sqlwire` (`//core_rust:sql_entry_points_test`, unswapped, and
+`//core_rust:sql_reach_guard_test` under the swap; the counts are read from the two logs):
+
+- **`SqlDialect` has 58 methods at the tip** (`javap` of //core's class: 17 abstract, 41 defaults; 41 and 25 at the
+  pin). `everyMethodOfSqlDialectIsDeclaredByEveryDialectShadow` PASSES again (at the merge it named 14 members, 161
+  (class, member) pairs). The fourteen defaults new at the tip -- `accountRights`, `batchLanding`, `deployedViews`,
+  `facts`, `hasAccounts`, `icebergLanding`, `keepsRelationLets`, `landingInACatalog`, `ofAFunction`,
+  `renderNamed(SqlQuery)`, `renderNamed(SqlDml)`, `signsIn`, `tablesMadeAtStartup`, `writesTableOperations` -- are
+  WRITTEN OUT, main's default body word for word, in the shadows' base (`com.legend.sql.dialect.AnsiSqlRenderer`) and
+  in `com.legend.ffi.RustDialect`: no default of the interface answers through a shadow or behind one. Where main's
+  own class of a dialect overrides one, that dialect's shadow declares it: the 21 (dialect, member) pairs of the
+  owner's rulings 71 and 72 are placed refusals (`landing`, `deployed-views`, `account-rights`, `named-rendering`);
+  `keepsRelationLets`, `tablesMadeAtStartup` and `writesTableOperations` are overridden by Deephaven alone, which has
+  no shadow (refused in the base's constructor, area `deephaven`). `SqlResyncShadowTest` holds the answers: 13 members
+  over 12 dialects and `facts()`.
+- **Members the resync PORTED** (twins in the library; `rust/lite-dialect/SEAM.md` has each operation's row):
+  `renderAlone(SqlQuery)` (ruling 72; op `query.renderAlone`, every dialect's), `hasErf()` (fact `hasErf`), the static
+  `AnsiSqlRenderer.inASessionsZone` (op `inASessionsZone`), Snowflake's `columnName`, `plainDate`, `plainDateTime`
+  (ops `snowflake.columnName`, `snowflake.plainDate`, `snowflake.plainDateTime`), the seven `HostOperation` records
+  of the tip (`Clear`, `Upsert`, `Bound`, `OwnDatabase`, `DatabaseSetup`, `DatabaseSetupHeld`, `AttachedDatabases`:
+  op `host.statements`), and the output seam's `RenderedStatement.alone`, `RaiseSite.among` / `.codes`,
+  `Binding.One.declared`.
+- **Three methods of the test stay red until the tables are written again**, each for the tables' age alone:
+  `theTableNamesEveryPublicMemberOfMainsLayerAndNoOther` (769 member rows in its message; by class: `BatchLanding`
+  182, `LandingInOneText` 151, `DeephavenLoad` 84, `HostOperation` 77, `DeployedViews` 55, `AccountRights` 48,
+  `LandingInSteps` 35, `RenderedStatement` 34, `Deephaven` 21, `CatalogSignIn` 20, `SqlDialect` 17, `StatementForms`
+  12, the rest 33), `theReachTableNamesEveryClassOfMainsLayer`, and `coreLinksOnlySharedTypesAndTwinsOfMainsSqlJava`
+  (506 links of //core past the overlay: `BatchLanding` 202, `LandingInOneText` 103, `DeployedViews` 48,
+  `LandingInSteps` 37, `AccountRights` 37, `DeephavenLoad` 29, `HostOperation` 16, `CatalogSignIn` 15,
+  `RenderedStatement` 13, `Deephaven` 6). Under the swap the guard names 13 classes that table B does not call
+  `shared` (`AccountRights`, `BatchLanding`, `CatalogSignIn`, `Deephaven`, `DeployedViews`, seven of
+  `DeephavenLoad`'s, `RenderedStatement$Named`): the carriers of the refused areas, loaded as types and never
+  answered by.
+- **Main's tests of the layer's own Java, for `SWAP_DIFFERENCES.tsv` at the re-measure** (`NoSuchMethodError` on a
+  shadow, the kind the table lists as `L`): the 12 rows it has (`H2.passes()` 7, `AnsiSqlRenderer.passes()` 4,
+  `DuckDb.readsStored` 1 -- the member takes `(NameQuoting, ColumnType)` at the tip, the row's case is the same), and
+  ONE NEW case of the tip, not listed yet: `sql.dialect.ErfSqlTest.aDialectWithNoneIsNeverHandedOne()`, which calls
+  the renderer's protected hook `H2.call(SqlWriter, SqlExpr.Call, int)` (`SqlWriter` is main's, unshadowed).
+
 ## The guards
 - (S4) `//core_rust:sql_reach_guard_test` also asks `CatalogModel.database` (both forms) and `copyConversions` of
   every database's dialect before it reads the classes the JVM holds; `SqlShadowMembersTest` holds the shadow's
@@ -598,7 +640,7 @@ unchanged.
 
 - `//core_rust:sql_entry_points_test` (lane `core`), from class files: table A names every public class and member of
   the layer in //core's jar and no other; every `twin` is a member the overlay's jars have (its own, an extended
-  shadow's, or every dialect shadow's); each of `SqlDialect`'s 41 methods is declared by each of the 12 dialect shadows
+  shadow's, or every dialect shadow's); each of `SqlDialect`'s 41 methods (58 at main's `e1ec68ff6f`) is declared by each of the 12 dialect shadows
   and by `com.legend.ffi.RustDialect` (so no default of main's answers through a shadow or behind one); table B names every class, a shadow being exactly a class the
   overlay has; and no class of //core's 34 jars outside the layer links a class of it that is neither a shadow nor
   shared, or a member of a shadowed class that has no twin (3,012 classes read; they link 14 members of shadowed

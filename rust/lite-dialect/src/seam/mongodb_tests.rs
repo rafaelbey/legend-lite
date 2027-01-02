@@ -59,7 +59,7 @@ fn queries_are_aggregate_commands() {
         (r.kind(), r.message.as_str()),
         (
             "ILLEGAL_STATE",
-            "a statement with bound parameters [Bind[parameter=n, binding=One[nullType=BIGINT, asText=null]]] was asked \
+            "a statement with bound parameters [Bind[parameter=n, binding=One[nullType=BIGINT, asText=null, declared=null]]] was asked \
              for as text: render it as a statement"
         )
     );

@@ -69,7 +69,7 @@ fn queries_render_as_h2_writes_them() {
     // one of a declared kind: cast to its declared kind's fixed type, a Number H2's DECFLOAT (main's P4)
     assert_eq!(
         ok(H2, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
-        r#"{"sql":"SELECT CAST(? AS DECFLOAT) AS \"x\"","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"DECIMAL","asText":null}}],"regions":[],"sites":[]}"#
+        r#"{"sql":"SELECT CAST(? AS DECFLOAT) AS \"x\"","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"DECIMAL","asText":null,"declared":"NUMBER"}}],"regions":[],"sites":[]}"#
     );
     let r = refused(H2, "query.render", &wrap("query", PARAM_SELECT));
     assert_eq!(r.class, Refusal::ILLEGAL_STATE);

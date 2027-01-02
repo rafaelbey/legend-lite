@@ -220,7 +220,72 @@ fn round_trip<T>(text: &str, read: fn(&Obj) -> Result<T, Error>, write: fn(&T) -
     assert_eq!(to_compact(&node), text, "the sample is not compact MirJson");
     let value = read(node.as_obj().unwrap()).unwrap_or_else(|e| panic!("{e}: {text}"));
     assert_eq!(to_compact(&write(&value)), text);
+    // ... and NO KEY IS DROPPED (stage R, step R3): every object of the sample, given a key no record has, is refused
+    // by that key's name -- so every sample of every `every_*_round_trips` test below, which between them hold every
+    // tag of every kind, proves the rule for its objects
+    no_key_is_dropped(&node, read);
     value
+}
+
+/// A key no record of main's has.
+const NO_KEY: &str = "noSuchKey";
+
+/// How many objects `node` holds that are RECORDS (a map's object -- `storedTypes`, by column -- has names for keys).
+fn records(node: &Node, under: Option<&str>) -> usize {
+    match node {
+        Node::Obj(o) => {
+            usize::from(under != Some("storedTypes")) + o.iter().map(|(k, v)| records(v, Some(k))).sum::<usize>()
+        }
+        Node::Arr(items) => items.iter().map(|v| records(v, under)).sum(),
+        _ => 0,
+    }
+}
+
+/// `node` with [`NO_KEY`] put in its `at`-th record (in the order [`records`] counts), first or last among its keys.
+fn with_no_key(node: &Node, under: Option<&str>, at: &mut isize, first: bool) -> Node {
+    match node {
+        Node::Obj(o) => {
+            let here = under != Some("storedTypes") && {
+                *at -= 1;
+                *at == -1
+            };
+            let mut out = Obj::new();
+            if here && first {
+                out.insert(NO_KEY, Node::Null);
+            }
+            for (k, v) in o.iter() {
+                out.insert(k, with_no_key(v, Some(k), at, first));
+            }
+            if here && !first {
+                out.insert(NO_KEY, Node::Bool(true));
+            }
+            Node::Obj(out)
+        }
+        Node::Arr(items) => Node::Arr(items.iter().map(|v| with_no_key(v, under, at, first)).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Every record of `node` (the first 300 and the last 300 of a sample that holds more), given a key that is none of
+/// its kind's, is refused by that key's name; the number of records held to it.
+fn no_key_is_dropped<T>(node: &Node, read: fn(&Obj) -> Result<T, Error>) -> usize {
+    let n = records(node, None);
+    let mut held = 0;
+    for i in (0..n).filter(|i| *i < 300 || *i + 300 >= n) {
+        for first in [true, false] {
+            let mutated = with_no_key(node, None, &mut (i as isize), first);
+            match read(mutated.as_obj().unwrap()) {
+                Err(e) if e.0.starts_with(&format!("unknown key '{NO_KEY}' of ")) => {}
+                Err(e) => panic!("record {i} of {n} with a key of no record's: refused, not by the key: {}", e.0),
+                Ok(_) => panic!(
+                    "record {i} of {n} was read with a key of no record's DROPPED: {}",
+                    to_compact(&mutated)
+                ),
+            }
+        }
+        held += 1;
+    }
+    held
 }
 
 fn expr(text: &str) -> SqlExpr {
@@ -1190,8 +1255,10 @@ fn every_name_table_is_javas() {
     // main's seventeen new functions, FLOAT_CANON gone and FLOAT_PRINT renamed, merged at 8d6bc27c5; 199 -> 197
     // (2026-12-02): FLOOR_RAW and FLOAT_SHORTEST_TEXT gone on main (`3a77e88968`), merged at f9d7c7c530; 197 -> 198
     // (2026-12-16): main's NULLIF (#250), merged at 5947f98e7b
-    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 198);
-    assert_eq!(names(AggFn::ALL, AggFn::as_str, AggFn::from_name), 40);
+    // 198 -> 203, 40 -> 41 (2027-01-01, stage R): main's ERF, CLOCK, ASKED_BEFORE, LIST_HOLDS_OTHER, JSON_DATE_TIME and
+    // the aggregate EMA, at e1ec68ff6f
+    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 203);
+    assert_eq!(names(AggFn::ALL, AggFn::as_str, AggFn::from_name), 41);
     assert_eq!(names(Scalar::ALL, Scalar::as_str, Scalar::from_name), 13);
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
     assert_eq!(names(DatePart::ALL, DatePart::as_str, DatePart::from_name), 13);
@@ -1217,7 +1284,8 @@ fn every_name_table_is_javas() {
     );
     assert_eq!(names(Quantifier::ALL, Quantifier::as_str, Quantifier::from_name), 2);
     // 40 -> 41 (2026-12-16): main's LOG_OUT_OF_DOMAIN (#268, `01156627f9`), merged at 5947f98e7b
-    assert_eq!(names(RaiseKind::ALL, RaiseKind::as_str, RaiseKind::from_name), 41);
+    // 41 -> 103 (2027-01-01, stage R): main's 62 kinds of e1ec68ff6f
+    assert_eq!(names(RaiseKind::ALL, RaiseKind::as_str, RaiseKind::from_name), 103);
     assert_eq!(
         names(FloatLitKind::ALL, FloatLitKind::as_str, FloatLitKind::from_name),
         2
@@ -1566,29 +1634,31 @@ fn the_trees_new_constants_are_javas() {
 /// Main's constants at `8d6bc27c5`, as its own jars print them (helpers/sql/enums/Enums.java, stage B), one table per
 /// line: the constants in declaration order, a set in its `EnumSet`'s order. 2026-12-16: main's NULLIF (#250) and
 /// LOG_OUT_OF_DOMAIN (#268) at `5947f98e7b`, merged then (stage E), in their declaration places.
+/// 2027-01-01 (stage R, step R3): main at `e1ec68ff6f` -- five functions (ERF, CLOCK, ASKED_BEFORE, LIST_HOLDS_OTHER,
+/// JSON_DATE_TIME, the last in both sets) and 62 raise kinds, read from main's source at the tip in declaration order.
 const MAIN_SQL_FN: &str = "AND OR NOT EQUAL NOT_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL PLUS MINUS TIMES DIVIDE MOD REM \
-         NEGATE ABS IS_NULL IS_NOT_NULL IN COALESCE NULLIF PARSE_INT CAST_INT CAST_FLOAT CONCAT LENGTH UPPER LOWER \
-         GREATEST LEAST CONCAT_JOIN CONCAT_WS LIST_FILTER LIST_TRANSFORM LIST_CONCAT LIST_GET LIST_POSITION \
-         LIST_AT LIST_EXISTS LIST_FOR_ALL STRUCT_INSERT UNNEST LIST_FLATTEN JSON_MERGE_PATCH SQRT CBRT EXP LN \
-         LOG10 POW PI SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH ACOS_IN_DOMAIN ASIN_IN_DOMAIN CEILING \
-         FLOOR ROUND SIGN XOR BIT_AND BIT_OR BIT_XOR BIT_SHIFT_LEFT BIT_SHIFT_RIGHT BIT_NOT REGEXP_EXTRACT \
-         REGEXP_EXTRACT_ALL REGEXP_REPLACE REGEXP_FULL_MATCH IS_NUMERIC MAP_FROM_LISTS MAP_FROM_ENTRIES \
-         MAP_EMPTY MAP_EXTRACT MAP_KEYS MAP_VALUES MAP_CONCAT SUBSTRING SUBSTRING_AS_GIVEN STRPOS STARTS_WITH \
-         ENDS_WITH MATCHES LEFT RIGHT LPAD RPAD TRIM LTRIM RTRIM REPLACE SPLIT SPLIT_PART TRANSLATE \
-         PURE_SPLIT_PART REVERSE_STRING ASCII_CODE CHR UC_FIRST LC_FIRST BINARY_COLLATE ENCODE_BASE64 \
-         LEVENSHTEIN GUID FORMAT HASH MD5 SHA1 SHA256 RANDOM EXTRACT TODAY NOW DATE_TRUNC_DAY MAKE_DATE \
-         MAKE_TIMESTAMP DATE_TRUNC ADD_INTERVAL DATE_DIFF TIME_BUCKET TIMEZONE DATE_AT_TIME EPOCH_NS \
-         FROM_EPOCH_NS ADD_INTERVAL_TEMPORAL EPOCH_SECONDS EPOCH_MS FROM_EPOCH_SECONDS FROM_EPOCH_MS DAYNAME \
-         MONTHNAME COT RADIANS DEGREES INT_DIVIDE REPEAT_STR JARO_WINKLER DECODE_BASE64 CURRENT_USER_FN \
-         LIST_LENGTH LIST_ZIP LIST_DISTINCT LIST_APPEND LIST_SUM LIST_MIN LIST_MAX LIST_AVG LIST_MEDIAN \
-         LIST_MODE LIST_SORT LIST_SORT_DESC LIST_TAIL LIST_INIT RANGE_FN LIST_PRODUCT LIST_REDUCE LIST_SLICE \
-         REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR IS_DISTINCT_FROM ALL_DISTINCT NULL_SAFE_EQUAL \
-         NULL_SAFE_NOT_EQUAL SAME_IN_ORDER SAME_IN_ANY_ORDER STRFTIME STRPTIME PARSE_DATE LIST_REVERSE TYPEOF \
-         ROUND_HALF_UP ROUND_RAW DECIMAL_RAW ERROR TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
-         FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT CELL_TEXT \
-         VARIANT_ELEMENTS VARIANT_GET JSON_TYPE JSON_ARRAY_LENGTH JSON_PRETTY";
+         NEGATE ABS IS_NULL IS_NOT_NULL IN COALESCE NULLIF PARSE_INT CAST_INT CAST_FLOAT CONCAT LENGTH UPPER \
+         LOWER GREATEST LEAST CONCAT_JOIN CONCAT_WS LIST_FILTER LIST_TRANSFORM LIST_CONCAT LIST_GET \
+         LIST_POSITION LIST_AT LIST_EXISTS LIST_FOR_ALL STRUCT_INSERT UNNEST LIST_FLATTEN JSON_MERGE_PATCH \
+         SQRT CBRT EXP LN LOG10 POW PI ERF SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH ACOS_IN_DOMAIN \
+         ASIN_IN_DOMAIN CEILING FLOOR ROUND SIGN XOR BIT_AND BIT_OR BIT_XOR BIT_SHIFT_LEFT BIT_SHIFT_RIGHT \
+         BIT_NOT REGEXP_EXTRACT REGEXP_EXTRACT_ALL REGEXP_REPLACE REGEXP_FULL_MATCH IS_NUMERIC MAP_FROM_LISTS \
+         MAP_FROM_ENTRIES MAP_EMPTY MAP_EXTRACT MAP_KEYS MAP_VALUES MAP_CONCAT SUBSTRING SUBSTRING_AS_GIVEN \
+         STRPOS STARTS_WITH ENDS_WITH MATCHES LEFT RIGHT LPAD RPAD TRIM LTRIM RTRIM REPLACE SPLIT SPLIT_PART \
+         TRANSLATE PURE_SPLIT_PART REVERSE_STRING ASCII_CODE CHR UC_FIRST LC_FIRST BINARY_COLLATE \
+         ENCODE_BASE64 LEVENSHTEIN GUID FORMAT HASH MD5 SHA1 SHA256 RANDOM EXTRACT TODAY NOW CLOCK \
+         DATE_TRUNC_DAY MAKE_DATE MAKE_TIMESTAMP DATE_TRUNC ADD_INTERVAL DATE_DIFF TIME_BUCKET TIMEZONE \
+         DATE_AT_TIME EPOCH_NS FROM_EPOCH_NS ADD_INTERVAL_TEMPORAL EPOCH_SECONDS EPOCH_MS FROM_EPOCH_SECONDS \
+         FROM_EPOCH_MS DAYNAME MONTHNAME COT RADIANS DEGREES INT_DIVIDE REPEAT_STR JARO_WINKLER DECODE_BASE64 \
+         CURRENT_USER_FN ASKED_BEFORE LIST_LENGTH LIST_HOLDS_OTHER LIST_ZIP LIST_DISTINCT LIST_APPEND \
+         LIST_SUM LIST_MIN LIST_MAX LIST_AVG LIST_MEDIAN LIST_MODE LIST_SORT LIST_SORT_DESC LIST_TAIL \
+         LIST_INIT RANGE_FN LIST_PRODUCT LIST_REDUCE LIST_SLICE REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR \
+         IS_DISTINCT_FROM ALL_DISTINCT NULL_SAFE_EQUAL NULL_SAFE_NOT_EQUAL SAME_IN_ORDER SAME_IN_ANY_ORDER \
+         STRFTIME STRPTIME PARSE_DATE LIST_REVERSE TYPEOF JSON_DATE_TIME ROUND_HALF_UP ROUND_RAW DECIMAL_RAW \
+         ERROR TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT \
+         DATETIME_CANON_TEXT CELL_TEXT VARIANT_ELEMENTS VARIANT_GET JSON_TYPE JSON_ARRAY_LENGTH JSON_PRETTY";
 const MAIN_RAISING: &str = "PARSE_INT CAST_INT CAST_FLOAT ASIN ACOS ACOS_IN_DOMAIN ASIN_IN_DOMAIN GUID MAKE_DATE MAKE_TIMESTAMP \
-         ADD_INTERVAL TIMEZONE ADD_INTERVAL_TEMPORAL STRPTIME PARSE_DATE DECIMAL_RAW ERROR";
+         ADD_INTERVAL TIMEZONE ADD_INTERVAL_TEMPORAL STRPTIME PARSE_DATE JSON_DATE_TIME DECIMAL_RAW ERROR";
 const MAIN_MAY_SKIP: &str = "AND OR MOD REM COALESCE PARSE_INT CONCAT LENGTH CONCAT_JOIN CONCAT_WS LIST_CONCAT LIST_GET \
          LIST_POSITION UNNEST LIST_FLATTEN CBRT ASIN ACOS ROUND BIT_SHIFT_RIGHT REGEXP_EXTRACT_ALL IS_NUMERIC \
          MAP_FROM_LISTS MAP_FROM_ENTRIES MAP_EXTRACT MAP_KEYS MAP_VALUES LEFT RIGHT LPAD RPAD SPLIT \
@@ -1596,18 +1666,33 @@ const MAIN_MAY_SKIP: &str = "AND OR MOD REM COALESCE PARSE_INT CONCAT LENGTH CON
          ADD_INTERVAL_TEMPORAL EPOCH_SECONDS EPOCH_MS DAYNAME MONTHNAME INT_DIVIDE REPEAT_STR JARO_WINKLER \
          DECODE_BASE64 LIST_DISTINCT LIST_APPEND LIST_AVG LIST_MEDIAN LIST_MODE LIST_SORT LIST_SORT_DESC \
          LIST_TAIL LIST_INIT RANGE_FN LIST_PRODUCT LIST_SLICE REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR \
-         PARSE_DATE LIST_REVERSE ROUND_HALF_UP TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
-         FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT \
-         VARIANT_ELEMENTS VARIANT_GET JSON_TYPE";
+         PARSE_DATE LIST_REVERSE JSON_DATE_TIME ROUND_HALF_UP TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
+         FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT VARIANT_ELEMENTS VARIANT_GET \
+         JSON_TYPE";
 const MAIN_RAISE_KIND: &str = "DIVIDE_BY_ZERO SHIFT_OUT_OF_RANGE DATE_PART_ABSENT INDEX_OUT_OF_BOUNDS INSERT_OUT_OF_BOUNDS \
-         SQRT_OF_NEGATIVE INVERSE_TRIG_OUT_OF_DOMAIN LOG_OUT_OF_DOMAIN SIZE_NOT_MULTIPLICITY SLICE_BOUNDS_INVERTED \
-         DATE_COMPONENT_INVALID CAST_IMPOSSIBLE INSTANCE_NOT_OF MATCH_FAILURE RANGE_STEP_ZERO \
-         LIST_LENGTHS_DIFFER MAP_KEYS_MISALIGNED MAP_KEY_NULL MAP_KEYS_NOT_UNIQUE TEXT_NOT_INTEGER \
-         TEXT_NOT_FLOAT TEXT_NOT_DATE INVERSE_TRIG_NAN PARSED_NAN_NOT_HELD NOT_FINITE_NOT_HELD \
-         DATE_PAST_YEARS DATE_OUTSIDE_YEARS INTEGER_PAST_64_BITS MIXED_RANK_INEXACT \
-         PARAMETER_FRACTION_NOT_KEPT SECOND_FRACTION_NOT_KEPT JUDGED_INSTANT_NOT_HELD JUDGED_TREE_NOT_TYPED \
-         CSV_TOO_WIDE WINDOW_FRAME_INVERTED WINDOW_FRAME_OFFSET_INVALID SUBSTRING_OUT_OF_RANGE ASSERT_TRUE \
-         ASSERT_FALSE ASSERT_NOT_EMPTY USER_FAIL";
+         SQRT_OF_NEGATIVE INVERSE_TRIG_OUT_OF_DOMAIN LOG_OUT_OF_DOMAIN SIZE_NOT_MULTIPLICITY \
+         SLICE_BOUNDS_INVERTED DATE_COMPONENT_INVALID CAST_IMPOSSIBLE INSTANCE_NOT_OF MATCH_FAILURE \
+         RANGE_STEP_ZERO LIST_LENGTHS_DIFFER MAP_KEYS_MISALIGNED MAP_KEY_NULL MAP_KEYS_NOT_UNIQUE \
+         TEXT_NOT_INTEGER TEXT_NOT_FLOAT TEXT_NOT_DATE INVERSE_TRIG_NAN PARSED_NAN_NOT_HELD \
+         NOT_FINITE_NOT_HELD DATE_PAST_YEARS DATE_OUTSIDE_YEARS INTEGER_PAST_64_BITS MIXED_RANK_INEXACT \
+         PARAMETER_FRACTION_NOT_KEPT PARAMETER_NOT_OF_ENUMERATION PARAMETER_OF_TOO_FEW \
+         SECOND_FRACTION_NOT_KEPT TEXT_FRACTION_NOT_KEPT JUDGED_INSTANT_NOT_HELD JUDGED_TREE_NOT_TYPED \
+         CSV_TOO_WIDE TABLE_NOT_AS_DECLARED TABLE_COLUMN_OF_ANOTHER_TYPE TABLE_WITHOUT_A_COLUMN \
+         TABLE_KEYED_OTHERWISE TABLE_KEPT_OTHERWISE TABLE_NOT_DEPLOYED TABLE_NOT_ICEBERG FILE_HEADER_DIFFERS \
+         FILE_NOT_AS_DECLARED FILE_NOT_WHOLE FILE_HEADER_BREAKS_OTHERWISE FILE_COLUMN_TWICE \
+         FILE_ROW_WIDTH_DIFFERS FILE_LINE_NOT_AN_OBJECT FILE_VALUE_MISSING FILE_NUMBER_NOT_WHOLE \
+         FILE_DATE_WRITTEN_OTHERWISE FILE_TEXT_TOO_LONG FILE_DOCUMENT_NOT_KEPT FILE_KEY_TWICE \
+         FILE_PERIOD_BACKWARDS FILE_PERIODS_OVERLAP FILE_NOT_THERE FILE_REPLACED TIME_ZONE_NOT_KNOWN \
+         TABLE_OF_ANOTHER_INGEST PERIODS_LANDED_OTHERWISE REQUEST_LANDED_OTHERWISE \
+         REQUEST_LANDED_WITH_OTHER_ATTRIBUTES BARRIER_DOES_NOT_HOLD FILE_EMPTY FILE_GIVEN_TWICE \
+         FILES_KEY_TWICE FILES_ROWS_DIFFER FILE_COLUMN_MISSING FILES_COLUMN_MISSING FILE_COLUMN_NEEDED \
+         REQUEST_READ_OTHERWISE FILE_LANDED_ALREADY SNAPSHOT_EMPTY SNAPSHOT_TOO_SMALL FILE_LANDED_BEFORE \
+         DEPLOYED_NAME_TAKEN DEPLOYED_KIND_CHANGED DEPLOYED_PARAMETERS_CHANGED DEPLOYED_COLUMN_CHANGED \
+         DEPLOYED_COLUMN_LOST DEPLOYED_FORM_OLD FUNCTIONS_ARE_EVERYBODYS PRODUCT_NOT_DEPLOYED \
+         PRODUCT_NOT_ALLOWED PRODUCT_NOT_FOUND PRODUCT_AMONG_OTHERS PRODUCT_MOVED PRODUCT_STANDS_ON \
+         PRODUCT_CIRCLE READER_UNKNOWN VIEW_KEY_TWICE VIEW_VALUE_CHANGED WINDOW_FRAME_INVERTED \
+         WINDOW_FRAME_OFFSET_INVALID SUBSTRING_OUT_OF_RANGE ASSERT_TRUE ASSERT_FALSE ASSERT_NOT_EMPTY \
+         USER_FAIL";
 const MAIN_REASON: &str = "USER=user DECLARED=declared CONFORM=conform OPERATOR=operator CARRIER=carrier PRINT=print \
          RAISE=raise DIALECT=dialect JUDGE=judge JUDGE_NANOS=judge_nanos DATABASE_TEXT=database_text SLOT=slot";
 
@@ -1648,17 +1733,56 @@ fn the_functions_their_sets_and_the_raise_kinds_are_mains() {
         (RaiseKind::MARK, RaiseKind::token(7)),
         ('\u{1c}', "\u{1c}LG#7".to_owned())
     );
-    for (text, n) in [
-        ("\u{1c}LG#1", 1),
-        ("\u{1c}LG#999999999", 999_999_999),
-        ("\u{1c}LG#0", -1),
-        ("\u{1c}LG#", -1),
-        ("\u{1c}LG#1234567890", -1),
-        ("\u{1c}LG#1a", -1),
-        ("LG#1", -1),
+    // main's `sent` of e1ec68ff6f (it replaces `siteNumber`): the site's number, then each number after a comma
+    let sent = |site: i32, numbers: &[i64]| {
+        Some(crate::names::Sent {
+            site,
+            numbers: numbers.to_vec(),
+        })
+    };
+    for (text, expected) in [
+        ("\u{1c}LG#1", sent(1, &[])),
+        ("\u{1c}LG#999999999", sent(999_999_999, &[])),
+        ("\u{1c}LG#7,0", sent(7, &[0])),
+        ("\u{1c}LG#7,12,999999999999999999", sent(7, &[12, 999_999_999_999_999_999])),
+        ("\u{1c}LG#7,007", sent(7, &[7])),
+        ("\u{1c}LG#0", None),
+        ("\u{1c}LG#01", None),
+        ("\u{1c}LG#", None),
+        ("\u{1c}LG#1234567890", None),
+        ("\u{1c}LG#1a", None),
+        ("\u{1c}LG#7,", None),
+        ("\u{1c}LG#7,,1", None),
+        ("\u{1c}LG#7,1234567890123456789", None),
+        ("\u{1c}LG#7,-1", None),
+        ("\u{1c}LG#7\n", None),
+        ("LG#1", None),
     ] {
-        assert_eq!(RaiseKind::site_number(text), n, "{text:?}");
+        assert_eq!(RaiseKind::sent(text), expected, "{text:?}");
     }
+    // the numbers a kind sends: a row's kind one past its row's facts, the files' rows one, a snapshot's size two
+    assert_eq!(RaiseKind::COUNT, ',');
+    for (kind, operands, counts, of_a_row) in [
+        (RaiseKind::FileRowWidthDiffers, 1, 0, true),
+        (RaiseKind::FileRowWidthDiffers, 2, 1, true),
+        (RaiseKind::FileLineNotAnObject, 2, 1, true),
+        (RaiseKind::FileValueMissing, 2, 0, true),
+        (RaiseKind::FileNumberNotWhole, 3, 1, true),
+        (RaiseKind::FileDocumentNotKept, 3, 1, true),
+        (RaiseKind::FileDateWrittenOtherwise, 3, 0, true),
+        (RaiseKind::FileTextTooLong, 4, 1, true),
+        (RaiseKind::FilesRowsDiffer, 0, 1, false),
+        (RaiseKind::SnapshotTooSmall, 5, 2, false),
+        (RaiseKind::DivideByZero, 9, 0, false),
+        (RaiseKind::UserFail, 1, 0, false),
+    ] {
+        assert_eq!((kind.counts(operands), kind.of_a_row()), (counts, of_a_row), "{kind} {operands}");
+    }
+    assert_eq!(
+        (RaiseKind::ALL.len(), SqlFn::ALL.len(), AggFn::ALL.len()),
+        (103, 203, 41)
+    );
+    assert_eq!(RaiseKind::ALL.iter().filter(|k| k.of_a_row()).count(), 7);
 }
 
 #[test]
@@ -1791,10 +1915,10 @@ fn a_raise_text_is_its_kind_and_its_operands() {
             &[("kind", &s("USER_FAIL")), ("operands", &a(&[&str_lit("boom")]))],
         )
     };
-    let SqlExpr::RaiseText { kind, operands } = expr(&raise(&typed(&scalar("VARCHAR"), false))) else {
+    let SqlExpr::RaiseText { kind, operands, among } = expr(&raise(&typed(&scalar("VARCHAR"), false))) else {
         panic!()
     };
-    assert_eq!((kind, operands.len()), (RaiseKind::UserFail, 1));
+    assert_eq!((kind, operands.len(), among.len()), (RaiseKind::UserFail, 1, 0));
     // its fact is read and dropped (Java's RaiseText has none): always VARCHAR, never null
     let node = parse_with_depth(&raise(&unknown_fact()), MAX_DEPTH).unwrap();
     let read = read_expr(node.as_obj().unwrap()).unwrap();
@@ -2399,37 +2523,157 @@ fn the_sources_held_and_deployed_are_refused_under_the_swap() {
     }
 }
 
-/// LOUD TEMPORARIES until step R3's replay: the keys main's MirJson (and the seam's DDL codec) write since
-/// e1ec68ff6f that this reader read past without a word -- each an error naming the key; absent, the old reading.
+/// NO KEY IS DROPPED (stage R, step R3; the coordinator's call under ruling 72): a key of an object that this reader
+/// does not read is refused by its name. Every sample of every `every_*_round_trips` test is held to it, object by
+/// object ([`round_trip`]); here the rule's own wording and its edges.
 #[test]
-fn the_keys_not_replayed_yet_are_errors_that_name_them() {
-    let raise = e(
-        "raiseText",
-        &typed(&scalar("VARCHAR"), false),
+fn a_key_of_no_record_is_refused_by_name_and_never_dropped() {
+    let parsed = |text: &str| parse_with_depth(text, MAX_DEPTH).unwrap();
+    // a query that reads a table: the select, its projection, the expression, each fact and type, each output column,
+    // the source and its quoting -- every record of it; the stored types are a map (its keys are columns' names)
+    let text = select_from(&table());
+    let node = parsed(&text);
+    let held = no_key_is_dropped(&node, read_query);
+    assert_eq!(held, records(&node, None));
+    assert!(held >= 12, "{held} records");
+    // the wording: the key, and the kind of the object that holds it (its tag; an object with none is "an object")
+    let with = |text: &str, at: &str, key: &str| text.replacen(at, &format!("{at}\"{key}\":1,"), 1);
+    assert_eq!(
+        refusal(&with(&text, "{\"_type\":\"select\",", "sample"), read_query),
+        "unknown key 'sample' of a 'select': the Rust SQL layer's reader does not read it (refused by name, never \
+         dropped)"
+    );
+    assert_eq!(
+        refusal(&with(&text, "{\"schema\":false,", "catalog"), read_query),
+        "unknown key 'catalog' of an object: the Rust SQL layer's reader does not read it (refused by name, never \
+         dropped)"
+    );
+    // a key one kind reads is no key of another: a dual source has no alias
+    assert_eq!(
+        refusal(&t("dual", &[("alias", &s("d"))]), read_source),
+        "unknown key 'alias' of a 'dual': the Rust SQL layer's reader does not read it (refused by name, never dropped)"
+    );
+    // the reader's own refusals come first: what is wrong with what it reads, then what it does not read
+    assert_eq!(
+        refusal(&t("nope", &[("sample", "1")]), read_source),
+        "unknown source tag 'nope'"
+    );
+    // a map's keys are names, not components: a stored column of any name is read
+    let stored = with(&text, "\"storedTypes\":{", "noSuchKey");
+    assert_eq!(refusal(&stored, read_query), "expected a JSON object");
+    // a reference into the seam's type table holds its entry's number and nothing else
+    {
+        let entry = parsed(&t("array", &[("element", &t("array", &[("element", &scalar("BIGINT"))]))]));
+        let _open = TypeTable::open(&[entry]).unwrap();
+        let reference = parsed(r#"{"_type":"ref","n":0}"#);
+        assert!(read_type(reference.as_obj().unwrap()).is_ok());
+        let stray = parsed(r#"{"_type":"ref","n":0,"m":1}"#);
+        assert_eq!(
+            read_type(stray.as_obj().unwrap()).unwrap_err().0,
+            "unknown key 'm' of a 'ref': the Rust SQL layer's reader does not read it (refused by name, never dropped)"
+        );
+    }
+    // the two keys of a frozen plan's parameter that main's reader reads nothing of are known, and not read
+    let frozen = e(
+        "planParam",
+        &unknown_fact(),
         &[
-            ("kind", &s("USER_FAIL")),
-            ("operands", &a(&[&str_lit("boom")])),
-            ("among", &a(&[&o(&[("operand", "0"), ("texts", &a(&[&s("x")]))])])),
+            ("name", &s("n")),
+            ("kind", &s("FLOAT")),
+            ("optional", "false"),
+            ("enumMapFn", "null"),
+            ("byValue", "null"),
         ],
     );
-    assert_eq!(refusal(&raise, read_expr), "raiseText.among is not replayed yet (stage R, R3)");
+    assert!(read_expr(parsed(&frozen).as_obj().unwrap()).is_ok());
+}
 
+/// The four keys main's MirJson (and the seam's DDL codec) write since e1ec68ff6f, each read or refused in its area
+/// (stage R, step R3: they were loud temporaries of step R2).
+#[test]
+fn the_keys_of_mains_tip_are_read_or_are_refused_with_the_landing() {
+    // a raise's `among`: read, written back (an entry's keys in this writer's order), sorted by place as Java's
+    // TreeMap; absent, the raise as it always was
+    let entry = |operand: &str, texts: &[&str]| {
+        let texts: Vec<String> = texts.iter().map(|t| s(t)).collect();
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        o(&[("operand", operand), ("texts", &a(&texts))])
+    };
+    let raise = |among: &str| {
+        e(
+            "raiseText",
+            &typed(&scalar("VARCHAR"), false),
+            &[
+                ("kind", &s("USER_FAIL")),
+                ("operands", &a(&[&str_lit("boom"), &str_lit("bang")])),
+                ("among", among),
+            ],
+        )
+    };
+    let SqlExpr::RaiseText { among, .. } = expr(&raise(&a(&[&entry("0", &["x", "y"]), &entry("1", &[])]))) else {
+        panic!()
+    };
+    assert_eq!(
+        among.into_iter().collect::<Vec<_>>(),
+        [(0, vec!["x".to_owned(), "y".to_owned()]), (1, vec![])]
+    );
+    // Java's `Map.of("operand", .., "texts", ..)` writes its two keys in the JVM's order: either is read; and the
+    // places are written back sorted
+    let swapped = raise(&a(&[
+        &o(&[("texts", &a(&[&s("b")])), ("operand", "1")]),
+        &o(&[("texts", &a(&[&s("a")])), ("operand", "0")]),
+    ]));
+    let node = parse_with_depth(&swapped, MAX_DEPTH).unwrap();
+    let read = read_expr(node.as_obj().unwrap()).unwrap();
+    assert_eq!(
+        to_compact(&write_expr(&read)),
+        raise(&a(&[&entry("0", &["a"]), &entry("1", &["b"])]))
+    );
+    // an entry's own keys are held too
+    let stray = raise(&a(&[&o(&[("operand", "0"), ("texts", "[]"), ("text", "[]")])]));
+    assert_eq!(
+        refusal(&stray, read_expr),
+        "unknown key 'text' of an object: the Rust SQL layer's reader does not read it (refused by name, never dropped)"
+    );
+
+    // a name's quoting in a catalog: only the landing of a batch in a catalog builds one -- refused with it
     let in_a_catalog = o(&[
         ("schema", "false"),
         ("table", "false"),
         ("in", &o(&[("name", &s("lake")), ("schema", &s("main"))])),
     ]);
+    let landing = |what: &str| {
+        format!(
+            "{what} is not in the Rust SQL layer yet: refused under the swap [landing] (--//core_rust:swap; ruling \
+             71); main's Java answers it with the flag unset"
+        )
+    };
+    let quoting_in = landing(
+        "a table of a catalog beside the connection's own database (a name's quoting 'in', which only the landing of \
+         a batch in a catalog builds)",
+    );
     let drop = t(
         "dropTable",
         &[("schema", "null"), ("table", &s("T")), ("quoting", &in_a_catalog)],
     );
-    assert_eq!(refusal(&drop, read_ddl), "quoting.in is not replayed yet (stage R, R3)");
+    assert_eq!(refusal(&drop, read_ddl), quoting_in);
     let delete = t(
         "deleteAll",
         &[("schema", "null"), ("table", &s("T")), ("quoting", &in_a_catalog)],
     );
-    assert_eq!(refusal(&delete, read_dml), "quoting.in is not replayed yet (stage R, R3)");
+    assert_eq!(refusal(&delete, read_dml), quoting_in);
+    let node = parse_with_depth(&delete, MAX_DEPTH).unwrap();
+    assert!(crate::swap_refusal::is_refusal(&read_dml(node.as_obj().unwrap()).unwrap_err()));
+    // ... and a null one is none (Java's `getObjOr("in", null)`)
+    let none = o(&[("schema", "false"), ("table", "false"), ("in", "null")]);
+    let node = parse_with_depth(
+        &t("deleteAll", &[("schema", "null"), ("table", &s("T")), ("quoting", &none)]),
+        MAX_DEPTH,
+    )
+    .unwrap();
+    assert!(read_dml(node.as_obj().unwrap()).is_ok());
 
+    // a table made only where there is none: read (Java's `getBoolOr("ifNotExists", false)`), written only when set
     let table = |extra: &[(&str, &str)]| {
         let q = quoting();
         let mut fields = vec![
@@ -2442,13 +2686,14 @@ fn the_keys_not_replayed_yet_are_errors_that_name_them() {
         fields.extend_from_slice(extra);
         t("createTable", &fields)
     };
-    assert_eq!(
-        refusal(&table(&[("ifNotExists", "true")]), read_ddl),
-        "createTable.ifNotExists is not replayed yet (stage R, R3)"
-    );
-    let node = parse_with_depth(&table(&[]), MAX_DEPTH).unwrap();
-    assert!(read_ddl(node.as_obj().unwrap()).is_ok());
+    let made = round_trip(&table(&[("ifNotExists", "true")]), read_ddl, write_ddl);
+    assert!(matches!(made, SqlDdl::CreateTable { if_not_exists: true, .. }));
+    let plain = round_trip(&table(&[]), read_ddl, write_ddl);
+    assert!(matches!(plain, SqlDdl::CreateTable { if_not_exists: false, .. }));
+    let node = parse_with_depth(&table(&[("ifNotExists", "false")]), MAX_DEPTH).unwrap();
+    assert_eq!(to_compact(&write_ddl(&read_ddl(node.as_obj().unwrap()).unwrap())), table(&[]));
 
+    // a schema made in a catalog: the landing's too
     let schema = t(
         "createSchema",
         &[
@@ -2457,7 +2702,13 @@ fn the_keys_not_replayed_yet_are_errors_that_name_them() {
             ("in", &o(&[("name", &s("lake")), ("schema", &s("main"))])),
         ],
     );
-    assert_eq!(refusal(&schema, read_ddl), "createSchema.in is not replayed yet (stage R, R3)");
+    assert_eq!(
+        refusal(&schema, read_ddl),
+        landing(
+            "a schema made in a catalog beside the connection's own database (a createSchema's 'in', which only the \
+             landing of a batch in a catalog builds)"
+        )
+    );
     // createSchema's own ifNotExists (written when false since 94bae0851c) is read as before
     let plain = t(
         "createSchema",

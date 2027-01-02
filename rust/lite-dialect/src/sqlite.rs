@@ -1418,6 +1418,7 @@ fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
                 vec![SqlExpr::RaiseText {
                     kind: lite_sql::RaiseKind::IntegerPast64Bits,
                     operands: vec![build::string_lit("SQLite")],
+                    among: Default::default(),
                 }],
             ),
         )],
@@ -1606,6 +1607,8 @@ pub(crate) const OPERANDS_IN_A_QUERY: &[&str] = &[
     "LIST_BOOL_OR",
     "ALL_DISTINCT",
     "PARSE_DATE",
+    // (main at `e1ec68ff6f` declares JSON_DATE_TIME here too: it comes with the replay of the base renderer's pass
+    // `dialect.JsonDateTime`, which writes it -- main's SelectMergeQueriedOperandsTest holds the set to what is written)
     "LIST_REVERSE",
     "DECIMAL_TO_TEXT",
     // (FLOAT_SHORTEST_TEXT: gone on main, `3a77e88968`, merged 2026-12-02)
@@ -1855,12 +1858,15 @@ impl AnsiSqlRenderer for Sqlite {
                 quoting,
                 columns,
                 temporary,
+                if_not_exists,
             } => {
                 let mut sb = String::from(if *temporary {
                     "Create Temporary Table "
                 } else {
                     "Create Table "
                 });
+                // main's CreateTable.ifNotExists (e1ec68ff6f): `.append(ct.ifNotExists() ? "if not exists " : "")`
+                sb.push_str(if *if_not_exists { "if not exists " } else { "" });
                 sb.push_str(&self.qualified(schema.as_deref(), table, *quoting));
                 sb.push('(');
                 let mut keys = Vec::new();

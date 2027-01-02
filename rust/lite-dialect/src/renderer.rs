@@ -66,6 +66,11 @@ pub struct AnsiState {
     /// (`ansi::site`), numbered as written, or none outside a statement's render. One render at a time per dialect
     /// object, as the inline mode is; the outermost render collects (`ansi::collecting_sites`).
     pub(crate) raise_sites: RefCell<Option<crate::ansi::Sites>>,
+    /// Java's `stranger != null` (main's `e1ec68ff6f`; stage R, T4): set while the text under way is one that a
+    /// session lite did not set up reads -- here only a statement that goes alone (`ansi::alone`, Java's
+    /// `forAStranger(null, ...)`). The other stranger, a text the database keeps (a view's, a function's: Java's
+    /// `Kept`), is the deployed views', refused under the swap (ruling 71), so `keptText()` is false everywhere here.
+    pub(crate) stranger: Cell<bool>,
     // (`style`, the style the dialect spelled in -- the product's, the edge's upstream style or the tests' harness's,
     // chosen by the seam's spec: gone 2026-12-08 with `upstream.rs`, the owner's ruling 54)
 }
@@ -547,6 +552,37 @@ pub trait AnsiSqlRenderer: Sized {
         conform: bool,
     ) -> Result<(), Refusal> {
         ansi::variant_aware_cast(self, w, value, target, conform)
+    }
+
+    /// Java's `anySession()` (main's `e1ec68ff6f`): whether a session that lite did not set up reads the text under
+    /// way -- a statement that goes alone (`renderAlone`): it then says what any other leaves to its session's
+    /// settings.
+    fn any_session(&self) -> bool {
+        self.ansi_state().stranger.get()
+    }
+
+    /// Whether this dialect writes the cast of `value` to `target` (`from`: the value's type, none where the tree
+    /// holds none) by a format of its own in a text any session reads: the condition of Java's `keptTextCast`
+    /// override, asked before [`AnsiSqlRenderer::kept_text_cast`] writes it. The base has no such form (Java's
+    /// `keptTextCast` is `runCast`): the cast is written as a statement of a run writes it.
+    fn writes_kept_text_cast(&self, value: &SqlExpr, target: &SqlType, from: Option<&SqlType>) -> bool {
+        let _ = (value, target, from);
+        false
+    }
+
+    /// Java's `keptTextCast`, for a cast [`AnsiSqlRenderer::writes_kept_text_cast`] answered for: a cast between text
+    /// and a date or a time, by a format of this dialect's own, whatever its session's settings.
+    fn kept_text_cast(
+        &self,
+        w: &mut SqlWriter,
+        value: &SqlExpr,
+        target: &SqlType,
+        from: Option<&SqlType>,
+    ) -> Result<(), Refusal> {
+        let _ = (w, value, target, from);
+        Err(Refusal::illegal_state(
+            "a dialect that writes no cast by a format of its own was asked for one",
+        ))
     }
 
     /// Java's `judgesAsHeld` (register S399, main's 2026-11-22, merged 2026-11-30): whether a cast is the judge's

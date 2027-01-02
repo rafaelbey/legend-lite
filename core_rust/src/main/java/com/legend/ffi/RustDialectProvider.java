@@ -200,6 +200,32 @@ public final class RustDialectProvider implements RustDialects {
     }
 
     @Override
+    public boolean inASessionsZone(com.legend.sql.SqlExpr e) {
+        return RustDialect.handed(() -> {
+            Map<String, Object> args = new LinkedHashMap<>();
+            args.put("expr", SeamMirJson.expr(e));
+            return ((Json.Bool) asked("DuckDb", "inASessionsZone", args)).value();
+        });
+    }
+
+    @Override
+    public String snowflakeColumnName(com.legend.sql.SqlExpr.Column c) {
+        return RustDialect.handed(() -> {
+            Map<String, Object> args = new LinkedHashMap<>();
+            args.put("column", SeamMirJson.expr(c));
+            return ((Json.Str) asked("Snowflake", "snowflake.columnName", args)).value();
+        });
+    }
+
+    @Override
+    public boolean snowflakePlain(boolean dateTime, String iso) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("iso", iso);
+        return ((Json.Bool) asked("Snowflake", dateTime ? "snowflake.plainDateTime" : "snowflake.plainDate", args))
+                .value();
+    }
+
+    @Override
     public Set<com.legend.sql.SqlFn> operandsInAQuery(String name) {
         java.util.EnumSet<com.legend.sql.SqlFn> out = java.util.EnumSet.noneOf(com.legend.sql.SqlFn.class);
         for (Json.Node f : ((Json.Arr) asked(name, "operandsInAQuery", Map.of())).items()) {

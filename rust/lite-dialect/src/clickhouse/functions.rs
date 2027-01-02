@@ -34,7 +34,11 @@ const NULL_STRICT_LISTS: &[SqlFn] = &[
 
 /// A raise of `kind` over `operands` (Java's `new SqlExpr.RaiseText(kind, operands)`, the message of an `ERROR` call).
 pub(super) fn raise_text(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
-    SqlExpr::RaiseText { kind, operands }
+    SqlExpr::RaiseText {
+        kind,
+        operands,
+        among: Default::default(),
+    }
 }
 
 /// Java's `computed`: whether a raise's operand is a value the database computes (no literal), which `error` reads.
@@ -941,6 +945,15 @@ impl ClickHouse {
             }
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
             SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
+            // main's five functions of e1ec68ff6f (stage R, step R3: T11), each as main's own arm here: ERF
+            // (written by this database itself), ASKED_BEFORE
+            // (a landing's, written for DuckDB alone), LIST_HOLDS_OTHER (a function's list: no
+            // statement's), JSON_DATE_TIME (expanded by the base renderer's pass, which is not replayed yet); CLOCK is
+            // beside NOW
+            SqlFn::Erf => self.wrap(w, "erf(toFloat64(", arg(a, 0)?, "))"),
+            SqlFn::AskedBefore => Err(ansi::asked_nothing_before()),
+            SqlFn::ListHoldsOther => Err(ansi::of_a_given_list(self)),
+            SqlFn::JsonDateTime => Err(crate::refusal::json_date_time_not_expanded()),
             // main's (d8276418e): the binary collation not measured on ClickHouse, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached ClickHouse, whose binary collation is not measured",
@@ -1344,6 +1357,7 @@ impl ClickHouse {
             }
             // ---- temporal
             SqlFn::Now
+            | SqlFn::Clock
             | SqlFn::DateTruncDay
             | SqlFn::DateTrunc
             | SqlFn::ParseDate
@@ -1736,7 +1750,7 @@ impl ClickHouse {
         let a0 = || arg(a, 0);
         let a1 = || arg(a, 1);
         match f {
-            SqlFn::Now => {
+            SqlFn::Now | SqlFn::Clock => {
                 w.append("now64(6, 'UTC')");
             }
             SqlFn::DateTruncDay => {

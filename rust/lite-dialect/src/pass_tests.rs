@@ -736,6 +736,7 @@ fn a_list_folds_element_under_a_raise_text_unwraps() {
     let raise = SqlExpr::RaiseText {
         kind: lite_sql::RaiseKind::IndexOutOfBounds,
         operands: vec![build::derived(None, "e"), int_lit(3)],
+        among: Default::default(),
     };
     let body = call(
         SqlFn::ListConcat,

@@ -203,9 +203,10 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
         SqlExpr::CompactList { .. } => build::compact_list(next()),
         SqlExpr::Group { .. } => build::group(next()),
         // main's `new RaiseText(r.kind(), cs)` (merged 2026-11-30)
-        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+        SqlExpr::RaiseText { kind, operands, among } => SqlExpr::RaiseText {
             kind: *kind,
             operands: (0..operands.len()).map(|_| next()).collect(),
+            among: among.clone(),
         },
         // main's `new Tagged(cs.get(0), cs.get(1), candidates)` and `new TaggedList(cs.get(0), cs.get(1), cs.get(2),
         // channels, rows, order, UNKNOWN)`: each candidate's or channel's kind and slot kept (the seam's form, 2026-11-30)

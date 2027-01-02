@@ -3008,6 +3008,109 @@ const JDK_CRASHES: [&str; 6] = [
     "java.util.NoSuchElementException",
 ];
 
+/// `renderAlone` (main's `SqlDialect.renderAlone(SqlQuery)` at `e1ec68ff6f`; stage R, T4) over EVERY frozen query
+/// input the library reads: the frozen files hold no answer of it (the stores are the pin's, before the op), so what is
+/// held is what holds of any input -- every dialect's but Snowflake's answers its `renderStatement` (a statement or a
+/// refusal, the same one); Snowflake's answers its `renderStatement` where something keeps the statement, and where
+/// nothing does a statement with `TIMEZONE = UTC` beside it, no bind and no region (a statement that goes alone holds
+/// every value it reads), written from the same tree (a refusal of `renderStatement` is a refusal here). Printed: how
+/// many of Snowflake's inputs go alone. An input the library's reader refuses (the pin's shape of a key main moved)
+/// is counted apart: no render is asked of it.
+///
+/// ONE MORE ANSWER IS MAIN'S OWN, counted apart and printed: a statement nothing keeps that is WRITTEN PER KEY (an
+/// output of origin `PER_KEY`, a dynamic pivot's generated columns: `SnowflakeLoneStatements.keptBy` names no such
+/// thing) is refused by `RenderedStatement`'s constructor as main's Java refuses it -- `IllegalArgumentException`: `a
+/// statement that goes alone holds every value it reads, and this one is handed 0 and written per key <n> times`.
+/// Followed as main is (read in main's source at `e1ec68ff6f`, `Snowflake.renderAlone` and the record's constructor;
+/// no Java answer of these inputs is frozen).
+#[test]
+#[ignore = "reads the JVM's oracles: LITE_ORACLES"]
+fn render_alone_is_the_statement_of_a_run_or_goes_alone_over_every_frozen_query() {
+    if std::env::var("LITE_DIALECT_JAVA_CRASHES").is_ok() {
+        return; // the crash oracle's target
+    }
+    let (asked, alone, per_key, unread, different) = on_a_big_stack(move || {
+        let (mut asked, mut alone, mut unread) = (BTreeMap::<String, usize>::new(), 0usize, 0usize);
+        let mut per_key = Vec::new();
+        let mut different = Vec::new();
+        let mut seen: HashSet<(String, u64)> = HashSet::new();
+        let keep = |l: &str| l.contains(",\"op\":\"query.render\",") || l.contains(",\"op\":\"query.renderStatement\",");
+        each_line(&keep, &mut |at, line| {
+            let dialect = line["{\"dialect\":\"".len()..].split('"').next().unwrap().to_owned();
+            if !DIALECTS.contains(&dialect.as_str()) {
+                return; // a constructed line: no dialect's answer
+            }
+            let raw = raw_mir(&line);
+            if !seen.insert((dialect.clone(), fnv(raw))) {
+                return;
+            }
+            let mir = parse_with_depth(raw, MAX_DEPTH).unwrap();
+            let read = || read_query(mir.as_obj().unwrap());
+            if read().is_err() {
+                unread += 1;
+                return;
+            }
+            *asked.entry(dialect.clone()).or_default() += 1;
+            let d = || fresh(&dialect, None).unwrap();
+            let statement = d().render_statement(read().unwrap());
+            let lone = d().render_alone(read().unwrap());
+            let same = match (&statement, &lone) {
+                (Ok(a), Ok(b)) => a == b,
+                (Err(a), Err(b)) => a.class == b.class && a.message == b.message,
+                _ => false,
+            };
+            let went = match &lone {
+                Ok(l) if dialect == "Snowflake" && l.alone.is_some() => {
+                    alone += 1;
+                    statement.is_ok()
+                        && l.alone == Some(vec![("TIMEZONE".to_owned(), "UTC".to_owned())])
+                        && l.binds.is_empty()
+                        && l.regions.is_empty()
+                }
+                _ => false,
+            };
+            // main's own refusal of a statement nothing keeps that is written per key
+            let refused_per_key = match (&statement, &lone) {
+                (Ok(st), Err(r)) if dialect == "Snowflake" && st.binds.is_empty() && !st.regions.is_empty() => {
+                    r.class == "java.lang.IllegalArgumentException"
+                        && r.message
+                            == format!(
+                                "a statement that goes alone holds every value it reads, and this one is handed 0 and \
+                                 written per key {} times",
+                                st.regions.len()
+                            )
+                }
+                _ => false,
+            };
+            if refused_per_key {
+                per_key.push(at.clone());
+            }
+            if !same && !went && !refused_per_key {
+                let text = |r: &Result<RenderedStatement, Refusal>| match r {
+                    Ok(s) => format!("{:?} {}", s.alone, &s.sql[..s.sql.len().min(200)]),
+                    Err(r) => format!("{r}"),
+                };
+                different.push(format!("{at} {dialect}: statement {}; alone {}", text(&statement), text(&lone)));
+            }
+        });
+        (asked, alone, per_key, unread, different)
+    });
+    println!(
+        "renderAlone over the frozen queries: asked {asked:?}; {alone} of Snowflake's go alone; {} of Snowflake's are \
+         written per key with nothing keeping them, refused as main's constructor refuses them ({per_key:?}); {unread} \
+         inputs the reader refuses (the pin's shape), not asked",
+        per_key.len()
+    );
+    assert!(
+        different.is_empty(),
+        "{} inputs whose renderAlone is neither the statement of a run nor one that goes alone; the first 20:\n{}",
+        different.len(),
+        different[..different.len().min(20)].join("\n")
+    );
+    assert!(asked.get("Snowflake").is_some_and(|n| *n > 0), "no input of Snowflake's was asked");
+    assert!(alone > 0, "none of Snowflake's frozen inputs goes alone");
+}
+
 /// `renderInline` (main's `SqlDialect.renderInline(SqlQuery)`) over EVERY frozen `query.render` input: the frozen
 /// files hold no answer of it, so `OpsArms.java derive` answered each distinct input with main's classes and froze the
 /// answers as hashes (`LITE_OPS_INLINE`: `rust/oracles/mir/inline-answers.tsv.zst`, a row `dialect, config,

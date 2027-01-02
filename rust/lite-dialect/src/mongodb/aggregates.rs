@@ -120,6 +120,8 @@ pub fn reducer(d: &MongoDb, w: &mut SqlWriter, r: &Reducer) -> Result<(), Refusa
         | AggFn::ArgMax
         | AggFn::ArgMin => pushed(d, w, r),
         AggFn::Wavg | AggFn::HashList | AggFn::IsDistinctMark | AggFn::UniqueValueOnly => Err(ansi::lowering_marker(r)),
+        // an exponential moving average (main's EMA at e1ec68ff6f): no spelling here, as main's own arm says
+        AggFn::Ema => Err(ansi::unspelled_aggregate(d, r)),
         AggFn::RowNumber
         | AggFn::Rank
         | AggFn::DenseRank
@@ -618,6 +620,12 @@ pub(super) fn reduce_array(
         AggFn::Wavg | AggFn::HashList | AggFn::IsDistinctMark | AggFn::UniqueValueOnly => {
             return Err(Refusal::illegal_state(format!(
                 "lowering marker {f} reached the renderer"
+            )));
+        }
+        // an exponential moving average is an ordered window's: a reduction has no order (main at e1ec68ff6f)
+        AggFn::Ema => {
+            return Err(Refusal::illegal_state(format!(
+                "window-only function {f} in a reduction"
             )));
         }
         AggFn::RowNumber

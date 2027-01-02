@@ -47,6 +47,8 @@ use std::sync::LazyLock;
 
 mod aggregates;
 mod functions;
+mod lone;
+pub(crate) use lone::{plain_date, plain_date_time};
 mod texts;
 
 /// The explosion FLATTENs of one select in scope: each FLATTEN's alias and its exploded columns' lists, in order
@@ -1697,6 +1699,45 @@ impl AnsiSqlRenderer for Snowflake {
     // is a syntax error, measured), every digit written: Snowflake keeps nanoseconds, as upstream's '...'::timestamp
     // does (main's 2026-11-09: until then the finer digits were cut to a microsecond).
 
+    /// In a text any session reads (main's e1ec68ff6f; stage R, T4), a date, a date-time and a time of day are
+    /// written with their format, the date-time's type by its own name (`lone.rs`); else the base's literal.
+    fn date_lit(&self, iso: &str) -> Result<String, Refusal> {
+        match self.any_sessions_date(iso)? {
+            Some(text) => Ok(text),
+            None => Ok(format!("DATE '{iso}'")),
+        }
+    }
+
+    fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
+        match self.any_sessions_timestamp(iso)? {
+            Some(text) => Ok(text),
+            None => Ok(format!("TIMESTAMP '{iso}'")),
+        }
+    }
+
+    fn time_lit(&self, iso: &str) -> Result<String, Refusal> {
+        match self.any_sessions_time(iso)? {
+            Some(text) => Ok(text),
+            None => Ok(format!("TIME '{iso}'")),
+        }
+    }
+
+    /// Java's `keptTextCast` override: a date's text is written by a format in the text.
+    fn writes_kept_text_cast(&self, _value: &SqlExpr, target: &SqlType, from: Option<&SqlType>) -> bool {
+        *target == SqlType::Scalar(Scalar::Varchar) && from == Some(&SqlType::Scalar(Scalar::Date))
+    }
+
+    fn kept_text_cast(
+        &self,
+        w: &mut SqlWriter,
+        value: &SqlExpr,
+        _target: &SqlType,
+        _from: Option<&SqlType>,
+    ) -> Result<(), Refusal> {
+        w.append("TO_CHAR(").expr(self, value, 0)?.append(", 'YYYY-MM-DD')");
+        Ok(())
+    }
+
     /// 9: its `TIMESTAMP_NTZ` keeps nanoseconds (main's S181, A7, 2026-11-10).
     fn literal_fraction_digits(&self) -> i32 {
         9
@@ -2294,6 +2335,27 @@ impl crate::dialect::SqlDialect for Snowflake {
 
     fn render_statement(&self, query: SqlQuery) -> Result<RenderedStatement, Refusal> {
         AnsiSqlRenderer::render_statement(self, query)
+    }
+
+    /// Java's `Snowflake.renderAlone` (main's e1ec68ff6f; stage R, T4, the owner's ruling 72): each request of
+    /// Snowflake's SQL API is a session of its own -- a statement that needs the settings of `session_setup` is sent
+    /// after them, in one script. One that goes alone (`lone.rs`) asks for none of them itself, but a table it reads
+    /// may be a view that asks what day it is: the time zone goes beside it, the one setting that a request can give
+    /// and that an account leaves otherwise. The statement's labels are in scope while it is written, as
+    /// `render_statement`'s are.
+    fn render_alone(&self, query: SqlQuery) -> Result<RenderedStatement, Refusal> {
+        if self.roots.borrow().is_empty() {
+            self.fresh.set(0);
+        }
+        self.roots.borrow_mut().push(ansi::query_outputs(&query).to_vec());
+        let rendered = ansi::alone(
+            self,
+            query,
+            |written| Ok(lone::kept_by(written, self)?.is_empty()),
+            &[("TIMEZONE", "UTC")],
+        );
+        self.roots.borrow_mut().pop();
+        rendered
     }
 
     fn render_ddl(&self, ddl: &SqlDdl) -> Result<String, Refusal> {

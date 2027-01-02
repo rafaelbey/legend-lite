@@ -244,6 +244,7 @@ fn call_nullability(f: SqlFn, a: &[SqlExpr], base: TypeFact) -> TypeFact {
         | F::ListBoolOr => true,
         F::ListReduce => true,
         F::VariantGet => true,
+        F::AskedBefore => true,
         _ => nullable || any_nullable(a),
     };
     TypeFact::Typed { r#type, nullable: nul }
@@ -285,6 +286,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::RegexpFullMatch
         | F::ListExists
         | F::ListForAll
+        | F::ListHoldsOther
         | F::IsDistinctFrom
         | F::AllDistinct
         | F::NullSafeEqual
@@ -348,6 +350,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::AsciiCode
         | F::Levenshtein
         | F::ListLength
+        | F::AskedBefore
         | F::ListPosition
         | F::Extract
         | F::DateDiff
@@ -364,6 +367,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::Log10
         | F::Pow
         | F::Pi
+        | F::Erf
         | F::Sin
         | F::Cos
         | F::Tan
@@ -385,9 +389,11 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::CastFloat => scalar(Scalar::Double),
         F::Today | F::MakeDate => scalar(Scalar::Date),
         F::Now
+        | F::Clock
         | F::MakeTimestamp
         | F::Strptime
         | F::ParseDate
+        | F::JsonDateTime
         | F::FromEpochSeconds
         | F::FromEpochMs
         | F::FromEpochNs
@@ -1071,7 +1077,8 @@ fn reducer_kind(f: AggFn, arg0: &TypeFact) -> TypeFact {
         | A::Variance
         | A::Corr
         | A::CovarSamp
-        | A::CovarPop => return scalar(Scalar::Double),
+        | A::CovarPop
+        | A::Ema => return scalar(Scalar::Double),
         _ => {}
     }
     let TypeFact::Typed { r#type: t, .. } = arg0 else {

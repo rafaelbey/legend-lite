@@ -3,14 +3,15 @@
 
 //! Java's `RenderedStatement` and its records: a statement's SQL text, its bound parameters in placeholder order, and
 //! its per-key regions. Every position is Java's -- a UTF-16 index into the text -- and every record's `Display` is
-//! Java's record `toString` (`Bind[parameter=age, binding=One[nullType=BIGINT, asText=null]]`), which refusal messages
+//! Java's record `toString` (`Bind[parameter=age, binding=One[nullType=BIGINT, asText=null, declared=null]]`), which refusal messages
 //! embed and the golden dump records. The type hole the runner wrote a placeholder's type into went with main's P4
 //! (`4793298ba`, merged 2026-11-23): a placeholder is typed by its parameter's declared type when it is written.
 //! Main's statement also carries its raise SITES (phase D's Phase 2, raises as sites, merged 2026-11-30 at
 //! `8d6bc27c5`): each token `LG#<n>` its text can raise is site `n`, numbered 1..k as the render wrote them.
 
 use crate::refusal::Refusal;
-use lite_sql::{RaiseKind, SqlExpr};
+use lite_sql::{DeclaredKind, RaiseKind, SqlExpr};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// A statement as a dialect renders it for execution with bound values (Java's `RenderedStatement`).
@@ -21,6 +22,9 @@ pub struct RenderedStatement {
     pub regions: Vec<Region>,
     /// the raise sites the render wrote into it, numbered 1..k as written (Java's `sites`)
     pub sites: Vec<RaiseSite>,
+    /// Java's `alone` (main's `e1ec68ff6f`; stage R, T4): what it is sent beside where it goes alone
+    /// (`SqlDialect.renderAlone`) -- each setting its request gives, by name, in order; none where it does not.
+    pub alone: Option<Vec<(String, String)>>,
 }
 
 impl RenderedStatement {
@@ -33,6 +37,7 @@ impl RenderedStatement {
             binds,
             regions,
             sites: Vec::new(),
+            alone: None,
         })
     }
 
@@ -43,6 +48,7 @@ impl RenderedStatement {
             binds: Vec::new(),
             regions: Vec::new(),
             sites: Vec::new(),
+            alone: None,
         }
     }
 
@@ -68,6 +74,23 @@ impl RenderedStatement {
         }
         Ok(RenderedStatement { sites, ..self })
     }
+
+    /// Java's `alone(beside)`: this statement, going alone beside those settings -- with the canonical constructor's
+    /// check: a statement that goes alone holds every value it reads.
+    pub fn alone(self, beside: Vec<(String, String)>) -> Result<RenderedStatement, Refusal> {
+        if !self.binds.is_empty() || !self.regions.is_empty() {
+            return Err(Refusal::illegal_argument(format!(
+                "a statement that goes alone holds every value it reads, and this one is handed {} and written per \
+                 key {} times",
+                self.binds.len(),
+                self.regions.len()
+            )));
+        }
+        Ok(RenderedStatement {
+            alone: Some(beside),
+            ..self
+        })
+    }
 }
 
 /// ONE RAISE SITE OF A STATEMENT (Java's `RaiseSite`, main's phase D Phase 2, merged 2026-11-30): the `n`th raise the
@@ -78,6 +101,14 @@ pub struct RaiseSite {
     pub n: i32,
     pub kind: RaiseKind,
     pub operands: Vec<SqlExpr>,
+    /// Java's `among` (main's at `e1ec68ff6f`; stage R, T5): as the raise's own (`SqlExpr.RaiseText.among`) -- what
+    /// an operand is one of, by the operand's place from 0, in the order of the places (Java's `TreeMap`).
+    pub among: BTreeMap<i32, Vec<String>>,
+    /// Java's `codes` (main's at `e1ec68ff6f`): where the statement raises no token for the site, what the database
+    /// refuses the statement with. Main writes them for what a statement reads as it is DEPLOYED alone
+    /// (`AnsiSqlRenderer.refusals`), which this library does not read (area `deployed-read`, the owner's ruling 72):
+    /// always empty here.
+    pub codes: Vec<String>,
 }
 
 impl RaiseSite {
@@ -93,18 +124,47 @@ impl RaiseSite {
                 "a user's fail raises its own message, never a site's token".to_owned(),
             ));
         }
-        Ok(RaiseSite { n, kind, operands })
+        Ok(RaiseSite {
+            n,
+            kind,
+            operands,
+            among: BTreeMap::new(),
+            codes: Vec::new(),
+        })
+    }
+
+    /// Java's canonical constructor: the site with what its operands are among and the database's own codes.
+    pub fn with(
+        n: i32,
+        kind: RaiseKind,
+        operands: Vec<SqlExpr>,
+        among: BTreeMap<i32, Vec<String>>,
+        codes: Vec<String>,
+    ) -> Result<RaiseSite, Refusal> {
+        Ok(RaiseSite {
+            among,
+            codes,
+            ..RaiseSite::new(n, kind, operands)?
+        })
     }
 }
 
 impl fmt::Display for RaiseSite {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // (Java's record text at `e1ec68ff6f`: a `TreeMap`'s `{k=[a, b], ...}` and a list's `[a, b]`)
+        let among: Vec<String> = self
+            .among
+            .iter()
+            .map(|(operand, texts)| format!("{operand}=[{}]", texts.join(", ")))
+            .collect();
         write!(
             f,
-            "RaiseSite[n={}, kind={}, operands={}]",
+            "RaiseSite[n={}, kind={}, operands={}, among={{{}}}, codes=[{}]]",
             self.n,
             self.kind,
-            crate::mongodb::java_text::exprs(&self.operands)
+            crate::mongodb::java_text::exprs(&self.operands),
+            among.join(", "),
+            self.codes.join(", ")
         )
     }
 }
@@ -131,7 +191,13 @@ pub enum Binding {
     /// One value; an absent one a null of `null_type` (a `java.sql.JDBCType`'s name). `as_text`: set where the
     /// placeholder is a date or date-time cast to the declared type's SQL type, which takes the value as its text (D1,
     /// P4).
-    One { null_type: String, as_text: Option<AsText> },
+    One {
+        null_type: String,
+        as_text: Option<AsText>,
+        /// Java's `declared` (main's at `e1ec68ff6f`; stage R, T5): the parameter's kind where each database types
+        /// it by that (`SqlExpr.PlanParam.declared`), else none.
+        declared: Option<DeclaredKind>,
+    },
     /// The parameter's whole list, as one array of `element_sql_type`; `fraction` the digits of a second its database
     /// keeps of a date's or date-time's element, none where it keeps every digit or the elements are no date (S181).
     Array {
@@ -293,8 +359,17 @@ impl fmt::Display for Bind {
 impl fmt::Display for Binding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Binding::One { null_type, as_text } => {
-                write!(f, "One[nullType={null_type}, asText={}]", nullable(as_text))
+            Binding::One {
+                null_type,
+                as_text,
+                declared,
+            } => {
+                write!(
+                    f,
+                    "One[nullType={null_type}, asText={}, declared={}]",
+                    nullable(as_text),
+                    nullable(declared)
+                )
             }
             Binding::Array {
                 element_sql_type,

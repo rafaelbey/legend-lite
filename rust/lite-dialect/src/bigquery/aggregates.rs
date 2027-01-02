@@ -266,6 +266,8 @@ impl BigQuery {
                 Err(ansi::lowering_marker(r))
             }
             // a window function is a ranking or value function, never an aggregate
+            // an exponential moving average (main's EMA at e1ec68ff6f): no spelling here, as main's own arm says
+            AggFn::Ema => Err(ansi::unspelled_aggregate(self, r)),
             AggFn::RowNumber
             | AggFn::Rank
             | AggFn::DenseRank
@@ -582,12 +584,15 @@ impl BigQuery {
                 quoting,
                 columns,
                 temporary,
+                if_not_exists,
             } => {
                 let mut sb = String::from(if *temporary {
                     "CREATE TEMP TABLE "
                 } else {
                     "CREATE TABLE "
                 });
+                // main's CreateTable.ifNotExists (e1ec68ff6f): `.append(ct.ifNotExists() ? "IF NOT EXISTS " : "")`
+                sb.push_str(if *if_not_exists { "IF NOT EXISTS " } else { "" });
                 sb.push_str(&self.qualified(schema.as_deref(), table, *quoting));
                 sb.push_str(" (");
                 let mut keys = Vec::new();
