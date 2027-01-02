@@ -378,7 +378,12 @@ impl<'a> Type<'a> {
         if g.raw_fqn == raw {
             return self;
         }
-        Type::GenericType(GenericType::new(arena, raw, &[Type::RelationType(schema)], g.mult_arguments))
+        Type::GenericType(GenericType::new(
+            arena,
+            raw,
+            &[Type::RelationType(schema)],
+            g.mult_arguments,
+        ))
     }
 
     /// `asRelation(t)`: this type, a legacy TDS's, as a Relation's (`Relation<schema>`); any other type as it is.

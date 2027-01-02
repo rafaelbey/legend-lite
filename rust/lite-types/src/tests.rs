@@ -178,7 +178,9 @@ fn a_legacy_tds_is_a_table_told_by_its_raw_class() {
     assert!(!platform::is_relation_carrier("my::app::TabularDataSet"));
     // as a legacy TDS: the same schema in the TDS carrier; a class that is no carrier is TabularDataSet
     let tds = relation.legacy_tds_of(&cx, platform::TABULAR_DATA_SET);
-    let Type::GenericType(g) = tds else { panic!("a generic type") };
+    let Type::GenericType(g) = tds else {
+        panic!("a generic type")
+    };
     assert_eq!(g.raw_fqn, platform::TABULAR_DATA_SET);
     assert_eq!(g.arguments, &[Type::RelationType(schema)]);
     assert!(tds.is_relation() && tds.is_legacy_tds());
@@ -252,7 +254,12 @@ fn a_type_names_a_variable_where_one_of_its_parts_does() {
     };
     assert!(many.names_variable());
     assert!(Type::FunctionType(FunctionType::new(&cx, &[one(string)], many)).names_variable());
-    let algebra = crate::SchemaAlgebra::new(&cx, Type::RelationType(closed), crate::Op::Union, Type::RelationType(closed));
+    let algebra = crate::SchemaAlgebra::new(
+        &cx,
+        Type::RelationType(closed),
+        crate::Op::Union,
+        Type::RelationType(closed),
+    );
     assert!(Type::SchemaAlgebra(algebra).names_variable());
 }
 
@@ -265,7 +272,10 @@ fn a_rows_column_is_found_by_name_and_one_added_after() {
     assert_eq!(row.column("age"), None);
     let wider = row.with(&cx, col("age", Type::Primitive(Primitive::Integer))).unwrap();
     assert_eq!(wider.columns().len(), 2);
-    assert_eq!(wider.column("age").map(|c| c.r#type), Some(Type::Primitive(Primitive::Integer)));
+    assert_eq!(
+        wider.column("age").map(|c| c.r#type),
+        Some(Type::Primitive(Primitive::Integer))
+    );
     let refused = row.with(&cx, col("name", string)).unwrap_err();
     assert_eq!(refused.message, "duplicate column 'name' in relation type");
     // past sixteen columns the first repeated name, in order, is the one refused

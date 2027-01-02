@@ -310,7 +310,8 @@ fn sql_type(spec: &str) -> SqlType {
                 fields: vec![StructField {
                     name: name.to_owned(),
                     r#type: scalar(t),
-                }].into(),
+                }]
+                .into(),
             }
         }
         "tagged" => {
@@ -319,7 +320,8 @@ fn sql_type(spec: &str) -> SqlType {
                 slots: vec![TaggedSlot {
                     kind: k.to_owned(),
                     r#type: scalar(t),
-                }].into(),
+                }]
+                .into(),
             }
         }
         other => panic!("no SQL type kind {other}"),

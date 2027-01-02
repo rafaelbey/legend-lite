@@ -255,7 +255,9 @@ mod tests {
         calls.push((j("equal"), vec![]));
         let mut named = 0;
         for (name, referents) in &calls {
-            let one = TdsLegacy::ROWS.iter().any(|(each, _, _)| each.matches_names(name, referents));
+            let one = TdsLegacy::ROWS
+                .iter()
+                .any(|(each, _, _)| each.matches_names(name, referents));
             assert_eq!(one, TdsLegacy::names_of(name, referents), "{name:?} {referents:?}");
             named += usize::from(one);
         }

@@ -79,7 +79,9 @@ struct Asked {
 
 impl fmt::Debug for Asked {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Asked").field("catalog", &self.catalog.size()).finish_non_exhaustive()
+        f.debug_struct("Asked")
+            .field("catalog", &self.catalog.size())
+            .finish_non_exhaustive()
     }
 }
 
@@ -392,7 +394,10 @@ mod tests {
             let t = DeclarationTable::catalog();
             assert_eq!(t.size(), lite_builtin::pure::catalog().all().len());
             assert!(Arc::ptr_eq(t, DeclarationTable::catalog()));
-            assert!(matches!(t.get(&id(UPPER_ID)), Some(Function::NativeFunctionDefinition(_))));
+            assert!(matches!(
+                t.get(&id(UPPER_ID)),
+                Some(Function::NativeFunctionDefinition(_))
+            ));
         });
     }
 

@@ -200,7 +200,11 @@ pub(crate) mod testing {
     /// `AskedTables.answersAsWhole(whole, asked, declarations)`: `asked` answers as `whole`, both over
     /// `declarations` -- each id's row, an absent id, then the whole views (the rows in order, the dangling, the
     /// conflicts, the walled members).
-    pub fn rows_answer_as_whole(whole: &ImplementationTable, asked: &ImplementationTable, declarations: &DeclarationTable) {
+    pub fn rows_answer_as_whole(
+        whole: &ImplementationTable,
+        asked: &ImplementationTable,
+        declarations: &DeclarationTable,
+    ) {
         for id in declarations.ids() {
             assert_eq!(whole.of(id), asked.of(id), "the row of {}", id.qualified.lossy());
             let d = declarations.get(id).expect("a declared id");

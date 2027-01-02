@@ -277,7 +277,10 @@ mod tests {
                 assert_eq!(Primitive::above(fqn).map(str::to_owned), expected, "{fqn}");
             }
         });
-        assert_eq!(Primitive::above(&format!("{M3}Integer")), Some("meta::pure::metamodel::type::Number"));
+        assert_eq!(
+            Primitive::above(&format!("{M3}Integer")),
+            Some("meta::pure::metamodel::type::Number")
+        );
         assert_eq!(Primitive::above(&format!("{M3}Date")), None);
         assert_eq!(
             Primitive::above("meta::pure::precisePrimitives::Varchar"),

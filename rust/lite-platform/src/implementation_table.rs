@@ -80,7 +80,9 @@ struct Asked {
 
 impl fmt::Debug for Asked {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Asked").field("declarations", &self.declarations).finish_non_exhaustive()
+        f.debug_struct("Asked")
+            .field("declarations", &self.declarations)
+            .finish_non_exhaustive()
     }
 }
 

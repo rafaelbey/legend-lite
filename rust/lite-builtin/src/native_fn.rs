@@ -386,7 +386,10 @@ impl SubtypeForm {
     /// `SubtypeForm.isDowncast` (main e1ec68ff6f): whether `id` declares `subType` or `whenSubType` -- a store reads
     /// either as the subtype's own columns, absent on a row of another type.
     pub fn is_downcast(id: Option<&FunctionId>) -> bool {
-        matches!(SubtypeForm::of(id), Some(SubtypeForm::SUB_TYPE | SubtypeForm::WHEN_SUB_TYPE))
+        matches!(
+            SubtypeForm::of(id),
+            Some(SubtypeForm::SUB_TYPE | SubtypeForm::WHEN_SUB_TYPE)
+        )
     }
 }
 
@@ -1360,7 +1363,10 @@ mod tests {
         for &each in RowGetter::VALUES {
             let property = each.property();
             assert!(RowGetter::of(Some(property)).is_some());
-            assert_eq!(RowGetter::of(Some(property)), RowGetter::of(Some(&format!("a::b::{property}"))));
+            assert_eq!(
+                RowGetter::of(Some(property)),
+                RowGetter::of(Some(&format!("a::b::{property}")))
+            );
             // only the whole last part names one
             assert_eq!(
                 RowGetter::of(Some(&format!("x{property}"))),
@@ -1377,8 +1383,12 @@ mod tests {
     fn a_downcast_is_sub_type_or_when_sub_type() {
         on_parse_stack(|| {
             assert!(SubtypeForm::is_downcast(Some(natives::SUB_TYPE__ANY_m__T_1.id())));
-            assert!(SubtypeForm::is_downcast(Some(natives::WHEN_SUB_TYPE__ANY_MANY__T_1.id())));
-            assert!(!SubtypeForm::is_downcast(Some(natives::INSTANCE_OF__ANY_1__TYPE_1.id())));
+            assert!(SubtypeForm::is_downcast(Some(
+                natives::WHEN_SUB_TYPE__ANY_MANY__T_1.id()
+            )));
+            assert!(!SubtypeForm::is_downcast(Some(
+                natives::INSTANCE_OF__ANY_1__TYPE_1.id()
+            )));
             assert!(!SubtypeForm::is_downcast(Some(natives::CAL_CW.id())));
             assert!(!SubtypeForm::is_downcast(None));
         });

@@ -115,8 +115,16 @@ fn build() -> EngineHandlers {
             None => {
                 let u = undeclared(c[0], c[1]);
                 h.packages.insert(u.fqn[..name_start(&u.fqn)].to_owned());
-                if c[2] == CORE { &mut h.undeclared } else { &mut h.undeclared_by_extensions }.push(c[1].to_owned());
-                h.undeclared_by_written.entry(c[0].to_owned()).or_default().push(u.clone());
+                if c[2] == CORE {
+                    &mut h.undeclared
+                } else {
+                    &mut h.undeclared_by_extensions
+                }
+                .push(c[1].to_owned());
+                h.undeclared_by_written
+                    .entry(c[0].to_owned())
+                    .or_default()
+                    .push(u.clone());
                 h.undeclared_by_written.entry(u.fqn.clone()).or_default().push(u);
             }
         }
@@ -241,7 +249,11 @@ fn parameter(id: &str, r#type: &str, multiplicity: &str) -> Parameter {
         if bounds.len() != 2 || bounds[0].is_empty() || !bounds[0].chars().all(|c| c.is_ascii_digit()) {
             refused();
         }
-        let upper = if bounds[1] == "MANY" { None } else { Some(int(bounds[1])) };
+        let upper = if bounds[1] == "MANY" {
+            None
+        } else {
+            Some(int(bounds[1]))
+        };
         return of(int(bounds[0]), upper, false);
     }
     if !multiplicity.is_empty() && multiplicity.chars().all(char::is_alphabetic) {
@@ -363,7 +375,10 @@ mod tests {
                     checked += 1;
                 }
             }
-            assert!(checked > 500, "the platform declares {checked} of the registry's ids: too few to check by");
+            assert!(
+                checked > 500,
+                "the platform declares {checked} of the registry's ids: too few to check by"
+            );
             let h = handlers();
             let ids = |us: Vec<&Undeclared>| us.iter().map(|u| u.id.clone()).collect::<Vec<_>>();
             let substring_after = "meta::pure::functions::string::substringAfter_String_1__String_1__String_1_";
@@ -372,26 +387,45 @@ mod tests {
                 [substring_after]
             );
             assert_eq!(ids(h.undeclared_at("substringAfter", 2)), [substring_after]);
-            assert!(h.undeclared_at("substringAfter", 3).is_empty(), "no overload of that arity");
-            assert!(h.undeclared_at("my::substringAfter", 2).is_empty(), "another package's name");
+            assert!(
+                h.undeclared_at("substringAfter", 3).is_empty(),
+                "no overload of that arity"
+            );
+            assert!(
+                h.undeclared_at("my::substringAfter", 2).is_empty(),
+                "another package's name"
+            );
             // each parameter as the id writes it: its type's simple name and its multiplicity's bounds
             let after = h.undeclared_at("substringAfter", 2)[0];
             assert_eq!(after.fqn, "meta::pure::functions::string::substringAfter");
-            assert_eq!(after.parameters, [p("String", 1, Some(1), false), p("String", 1, Some(1), false)]);
+            assert_eq!(
+                after.parameters,
+                [p("String", 1, Some(1), false), p("String", 1, Some(1), false)]
+            );
             let is_after_day = h
                 .undeclared_at("isAfterDay", 2)
                 .into_iter()
                 .find(|u| u.id == "meta::pure::functions::date::isAfterDay_Date_$0_1$__Date_1__Boolean_1_")
                 .expect("isAfterDay");
-            assert_eq!(is_after_day.parameters, [p("Date", 0, Some(1), false), p("Date", 1, Some(1), false)]);
+            assert_eq!(
+                is_after_day.parameters,
+                [p("Date", 0, Some(1), false), p("Date", 1, Some(1), false)]
+            );
             let to_json = h.undeclared_at("toJSON", 2)[0];
-            assert_eq!(to_json.parameters, [p("T", 0, None, false), p("LambdaFunction", 0, None, false)]);
+            assert_eq!(
+                to_json.parameters,
+                [p("T", 0, None, false), p("LambdaFunction", 0, None, false)]
+            );
             let with = h
                 .undeclared_at("with", 2)
                 .into_iter()
                 .find(|u| u.id == "meta::pure::mapping::with_T_m__Runtime_1__T_m_")
                 .expect("with");
-            assert_eq!(with.parameters[0], p("T", 0, None, true), "a multiplicity parameter takes any");
+            assert_eq!(
+                with.parameters[0],
+                p("T", 0, None, true),
+                "a multiplicity parameter takes any"
+            );
         });
     }
 
@@ -400,12 +434,18 @@ mod tests {
         on_parse_stack(|| {
             let h = handlers();
             // a package a platform function is registered in, and a name nothing is registered at
-            assert_eq!(h.last_name_read_at("meta::pure::functions::string::noSuchFunction"), Some("noSuchFunction"));
+            assert_eq!(
+                h.last_name_read_at("meta::pure::functions::string::noSuchFunction"),
+                Some("noSuchFunction")
+            );
             // a bare name; a package no function is registered in
             assert_eq!(h.last_name_read_at("substringAfter"), None);
             assert_eq!(h.last_name_read_at("my::pkg::toUpper"), None);
             // legend-engine registers a function at the path itself, which lite does not carry: lite's gap
-            assert_eq!(h.last_name_read_at("meta::pure::functions::string::substringAfter"), None);
+            assert_eq!(
+                h.last_name_read_at("meta::pure::functions::string::substringAfter"),
+                None
+            );
         });
     }
 
@@ -414,7 +454,10 @@ mod tests {
         // no parameter; a return type named _X; a type named _X; a range whose upper bound is MANY
         assert!(parameters_of("now", "meta::pure::functions::date::now__DateTime_1_").is_empty());
         assert!(parameters_of("f", "a::f___Window_1_").is_empty());
-        assert_eq!(parameters_of("f", "a::f__Window_1__Integer_1_"), [p("_Window", 1, Some(1), false)]);
+        assert_eq!(
+            parameters_of("f", "a::f__Window_1__Integer_1_"),
+            [p("_Window", 1, Some(1), false)]
+        );
         assert_eq!(parameters_of("f", "a::f_T_$1_MANY$__T_1_"), [p("T", 1, None, false)]);
         let refused = |name: &'static str, id: &'static str| {
             let e = std::panic::catch_unwind(|| parameters_of(name, id)).expect_err("refused");
