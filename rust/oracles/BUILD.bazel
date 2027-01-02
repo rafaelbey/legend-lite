@@ -36,6 +36,9 @@ exports_files(
         # identical + listed == total (names' list is compressed: :names_listed)
         "error/listed-differences.tsv",
         "model/listed-differences.tsv",
+        # the model asks main at e1ec68ff6f answers run-dependently (no frozen line; the file's header says): the model
+        # differential skips them by this file, counted, and holds each to the hashes it records (stage R, 2027-01-02)
+        "model/UNSTABLE-2027-01-stageR.tsv",
         "normalizer/listed-differences.tsv",
         "element/listed-differences.tsv",
     ],
