@@ -284,7 +284,7 @@ public final class RustDialect implements SqlDialect {
 
     /** The library's facts object, read once (named apart from main's {@code SqlDialect.facts()}, a default of
      *  e1ec68ff6f that composes {@link #floatLiteralKind} and {@link #hasErf} into what the planner tells the
-     *  lowering: this class leaves that default as it is). */
+     *  lowering: written out at this class's end, as every default of the interface is). */
     private Json.Obj factsObject() {
         Json.Obj f = factsRead;
         if (f == null) {
@@ -891,5 +891,98 @@ public final class RustDialect implements SqlDialect {
     @Override
     public String toString() {
         return name + " (Rust)";
+    }
+
+    // ---- main's defaults of SqlDialect, written out (stage R, step R3; //core_rust:sql_entry_points_test holds that no
+    // method of the interface is left to it): each of the fourteen below is a `default` of main's SqlDialect at
+    // e1ec68ff6f whose body is the answer of every dialect that does not override it, copied here word for word so
+    // that WHERE the dialect behind the shadows answers is read in this class and no Java of main's answers through the swap. Where main's own class
+    // of a dialect overrides one, that dialect's shadow declares it (ported, or the placed refusal of its area).
+
+    /** Main's default: no rights an account is to be given are stated. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable AccountRights accountRights() {
+        return null;
+    }
+
+    /** Main's default: this dialect lands no batch. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable BatchLanding batchLanding() {
+        return null;
+    }
+
+    /** Main's default: this dialect keeps no deployed views. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable DeployedViews deployedViews() {
+        return null;
+    }
+
+    /** Main's default: what the planner tells the lowering of this dialect's database, of its two facts. */
+    @Override
+    public com.legend.sql.TargetFacts facts() {
+        return new com.legend.sql.TargetFacts(floatLiteralKind(), hasErf());
+    }
+
+    /** Main's default: the database has accounts. */
+    @Override
+    public boolean hasAccounts() {
+        return true;
+    }
+
+    /** Main's default: this dialect lands no batch in Iceberg tables. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable BatchLanding icebergLanding() {
+        return null;
+    }
+
+    /** Main's default: a relation a let names is not kept by the session. */
+    @Override
+    public boolean keepsRelationLets() {
+        return false;
+    }
+
+    /** Main's default: this dialect lands no batch in a catalog. */
+    @Override
+    public java.util.function.@com.legend.base.Nullable Function<com.legend.sql.NameQuoting.Catalog,
+            com.legend.sql.dialect.BatchLanding> landingInACatalog() {
+        return null;
+    }
+
+    /** Main's default: a function's body is written by this dialect itself. */
+    @Override
+    public com.legend.sql.dialect.SqlDialect ofAFunction() {
+        return this;
+    }
+
+    /** Main's default: this dialect names no value of a query's statement. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable RenderedStatement renderNamed(
+            com.legend.sql.SqlQuery query) {
+        return null;
+    }
+
+    /** Main's default: this dialect names no value of a write's statement. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable RenderedStatement renderNamed(com.legend.sql.SqlDml dml) {
+        return null;
+    }
+
+    /** Main's default: this dialect signs in to no catalog. */
+    @Override
+    public com.legend.sql.dialect.@com.legend.base.Nullable CatalogSignIn signsIn(String name, String uri,
+            String warehouse) {
+        return null;
+    }
+
+    /** Main's default: no table is made when the database starts. */
+    @Override
+    public boolean tablesMadeAtStartup() {
+        return false;
+    }
+
+    /** Main's default: a table's operations are not written. */
+    @Override
+    public boolean writesTableOperations() {
+        return false;
     }
 }

@@ -192,7 +192,14 @@ class SqlResyncShadowTest {
                 new Member("renderNamed(SqlQuery)", "named-rendering", 72, Set.of("DuckDb", "Postgres", "Snowflake"),
                         d -> d.renderNamed(query), none),
                 new Member("renderNamed(SqlDml)", "named-rendering", 72, Set.of("DuckDb"),
-                        d -> d.renderNamed(write), none));
+                        d -> d.renderNamed(write), none),
+                // Deephaven's three facts (no shadow of the twelve overrides one): main's default on every dialect
+                new Member("keepsRelationLets()", "deephaven", 71, Set.of(), SqlDialect::keepsRelationLets,
+                        d -> false),
+                new Member("tablesMadeAtStartup()", "deephaven", 71, Set.of(), SqlDialect::tablesMadeAtStartup,
+                        d -> false),
+                new Member("writesTableOperations()", "deephaven", 71, Set.of(), SqlDialect::writesTableOperations,
+                        d -> false));
     }
 
     @Test
@@ -219,9 +226,11 @@ class SqlResyncShadowTest {
                 }
             }
         }
-        // 5 + 1 + 1 + 1 + 3 + 3 + 1 + 2 + 3 + 1 pairs of main's, of 10 members over 12 dialects
+        // 5 + 1 + 1 + 1 + 3 + 3 + 1 + 2 + 3 + 1 (+ 0 + 0 + 0) pairs of main's, of 13 members over 12 dialects: with
+        // facts() above, the fourteen defaults of e1ec68ff6f the shadows' base and RustDialect write out (no default of
+        // the interface answers through the swap: //core_rust:sql_entry_points_test holds the declarations)
         assertEquals(21, refusedPairs);
-        assertEquals(10 * 12 - 21, defaults);
+        assertEquals(13 * 12 - 21, defaults);
         // the brief's own example, spelled out
         assertNull(new H2(List.of()).batchLanding());
         assertNull(new H2().deployedViews());
