@@ -1694,6 +1694,83 @@ Each with my recommendation first.
       `renderAlone` and loses the `alone` settings and the lone form. Accepted only because this head is neither
       pushed as verified nor used for evidence; it and every other row of `port-scratch/stageR/TEMPORARIES.md` (T1 to
       T13) are closed before the re-freeze (step R4).
+74. **The resync (stage R): the replay in flight (step R3); the coordinator's calls up to the hand-back of 2027-01-02
+    03:42** (the coordinator, 2027-01-01 and 2027-01-02; one answer of the owner's is recorded; two questions are put
+    to the owner and are NOT decided here). The lead branch stands at `209da9f594` (`bazel build //...` unset: exit 0,
+    largely cache-served). It is not a verified head.
+    - **Where the unverified heads go (the owner, 2027-01-01: "Separate branch").** Heads of the resync are backed up
+      as the work lands to `rust-port-resync` on the fork, by full SHA; `rust-port` stays at `454a2c07e6`, the last
+      verified head, until the new baseline verifies. Nothing goes to `origin` or to any `main`. Pushed so far:
+      `a1826b6c7c`, `dc24d514f1`, `658cc49264`, `209da9f594`.
+    - **The stop rule of ruling 73, reworded.** Ruling 73 said a path that cannot be made loud comes back to the
+      coordinator. Its own title is the rule: a refusal never ends as an ANSWER (a value, a plan, a document nothing
+      checks). The lead stops only for that. A refusal that ends as another error's words, or as no response, is an
+      error-only difference: listed by name on the coordinator's authority, pinned by a test where it can be driven
+      (`SwapRefusalReadPathsTest`).
+    - **The class each SQL area is thrown with** (`LiteSwapRefusal.Thrown`: `MAINS`, `JDK`, `PAST_EVERY_CATCH`).
+      Landing: the JDK's `UnsupportedOperationException`. Measured with the sql swap and the tap over the 13 targets
+      of main's that held a landing refusal, plus the server, edge and API targets (735 refusals, 647 stacks; not a
+      full suite): the only catch of main's that takes it is `LiteV1Api:578`, which keeps the words and the token;
+      main catches that class by name at three places (`SpecParser:1876`, `ModelComposer:159`, `Protocol:3985`), none
+      around a dialect call. Deployed views: `LiteSwapRefused`, an `Error`. Driven with the class flipped to
+      `UnsupportedOperationException`, `MappedProperties.of` (the `properties` request,
+      `wasm/.../planner/Boundary.java:966`) ANSWERED `[id]` on Postgres and DuckDB after `ClassSources:1786` dropped
+      the refusal; one answering door decides it. The price, listed by name: an HTTP route that plans a read of an
+      access point on a deployment with a history target gets no response (`LiteV1Api.answer:578` does not take an
+      `Error`, `JettyTransport$Routes.handle:384-397` closes the connection; the server's log has the refusal and its
+      token); pinned by `anHttpReadOfTheAccessPointIsAnsweredByNothing`. Deephaven: main's `NotImplementedException`,
+      as ruling 72 had it: no production path answers without the token; `//core:capability_matrix` builds and writes
+      `-` for Deephaven's 244 rows, and the only consumer of that document, `//docs:update_dialect_capability_test`,
+      is red on the difference and listed by name (`rdeps` of the rule: the other three tests read labels and class
+      paths, not the file). Account rights, deployed read and named rendering: unchanged. The parser areas:
+      `ParseException`, unchanged (3,433 refusals walked, every production catch keeps the words).
+    - **The oracle stores are re-frozen inside R3, not in R4.** The crates outside the two layers cannot be replayed
+      against the old pin's answers. The stores are taken from the pristine checkout of `e1ec68ff6f`, three dumps
+      each; an ask whose answer differs between any two runs is NOT frozen and is reported by store, with its cause
+      and main's source lines (so far: model 584, 306 more, SQL intermediate form 132, and the tap's own input set).
+      The causes are owed before R3 closes. `rust/BASELINE.tsv`, the swap references and the lists of ruled
+      differences stay in R4. Re-frozen so far: builtin, types, error, model, normalizer, names, front, SQL
+      intermediate form; open: element and typed (below), identity, plan, depth.
+    - **A list may change in R3 in two cases only.** A stale row leaves because main converged; or rows join an
+      EXISTING ruled class, error-only, with evidence per row. Each is named at the hand-back. A new class, or any
+      difference in an answer, is the coordinator's at R4. Accepted under it: the parser's suite list 41 to 60 (19
+      truncated texts of the retaken suite; same class, same words, main at the end of the last token and Rust at the
+      end of the input: ruling 18 part A), and the error catalog's port-only kinds 6 to 5 (main's
+      `CompileKind.java:121` holds `MISSING_PROPERTY_IN_HIERARCHY` at the tip). Not yet reviewed, on branches not yet
+      merged: the normalizer's list 1,093 to 537 and the names list re-keyed with 9 new rows. The JSON-source set
+      leaves the Rust normalizer with its record: main removed `synthJsonSourceMapping` and `withJsonIdentitySets` (0
+      uses at the tip).
+    - **Refused grammar in the native stores.** An input of a refused area is held by class and by a pinned count in
+      each differential (parser: 5,215 asks; accessor 1,162, `###Lakehouse` 3,371, a connection kind 647,
+      `###DataProduct` 35), never as a new listed row.
+    - **A run with the lid closed is void; the coordinator does not waive it.** The lid closed at 02:19:31 on
+      2027-01-02 (AC attached); the machine stayed in dark wake under `caffeinate` and processes ran, but the rule is
+      the owner's. Void: the parser-swapped suite P5 (one target lost to a timeout), and the three dumps behind store
+      commit `219dc7fcf4` (51 normalizer asks; the three are content-identical). Those store commits may be used on
+      scratch branches, flagged, and are frozen only when retaken non-void with identical hashes. Waiting on the lid:
+      P5, the SQL-swapped suite, the unset suite, the depth ladder, the identity and plan probes, and the
+      named-rendering re-count (ruling 72's stop at 50 is still neither tripped nor cleared). Put to the owner.
+    - **Main moved the writing of generated bodies into the type-checker (#742); put to the owner.** At the old pin
+      the normalizer wrote the statements of the functions a mapping, an association or a view generates. At the tip
+      `FunctionBody.Generated` is a `compiler.spec.BodyWriter`: `write(BodyBuilder)` answers a `TypedSpec`, run by
+      `SpecCompiler.compile`, so the body is written and typed in one walk and exists in no untyped form.
+      `BodyBuilder` is built on the type-checker (`compiler/spec`: 253 files, 46,678 lines), which is the
+      compiler+plan gate. The lead's provisional course: the stores of the normalizer and of the element layer hold a
+      marker in place of the body; the old pin's body-writing Rust is parked (36 modules, 326 items, 8,837 lines;
+      compiling, unreached, in commits of its own). That departs from the letter of ruling 72 ("replayed now, not
+      parked"); the other course pulls the type-checker forward across a gate. The coordinator's conditions on the
+      provisional course, whatever the owner answers: (1) the marker carries what main's normalizer still decides and
+      that can be read without the type-checker (the writer's kind under a stable name, `BodyWriter.after()`, a record
+      writer's components such as `SetWriter`'s `extended` and `mapped` and the view writer's `name`, `ones` and what
+      it reads, and the exception of `LiftedViews.unwritten`), and Rust produces it live; the bare `{"@":"Generated"}`
+      of commit `789e95f4fd` holds none of that; (2) the typed store is frozen with the bodies, from non-void runs,
+      before R3 closes; (3) the row stays open past R3 (T14, beside T10) and is named in R3's end criterion; (4) the
+      parked code is listed per function against main's writer site.
+    - **Order and limits.** The crates outside the two layers started before the swapped suites of R3 (they sit behind
+      the merge of the SQL passes): accepted. After the file-table exhaustion of 2027-01-01 15:34 (`kern.maxfiles`,
+      which ended every Bazel server on the machine): one full suite at a time while helpers build. Free disk fell
+      from 97 to 75 GiB in 3.5 hours: below 50 no new compile wave or output base, below 35 compile work stops and the
+      lead hands back; nothing is deleted but a helper's own scratch.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
