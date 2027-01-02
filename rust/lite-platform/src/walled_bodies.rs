@@ -167,6 +167,15 @@ fn build() -> LinkedMap<JStr, Wall> {
              value, eq its type and its value",
         );
     }
+    // an execution environment's runtime components (main's 2026-12-24, #532; main e1ec68ff6f): a runtime made of a
+    // model connection and another runtime when the query runs, by two functions lite does not have; from() refuses
+    // them by name
+    put(
+        "meta::legend::service::metamodel::SingleExecutionParameters$prop$rebuildRuntime".to_owned(),
+        CANNOT_IMPLEMENT,
+        "an execution environment's runtimeComponents: a runtime merged while the query runs (mergeRuntimes, \
+         getRuntimeWithModelQueryConnection) -- not modeled",
+    );
     reasons
 }
 
