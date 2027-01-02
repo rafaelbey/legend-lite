@@ -43,7 +43,7 @@
 # over the whole set: their first 87,564 lines are the re-freeze's, byte for byte, and the supplement's moved nothing.
 # lite-builtin's door agrees on every ask: 87,594 of 87,594. The archived texts cover the supplement's asks. Previous
 # SHA-256 of answers.tsv: 9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085.
-answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 87,630 lines; at the end); re-frozen 2026-12-21 from pristine main, stage G G4 (87,630 lines; at the stage G section)	3133378e45e621fc88e5560855f6ab24f0b81421fd032e4fd49ebcfb1cc93e8a
+answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 87,630 lines; at the end); re-frozen 2026-12-21 from pristine main, stage G G4 (87,630 lines; at the stage G section)	18766ad97ed0aedf3084eaef749a6e5da86c0498fceaf0229fb6486db73853fa
 attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	969c541d3933db3e623fae3107bfb918c1acfcd87f7639c44161747b09a3510c
 # THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage
 # B, part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ModelAnswers re-run at the head d2fa16be42 (the model package and the text's door as the merge of main at 8d6bc27c5,
@@ -127,3 +127,27 @@ attribution-2026-12-20-stageE-model.tsv	the stage E re-freeze's moved keys, by t
 # /Users/cocobey73/.local/legend-lite/oracle-archive/model-texts-main-2026-12-21-stageG.jsonl.zst (41,938,142 bytes), `zstd -d --long=27`, SHA-256 in
 # model-texts-main-2026-12-21-stageG.sha256; the port's texts are stage E's archive. Previous SHA-256: answers.tsv 57694b8cc771896c8dbc6f6603857f26847ad68940e51eafaabe07389252c18e.
 listed-differences.tsv	stage G G4: every ask where lite-builtin's door answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause (the front list's row); read by the model differential (plain text: its own SHA-256)	7ab8bb1d0d1ffbf8b48f4b4bdc59274de6427f6cf007954d607c8efa95f1638f
+# THE RESYNC WITH MAIN AT e1ec68ff6f (stage R, R3 step "stores"). RE-FROZEN 2027-01-01 (the coordinator's ruling of
+# 2027-01-01: every oracle store re-frozen on main at the tip before the replay is graded; the stores helper):
+# ModelAnswers on MAIN'S JARS AT e1ec68ff6f (pristine ~/.local/legend-lite/mainR-base, nothing edited; the jar
+# snapshot port-scratch/stageR/helpers3/inputs/jars; the flag //core_rust:swap unset, no FFI library; JDK
+# 25.0.4+7-LTS), the dumper as committed at 0c85abe0bd, THREE full runs in three fresh JVMs (stores/dumps/modelA, B,
+# C): byte-identical, 87,630 asks (74,375 answered, 13,255 errors). RUN-DEPENDENT ASKS ARE LEFT OUT: main's answer of
+# a text holding an ###ExternalFormat Binding is not the same in every JVM -- model/ModelFromProtocol.java:204 builds
+# the Binding's fields with Map.of of three entries, whose iteration order is per JVM (ImmutableCollections' salt);
+# GenericSectionElementDefinition keeps it and the codec writes a map in iteration order (the codec is NOT changed to
+# sort maps: the brief's rule; the Rust twin needs a rule for it). The three full runs AGREED BY CHANCE (three JVMs
+# can share an order); the asks were found by re-asking the 314 texts holding an ###ExternalFormat section in six more
+# fresh JVMs one after another (port-scratch/stageR/helpers3/stores/runs/unst) and by the inputs helper's full run of
+# the same day. answers.tsv: 87,630 lines = 28,713 identical + 58,276 moved A->A + 9 E->A + 48 E->E + 584 UNSTABLE
+# (195 texts x 3 dialects, one of the 585 the same in every run; over the runs in evidence each shows four hashes). An
+# unstable ask KEEPS ITS LINE, `dialect, NOT-FROZEN:unstable, A`: the file stays in step with the questions and the
+# marker is never a hash, so //rust/lite-builtin:model_differential_test counts it among its differences until the
+# codec and its Rust twin agree on a map's order. Listed: UNSTABLE-2027-01-stageR.tsv (file, text sha, dialect, the
+# hashes seen, cause class, main's source line). Moved lines by category: attribution-2027-01-stageR.tsv; the cause is
+# READ (main's diff 5947f98e7b..e1ec68ff6f of model/, parser/, door/, protocol/: ParsedModel's records changed shape),
+# so all 58,333 moved keys are UNATTRIBUTED to a source line. NOTHING REMOVED (the asks are the questions' pmcd asks,
+# unchanged). SHA-256 18766ad97ed0aedf3084eaef749a6e5da86c0498fceaf0229fb6486db73853fa; 1,325,536 bytes compressed
+# (zstd -19 --long=27). listed-differences.tsv is NOT touched (R4's).
+UNSTABLE-2027-01-stageR.tsv	the stage R re-freeze's run-dependent asks, left out: file, ask key, the differing hashes seen, cause class, main's source line; 584 rows (plain text: its own SHA-256)	dee5fea41ca887c36813bc71caf1bd15ac5dc8da82094bf4c1e17e5e4289469d
+attribution-2027-01-stageR.tsv	the stage R re-freeze's lines by category against the pin's file: file, category, keys, cause (read), example key (plain text: its own SHA-256)	9bef8b140597a057133c654966bf1a05a1273527b108256220fd6e265e63a353
