@@ -45,7 +45,7 @@ catalog.tsv	27 compile kinds, main's: name, ErrorCode.qualified, COMPILING|RUNNI
 # its line and cause, and //rust/lite-error:catalog_differential_test holds it (identical 27 + listed 6 == 33; an
 # unlisted kind, a listed line Rust does not write, a stale row or a row never met is red).
 # Previous SHA-256: catalog.tsv bbaf083f438fa126ed1f9c2fdc355d3d9158398741fa5e95260791fbe5e27b16.
-listed-differences.tsv	stage G G4: the port's six compile kinds main's Java does not have: file, kind, class, cause, the kind's line as lite-error writes it; read by the catalog differential (plain text: its own SHA-256)	c9c2cf80f86d8807351337bc6ec9167b9513dafd95abcec428ff3f26a64944e9
+listed-differences.tsv	the port's five compile kinds main's Java does not have (six at stage G G4; MISSING_PROPERTY_IN_HIERARCHY is main's own kind at e1ec68ff6f and left the list, stage R R3): file, kind, class, cause, the kind's line as lite-error writes it; read by the catalog differential (plain text: its own SHA-256)	1744ce3243751d093828631f2801c3aba61bea976fb2477ca5b8fb2010d5eb87
 # THE RESYNC WITH MAIN AT e1ec68ff6f (stage R, R3 step "stores"). RE-FROZEN 2027-01-01 (the coordinator's ruling of
 # 2027-01-01: every oracle store re-frozen on main at the tip before the replay is graded; the stores helper):
 # ErrorCatalog on MAIN'S JARS AT e1ec68ff6f (pristine ~/.local/legend-lite/mainR-base, detached e1ec68ff6f, nothing
