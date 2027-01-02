@@ -191,7 +191,7 @@ fn a_legacy_tds_is_a_table_told_by_its_raw_class() {
     // one already of that class is itself; one of another TDS class is re-carried
     assert!(matches!(
         tds.legacy_tds_of(&cx, platform::TABULAR_DATA_SET),
-        Type::GenericType(again) if std::ptr::eq(again, g)
+        Type::GenericType(again) if same(&again, &g)
     ));
     assert_eq!(table_tds.legacy_tds_of(&cx, platform::TABULAR_DATA_SET), tds);
     // back as a Relation's; any other type as it is

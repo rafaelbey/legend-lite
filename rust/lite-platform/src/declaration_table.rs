@@ -393,7 +393,7 @@ mod tests {
         on_stack(|| {
             let t = DeclarationTable::catalog();
             assert_eq!(t.size(), lite_builtin::pure::catalog().all().len());
-            assert!(Arc::ptr_eq(t, DeclarationTable::catalog()));
+            assert!(lite_base::same(t, DeclarationTable::catalog()));
             assert!(matches!(
                 t.get(&id(UPPER_ID)),
                 Some(Function::NativeFunctionDefinition(_))

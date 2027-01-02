@@ -138,8 +138,8 @@ pub(crate) mod testing {
     /// Java's `assertSame`: the one record, not an equal one.
     fn same(a: &Function, b: &Function) -> bool {
         match (a, b) {
-            (Function::FunctionDefinition(a), Function::FunctionDefinition(b)) => Arc::ptr_eq(a, b),
-            (Function::NativeFunctionDefinition(a), Function::NativeFunctionDefinition(b)) => Arc::ptr_eq(a, b),
+            (Function::FunctionDefinition(a), Function::FunctionDefinition(b)) => lite_base::same(a, b),
+            (Function::NativeFunctionDefinition(a), Function::NativeFunctionDefinition(b)) => lite_base::same(a, b),
             _ => false,
         }
     }
