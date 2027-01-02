@@ -58,6 +58,25 @@ final class RecordCodec {
         return out.toString();
     }
 
+    /**
+     * The codec ITSELF could not write a value: a type it has no rule for, a component it cannot read. The dumper's
+     * failure, never main's answer -- an {@link Error}, so that no dumper's {@code catch (RuntimeException ...)} around
+     * main's own refusals takes it for one and writes it as an error row (stage R, R3: at main e1ec68ff6f
+     * NormalizerAnswers wrote "E java.lang.IllegalArgumentException" for every model whose NormalizedModel holds a
+     * MappingNormalizer.LegacyExpansion, a re-freeze would have frozen them). A run that meets one fails, or lists
+     * the ask and leaves it out where the dumper has a switch for it ({@code NormalizerAnswers}).
+     */
+    static final class Unwritable extends Error {
+        Unwritable(String message, Throwable cause) {
+            super(message, cause);
+        }
+
+        /** The reason without a lambda's run-specific class suffix. */
+        String reason() {
+            return getMessage().replaceAll("\\$\\$Lambda[^ ]*", "\\$\\$Lambda");
+        }
+    }
+
     private void value(StringBuilder out, Object o, Type declared) {
         if (o == null) {
             out.append("null");
@@ -137,8 +156,8 @@ final class RecordCodec {
         } else if (o.getClass().isRecord()) {
             record(out, (Record) o, exact);
         } else {
-            throw new IllegalArgumentException("the record codec has no rule for " + o.getClass().getName()
-                    + " (declared " + declared.getTypeName() + ")");
+            throw new Unwritable("the record codec has no rule for " + o.getClass().getName()
+                    + " (declared " + declared.getTypeName() + ")", null);
         }
     }
 
@@ -181,7 +200,7 @@ final class RecordCodec {
             try {
                 v = c.getAccessor().invoke(r);
             } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("cannot read " + tag + "." + c.getName(), e);
+                throw new Unwritable("cannot read " + tag + "." + c.getName(), e);
             }
             value(out, v, c.getGenericType());
         }

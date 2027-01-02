@@ -132,6 +132,11 @@ public final class NormalizerAnswers {
                 run(out, questions, t, l);
             } catch (Exception e) {
                 failed[0] = e;
+            } catch (Error e) {
+                // an Error on the worker (RecordCodec.Unwritable; a stack overflow outside an ask) ends the run as a
+                // failure too: before stage R the thread died and main exited 0 over a cut-short file
+                e.printStackTrace();
+                failed[0] = new IllegalStateException("the run died on " + e, e);
             }
         }, "normalizer-answers", 1L << 30);
         th.start();
@@ -179,7 +184,11 @@ public final class NormalizerAnswers {
         try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8);
                 BufferedWriter gw = Files.newBufferedWriter(Path.of(out + ".tags"), StandardCharsets.UTF_8);
                 BufferedWriter tw = texts == null ? null
-                        : Files.newBufferedWriter(texts.resolve("forms.jsonl"), StandardCharsets.UTF_8)) {
+                        : Files.newBufferedWriter(texts.resolve("forms.jsonl"), StandardCharsets.UTF_8);
+                // -Dnormalizer.unwritable=report: an ask the record codec cannot write (RecordCodec.Unwritable) goes
+                // to OUT.unwritable.tsv (sha, dialect, reason) and is left out of OUT; unset, the run fails on it
+                BufferedWriter uw = !"report".equals(System.getProperty("normalizer.unwritable")) ? null
+                        : Files.newBufferedWriter(Path.of(out + ".unwritable.tsv"), StandardCharsets.UTF_8)) {
             for (Path q : questions) {
                 try (BufferedReader in = Files.newBufferedReader(q, StandardCharsets.UTF_8)) {
                     for (String line = in.readLine(); line != null; line = in.readLine()) {
@@ -200,7 +209,20 @@ public final class NormalizerAnswers {
                             }
                             asks++;
                             CURRENT[0] = sha + " " + dialect.name();
-                            String form = form(parsed, codec);
+                            String form;
+                            try {
+                                form = form(parsed, codec);
+                            } catch (RecordCodec.Unwritable e) {
+                                // the codec's own failure is not main's answer: the run fails, or (the switch) the
+                                // ask is listed with the reason and LEFT OUT of the answers -- never an error row
+                                if (uw == null) {
+                                    throw e;
+                                }
+                                uw.write(sha + "\t" + dialect.name() + "\t" + e.reason() + "\n");
+                                count("unwritable:" + e.reason().replaceAll(" \\(declared .*", ""));
+                                ASK_TAGS.clear();
+                                continue;
+                            }
                             w.write(sha + "\t" + dialect.name() + "\t" + hash(md, form) + "\n");
                             for (Map.Entry<String, Set<String>> m : ASK_TAGS.entrySet()) {
                                 gw.write(sha + "\t" + dialect.name() + "\t" + m.getKey() + "\t"

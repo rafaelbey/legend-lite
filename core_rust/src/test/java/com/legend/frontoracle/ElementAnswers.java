@@ -293,6 +293,11 @@ public final class ElementAnswers {
                 run(out, questions, t, l);
             } catch (Exception e) {
                 failed[0] = e;
+            } catch (Error e) {
+                // an Error on the worker (RecordCodec.Unwritable; a stack overflow outside an ask) ends the run as a
+                // failure too: before stage R the thread died and main exited 0 over a cut-short file
+                e.printStackTrace();
+                failed[0] = new IllegalStateException("the run died on " + e, e);
             }
         }, "element-answers", 1L << 30);
         th.start();

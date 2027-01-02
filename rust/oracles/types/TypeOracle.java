@@ -424,8 +424,9 @@ public final class TypeOracle {
             line("string.isRelationalConnectionClass", q, answer(() -> PlatformTypes.isRelationalConnectionClass(s)));
             line("string.relationalConnectionSimpleName", q,
                     answer(() -> PlatformTypes.relationalConnectionSimpleName(s)));
-            line("string.isModelChainConnection", q, answer(() -> PlatformTypes.isModelChainConnection(s)));
-            line("string.isJsonModelConnection", q, answer(() -> PlatformTypes.isJsonModelConnection(s)));
+            // main at e1ec68ff6f (stage R) has no PlatformTypes.isModelChainConnection / isJsonModelConnection (a
+            // runtime's model connections are read by ExecutionContext's reader: main 1001ea24c0, 40c664315c): the two
+            // rows are no longer asked. Its new isModelConnection(String) is not asked yet (the re-freeze's call).
             line("string.isPlus", q, answer(() -> PlatformTypes.isPlus(s)));
             line("string.isVerdictFunction", q, answer(() -> PlatformTypes.isVerdictFunction(s)));
             line("string.isPostProcessorConfigProperty", q, answer(() -> PlatformTypes.isPostProcessorConfigProperty(s)));

@@ -187,8 +187,15 @@ public final class OpsArms {
             unmapped.removeAll(METHODS.keySet());
             Set<String> gone = new TreeSet<>(METHODS.keySet());
             gone.removeAll(mains);
-            throw new IllegalStateException("main's SqlDialect is not the table's: unmapped " + unmapped + ", gone "
-                    + gone);
+            String text = "main's SqlDialect is not the table's: unmapped " + unmapped + ", gone " + gone;
+            // STAGE R (the resync with main at e1ec68ff6f, R3): before the re-freeze maps main's new members, the
+            // frozen lines are answered again with -Dopsarms.unmapped=report, which prints the list and goes on. Never
+            // for `make`: the table is what `make` writes lines for.
+            if ("report".equals(System.getProperty("opsarms.unmapped"))) {
+                System.err.println("REPORT (not an error, -Dopsarms.unmapped=report): " + text);
+                return;
+            }
+            throw new IllegalStateException(text);
         }
     }
 
@@ -197,6 +204,9 @@ public final class OpsArms {
     // ==================================================================
 
     public static void main(String[] args) throws Exception {
+        if (args[0].equals("make") && System.getProperty("opsarms.unmapped") != null) {
+            throw new IllegalArgumentException("make writes the table's lines: it takes no -Dopsarms.unmapped");
+        }
         checkMethods();
         switch (args[0]) {
             case "make" -> make(Path.of(args[1]));
@@ -287,10 +297,21 @@ public final class OpsArms {
     static void answerAgain(Path in, Path out) throws IOException {
         int n = 0;
         int same = 0;
+        int unaskable = 0;
+        BufferedWriter u = null;
         try (BufferedReader r = Files.newBufferedReader(in, StandardCharsets.UTF_8);
                 BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
             for (String l = r.readLine(); l != null; l = r.readLine()) {
                 Json.Obj o = (Json.Obj) Json.parse(l, DEEP);
+                String why = unaskable(o.getString("op"), o.get("mir"));
+                if (why != null) {
+                    if (u == null) {
+                        u = Files.newBufferedWriter(Path.of(out + ".unaskable.jsonl"), StandardCharsets.UTF_8);
+                    }
+                    u.write("{\"reason\":" + Json.toCompact(why) + ",\"line\":" + l + "}\n");
+                    unaskable++;
+                    continue;
+                }
                 String again = line(o.getString("dialect"), Json.toCompact(o.get("config")), o.getString("op"),
                         o.get("mir"), rawMir(l));
                 w.write(again);
@@ -301,7 +322,34 @@ public final class OpsArms {
                 }
             }
         }
-        System.out.println("OpsArms answer: " + n + " lines, " + same + " as they were, " + (n - same) + " moved");
+        if (u != null) {
+            u.close();
+        }
+        System.out.println("OpsArms answer: " + n + " lines, " + same + " as they were, " + (n - same) + " moved"
+                + (unaskable == 0 ? "" : "; " + unaskable + " NOT ASKABLE of this main, left out (" + out
+                        + ".unaskable.jsonl)"));
+    }
+
+    /** STAGE R (R3): why this main cannot be asked {@code op} of {@code mir}, or null. A member whose parameters are not
+     *  the frozen input's has NO answer of main's for it: such a line is left out of an answered file and written beside
+     *  it ({@code OUT.unaskable.jsonl}) -- the dumper's own "X has no readsStored" was frozen as main's refusal
+     *  otherwise (at e1ec68ff6f {@code readsStored} takes {@code (NameQuoting named, ColumnType t)}; the frozen inputs
+     *  are a column type alone). */
+    static String unaskable(String op, Json.Node mir) {
+        if (op.equals("readsStored") && !(mir instanceof Json.Obj o && o.getOr("named", null) != null)
+                && !declares(com.legend.sql.dialect.AnsiSqlRenderer.class, "readsStored", SqlDdl.ColumnType.class)) {
+            return "readsStored takes (NameQuoting, ColumnType) at this main: an input with no `named` cannot be asked";
+        }
+        return null;
+    }
+
+    static boolean declares(Class<?> c, String name, Class<?>... types) {
+        try {
+            c.getDeclaredMethod(name, types);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
     }
 
     static String line(String dialect, String config, String op, Json.Node mir, String mirText) {
@@ -394,8 +442,19 @@ public final class OpsArms {
                 }
                 yield d.copySelectList(cs);
             }
-            case "readsStored" -> protectedCall(d, "readsStored", new Class<?>[] {SqlDdl.ColumnType.class},
-                    MirJson.readColumnType(obj(mir)));
+            case "readsStored" -> {
+                if (obj(mir).getOr("named", null) == null) {
+                    yield protectedCall(d, "readsStored", new Class<?>[] {SqlDdl.ColumnType.class},
+                            MirJson.readColumnType(obj(mir)));
+                }
+                // main at e1ec68ff6f: (NameQuoting named, ColumnType t); the input {"named":{schema,table[,in]},"type":..}
+                Json.Obj q = obj(mir).getObj("named");
+                Json.Node in = q.getOr("in", null);
+                yield protectedCall(d, "readsStored", new Class<?>[] {NameQuoting.class, SqlDdl.ColumnType.class},
+                        new NameQuoting(q.getBool("schema"), q.getBool("table"), in instanceof Json.Obj io
+                                ? new NameQuoting.Catalog(io.getString("name"), io.getString("schema")) : null),
+                        MirJson.readColumnType(obj(mir).getObj("type")));
+            }
             case "host.openDatabase" -> d.hostOperations().openDatabase(string(mir));
             case "host.useDatabase" -> d.hostOperations().useDatabase(string(mir));
             case "host.closeDatabase" -> d.hostOperations().closeDatabase(string(mir));
