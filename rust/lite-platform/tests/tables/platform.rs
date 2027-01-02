@@ -188,7 +188,7 @@ fn implementation_enums(out: &mut Out) {
 fn with_body(
     f: &FunctionDefinition,
     parameters: Arc<[Arc<FunctionDefinitionParameterDefinition>]>,
-    body: Arc<[lite_model::protocol::ValueSpecification]>,
+    body: lite_model::FunctionBody,
 ) -> Arc<FunctionDefinition> {
     Arc::new(FunctionDefinition {
         parameters,
@@ -259,7 +259,7 @@ fn platform_pure_section(out: &mut Out) {
         .map(|(_, f)| f)
         .collect();
     for (k, f) in sys.iter().enumerate() {
-        adopt(out, "bodiless", k, &with_body(f, f.parameters.clone(), empty()), f);
+        adopt(out, "bodiless", k, &with_body(f, f.parameters.clone(), lite_model::FunctionBody::of(empty())), f);
         if let Some(last) = f.parameters.last() {
             let mut ps: Vec<Arc<FunctionDefinitionParameterDefinition>> = f.parameters.to_vec();
             let renamed = Arc::new(FunctionDefinitionParameterDefinition {
