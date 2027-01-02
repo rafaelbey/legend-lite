@@ -841,8 +841,10 @@ junit_test(
 # (UserCallInliner.java:1049), the column-lineage scan (PlanAllocations.java:363), a class-typed graph leaf
 # (GraphEmission.java:1511), a subclass's mapping (ClassSources.java:1786), on a history target whose read meets the
 # area deployed-views (Postgres, DuckDB) or deephaven. Thrown as main's NotImplementedException each ended without its
-# census token (measured 2027-01-01); thrown as LiteSwapRefused it reaches the caller with it. The SQL selection always:
-# the layer first, the shadows ahead of core, whatever the flag.
+# census token (measured 2027-01-01), as another refusal's words, never as an answer; deployed-views, thrown as
+# LiteSwapRefused, reaches the caller with it; deephaven keeps main's class (rulings 72, 73) and the test holds only
+# that it ends as a refusal. The SQL selection always: the layer first, the shadows ahead of core, whatever the flag
+# (under the parser selection its model text meets the ###Lakehouse refusal instead).
 junit_test(
     name = "sql_refusal_read_paths_test",
     size = "small",

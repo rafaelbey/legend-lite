@@ -79,7 +79,7 @@ class SqlResyncShadowTest {
 
     /** The areas thrown as {@link LiteSwapRefused}, an {@code Error} no catch of main's turns into a value (ruling
      *  73); the others arrive as main's own {@link NotImplementedException}. */
-    private static final Set<String> PAST_EVERY_CATCH = Set.of("deephaven", "landing", "deployed-views");
+    private static final Set<String> PAST_EVERY_CATCH = Set.of("landing", "deployed-views");
 
     /** The one wording (stageR/helpers2/COMMON.md), its census token byte-exact, thrown in its area's class. */
     private static Throwable refused(String area, int ruling, Executable asked, String about) {
@@ -140,7 +140,7 @@ class SqlResyncShadowTest {
     void mainsDeephavenIsRefusedWhereItIsMade() {
         refused("deephaven", 71, Deephaven::new, "new Deephaven()");
         refused("deephaven", 71, () -> Databases.dialect(DatabaseType.Deephaven), "Databases.dialect(Deephaven)");
-        LiteSwapRefused e = assertThrows(LiteSwapRefused.class, Deephaven::new);
+        NotImplementedException e = assertThrows(NotImplementedException.class, Deephaven::new);
         assertTrue(e.getMessage().startsWith("the dialect com.legend.sql.dialect.Deephaven, which main's Java renderer"
                 + " base renders"), e.getMessage());
         // every other database type is answered or refused as main answers or refuses it: none by this refusal

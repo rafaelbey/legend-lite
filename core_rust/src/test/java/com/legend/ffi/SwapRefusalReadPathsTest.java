@@ -100,8 +100,15 @@ class SwapRefusalReadPathsTest {
                 """.formatted(history));
     }
 
-    /** The refusal, with {@code token}, reaches whoever asked, in the class no catch of main's takes. */
+    /** The refusal reaches whoever asked. An area thrown past every catch ({@code deployed-views}) arrives as {@link
+     *  LiteSwapRefused} with {@code token}. {@code deephaven} keeps main's NotImplementedException (rulings 72, 73): on
+     *  these paths it ends as a refusal too, never as an answer, but a catch of main's may have replaced its words by
+     *  another refusal's (measured, said at each shape), so only the class is held. */
     private static void refusedWithItsToken(String token, String shape, Runnable asked) {
+        if (token.equals(OF_DEEPHAVEN) && !LiteSwapRefusal.Area.DEEPHAVEN.pastEveryCatch()) {
+            assertThrows(com.legend.error.NotImplementedException.class, asked::run, shape);
+            return;
+        }
         LiteSwapRefused refused = assertThrows(LiteSwapRefused.class, asked::run, shape);
         assertTrue(refused.getMessage().contains(token), shape + ": " + refused.getMessage());
     }
@@ -110,10 +117,12 @@ class SwapRefusalReadPathsTest {
         Compiler.query(ctx, query).plan("t::On").sql();
     }
 
-    /** The areas these paths stand on are thrown past every catch: the premise of each assertion below. */
+    /** The premise of each assertion below: {@code deployed-views} is thrown past every catch; {@code deephaven} is
+     *  main's NotImplementedException (the coordinator's default of ruling 73; flipping it makes every Deephaven arm
+     *  below hold the token too). */
     @Test
-    void theAreasOnThesePathsAreThrownPastEveryCatch() {
-        assertEquals(List.of(true, true), List.of(LiteSwapRefusal.Area.DEPLOYED_VIEWS.pastEveryCatch(),
+    void theAreasOnThesePathsAreThrownAsRuled() {
+        assertEquals(List.of(true, false), List.of(LiteSwapRefusal.Area.DEPLOYED_VIEWS.pastEveryCatch(),
                 LiteSwapRefusal.Area.DEEPHAVEN.pastEveryCatch()));
     }
 

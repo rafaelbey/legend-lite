@@ -41,8 +41,11 @@ public final class LiteSwapRefusal {
 
     /** An area of the SQL selection's refusals: its census token's name and the ruling that refuses it. */
     public enum Area {
-        /** Main's Deephaven dialect and what only it builds. */
-        DEEPHAVEN("deephaven", 71, true),
+        /** Main's Deephaven dialect and what only it builds. Main's own class (rulings 72 and 73: it keeps
+         *  NotImplementedException unless a production path ANSWERS without the token; none was found: driven in
+         *  {@code SwapRefusalReadPathsTest}, three catches of main's replace it by another refusal's words on a
+         *  deployment whose history target is a Deephaven connection, which main's own query door cannot plan). */
+        DEEPHAVEN("deephaven", 71, false),
         /** The landing of batches: {@code batchLanding}, {@code icebergLanding}, {@code landingInACatalog},
          *  {@code signsIn}. */
         LANDING("landing", 71, true),
