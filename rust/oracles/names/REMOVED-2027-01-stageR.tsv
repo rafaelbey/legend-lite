@@ -1,0 +1,101 @@
+# Stage R (the resync with main at e1ec68ff6f), R3 step "stores", 2027-01-01: the names re-freeze.
+# Keys of the pin's store that main at the tip no longer answers: file, key..., the pin's answer.
+calls.tsv	exact	meta::legend::lite::legacyLocalProperty	2	357b49dc7985b8bb893c53c68d66976d05e30a72fff6cfe8f43b03d5666f496d
+calls.tsv	platform	legacyLocalProperty	0	90e95bd82a08c0b3c4dc1a60b216241afe740e4766aabe28f16c461d4b174b8a
+calls.tsv	platform	legacyLocalProperty	1	99d927f14bfccd0cec9e8ab0e7e95d5068b2009e1ce09c1a43b93092c1528ee5
+calls.tsv	platform	legacyLocalProperty	2	e011033d3301e13333a98ec9e4d080e7dcea47b6cf8d9372cb7e9f88959a130d
+calls.tsv	platform	legacyLocalProperty	3	7e4c64759d113c9ba359d11f3f3b67044da1a2e7135dcb27f864a112dfb2e5e1
+calls.tsv	platform	legacyLocalProperty	4	c8d732bba3c06f656b2cccd825c99a08d0a54a08fbfd1093c9a8aedb95f1e653
+calls.tsv	platform	legacyLocalProperty	5	efff9e7560c909e67c03b0a360e8803d3c610e13931498672c85ec7def37272e
+calls.tsv	platform	legacyLocalProperty	6	722a21822b4e3b0e150f3fb50b97a0de8cce84ff5ea72a75fd7c60536b42d65a
+calls.tsv	platform	legacyLocalProperty	7	f87359f839ec7b47e54276c7f88c91477ba14c0de53cca76787b6beb40bca0cd
+calls.tsv	platform	legacyLocalProperty	8	1299b67754674f26c7dd9ce7ac90bb3f987e6a6c7a8fbaad2dd57a8c8b80037b
+calls.tsv	infixRun	legacyLocalProperty	2	286cf2a97bb136274a276f2afe9f515e102eb68efe8531eabff230b7064a8283
+calls.tsv	among	month	meta::pure::functions::date::month	1	8d14c13651fe6e2628b9ad39517e31a36b9db357f0fb45aea50af4e23b58903b
+calls.tsv	infixRunAmong	month	meta::pure::functions::date::month	1	0042aa6408c9b9f8bcccfe2b7dd81c6b490ac39dff992d15863028a45c3f5132
+calls.tsv	among	month	meta::pure::functions::date::month	2	2061c3e72c258a3b1d22b0f26cc6fe682e5fe9f230483bccd5f9288841731c16
+calls.tsv	infixRunAmong	month	meta::pure::functions::date::month	2	230b2a3680aadf782772bc9b187f69980b4637ac1cc0704ce660c18c08506004
+calls.tsv	among	month	meta::pure::functions::date::month	3	0363b0897f1d704daba4fbf1405aa77731d870feb7ea8d30da12fed5fc28c03e
+calls.tsv	infixRunAmong	month	meta::pure::functions::date::month	3	d9e27331b6f5380fc10842cc5a792ee6501c2b867dc56f53ff66f2dcd05802e2
+calls.tsv	among	quarter	meta::pure::functions::date::quarter	1	4bdb8c36222ffe0abae851fc9afab1446963d017b106446507993083ec529f9f
+calls.tsv	infixRunAmong	quarter	meta::pure::functions::date::quarter	1	174d1984e7533089e9e983b881e706ef7170e361466f757ccaf7fa2e08c77fb7
+calls.tsv	among	quarter	meta::pure::functions::date::quarter	2	8266ae1dc9066156f9d20c9a1fc6edd1521f73e35d178f2847060d59056b1de1
+calls.tsv	infixRunAmong	quarter	meta::pure::functions::date::quarter	2	cad671faeb627a075450d7c0d3a3eb7dc994ac20ec2ba9a064583329d549ff88
+calls.tsv	among	quarter	meta::pure::functions::date::quarter	3	05b23bacdc9732d16e2b24d993acd46d10e6076fdc20715ede58e184616f7757
+calls.tsv	infixRunAmong	quarter	meta::pure::functions::date::quarter	3	3015d1a2b2f3ea944f4d8dd2df1e6f2880c2b1b58fe42d149101e822fafce3fa
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		0	d0ceffecae9f5f4185e364f6f69b28a01e4fcba4229919f7ee8915314d709d21
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		1	5ffe7592d7a1fcb740d22b21560c738e619e242e349dd60686261c60b5631cb2
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		get	1	5ffe7592d7a1fcb740d22b21560c738e619e242e349dd60686261c60b5631cb2
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	0	8b4718e04bdc8fb9e57593d06b55bb70a2bda82124d7df9c2769f15cb4556acf
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	1	2a766e6d7c65bf997408705b647c85041aed668c92e2da806befa0ca65bbeebe
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	get	1	2a766e6d7c65bf997408705b647c85041aed668c92e2da806befa0ca65bbeebe
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		0	e460e989158824e5cfb584d158b4eac9d17b3c1e266fa06046783e92ac16042f
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		1	3bfdb37462e4e87d89aef22ffab923004da414a077eb760f8f5f49212417b15a
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		get	1	5ffe7592d7a1fcb740d22b21560c738e619e242e349dd60686261c60b5631cb2
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	0	9ff3d35cf2aa88e2f13f81d5d65fe8cfaff628651b8dfd1bb419385598362683
+calls.tsv	like	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	1	b6ae97f93522d0dbf70d3f189fcc69cec95ec1abebb5e3390e3b431ecae24fc1
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	0	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	get	1	2a766e6d7c65bf997408705b647c85041aed668c92e2da806befa0ca65bbeebe
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		0	d0ceffecae9f5f4185e364f6f69b28a01e4fcba4229919f7ee8915314d709d21
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		1	5ffe7592d7a1fcb740d22b21560c738e619e242e349dd60686261c60b5631cb2
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		2	e4d4a5f51d27849f33ee838d936d549b4a414a369dc621c66a1eafc247c1be1c
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		get	2	e4d4a5f51d27849f33ee838d936d549b4a414a369dc621c66a1eafc247c1be1c
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	0	8b4718e04bdc8fb9e57593d06b55bb70a2bda82124d7df9c2769f15cb4556acf
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	1	2a766e6d7c65bf997408705b647c85041aed668c92e2da806befa0ca65bbeebe
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	2	84fb816d8275f0da6f79f6dddffd12a320b4bb8473df4b315ba28c27e6de4a7a
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	get	2	84fb816d8275f0da6f79f6dddffd12a320b4bb8473df4b315ba28c27e6de4a7a
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		0	e460e989158824e5cfb584d158b4eac9d17b3c1e266fa06046783e92ac16042f
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		1	3bfdb37462e4e87d89aef22ffab923004da414a077eb760f8f5f49212417b15a
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		2	a51b083fd62bcc379d1e363c4eb5554442ff27f6b04de0c7bdd1ed8df747098f
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		get	2	e4d4a5f51d27849f33ee838d936d549b4a414a369dc621c66a1eafc247c1be1c
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	0	9ff3d35cf2aa88e2f13f81d5d65fe8cfaff628651b8dfd1bb419385598362683
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	1	b6ae97f93522d0dbf70d3f189fcc69cec95ec1abebb5e3390e3b431ecae24fc1
+calls.tsv	like	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	2	1b0a21ad9dceff22c0402e53b4a4d792388a43d3b7985ead8ef9cbfe5c07ed58
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	1	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	get	2	84fb816d8275f0da6f79f6dddffd12a320b4bb8473df4b315ba28c27e6de4a7a
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		1	5ffe7592d7a1fcb740d22b21560c738e619e242e349dd60686261c60b5631cb2
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		2	e4d4a5f51d27849f33ee838d936d549b4a414a369dc621c66a1eafc247c1be1c
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		3	643bc46e9e577f6bfea357b7eefeaf0527132cd31c5126cf3f31a78edc1c73a2
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		get	3	643bc46e9e577f6bfea357b7eefeaf0527132cd31c5126cf3f31a78edc1c73a2
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	1	2a766e6d7c65bf997408705b647c85041aed668c92e2da806befa0ca65bbeebe
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	2	84fb816d8275f0da6f79f6dddffd12a320b4bb8473df4b315ba28c27e6de4a7a
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	3	bec191c34943b3099db7a16155a948f5b3aafb40f509e2487a2287e080fd2046
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	get	3	bec191c34943b3099db7a16155a948f5b3aafb40f509e2487a2287e080fd2046
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		1	3bfdb37462e4e87d89aef22ffab923004da414a077eb760f8f5f49212417b15a
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		2	a51b083fd62bcc379d1e363c4eb5554442ff27f6b04de0c7bdd1ed8df747098f
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		3	6dc6711a3c7a3336b474ab80abd1b1294f54e3326f57460f022019d58654bd87
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		get	3	643bc46e9e577f6bfea357b7eefeaf0527132cd31c5126cf3f31a78edc1c73a2
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	1	b6ae97f93522d0dbf70d3f189fcc69cec95ec1abebb5e3390e3b431ecae24fc1
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	2	1b0a21ad9dceff22c0402e53b4a4d792388a43d3b7985ead8ef9cbfe5c07ed58
+calls.tsv	like	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	3	4d306bc2fa0001417af56791baa6344ee7e2c86c122271455a0a486b27a2e694
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	2	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	get	3	bec191c34943b3099db7a16155a948f5b3aafb40f509e2487a2287e080fd2046
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		2	e4d4a5f51d27849f33ee838d936d549b4a414a369dc621c66a1eafc247c1be1c
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		3	643bc46e9e577f6bfea357b7eefeaf0527132cd31c5126cf3f31a78edc1c73a2
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		4	4867c59f9383d3e6b212e82c8c8d786cbbea8e04bf1c7adea81268965948a4c8
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get		get	4	4867c59f9383d3e6b212e82c8c8d786cbbea8e04bf1c7adea81268965948a4c8
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	2	84fb816d8275f0da6f79f6dddffd12a320b4bb8473df4b315ba28c27e6de4a7a
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	3	bec191c34943b3099db7a16155a948f5b3aafb40f509e2487a2287e080fd2046
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	4	fcf18882a8aafd82e8e4832988785f8b674eb7d0c841a666da8b17e36e029fd1
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get	pcgxifo	get	4	fcf18882a8aafd82e8e4832988785f8b674eb7d0c841a666da8b17e36e029fd1
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		2	a51b083fd62bcc379d1e363c4eb5554442ff27f6b04de0c7bdd1ed8df747098f
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		3	6dc6711a3c7a3336b474ab80abd1b1294f54e3326f57460f022019d58654bd87
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		4	1856455169d2f1625d7d122de1749e4522a3cc1c59f981cb3b930183da42b986
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		ascending	1	ff5e8dc367c5635a56f248eb4c42b63a788a752d1e1e49a79bb5d3a38c18bf07
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get		get	4	4867c59f9383d3e6b212e82c8c8d786cbbea8e04bf1c7adea81268965948a4c8
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	2	1b0a21ad9dceff22c0402e53b4a4d792388a43d3b7985ead8ef9cbfe5c07ed58
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	3	4d306bc2fa0001417af56791baa6344ee7e2c86c122271455a0a486b27a2e694
+calls.tsv	like	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	4	c37958093858a6125fc0190f62190ee66a0266a37e481c7763c59d91e2bc9586
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	ascending	1	a22be942a410501eb7b01ecb2305922c1ecb76fa38427ce43d2168c0780c3074
+calls.tsv	renamed	get	3	meta::pure::functions::collection::get,meta::pure::functions::variant::navigation::get,other::pkg::get	pcgxifo	get	4	fcf18882a8aafd82e8e4832988785f8b674eb7d0c841a666da8b17e36e029fd1
