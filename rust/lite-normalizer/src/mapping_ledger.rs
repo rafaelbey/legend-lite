@@ -88,7 +88,23 @@ impl MappingLedger {
     /// Phase F reads off the artifact ([`mapping_facts`]), each map in its insertion order.
     pub fn facts(&self, surface: &LegacyMappingDefinition) -> MappingDefinitionNormalizationFacts {
         MappingDefinitionNormalizationFacts {
-            poisons: list(self.poisons.iter().cloned().collect()),
+            // a poison's reason as main e1ec68ff6f's Withheld holds it, of no catalog feature (none is recorded here yet)
+            poisons: list(
+                self.poisons
+                    .iter()
+                    .map(|(key, reason)| {
+                        (
+                            key.clone(),
+                            Arc::new(lite_model::Withheld {
+                                reason: reason.clone(),
+                                feature: None,
+                            }),
+                        )
+                    })
+                    .collect(),
+            ),
+            // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+            withheld: lite_model::linked::empty(),
             mixed_unions: list(
                 self.mixed_unions
                     .iter()

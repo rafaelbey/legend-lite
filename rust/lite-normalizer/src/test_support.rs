@@ -28,7 +28,6 @@ pub fn relational(class: &str, set_id: Option<&str>, pms: Vec<PropertyMapping>) 
         group_by: empty(),
         primary_key: empty(),
         property_mappings: list(pms),
-        source_url: None,
         property_target_sets: empty(),
         aggregation: None,
     }
@@ -47,6 +46,7 @@ pub fn union(class: &str, set_id: Option<&str>, members: &[&str]) -> ClassMappin
         extends_set_id: None,
         root: false,
         member_set_ids: list(members.iter().map(|m| j(m)).collect()),
+        merge: false,
     }))
 }
 
@@ -57,6 +57,7 @@ pub fn column_pm(prop: &str, table: &str, column: &str) -> PropertyMapping {
         database: j("db"),
         table: j(table),
         column: j(column),
+        binding: None,
     }))
 }
 
@@ -78,6 +79,8 @@ pub fn legacy(fqn: &str, cms: Vec<ClassMapping>) -> LegacyMappingDefinition {
         class_mappings: list(cms),
         association_mappings: empty(),
         enumeration_mappings: empty(),
+        tests: lite_model::LegacyMappingDefinitionMappingTests::none(),
+        written_sets: lite_model::linked::empty(),
     }
 }
 

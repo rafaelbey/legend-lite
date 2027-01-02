@@ -68,13 +68,16 @@ impl ClassMappingRelationFunctionCol {
             embedded: empty(),
             inline_set_id: None,
             expr: None,
+            local_type: None,
+            binding: None,
         }
     }
 
     /// `isEmbedded()`: an embedded block (`prop ( sub: COL, ... )`) -- the property is class-typed and its
-    /// sub-bindings share this row.
+    /// sub-bindings share this row. Of no lines too (`prop ( )`): since main e1ec68ff6f it is the binding that is
+    /// neither a column, a row expression nor an inline set, not the one whose block is non-empty.
     pub fn is_embedded(&self) -> bool {
-        !self.embedded.is_empty()
+        self.column.is_none() && self.expr.is_none() && self.inline_set_id.is_none()
     }
 
     /// `Col.bindSrc(v, row)`: every `$src` in a row-expression binding replaced by the row variable -- `row` itself
@@ -158,6 +161,7 @@ impl PropertyMappingJoinTerminalColumn {
             terminal_column,
             enum_mapping_id: None,
             enum_mapped: false,
+            binding: None,
         })
     }
 }
@@ -242,13 +246,22 @@ mod tests {
         assert_eq!(
             json(&plain),
             "{\"@\":\"model.ClassMapping$RelationFunction$Col\",\"property\":\"name\",\"column\":\"NAME\",\
-             \"local\":false,\"enumMappingId\":null,\"embedded\":[],\"inlineSetId\":null,\"expr\":null}"
+             \"local\":false,\"enumMappingId\":null,\"embedded\":[],\"inlineSetId\":null,\"expr\":null,\
+             \"localType\":null,\"binding\":null}"
         );
+        // a block is the binding that is neither a column, a row expression nor an inline set (main e1ec68ff6f), with
+        // lines or with none
         let block = ClassMappingRelationFunctionCol {
+            column: None,
             embedded: Arc::from(vec![Arc::new(plain.clone())]),
             ..plain.clone()
         };
         assert!(block.is_embedded());
+        let empty_block = ClassMappingRelationFunctionCol {
+            column: None,
+            ..plain.clone()
+        };
+        assert!(empty_block.is_embedded());
         let rf = ClassMappingRelationFunction::new(
             JStr::from("a::P"),
             Some(JStr::from("p")),
@@ -275,7 +288,6 @@ mod tests {
             group_by: empty(),
             primary_key: empty(),
             property_mappings: empty(),
-            source_url: None,
             property_target_sets: empty(),
             aggregation: None,
         };
@@ -295,6 +307,7 @@ mod tests {
             database: JStr::from("db::D"),
             table: JStr::from("T"),
             column: JStr::from("A"),
+            binding: None,
         }));
         let e = PropertyMappingEmbedded::new(JStr::from("firm"), Arc::from(vec![col]));
         assert!(e.primary_key.is_empty(), "the two-argument form drops ~primaryKey");

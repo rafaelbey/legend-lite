@@ -355,6 +355,7 @@ Mapping my::M
             explode: false,
             local: false,
             enum_mapping_id: None,
+            local_type: None,
         }
     }
 
@@ -367,6 +368,7 @@ Mapping my::M
             source_class: source.map(j),
             filter: None,
             property_bindings: list(pbs.into_iter().map(Arc::new).collect()),
+            aggregate_views: lite_model::linked::empty(),
         })
     }
 

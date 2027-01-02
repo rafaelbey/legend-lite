@@ -359,6 +359,15 @@ impl ModelIndex {
             | PackageableElement::FunctionActivatorDefinition(_)
             | PackageableElement::GenericSectionElementDefinition(_)
             | PackageableElement::OpaqueElementDefinition(_) => false,
+            // main e1ec68ff6f's element kinds (lite-model follows them; this index holds nothing for them yet): a
+            // relational mapper and a data quality rule were named carriers (GenericSectionElementDefinition) until
+            // then, and answer here as those did; the other three are built only by what the Rust parser refuses
+            // (rulings 71, 72)
+            PackageableElement::RelationalMapperDefinition(_)
+            | PackageableElement::DataQualityDefinition(_)
+            | PackageableElement::IngestDefinition(_)
+            | PackageableElement::DeploymentDefinition(_)
+            | PackageableElement::DataProductDefinition(_) => false,
         }
     }
 

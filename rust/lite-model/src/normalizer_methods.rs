@@ -111,6 +111,7 @@ mod tests {
             database: j("db"),
             table: j("T"),
             column: j("NAME"),
+            binding: None,
         }));
         assert_eq!(col.property_name(), &j("name"));
         let inline = PropertyMapping::PropertyMappingInlineEmbedded(Arc::new(PropertyMappingInlineEmbedded {

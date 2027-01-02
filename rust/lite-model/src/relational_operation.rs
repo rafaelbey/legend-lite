@@ -183,6 +183,7 @@ impl ClassMappingPurePropertyBinding {
             explode: self.explode,
             local: self.local,
             enum_mapping_id: self.enum_mapping_id.clone(),
+            local_type: self.local_type.clone(),
         })
     }
 }

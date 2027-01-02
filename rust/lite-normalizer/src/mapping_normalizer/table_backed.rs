@@ -93,8 +93,6 @@ pub fn synth_table_backed_parts(
             group_by: rcm.group_by.clone(),
             primary_key: rcm.primary_key.clone(),
             property_mappings: rcm.property_mappings.clone(),
-            // Java's rebuild passes null for `sourceUrl` as well
-            source_url: None,
             property_target_sets: rcm.property_target_sets.clone(),
             aggregation: rcm.aggregation.clone(),
         });
@@ -496,6 +494,7 @@ mod tests {
                     args: list(vec![col("T", "B"), col("T", "A"), col("T", "C")]),
                 },
             )),
+            binding: None,
         }));
         assert!(collect_mapped_columns(&concat, &mut sink));
         assert!(!collect_mapped_columns(&join_pm("j", None), &mut sink));

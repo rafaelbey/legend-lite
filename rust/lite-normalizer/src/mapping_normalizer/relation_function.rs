@@ -180,14 +180,14 @@ pub fn relation_function_pipeline(
             " function(s)"
         )));
     };
-    if !f.parameters.is_empty() || f.body.len() != 1 {
+    if !f.parameters.is_empty() || f.statements().len() != 1 {
         return Err(Thrown::not_implemented(cat!(
             "Relation mapping ~func '",
             &f.qualified_name,
             "' must be a zero-arg single-expression function"
         )));
     }
-    Ok(f.body[0].clone())
+    Ok(f.statements()[0].clone())
 }
 
 /// `new KeyExpression(value, false, false)`.
@@ -246,7 +246,7 @@ Database a::db
             Function::FunctionDefinition(f) => f.clone(),
             Function::NativeFunctionDefinition(_) => unreachable!("a user function"),
         };
-        assert_eq!(body, f.body[0]);
+        assert_eq!(body, f.statements()[0]);
     }
 
     #[test]

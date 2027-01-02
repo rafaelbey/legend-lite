@@ -21,9 +21,10 @@ use lite_front::jtypes::JStr;
 
 use crate::linked::empty;
 use crate::records::{
-    ClassMapping, EnumerationMapping, KeyThread, LegacyMappingDefinition, MappingDefinition,
-    MappingDefinitionAssociationBinding, MappingDefinitionClassBinding, MappingDefinitionClassBindingDeclaredKeys,
-    MappingDefinitionNormalizationFacts, MappingInclude,
+    ClassMapping, EnumerationMapping, KeyThread, LegacyMappingDefinition, LegacyMappingDefinitionMappingTests,
+    LegacyMappingDefinitionWrittenSet, MappingDefinition, MappingDefinitionAssociationBinding,
+    MappingDefinitionClassBinding, MappingDefinitionClassBindingDeclaredKeys, MappingDefinitionNormalizationFacts,
+    MappingInclude,
 };
 
 impl MappingDefinition {
@@ -77,6 +78,7 @@ impl MappingDefinitionNormalizationFacts {
     pub fn none() -> Arc<MappingDefinitionNormalizationFacts> {
         Arc::new(MappingDefinitionNormalizationFacts {
             poisons: empty(),
+            withheld: empty(),
             mixed_unions: empty(),
             union_key_threads: empty(),
             union_members: empty(),
@@ -100,7 +102,7 @@ impl MappingDefinitionClassBindingDeclaredKeys {
 
 impl LegacyMappingDefinition {
     /// `withClassMappings(newClassMappings)`: this mapping with its class mappings replaced, its name, includes,
-    /// association and enumeration mappings kept.
+    /// association and enumeration mappings, the sets it writes and its tests kept.
     pub fn with_class_mappings(&self, new_class_mappings: Arc<[ClassMapping]>) -> LegacyMappingDefinition {
         LegacyMappingDefinition {
             qualified_name: self.qualified_name.clone(),
@@ -108,7 +110,38 @@ impl LegacyMappingDefinition {
             class_mappings: new_class_mappings,
             association_mappings: self.association_mappings.clone(),
             enumeration_mappings: self.enumeration_mappings.clone(),
+            written_sets: self.written_sets.clone(),
+            tests: self.tests.clone(),
         }
+    }
+}
+
+impl MappingInclude {
+    /// `MappingInclude.ofDataSpace(dataSpacePath)`: `include dataspace dataSpacePath`, its path as written, no store
+    /// substitution (the grammar writes none; the canonical constructor refuses one).
+    pub fn of_data_space(data_space_path: JStr) -> MappingInclude {
+        MappingInclude {
+            mapping_path: data_space_path,
+            substitutions: empty(),
+            names_data_space: true,
+        }
+    }
+}
+
+impl LegacyMappingDefinitionMappingTests {
+    /// `MappingTests.NONE`: no test suite, no legacy test.
+    pub fn none() -> Arc<LegacyMappingDefinitionMappingTests> {
+        Arc::new(LegacyMappingDefinitionMappingTests {
+            suites: empty(),
+            legacy: empty(),
+        })
+    }
+}
+
+impl LegacyMappingDefinitionWrittenSet {
+    /// `id()`: its effective id -- the one written, else its class's default (`SetId.of(setId, className)`).
+    pub fn id(&self) -> JStr {
+        crate::names::set_id_of(self.set_id.as_ref(), &self.class_name)
     }
 }
 
@@ -147,6 +180,9 @@ mod tests {
                 root: true,
                 function_fqn: JStr::from("a::M$class$a::P"),
                 primary_key_columns: empty(),
+                mapped_again: empty(),
+                taken: empty(),
+                through_binding: false,
             },
         ));
         let m = MappingDefinition::common(JStr::from("a::M"), empty(), Arc::from(vec![binding]), empty(), empty());
@@ -155,7 +191,7 @@ mod tests {
         assert_eq!(m.class_bindings.len(), 1);
         assert_eq!(
             json(&*m.facts),
-            "{\"@\":\"model.MappingDefinition$NormalizationFacts\",\"poisons\":[],\"mixedUnions\":{},\
+            "{\"@\":\"model.MappingDefinition$NormalizationFacts\",\"poisons\":[],\"withheld\":[],\"mixedUnions\":{},\
              \"unionKeyThreads\":{},\"unionMembers\":{},\"routedTargetClasses\":{}}"
         );
     }
@@ -176,10 +212,17 @@ mod tests {
             includes: Arc::from(vec![Arc::new(MappingInclude {
                 mapping_path: JStr::from("a::Base"),
                 substitutions: empty(),
+                names_data_space: false,
             })]),
             class_mappings: empty(),
             association_mappings: empty(),
             enumeration_mappings: empty(),
+            written_sets: Arc::from(vec![Arc::new(LegacyMappingDefinitionWrittenSet {
+                class_name: JStr::from("a::W"),
+                set_id: None,
+                root: true,
+            })]),
+            tests: LegacyMappingDefinitionMappingTests::none(),
         };
         let cm = ClassMapping::ClassMappingInheritance(Arc::new(ClassMappingInheritance {
             class_name: JStr::from("a::V"),

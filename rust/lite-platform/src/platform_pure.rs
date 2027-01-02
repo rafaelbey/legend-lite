@@ -87,6 +87,7 @@ pub fn adopt(
         synthesized_from: declaration.synthesized_from.clone(),
         pre_constraints: empty(),
         post_constraints: empty(),
+        test_suites: empty(),
     }))
 }
 

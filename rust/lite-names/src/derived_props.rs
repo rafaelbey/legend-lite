@@ -59,7 +59,8 @@ pub fn lift(cd: &ClassDefinition, dp: &p::DerivedPropertyDefinition) -> Result<F
         parameters: params.into(),
         return_type: dp.r#type.clone(),
         return_multiplicity: dp.multiplicity.clone(),
-        body: body.into(),
+        body: lite_model::FunctionBody::of(body.into()),
+        test_suites: Arc::default(),
         stereotypes: Arc::default(),
         tagged_values: Arc::default(),
         synthesized_from: Some(Arc::new(FunctionDefinitionSynthesized {

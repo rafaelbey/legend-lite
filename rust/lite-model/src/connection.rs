@@ -17,7 +17,9 @@ use std::sync::Arc;
 
 use crate::JStr;
 use crate::linked::list;
-use crate::records::{ConnectionData, ConnectionDataSessionSetting, ConnectionDefinition};
+use crate::records::{
+    ConnectionData, ConnectionDataSessionSetting, ConnectionDefinition, ConnectionDefinitionGenerationFeatures,
+};
 
 impl ConnectionData {
     /// `ConnectionData.PRODUCT_SESSION_SETTINGS`: the product's session settings, the ones every connection the model
@@ -43,6 +45,16 @@ impl ConnectionData {
             session_settings: ConnectionData::product_session_settings(),
             object_reference_name: Some(name),
         }
+    }
+}
+
+impl ConnectionDefinitionGenerationFeatures {
+    /// `GenerationFeatures.NONE`: no feature enabled, none disabled.
+    pub fn none() -> Arc<ConnectionDefinitionGenerationFeatures> {
+        Arc::new(ConnectionDefinitionGenerationFeatures {
+            enabled: crate::linked::empty(),
+            disabled: crate::linked::empty(),
+        })
     }
 }
 

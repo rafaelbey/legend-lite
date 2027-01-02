@@ -219,7 +219,7 @@ fn compile_with<'a, A: Alloc, C: Classify>(
         });
     }
     let body = match f {
-        Function::FunctionDefinition(fd) => Some(fd.body.clone()),
+        Function::FunctionDefinition(fd) => Some(fd.statements().clone()),
         Function::NativeFunctionDefinition(_) => None,
     };
     let return_type = classifier.classify(arena, f.return_type(), type_params)?;
@@ -439,13 +439,13 @@ pub(crate) mod tests {
             ]),
             return_type: Type::ClassType("w::P"),
             return_multiplicity: Multiplicity::ZERO_ONE,
-            body: Some(fd.body.clone()),
+            body: Some(fd.statements().clone()),
             is_native: false,
             definition: f.clone(),
             id: FunctionId::of(&f),
         };
         assert_eq!(typed, expected);
-        assert_eq!(fd.body.len(), 2);
+        assert_eq!(fd.statements().len(), 2);
     }
 
     #[test]

@@ -21,7 +21,8 @@ pub fn pure_kind_of(t: &T) -> &'static str {
         T::RelationalDataTypeDate_(_) => "StrictDate",
         T::RelationalDataTypeTime(_) => "StrictTime",
         T::RelationalDataTypeBinary(_) | T::RelationalDataTypeVarbinary(_) => "Byte",
-        T::RelationalDataTypeSemiStructured(_) => "Variant",
+        // a JSON column holds a document as a SEMISTRUCTURED one does (its own type since main e1ec68ff6f)
+        T::RelationalDataTypeSemiStructured(_) | T::RelationalDataTypeJson(_) => "Variant",
         T::RelationalDataTypeDistinct(_) | T::RelationalDataTypeOther(_) => "String",
         T::RelationalDataTypeArray(_) | T::RelationalDataTypeObject_(_) => "Variant",
     }

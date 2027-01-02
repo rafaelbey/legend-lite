@@ -401,6 +401,7 @@ Class m::Grandkid extends m::Kid
             source_class: Some(j("m::Base")),
             filter: None,
             property_bindings: empty(),
+            aggregate_views: lite_model::linked::empty(),
         }));
         let md = Arc::new(LegacyMappingDefinition {
             association_mappings: list(vec![AssociationMapping::AssociationMappingCross(Arc::new(

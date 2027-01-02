@@ -24,8 +24,10 @@ pub fn of(model: &p::PureModelContextData) -> Result<ParsedModel, ModelError> {
     of_text(model, None, empty())
 }
 
-/// `ModelFromProtocol.of(model, source, unclaimed)`: for a model parsed from `source`, the text kept on the model and
-/// the sections no grammar claimed.
+/// `ModelFromProtocol.of(model, source, lineStart, unclaimed)`: for a model parsed from `source`, the text kept on
+/// the model and the sections no grammar claimed. Main e1ec68ff6f hands the parse's own `lineStart` (the offset a
+/// 1-based line starts at, -1 for a line the text has not: `TokenStream.lineStart`, its table the text's `\n`s, no
+/// line shift at the model door) where it scanned the text itself at the pin: the same offsets, computed here.
 pub fn of_text(
     model: &p::PureModelContextData,
     source: Option<&JStr>,
@@ -148,6 +150,24 @@ fn line_starts(text: &JStr) -> Vec<usize> {
     starts
 }
 
+/// The field of a carried Binding that lists its model unit's includes, its excludes (paths joined by ","), and its
+/// content type (`ModelFromProtocol.BINDING_INCLUDES`, `BINDING_EXCLUDES`, `BINDING_CONTENT_TYPE`).
+pub const BINDING_INCLUDES: &str = "modelIncludes";
+pub const BINDING_EXCLUDES: &str = "modelExcludes";
+pub const BINDING_CONTENT_TYPE: &str = "contentType";
+
+/// `String.join(",", paths)`.
+fn join_comma(paths: &[JStr]) -> JStr {
+    let mut out: Vec<u16> = Vec::new();
+    for (i, p) in paths.iter().enumerate() {
+        if i > 0 {
+            out.push(u16::from(b','));
+        }
+        out.extend_from_slice(&p.0);
+    }
+    JStr(out)
+}
+
 /// A converter's throw that is no converter refusal: the Java exception as it is.
 fn java(t: Thrown) -> ModelError {
     match t {
@@ -232,9 +252,10 @@ fn converted(e: &p::Element) -> Result<PackageableElement, Thrown> {
         p::Element::PMongoDatabase(m) => {
             E::DatabaseDefinition(Arc::new(crate::mongo_declarations::to_database_definition(m)?))
         }
-        // main e1ec68ff6f's records (stage R, step R2): built only by what the Rust parser REFUSES under the swap
-        // (rulings 71, 72), and this crate holds no model record for them yet (the compiler+plan stage's replay):
-        // loud, never a guessed or a dropped element
+        // main e1ec68ff6f's records (stage R): built only by what the Rust parser REFUSES under the swap (rulings 71,
+        // 72: the ###Lakehouse and ###DataProduct sections), so the model's IngestDefinition, DeploymentDefinition
+        // and DataProductDefinition are never made here (their records are generated; what builds them is not
+        // ported): loud, never a guessed or a dropped element
         p::Element::PIngest(_) | p::Element::PDeployment(_) => {
             return Err(Thrown::Java(lite_front::swap_refusal::never_built(
                 "PIngest or PDeployment",
@@ -247,23 +268,66 @@ fn converted(e: &p::Element) -> Result<PackageableElement, Thrown> {
                 lite_front::swap_refusal::Area::DataProductSection,
             )));
         }
-        p::Element::PDataQuality(p::PDataQuality::PDataQualityValidation(v)) => {
-            carried("DataQualityValidation", "DataQualityValidation", qn(&v.pkg, &v.name))
-        }
-        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationValidation(v)) => carried(
-            "DataQualityValidation",
-            "DataQualityRelationValidation",
-            qn(&v.pkg, &v.name),
-        ),
-        p::Element::PDataQuality(p::PDataQuality::PDataQualityRelationComparison(v)) => carried(
-            "DataQualityValidation",
-            "DataQualityRelationComparison",
-            qn(&v.pkg, &v.name),
-        ),
+        // a data quality rule, the part lite carries: its record (main e1ec68ff6f; a named carrier until then)
+        p::Element::PDataQuality(q) => E::DataQualityDefinition(Arc::new(DataQualityDefinition {
+            qualified_name: match q {
+                p::PDataQuality::PDataQualityValidation(v) => qn(&v.pkg, &v.name),
+                p::PDataQuality::PDataQualityRelationValidation(v) => qn(&v.pkg, &v.name),
+                p::PDataQuality::PDataQualityRelationComparison(v) => qn(&v.pkg, &v.name),
+            },
+            rule: q.clone(),
+        })),
         p::Element::PSchemaSet(s) => carried("ExternalFormat", "SchemaSet", qn(&s.pkg, &s.name)),
-        p::Element::PBinding(b) => carried("ExternalFormat", "Binding", qn(&b.pkg, &b.name)),
+        // a Binding's model unit, the classes a binding transformer may read (legend-engine's ModelUnit): its
+        // includes and excludes, each a path joined by ",", and its content type. MAIN'S ORDER OF THE THREE FIELDS IS
+        // RUN-DEPENDENT: `Map.of` of three entries (ModelFromProtocol.java:204), whose iteration order is a JVM's
+        // salt and which the record keeps. There is no order of main's to follow; this one is the order written.
+        // The model differential holds no ask whose text has a Binding (rust/oracles/model/UNSTABLE-2027-01-stageR.tsv).
+        p::Element::PBinding(b) => E::GenericSectionElementDefinition(Arc::new(GenericSectionElementDefinition {
+            section: JStr::from("ExternalFormat"),
+            kind: JStr::from("Binding"),
+            qualified_name: qn(&b.pkg, &b.name),
+            fields: list(vec![
+                (JStr::from(BINDING_INCLUDES), join_comma(&b.model_includes)),
+                (JStr::from(BINDING_EXCLUDES), join_comma(&b.model_excludes)),
+                (JStr::from(BINDING_CONTENT_TYPE), b.content_type.clone()),
+            ]),
+            body_source: None,
+        })),
         p::Element::PServiceStoreDefinition(s) => carried("ServiceStore", "ServiceStore", qn(&s.pkg, &s.name)),
-        p::Element::PRelationalMapper(m) => carried("QueryPostProcessor", "RelationalMapper", qn(&m.pkg, &m.name)),
+        // the schemas and tables a relational mapper renames, by pointer (checked only: lite renames nothing yet)
+        p::Element::PRelationalMapper(m) => {
+            let schema_pointer = |p: &p::PSchemaPointer| {
+                Arc::new(RelationalMapperDefinitionSchemaPointer {
+                    written: p.database.clone(),
+                    database: p.database.clone(),
+                    schema: p.schema.clone(),
+                })
+            };
+            E::RelationalMapperDefinition(Arc::new(RelationalMapperDefinition {
+                qualified_name: qn(&m.pkg, &m.name),
+                database_mappers: list(
+                    m.database_mappers
+                        .iter()
+                        .map(|d| list(d.schemas.iter().map(|p| schema_pointer(p)).collect()))
+                        .collect(),
+                ),
+                schema_mappers: list(m.schema_mappers.iter().map(|sm| schema_pointer(&sm.from)).collect()),
+                table_mappers: list(
+                    m.table_mappers
+                        .iter()
+                        .map(|tm| {
+                            Arc::new(RelationalMapperDefinitionTablePointer {
+                                written: tm.from.database.clone(),
+                                database: tm.from.database.clone(),
+                                schema: tm.from.schema.clone(),
+                                table: tm.from.table.clone(),
+                            })
+                        })
+                        .collect(),
+                ),
+            }))
+        }
         // legend-lite's own records (only its parser makes them)
         p::Element::PNativeFunction(n) => E::NativeFunctionDefinition(Arc::new(NativeFunctionDefinition {
             qualified_name: n.qualified_name.clone(),

@@ -23,8 +23,8 @@ use lite_front::records as p;
 
 use crate::linked;
 use crate::records::{
-    Function, FunctionDefinition, FunctionDefinitionParameterDefinition, KeyThread,
-    MappingDefinitionNormalizationFacts, NativeFunctionDefinition, PoisonKey,
+    Function, FunctionBody, FunctionDefinition, FunctionDefinitionParameterDefinition, KeyThread,
+    MappingDefinitionNormalizationFacts, NativeFunctionDefinition, PoisonKey, Withheld,
 };
 
 impl MappingDefinitionNormalizationFacts {
@@ -52,10 +52,19 @@ impl MappingDefinitionNormalizationFacts {
         linked::get(&self.union_key_threads, class_fqn)
     }
 
-    /// `poisons().get(key)` (PMC:548, :555, :563: a class's, a set's, an association's `PoisonKey`): the poison text
-    /// recorded under `key`; none when nothing is poisoned there.
-    pub fn poison(&self, key: &PoisonKey) -> Option<&JStr> {
+    /// `poisons().get(key)` (a class's, a set's, an association's `PoisonKey`): why the binding under `key` is
+    /// withheld -- the reason a query of it is refused with and, since main e1ec68ff6f, the feature lite does not have
+    /// where the refusal names one ([`Withheld`]); none when nothing is poisoned there.
+    pub fn poison(&self, key: &PoisonKey) -> Option<&Arc<Withheld>> {
         linked::get(&self.poisons, key)
+    }
+
+    /// `withheldSet(setId)`: why the set `set_id`, whichever its class, is withheld; none where it is not.
+    pub fn withheld_set(&self, set_id: &JStr) -> Option<&Arc<Withheld>> {
+        self.poisons.iter().find_map(|(k, w)| match k {
+            PoisonKey::PoisonKeyForSet(set) if set.set_id == *set_id => Some(w),
+            _ => None,
+        })
     }
 }
 
@@ -88,13 +97,32 @@ impl FunctionDefinition {
             && parameters_java_equal(&self.parameters, &other.parameters)
             && self.return_type.equality_key() == other.return_type.equality_key()
             && self.return_multiplicity == other.return_multiplicity
-            && self.body.len() == other.body.len()
-            && self.body.iter().zip(other.body.iter()).all(|(a, b)| a.java_equals(b))
+            && self.body.java_equals(&other.body)
             && self.stereotypes == other.stereotypes
             && self.tagged_values == other.tagged_values
             && self.synthesized_from == other.synthesized_from
             && constraints_java_equal(&self.pre_constraints, &other.pre_constraints)
             && constraints_java_equal(&self.post_constraints, &other.post_constraints)
+            // a test suite is a plain protocol record holding its own place (`PTestSuite.sourceInformation`), so two
+            // declarations parsed at two places differ by it in Java too: the derived, every-field equality
+            && self.test_suites == other.test_suites
+    }
+}
+
+impl FunctionBody {
+    /// `FunctionBody.equals` in Java: `Statements` is a record over its list (each statement by its own Java
+    /// equality); a body lite writes itself is what it is by identity, and no such body can be built here yet.
+    pub fn java_equals(&self, other: &FunctionBody) -> bool {
+        match (self, other) {
+            (FunctionBody::FunctionBodyStatements(a), FunctionBody::FunctionBodyStatements(b)) => {
+                a.statements.len() == b.statements.len()
+                    && a.statements
+                        .iter()
+                        .zip(b.statements.iter())
+                        .all(|(a, b)| a.java_equals(b))
+            }
+            (FunctionBody::FunctionBodyGenerated(g), _) | (_, FunctionBody::FunctionBodyGenerated(g)) => match *g {},
+        }
     }
 }
 
@@ -160,7 +188,7 @@ mod tests {
     use crate::linked::list;
     use crate::records::{
         KeyThread, MappingDefinitionNormalizationFacts, PoisonKey, PoisonKeyForAssociation, PoisonKeyForClass,
-        PoisonKeyForSet,
+        PoisonKeyForSet, Withheld,
     };
 
     fn j(s: &str) -> JStr {
@@ -182,14 +210,22 @@ mod tests {
         PoisonKey::PoisonKeyForAssociation(Arc::new(PoisonKeyForAssociation { association_fqn: j(a) }))
     }
 
+    fn withheld(reason: &str) -> Arc<Withheld> {
+        Arc::new(Withheld {
+            reason: j(reason),
+            feature: None,
+        })
+    }
+
     fn facts() -> MappingDefinitionNormalizationFacts {
         let thread = Arc::new(KeyThread::new(j("id"), Some(j("Integer")), j("ID"), 0));
         MappingDefinitionNormalizationFacts {
             poisons: list(vec![
-                (for_class("a::P"), j("class poison")),
-                (for_set("a::P", "p1"), j("set poison")),
-                (for_association("a::PA"), j("association poison")),
+                (for_class("a::P"), withheld("class poison")),
+                (for_set("a::P", "p1"), withheld("set poison")),
+                (for_association("a::PA"), withheld("association poison")),
             ]),
+            withheld: list(Vec::new()),
             mixed_unions: list(vec![(j("a::U"), list(vec![j("a::A"), j("a::B")]))]),
             union_key_threads: list(vec![(j("a::U"), list(vec![thread]))]),
             union_members: list(vec![
@@ -241,9 +277,15 @@ mod tests {
     #[test]
     fn a_poison_is_found_by_its_keys_kind_and_components() {
         let f = facts();
-        assert_eq!(f.poison(&for_class("a::P")), Some(&j("class poison")));
-        assert_eq!(f.poison(&for_set("a::P", "p1")), Some(&j("set poison")));
-        assert_eq!(f.poison(&for_association("a::PA")), Some(&j("association poison")));
+        assert_eq!(f.poison(&for_class("a::P")), Some(&withheld("class poison")));
+        assert_eq!(f.poison(&for_set("a::P", "p1")), Some(&withheld("set poison")));
+        assert_eq!(
+            f.poison(&for_association("a::PA")),
+            Some(&withheld("association poison"))
+        );
+        // a set's poison by its id alone, whichever its class (main e1ec68ff6f's withheldSet)
+        assert_eq!(f.withheld_set(&j("p1")), Some(&withheld("set poison")));
+        assert_eq!(f.withheld_set(&j("p2")), None);
         // the same name under another kind of key, another set id: no poison
         assert_eq!(f.poison(&for_association("a::P")), None);
         assert_eq!(f.poison(&for_set("a::P", "p2")), None);

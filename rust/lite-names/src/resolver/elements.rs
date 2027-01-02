@@ -71,6 +71,8 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
                 data: cd.data.clone(),
                 // its query timeout kept through the store retarget (main's #300, 66f421d677)
                 query_time_out_in_seconds: cd.query_time_out_in_seconds,
+                generation_features: cd.generation_features.clone(),
+                relational_mappers: cd.relational_mappers.clone(),
             }))
         }),
         E::DataSpaceDefinition(ds) => data_space(ds, scope)?.map(E::DataSpaceDefinition),
@@ -111,6 +113,7 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
                 service_output_targets_source: pe.service_output_targets_source.clone(),
                 notifier_source: pe.notifier_source.clone(),
                 tests_source: pe.tests_source.clone(),
+                protocol: pe.protocol.clone(),
             }))
         }),
         E::PersistenceContextDefinition(pce) => name(&pce.persistence, scope)?.map(|pr| {
@@ -120,10 +123,19 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
                 platform_source: pce.platform_source.clone(),
                 service_parameters_source: pce.service_parameters_source.clone(),
                 sink_connection_source: pce.sink_connection_source.clone(),
+                protocol: pce.protocol.clone(),
             }))
         }),
         // activator fields carry function-pointer signatures; generic keyed elements carry values as written
         E::FunctionActivatorDefinition(_) | E::GenericSectionElementDefinition(_) => None,
+        // main e1ec68ff6f's element kinds (lite-model follows them; no name of theirs is resolved here yet): a
+        // relational mapper and a data quality rule were named carriers until then, and ride as those did; the other
+        // three are built only by what the Rust parser refuses (rulings 71, 72)
+        E::RelationalMapperDefinition(_)
+        | E::DataQualityDefinition(_)
+        | E::IngestDefinition(_)
+        | E::DeploymentDefinition(_)
+        | E::DataProductDefinition(_) => None,
         E::CleanSheetMappingDefinition(md) => clean_sheet_mapping(md, scope)?.map(E::CleanSheetMappingDefinition),
         // a COMPILED mapping never re-resolves
         E::MappingDefinition(_) => None,
@@ -256,7 +268,7 @@ fn function(fd: &FunctionDefinition, outer: &Scope<'_>) -> Rs<Arc<FunctionDefini
     let scope = outer.with_type_params(&fd.type_parameters);
     let params = function_params(&fd.parameters, &scope)?;
     let ret = resolve_type(&fd.return_type, &scope)?;
-    let body = vs_list(&fd.body, &scope)?;
+    let body = vs_list(fd.statements(), &scope)?;
     let st = stereotypes(&fd.stereotypes, &scope)?;
     let tv = tagged_values(&fd.tagged_values, &scope)?;
     // its constraints read its parameters (and a post-condition $return): resolved as a class's are
@@ -279,12 +291,13 @@ fn function(fd: &FunctionDefinition, outer: &Scope<'_>) -> Rs<Arc<FunctionDefini
         parameters: or(&params, &fd.parameters),
         return_type: or(&ret, &fd.return_type),
         return_multiplicity: fd.return_multiplicity.clone(),
-        body: or(&body, &fd.body),
+        body: body.map_or_else(|| fd.body.clone(), lite_model::FunctionBody::of),
         stereotypes: or(&st, &fd.stereotypes),
         tagged_values: or(&tv, &fd.tagged_values),
         synthesized_from: fd.synthesized_from.clone(),
         pre_constraints: or(&pre, &fd.pre_constraints),
         post_constraints: or(&post, &fd.post_constraints),
+        test_suites: fd.test_suites.clone(),
     })))
 }
 
@@ -356,6 +369,8 @@ fn legacy_mapping(md: &LegacyMappingDefinition, scope: &Scope<'_>) -> Rs<Arc<Leg
         class_mappings: or(&class_mappings, &md.class_mappings),
         association_mappings: or(&assoc, &md.association_mappings),
         enumeration_mappings: or(&enums, &md.enumeration_mappings),
+        written_sets: md.written_sets.clone(),
+        tests: md.tests.clone(),
     })))
 }
 
@@ -458,6 +473,7 @@ fn mapping_includes(includes: &Arc<[Arc<MappingInclude>]>, scope: &Scope<'_>) ->
         Ok(Some(Arc::new(MappingInclude {
             mapping_path: or(&path, &inc.mapping_path),
             substitutions: or(&subs, &inc.substitutions),
+            names_data_space: inc.names_data_space,
         })))
     })
 }
@@ -544,7 +560,6 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                     group_by: or(&group_by, &r.group_by),
                     primary_key: or(&primary_key, &r.primary_key),
                     property_mappings: or(&props, &r.property_mappings),
-                    source_url: r.source_url.clone(),
                     property_target_sets: r.property_target_sets.clone(),
                     aggregation: agg.or_else(|| r.aggregation.clone()),
                 })))
@@ -557,6 +572,7 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                 extends_set_id: u.extends_set_id.clone(),
                 root: u.root,
                 member_set_ids: u.member_set_ids.clone(),
+                merge: u.merge,
             }))
         }),
         C::ClassMappingInheritance(ih) => name(&ih.class_name, scope)?.map(|cn| {
@@ -636,6 +652,7 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                     source_class: source_class.unwrap_or_else(|| pm.source_class.clone()),
                     filter: filter.or_else(|| pm.filter.clone()),
                     property_bindings: or(&bindings, &pm.property_bindings),
+                    aggregate_views: pm.aggregate_views.clone(),
                 })))
             }
         }
@@ -716,6 +733,7 @@ fn property_mapping(pm: &PropertyMapping, scope: &Scope<'_>) -> Rs<PropertyMappi
                 database: db,
                 table: c.table.clone(),
                 column: c.column.clone(),
+                binding: c.binding.clone(),
             }))
         }),
         // ported as Java has it: an enumerated expression's relational operation is not walked
@@ -758,6 +776,7 @@ fn property_mapping(pm: &PropertyMapping, scope: &Scope<'_>) -> Rs<PropertyMappi
                         terminal_column: or(&term, &jtc.terminal_column),
                         enum_mapping_id: jtc.enum_mapping_id.clone(),
                         enum_mapped: jtc.enum_mapped,
+                        binding: jtc.binding.clone(),
                     },
                 )))
             }
@@ -766,6 +785,7 @@ fn property_mapping(pm: &PropertyMapping, scope: &Scope<'_>) -> Rs<PropertyMappi
             P::PropertyMappingExpression(Arc::new(PropertyMappingExpression {
                 property_name: e.property_name.clone(),
                 expression: expr,
+                binding: e.binding.clone(),
             }))
         }),
         P::PropertyMappingEmbedded(e) => property_mapping_list(&e.property_mappings, scope)?.map(|subs| {
@@ -870,6 +890,7 @@ fn database(db: &DatabaseDefinition, scope: &Scope<'_>) -> Rs<Arc<DatabaseDefini
         joins: or(&joins, &db.joins),
         filters: or(&filters, &db.filters),
         multi_grain_filters: or(&multi_grain, &db.multi_grain_filters),
+        annotations: db.annotations.clone(),
     })))
 }
 
@@ -912,6 +933,7 @@ fn view(v: &DatabaseDefinitionViewDefinition, scope: &Scope<'_>) -> Rs<View> {
         group_by_columns: or(&group_by, &v.group_by_columns),
         distinct: v.distinct,
         column_mappings: or(&cols, &v.column_mappings),
+        repeated: v.repeated.clone(),
     })))
 }
 
@@ -973,6 +995,9 @@ fn keyed_executions(
             key_value: k.key_value.clone(),
             mapping: m.unwrap_or_else(|| k.mapping.clone()),
             runtime: r.unwrap_or_else(|| k.runtime.clone()),
+            master_key: k.master_key.clone(),
+            embedded_runtime: k.embedded_runtime.clone(),
+            components: k.components.clone(),
         }));
     }
     Ok(changed.then(|| linked::list(out)))
@@ -984,12 +1009,16 @@ fn service(sd: &ServiceDefinition, scope: &Scope<'_>) -> Rs<Arc<ServiceDefinitio
     let runtime_ref = opt_name(&sd.runtime_ref, scope)?;
     let multi = match &sd.multi_execution {
         None => None,
-        Some(m) => keyed_executions(&m.executions, scope)?.map(|ks| {
-            Arc::new(ServiceDefinitionMultiExecution {
-                key: m.key.clone(),
-                executions: ks,
-            })
-        }),
+        // a multi execution that writes no executions (main e1ec68ff6f) has none to resolve
+        Some(m) => match &m.executions {
+            None => None,
+            Some(executions) => keyed_executions(executions, scope)?.map(|ks| {
+                Arc::new(ServiceDefinitionMultiExecution {
+                    key: m.key.clone(),
+                    executions: Some(ks),
+                })
+            }),
+        },
     };
     if body.is_none() && mapping_ref.is_none() && runtime_ref.is_none() && multi.is_none() {
         return Ok(None);
@@ -1006,6 +1035,7 @@ fn service(sd: &ServiceDefinition, scope: &Scope<'_>) -> Rs<Arc<ServiceDefinitio
         auto_activate_updates: sd.auto_activate_updates,
         multi_execution: multi.or_else(|| sd.multi_execution.clone()),
         test: sd.test.clone(),
+        checked: sd.checked.clone(),
     })))
 }
 
@@ -1024,6 +1054,7 @@ fn data_space(ds: &DataSpaceDefinition, scope: &Scope<'_>) -> Rs<Arc<DataSpaceDe
             mapping: m.unwrap_or_else(|| ctx.mapping.clone()),
             default_runtime: r.unwrap_or_else(|| ctx.default_runtime.clone()),
             test_data_source: ctx.test_data_source.clone(),
+            mapping_provider: ctx.mapping_provider.clone(),
         }));
     }
     let mut executables = Vec::with_capacity(ds.executables.len());

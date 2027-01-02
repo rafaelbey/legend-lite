@@ -53,9 +53,11 @@ pub fn lift(
                 .get(&set_key_facts::set_key(&view.set))
                 .cloned()
                 .unwrap_or_else(DeclaredKeys::none),
-            source: relational_source_of(&view.set)?,
+            source: Some(Arc::new(relational_source_of(&view.set)?)),
             aggregate_views: empty(),
             property_pins: property_pins_of(&view.set).freeze_with(list),
+            // main e1ec68ff6f's component (lite-model follows it), not computed here yet
+            through_binding: false,
         };
         class_bindings.push(MappingDefinitionClassBinding::MappingDefinitionClassBindingRelational(
             Arc::new(binding),

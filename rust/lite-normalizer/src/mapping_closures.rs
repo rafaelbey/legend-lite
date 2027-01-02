@@ -91,14 +91,16 @@ impl<'m> MappingClosures<'m> {
         Closure { owner: self, state }
     }
 
-    /// `MappingClosures.surface(authored)` (:85): the SURFACE of the authored mapping -- itself plus the identity
-    /// `ClassMapping.Relational` (`sourceUrl` set) for every class a runtime's JSON connection binds through it, unless
-    /// the mapping already maps that class (user-authored wins). Memoized by the mapping's name.
+    /// `MappingClosures.surface(authored)` (:85): the SURFACE of the authored mapping. Until main e1ec68ff6f it was
+    /// the mapping plus an identity `ClassMapping.Relational` (`sourceUrl` set) for every class a runtime's JSON
+    /// connection binds through it (`withJsonIdentitySets`); that set went with its record component
+    /// (ClassMapping.Relational has no sourceUrl), so the surface is the authored mapping. Memoized by the mapping's
+    /// name.
     pub fn surface(&self, authored: &Arc<LegacyMappingDefinition>) -> Arc<LegacyMappingDefinition> {
         if let Some(s) = self.surfaces.borrow().get(&authored.qualified_name) {
             return s.clone();
         }
-        let s = self.with_json_identity_sets(authored);
+        let s = authored.clone();
         self.surfaces
             .borrow_mut()
             .entry(authored.qualified_name.clone())
@@ -109,43 +111,6 @@ impl<'m> MappingClosures<'m> {
     /// `MappingClosures.surfaceOf(path)` (:94).
     fn surface_of(&self, path: &JStr) -> Option<Arc<LegacyMappingDefinition>> {
         self.model.find_legacy_mapping(path).map(|m| self.surface(m))
-    }
-
-    /// `MappingClosures.withJsonIdentitySets(md)` (:98).
-    fn with_json_identity_sets(&self, md: &Arc<LegacyMappingDefinition>) -> Arc<LegacyMappingDefinition> {
-        let mut updated: Option<Vec<ClassMapping>> = None;
-        for rd in self.model.runtimes() {
-            if rd.json_connections.is_empty() || !rd.mappings.contains(&md.qualified_name) {
-                continue;
-            }
-            for jmc in rd.json_connections.iter() {
-                let class_fqn = &jmc.class_name;
-                let current: &[ClassMapping] = updated.as_deref().unwrap_or(&md.class_mappings);
-                if current.iter().any(|cm| cm.class_name() == class_fqn) {
-                    continue; // user-authored class mapping wins
-                }
-                let out = updated.get_or_insert_with(|| md.class_mappings.to_vec());
-                out.push(ClassMapping::ClassMappingRelational(Arc::new(ClassMappingRelational {
-                    class_name: class_fqn.clone(),
-                    set_id: None,
-                    extends_set_id: None,
-                    root: true,
-                    main_table: None,
-                    filter: None,
-                    distinct: false,
-                    group_by: empty(),
-                    primary_key: empty(),
-                    property_mappings: empty(),
-                    source_url: Some(jmc.url.clone()),
-                    property_target_sets: empty(),
-                    aggregation: None,
-                })));
-            }
-        }
-        match updated {
-            None => md.clone(),
-            Some(cms) => Arc::new(md.with_class_mappings(list(cms))),
-        }
     }
 }
 

@@ -67,6 +67,8 @@ pub fn normalize(
         elements: list(resolve_synthesized(parsed, elements, walls)?),
         imports: normalized.imports.clone(),
         legacy_surfaces: normalized.legacy_surfaces.clone(),
+        expansions: normalized.expansions.clone(),
+        records: normalized.records.clone(),
     })
 }
 
@@ -162,10 +164,10 @@ pub fn resolve_synthesized(
         // the body was written in its OWNER's section: it resolves under the owner's imports, as the owner's own
         // text did (a PRE/POST body's owner is the function's name, not its key: `none`, as in Java -- census H4 §1)
         let scope = element_imports.get(&from.owner_fqn).copied().unwrap_or(&none);
-        let mut body: Vec<p::ValueSpecification> = Vec::with_capacity(fd.body.len());
+        let mut body: Vec<p::ValueSpecification> = Vec::with_capacity(fd.statements().len());
         let mut changed = false;
         let mut unresolved: Option<Thrown> = None;
-        for stmt in fd.body.iter() {
+        for stmt in fd.statements().iter() {
             let resolved = match resolve_query_in(stmt, scope.clone(), &universe) {
                 Ok(r) => r,
                 Err(e) => {
@@ -200,7 +202,7 @@ pub fn resolve_synthesized(
                     fd.parameters.clone(),
                     fd.return_type.clone(),
                     fd.return_multiplicity.clone(),
-                    list(body),
+                    lite_model::FunctionBody::of(list(body)),
                     fd.stereotypes.clone(),
                     fd.tagged_values.clone(),
                     fd.synthesized_from.clone(),
@@ -656,7 +658,10 @@ mod tests {
         assert_eq!(type_name(&adult.return_type), j("meta::pure::metamodel::type::Boolean"));
         assert_eq!(adult.return_multiplicity, pure_one());
         // the lifted body IS the parsed predicate (the same node)
-        assert!(same_statement(&adult.body[0], cd.constraints[0].expression().unwrap()));
+        assert!(same_statement(
+            &adult.statements()[0],
+            cd.constraints[0].expression().unwrap()
+        ));
         assert_eq!(provenance(adult), (SynthHat::CONSTRAINT, j("a::P"), j("adult")));
         let message = &lifted[2];
         assert_eq!(
@@ -664,7 +669,7 @@ mod tests {
             j("meta::pure::metamodel::type::String")
         );
         assert!(same_statement(
-            &message.body[0],
+            &message.statements()[0],
             cd.constraints[1].message.as_ref().unwrap()
         ));
         assert_eq!(provenance(message), (SynthHat::CONSTRAINT_MSG, j("a::P"), j("named")));
@@ -776,7 +781,7 @@ mod tests {
         let p::ValueSpecification::LambdaFunction(lf) = &sd.function_body else {
             panic!("a lambda");
         };
-        assert!(same_statement(&typed.body[0], &lf.body[0]));
+        assert!(same_statement(&typed.statements()[0], &lf.body[0]));
 
         // an untyped parameter is the model's error, with no element
         let mut untyped_parameter = (*lf.parameters[0]).clone();
@@ -926,7 +931,7 @@ mod tests {
         };
         let resolved = function(1);
         assert!(!same(&resolved, &bare));
-        assert!(codec::write(&resolved.body[0], false).contains("a::P"));
+        assert!(codec::write(&resolved.statements()[0], false).contains("a::P"));
         assert_eq!(resolved.synthesized_from, bare.synthesized_from);
         assert!(same(&function(2), &settled));
         // a user function is not this pass's (its body was resolved with its text)

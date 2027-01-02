@@ -122,7 +122,9 @@ fn a_rebuilt_record_keeps_every_component_but_its_names() {
             .elements
             .iter()
             .find_map(|e| match e {
-                PackageableElement::FunctionDefinition(f) if f.qualified_name == "app::g" => Some(f.body[0].clone()),
+                PackageableElement::FunctionDefinition(f) if f.qualified_name == "app::g" => {
+                    Some(f.statements()[0].clone())
+                }
                 _ => None,
             })
             .expect("the function");

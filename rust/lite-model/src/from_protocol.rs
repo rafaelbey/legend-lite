@@ -10,7 +10,7 @@ use std::sync::Arc;
 use lite_front::jtypes::JStr;
 use lite_front::records as p;
 
-use crate::error::{Thrown, illegal_argument, illegal_state, null_pointer, unsupported_operation};
+use crate::error::{Thrown, illegal_argument, illegal_state, model_exception, null_pointer, unsupported_operation};
 use crate::linked::{LinkedMap, list};
 use crate::names::{bare, is_quoted, join_type_from_identifier};
 use crate::records::*;
@@ -85,12 +85,13 @@ pub fn to_function_definition(f: &p::PFunction) -> FunctionDefinition {
         parameters: to_function_params(&f.parameters),
         return_type: f.return_type.clone(),
         return_multiplicity: f.return_multiplicity.clone(),
-        body: list(f.body.clone()),
+        body: FunctionBody::of(list(f.body.clone())),
         stereotypes: stereotypes(&f.stereotypes),
         tagged_values: tagged_values(&f.tagged_values),
         synthesized_from: None,
         pre_constraints: boxed(&f.pre_constraints),
         post_constraints: boxed(&f.post_constraints),
+        test_suites: boxed(&f.test_suites),
     }
 }
 
@@ -111,7 +112,10 @@ pub fn to_association_definition(a: &p::PAssociation) -> Result<AssociationDefin
         })
         .collect();
     if ends.len() != 2 {
-        return Err(illegal_state(crate::cat!(
+        // a compile error since main's 2026-12-19 (as an IllegalStateException it left legend-engine's routes as a
+        // 500): `new ModelException(Phase.MODEL, CompileKind.ASSOCIATION_PROPERTIES, [name], name)`, its message the
+        // kind's sentence over its one operand
+        return Err(model_exception(crate::cat!(
             "Expected 2 properties for an association '",
             name,
             "'"
@@ -166,7 +170,14 @@ pub fn to_enum_definition(e: &p::PEnumeration) -> EnumDefinition {
 /// record (identity: `defaultSchemaTables`).
 pub fn to_database_definition(db: &p::PDatabase) -> Result<DatabaseDefinition, Thrown> {
     let name = qn(&db.pkg, &db.name);
-    let includes: Vec<JStr> = db.included_stores.iter().map(|p| p.path.clone()).collect();
+    let mut includes: Vec<JStr> = db.included_stores.iter().map(|p| p.path.clone()).collect();
+    // `include Ingest x::Y`: the ingest's own database, which the model builder makes from its datasets, is included
+    // as any database is. Other typed includes keep what they had: none reaches the model
+    for spec in &db.included_store_specifications {
+        if is(&spec.store_type.0, "Ingest") {
+            includes.push(spec.path.clone());
+        }
+    }
     let mut schemas = Vec::new();
     let mut flat_tables = Vec::new();
     let mut flat_views = Vec::new();
@@ -225,7 +236,6 @@ pub fn to_database_definition(db: &p::PDatabase) -> Result<DatabaseDefinition, T
         }
     }
     Ok(DatabaseDefinition {
-        qualified_name: name,
         includes: list(includes),
         schemas: list(schemas),
         tables: list(flat_tables),
@@ -234,7 +244,66 @@ pub fn to_database_definition(db: &p::PDatabase) -> Result<DatabaseDefinition, T
         joins: list(joins),
         filters: list(filters),
         multi_grain_filters: list(multi_grain),
+        annotations: store_annotations(db, &name),
+        qualified_name: name,
     })
+}
+
+/// `FromProtocol.storeAnnotations`: the stereotypes and tagged values on a database's elements, in the order
+/// legend-engine reads them -- the database's stereotypes; each schema as written, then its tables and each table's
+/// columns (the first of a name); then every schema's views.
+fn store_annotations(db: &p::PDatabase, name: &JStr) -> Arc<[Arc<DatabaseDefinitionStoreAnnotation>]> {
+    use DatabaseDefinitionStoreAnnotationSite as Site;
+    let mut out = Vec::new();
+    if !db.stereotypes.is_empty() {
+        out.push(Arc::new(DatabaseDefinitionStoreAnnotation {
+            site: Site::DATABASE,
+            name: name.clone(),
+            stereotypes: stereotypes(&db.stereotypes),
+            tagged_values: list(Vec::new()),
+        }));
+    }
+    for s in &db.schemas {
+        annotate(&mut out, Site::SCHEMA, s.name.clone(), &s.stereotypes, &s.tagged_values);
+        for t in &s.tables {
+            annotate(&mut out, Site::TABLE, t.name.clone(), &t.stereotypes, &t.tagged_values);
+            let mut names: std::collections::HashSet<&JStr> = std::collections::HashSet::new();
+            for c in &t.columns {
+                if names.insert(&c.name) {
+                    annotate(
+                        &mut out,
+                        Site::COLUMN,
+                        crate::cat!(t.name, ".", c.name),
+                        &c.stereotypes,
+                        &c.tagged_values,
+                    );
+                }
+            }
+        }
+    }
+    for s in &db.schemas {
+        for v in &s.views {
+            annotate(&mut out, Site::VIEW, v.name.clone(), &v.stereotypes, &v.tagged_values);
+        }
+    }
+    list(out)
+}
+
+fn annotate(
+    out: &mut Vec<Arc<DatabaseDefinitionStoreAnnotation>>,
+    site: DatabaseDefinitionStoreAnnotationSite,
+    name: JStr,
+    st: &[Box<p::PStereotype>],
+    tv: &[Box<p::PTaggedValue>],
+) {
+    if !st.is_empty() || !tv.is_empty() {
+        out.push(Arc::new(DatabaseDefinitionStoreAnnotation {
+            site,
+            name,
+            stereotypes: stereotypes(st),
+            tagged_values: tagged_values(tv),
+        }));
+    }
 }
 
 /// A table, its name bare and its quoting remembered (its own, and its schema's).
@@ -266,6 +335,8 @@ fn milestoning(ms: &[p::PMilestoning]) -> Option<Arc<DatabaseDefinitionTableDefi
     }
     let mut business = None;
     let mut processing = None;
+    // each column a clause names, as written: the two slots keep the last clause of a dimension
+    let mut columns: Vec<JStr> = Vec::new();
     for m in ms {
         match m {
             p::PMilestoning::PBusinessMilestoning(b) => {
@@ -276,6 +347,8 @@ fn milestoning(ms: &[p::PMilestoning]) -> Option<Arc<DatabaseDefinitionTableDefi
                     snapshot_date: None,
                     infinity_date: b.infinity_date.as_ref().map(|d| d.value.clone()),
                 }));
+                columns.push(b.from.clone());
+                columns.push(b.thru.clone());
             }
             p::PMilestoning::PBusinessSnapshotMilestoning(b) => {
                 business = Some(Arc::new(DatabaseDefinitionTableDefinitionMilestoningBusiness {
@@ -285,6 +358,7 @@ fn milestoning(ms: &[p::PMilestoning]) -> Option<Arc<DatabaseDefinitionTableDefi
                     snapshot_date: Some(b.snapshot_date.clone()),
                     infinity_date: None,
                 }));
+                columns.push(b.snapshot_date.clone());
             }
             p::PMilestoning::PProcessingMilestoning(pm) => {
                 processing = Some(Arc::new(DatabaseDefinitionTableDefinitionMilestoningProcessing {
@@ -294,6 +368,8 @@ fn milestoning(ms: &[p::PMilestoning]) -> Option<Arc<DatabaseDefinitionTableDefi
                     snapshot_date: None,
                     infinity_date: pm.infinity_date.as_ref().map(|d| d.value.clone()),
                 }));
+                columns.push(pm.r#in.clone());
+                columns.push(pm.out.clone());
             }
             p::PMilestoning::PProcessingSnapshotMilestoning(pm) => {
                 processing = Some(Arc::new(DatabaseDefinitionTableDefinitionMilestoningProcessing {
@@ -303,24 +379,35 @@ fn milestoning(ms: &[p::PMilestoning]) -> Option<Arc<DatabaseDefinitionTableDefi
                     snapshot_date: Some(pm.snapshot_date.clone()),
                     infinity_date: None,
                 }));
+                columns.push(pm.snapshot_date.clone());
             }
         }
     }
+    // the three-component constructor: what a table of a Database declares, whose processing dates are times (an
+    // ingest's table alone holds `batches`)
     Some(Arc::new(DatabaseDefinitionTableDefinitionMilestoning {
         business,
         processing,
+        batches: None,
+        columns: list(columns),
     }))
 }
 
 fn view(v: &p::PDbView, enclosing_db: Option<&JStr>) -> Result<DatabaseDefinitionViewDefinition, Thrown> {
     let mut cms = Vec::with_capacity(v.column_mappings.len());
+    // a name mapped again is kept apart: the view's columns are the first mapping of each name
+    let mut repeated = Vec::new();
+    let mut mapped: std::collections::HashSet<&JStr> = std::collections::HashSet::new();
     for cm in &v.column_mappings {
-        cms.push(Arc::new(DatabaseDefinitionViewDefinitionViewColumnMapping {
+        // Java's argument order: the set is asked first, then the operation converted
+        let first = mapped.insert(&cm.name);
+        let m = Arc::new(DatabaseDefinitionViewDefinitionViewColumnMapping {
             name: cm.name.clone(),
             target_set_id: None,
             expression: relop::op(&cm.operation, enclosing_db)?,
             primary_key: v.primary_key.contains(&cm.name),
-        }));
+        });
+        if first { cms.push(m) } else { repeated.push(m) }
     }
     let mut group_by = Vec::with_capacity(v.group_by.len());
     for g in &v.group_by {
@@ -332,6 +419,7 @@ fn view(v: &p::PDbView, enclosing_db: Option<&JStr>) -> Result<DatabaseDefinitio
         group_by_columns: list(group_by),
         distinct: v.distinct,
         column_mappings: list(cms),
+        repeated: list(repeated),
     })
 }
 
@@ -352,23 +440,31 @@ fn filter_mapping(f: Option<&p::PViewFilter>) -> Result<Option<FilterMapping>, T
             FilterMappingDirect { filter: ptr },
         ))));
     }
-    let mut chain = Vec::with_capacity(f.joins.len());
-    let mut source_db: Option<JStr> = None;
-    for jp in &f.joins {
-        if source_db.is_none() {
-            source_db = jp.db.clone();
-        }
+    Ok(Some(join_mediated_of(&f.joins, ptr)?))
+}
+
+/// `FromProtocol.joinMediated(joins, filter)`: a view's or a class mapping's filter reached through `joins`, which
+/// start in the first one's database. The first join's type is the filter's own (`~filter [DB] (INNER) @J | [DB] F`:
+/// it says how the filter joins the rows); a later join's is its hop's.
+pub fn join_mediated_of(joins: &[Box<p::PJoinPtr>], filter: FilterPointer) -> Result<FilterMapping, Thrown> {
+    let mut chain = Vec::with_capacity(joins.len());
+    for join in joins {
+        let hop_type = if chain.is_empty() {
+            None
+        } else {
+            join.join_type.as_ref()
+        };
         chain.push(Arc::new(JoinChainElement {
-            join_name: jp.name.clone(),
-            join_type: match &jp.join_type {
+            join_name: join.name.clone(),
+            join_type: match hop_type {
                 None => None,
                 Some(t) => Some(join_type_from_identifier(t)?),
             },
-            database_name: jp.db.clone(),
+            database_name: join.db.clone(),
             include_self: false,
         }));
     }
-    Ok(Some(join_mediated(source_db, chain, ptr, None)?))
+    join_mediated(joins[0].db.clone(), chain, filter, joins[0].join_type.clone())
 }
 
 /// `new FilterMapping.JoinMediated(sourceDb, joins, filter, joinType)`: a source database, at least one hop.
@@ -398,7 +494,7 @@ pub fn join_mediated(
     )))
 }
 
-/// The wire's data type kind to the model's (`Json` folds to `SemiStructured`, a bare `VARCHAR` is unbounded).
+/// The wire's data type kind to the model's (a bare `VARCHAR` is unbounded).
 fn data_type(t: &p::PDbType) -> Result<RelationalDataType, Thrown> {
     use RelationalDataType as T;
     // Java's Number.intValue() of a long: its low 32 bits
@@ -433,8 +529,10 @@ fn data_type(t: &p::PDbType) -> Result<RelationalDataType, Thrown> {
         T::RelationalDataTypeDistinct(Arc::new(RelationalDataTypeDistinct {}))
     } else if is(k, "Other") {
         T::RelationalDataTypeOther(Arc::new(RelationalDataTypeOther {}))
-    } else if is(k, "SemiStructured") || is(k, "Json") {
+    } else if is(k, "SemiStructured") {
         T::RelationalDataTypeSemiStructured(Arc::new(RelationalDataTypeSemiStructured {}))
+    } else if is(k, "Json") {
+        T::RelationalDataTypeJson(Arc::new(RelationalDataTypeJson {}))
     } else if is(k, "Varchar") {
         T::RelationalDataTypeVarchar(Arc::new(RelationalDataTypeVarchar {
             size: if t.size.is_none() { i32::MAX } else { size },
@@ -566,8 +664,8 @@ pub fn to_connection_element(c: &p::PConnection) -> Result<PackageableElement, T
 }
 
 /// `FromProtocol.toRuntimeElement`: the bindings in declaration order, several connections per store; an embedded
-/// island hoisted to an element named with the reserved `$` sigil and bound to its store, a JSON island kept for the
-/// cross-bake list.
+/// island hoisted to an element named with the reserved `$` sigil and bound to its store, a JSON island the
+/// runtime's `jsonConnections`.
 pub fn to_runtime_element(r: &p::PRuntime) -> Result<RuntimeDefinition, Thrown> {
     let qn_ = qn(&r.pkg, &r.name);
     let mappings: Vec<JStr> = r.mappings.iter().map(|p| p.path.clone()).collect();
@@ -619,9 +717,10 @@ pub fn to_runtime_element(r: &p::PRuntime) -> Result<RuntimeDefinition, Thrown> 
                     let mut cd = to_relational_connection(s.clone(), rc)?;
                     if cd.store_name.is_none() {
                         // an inline island may omit store: the outer binding names it. Java rebuilds the record with
-                        // no row mappers, its data and its query timeout kept: the island's own mappers are not
-                        // carried (FromProtocol's inline relational arm, main's 5e25dba58; the timeout main's #300,
-                        // 66f421d677, carried here by the record's other components)
+                        // no row mappers, its data, its query timeout, its generation features and its relational
+                        // mappers kept: the island's own row mappers are not carried (FromProtocol's inline relational
+                        // arm, main's 5e25dba58; the timeout main's #300, 66f421d677; the last two main e1ec68ff6f's:
+                        // all carried here by the record's other components)
                         cd.store_name = Some(store.clone());
                         cd.row_mappers = list(Vec::new());
                     }
@@ -704,16 +803,21 @@ pub fn to_service_section_element(e: &p::Element) -> Result<PackageableElement, 
     Ok(match e {
         p::Element::PService(s) => PackageableElement::ServiceDefinition(Arc::new(to_service_definition(s)?)),
         p::Element::PExecutionEnvironment(ee) => {
-            let mut singles: Vec<&p::PKeyedExecution> = Vec::new();
+            let name = qn(&ee.pkg, &ee.name);
+            let mut executions: Vec<Arc<ServiceDefinitionKeyedExecution>> = Vec::new();
             for x in &ee.executions {
                 match x {
-                    p::PExecutionParameters::PKeyedExecution(k) => singles.push(k),
-                    p::PExecutionParameters::PMultiKeyedExecution(m) => singles.extend(m.singles.iter().map(|b| &**b)),
+                    p::PExecutionParameters::PKeyedExecution(k) => {
+                        executions.extend(keyed_executions(&name, None, std::slice::from_ref(k))?);
+                    }
+                    p::PExecutionParameters::PMultiKeyedExecution(m) => {
+                        executions.extend(keyed_executions(&name, Some(&m.master_key), &m.singles)?);
+                    }
                 }
             }
             PackageableElement::ExecutionEnvironmentDefinition(Arc::new(ExecutionEnvironmentDefinition {
-                qualified_name: qn(&ee.pkg, &ee.name),
-                executions: keyed_executions(&singles),
+                qualified_name: name,
+                executions: list(executions),
             }))
         }
         other => {
@@ -730,6 +834,25 @@ fn to_service_definition(s: &p::PService) -> Result<ServiceDefinition, Thrown> {
         return Err(null_pointer(Some("service pattern")));
     };
     let name = qn(&s.pkg, &s.name);
+    // what only the model's checks read: its annotations, an ownership model, the runtime a single execution writes
+    // in place, its post validations
+    let embedded = match &s.execution {
+        p::PServiceExecution::PSingleExecution(single) => match &single.embedded_runtime {
+            Some(r) => Some(Arc::new(embedded_runtime(&crate::cat!(name, "$runtime"), r)?)),
+            None => None,
+        },
+        p::PServiceExecution::PMultiExecution(_) => None,
+    };
+    let checked = Arc::new(ServiceDefinitionChecked {
+        stereotypes: stereotypes(&s.stereotypes),
+        tagged_values: tagged_values(&s.tagged_values),
+        ownership: s.ownership_kind.is_some(),
+        embedded_runtime: embedded,
+        post_validations: match &s.post_validations {
+            None => list(Vec::new()),
+            Some(v) => boxed(v),
+        },
+    });
     let test_suites = s.test_suites.as_ref().map(|t| boxed(t));
     Ok(match &s.execution {
         p::PServiceExecution::PSingleExecution(single) => ServiceDefinition {
@@ -744,11 +867,13 @@ fn to_service_definition(s: &p::PService) -> Result<ServiceDefinition, Thrown> {
             auto_activate_updates: Some(s.auto_activate_updates),
             multi_execution: None,
             test: s.test.clone(),
+            checked,
         },
         p::PServiceExecution::PMultiExecution(multi) => {
-            let execs: Vec<&p::PKeyedExecution> = match &multi.executions {
-                None => Vec::new(),
-                Some(v) => v.iter().map(|b| &**b).collect(),
+            // no executions written: null, as main keeps it (the model's check says so), never an empty list
+            let executions = match &multi.executions {
+                None => None,
+                Some(v) => Some(list(keyed_executions(&name, None, v)?)),
             };
             ServiceDefinition {
                 qualified_name: name,
@@ -762,9 +887,10 @@ fn to_service_definition(s: &p::PService) -> Result<ServiceDefinition, Thrown> {
                 auto_activate_updates: Some(s.auto_activate_updates),
                 multi_execution: Some(Arc::new(ServiceDefinitionMultiExecution {
                     key: multi.execution_key.clone().unwrap_or_default(),
-                    executions: keyed_executions(&execs),
+                    executions,
                 })),
                 test: s.test.clone(),
+                checked,
             }
         }
     })
@@ -781,18 +907,52 @@ fn model_query(q: &p::ValueSpecification) -> p::ValueSpecification {
     q.clone()
 }
 
-fn keyed_executions(ks: &[&p::PKeyedExecution]) -> Arc<[Arc<ServiceDefinitionKeyedExecution>]> {
-    list(
-        ks.iter()
-            .map(|k| {
-                Arc::new(ServiceDefinitionKeyedExecution {
-                    key_value: k.key_value.clone(),
-                    mapping: k.mapping.clone(),
-                    runtime: k.runtime.clone(),
+/// `FromProtocol.embeddedRuntime`: a runtime written in place (a service's execution, a keyed execution's) as a
+/// runtime element named `name`, which no index holds: what the model's checks read of it
+/// (`toRuntimeElement(r.asElement(pkg, name))` over `Protocol.splitFqn(name)`).
+fn embedded_runtime(name: &JStr, r: &p::PEmbeddedRuntime) -> Result<RuntimeDefinition, Thrown> {
+    let (pkg, simple) = lite_front::protocol::split_fqn(&name.0)?;
+    to_runtime_element(&p::PRuntime {
+        pkg: JStr(pkg),
+        name: JStr(simple),
+        single: false,
+        mappings: r.mappings.clone(),
+        connections: r.connections.clone(),
+        connection_stores: r.connection_stores.clone(),
+        source_information: r.source_information.clone(),
+    })
+}
+
+/// `FromProtocol.keyedExecutions(owner, masterKey, ks)`.
+fn keyed_executions(
+    owner: &JStr,
+    master_key: Option<&JStr>,
+    ks: &[Box<p::PKeyedExecution>],
+) -> Result<Vec<Arc<ServiceDefinitionKeyedExecution>>, Thrown> {
+    let mut out = Vec::with_capacity(ks.len());
+    for k in ks {
+        out.push(Arc::new(ServiceDefinitionKeyedExecution {
+            master_key: master_key.cloned(),
+            key_value: k.key_value.clone(),
+            mapping: k.mapping.clone(),
+            runtime: k.runtime.clone(),
+            embedded_runtime: match &k.embedded_runtime {
+                None => None,
+                Some(r) => Some(Arc::new(embedded_runtime(
+                    &crate::cat!(owner, "$runtime$", k.key_value),
+                    r,
+                )?)),
+            },
+            components: k.runtime_components.as_ref().map(|c| {
+                Arc::new(ServiceDefinitionRuntimeComponents {
+                    binding: c.binding.path.clone(),
+                    clazz: c.clazz.path.clone(),
+                    runtime: c.runtime.clone(),
                 })
-            })
-            .collect(),
-    )
+            }),
+        }));
+    }
+    Ok(out)
 }
 
 /// `FromProtocol.toMeasureDefinition`.
@@ -825,6 +985,7 @@ pub fn to_persistence_element(e: &p::Element) -> Result<PackageableElement, Thro
             service_output_targets_source: marker(p.service_output_targets.is_some(), "<targets>"),
             notifier_source: marker(p.notifier.is_some(), "<notifier>"),
             tests_source: marker(p.tests.is_some(), "<tests>"),
+            protocol: Some(p.clone()),
         })),
         p::Element::PPersistenceContext(p) => {
             PackageableElement::PersistenceContextDefinition(Arc::new(PersistenceContextDefinition {
@@ -833,6 +994,7 @@ pub fn to_persistence_element(e: &p::Element) -> Result<PackageableElement, Thro
                 platform_source: p.platform.as_ref().map(|x| x.kind.clone()),
                 service_parameters_source: marker(!p.service_parameters.is_empty(), "<serviceParameters>"),
                 sink_connection_source: marker(p.sink_connection.is_some(), "<sinkConnection>"),
+                protocol: Some(p.clone()),
             }))
         }
         other => {
@@ -855,6 +1017,12 @@ pub fn to_data_space_definition(d: &p::PDataSpace) -> DataSpaceDefinition {
                 title: ctx.title.clone(),
                 description: ctx.description.clone(),
                 mapping: ctx.mapping.clone(),
+                mapping_provider: ctx.mapping_provider.as_ref().map(|m| {
+                    Arc::new(DataSpaceDefinitionMappingProvider {
+                        element: m.element.clone(),
+                        keys: list(m.keys.clone()),
+                    })
+                }),
                 default_runtime: ctx.default_runtime.clone(),
                 test_data_source: ctx.test_data.as_ref().map(|t| crate::cat!(t.kind, " #{", t.path, "}#")),
             })
@@ -1117,11 +1285,35 @@ fn to_relational_connection(
     // and schema renames, a relational mapper's), which change the rows a query reads -- named, so a query on the
     // connection is refused until they are applied (Compiler.executesOn); CTE extraction spells the SQL only
     let mut row_mappers: Vec<JStr> = Vec::new();
+    // each relationalMapper post-processor's mappers, by path as written (the model's check holds legend-engine's
+    // rules of them: each a relational mapper, none named twice)
+    let mut relational_mappers: Vec<Arc<[Arc<RelationalMapperDefinitionRef>]>> = Vec::new();
     for pp in &r.post_processors {
         match pp {
             p::PPostProcessor::PMapperPostProcessor(_) => row_mappers.push(JStr::from("mapper")),
-            p::PPostProcessor::PRelationalMapperPostProcessor(_) => row_mappers.push(JStr::from("relationalMapper")),
+            p::PPostProcessor::PRelationalMapperPostProcessor(m) => {
+                row_mappers.push(JStr::from("relationalMapper"));
+                relational_mappers.push(list(
+                    m.relational_mappers
+                        .iter()
+                        .map(|p| {
+                            Arc::new(RelationalMapperDefinitionRef {
+                                written: p.path.clone(),
+                                path: p.path.clone(),
+                            })
+                        })
+                        .collect(),
+                ));
+            }
             p::PPostProcessor::PExtractSubQueriesAsCtesPostProcessor(_) => {}
+        }
+    }
+    let mut enabled: Vec<JStr> = Vec::new();
+    let mut disabled: Vec<JStr> = Vec::new();
+    if let Some(configs) = &r.query_generation_configs {
+        for g in configs {
+            enabled.extend(g.enabled.iter().cloned());
+            disabled.extend(g.disabled.iter().cloned());
         }
     }
     Ok(ConnectionDefinition {
@@ -1137,6 +1329,11 @@ fn to_relational_connection(
         // its query timeout as declared, a bound on a run that reaches it; what it means is exec's (main's #300,
         // 66f421d677, FromProtocol's eight-component constructor; the merge of main at 5947f98e7b, stage E)
         query_time_out_in_seconds: r.query_time_out_in_seconds,
+        generation_features: Arc::new(ConnectionDefinitionGenerationFeatures {
+            enabled: list(enabled),
+            disabled: list(disabled),
+        }),
+        relational_mappers: list(relational_mappers),
     })
 }
 

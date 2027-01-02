@@ -260,6 +260,7 @@ Database a::db
             database: j("a::db"),
             table: j(table),
             column: j(col),
+            binding: None,
         }
     }
 
@@ -271,6 +272,7 @@ Database a::db
             terminal_column,
             enum_mapping_id: None,
             enum_mapped: false,
+            binding: None,
         }
     }
 

@@ -363,6 +363,8 @@ pub fn normalize_with_system(
         elements: elements.into(),
         imports: user.imports.clone(),
         legacy_surfaces: union(&user.legacy_surfaces, &boot.model.legacy_surfaces),
+        expansions: lite_model::linked::empty(),
+        records: lite_model::linked::empty(),
     };
     Ok(Layer {
         model,

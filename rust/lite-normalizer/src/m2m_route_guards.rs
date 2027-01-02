@@ -278,6 +278,7 @@ Mapping a::M
             explode: false,
             local: false,
             enum_mapping_id: None,
+            local_type: None,
         }
     }
 
@@ -322,6 +323,7 @@ Mapping a::M
             source_class: None,
             filter: None,
             property_bindings: empty(),
+            aggregate_views: lite_model::linked::empty(),
         };
         let route = |pb: &ClassMappingPurePropertyBinding| require_benign_route(pb, &pcm, person.as_ref(), &md, &idx);
         assert!(route(&binding("firm", None, None, not_a_var())).is_ok());

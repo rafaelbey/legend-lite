@@ -267,7 +267,6 @@ pub fn flatten_extends(
             flat_parent.primary_key.clone()
         },
         property_mappings: list(merged.iter().map(|(_, pm)| pm.clone()).collect()),
-        source_url: child.source_url.clone(),
         property_target_sets: child.property_target_sets.clone(),
         aggregation: child.aggregation.clone(),
     }))
@@ -401,6 +400,7 @@ Mapping m::Missing
             source_class: source.map(j),
             filter: None,
             property_bindings: empty(),
+            aggregate_views: lite_model::linked::empty(),
         }))
     }
 
