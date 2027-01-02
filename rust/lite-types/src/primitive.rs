@@ -69,7 +69,7 @@ pub struct TypeVariable {
 
 /// Every FQN [`Primitive::find_by_fqn`] knows, to its primitive, in Java's order (`Type.Primitive.byFqn()`, a
 /// `LinkedHashMap`): the base primitives, then legend-pure's precise primitives, each to the parent it declares.
-static BY_FQN: [(&str, Primitive); 25] = [
+static BY_FQN: [(&str, Primitive); 26] = [
     ("meta::pure::metamodel::type::Number", Primitive::Number),
     ("meta::pure::metamodel::type::Integer", Primitive::Integer),
     ("meta::pure::metamodel::type::Float", Primitive::Float),
@@ -95,6 +95,9 @@ static BY_FQN: [(&str, Primitive); 25] = [
     ("meta::pure::precisePrimitives::Varchar", Primitive::String),
     ("meta::pure::precisePrimitives::Timestamp", Primitive::DateTime),
     ("meta::pure::precisePrimitives::Numeric", Primitive::Decimal),
+    // legend-engine's own name for Byte: its compiler indexes the bare name Binary as legend-pure's Byte primitive;
+    // legend-pure knows no Binary (main's engine parity, 2026-12-20; main e1ec68ff6f)
+    ("Binary", Primitive::Byte),
 ];
 
 /// The type variables of the precise primitives that declare any, verbatim from legend-pure's precisePrimitives.pure
@@ -193,6 +196,30 @@ impl Primitive {
         BY_FQN.iter().find(|(f, _)| *f == fqn).map(|(_, p)| *p)
     }
 
+    /// `Primitive.above(fqn)`: the primitive that the platform's primitive `fqn` is declared to extend; `None` for one
+    /// that extends no other, and for what is no platform primitive. A name aliased to its parent (a precise
+    /// primitive, `Binary`) is above by that parent; a base primitive by the class its declaration extends
+    /// (`Pure.java`'s `native Class ... extends ...`: the numbers `Number`, the dates `Date`, the others `Any`, which
+    /// is no primitive).
+    pub fn above(fqn: &str) -> Option<&'static str> {
+        let p = Primitive::find_by_fqn(fqn)?;
+        if p.qualified_name() != fqn {
+            return Some(p.qualified_name());
+        }
+        match p {
+            Primitive::Integer | Primitive::Float | Primitive::Decimal => Some(Primitive::Number.qualified_name()),
+            Primitive::StrictDate | Primitive::DateTime | Primitive::LatestDate => {
+                Some(Primitive::Date.qualified_name())
+            }
+            Primitive::Number
+            | Primitive::String
+            | Primitive::Boolean
+            | Primitive::Byte
+            | Primitive::Date
+            | Primitive::StrictTime => None,
+        }
+    }
+
     /// Every FQN [`Primitive::find_by_fqn`] knows, to its primitive, in Java's order (`byFqn()`).
     pub fn by_fqn() -> &'static [(&'static str, Primitive)] {
         &BY_FQN
@@ -232,5 +259,32 @@ mod tests {
             assert_eq!(Primitive::from_name(p.name()), Some(p));
         }
         assert_eq!(Primitive::StrictDate.type_name(), "StrictDate");
+    }
+
+    /// `Primitive.above` (main e1ec68ff6f), each base primitive's parent read off the catalog's own declaration of its
+    /// class (`Pure.java`'s constants, which Java's `Primitive.source` is).
+    #[test]
+    fn a_primitive_is_above_by_the_class_its_declaration_extends() {
+        lite_front::doors::on_parse_stack(|| {
+            let catalog = lite_builtin::pure::catalog();
+            for p in Primitive::ALL {
+                let fqn = p.qualified_name();
+                let declared = catalog
+                    .find_native_class(&lite_front::jtypes::JStr::from(fqn))
+                    .unwrap_or_else(|| panic!("the catalog declares no class {fqn}"));
+                let parent = declared.super_classes[0].raw_class_name().map(|n| n.lossy());
+                let expected = parent.filter(|n| Primitive::find_by_fqn(n).is_some());
+                assert_eq!(Primitive::above(fqn).map(str::to_owned), expected, "{fqn}");
+            }
+        });
+        assert_eq!(Primitive::above(&format!("{M3}Integer")), Some("meta::pure::metamodel::type::Number"));
+        assert_eq!(Primitive::above(&format!("{M3}Date")), None);
+        assert_eq!(
+            Primitive::above("meta::pure::precisePrimitives::Varchar"),
+            Some("meta::pure::metamodel::type::String")
+        );
+        assert_eq!(Primitive::above("Binary"), Some("meta::pure::metamodel::type::Byte"));
+        assert_eq!(Primitive::above("my::app::Person"), None);
+        assert_eq!(Primitive::find_by_fqn("Binary"), Some(Primitive::Byte));
     }
 }

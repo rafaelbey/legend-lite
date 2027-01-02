@@ -96,6 +96,13 @@ pub struct ExprType<'a> {
     pub multiplicity: Multiplicity<'a>,
 }
 
+impl Param<'_> {
+    /// `Param.namesVariable()`: its type names a variable, or its multiplicity is one.
+    pub fn names_variable(self) -> bool {
+        self.r#type.names_variable() || matches!(self.multiplicity, Multiplicity::Var(_))
+    }
+}
+
 impl<'a> ExprType<'a> {
     /// `type[1]`
     pub fn one(r#type: Type<'a>) -> ExprType<'a> {
@@ -213,6 +220,26 @@ impl<'a> RelationType<'a> {
         self.dynamic_columns
     }
 
+    /// `column(name)`: the column of exactly this name, if any. (Java finds it through `Columns`, its columns' index
+    /// by name past sixteen of them; the answer is the scan's.)
+    pub fn column(&self, name: &str) -> Option<Column<'a>> {
+        self.columns.iter().find(|c| c.name == name).copied()
+    }
+
+    /// `with(added)`: this row with `added` after its columns, whose name none of them may have (the constructor's
+    /// refusal where one does).
+    pub fn with<A: Alloc>(&self, arena: &'a A, added: Column<'a>) -> Result<&'a RelationType<'a>, TypeError> {
+        let mut columns = self.columns.to_vec();
+        columns.push(added);
+        RelationType::new(arena, &columns, self.dynamic_columns)
+    }
+
+    /// Java's `Columns.namesVariable()`: whether a column's type names a variable (its columns', never its
+    /// templates'; a column's multiplicity is not read).
+    fn names_variable(&self) -> bool {
+        self.columns.iter().any(|c| c.r#type.names_variable())
+    }
+
     /// A relation whose columns are late-bound (a raw-SQL grid's): no columns, the one wildcard template.
     pub fn late_bound() -> &'static RelationType<'static> {
         &LATE_BOUND
@@ -311,9 +338,66 @@ impl<'a> Type<'a> {
         ))
     }
 
-    /// A relation (table) type: a relation carrier with one argument, whatever the argument.
+    /// `namesVariable()`: whether this type names a type or a multiplicity variable, or is still to be worked out
+    /// from its operands: one that does not is the same type under any bindings.
+    pub fn names_variable(self) -> bool {
+        match self {
+            Type::Primitive(_) | Type::ClassType(_) | Type::PrecisionDecimal(_) | Type::EnumType(_) => false,
+            Type::TypeVar(_) | Type::SchemaAlgebra(_) => true,
+            Type::RelationType(r) => r.names_variable(),
+            Type::GenericType(g) => {
+                g.arguments.iter().any(|a| a.names_variable())
+                    || g.mult_arguments.iter().any(|m| matches!(m, Multiplicity::Var(_)))
+            }
+            Type::FunctionType(f) => f.result.names_variable() || f.params.iter().any(|p| p.names_variable()),
+        }
+    }
+
+    /// A relation (table) type: a relation carrier or a legacy TDS carrier (`PlatformTypes.isRelationCarrier`, main
+    /// e1ec68ff6f) with one argument, whatever the argument.
     pub fn is_relation(self) -> bool {
-        matches!(self, Type::GenericType(g) if platform::RELATION_CARRIERS.contains(&g.raw_fqn) && g.arguments.len() == 1)
+        matches!(self, Type::GenericType(g) if platform::is_relation_carrier(g.raw_fqn) && g.arguments.len() == 1)
+    }
+
+    /// `legacyTdsOf(t, tdsFqn)`: this type, a table's (`Relation<schema>`, or a legacy TDS's), as a legacy TDS's of
+    /// the class `tds_fqn` (`TabularDataSet`, or a platform subclass a declaration names: `TableTDS`): the same schema
+    /// in the TDS carrier ([`platform::TDS_CARRIERS`]), whose raw class is the fact a legacy TDS is told by; any other
+    /// type as it is (the nominal `TabularDataSet` of columns lite does not know, a row).
+    pub fn legacy_tds_of<A: Alloc>(self, arena: &'a A, tds_fqn: &str) -> Type<'a> {
+        let Some(schema) = self.relation_schema() else {
+            return self;
+        };
+        let raw = platform::TDS_CARRIERS
+            .iter()
+            .copied()
+            .find(|c| *c == tds_fqn)
+            .unwrap_or(platform::TABULAR_DATA_SET);
+        let Type::GenericType(g) = self else {
+            unreachable!("a relation schema is a generic type's")
+        };
+        if g.raw_fqn == raw {
+            return self;
+        }
+        Type::GenericType(GenericType::new(arena, raw, &[Type::RelationType(schema)], g.mult_arguments))
+    }
+
+    /// `asRelation(t)`: this type, a legacy TDS's, as a Relation's (`Relation<schema>`); any other type as it is.
+    pub fn as_relation<A: Alloc>(self, arena: &'a A) -> Type<'a> {
+        match self {
+            Type::GenericType(g) if self.is_legacy_tds() => Type::GenericType(GenericType::new(
+                arena,
+                platform::RELATION,
+                g.arguments,
+                g.mult_arguments,
+            )),
+            _ => self,
+        }
+    }
+
+    /// `isLegacyTds(t)`: whether this is a legacy TDS's type -- a TDS carrier (`TabularDataSet<schema>`), by its raw
+    /// class.
+    pub fn is_legacy_tds(self) -> bool {
+        matches!(self, Type::GenericType(g) if g.arguments.len() == 1 && platform::TDS_CARRIERS.contains(&g.raw_fqn))
     }
 
     /// The class a value of this type is an instance of: a class's FQN, or a parameterized class's raw FQN unless
@@ -395,6 +479,14 @@ impl<'a> Type<'a> {
     /// schema-typed row is not.
     pub fn relation_valued(info: ExprType<'_>) -> bool {
         info.r#type.is_relation() || (matches!(info.r#type, Type::RelationType(_)) && info.multiplicity.is_many())
+    }
+
+    /// `oneTable(info)`: one table at most, by type -- a wrapped `Relation<T>` that is not many. A table is one value,
+    /// so what picks one value of it (`first()`, `at(0)`) picks the table; its rows are the `.rows` view.
+    pub fn one_table(info: ExprType<'_>) -> bool {
+        info.r#type.is_relation()
+            && matches!(info.multiplicity, Multiplicity::Bounded(_))
+            && !info.multiplicity.is_many()
     }
 
     /// The readable spelling, `Integer`, `Decimal(38,2)`, `Relation<T>` (Java's `typeName()`).

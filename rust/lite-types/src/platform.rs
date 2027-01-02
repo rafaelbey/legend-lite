@@ -130,6 +130,12 @@ constants! {
     GENERATE_SEED_DATA_STRING = "meta::relational::testDataGeneration::generateSeedDataString";
     RUNTIME = "meta::core::runtime::Runtime";
     PACKAGEABLE_RUNTIME = "meta::pure::runtime::PackageableRuntime";
+    // an ExecutionEnvironment element is upstream's ExecutionEnvironmentInstance; what a ###DataSpace reference types
+    // as (from and get take one); what an ###ExternalFormat Binding reference types as (internalize and externalize
+    // take one) -- main e1ec68ff6f (stage R, R3)
+    EXECUTION_ENVIRONMENT = "meta::legend::service::metamodel::ExecutionEnvironmentInstance";
+    DATA_SPACE = "meta::pure::metamodel::dataSpace::DataSpace";
+    BINDING = "meta::external::format::shared::binding::Binding";
     CONNECTION_STORE = "meta::core::runtime::ConnectionStore";
     WITH_CHAINED_MAPPINGS = "meta::pure::mapping::withChainedMappings";
     MODEL_CHAIN_CONNECTION = "meta::external::store::model::ModelChainConnection";
@@ -214,6 +220,21 @@ pub const RELATION_CARRIERS: &[&str] = &[
     TDS_RELATION_CLASS,
 ];
 
+/// The legacy TDS carriers (`TDS_CARRIERS`, main e1ec68ff6f): `TabularDataSet` and the platform's subclasses a
+/// declaration returns (`TableTDS`), each with one type argument, its schema, that lite alone gives it. Its raw class
+/// is the fact a legacy TDS is told by (main's docs/designs/2026-12-21-legacy-tds-a-real-type.md); every reader of a
+/// table reads one as a table. A set in Java; only membership is ever asked.
+pub const TDS_CARRIERS: &[&str] = &[
+    TABULAR_DATA_SET,
+    "meta::pure::mapping::TabularDataSetImplementation",
+    "meta::relational::mapping::TableTDS",
+];
+
+/// `isRelationCarrier(rawFqn)`: whether `raw_fqn` carries a table -- a relation carrier, or a legacy TDS carrier.
+pub fn is_relation_carrier(raw_fqn: &str) -> bool {
+    RELATION_CARRIERS.contains(&raw_fqn) || TDS_CARRIERS.contains(&raw_fqn)
+}
+
 /// The `meta::json` tree classes (json.pure:32-70).
 pub const JSON_FAMILY: &[&str] = &[
     JSON_ELEMENT,
@@ -230,6 +251,7 @@ pub const JSON_FAMILY: &[&str] = &[
 pub const NAMED_SETS: &[(&str, &[&str])] = &[
     ("FUNCTION_CARRIERS", FUNCTION_CARRIERS),
     ("RELATION_CARRIERS", RELATION_CARRIERS),
+    ("TDS_CARRIERS", TDS_CARRIERS),
     ("JSON_FAMILY", JSON_FAMILY),
 ];
 
@@ -333,12 +355,10 @@ pub fn relational_connection_simple_name(name_or_fqn: &str) -> Option<&'static s
     }
 }
 
-pub fn is_model_chain_connection(name_or_fqn: &str) -> bool {
-    name_or_fqn == MODEL_CHAIN_CONNECTION || name_or_fqn == "ModelChainConnection"
-}
-
-pub fn is_json_model_connection(name_or_fqn: &str) -> bool {
-    name_or_fqn == JSON_MODEL_CONNECTION || name_or_fqn == "JsonModelConnection"
+/// The two model connection classes (exact FQN): `isModelConnection`, in the place of main's `isModelChainConnection`
+/// and `isJsonModelConnection`, which took a bare name too and are gone at e1ec68ff6f.
+pub fn is_model_connection(fqn: &str) -> bool {
+    fqn == MODEL_CHAIN_CONNECTION || fqn == JSON_MODEL_CONNECTION
 }
 
 /// The string or number `+` in a raw body: bare, or either FQN.

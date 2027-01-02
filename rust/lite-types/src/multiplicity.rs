@@ -73,6 +73,17 @@ impl Bounded {
         self.upper.is_none()
     }
 
+    /// Whether every number of values `inner` admits this one admits (Pure's `Multiplicity.subsumes`; Java's
+    /// `contains`).
+    pub fn contains(self, inner: Bounded) -> bool {
+        self.lower <= inner.lower
+            && match (self.upper, inner.upper) {
+                (None, _) => true,
+                (Some(upper), Some(inner_upper)) => inner_upper <= upper,
+                (Some(_), None) => false,
+            }
+    }
+
     pub fn is_to_one(self) -> bool {
         self.upper == Some(1)
     }
