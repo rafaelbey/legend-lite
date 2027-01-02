@@ -14,6 +14,11 @@
 # the class asks; ops-catalog's 15,843 lines (mir/MANIFEST.tsv). No other row moved: the TOTAL was 200018 199855 199999
 # 163 19 88288 and is that plus the five rows. (2026-12-30: 15,840 -> 15,843, the three `several` calls of TsReplayTest and
 # TsGsquantParityTest, DuckDb, answered: `catalogModel.several` 2469 -> 2472 and the TOTAL by the same three.)
+# RE-PINNED 2027-01-01 (stage R, R3 step "stores": the store re-frozen on main at e1ec68ff6f, mir/MANIFEST.tsv): the
+# rows' STORE side (the inputs the re-frozen files hold, Java's refusals) is MEASURED (cargo, release, over the
+# re-frozen files; port-scratch/stageR/helpers3/stores/counts); the Rust-agreement columns are what the table's own
+# equality asks (no difference outside the list), NOT today's run: Rust has not followed main yet, so the test is
+# red against this table until the replay is done. Re-measure then.
 # op	lines	direct identical	seam identical	no Rust twin	no seam op	Java's refusals
 bareNameReaches	1916	1916	1916	0	0	1050
 catalogColumnsQuery	857	857	857	0	0	432
@@ -31,46 +36,46 @@ ddlSpelling.scaled	28	0	28	28	0	0
 ddlSpelling.sized	30	0	30	30	0	0
 ddlSpelling.unspelled	19	0	19	19	0	0
 deliversOwn	15093	15093	15093	0	0	0
-duckdb.joinCondition	1754	1754	1754	0	0	0
+duckdb.joinCondition	1983	1983	1983	0	0	0
 duckdb.tables	1	1	1	0	0	0
 finestTimestampDigits	4	4	4	0	0	0
 h2.freedByTheEngine	1	1	1	0	0	0
 h2.settings	7	0	7	7	0	0
-host.closeDatabase	217	217	217	0	0	185
-host.openDatabase	223	223	223	0	0	191
-host.statements	9714	9714	9714	0	0	6576
+host.closeDatabase	220	220	220	0	0	185
+host.openDatabase	231	231	231	0	0	196
+host.statements	9744	9744	9744	0	0	6576
 host.transaction	13	13	13	0	0	0
-host.useDatabase	217	217	217	0	0	185
-inlineRows	671	671	671	0	0	0
+host.useDatabase	220	220	220	0	0	185
+inlineRows	2750	2750	2750	0	0	0
 insertColumnName	28994	28994	28994	0	0	0
 lexicon	19	19	1	0	18	1
 operandsInAQuery	2	0	2	2	0	0
-physicalName	14679	14679	14679	0	0	0
-query.renderInline	4	4	4	0	0	0
+physicalName	14797	14797	14797	0	0	0
+query.renderInline	412	412	412	0	0	0
 quotedIdentifier	420	420	420	0	0	0
-readsStored	1024	1024	1024	0	0	0
-script	503	503	503	0	0	0
+readsStored	30	30	30	0	0	0
+script	509	509	509	0	0	0
 seamFacts	19	19	19	0	0	1
-storedName	29039	29039	29039	0	0	0
-tableName	5461	5461	5461	0	0	0
+storedName	31033	31033	31033	0	0	0
+tableName	5465	5465	5465	0	0	0
 typingWireName	1972	1972	1972	0	0	0
 wireTypeName	1912	1912	1912	0	0	0
-TOTAL	215861	215698	215842	163	19	99550
+TOTAL	219749	219586	219730	163	19	99555
 # ROWS `query.renderInline <Dialect> ...`: per dialect, the DISTINCT (configuration, input) of the 71 render oracle
 # files' queries; how many renderInline answers as main's Java does (inline-answers.tsv: the SQL text or the refusal,
 # by hash); Java's JDK crashes answered by the class's refusal; inputs in the seam's tagged form, which main's own
 # MirJson does not read (no Java answer exists; the tagged arms hold that form's render). identical + crash + tagged =
 # inputs.
 # op	dialect	inputs	identical	Java's JDK crash, the class's refusal	tagged form, no Java answer
-query.renderInline	BigQuery	11996	11694	0	302
-query.renderInline	ClickHouse	29230	28928	0	302
-query.renderInline	Databricks	11977	11675	0	302
-query.renderInline	DuckDb	32188	31886	0	302
-query.renderInline	H2	37323	36718	0	605
-query.renderInline	MariaDb	11934	11632	0	302
-query.renderInline	MongoDb	11893	11591	0	302
-query.renderInline	MySql	11933	11631	0	302
-query.renderInline	Postgres	27669	27367	0	302
-query.renderInline	SQLite	25023	24721	0	302
-query.renderInline	Snowflake	29295	28993	0	302
-query.renderInline	Trino	11909	11607	0	302
+query.renderInline	BigQuery	12124	11822	0	302
+query.renderInline	ClickHouse	29805	29503	0	302
+query.renderInline	Databricks	12098	11796	0	302
+query.renderInline	DuckDb	32583	32281	0	302
+query.renderInline	H2	37304	36699	0	605
+query.renderInline	MariaDb	12057	11755	0	302
+query.renderInline	MongoDb	12019	11717	0	302
+query.renderInline	MySql	12057	11755	0	302
+query.renderInline	Postgres	28245	27943	0	302
+query.renderInline	SQLite	25523	25221	0	302
+query.renderInline	Snowflake	29904	29602	0	302
+query.renderInline	Trino	12031	11729	0	302

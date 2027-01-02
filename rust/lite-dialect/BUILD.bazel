@@ -115,6 +115,10 @@ rust_test(
         "//rust/oracles:suite_5947f98e7b",
         "//rust/oracles:suite_5947f98e7b_settings",
         "//rust/oracles:stagee_arms",
+        # the resync with main at e1ec68ff6f (stage R, R3 step "stores", 2027-01-01): main's own suite's calls
+        "//rust/oracles:suite_e1ec68ff6f",
+        "//rust/oracles:suite_e1ec68ff6f_settings",
+        "//rust/oracles:suite_e1ec68ff6f_tagged",
     ],
     edition = "2024",
     env = {
@@ -166,6 +170,9 @@ rust_test(
             "$(rootpath //rust/oracles:suite_5947f98e7b)",
             "$(rootpath //rust/oracles:suite_5947f98e7b_settings)",
             "$(rootpaths //rust/oracles:stagee_arms)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f_settings)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f_tagged)",
         ]),
     },
     visibility = ["//gates:__pkg__"],
@@ -327,6 +334,86 @@ rust_test(
         "manual",
     ],
     deps = [":lite_dialect"],
+)
+
+# MAIN'S renderAlone (stage R, T4; 2027-01-01, R3 step "stores"): every dialect, called directly, answers
+# `render_alone` of every distinct query input of the frozen files -- the dialect differential's files and the suite's
+# own renderAlone inputs (//rust/oracles:suite_e1ec68ff6f_alone) -- as main's SqlDialect.renderAlone does
+# (//rust/oracles:alone_answers: a statement with its binds, regions, sites and the settings it goes alone with, or a
+# refusal's class and message), counted per dialect and held to tests/alone-counts.tsv (tests/alone_differential.rs).
+# RenderedStatement.named is not held (named rendering is refused under the swap, ruling 72).
+rust_test(
+    name = "alone_differential_test",
+    srcs = ["tests/alone_differential.rs"],
+    args = ["--include-ignored"],
+    data = [
+        "tests/alone-counts.tsv",
+        "//rust/oracles:alone_answers",
+        "//rust/oracles:mir_dump",
+        "//rust/oracles:h2_dump",
+        "//rust/oracles:dialects_dump",
+        "//rust/oracles:sqlite_arms",
+        "//rust/oracles:dialect_arms",
+        "//rust/oracles:merge_arms",
+        "//rust/oracles:stage_arms",
+        "//rust/oracles:suite_dump",
+        "//rust/oracles:suite_8d6bc27c5",
+        "//rust/oracles:suite_8d6bc27c5_upstream",
+        "//rust/oracles:suite_8d6bc27c5_tagged",
+        "//rust/oracles:stageb_arms",
+        "//rust/oracles:suite_f9d7c7c530",
+        "//rust/oracles:suite_f9d7c7c530_upstream",
+        "//rust/oracles:suite_f9d7c7c530_harness",
+        "//rust/oracles:stagec_arms",
+        "//rust/oracles:suite_2a35b99442",
+        "//rust/oracles:suite_2a35b99442_settings",
+        "//rust/oracles:staged_arms",
+        "//rust/oracles:suite_5947f98e7b",
+        "//rust/oracles:suite_5947f98e7b_settings",
+        "//rust/oracles:stagee_arms",
+        "//rust/oracles:suite_e1ec68ff6f",
+        "//rust/oracles:suite_e1ec68ff6f_settings",
+        "//rust/oracles:suite_e1ec68ff6f_tagged",
+        "//rust/oracles:suite_e1ec68ff6f_alone",
+    ],
+    edition = "2024",
+    env = {
+        "LITE_ALONE_ANSWERS": "$(rootpath //rust/oracles:alone_answers)",
+        "LITE_ALONE_COUNTS": "$(rootpath tests/alone-counts.tsv)",
+        "LITE_ORACLES": " ".join([
+            "$(rootpath //rust/oracles:mir_dump)",
+            "$(rootpath //rust/oracles:h2_dump)",
+            "$(rootpath //rust/oracles:dialects_dump)",
+            "$(rootpath //rust/oracles:sqlite_arms)",
+            "$(rootpath //rust/oracles:dialect_arms)",
+            "$(rootpath //rust/oracles:merge_arms)",
+            "$(rootpaths //rust/oracles:stage_arms)",
+            "$(rootpath //rust/oracles:suite_dump)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
+            "$(rootpaths //rust/oracles:stageb_arms)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
+            "$(rootpaths //rust/oracles:stagec_arms)",
+            "$(rootpath //rust/oracles:suite_2a35b99442)",
+            "$(rootpath //rust/oracles:suite_2a35b99442_settings)",
+            "$(rootpaths //rust/oracles:staged_arms)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b_settings)",
+            "$(rootpaths //rust/oracles:stagee_arms)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f_settings)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f_tagged)",
+            "$(rootpath //rust/oracles:suite_e1ec68ff6f_alone)",
+        ]),
+    },
+    deps = [
+        ":lite_dialect",
+        "//rust/lite-json:lite_json",
+        "//rust/lite-sql:lite_sql",
+    ],
 )
 
 # the mutation test's engine, for the same test at the C boundary (//rust/lite-ffi:ffi_dialect_fuzz_test)

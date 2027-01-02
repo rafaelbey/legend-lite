@@ -1,0 +1,26 @@
+# THE COUNTS OF MAIN'S renderAlone (tests/alone_differential.rs; stage R, T4, 2027-01-01), held EXACTLY by
+# //rust/lite-dialect:alone_differential_test (LITE_ALONE_COUNTS). The oracle is main's Java at e1ec68ff6f
+# (rust/oracles/mir/OpsArms.java `alone` on main's jars, the flag //core_rust:swap unset: mir/MANIFEST.tsv,
+# alone-answers.tsv): per dialect, the distinct query inputs of the frozen files (query.render, query.renderStatement
+# and the suite's own query.renderAlone inputs), how many Rust's `render_alone` called directly answers as main's
+# does (the statement's SQL text, binds, regions, sites and the settings it goes alone with; a refusal its class and
+# message), Java's JDK crashes and the tagged inputs main's MirJson does not read (held to nothing), how many of
+# Java's answers go alone (Snowflake's TIMEZONE=UTC), and the differences (0 here: a difference fails the test).
+# RE-PINNED 2027-01-01 (stage R, R3 step "stores": the store re-frozen on main at e1ec68ff6f, mir/MANIFEST.tsv): the
+# rows' STORE side (the inputs the re-frozen files hold, Java's refusals) is MEASURED (cargo, release, over the
+# re-frozen files; port-scratch/stageR/helpers3/stores/counts); the Rust-agreement columns are what the table's own
+# equality asks (no difference outside the list), NOT today's run: Rust has not followed main yet, so the test is
+# red against this table until the replay is done. Re-measure then.
+# op	dialect	inputs	identical	Java's JDK crash	tagged, no Java answer	Java's go alone	different	of them the same SQL text
+query.renderAlone	BigQuery	18621	18319	0	302	0	0	0
+query.renderAlone	ClickHouse	36303	36001	0	302	0	0	0
+query.renderAlone	Databricks	18602	18300	0	302	0	0	0
+query.renderAlone	DuckDb	157742	157054	0	688	0	0	0
+query.renderAlone	H2	134701	133712	0	989	0	0	0
+query.renderAlone	MariaDb	18530	18228	0	302	0	0	0
+query.renderAlone	MongoDb	14181	13879	0	302	0	0	0
+query.renderAlone	MySql	18527	18225	0	302	0	0	0
+query.renderAlone	Postgres	65158	64856	0	302	0	0	0
+query.renderAlone	SQLite	43677	43369	0	308	0	0	0
+query.renderAlone	Snowflake	36744	36442	0	302	19066	0	0
+query.renderAlone	Trino	18522	18220	0	302	0	0	0

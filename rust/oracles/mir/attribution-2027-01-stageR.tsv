@@ -1,0 +1,566 @@
+# Stage R (the resync with main at e1ec68ff6f), R3 step "stores", 2027-01-01: the mir re-freeze.
+# The moved answers of the re-answered files (the pin's frozen answer against main's at the tip), by file, dialect, op
+# and WHAT moved (port-scratch/stageR/helpers3/inputs/tools/classify_moved.py, MEASURED per line): shape-only = the
+# answer is the pin's once main's new record components are taken out of the binds' / sites' texts; sql = the
+# statement text differs; binds / regions / sites = that part differs beyond the shape; throws = a refusal's class
+# or message, or an answer that became one. The cause column: shape-only is READ to main's records; the others are
+# NOT attributed to a source line here (UNATTRIBUTED: the candidates are R1's tables,
+# port-scratch/stageR/helpers/sqlreplay/items.tsv and oldoutput.tsv).
+# totals: sql 36591; shape-only 12960; throws: message 661; binds 546; sites 389; ok->throws 56; throws: class 49; throws->ok 25; binds+sites 1; all 51278
+file	dialect	op	category	lines	cause
+crashes	DuckDb	query.render	throws: message	1	UNATTRIBUTED
+crashes	SQLite	query.render	throws: message	1	UNATTRIBUTED
+dialect-arms	BigQuery	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	BigQuery	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	BigQuery	query.renderStatement	shape-only	26	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	BigQuery	query.renderStatement	sql	15	UNATTRIBUTED
+dialect-arms	BigQuery	query.renderStatement	throws: class	5	UNATTRIBUTED
+dialect-arms	ClickHouse	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	ClickHouse	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	ClickHouse	query.renderStatement	shape-only	57	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	ClickHouse	query.renderStatement	sql	1	UNATTRIBUTED
+dialect-arms	ClickHouse	query.renderStatement	throws: class	5	UNATTRIBUTED
+dialect-arms	Databricks	ddl.render	sql	2	UNATTRIBUTED
+dialect-arms	Databricks	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	Databricks	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	Databricks	query.renderStatement	ok->throws	2	UNATTRIBUTED
+dialect-arms	Databricks	query.renderStatement	shape-only	21	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	Databricks	query.renderStatement	sql	2	UNATTRIBUTED
+dialect-arms	Databricks	query.renderStatement	throws: class	2	UNATTRIBUTED
+dialect-arms	MariaDb	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	MariaDb	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	MariaDb	query.renderStatement	shape-only	63	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	MariaDb	query.renderStatement	sql	1	UNATTRIBUTED
+dialect-arms	MariaDb	query.renderStatement	throws: class	5	UNATTRIBUTED
+dialect-arms	MongoDb	query.renderStatement	ok->throws	7	UNATTRIBUTED
+dialect-arms	MongoDb	query.renderStatement	shape-only	21	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	MySql	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	MySql	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	MySql	query.renderStatement	shape-only	63	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	MySql	query.renderStatement	sql	1	UNATTRIBUTED
+dialect-arms	MySql	query.renderStatement	throws: class	5	UNATTRIBUTED
+dialect-arms	Snowflake	ddl.render	sql	1	UNATTRIBUTED
+dialect-arms	Snowflake	dml.render	throws->ok	5	UNATTRIBUTED
+dialect-arms	Snowflake	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	Snowflake	dml.renderStatement	throws->ok	5	UNATTRIBUTED
+dialect-arms	Snowflake	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	Snowflake	query.renderStatement	shape-only	21	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	Snowflake	query.renderStatement	sql	24	UNATTRIBUTED
+dialect-arms	Snowflake	query.renderStatement	throws: class	6	UNATTRIBUTED
+dialect-arms	Trino	dml.render	throws: message	1	UNATTRIBUTED
+dialect-arms	Trino	dml.renderStatement	throws: message	1	UNATTRIBUTED
+dialect-arms	Trino	query.renderStatement	shape-only	21	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialect-arms	Trino	query.renderStatement	sql	1	UNATTRIBUTED
+dialect-arms	Trino	query.renderStatement	throws: class	5	UNATTRIBUTED
+dialects-dump	MongoDb	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialects-dump	Postgres	dml.renderStatement	shape-only	6	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialects-dump	Postgres	query.render	sql	1	UNATTRIBUTED
+dialects-dump	Postgres	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialects-dump	Postgres	query.renderStatement	sql	50	UNATTRIBUTED
+dialects-dump	SQLite	dml.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialects-dump	SQLite	query.render	sql	2	UNATTRIBUTED
+dialects-dump	SQLite	query.renderStatement	shape-only	12	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+dialects-dump	SQLite	query.renderStatement	sql	141	UNATTRIBUTED
+dialects-dump	Snowflake	ddl.render	sql	1	UNATTRIBUTED
+dialects-dump	Snowflake	dml.render	throws->ok	3	UNATTRIBUTED
+h2-dump	H2	dml.render	throws: message	1	UNATTRIBUTED
+h2-dump	H2	dml.renderStatement	shape-only	8	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+h2-dump	H2	query.render	throws->ok	1	UNATTRIBUTED
+h2-dump	H2	query.renderStatement	shape-only	22	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+h2-dump	H2	query.renderStatement	throws->ok	1	UNATTRIBUTED
+merge-arms	MariaDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+merge-arms	MySql	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+merge-arms	SQLite	query.render	sql	3	UNATTRIBUTED
+merge-arms	SQLite	query.renderStatement	sql	3	UNATTRIBUTED
+mir-dump	DuckDb	dml.render	throws: message	9	UNATTRIBUTED
+mir-dump	DuckDb	dml.renderStatement	shape-only	8	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	DuckDb	dml.renderStatement	throws: message	1	UNATTRIBUTED
+mir-dump	DuckDb	query.render	sql	25	UNATTRIBUTED
+mir-dump	DuckDb	query.renderStatement	shape-only	37	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	DuckDb	query.renderStatement	sql	359	UNATTRIBUTED
+mir-dump	H2	dml.render	throws: message	8	UNATTRIBUTED
+mir-dump	H2	dml.renderStatement	shape-only	8	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	H2	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	MongoDb	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	Postgres	dml.render	throws: message	1	UNATTRIBUTED
+mir-dump	Postgres	dml.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	Postgres	query.render	sql	1	UNATTRIBUTED
+mir-dump	Postgres	query.renderStatement	shape-only	24	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	Postgres	query.renderStatement	sql	35	UNATTRIBUTED
+mir-dump	SQLite	dml.render	throws: message	1	UNATTRIBUTED
+mir-dump	SQLite	dml.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	SQLite	query.render	sql	1	UNATTRIBUTED
+mir-dump	SQLite	query.renderStatement	shape-only	12	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+mir-dump	SQLite	query.renderStatement	sql	141	UNATTRIBUTED
+mir-dump	Snowflake	ddl.render	sql	1	UNATTRIBUTED
+mir-dump	Snowflake	dml.render	throws->ok	3	UNATTRIBUTED
+mir-dump	Snowflake	dml.renderStatement	throws->ok	3	UNATTRIBUTED
+sqlite-arms	SQLite	dml.render	throws: message	1	UNATTRIBUTED
+sqlite-arms	SQLite	query.renderStatement	sql	11	UNATTRIBUTED
+stage-ansi-arms	SQLite	query.render	sql	1	UNATTRIBUTED
+stage-ansi-arms	SQLite	query.renderStatement	sql	1	UNATTRIBUTED
+stage-ansi-arms	Snowflake	dml.render	throws->ok	2	UNATTRIBUTED
+stage-clickhouse-arms	BigQuery	query.render	sql	14	UNATTRIBUTED
+stage-clickhouse-arms	BigQuery	query.renderStatement	sql	14	UNATTRIBUTED
+stage-clickhouse-arms	ClickHouse	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-clickhouse-arms	MariaDb	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-clickhouse-arms	MySql	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-clickhouse-arms	SQLite	query.render	sql	2	UNATTRIBUTED
+stage-clickhouse-arms	SQLite	query.renderStatement	sql	2	UNATTRIBUTED
+stage-clickhouse-arms	Snowflake	query.render	sql	14	UNATTRIBUTED
+stage-clickhouse-arms	Snowflake	query.renderStatement	sql	14	UNATTRIBUTED
+stage-constructed-arms	BigQuery	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	BigQuery	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	ClickHouse	query.render	throws: message	7	UNATTRIBUTED
+stage-constructed-arms	ClickHouse	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	ClickHouse	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-constructed-arms	Databricks	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	Databricks	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	DuckDb	query.render	throws: message	8	UNATTRIBUTED
+stage-constructed-arms	DuckDb	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	DuckDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-constructed-arms	H2	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	H2	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	MariaDb	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	MariaDb	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	MongoDb	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	MongoDb	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	MySql	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	MySql	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	Postgres	query.render	throws: message	8	UNATTRIBUTED
+stage-constructed-arms	Postgres	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	Postgres	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-constructed-arms	SQLite	query.render	throws: message	8	UNATTRIBUTED
+stage-constructed-arms	SQLite	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	SQLite	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-constructed-arms	SQLite	query.renderStatement	sql	2	UNATTRIBUTED
+stage-constructed-arms	Snowflake	query.render	throws: message	5	UNATTRIBUTED
+stage-constructed-arms	Snowflake	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	Trino	query.render	throws: message	8	UNATTRIBUTED
+stage-constructed-arms	Trino	query.renderStatement	binds	5	UNATTRIBUTED
+stage-constructed-arms	Trino	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-frames-arms	ClickHouse	query.render	throws: message	14	UNATTRIBUTED
+stage-frames-arms	ClickHouse	query.renderStatement	shape-only	15	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-frames-arms	DuckDb	query.render	throws: message	17	UNATTRIBUTED
+stage-frames-arms	DuckDb	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-frames-arms	H2	query.render	throws: message	17	UNATTRIBUTED
+stage-frames-arms	H2	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-frames-arms	Postgres	query.render	throws: message	17	UNATTRIBUTED
+stage-frames-arms	Postgres	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-frames-arms	SQLite	query.render	sql	2	UNATTRIBUTED
+stage-frames-arms	SQLite	query.render	throws: message	17	UNATTRIBUTED
+stage-frames-arms	SQLite	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-frames-arms	SQLite	query.renderStatement	sql	18	UNATTRIBUTED
+stage-frames-arms	Trino	query.render	throws: message	17	UNATTRIBUTED
+stage-frames-arms	Trino	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-owns-arms	BigQuery	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	BigQuery	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	ClickHouse	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	ClickHouse	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Databricks	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Databricks	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	DuckDb	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	DuckDb	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	H2	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	H2	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	MariaDb	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	MariaDb	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	MySql	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	MySql	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Postgres	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Postgres	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	SQLite	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	SQLite	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	SQLite	query.render	sql	8	UNATTRIBUTED
+stage-owns-arms	SQLite	query.renderStatement	sql	8	UNATTRIBUTED
+stage-owns-arms	Snowflake	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Snowflake	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Trino	dml.render	throws: message	2	UNATTRIBUTED
+stage-owns-arms	Trino	dml.renderStatement	throws: message	2	UNATTRIBUTED
+stage-selects-arms	BigQuery	query.render	sql	2	UNATTRIBUTED
+stage-selects-arms	BigQuery	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	BigQuery	query.renderStatement	sql	2	UNATTRIBUTED
+stage-selects-arms	ClickHouse	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	Databricks	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	DuckDb	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	H2	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	MariaDb	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	MongoDb	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	MySql	query.render	sql	4	UNATTRIBUTED
+stage-selects-arms	MySql	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	MySql	query.renderStatement	sql	4	UNATTRIBUTED
+stage-selects-arms	Postgres	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	SQLite	query.render	sql	14	UNATTRIBUTED
+stage-selects-arms	SQLite	query.renderStatement	sql	14	UNATTRIBUTED
+stage-selects-arms	Snowflake	query.render	sql	11	UNATTRIBUTED
+stage-selects-arms	Snowflake	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-selects-arms	Snowflake	query.renderStatement	sql	11	UNATTRIBUTED
+stage-selects-arms	Trino	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	BigQuery	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	BigQuery	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	BigQuery	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	ClickHouse	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	ClickHouse	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	ClickHouse	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	Databricks	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	Databricks	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	Databricks	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	DuckDb	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	DuckDb	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	DuckDb	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	H2	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	H2	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	H2	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	MariaDb	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	MariaDb	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	MariaDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	MongoDb	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	MongoDb	query.renderStatement	binds	26	UNATTRIBUTED
+stage-t1-arms	MongoDb	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	MySql	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	MySql	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	MySql	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	Postgres	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	Postgres	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	Postgres	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	SQLite	query.render	sql	2	UNATTRIBUTED
+stage-t1-arms	SQLite	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	SQLite	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	SQLite	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	SQLite	query.renderStatement	sql	2	UNATTRIBUTED
+stage-t1-arms	Snowflake	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	Snowflake	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	Snowflake	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t1-arms	Trino	query.render	throws: message	28	UNATTRIBUTED
+stage-t1-arms	Trino	query.renderStatement	binds	31	UNATTRIBUTED
+stage-t1-arms	Trino	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t2-arms	BigQuery	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	BigQuery	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	ClickHouse	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	ClickHouse	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Databricks	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Databricks	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	DuckDb	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	DuckDb	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	MariaDb	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	MariaDb	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	MySql	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	MySql	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Postgres	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Postgres	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	SQLite	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	SQLite	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Snowflake	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Snowflake	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Trino	query.render	throws: message	1	UNATTRIBUTED
+stage-t2-arms	Trino	query.renderStatement	throws: message	1	UNATTRIBUTED
+stage-t3-arms	H2	csvLoad	sql	7	UNATTRIBUTED
+stage-t5-arms	DuckDb	dml.render	throws: message	3	UNATTRIBUTED
+stage-t5-arms	DuckDb	dml.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-t5-arms	Snowflake	ddl.render	sql	3	UNATTRIBUTED
+stage-temporal-arms	BigQuery	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	BigQuery	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	ClickHouse	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	ClickHouse	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	ClickHouse	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-temporal-arms	Databricks	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	Databricks	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	DuckDb	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	DuckDb	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	H2	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	H2	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	MariaDb	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	MariaDb	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	MariaDb	query.renderStatement	shape-only	12	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-temporal-arms	MongoDb	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	MongoDb	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	MySql	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	MySql	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	MySql	query.renderStatement	shape-only	12	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stage-temporal-arms	Postgres	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	Postgres	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	SQLite	query.render	sql	21	UNATTRIBUTED
+stage-temporal-arms	SQLite	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	SQLite	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	SQLite	query.renderStatement	sql	21	UNATTRIBUTED
+stage-temporal-arms	Snowflake	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	Snowflake	query.renderStatement	binds	2	UNATTRIBUTED
+stage-temporal-arms	Trino	query.render	throws: message	2	UNATTRIBUTED
+stage-temporal-arms	Trino	query.renderStatement	binds	2	UNATTRIBUTED
+stageb-dialecta-doubles-arms	SQLite	query.render	sql	84	UNATTRIBUTED
+stageb-dialecta-doubles-arms	SQLite	query.renderStatement	sql	84	UNATTRIBUTED
+stageb-dialecta-fns-arms	BigQuery	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	ClickHouse	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	Databricks	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	DuckDb	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	H2	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	MariaDb	query.renderStatement	shape-only	31	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	MongoDb	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	MySql	query.renderStatement	shape-only	31	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	Postgres	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	SQLite	query.render	sql	31	UNATTRIBUTED
+stageb-dialecta-fns-arms	SQLite	query.renderStatement	sql	31	UNATTRIBUTED
+stageb-dialecta-fns-arms	Snowflake	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-fns-arms	Trino	query.renderStatement	shape-only	19	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-dialecta-texts-arms	DuckDb	query.render	sql	2	UNATTRIBUTED
+stageb-dialecta-texts-arms	DuckDb	query.renderStatement	sql	2	UNATTRIBUTED
+stageb-dialectb-lateral-arms	H2	query.render	ok->throws	12	UNATTRIBUTED
+stageb-dialectb-lateral-arms	H2	query.renderStatement	ok->throws	12	UNATTRIBUTED
+stageb-style-facts-arms	Snowflake	facts	sql	1	UNATTRIBUTED
+stageb-style-texts-arms	DuckDb	query.render	sql	2	UNATTRIBUTED
+stageb-style-texts-arms	DuckDb	query.renderStatement	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	BigQuery	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	BigQuery	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	ClickHouse	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	ClickHouse	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	Databricks	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	DuckDb	query.render	sql	4	UNATTRIBUTED
+stageb-tagged-raise-arms	DuckDb	query.renderStatement	sql	4	UNATTRIBUTED
+stageb-tagged-raise-arms	H2	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	H2	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	MariaDb	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	MariaDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	MongoDb	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	MySql	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	MySql	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-raise-arms	Postgres	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	Postgres	query.render	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	Postgres	query.renderStatement	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	SQLite	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	SQLite	query.render	sql	4	UNATTRIBUTED
+stageb-tagged-raise-arms	SQLite	query.renderStatement	sql	4	UNATTRIBUTED
+stageb-tagged-raise-arms	Snowflake	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	Snowflake	query.render	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	Snowflake	query.renderStatement	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	Trino	passed	sql	2	UNATTRIBUTED
+stageb-tagged-raise-arms	Trino	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stageb-tagged-tagged-arms	BigQuery	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	ClickHouse	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	H2	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	MariaDb	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	MySql	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	Postgres	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	Postgres	query.render	throws: message	11	UNATTRIBUTED
+stageb-tagged-tagged-arms	Postgres	query.renderStatement	throws: message	11	UNATTRIBUTED
+stageb-tagged-tagged-arms	SQLite	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	Snowflake	passed	sql	22	UNATTRIBUTED
+stageb-tagged-tagged-arms	Trino	passed	sql	22	UNATTRIBUTED
+stageb-tagged-upstream-arms	H2	passed	sql	22	UNATTRIBUTED
+stagec-dialect-dbtext-arms	DuckDb	query.render	sql	1	UNATTRIBUTED
+stagec-dialect-dbtext-arms	DuckDb	query.renderStatement	sql	1	UNATTRIBUTED
+stagec-dialect-facts-arms	Snowflake	facts	sql	1	UNATTRIBUTED
+stagec-dialect-texts-arms	DuckDb	query.render	sql	2	UNATTRIBUTED
+stagec-dialect-texts-arms	DuckDb	query.renderStatement	sql	2	UNATTRIBUTED
+staged-dialect-codec-arms	Snowflake	ddl.render	sql	144	UNATTRIBUTED
+staged-dialect-duckdb-arms	DuckDb	query.render	sql	20	UNATTRIBUTED
+staged-dialect-duckdb-arms	DuckDb	query.renderStatement	sql	20	UNATTRIBUTED
+staged-dialect-facts-arms	Snowflake	facts	sql	1	UNATTRIBUTED
+staged-dialect-sf-arms	MariaDb	passed	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	MariaDb	query.render	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	MariaDb	query.renderStatement	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	MySql	passed	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	MySql	query.render	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	MySql	query.renderStatement	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	SQLite	query.render	sql	78	UNATTRIBUTED
+staged-dialect-sf-arms	SQLite	query.renderStatement	sql	78	UNATTRIBUTED
+staged-dialect-sf-arms	Snowflake	query.render	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	Snowflake	query.renderStatement	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	Trino	passed	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	Trino	query.render	sql	4	UNATTRIBUTED
+staged-dialect-sf-arms	Trino	query.renderStatement	sql	4	UNATTRIBUTED
+stagee-dialect-codec-arms	BigQuery	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	ClickHouse	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	Databricks	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	DuckDb	query.render	sql	16	UNATTRIBUTED
+stagee-dialect-codec-arms	DuckDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	DuckDb	query.renderStatement	sql	16	UNATTRIBUTED
+stagee-dialect-codec-arms	H2	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	MariaDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	MongoDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	MySql	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	Postgres	query.render	sql	16	UNATTRIBUTED
+stagee-dialect-codec-arms	Postgres	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	Postgres	query.renderStatement	sql	16	UNATTRIBUTED
+stagee-dialect-codec-arms	SQLite	query.render	sql	19	UNATTRIBUTED
+stagee-dialect-codec-arms	SQLite	query.renderStatement	sql	19	UNATTRIBUTED
+stagee-dialect-codec-arms	Snowflake	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-codec-arms	Trino	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-listel-arms	DuckDb	query.render	sql	16	UNATTRIBUTED
+stagee-dialect-listel-arms	DuckDb	query.renderStatement	sql	16	UNATTRIBUTED
+stagee-dialect-listel-arms	Postgres	query.render	sql	16	UNATTRIBUTED
+stagee-dialect-listel-arms	Postgres	query.renderStatement	sql	16	UNATTRIBUTED
+stagee-dialect-listel-arms	SQLite	query.render	sql	11	UNATTRIBUTED
+stagee-dialect-listel-arms	SQLite	query.renderStatement	sql	11	UNATTRIBUTED
+stagee-dialect-t4-arms	SQLite	query.render	sql	21	UNATTRIBUTED
+stagee-dialect-t4-arms	SQLite	query.renderStatement	sql	21	UNATTRIBUTED
+stagee-dialect-t6-arms	SQLite	query.render	sql	16	UNATTRIBUTED
+stagee-dialect-t6-arms	SQLite	query.renderStatement	sql	16	UNATTRIBUTED
+stagee-dialect-t7-arms	BigQuery	query.renderStatement	shape-only	116	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	ClickHouse	query.renderStatement	shape-only	116	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	Databricks	query.renderStatement	shape-only	116	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	DuckDb	query.renderStatement	shape-only	116	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	H2	query.renderStatement	shape-only	116	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	MariaDb	query.renderStatement	shape-only	114	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	MongoDb	query.renderStatement	shape-only	34	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	MySql	query.renderStatement	shape-only	114	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	Postgres	query.renderStatement	shape-only	114	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	SQLite	query.render	sql	114	UNATTRIBUTED
+stagee-dialect-t7-arms	SQLite	query.renderStatement	sql	114	UNATTRIBUTED
+stagee-dialect-t7-arms	Snowflake	query.render	sql	61	UNATTRIBUTED
+stagee-dialect-t7-arms	Snowflake	query.renderStatement	shape-only	59	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-dialect-t7-arms	Snowflake	query.renderStatement	sql	61	UNATTRIBUTED
+stagee-dialect-t7-arms	Trino	query.renderStatement	shape-only	114	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	BigQuery	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	ClickHouse	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	Databricks	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	DuckDb	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	H2	query.render	ok->throws	8	UNATTRIBUTED
+stagee-inputs-arms	H2	query.renderStatement	ok->throws	8	UNATTRIBUTED
+stagee-inputs-arms	H2	query.renderStatement	shape-only	8	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	MariaDb	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	MongoDb	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	MySql	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	Postgres	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	SQLite	query.render	sql	11	UNATTRIBUTED
+stagee-inputs-arms	SQLite	query.renderStatement	sql	11	UNATTRIBUTED
+stagee-inputs-arms	Snowflake	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+stagee-inputs-arms	Trino	query.renderStatement	shape-only	4	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-2a35b99442	DuckDb	query.render	sql	3	UNATTRIBUTED
+suite-2a35b99442	DuckDb	query.renderStatement	shape-only	18	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-2a35b99442	DuckDb	query.renderStatement	sites	1	UNATTRIBUTED
+suite-2a35b99442	DuckDb	query.renderStatement	sql	240	UNATTRIBUTED
+suite-2a35b99442	H2	query.renderStatement	shape-only	21	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-2a35b99442	Postgres	query.renderStatement	shape-only	99	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-2a35b99442	Postgres	query.renderStatement	sql	66	UNATTRIBUTED
+suite-2a35b99442	SQLite	query.renderStatement	sql	2	UNATTRIBUTED
+suite-2a35b99442-settings	H2	query.renderStatement	shape-only	34	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-2a35b99442-settings	H2	query.renderStatement	sites	16	UNATTRIBUTED
+suite-5947f98e7b	BigQuery	query.renderStatement	shape-only	7	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	ClickHouse	dml.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	ClickHouse	query.renderStatement	shape-only	8	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	Databricks	query.renderStatement	shape-only	7	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	DuckDb	dml.renderStatement	shape-only	32	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	DuckDb	dml.renderStatement	sql	6	UNATTRIBUTED
+suite-5947f98e7b	DuckDb	query.renderStatement	shape-only	1114	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	DuckDb	query.renderStatement	sites	46	UNATTRIBUTED
+suite-5947f98e7b	DuckDb	query.renderStatement	sql	1170	UNATTRIBUTED
+suite-5947f98e7b	H2	query.renderStatement	shape-only	124	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	H2	query.renderStatement	sites	4	UNATTRIBUTED
+suite-5947f98e7b	MariaDb	query.renderStatement	shape-only	7	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	MongoDb	query.renderStatement	shape-only	3	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	MySql	query.renderStatement	shape-only	7	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	Postgres	dml.renderStatement	shape-only	37	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	Postgres	query.renderStatement	shape-only	564	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	Postgres	query.renderStatement	sites	19	UNATTRIBUTED
+suite-5947f98e7b	Postgres	query.renderStatement	sql	146	UNATTRIBUTED
+suite-5947f98e7b	SQLite	query.render	sql	2	UNATTRIBUTED
+suite-5947f98e7b	SQLite	query.renderStatement	sql	235	UNATTRIBUTED
+suite-5947f98e7b	Snowflake	query.renderStatement	shape-only	7	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b	Snowflake	query.renderStatement	sql	1	UNATTRIBUTED
+suite-5947f98e7b	Trino	query.renderStatement	shape-only	7	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-5947f98e7b-settings	H2	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	BigQuery	query.renderStatement	shape-only	199	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	BigQuery	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	BigQuery	query.renderStatement	sql	57	UNATTRIBUTED
+suite-8d6bc27c5	ClickHouse	query.render	sql	27	UNATTRIBUTED
+suite-8d6bc27c5	ClickHouse	query.renderStatement	binds	3	UNATTRIBUTED
+suite-8d6bc27c5	ClickHouse	query.renderStatement	shape-only	308	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	ClickHouse	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	Databricks	query.renderStatement	shape-only	211	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	Databricks	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	dml.renderStatement	shape-only	570	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	DuckDb	dml.renderStatement	sql	14	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.render	ok->throws	3	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.render	sql	410	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.render	throws: class	15	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.render	throws: message	1	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.renderStatement	binds	6	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.renderStatement	binds+sites	1	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.renderStatement	shape-only	2586	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	DuckDb	query.renderStatement	sites	78	UNATTRIBUTED
+suite-8d6bc27c5	DuckDb	query.renderStatement	sql	26812	UNATTRIBUTED
+suite-8d6bc27c5	H2	dml.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	H2	query.render	ok->throws	1	UNATTRIBUTED
+suite-8d6bc27c5	H2	query.render	sql	115	UNATTRIBUTED
+suite-8d6bc27c5	H2	query.render	throws: class	1	UNATTRIBUTED
+suite-8d6bc27c5	H2	query.renderStatement	binds	9	UNATTRIBUTED
+suite-8d6bc27c5	H2	query.renderStatement	shape-only	582	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	MariaDb	query.renderStatement	shape-only	307	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	MariaDb	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	MariaDb	query.renderStatement	sql	1	UNATTRIBUTED
+suite-8d6bc27c5	MongoDb	query.renderStatement	shape-only	118	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	MySql	query.renderStatement	shape-only	307	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	MySql	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	MySql	query.renderStatement	sql	1	UNATTRIBUTED
+suite-8d6bc27c5	Postgres	dml.renderStatement	shape-only	502	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	Postgres	query.render	sql	27	UNATTRIBUTED
+suite-8d6bc27c5	Postgres	query.renderStatement	binds	4	UNATTRIBUTED
+suite-8d6bc27c5	Postgres	query.renderStatement	shape-only	1689	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	Postgres	query.renderStatement	sites	75	UNATTRIBUTED
+suite-8d6bc27c5	Postgres	query.renderStatement	sql	343	UNATTRIBUTED
+suite-8d6bc27c5	SQLite	dml.renderStatement	sql	4	UNATTRIBUTED
+suite-8d6bc27c5	SQLite	query.render	ok->throws	2	UNATTRIBUTED
+suite-8d6bc27c5	SQLite	query.render	sql	545	UNATTRIBUTED
+suite-8d6bc27c5	SQLite	query.renderStatement	binds	4	UNATTRIBUTED
+suite-8d6bc27c5	SQLite	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	SQLite	query.renderStatement	sql	828	UNATTRIBUTED
+suite-8d6bc27c5	Snowflake	query.render	ok->throws	1	UNATTRIBUTED
+suite-8d6bc27c5	Snowflake	query.render	sql	157	UNATTRIBUTED
+suite-8d6bc27c5	Snowflake	query.renderStatement	shape-only	181	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	Snowflake	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	Snowflake	query.renderStatement	sql	138	UNATTRIBUTED
+suite-8d6bc27c5	Trino	query.renderStatement	shape-only	211	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5	Trino	query.renderStatement	sites	1	UNATTRIBUTED
+suite-8d6bc27c5	Trino	query.renderStatement	sql	1	UNATTRIBUTED
+suite-8d6bc27c5-upstream	BigQuery	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	ClickHouse	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	Databricks	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	DuckDb	query.renderStatement	shape-only	67	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	DuckDb	query.renderStatement	sites	19	UNATTRIBUTED
+suite-8d6bc27c5-upstream	DuckDb	query.renderStatement	sql	343	UNATTRIBUTED
+suite-8d6bc27c5-upstream	H2	csvLoad	sql	1	UNATTRIBUTED
+suite-8d6bc27c5-upstream	H2	query.render	throws->ok	1	UNATTRIBUTED
+suite-8d6bc27c5-upstream	H2	query.renderStatement	shape-only	234	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	H2	query.renderStatement	sites	28	UNATTRIBUTED
+suite-8d6bc27c5-upstream	H2	query.renderStatement	throws->ok	1	UNATTRIBUTED
+suite-8d6bc27c5-upstream	MariaDb	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	MongoDb	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	MySql	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	Postgres	query.renderStatement	shape-only	28	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	SQLite	query.renderStatement	sql	468	UNATTRIBUTED
+suite-8d6bc27c5-upstream	Snowflake	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-8d6bc27c5-upstream	Trino	query.renderStatement	shape-only	25	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-dump	BigQuery	query.renderStatement	binds	2	UNATTRIBUTED
+suite-dump	ClickHouse	query.renderStatement	binds	1	UNATTRIBUTED
+suite-dump	Databricks	query.renderStatement	binds	2	UNATTRIBUTED
+suite-dump	DuckDb	query.renderStatement	binds	19	UNATTRIBUTED
+suite-dump	DuckDb	query.renderStatement	shape-only	13	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-dump	DuckDb	query.renderStatement	sql	80	UNATTRIBUTED
+suite-dump	H2	csvLoad	sql	8	UNATTRIBUTED
+suite-dump	H2	query.renderStatement	binds	18	UNATTRIBUTED
+suite-dump	H2	query.renderStatement	shape-only	8	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-dump	Postgres	query.renderStatement	binds	11	UNATTRIBUTED
+suite-dump	Postgres	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-dump	Postgres	query.renderStatement	sql	1	UNATTRIBUTED
+suite-dump	SQLite	query.render	sql	1	UNATTRIBUTED
+suite-dump	SQLite	query.renderStatement	binds	12	UNATTRIBUTED
+suite-dump	SQLite	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-dump	SQLite	query.renderStatement	sql	20	UNATTRIBUTED
+suite-dump	Snowflake	query.renderStatement	binds	2	UNATTRIBUTED
+suite-dump	Trino	query.renderStatement	binds	2	UNATTRIBUTED
+suite-f9d7c7c530	DuckDb	query.render	sql	1	UNATTRIBUTED
+suite-f9d7c7c530	DuckDb	query.renderStatement	shape-only	139	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-f9d7c7c530	DuckDb	query.renderStatement	sites	39	UNATTRIBUTED
+suite-f9d7c7c530	DuckDb	query.renderStatement	sql	1324	UNATTRIBUTED
+suite-f9d7c7c530	H2	query.renderStatement	shape-only	123	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-f9d7c7c530	H2	query.renderStatement	sites	37	UNATTRIBUTED
+suite-f9d7c7c530	Postgres	query.renderStatement	shape-only	2	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-f9d7c7c530	SQLite	query.renderStatement	sql	4	UNATTRIBUTED
+suite-f9d7c7c530-harness	DuckDb	query.renderStatement	shape-only	40	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-f9d7c7c530-harness	DuckDb	query.renderStatement	sites	19	UNATTRIBUTED
+suite-f9d7c7c530-harness	DuckDb	query.renderStatement	sql	205	UNATTRIBUTED
+suite-f9d7c7c530-upstream	ClickHouse	query.renderStatement	shape-only	1	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-f9d7c7c530-upstream	DuckDb	query.renderStatement	sql	34	UNATTRIBUTED
+suite-f9d7c7c530-upstream	H2	query.renderStatement	shape-only	32	READ: main's records gained components (sql/dialect/RenderedStatement.java:205 Binding.One's `declared`; sql/dialect/RaiseSite.java:28 `among`, `codes`): the toString text alone
+suite-f9d7c7c530-upstream	H2	query.renderStatement	sites	1	UNATTRIBUTED
+suite-f9d7c7c530-upstream	SQLite	query.renderStatement	sql	182	UNATTRIBUTED
