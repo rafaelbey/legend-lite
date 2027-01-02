@@ -50,8 +50,12 @@ rust_test(
 # supplement, 2026-11-23; 87,594 before stage B's, 2026-12-01). Since stage G (2026-12-21, ruling 64) the oracle is
 # MAIN'S door over main's parser, and the 495 asks the Rust parser refuses otherwise (the front list's pmcd rows) are
 # the listed differences (//rust/oracles:model/listed-differences.tsv; tests/support/listed.rs): identical + listed ==
-# total, an unlisted difference, a listed hash Rust does not answer, a stale row or a row never met is red. Large:
-# 87,630 parses and conversions, about 25 s optimized.
+# total, an unlisted difference, a listed hash Rust does not answer, a stale row or a row never met is red. Since stage
+# R (the store re-frozen on main at e1ec68ff6f, 2027-01-02): 87,630 asks, 86,551 identical, 495 listed, 584 skipped as
+# run-dependent (main gives a text with a Binding one of several answers by the JVM it runs in, so the store froze
+# none: //rust/oracles:model/UNSTABLE-2027-01-stageR.tsv names them, and each is held to be one of the hashes that file
+# records), 0 held as ruled refusals (rulings 71 and 72, by area: the test file pins each count). Large: 87,630 parses
+# and conversions, about 25 s optimized.
 rust_test(
     name = "model_differential_test",
     size = "large",
@@ -63,6 +67,7 @@ rust_test(
     crate_root = "tests/model_differential.rs",
     data = [
         "//rust/oracles:front_questions",
+        "//rust/oracles:model/UNSTABLE-2027-01-stageR.tsv",
         "//rust/oracles:model/listed-differences.tsv",
         "//rust/oracles:model_answers",
     ],
@@ -71,6 +76,7 @@ rust_test(
         "LITE_MODEL_ANSWERS": "$(rootpath //rust/oracles:model_answers)",
         "LITE_MODEL_LISTED": "$(rootpath //rust/oracles:model/listed-differences.tsv)",
         "LITE_MODEL_QUESTIONS": "$(rootpath //rust/oracles:front_questions)",
+        "LITE_MODEL_UNSTABLE": "$(rootpath //rust/oracles:model/UNSTABLE-2027-01-stageR.tsv)",
     },
     visibility = ["//gates:__pkg__"],
     deps = [
