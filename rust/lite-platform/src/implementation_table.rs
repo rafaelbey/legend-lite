@@ -14,6 +14,14 @@
 //! A registration that names nothing the table declares is dangling; two registrations that cannot both hold are
 //! conflicts. Both are reported, never resolved silently.
 //!
+//! Main e1ec68ff6f (stage R, R3, 2027-01-02; main's docs/designs/2026-12-20-function-tables-on-demand.md): a table is
+//! built whole ([`ImplementationTable::build`]): a value, as the lowering's table over the catalog alone is. A model's
+//! table is answered when asked ([`ImplementationTable::asked`]): its row for an id is the whole table's, decided for
+//! that id the first time it is asked and kept. Both decide a row by one rule ([`decide`]) from the registrations'
+//! rules ([`Rules`], derived when a table is made). What only the whole table answers (`rows`, `dangling`,
+//! `conflicts`, `member_walls`) builds it, once. Java's two private subclasses (`Whole`, `Asked`) are the two
+//! variants of the one type here.
+//!
 //! Ported from core's `com.legend.platform.ImplementationTable` (2026-11-12, docs/rust-port/PHASE3.md slice 1b): the
 //! rows in declaration order, the reports in the order the registrations are read, each message Java's text -- a set
 //! as Java's `toString` writes it (`[SCALAR, AGGREGATE]`; a family as its class, `class
@@ -22,7 +30,9 @@
 //! one).
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::hash::Hash;
+use std::sync::{Arc, OnceLock};
 
 use lite_builtin::native_fn::Family;
 use lite_model::{ClassMember, Function, FunctionId, JStr, SynthHat};
@@ -30,17 +40,133 @@ use lite_model::{ClassMember, Function, FunctionId, JStr, SynthHat};
 use crate::core_fn::CoreFn;
 use crate::declaration_table::DeclarationTable;
 use crate::implementation::{Form, Implementation, Intrinsic, Position, Reason, Refused};
+use crate::memo::Memo;
 use crate::registrations::Registrations;
 use crate::walled_bodies::{Kind, Wall};
 
 /// What executes every declaration of a table.
 #[derive(Clone, Debug)]
-pub struct ImplementationTable {
+pub struct ImplementationTable(Table);
+
+#[derive(Clone, Debug)]
+enum Table {
+    Whole(Whole),
+    Asked(Arc<Asked>),
+}
+
+/// A table built whole: every declared id's row, and what its registrations name that nothing declares.
+#[derive(Clone, Debug)]
+struct Whole {
     rows: Vec<(FunctionId, Implementation)>,
     index: HashMap<FunctionId, usize>,
     dangling: Vec<JStr>,
     conflicts: Vec<JStr>,
     member_walls: Vec<JStr>,
+}
+
+/// A table answered when asked: each id's row decided the first time it is asked, as the whole table over the same
+/// declarations decides it.
+struct Asked {
+    declarations: DeclarationTable,
+    registrations: Arc<Registrations>,
+    rules: Rules,
+    /// the names this table's functions of the platform's own Pure sit at, worked out when it is made
+    platform_pure_fqns: HashSet<JStr>,
+    /// each id asked, its row (none: the table does not declare it)
+    rows: Memo<FunctionId, Option<Implementation>>,
+    /// the whole table, built the first time a whole view is asked
+    whole: OnceLock<Whole>,
+}
+
+impl fmt::Debug for Asked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Asked")
+            .field("declarations", &self.declarations)
+            .finish_non_exhaustive()
+    }
+}
+
+/// THE REGISTRATIONS' RULES, by id and by name, derived once a table: what [`decide`] reads for a declaration,
+/// whichever table asks. A form, a wall, a walled body and a subsumed program name an FQN and apply to every
+/// declaration there; a lowering key, a family's overload, a refused version, the platform's own Pure and an upstream
+/// body name an id. (Java's `Rules` keeps the registrations too, `from`; what `decide` reads of them is copied here:
+/// the members, the platform's own Pure, the upstream bodies.)
+struct Rules {
+    positions: HashMap<FunctionId, Vec<Position>>,
+    families: HashMap<FunctionId, Vec<Family>>,
+    /// each FQN's form: the last registered there (two forms on one declaration are a conflict, reported by the whole
+    /// table)
+    forms: HashMap<JStr, CoreFn>,
+    /// each FQN's refusal: a walled native's, then a walled body's, then a subsumed program's, the later kept
+    refused_at: HashMap<JStr, Refused>,
+    refused_versions: HashMap<FunctionId, Refused>,
+    /// the FQNs the catalog declares a function at
+    catalog_fqns: HashSet<JStr>,
+    /// per implementer family, the class members it implements, in the registrations' order
+    members: Vec<(Family, Vec<ClassMember>)>,
+    platform_pure: HashSet<FunctionId>,
+    upstream_bodies: HashSet<FunctionId>,
+}
+
+impl Rules {
+    fn of(r: &Registrations) -> Rules {
+        let mut positions: HashMap<FunctionId, Vec<Position>> = HashMap::new();
+        for (position, ids) in r.lowering_keys.iter() {
+            for id in ids {
+                enum_set_add(positions.entry(id.clone()).or_default(), *position);
+            }
+        }
+        let mut families: HashMap<FunctionId, Vec<Family>> = HashMap::new();
+        for (family, overloads) in r.families.iter() {
+            for o in overloads {
+                let id = FunctionId::of(&Function::NativeFunctionDefinition(o.clone()));
+                linked_set_add(families.entry(id).or_default(), *family);
+            }
+        }
+        let mut forms: HashMap<JStr, CoreFn> = HashMap::new();
+        for (form, fqns) in r.forms.iter() {
+            for fqn in fqns {
+                forms.insert(fqn.clone(), *form);
+            }
+        }
+        let mut refused_at: HashMap<JStr, Refused> = HashMap::new();
+        for (fqn, why) in r.walled_natives.iter() {
+            refused_at.insert(
+                fqn.clone(),
+                Refused {
+                    reason: Reason::CANNOT_IMPLEMENT,
+                    why: why.clone(),
+                },
+            );
+        }
+        for (fqn, wall) in r.walled_bodies.iter() {
+            refused_at.insert(fqn.clone(), refused_of(wall));
+        }
+        for fqn in &r.subsumed {
+            refused_at.insert(
+                fqn.clone(),
+                Refused {
+                    reason: Reason::MOOT,
+                    why: JStr::from("subsumed: its value is never needed on this platform"),
+                },
+            );
+        }
+        Rules {
+            positions,
+            families,
+            forms,
+            refused_at,
+            refused_versions: r
+                .refused_versions
+                .iter()
+                .map(|(id, wall)| (id.clone(), refused_of(wall)))
+                .collect(),
+            catalog_fqns: r.catalog.iter().map(|n| n.qualified_name.clone()).collect(),
+            members: r.members.iter().map(|(f, ms)| (*f, ms.clone())).collect(),
+            platform_pure: r.platform_pure.iter().cloned().collect(),
+            upstream_bodies: r.upstream_bodies.iter().map(|(id, _)| id.clone()).collect(),
+        }
+    }
 }
 
 static BODY: Implementation = Implementation::Body;
@@ -98,281 +224,310 @@ fn refused_of(wall: &Wall) -> Refused {
     }
 }
 
-/// Every declaration at `fqn` refused, or the registration dangling when there is none.
-fn refuse(
-    fqn: &JStr,
-    refusal: &Refused,
-    source: &str,
-    declarations: &DeclarationTable,
-    refused: &mut HashMap<FunctionId, Refused>,
-    dangling: &mut Vec<JStr>,
-) {
-    let at = declarations.at(fqn);
-    if at.is_empty() {
-        dangling.push(cat!(source, " ", fqn));
+fn whole_of(declarations: &DeclarationTable, registrations: &Registrations, rules: &Rules) -> Whole {
+    let mut dangling: Vec<JStr> = Vec::new();
+    let mut conflicts: Vec<JStr> = Vec::new();
+    let mut member_walls: Vec<JStr> = Vec::new();
+
+    // the lowering registers by identity: a key is a declaration's id, matched whole against the declarations
+    for (position, ids) in registrations.lowering_keys.iter() {
+        for id in as_set(ids) {
+            if declarations.get(id).is_none() {
+                dangling.push(cat!(position.name(), " ", &id.qualified));
+            }
+        }
     }
-    for f in at {
-        refused.insert(FunctionId::of(f), refusal.clone());
+
+    // the implementer families: each member's overloads are definitions
+    for (family, overloads) in registrations.families.iter() {
+        for o in overloads {
+            let id = FunctionId::of(&Function::NativeFunctionDefinition(o.clone()));
+            if declarations.get(&id).is_none() {
+                dangling.push(cat!(family.name(), " ", &id.qualified));
+            }
+        }
+    }
+
+    // the language forms: every overload at each FQN a form owns; two forms on one declaration a conflict
+    let mut forms: HashMap<FunctionId, CoreFn> = HashMap::new();
+    for (form, fqns) in registrations.forms.iter() {
+        for fqn in as_set(fqns) {
+            let at = declarations.at(fqn);
+            if at.is_empty() {
+                dangling.push(cat!("CoreFn.", form.name(), " ", fqn));
+            }
+            for f in at {
+                let id = FunctionId::of(f);
+                if let Some(prior) = forms.insert(id.clone(), *form)
+                    && prior != *form
+                {
+                    conflicts.push(cat!(&id.qualified, ": forms ", prior.name(), " and ", form.name()));
+                }
+            }
+        }
+    }
+
+    // the refusals: a name that declares nothing is dangling; a walled class member body (a lifted derived property
+    // or constraint), not a function declaration, is reported apart
+    for (fqn, _) in registrations.walled_natives.iter() {
+        if declarations.at(fqn).is_empty() {
+            dangling.push(cat!("walled native ", fqn));
+        }
+    }
+    for (fqn, _) in registrations.walled_bodies.iter() {
+        if declarations.at(fqn).is_empty() {
+            member_walls.push(fqn.clone());
+        }
+    }
+    for fqn in as_set(&registrations.subsumed) {
+        if declarations.at(fqn).is_empty() {
+            dangling.push(cat!("subsumed ", fqn));
+        }
+    }
+
+    // the platform's own Pure: an id the table does not declare is dangling
+    for id in as_set(&registrations.platform_pure) {
+        if declarations.get(id).is_none() {
+            dangling.push(cat!("platform's own Pure ", &id.qualified));
+        }
+    }
+    let platform_pure_fqns = platform_pure_fqns(declarations, registrations);
+    // the decisions on the other versions at those names, by id
+    for (id, _) in registrations.upstream_bodies.iter() {
+        if !matches!(declarations.get(id), Some(Function::FunctionDefinition(_))) {
+            dangling.push(cat!("upstream body ", &id.qualified));
+        }
+    }
+    for (id, _) in registrations.refused_versions.iter() {
+        if declarations.get(id).is_none() {
+            dangling.push(cat!("refused version ", &id.qualified));
+        }
+    }
+
+    // one row per declaration
+    let mut rows: Vec<(FunctionId, Implementation)> = Vec::with_capacity(declarations.size());
+    for (id, declaration) in declarations.entries() {
+        let row = decide(id, declaration, rules, &platform_pure_fqns, Some(&mut conflicts));
+        rows.push((id.clone(), row));
+    }
+    let index = rows.iter().enumerate().map(|(i, (id, _))| (id.clone(), i)).collect();
+    Whole {
+        rows,
+        index,
+        dangling,
+        conflicts,
+        member_walls,
+    }
+}
+
+/// `platformPureFqns`: the names `declarations`' functions of the platform's own Pure sit at: with the catalog's
+/// names (the rules'), where a version of a function the platform declares sits.
+fn platform_pure_fqns(declarations: &DeclarationTable, registrations: &Registrations) -> HashSet<JStr> {
+    registrations
+        .platform_pure
+        .iter()
+        .filter_map(|id| declarations.get(id))
+        .map(|f| f.qualified_name().clone())
+        .collect()
+}
+
+/// THE ROW of the declared `id` (its declaration `decl`), from the registrations' rules: a form, else a refusal, else
+/// the platform's own Pure, else a registered implementation, else an upstream body decided, else the default of its
+/// kind. Where two registrations cannot both hold, the conflict is reported into `conflicts` (a whole table's), and
+/// the row is the first that applies. Both tables decide by this, whole or asked.
+fn decide(
+    id: &FunctionId,
+    decl: &Function,
+    rules: &Rules,
+    platform_pure_fqns: &HashSet<JStr>,
+    conflicts: Option<&mut Vec<JStr>>,
+) -> Implementation {
+    let none: Vec<Position> = Vec::new();
+    let ps = rules.positions.get(id).unwrap_or(&none);
+    let mut fs: Vec<Family> = rules.families.get(id).cloned().unwrap_or_default();
+    // the class members a family implements: a lifted derived-property declaration whose provenance names a
+    // registered member, after the families its id is an overload of
+    if let Function::FunctionDefinition(fd) = decl
+        && let Some(s) = &fd.synthesized_from
+        && s.hat == SynthHat::PROP
+    {
+        let member = ClassMember {
+            owner: s.owner_fqn.clone(),
+            name: s.member_name.clone(),
+        };
+        for (family, members) in &rules.members {
+            if members.contains(&member) {
+                linked_set_add(&mut fs, *family);
+            }
+        }
+    }
+    let fs = &fs;
+    let form = rules.forms.get(decl.qualified_name()).copied();
+    let refusal = rules
+        .refused_versions
+        .get(id)
+        .or_else(|| rules.refused_at.get(decl.qualified_name()));
+    let implemented = !ps.is_empty() || !fs.is_empty();
+    let own_pure = rules.platform_pure.contains(id);
+    let decided_body = rules.upstream_bodies.contains(id) && matches!(decl, Function::FunctionDefinition(_));
+    let other = || {
+        if own_pure {
+            "the platform's own Pure"
+        } else {
+            "an upstream body"
+        }
+    };
+    let mut conflicts = conflicts;
+    let mut conflict = |text: JStr| {
+        if let Some(conflicts) = conflicts.as_deref_mut() {
+            conflicts.push(text);
+        }
+    };
+    if let Some(form) = form {
+        if let Some(refusal) = refusal {
+            conflict(cat!(
+                &id.qualified,
+                ": form ",
+                form.name(),
+                " and a refusal (",
+                refusal.reason.name(),
+                ")"
+            ));
+        }
+        if own_pure || decided_body {
+            conflict(cat!(&id.qualified, ": form ", form.name(), " and ", other()));
+        }
+        return Implementation::Form(Form::new(form, ps, fs));
+    }
+    if let Some(refusal) = refusal {
+        if implemented {
+            conflict(cat!(
+                &id.qualified,
+                ": refused (",
+                refusal.reason.name(),
+                ") and implemented ",
+                positions_text(ps),
+                " ",
+                families_text(fs)
+            ));
+        }
+        if own_pure || decided_body {
+            conflict(cat!(
+                &id.qualified,
+                ": refused (",
+                refusal.reason.name(),
+                ") and ",
+                other()
+            ));
+        }
+        return Implementation::Refused(refusal.clone());
+    }
+    if own_pure {
+        if implemented {
+            conflict(cat!(
+                &id.qualified,
+                ": the platform's own Pure and implemented ",
+                positions_text(ps),
+                " ",
+                families_text(fs)
+            ));
+        } else if decided_body {
+            conflict(cat!(&id.qualified, ": the platform's own Pure and an upstream body"));
+        }
+        return Implementation::PlatformPure;
+    }
+    if implemented {
+        if decided_body {
+            conflict(cat!(
+                &id.qualified,
+                ": implemented ",
+                positions_text(ps),
+                " ",
+                families_text(fs),
+                " and an upstream body"
+            ));
+        }
+        return Implementation::Intrinsic(
+            Intrinsic::new(ps, fs).expect("an implemented declaration has a position or a family"),
+        );
+    }
+    if decided_body {
+        return Implementation::Body;
+    }
+    if let Function::FunctionDefinition(fd) = decl {
+        return if rules.catalog_fqns.contains(&fd.qualified_name) || platform_pure_fqns.contains(&fd.qualified_name) {
+            Implementation::Refused(Refused {
+                reason: Reason::NO_ROW,
+                why: cat!(
+                    "the version ",
+                    &id.qualified,
+                    " of a function the platform declares has no row of its own (upstream's body is the",
+                    " spec, not this platform's implementation)"
+                ),
+            })
+        } else {
+            Implementation::Body
+        };
+    }
+    Implementation::Unimplemented
+}
+
+impl Asked {
+    fn of(&self, id: &FunctionId) -> Option<&Implementation> {
+        self.rows
+            .get_or_insert_with(id, || {
+                self.declarations
+                    .get(id)
+                    .map(|decl| decide(id, decl, &self.rules, &self.platform_pure_fqns, None))
+            })
+            .as_ref()
+    }
+
+    fn whole(&self) -> &Whole {
+        self.whole
+            .get_or_init(|| whole_of(&self.declarations, &self.registrations, &self.rules))
     }
 }
 
 impl ImplementationTable {
     /// `ImplementationTable.build(declarations, registrations)`: the table over `declarations`, from `registrations`.
     pub fn build(declarations: &DeclarationTable, registrations: &Registrations) -> ImplementationTable {
-        let mut dangling: Vec<JStr> = Vec::new();
-        let mut conflicts: Vec<JStr> = Vec::new();
-        let mut member_walls: Vec<JStr> = Vec::new();
+        ImplementationTable(Table::Whole(whole_of(
+            declarations,
+            registrations,
+            &Rules::of(registrations),
+        )))
+    }
 
-        // the lowering registers by identity: a key is a declaration's id, matched whole against the declarations
-        let mut positions: HashMap<FunctionId, Vec<Position>> = HashMap::new();
-        for (position, ids) in registrations.lowering_keys.iter() {
-            for id in as_set(ids) {
-                if declarations.get(id).is_none() {
-                    dangling.push(cat!(position.name(), " ", &id.qualified));
-                    continue;
-                }
-                enum_set_add(positions.entry(id.clone()).or_default(), *position);
-            }
-        }
+    /// `ImplementationTable.asked(declarations, registrations)`: the table over `declarations`, from `registrations`,
+    /// each row the whole table's, decided when it is asked.
+    pub fn asked(declarations: DeclarationTable, registrations: Arc<Registrations>) -> ImplementationTable {
+        let rules = Rules::of(&registrations);
+        let platform_pure_fqns = platform_pure_fqns(&declarations, &registrations);
+        ImplementationTable(Table::Asked(Arc::new(Asked {
+            declarations,
+            registrations,
+            rules,
+            platform_pure_fqns,
+            rows: Memo::new(),
+            whole: OnceLock::new(),
+        })))
+    }
 
-        // the implementer families: each member's overloads are definitions
-        let mut families: HashMap<FunctionId, Vec<Family>> = HashMap::new();
-        for (family, overloads) in registrations.families.iter() {
-            for o in overloads {
-                let id = FunctionId::of(&Function::NativeFunctionDefinition(o.clone()));
-                if declarations.get(&id).is_none() {
-                    dangling.push(cat!(family.name(), " ", &id.qualified));
-                    continue;
-                }
-                linked_set_add(families.entry(id).or_default(), *family);
-            }
-        }
-
-        // the class members a family implements: a lifted derived-property declaration whose provenance names a
-        // registered member
-        for (id, f) in declarations.entries() {
-            if let Function::FunctionDefinition(fd) = f
-                && let Some(s) = &fd.synthesized_from
-                && s.hat == SynthHat::PROP
-            {
-                let member = ClassMember {
-                    owner: s.owner_fqn.clone(),
-                    name: s.member_name.clone(),
-                };
-                for (family, members) in registrations.members.iter() {
-                    if members.contains(&member) {
-                        linked_set_add(families.entry(id.clone()).or_default(), *family);
-                    }
-                }
-            }
-        }
-
-        // the language forms: every overload at each FQN a form owns
-        let mut forms: HashMap<FunctionId, CoreFn> = HashMap::new();
-        for (form, fqns) in registrations.forms.iter() {
-            for fqn in as_set(fqns) {
-                let at = declarations.at(fqn);
-                if at.is_empty() {
-                    dangling.push(cat!("CoreFn.", form.name(), " ", fqn));
-                }
-                for f in at {
-                    let id = FunctionId::of(f);
-                    if let Some(prior) = forms.insert(id.clone(), *form)
-                        && prior != *form
-                    {
-                        conflicts.push(cat!(&id.qualified, ": forms ", prior.name(), " and ", form.name()));
-                    }
-                }
-            }
-        }
-
-        // the refusals, each with its reason
-        let mut refused: HashMap<FunctionId, Refused> = HashMap::new();
-        for (fqn, why) in registrations.walled_natives.iter() {
-            let refusal = Refused {
-                reason: Reason::CANNOT_IMPLEMENT,
-                why: why.clone(),
-            };
-            refuse(
-                fqn,
-                &refusal,
-                "walled native",
-                declarations,
-                &mut refused,
-                &mut dangling,
-            );
-        }
-        for (fqn, wall) in registrations.walled_bodies.iter() {
-            if declarations.at(fqn).is_empty() {
-                // a walled class member body (a lifted derived property or constraint), not a function: apart
-                member_walls.push(fqn.clone());
-                continue;
-            }
-            refuse(
-                fqn,
-                &refused_of(wall),
-                "walled body",
-                declarations,
-                &mut refused,
-                &mut dangling,
-            );
-        }
-        let moot = Refused {
-            reason: Reason::MOOT,
-            why: JStr::from("subsumed: its value is never needed on this platform"),
-        };
-        for fqn in as_set(&registrations.subsumed) {
-            refuse(fqn, &moot, "subsumed", declarations, &mut refused, &mut dangling);
-        }
-
-        // the FQNs the catalog declares a function at: a bodied declaration there that no registration names is a
-        // version of a function the platform declares
-        let mut catalog_fqns: HashSet<JStr> = registrations.catalog.iter().map(|n| n.qualified_name.clone()).collect();
-        // the platform's own Pure, by id: the same rule covers the names it implements at
-        let mut platform_pure: HashSet<FunctionId> = HashSet::new();
-        for id in as_set(&registrations.platform_pure) {
-            match declarations.get(id) {
-                None => dangling.push(cat!("platform's own Pure ", &id.qualified)),
-                Some(f) => {
-                    platform_pure.insert(id.clone());
-                    catalog_fqns.insert(f.qualified_name().clone());
-                }
-            }
-        }
-        // the decisions on the other versions at those names, by id
-        let mut upstream_bodies: HashSet<FunctionId> = HashSet::new();
-        for (id, _) in registrations.upstream_bodies.iter() {
-            if !matches!(declarations.get(id), Some(Function::FunctionDefinition(_))) {
-                dangling.push(cat!("upstream body ", &id.qualified));
-                continue;
-            }
-            upstream_bodies.insert(id.clone());
-        }
-        for (id, wall) in registrations.refused_versions.iter() {
-            if declarations.get(id).is_none() {
-                dangling.push(cat!("refused version ", &id.qualified));
-                continue;
-            }
-            refused.insert(id.clone(), refused_of(wall));
-        }
-
-        // one row per declaration
-        let none: Vec<Position> = Vec::new();
-        let no_families: Vec<Family> = Vec::new();
-        let mut rows: Vec<(FunctionId, Implementation)> = Vec::with_capacity(declarations.size());
-        for (id, declaration) in declarations.entries() {
-            let ps = positions.get(id).unwrap_or(&none);
-            let fs = families.get(id).unwrap_or(&no_families);
-            let form = forms.get(id).copied();
-            let refusal = refused.get(id);
-            let implemented = !ps.is_empty() || !fs.is_empty();
-            let own_pure = platform_pure.contains(id);
-            let decided_body = upstream_bodies.contains(id);
-            let other = || {
-                if own_pure {
-                    "the platform's own Pure"
-                } else {
-                    "an upstream body"
-                }
-            };
-            let row = if let Some(form) = form {
-                if let Some(refusal) = refusal {
-                    conflicts.push(cat!(
-                        &id.qualified,
-                        ": form ",
-                        form.name(),
-                        " and a refusal (",
-                        refusal.reason.name(),
-                        ")"
-                    ));
-                }
-                if own_pure || decided_body {
-                    conflicts.push(cat!(&id.qualified, ": form ", form.name(), " and ", other()));
-                }
-                Implementation::Form(Form::new(form, ps, fs))
-            } else if let Some(refusal) = refusal {
-                if implemented {
-                    conflicts.push(cat!(
-                        &id.qualified,
-                        ": refused (",
-                        refusal.reason.name(),
-                        ") and implemented ",
-                        positions_text(ps),
-                        " ",
-                        families_text(fs)
-                    ));
-                }
-                if own_pure || decided_body {
-                    conflicts.push(cat!(
-                        &id.qualified,
-                        ": refused (",
-                        refusal.reason.name(),
-                        ") and ",
-                        other()
-                    ));
-                }
-                Implementation::Refused(refusal.clone())
-            } else if own_pure {
-                if implemented {
-                    conflicts.push(cat!(
-                        &id.qualified,
-                        ": the platform's own Pure and implemented ",
-                        positions_text(ps),
-                        " ",
-                        families_text(fs)
-                    ));
-                } else if decided_body {
-                    conflicts.push(cat!(&id.qualified, ": the platform's own Pure and an upstream body"));
-                }
-                Implementation::PlatformPure
-            } else if implemented {
-                if decided_body {
-                    conflicts.push(cat!(
-                        &id.qualified,
-                        ": implemented ",
-                        positions_text(ps),
-                        " ",
-                        families_text(fs),
-                        " and an upstream body"
-                    ));
-                }
-                Implementation::Intrinsic(
-                    Intrinsic::new(ps, fs).expect("an implemented declaration has a position or a family"),
-                )
-            } else if decided_body {
-                Implementation::Body
-            } else if let Function::FunctionDefinition(fd) = declaration {
-                if catalog_fqns.contains(&fd.qualified_name) {
-                    Implementation::Refused(Refused {
-                        reason: Reason::NO_ROW,
-                        why: cat!(
-                            "the version ",
-                            &id.qualified,
-                            " of a function the platform declares has no row of its own (upstream's body is the",
-                            " spec, not this platform's implementation)"
-                        ),
-                    })
-                } else {
-                    Implementation::Body
-                }
-            } else {
-                Implementation::Unimplemented
-            };
-            rows.push((id.clone(), row));
-        }
-        let index = rows.iter().enumerate().map(|(i, (id, _))| (id.clone(), i)).collect();
-        ImplementationTable {
-            rows,
-            index,
-            dangling,
-            conflicts,
-            member_walls,
+    /// The whole table: this one, or the one a table answered when asked builds the first time a whole view is asked.
+    fn whole(&self) -> &Whole {
+        match &self.0 {
+            Table::Whole(w) => w,
+            Table::Asked(a) => a.whole(),
         }
     }
 
     /// `of(id)`: the implementation of the declaration `id`, if the table declares it.
     pub fn of(&self, id: &FunctionId) -> Option<&Implementation> {
-        self.index.get(id).map(|&i| &self.rows[i].1)
+        match &self.0 {
+            Table::Whole(w) => w.index.get(id).map(|&i| &w.rows[i].1),
+            Table::Asked(a) => a.of(id),
+        }
     }
 
     /// `rowOf(declaration)`: the row for `declaration`, or -- for one outside this table -- the default of its kind:
@@ -395,23 +550,23 @@ impl ImplementationTable {
 
     /// `rows()`: every row, in declaration order.
     pub fn rows(&self) -> &[(FunctionId, Implementation)] {
-        &self.rows
+        &self.whole().rows
     }
 
     /// `dangling()`: the registrations naming nothing the table declares.
     pub fn dangling(&self) -> &[JStr] {
-        &self.dangling
+        &self.whole().dangling
     }
 
     /// `conflicts()`: the registrations that cannot both hold.
     pub fn conflicts(&self) -> &[JStr] {
-        &self.conflicts
+        &self.whole().conflicts
     }
 
     /// `memberWalls()`: the walled class-member bodies (lifted derived properties, constraints): walls that are not
     /// function rows.
     pub fn member_walls(&self) -> &[JStr] {
-        &self.member_walls
+        &self.whole().member_walls
     }
 }
 
@@ -423,8 +578,9 @@ mod tests {
     use super::*;
     use crate::testing::{LOWER_ID, UPPER_ID, catalog, declare, fqn, id, native, on_stack};
 
+    /// Main's `AskedTables.both` (e1ec68ff6f): the whole table, the one answered when asked over the same held to it.
     fn table(declared: Vec<Function>, registrations: &Registrations) -> ImplementationTable {
-        ImplementationTable::build(&DeclarationTable::of(declared), registrations)
+        crate::testing::both(declared, registrations)
     }
 
     fn texts(values: &[JStr]) -> Vec<String> {

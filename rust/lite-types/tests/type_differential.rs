@@ -37,7 +37,13 @@ use lite_types::{
 /// the merged head's re-asked answers (residue 0). Part D3 freezes them.
 /// Re-measured 2026-12-08 at that re-freeze (rust/oracles/types/MANIFEST.tsv, stage D): 34,773, the floor stands.
 /// Re-measured 2026-12-20 (stage E, the merge of main at 5947f98e7b): re-asked, unchanged: 34,773, it stands.
-const FLOOR: usize = 34_773;
+/// 34,773 -> 34,146 on 2027-01-02 (stage R, the resync with main at e1ec68ff6f; the store re-frozen by R3's step
+/// "stores", cbc09f4edf): the store's own size. Main removed `PlatformTypes.isModelChainConnection` and
+/// `isJsonModelConnection` (two ops of 513 lines each gone: 1,026) and added four constants (BINDING, DATA_SPACE,
+/// EXECUTION_ENVIRONMENT, TDS_CARRIERS: const 172 -> 176), so the oracle asks four type samples more (348 -> 352) and
+/// nine strings more (513 -> 522), and `Primitive.byFqn` holds `Binary` (25 -> 26); its header counts 34,146 lines
+/// over 87 ops, and rust/oracles/types/attribution-2027-01-stageR.tsv places every moved line (identical 30,731).
+const FLOOR: usize = 34_146;
 
 // ---- the oracle's text form, written
 
@@ -304,7 +310,8 @@ fn sql_type(spec: &str) -> SqlType {
                 fields: vec![StructField {
                     name: name.to_owned(),
                     r#type: scalar(t),
-                }].into(),
+                }]
+                .into(),
             }
         }
         "tagged" => {
@@ -313,7 +320,8 @@ fn sql_type(spec: &str) -> SqlType {
                 slots: vec![TaggedSlot {
                     kind: k.to_owned(),
                     r#type: scalar(t),
-                }].into(),
+                }]
+                .into(),
             }
         }
         other => panic!("no SQL type kind {other}"),
@@ -510,8 +518,6 @@ fn string_op(cx: &QueryArena, op: &str, s: &str, args: &[&str]) -> String {
         "string.isStoreNavFn" => bool_text(platform::is_store_nav_fn(s)),
         "string.isRelationalConnectionClass" => bool_text(platform::is_relational_connection_class(s)),
         "string.relationalConnectionSimpleName" => opt(platform::relational_connection_simple_name(s), text),
-        "string.isModelChainConnection" => bool_text(platform::is_model_chain_connection(s)),
-        "string.isJsonModelConnection" => bool_text(platform::is_json_model_connection(s)),
         "string.isPlus" => bool_text(platform::is_plus(s)),
         "string.isVerdictFunction" => bool_text(platform::is_verdict_function(s)),
         "string.isPostProcessorConfigProperty" => bool_text(platform::is_post_processor_config_property(s)),

@@ -37,6 +37,7 @@ pub mod declaration_table;
 pub mod feature;
 pub mod implementation;
 pub mod implementation_table;
+mod memo;
 pub mod platform_pure;
 pub mod registrations;
 pub mod walled_bodies;
@@ -97,5 +98,128 @@ pub(crate) mod testing {
     /// `work` on the parser's deep stack.
     pub fn on_stack<T: Send>(work: impl FnOnce() -> T + Send) -> T {
         lite_front::doors::on_parse_stack(work)
+    }
+
+    // ---- main's test helper `AskedTables` (e1ec68ff6f): the tables answered when asked, held to the whole tables
+    // built from the same declarations -- every id's declaration and row, every name's declarations in order, an id
+    // and a name no declaration has, and then the whole views, asked of the table answered when asked last (they
+    // build it whole).
+
+    use crate::declaration_table::Source;
+    use crate::{DeclarationTable, ImplementationTable, Registrations};
+
+    struct Over(Vec<Function>);
+
+    impl Source for Over {
+        fn with_id(&self, id: &FunctionId) -> Vec<Function> {
+            self.0.iter().filter(|f| FunctionId::of(f) == *id).cloned().collect()
+        }
+
+        fn at(&self, fqn: &JStr) -> Vec<Function> {
+            self.0.iter().filter(|f| f.qualified_name() == fqn).cloned().collect()
+        }
+
+        fn all(&self) -> Vec<Function> {
+            self.0.clone()
+        }
+    }
+
+    /// `AskedTables.over(model)`: a model's declarations over a list, each in its order.
+    pub fn over(model: Vec<Function>) -> Arc<dyn Source> {
+        Arc::new(Over(model))
+    }
+
+    /// `AskedTables.askedOver(model)`: the table answered when asked over `model`'s declarations alone (an empty
+    /// catalog).
+    pub fn asked_over(model: Vec<Function>) -> DeclarationTable {
+        DeclarationTable::asked(Arc::new(DeclarationTable::of(Vec::new())), over(model))
+    }
+
+    /// Java's `assertSame`: the one record, not an equal one.
+    fn same(a: &Function, b: &Function) -> bool {
+        match (a, b) {
+            (Function::FunctionDefinition(a), Function::FunctionDefinition(b)) => lite_base::same(a, b),
+            (Function::NativeFunctionDefinition(a), Function::NativeFunctionDefinition(b)) => lite_base::same(a, b),
+            _ => false,
+        }
+    }
+
+    /// `AskedTables.both(declarations)`: the whole table over `declarations` (all of them the model's) and the one
+    /// answered when asked over them: the latter held to the former; the whole one answered.
+    pub fn both_declarations(declarations: Vec<Function>) -> DeclarationTable {
+        let whole = DeclarationTable::of(declarations.iter().cloned());
+        declarations_answer_as_whole(&whole, &asked_over(declarations));
+        whole
+    }
+
+    /// `AskedTables.answersAsWhole(whole, asked)`: `asked` answers as `whole` -- each id's declaration (the same
+    /// record), each name's declarations (the same records, in order), an absent id and name, then the whole views.
+    pub fn declarations_answer_as_whole(whole: &DeclarationTable, asked: &DeclarationTable) {
+        let mut names: Vec<&JStr> = Vec::new();
+        for id in whole.ids() {
+            let d = whole.get(id).expect("a declared id");
+            assert!(
+                asked.get(id).is_some_and(|a| same(d, a)),
+                "the declaration of {}",
+                id.qualified.lossy()
+            );
+            if !names.contains(&d.qualified_name()) {
+                names.push(d.qualified_name());
+            }
+        }
+        for name in names {
+            let (w, a) = (whole.at(name), asked.at(name));
+            assert_eq!(w.len(), a.len(), "the declarations at {}", name.lossy());
+            for (i, (w, a)) in w.iter().zip(a).enumerate() {
+                assert!(same(w, a), "the declarations at {}, place {i}", name.lossy());
+            }
+        }
+        assert_eq!(asked.get(&id("no::such::fn_Integer_1__Integer_1_")), None);
+        assert!(asked.at(&JStr::from("no::such::fn")).is_empty());
+        assert!(asked.at(&JStr::from("bare")).is_empty());
+        // the whole views last: they build the table answered when asked whole
+        assert_eq!(whole.ids().collect::<Vec<_>>(), asked.ids().collect::<Vec<_>>());
+        assert_eq!(whole.size(), asked.size());
+        assert_eq!(whole.duplicates(), asked.duplicates());
+        assert_eq!(whole.entries().len(), asked.entries().len());
+        for ((wi, w), (ai, a)) in whole.entries().iter().zip(asked.entries()) {
+            assert!(wi == ai && same(w, a), "the entry of {}", wi.qualified.lossy());
+        }
+    }
+
+    /// `AskedTables.both(declarations, registrations)`: the whole table over `declarations` from `registrations`, and
+    /// the one answered when asked over the same: the latter held to the former; the whole one answered.
+    pub fn both(declarations: Vec<Function>, registrations: &Registrations) -> ImplementationTable {
+        let declared = DeclarationTable::of(declarations.iter().cloned());
+        let whole = ImplementationTable::build(&declared, registrations);
+        let asked = ImplementationTable::asked(asked_over(declarations), Arc::new(registrations.clone()));
+        rows_answer_as_whole(&whole, &asked, &declared);
+        whole
+    }
+
+    /// `AskedTables.answersAsWhole(whole, asked, declarations)`: `asked` answers as `whole`, both over
+    /// `declarations` -- each id's row, an absent id, then the whole views (the rows in order, the dangling, the
+    /// conflicts, the walled members).
+    pub fn rows_answer_as_whole(
+        whole: &ImplementationTable,
+        asked: &ImplementationTable,
+        declarations: &DeclarationTable,
+    ) {
+        for id in declarations.ids() {
+            assert_eq!(whole.of(id), asked.of(id), "the row of {}", id.qualified.lossy());
+            let d = declarations.get(id).expect("a declared id");
+            assert_eq!(whole.row_of(d), asked.row_of(d), "rowOf {}", id.qualified.lossy());
+            assert_eq!(
+                whole.runs_by_rule(Some(d)),
+                asked.runs_by_rule(Some(d)),
+                "runsByRule {}",
+                id.qualified.lossy()
+            );
+        }
+        assert_eq!(asked.of(&id("no::such::fn_Integer_1__Integer_1_")), None);
+        assert_eq!(whole.rows(), asked.rows());
+        assert_eq!(whole.dangling(), asked.dangling());
+        assert_eq!(whole.conflicts(), asked.conflicts());
+        assert_eq!(whole.member_walls(), asked.member_walls());
     }
 }

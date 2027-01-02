@@ -88,6 +88,15 @@ pub enum CoreFn {
     /// edition (L4 of main's one-edition program, 2026-12-02), is the same construct (main's #148; the merge of main at
     /// 2a35b99442, stage D, 2026-12-08).
     SLICE,
+    /// `latest()`: the current rows of a relation that keeps versions -- a filter on the column its versions close by
+    /// (main e1ec68ff6f).
+    LATEST,
+    /// `forVectorJSON('{"pkg__Ingest": {"batchId": 102}}')`: a relation's datasets as they were at the batch the vector
+    /// gives each one's ingest -- a filter on the columns a batch writes (main e1ec68ff6f).
+    FOR_VECTOR_JSON,
+    /// `asOf(%2026-11-25)`: the rows of a relation that keeps business dates that hold on a day, as known now (main
+    /// e1ec68ff6f).
+    AS_OF,
     /// Relation `extend(~newCol:x|...)`.
     EXTEND,
     /// `groupBy(~keys, ~agg:map:reduce)`.
@@ -171,19 +180,37 @@ pub enum CoreFn {
     SERIALIZE,
     /// `over(~partition [, asc(~key)...])`: a window definition.
     OVER,
+    /// What a data quality rule is written with, legend-engine's: each is typed as the calls it stands for (main's
+    /// `compiler.spec.DataQualityFunctions`) -- a relation's number of rows against a number, its rows of which one
+    /// column holds or lacks something, and an assert of either (main e1ec68ff6f; this and the fourteen below).
+    RELATION_EMPTY,
+    RELATION_NOT_EMPTY,
+    ROW_COUNT_EQUAL,
+    ROW_COUNT_GREATER_THAN,
+    ROW_COUNT_GREATER_THAN_EQUAL,
+    ROW_COUNT_LOWER_THAN,
+    ROW_COUNT_LOWER_THAN_EQUAL,
+    ROWS_WITH_EMPTY_COLUMN,
+    ROWS_WITH_NON_EMPTY_COLUMN,
+    ROWS_WITH_NEGATIVE_VALUE,
+    ROWS_WITH_VALUE_OUTSIDE_RANGE,
+    ROWS_WITH_COLUMN_LONGER_THAN,
+    ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN,
+    ASSERT_RELATION_EMPTY,
+    ASSERT_RELATION_NOT_EMPTY,
 }
 
 /// One member's row: the member, its Java name, its spellings (the canonical first), the FQNs it owns.
 type Row = (CoreFn, &'static str, &'static [&'static str], &'static [&'static str]);
 
 /// Every member's row, in Java's declaration order (`ROWS[m as usize]` is `m`'s).
-const ROWS: [Row; 74] = rows::ROWS;
+const ROWS: [Row; 92] = rows::ROWS;
 
 mod rows {
     use super::CoreFn::*;
     use super::Row;
 
-    pub(super) const ROWS: [Row; 74] = [
+    pub(super) const ROWS: [Row; 92] = [
         (
             LET,
             "LET",
@@ -378,6 +405,24 @@ mod rows {
             ],
         ),
         (
+            LATEST,
+            "LATEST",
+            &["latest"],
+            &["meta::external::catalog::dataProduct::transformation::latest"],
+        ),
+        (
+            FOR_VECTOR_JSON,
+            "FOR_VECTOR_JSON",
+            &["forVectorJSON"],
+            &["meta::lakehouse::forVectorJSON"],
+        ),
+        (
+            AS_OF,
+            "AS_OF",
+            &["asOf"],
+            &["meta::external::catalog::dataProduct::transformation::asOf"],
+        ),
+        (
             EXTEND,
             "EXTEND",
             &["extend"],
@@ -566,6 +611,96 @@ mod rows {
             &["meta::pure::graphFetch::execution::serialize"],
         ),
         (OVER, "OVER", &["over"], &["meta::pure::functions::relation::over"]),
+        (
+            RELATION_EMPTY,
+            "RELATION_EMPTY",
+            &["relationEmpty"],
+            &["meta::external::dataquality::relationEmpty"],
+        ),
+        (
+            RELATION_NOT_EMPTY,
+            "RELATION_NOT_EMPTY",
+            &["relationNotEmpty"],
+            &["meta::external::dataquality::relationNotEmpty"],
+        ),
+        (
+            ROW_COUNT_EQUAL,
+            "ROW_COUNT_EQUAL",
+            &["rowCountEqual"],
+            &["meta::external::dataquality::rowCountEqual"],
+        ),
+        (
+            ROW_COUNT_GREATER_THAN,
+            "ROW_COUNT_GREATER_THAN",
+            &["rowCountGreaterThan"],
+            &["meta::external::dataquality::rowCountGreaterThan"],
+        ),
+        (
+            ROW_COUNT_GREATER_THAN_EQUAL,
+            "ROW_COUNT_GREATER_THAN_EQUAL",
+            &["rowCountGreaterThanEqual"],
+            &["meta::external::dataquality::rowCountGreaterThanEqual"],
+        ),
+        (
+            ROW_COUNT_LOWER_THAN,
+            "ROW_COUNT_LOWER_THAN",
+            &["rowCountLowerThan"],
+            &["meta::external::dataquality::rowCountLowerThan"],
+        ),
+        (
+            ROW_COUNT_LOWER_THAN_EQUAL,
+            "ROW_COUNT_LOWER_THAN_EQUAL",
+            &["rowCountLowerThanEqual"],
+            &["meta::external::dataquality::rowCountLowerThanEqual"],
+        ),
+        (
+            ROWS_WITH_EMPTY_COLUMN,
+            "ROWS_WITH_EMPTY_COLUMN",
+            &["rowsWithEmptyColumn"],
+            &["meta::external::dataquality::rowsWithEmptyColumn"],
+        ),
+        (
+            ROWS_WITH_NON_EMPTY_COLUMN,
+            "ROWS_WITH_NON_EMPTY_COLUMN",
+            &["rowsWithNonEmptyColumn"],
+            &["meta::external::dataquality::rowsWithNonEmptyColumn"],
+        ),
+        (
+            ROWS_WITH_NEGATIVE_VALUE,
+            "ROWS_WITH_NEGATIVE_VALUE",
+            &["rowsWithNegativeValue"],
+            &["meta::external::dataquality::rowsWithNegativeValue"],
+        ),
+        (
+            ROWS_WITH_VALUE_OUTSIDE_RANGE,
+            "ROWS_WITH_VALUE_OUTSIDE_RANGE",
+            &["rowsWithValueOutsideRange"],
+            &["meta::external::dataquality::rowsWithValueOutsideRange"],
+        ),
+        (
+            ROWS_WITH_COLUMN_LONGER_THAN,
+            "ROWS_WITH_COLUMN_LONGER_THAN",
+            &["rowsWithColumnLongerThan"],
+            &["meta::external::dataquality::rowsWithColumnLongerThan"],
+        ),
+        (
+            ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN,
+            "ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN",
+            &["rowsWithColumnDiffersFromPattern"],
+            &["meta::external::dataquality::rowsWithColumnDiffersFromPattern"],
+        ),
+        (
+            ASSERT_RELATION_EMPTY,
+            "ASSERT_RELATION_EMPTY",
+            &["assertRelationEmpty"],
+            &["meta::external::dataquality::assertRelationEmpty"],
+        ),
+        (
+            ASSERT_RELATION_NOT_EMPTY,
+            "ASSERT_RELATION_NOT_EMPTY",
+            &["assertRelationNotEmpty"],
+            &["meta::external::dataquality::assertRelationNotEmpty"],
+        ),
     ];
 }
 
@@ -606,10 +741,10 @@ static OWNER_OF: LazyLock<HashMap<&'static str, CoreFn>> = LazyLock::new(|| {
 
 impl CoreFn {
     /// Every member, in Java's `values()` order.
-    pub const VALUES: [CoreFn; 74] = {
-        let mut out = [CoreFn::LET; 74];
+    pub const VALUES: [CoreFn; 92] = {
+        let mut out = [CoreFn::LET; 92];
         let mut i = 0;
-        while i < 74 {
+        while i < 92 {
             out[i] = ROWS[i].0;
             i += 1;
         }

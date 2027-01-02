@@ -87,8 +87,7 @@ pub const RELATIONAL_PKG: &str = "meta::relational::metamodel";
 
 /// `Pure.LEGACY_ASSOC_PREDICATE_FQN`.
 pub const LEGACY_ASSOC_PREDICATE_FQN: &str = "meta::legend::lite::legacyAssocPredicate";
-/// `Pure.LEGACY_LOCAL_PROPERTY_FQN`.
-pub const LEGACY_LOCAL_PROPERTY_FQN: &str = "meta::legend::lite::legacyLocalProperty";
+// (main e1ec68ff6f: `Pure.LEGACY_LOCAL_PROPERTY_FQN` is gone with the native it named, and `Lite.LEGACY_LOCAL_PROPERTY`)
 
 /// Every string constant of `Pure` (outside `Pure.Lite`) by its Java name, in declaration order.
 pub const STRINGS: &[(&str, &str)] = &[
@@ -104,7 +103,6 @@ pub const STRINGS: &[(&str, &str)] = &[
     ("GRAPH_FETCH_PKG", GRAPH_FETCH_PKG),
     ("RELATIONAL_PKG", RELATIONAL_PKG),
     ("LEGACY_ASSOC_PREDICATE_FQN", LEGACY_ASSOC_PREDICATE_FQN),
-    ("LEGACY_LOCAL_PROPERTY_FQN", LEGACY_LOCAL_PROPERTY_FQN),
 ];
 
 /// The native classes, by their Java constant, in declaration order: real Pure source, verbatim.
@@ -203,18 +201,27 @@ pub mod lite {
     pub const LEGACY_NAVIGATE: &str = lite!("legacyNavigate");
     pub const ROUTE: &str = lite!("route");
     pub const LEGACY_ASSOC_PREDICATE: &str = lite!("legacyAssocPredicate");
-    pub const LEGACY_LOCAL_PROPERTY: &str = lite!("legacyLocalProperty");
     pub const OTHERWISE: &str = lite!("otherwise");
     pub const PARSE_DATE_FORMAT: &str = lite!("parseDateFormat");
     pub const CONVERT_DATE_FORMAT: &str = lite!("convertDateFormat");
     pub const CONVERT_DATE_TIME_FORMAT: &str = lite!("convertDateTimeFormat");
     pub const CONVERT_TIME_ZONE_FORMAT: &str = lite!("convertTimeZoneFormat");
+    /// The store's `array_sum` and `array_to_string`, which answer nothing over an array with no element, where Pure's
+    /// `sum` answers 0 and its `joinStrings` the empty string (main e1ec68ff6f).
+    pub const ARRAY_SUM: &str = lite!("arraySum");
+    pub const ARRAY_TO_STRING: &str = lite!("arrayToString");
     pub const ADJUST_TEMPORAL: &str = lite!("adjustTemporal");
     pub const TIME_OF: &str = lite!("timeOf");
     pub const ELEMENT_ID: &str = lite!("elementId");
     pub const IS_KIND: &str = lite!("isKind");
+    /// The values a JSON document gives a list property, `valuesIn(json, @T, @[m])`: an array's elements, or the one
+    /// value written without its array; none where it is absent (main e1ec68ff6f).
+    pub const VALUES_IN: &str = lite!("valuesIn");
     pub const MIN_BY: &str = lite!("minBy");
     pub const MAX_BY: &str = lite!("maxBy");
+    /// An exponential moving average, `ema(values, alpha)`: an ordered window's aggregate (register:
+    /// ema-moving-average; user-facing, `LITE_SURFACE`; main e1ec68ff6f).
+    pub const EMA: &str = lite!("ema");
     pub const AT_TIME: &str = lite!("atTime");
     pub const INSTANT_IN: &str = lite!("instantIn");
     pub const LOCAL_IN: &str = lite!("localIn");
@@ -272,6 +279,8 @@ pub mod lite {
     pub const MERGE: &str = lite!("merge");
     pub const WITHOUT: &str = lite!("without");
     pub const READ: &str = lite!("read");
+    /// `erf(x: Number[1]): Float[1]`, the error function (register: erf; user-facing; main e1ec68ff6f).
+    pub const ERF: &str = lite!("erf");
     /// Two sides' elements the same in ANY order (main's edition program, step 6): a function, no operator.
     pub const HAS_SAME_ELEMENTS: &str = lite!("hasSameElements");
     // THE COMPATIBILITY DOORS' COMPARISONS (main's step 6B, slice 7): a number compared by its written type and a date
@@ -464,18 +473,21 @@ pub mod lite {
         ("LEGACY_NAVIGATE", LEGACY_NAVIGATE),
         ("ROUTE", ROUTE),
         ("LEGACY_ASSOC_PREDICATE", LEGACY_ASSOC_PREDICATE),
-        ("LEGACY_LOCAL_PROPERTY", LEGACY_LOCAL_PROPERTY),
         ("OTHERWISE", OTHERWISE),
         ("PARSE_DATE_FORMAT", PARSE_DATE_FORMAT),
         ("CONVERT_DATE_FORMAT", CONVERT_DATE_FORMAT),
         ("CONVERT_DATE_TIME_FORMAT", CONVERT_DATE_TIME_FORMAT),
         ("CONVERT_TIME_ZONE_FORMAT", CONVERT_TIME_ZONE_FORMAT),
+        ("ARRAY_SUM", ARRAY_SUM),
+        ("ARRAY_TO_STRING", ARRAY_TO_STRING),
         ("ADJUST_TEMPORAL", ADJUST_TEMPORAL),
         ("TIME_OF", TIME_OF),
         ("ELEMENT_ID", ELEMENT_ID),
         ("IS_KIND", IS_KIND),
+        ("VALUES_IN", VALUES_IN),
         ("MIN_BY", MIN_BY),
         ("MAX_BY", MAX_BY),
+        ("EMA", EMA),
         ("AT_TIME", AT_TIME),
         ("INSTANT_IN", INSTANT_IN),
         ("LOCAL_IN", LOCAL_IN),
@@ -521,6 +533,7 @@ pub mod lite {
         ("MERGE", MERGE),
         ("WITHOUT", WITHOUT),
         ("READ", READ),
+        ("ERF", ERF),
         ("HAS_SAME_ELEMENTS", HAS_SAME_ELEMENTS),
         ("EQUAL_AS_WRITTEN", EQUAL_AS_WRITTEN),
         ("EQUAL_AS_WRITTEN_IN_PLACE", EQUAL_AS_WRITTEN_IN_PLACE),
@@ -920,6 +933,18 @@ pub fn compiler_own_by_id(id: &JStr) -> Option<&'static JStr> {
     compiler_own_ids().iter().find(|(k, _)| k == id).map(|(_, v)| v)
 }
 
+/// The packages legend-studio calls the lakehouse's functions by; no open source declares them (`Pure.LAKEHOUSE_PKG`,
+/// `Pure.LAKEHOUSE_QUERY_PKG`).
+const LAKEHOUSE_PKG: &str = "meta::external::catalog::dataProduct::transformation::";
+const LAKEHOUSE_QUERY_PKG: &str = "meta::lakehouse::";
+
+/// `Pure.unknownUpstream` (main e1ec68ff6f): whether the pinned upstream has no function `fqn` -- lite's own names
+/// and the lakehouse's. A bare call such a name shares with a function the caller's own scope sees is that function's
+/// there, so it is here too (main's docs/designs/2026-12-18-lite-names-yield.md).
+pub fn unknown_upstream(fqn: &str) -> bool {
+    fqn.starts_with(lite::PKG) || fqn.starts_with(LAKEHOUSE_PKG) || fqn.starts_with(LAKEHOUSE_QUERY_PKG)
+}
+
 /// `Pure.INTERNAL_DESUGAR`: the bare names of the internal desugar IR, in order.
 pub const INTERNAL_DESUGAR: &[&str] = &[
     "castAsDeclared",
@@ -927,7 +952,6 @@ pub const INTERNAL_DESUGAR: &[&str] = &[
     "legacyNavigate",
     "route",
     "legacyAssocPredicate",
-    "legacyLocalProperty",
     "otherwise",
     "joinSlot",
     "tds",
@@ -955,6 +979,7 @@ pub const INTERNAL_DESUGAR: &[&str] = &[
     "localIn",
     "elementId",
     "isKind",
+    "valuesIn",
     "minBy",
     "maxBy",
     "dateTimeOfText",
@@ -979,6 +1004,8 @@ pub const ENGINE_VOCAB_SHIMS: &[&str] = &[
     "convertDateFormat",
     "convertDateTimeFormat",
     "convertTimeZoneFormat",
+    "arraySum",
+    "arrayToString",
 ];
 
 /// `Pure.LITE_SURFACE`: the bare names of the user-facing lite natives, which stay bare-name resolvable (a set; the
@@ -991,9 +1018,11 @@ pub const LITE_SURFACE: &[&str] = &[
     "delete",
     "update",
     "merge",
+    "ema",
     "without",
     "read",
     "hasSameElements",
+    "erf",
 ];
 
 /// `Pure.liteSurfaceFunctions()`: each bare name of the lite surface and the overload group it stands for.
@@ -1006,9 +1035,11 @@ pub fn lite_surface_functions() -> Vec<(&'static str, &'static [NativeId])> {
         ("delete", natives::AT_LEGEND_LITE_DELETE),
         ("update", natives::AT_LEGEND_LITE_UPDATE),
         ("merge", natives::AT_LEGEND_LITE_MERGE),
+        ("ema", natives::AT_LEGEND_LITE_EMA),
         ("without", natives::AT_LEGEND_LITE_WITHOUT),
         ("read", natives::AT_LEGEND_LITE_READ),
         ("hasSameElements", natives::AT_LEGEND_LITE_HAS_SAME_ELEMENTS),
+        ("erf", natives::AT_LEGEND_LITE_ERF),
     ]
 }
 

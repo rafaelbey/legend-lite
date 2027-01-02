@@ -22,7 +22,7 @@
 use std::sync::Arc;
 
 use lite_builtin::natives::{AND__BOOLEAN_1__BOOLEAN_1, EQUAL__ANY_MANY__ANY_MANY, OR__BOOLEAN_1__BOOLEAN_1};
-use lite_builtin::pure::{NativeId, lite};
+use lite_builtin::pure::NativeId;
 use lite_error::Phase;
 use lite_front::records as p;
 use lite_model::linked::LinkedMap;
@@ -87,7 +87,7 @@ pub fn rooted_at(v: &p::ValueSpecification, var: &JStr) -> bool {
         // the property-space local marker legacyLocalProperty($row, 'p') is rooted at its row argument
         // (XStorePureEnds emission)
         p::ValueSpecification::AppliedFunction(af2)
-            if af2.parameters.len() == 2 && af2.function.eq_str(lite::LEGACY_LOCAL_PROPERTY) =>
+            if af2.parameters.len() == 2 && af2.function.eq_str(xstore_pure_ends::LEGACY_LOCAL_PROPERTY) =>
         {
             rooted_at(&af2.parameters[0], var)
         }

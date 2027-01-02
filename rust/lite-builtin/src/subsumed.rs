@@ -4,6 +4,7 @@
 //! `Subsumed` (the platform's decisions on engine programs whose value no code here needs) and `TdsLegacy` (the legacy
 //! TDS vocabulary the typer recognizes by its spelled name).
 
+use lite_front::jtypes::JStr;
 use lite_front::records as p;
 
 /// `Subsumed`: an engine program whose value is never needed here, with where upstream defines it and why.
@@ -193,16 +194,73 @@ impl TdsLegacy {
         &f[f.rfind("::").map_or(0, |i| i + 2)..]
     }
 
+    /// `TdsLegacy.names(af)` (main e1ec68ff6f): whether a call names any of these functions -- what [`Self::matches`]
+    /// asks of one, asked of them all at once.
+    pub fn names(af: &p::AppliedFunction) -> bool {
+        TdsLegacy::names_of(&af.function, &af.referents)
+    }
+
+    /// `TdsLegacy.names(name, referents)`: [`Self::names`] of a call known by its names alone. Java asks two sets
+    /// (`FQNS`, `BARES`); the eighteen members are compared here.
+    pub fn names_of(name: &JStr, referents: &[JStr]) -> bool {
+        let fqn = |n: &JStr| TdsLegacy::ROWS.iter().any(|(_, _, f)| *n == *f);
+        if fqn(name) {
+            return true;
+        }
+        if referents.is_empty() {
+            return TdsLegacy::ROWS.iter().any(|(m, _, _)| *name == m.bare());
+        }
+        referents.iter().any(fqn)
+    }
+
     /// `matches(af)`: the call spells the FQN, or (with no referents) the bare name, or its referents include the FQN.
     pub fn matches(self, af: &p::AppliedFunction) -> bool {
-        let name = &af.function;
+        self.matches_names(&af.function, &af.referents)
+    }
+
+    /// [`Self::matches`] of a call known by its names alone.
+    fn matches_names(self, name: &JStr, referents: &[JStr]) -> bool {
         if *name == self.fqn() {
             return true;
         }
-        if af.referents.is_empty() {
+        if referents.is_empty() {
             *name == self.bare()
         } else {
-            af.referents.iter().any(|r| *r == self.fqn())
+            referents.iter().any(|r| *r == self.fqn())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Main's `NativeFunctionTest.aCallNamesALegacyTdsFunctionExactlyWhereOneOfThemMatchesIt` (e1ec68ff6f), over
+    /// the calls' names.
+    #[test]
+    fn a_call_names_a_legacy_tds_function_exactly_where_one_of_them_matches_it() {
+        let j = |s: &str| JStr::from(s);
+        let mut calls: Vec<(JStr, Vec<JStr>)> = Vec::new();
+        for (each, _, _) in TdsLegacy::ROWS {
+            let other = format!("other::{}", each.bare());
+            // its full name; its bare name with nothing recorded; a bare name the resolver recorded it for
+            calls.push((j(each.fqn()), vec![]));
+            calls.push((j(each.bare()), vec![]));
+            calls.push((j(each.bare()), vec![j(&other), j(each.fqn())]));
+            // a bare name recorded for another function alone; another function's full name
+            calls.push((j(each.bare()), vec![j(&other)]));
+            calls.push((j(&other), vec![]));
+        }
+        calls.push((j("meta::pure::functions::boolean::equal"), vec![]));
+        calls.push((j("equal"), vec![]));
+        let mut named = 0;
+        for (name, referents) in &calls {
+            let one = TdsLegacy::ROWS
+                .iter()
+                .any(|(each, _, _)| each.matches_names(name, referents));
+            assert_eq!(one, TdsLegacy::names_of(name, referents), "{name:?} {referents:?}");
+            named += usize::from(one);
+        }
+        assert_eq!(3 * TdsLegacy::ROWS.len(), named);
     }
 }
