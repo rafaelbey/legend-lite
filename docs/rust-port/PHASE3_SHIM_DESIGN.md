@@ -1771,6 +1771,51 @@ Each with my recommendation first.
       which ended every Bazel server on the machine): one full suite at a time while helpers build. Free disk fell
       from 97 to 75 GiB in 3.5 hours: below 50 no new compile wave or output base, below 35 compile work stops and the
       lead hands back; nothing is deleted but a helper's own scratch.
+75. **The resync (stage R): the owner's two answers of 2027-01-02, which overturn two lines of ruling 74** (the owner,
+    by question; the consequences are the coordinator's). Ruling 74 put both questions with the coordinator's
+    recommendation; the owner chose otherwise on each.
+    - **The lid: "Waive for content-only runs".** Ruling 74's "the coordinator does not waive it" is replaced. With
+      the lid closed on AC, a run whose result is content only counts: a store dump taken three times with identical
+      hashes, and a suite read as pass or fail. So store commit `219dc7fcf4` stands. The waiver is a mode of the run
+      tool, not a way round it: `heavy.sh` gets an explicit content-only mode, written into the run's record, which
+      does not wake the display and does not void on a `Clamshell Sleep` entry; battery still voids. In a suite run
+      under it, a TIMEOUT or an absent row fails the census and that target is re-run alone. Anything timed still
+      waits for an open lid: the depth ladder, the fuzz run's timing cells, every benchmark, and the two gate runs of
+      step R5.
+    - **Generated bodies: "Pull the type-checker forward".** The owner keeps ruling 72's letter: nothing is parked.
+      Ruling 74's conditions 2 to 4 on the provisional course fall away, and T14 is not a row left open past R3: it
+      closes when Rust writes the bodies. What it means, measured on main at `e1ec68ff6f`: a body writer hands
+      AUTHORED Pure to the type-checker (`BodyBuilder.written(ValueSpecification, ...)`: a Pure set's filter and the
+      expressions of its lines, `MappingNormalizer.synthM2M:1014-1019`), so the part needed is not `BodyBuilder` and
+      the 17 checkers it names but the expression type-checker itself. The class closure of `BodyBuilder` (`jdeps
+      -verbose:class -filter:none` over main's jars; an upper bound, by class) holds 237 of the 253 classes of
+      `compiler/spec`, 42,044 of its 46,678 lines; the rest of the closure is layers Rust already has (parser,
+      protocol, model, names, element, builtin). That is step G of `PHASE3.md` (the typer slice, stages 1a to 1d): it
+      has a plan and a frozen oracle (`rust/oracles/typed`, `TypedAnswers`) that no Rust test reads yet, and no Rust
+      crate. So the resync now starts step G; it is not a new design.
+    - **How the pulled-forward part is held.** Natively, with the flag unset and nothing swapped into the JVM: a
+      differential of the Rust type-checker against the typed store re-frozen at the tip, every answer of the store
+      (authored bodies and queries as well as the generated ones, since one rule types both), 0 differences, refusals
+      both ways, each ruled difference listed. The seven-item bar and the swap of compiler and plan together stay with
+      the compiler+plan gate (ruling 71). First work item: the typed store at the tip (its codec stopped at
+      `TypedRefusal.error`; a form rule is written, uncommitted work saved as `95d4b47736`); it is content-only and
+      may run with the lid closed.
+    - **The marker stays, as what it is.** Before the type-checker main's own state is a writer, so the stores of the
+      normalizer and the element layer keep `{"@":"Generated"}` in place of a body. Ruling 74's condition 1 (the
+      marker carrying the writer's kind, `after()` and its components) is no longer required of the stores: once
+      Rust's writers are live, the typed differential holds those choices. The old pin's body-writing Rust (36
+      modules, 326 items, 8,837 lines) is not parked but reshaped into body writers over a Rust `BodyBuilder`; until
+      then it compiles unreached, listed per function against main's writer site.
+    - **Sequencing is put to the owner** (one question: the two signed gates are re-gated while the type-checker is
+      being ported, or after it). Until answered, steps R4 and R5 are not started and the plan for step G is written
+      but not executed; the rest of R3 goes on.
+    - **The agents.** The lead and its four live helpers stopped at about 04:20 on 2027-01-02 on the account's usage
+      limit for the model they ran on (it resets 2027-01-07 14:00, America/Puerto_Rico); nothing ran for five hours,
+      no process was left. Their uncommitted work was saved by the coordinator as WIP commits, unbuilt and unreviewed
+      (`stageR-stores` `95d4b47736`, `stageR-normcore` `77a0b71bf2`). Runs in flight at the stop are incomplete and
+      are retaken: the names re-freeze, the depth run of the SQL passes, the probe suites. The work restarts with
+      fresh agents on another model, briefed from `port-scratch/stageR` (`RESUME.md`, `TEMPORARIES.md`,
+      `helpers3/WAVE6.md`, `helpers3/SEAM.md`) and rulings 74 and 75, in a narrow wave.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
