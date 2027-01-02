@@ -846,7 +846,8 @@ class SqlShadowMembersTest {
     @Test
     void theOperandSetsAreTheLibrarys() {
         // main's sets' sizes at 5947f98e7b (Postgres.java:310, SQLite.java:256); main's own test,
-        // SelectMergeQueriedOperandsTest, holds each to what the renderer writes
+        // SelectMergeQueriedOperandsTest, holds each to what the renderer writes; SQLite's is 58 at e1ec68ff6f
+        // (JSON_DATE_TIME, which comes with the replay of the pass that writes it: dialect.JsonDateTime)
         assertEquals(31, Postgres.OPERANDS_IN_A_QUERY.size());
         assertEquals(57, SQLite.OPERANDS_IN_A_QUERY.size());
         assertTrue(Postgres.OPERANDS_IN_A_QUERY.containsAll(List.of(SqlFn.UNNEST, SqlFn.FORMAT, SqlFn.MAP_KEYS)));

@@ -1348,6 +1348,15 @@ impl AnsiSqlRenderer for H2 {
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
             F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
+            // main's five functions of e1ec68ff6f (stage R, step R3: T11), each as main's own arm here: ERF
+            // (the lowering writes a formula where the dialect has none: `hasErf`), ASKED_BEFORE
+            // (a landing's, written for DuckDB alone), LIST_HOLDS_OTHER (a function's list: no
+            // statement's), JSON_DATE_TIME (expanded by the base renderer's pass, which is not replayed yet); CLOCK is
+            // beside NOW
+            F::Erf => Err(ansi::expanded_first(f)),
+            F::AskedBefore => Err(ansi::asked_nothing_before()),
+            F::ListHoldsOther => Err(ansi::of_a_given_list(self)),
+            F::JsonDateTime => Err(crate::refusal::json_date_time_not_expanded()),
             // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
             F::BinaryCollate => {
                 w.expr(self, arg(a, 0)?, parent_prec)?;
@@ -1505,7 +1514,7 @@ impl AnsiSqlRenderer for H2 {
                 w.append("current_date");
                 Ok(())
             }
-            F::Now => {
+            F::Now | F::Clock => {
                 w.append("now()");
                 Ok(())
             }
@@ -1820,6 +1829,8 @@ impl AnsiSqlRenderer for H2 {
                 Err(ansi::lowering_marker(r))
             }
             // a window function is a ranking or value function, never an aggregate (window_call writes it)
+            // an exponential moving average (main's EMA at e1ec68ff6f): no spelling here, as main's own arm says
+            AggFn::Ema => Err(ansi::unspelled_aggregate(self, r)),
             AggFn::RowNumber
             | AggFn::Rank
             | AggFn::DenseRank

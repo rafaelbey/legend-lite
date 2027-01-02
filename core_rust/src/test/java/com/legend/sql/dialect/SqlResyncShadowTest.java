@@ -459,4 +459,64 @@ class SqlResyncShadowTest {
                 null, List.of(), null, null, List.of());
         assertFalse(duck.renderStatement(without).sql().isEmpty());
     }
+
+    /** Main's names of e1ec68ff6f (stage R, step R3: five functions, the aggregate EMA, 62 raise kinds) are the
+     *  library's: each is read by its name and answered as main's own arm of that dialect answers it. What a pass of
+     *  main's writes first (its {@code JsonDateTime}, DuckDB's fold of an ordered window's EMA) is a loud temporary
+     *  that names it. */
+    @Test
+    void theNamesOfMainsTipAreTheLibrarys() {
+        java.util.function.Function<SqlExpr, SqlQuery> select = value -> new SqlSelect(List.of(
+                new SqlSelect.Projection(value, "v", null)), false, new SqlSource.Dual(), null, List.of(), null, null,
+                List.of(), null, null, List.of());
+        SqlExpr x = new SqlExpr.FloatLit(0.5);
+        com.legend.sql.SqlFn erf = com.legend.sql.SqlFn.ERF;
+        // ERF: written by the three that say so (hasErf), a renderer's bug anywhere else (the lowering's formula)
+        assertTrue(new Postgres().hasErf() && new ClickHouse().hasErf() && new Trino().hasErf() && !new DuckDb().hasErf());
+        assertTrue(new Postgres().render(select.apply(SqlExpr.Call.of(erf, x))).contains("erf("));
+        assertTrue(new ClickHouse().render(select.apply(SqlExpr.Call.of(erf, x))).contains("erf(toFloat64("));
+        assertTrue(new Trino().render(select.apply(SqlExpr.Call.of(erf, x))).contains("(2 * normal_cdf(0,"
+                + " 0.7071067811865475, "));
+        IllegalStateException bug = assertThrows(IllegalStateException.class,
+                () -> new DuckDb().render(select.apply(SqlExpr.Call.of(erf, x))));
+        assertEquals("renderer bug: ERF is expanded before any dialect reads it", bug.getMessage());
+        // CLOCK: beside NOW, but on Postgres, whose NOW is when its transaction began
+        for (SqlDialect d : twelve().values()) {
+            String now = d.render(select.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.NOW)));
+            String clock = d.render(select.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.CLOCK)));
+            if (d instanceof Postgres) {
+                assertTrue(clock.contains("(clock_timestamp() AT TIME ZONE 'UTC')"), clock);
+            } else {
+                assertEquals(now, clock, d.getClass().getSimpleName());
+            }
+        }
+        // ASKED_BEFORE: the connection's variable of that number on DuckDB, main's own refusal on any other
+        SqlQuery asked = select.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.ASKED_BEFORE, new SqlExpr.IntLit(1)));
+        assertTrue(new DuckDb().render(asked).contains("CAST(getvariable('lite_asked_1') AS BIGINT)"));
+        assertEquals("a question that reads what the statement before it asked is written for DuckDB's Iceberg tables"
+                + " alone so far", assertThrows(com.legend.sql.DialectCapability.class,
+                        () -> new Postgres().render(asked)).getMessage());
+        // LIST_HOLDS_OTHER: a function's list, in a statement that is no function's
+        assertTrue(assertThrows(com.legend.sql.DialectCapability.class, () -> new DuckDb().render(select.apply(
+                SqlExpr.Call.of(com.legend.sql.SqlFn.LIST_HOLDS_OTHER, x)))).getMessage().startsWith(
+                        "whether a given list holds another value, in a statement that is no function's, reached "));
+        // JSON_DATE_TIME: main's base renderer expands it in a pass of its own, not replayed yet
+        notReplayed(IllegalArgumentException.class, "SqlFn.JSON_DATE_TIME (the base renderer's pass"
+                + " dialect.JsonDateTime)", () -> new DuckDb().render(select.apply(SqlExpr.Call.of(
+                        com.legend.sql.SqlFn.JSON_DATE_TIME, new SqlExpr.StringLit("2026-01-01T00:00:00Z")))));
+        // EMA: no spelling but DuckDB's, whose fold of an ordered window is not replayed yet
+        SqlExpr ema = new com.legend.sql.SqlAgg.Reducer(com.legend.sql.SqlAgg.Fn.EMA, List.of(x, x), false, List.of());
+        assertEquals("aggregate EMA reached Postgres: no spelling yet", assertThrows(
+                com.legend.sql.DialectCapability.class, () -> new Postgres().render(select.apply(ema))).getMessage());
+        notReplayed(IllegalArgumentException.class, "AggFn.EMA on DuckDb (DuckDb.windowCall's fold of an ordered"
+                + " window)", () -> new DuckDb().render(select.apply(ema)));
+        // a raise of a new kind is a site of its statement by its name; one that counts is not written yet
+        RenderedStatement raised = new DuckDb().renderStatement(select.apply(SqlExpr.Call.of(
+                com.legend.sql.SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.PARAMETER_OF_TOO_FEW,
+                        List.of(new SqlExpr.StringLit("p"))))));
+        assertEquals(List.of(RaiseKind.PARAMETER_OF_TOO_FEW), raised.sites().stream().map(RaiseSite::kind).toList());
+        notReplayed(IllegalArgumentException.class, "RaiseKind.FILES_ROWS_DIFFER's counts (sent(site))",
+                () -> new DuckDb().renderStatement(select.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.ERROR,
+                        new SqlExpr.RaiseText(RaiseKind.FILES_ROWS_DIFFER, List.of(new SqlExpr.IntLit(3)))))));
+    }
 }

@@ -288,8 +288,12 @@ impl SqlRewriter for Gathering {
             SqlExpr::Call { r#fn, args, .. } if counts_a_given(*r#fn, args) => {
                 self.forms.shapes.add("a given list counted");
             }
-            // (Java's next arm, `LIST_HOLDS_OTHER` -> "a given list held to written texts": a function of main's
-            // e1ec68ff6f that this reader refuses by name until it knows it -- stage R, T11 adds the arm with the name)
+            SqlExpr::Call {
+                r#fn: SqlFn::ListHoldsOther,
+                ..
+            } => {
+                self.forms.shapes.add("a given list held to written texts");
+            }
             SqlExpr::Call { r#fn, args, .. } => {
                 self.forms.functions.push(*r#fn);
                 for argument in args.iter() {

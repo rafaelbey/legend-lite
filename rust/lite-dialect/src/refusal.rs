@@ -183,6 +183,24 @@ pub fn among_not_written(among: &std::collections::BTreeMap<i32, Vec<String>>) -
     }
 }
 
+/// `JSON_DATE_TIME` (main at `e1ec68ff6f`) reaching a dialect's `call`: main's base renderer expands every such call
+/// before any other pass (`dialect.JsonDateTime`, new at the tip), so main's own arm there is `expandedFirst`; that
+/// pass is not in this library yet ([`not_replayed`]). The pass's replay makes this `ansi::expanded_first`.
+pub fn json_date_time_not_expanded() -> Refusal {
+    not_replayed("SqlFn.JSON_DATE_TIME (the base renderer's pass dialect.JsonDateTime)")
+}
+
+/// A raise of a kind that counts (main's `RaiseKind.counts` at `e1ec68ff6f`: a file's row, the files' rows, a
+/// snapshot's size -- a landing's kinds): what the statement then sends is main's `sent(site)`, each count behind the
+/// site's token; the base renderer does not write it yet ([`not_replayed`]).
+pub fn counts_not_written(kind: lite_sql::RaiseKind, operands: usize) -> Result<(), Refusal> {
+    if kind.counts(operands) == 0 {
+        Ok(())
+    } else {
+        Err(not_replayed(&format!("RaiseKind.{kind}'s counts (sent(site))")))
+    }
+}
+
 /// The refusal of a function main added at `8d6bc27c5` (merged 2026-11-30) that the Rust dialects do not write yet:
 /// each dialect's replay of main's own arm removes the refusal (helper sql's markers, `STAGE-B-REPLAY`).
 pub fn not_yet_replayed(f: SqlFn) -> Refusal {

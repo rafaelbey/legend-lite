@@ -366,6 +366,15 @@ impl Snowflake {
             SqlFn::FloatFullText => self.float_full_text(w, arg(a, 0)?),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
             SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
+            // main's five functions of e1ec68ff6f (stage R, step R3: T11), each as main's own arm here: ERF
+            // (the lowering writes a formula where the dialect has none: `hasErf`), ASKED_BEFORE
+            // (a landing's, written for DuckDB alone), LIST_HOLDS_OTHER (a function's list: no
+            // statement's), JSON_DATE_TIME (expanded by the base renderer's pass, which is not replayed yet); CLOCK is
+            // beside NOW
+            SqlFn::Erf => Err(ansi::expanded_first(f)),
+            SqlFn::AskedBefore => Err(ansi::asked_nothing_before()),
+            SqlFn::ListHoldsOther => Err(ansi::of_a_given_list(self)),
+            SqlFn::JsonDateTime => Err(crate::refusal::json_date_time_not_expanded()),
             // main's (d8276418e): the binary collation not measured on Snowflake, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached Snowflake, whose binary collation is not measured",
@@ -624,7 +633,7 @@ impl Snowflake {
             }
 
             // ---- temporal
-            SqlFn::Now => {
+            SqlFn::Now | SqlFn::Clock => {
                 w.append(if self.any_session() {
                     "SYSDATE()"
                 } else {
@@ -1491,6 +1500,7 @@ impl Snowflake {
             | AggFn::CovarPop
             | AggFn::ArgMax
             | AggFn::ArgMin
+            | AggFn::Ema
             | AggFn::RowNumber
             | AggFn::Rank
             | AggFn::DenseRank

@@ -826,6 +826,18 @@ is read and carried to the renderer, where the base does not write it yet -- `IL
 `raiseText.among is not replayed yet (stage R, R3)` (the base renderer's replay closes it); `quoting.in` and
 `createSchema.in` are the landing's placed refusal above.
 
+**The names of main's tip** (`e1ec68ff6f`; stage R, step R3): the reader knows every constant main's MirJson can
+write -- `SqlFn` 203 (`ERF`, `CLOCK`, `ASKED_BEFORE`, `LIST_HOLDS_OTHER`, `JSON_DATE_TIME`), `SqlAgg.Fn` 41 (`EMA`),
+`RaiseKind` 103 (a kind travels by its name; the statement sends its site's token) -- and each dialect answers main's
+own arm: `ERF` written by Postgres, ClickHouse and Trino (`hasErf`), `renderer bug: ERF is expanded before any dialect
+reads it` elsewhere (the lowering wrote its formula); `CLOCK` beside `NOW` (Postgres: `(clock_timestamp() AT TIME ZONE
+'UTC')`); `ASKED_BEFORE` main's `DialectCapability` everywhere but DuckDB (`CAST(getvariable('lite_asked_<n>') AS
+BIGINT)`); `LIST_HOLDS_OTHER` main's `DialectCapability` (a function's list: no kept text is written
+here); `EMA` `aggregate EMA reached <Dialect>: no spelling yet`. Three are LOUD TEMPORARIES, `<what> is not replayed
+yet (stage R, R3)`, each where a pass of main's is not in the library yet: `SqlFn.JSON_DATE_TIME (the base renderer's
+pass dialect.JsonDateTime)`, `AggFn.EMA on DuckDb (DuckDb.windowCall's fold of an ordered window)`,
+`RaiseKind.<KIND>'s counts (sent(site))` (a raise of a kind that counts: a landing's).
+
 The first thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the
 class itself). Where each comes from in main's Java (the sites as this section and `PARITY.md` listed them before

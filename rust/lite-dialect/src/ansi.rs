@@ -263,6 +263,8 @@ pub fn site<D: AnsiSqlRenderer>(d: &D, kind: RaiseKind, operands: &[SqlExpr]) ->
         // the user's own message, its one operand (Java's operands().get(0))
         return arg(operands, 0).cloned();
     }
+    // main's `sent(site)` at e1ec68ff6f writes each count of a kind that counts behind the token: not written yet
+    crate::refusal::counts_not_written(kind, operands.len())?;
     let mut state = d.ansi_state().raise_sites.borrow_mut();
     let Some(sites) = state.as_mut() else {
         return Err(Refusal::illegal_state(format!(
@@ -2942,6 +2944,30 @@ pub fn catalog<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, catalog: &SqlSource
 /// A lowering-internal pseudo-aggregate reached a renderer: the lowering's bug.
 pub fn lowering_marker(r: &Reducer) -> Refusal {
     Refusal::illegal_state(format!("lowering marker {} reached the renderer", r.r#fn))
+}
+
+/// Java's `unspelled(r)` (main at `e1ec68ff6f`): an aggregate this dialect writes no spelling of.
+pub fn unspelled_aggregate<D: AnsiSqlRenderer>(d: &D, r: &Reducer) -> Refusal {
+    Refusal::capability(format!("aggregate {} reached {}: no spelling yet", r.r#fn, d.simple_name()))
+}
+
+/// Java's `askedNothingBefore` (main at `e1ec68ff6f`): `ASKED_BEFORE` where no question is answered in more
+/// statements than one.
+pub fn asked_nothing_before() -> Refusal {
+    Refusal::capability(
+        "a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far",
+    )
+}
+
+/// Java's `ofAGivenList` (main at `e1ec68ff6f`): `LIST_HOLDS_OTHER` where the text is no function's -- only a function
+/// is given such a list. (Main's base writes `holdsOther` for one before any dialect's `call`, where `takesLists()`:
+/// a function's body or a kept text, the deployed views' and functions', refused under the swap and not in this
+/// library -- so every such call here is in a statement that is no function's.)
+pub fn of_a_given_list<D: AnsiSqlRenderer>(d: &D) -> Refusal {
+    Refusal::capability(format!(
+        "whether a given list holds another value, in a statement that is no function's, reached {}",
+        d.product()
+    ))
 }
 
 /// A window function as an aggregate: it is a ranking or value function, which `window_call` writes.

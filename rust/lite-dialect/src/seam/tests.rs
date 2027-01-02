@@ -707,6 +707,158 @@ fn the_seven_host_operations_of_mains_tip_through_the_seam() {
     }
 }
 
+/// `SELECT <e> AS "v"` over no table, as MirJson writes one.
+fn of_one(e: &str) -> String {
+    format!(
+        r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"dual"}},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}}}}"#
+    )
+}
+
+fn tip_call(f: &str, args: &[&str]) -> String {
+    format!(
+        r#"{{"_type":"call","type":{{"_type":"unknown"}},"fn":"{f}","args":[{}]}}"#,
+        args.join(",")
+    )
+}
+
+/// Main's names of e1ec68ff6f (stage R, step R3: T11) are read, and each dialect answers main's own arm: the five
+/// functions, the aggregate EMA and a raise of a new kind. What a pass of main's writes before a dialect's arm
+/// (`JsonDateTime`, DuckDB's window fold of EMA, a counting raise's numbers) is a loud temporary by its name.
+#[test]
+fn the_names_of_mains_tip_are_read_and_each_dialect_answers_mains_arm() {
+    let spec = |d: &str| format!(r#"{{"dialect":"{d}","server":null}}"#);
+    let render = |d: &str, e: &str| dispatch(&spec(d), "query.render", &of_one(e));
+    let x = r#"{"_type":"column","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"DOUBLE"},"nullable":true},"table":null,"name":"x","origin":"PHYSICAL"}"#;
+    let one = r#"{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1}"#;
+    let all = [
+        "DuckDb", "H2", "Postgres", "SQLite", "Trino", "Databricks", "ClickHouse", "BigQuery", "Snowflake", "MariaDb",
+        "MySql",
+    ];
+    // ERF: the three that write it themselves; any other's is the lowering's formula, so main's arm is its bug's
+    for (d, text) in [
+        ("Postgres", "SELECT erf(x) AS "),
+        ("ClickHouse", r#"SELECT erf(toFloat64(\"x\")) AS "#),
+        (
+            "Trino",
+            r#"SELECT (2 * normal_cdf(0, 0.7071067811865475, CAST(\"x\" AS DOUBLE)) - 1) AS "#,
+        ),
+    ] {
+        let written = render(d, &tip_call("ERF", &[x])).unwrap();
+        assert!(written.starts_with(&format!("\"{text}")), "{d}: {written}");
+    }
+    for d in ["DuckDb", "H2", "SQLite", "Databricks", "BigQuery", "Snowflake", "MariaDb", "MySql", "MongoDb"] {
+        let r = render(d, &tip_call("ERF", &[x])).unwrap_err();
+        assert_eq!(
+            (r.class, r.message.as_str()),
+            (Refusal::ILLEGAL_STATE, "renderer bug: ERF is expanded before any dialect reads it"),
+            "{d}"
+        );
+    }
+    // CLOCK: beside NOW everywhere but Postgres, whose NOW is when the transaction began
+    for d in all {
+        let (now, clock) = (render(d, &tip_call("NOW", &[])).unwrap(), render(d, &tip_call("CLOCK", &[])).unwrap());
+        if d == "Postgres" {
+            assert!(clock.starts_with("\"SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS "), "{clock}");
+            assert!(now.starts_with("\"SELECT (now() AT TIME ZONE 'UTC') AS "), "{now}");
+        } else {
+            assert_eq!(clock, now, "{d}");
+        }
+    }
+    // ASKED_BEFORE: a landing's, which DuckDB alone writes (the connection's variable of that number); main's
+    // refusal elsewhere
+    assert!(
+        render("DuckDb", &tip_call("ASKED_BEFORE", &[one]))
+            .unwrap()
+            .starts_with("\"SELECT CAST(getvariable('lite_asked_1') AS BIGINT) AS "),
+    );
+    assert_eq!(
+        render("DuckDb", &tip_call("ASKED_BEFORE", &[x])).unwrap_err().class,
+        Refusal::CLASS_CAST
+    );
+    for d in &all[1..] {
+        let r = render(d, &tip_call("ASKED_BEFORE", &[one])).unwrap_err();
+        assert_eq!(
+            (r.class, r.message.as_str()),
+            (
+                Refusal::DIALECT_CAPABILITY,
+                "a question that reads what the statement before it asked is written for DuckDB's Iceberg tables alone so far"
+            ),
+            "{d}"
+        );
+    }
+    // LIST_HOLDS_OTHER: a function's list, in a statement that is no function's
+    for d in all {
+        let r = render(d, &tip_call("LIST_HOLDS_OTHER", &[x])).unwrap_err();
+        assert_eq!(r.class, Refusal::DIALECT_CAPABILITY, "{d}");
+        assert!(
+            r.message
+                .starts_with("whether a given list holds another value, in a statement that is no function's, reached "),
+            "{d}: {}",
+            r.message
+        );
+    }
+    // JSON_DATE_TIME: the base renderer's pass is not replayed yet -- loud, by its name
+    for d in all {
+        let r = render(d, &tip_call("JSON_DATE_TIME", &[x])).unwrap_err();
+        assert_eq!(
+            r.message, "SqlFn.JSON_DATE_TIME (the base renderer's pass dialect.JsonDateTime) is not replayed yet (stage R, R3)",
+            "{d}"
+        );
+    }
+    // EMA: no spelling but DuckDB's, whose window fold is not replayed yet
+    let ema = format!(
+        r#"{{"_type":"reducer","type":{{"_type":"unknown"}},"fn":"EMA","args":[{x},{one}],"distinct":false,"orderBy":[]}}"#
+    );
+    for d in &all[1..] {
+        let r = render(d, &ema).unwrap_err();
+        assert_eq!(r.class, Refusal::DIALECT_CAPABILITY, "{d}: {}", r.message);
+        assert!(r.message.starts_with("aggregate EMA reached "), "{d}: {}", r.message);
+        assert!(r.message.ends_with(": no spelling yet"), "{d}: {}", r.message);
+    }
+    assert_eq!(
+        render("DuckDb", &ema).unwrap_err().message,
+        "AggFn.EMA on DuckDb (DuckDb.windowCall's fold of an ordered window) is not replayed yet (stage R, R3)"
+    );
+    // a raise of a new kind is a site of its statement, by its name; one that counts is not written yet
+    let raise = |kind: &str, operands: &[&str]| {
+        tip_call(
+            "ERROR",
+            &[&format!(
+                r#"{{"_type":"raiseText","type":{{"_type":"unknown"}},"kind":"{kind}","operands":[{}]}}"#,
+                operands.join(",")
+            )],
+        )
+    };
+    let statement = dispatch(
+        &spec("DuckDb"),
+        "query.renderStatement",
+        &of_one(&raise("PARAMETER_OF_TOO_FEW", &[one])),
+    )
+    .unwrap();
+    assert!(statement.contains(r#""kind":"PARAMETER_OF_TOO_FEW""#), "{statement}");
+    assert!(statement.contains("LG#1"), "{statement}");
+    for (kind, operands) in [
+        ("FILES_ROWS_DIFFER", vec![one]),
+        ("SNAPSHOT_TOO_SMALL", vec![one, one]),
+        ("FILE_ROW_WIDTH_DIFFERS", vec![one, one]),
+    ] {
+        let r = dispatch(&spec("DuckDb"), "query.renderStatement", &of_one(&raise(kind, &operands))).unwrap_err();
+        assert_eq!(
+            r.message,
+            format!("RaiseKind.{kind}'s counts (sent(site)) is not replayed yet (stage R, R3)")
+        );
+    }
+    // a row's kind written with no more operands than its row's facts sends no count: a site like any other
+    assert!(
+        dispatch(
+            &spec("DuckDb"),
+            "query.renderStatement",
+            &of_one(&raise("FILE_ROW_WIDTH_DIFFERS", &[one]))
+        )
+        .is_ok()
+    );
+}
+
 #[test]
 fn the_seam_refuses_what_it_cannot_read() {
     let r = dispatch(r#"{"dialect":"Oracle"}"#, "facts", "{}").unwrap_err();

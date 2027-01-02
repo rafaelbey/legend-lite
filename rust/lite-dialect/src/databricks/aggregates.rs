@@ -253,6 +253,8 @@ impl Databricks {
                 Err(ansi::lowering_marker(r))
             }
             // a window function is a ranking or value function, never an aggregate (windowCall writes it)
+            // an exponential moving average (main's EMA at e1ec68ff6f): no spelling here, as main's own arm says
+            AggFn::Ema => Err(ansi::unspelled_aggregate(self, r)),
             AggFn::RowNumber
             | AggFn::Rank
             | AggFn::DenseRank

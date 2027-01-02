@@ -855,6 +855,26 @@ impl Trino {
             SqlFn::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
             SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
+            // main's five functions of e1ec68ff6f (stage R, step R3: T11), each as main's own arm here: ERF
+            // (written by this database itself), ASKED_BEFORE
+            // (a landing's, written for DuckDB alone), LIST_HOLDS_OTHER (a function's list: no
+            // statement's), JSON_DATE_TIME (expanded by the base renderer's pass, which is not replayed yet); CLOCK is
+            // beside NOW
+            SqlFn::Erf => {
+                // Java's `erfByNormalCdf`: `2 * normal_cdf(0, 1/sqrt(2), x) - 1`
+                let x = crate::build::cast_reason(
+                    arg(a, 0)?.clone(),
+                    lite_sql::SqlType::Scalar(lite_sql::Scalar::Double),
+                    lite_sql::Reason::Dialect,
+                );
+                w.append("(2 * normal_cdf(0, 0.7071067811865475, ")
+                    .expr(self, &x, 0)?
+                    .append(") - 1)");
+                Ok(())
+            },
+            SqlFn::AskedBefore => Err(ansi::asked_nothing_before()),
+            SqlFn::ListHoldsOther => Err(ansi::of_a_given_list(self)),
+            SqlFn::JsonDateTime => Err(crate::refusal::json_date_time_not_expanded()),
             // main's (d8276418e): the binary collation not measured on Trino, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached Trino, whose binary collation is not measured",
@@ -1240,7 +1260,7 @@ impl Trino {
             }
 
             // ---- temporal
-            SqlFn::Now => {
+            SqlFn::Now | SqlFn::Clock => {
                 w.append("CAST(current_timestamp AS TIMESTAMP(6))");
                 Ok(())
             }

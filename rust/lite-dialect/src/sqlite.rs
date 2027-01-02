@@ -1607,6 +1607,8 @@ pub(crate) const OPERANDS_IN_A_QUERY: &[&str] = &[
     "LIST_BOOL_OR",
     "ALL_DISTINCT",
     "PARSE_DATE",
+    // (main at `e1ec68ff6f` declares JSON_DATE_TIME here too: it comes with the replay of the base renderer's pass
+    // `dialect.JsonDateTime`, which writes it -- main's SelectMergeQueriedOperandsTest holds the set to what is written)
     "LIST_REVERSE",
     "DECIMAL_TO_TEXT",
     // (FLOAT_SHORTEST_TEXT: gone on main, `3a77e88968`, merged 2026-12-02)

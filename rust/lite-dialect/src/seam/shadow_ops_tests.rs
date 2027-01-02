@@ -129,7 +129,8 @@ fn operands_in_a_query_are_postgres_and_sqlites_declared_sets() {
             assert!(SqlFn::from_name(name).is_some(), "{dialect}: {name} is no SqlFn");
         }
     }
-    // main's sets' sizes at 5947f98e7b (Postgres.java:310, SQLite.java:256), a name twice counted once
+    // main's sets' sizes at 5947f98e7b (Postgres.java:310, SQLite.java:256), a name twice counted once; SQLite's is 58
+    // at e1ec68ff6f (JSON_DATE_TIME, which comes with the replay of the pass that writes it)
     let distinct = |set: &[&str]| set.iter().collect::<std::collections::BTreeSet<_>>().len();
     assert_eq!(distinct(crate::postgres::OPERANDS_IN_A_QUERY), 31);
     assert_eq!(distinct(crate::sqlite::OPERANDS_IN_A_QUERY), 57);
