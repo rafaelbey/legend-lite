@@ -1,0 +1,195 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.ffi;
+
+import com.legend.Compiler;
+import com.legend.compiler.element.ModelContext;
+import com.legend.testdoor.ExecuteOptions;
+import com.legend.testplan.PlanningOptions;
+import com.legend.testplan.TestPlanner;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * THE READ PATHS ON WHICH MAIN'S JAVA TAKES A REFUSAL OF THE SQL SELECTION AND DROPS IT (stage R, step R3; the owner's
+ * ruling 73: a refusal under the swap never ends as an answer, and its class is chosen per area). Each shape below was
+ * DRIVEN through main's public doors ({@code Compiler.query(..).plan(deployment)}, {@code TestPlanner.plan}) on
+ * 2027-01-01 with {@code deployed-views} and {@code deephaven} thrown as main's {@code NotImplementedException}: the
+ * tap ({@link LiteSwapTrace}) saw the refusal thrown inside the try of the catch named, and the caller got an error
+ * WITHOUT the census token (the words are quoted at each shape). Here, with the areas thrown as {@link LiteSwapRefused},
+ * the refusal reaches the caller with its token. Main's Java answers each with the flag unset (or refuses in its own
+ * words, said at the shape).
+ *
+ * <p>The model is main's {@code AccessPointPlannerTest}'s, cut down: a deployment with a history target and one access
+ * point; {@code t::g()} reads the access point, {@code t::f()} calls {@code t::g()}. The history target is a Postgres
+ * server or a DuckDB file ({@code AccessPointPlanner.asDeployed}, {@code :100 dialect.deployedViews()}: the area
+ * {@code deployed-views}) or a Deephaven connection ({@code :99 Databases.dialect(..)}: the area {@code deephaven};
+ * a deployment main's {@code DeploymentPlanner.validate} refuses, and whose read main's query door answers with a
+ * {@code NullPointerException} of {@code HistoryPlanner.landing}, flag unset).
+ */
+class SwapRefusalReadPathsTest {
+
+    private static final String SERVER = "type: Postgres; specification: Static { name: 'lake'; host: '127.0.0.1'; port: 1; };"
+            + " auth: Test;";
+    private static final String FILE = "type: DuckDB; specification: DuckDB { path: '/tmp/x.duckdb'; }; auth: Test;";
+    private static final String DEEPHAVEN = "type: Deephaven; specification: Deephaven { host: 'localhost'; port: 8443;"
+            + " useTls: true; }; auth: PreSharedKey { keyVaultReference: 'deephaven.psk'; };";
+
+    private static final String DEPLOYED_VIEWS = "refused under the swap [deployed-views]";
+    private static final String OF_DEEPHAVEN = "refused under the swap [deephaven]";
+
+    /** Each history target, and the token of the refusal a read of the access point on it meets first. */
+    private static final Map<String, String> HISTORIES = Map.of(SERVER, DEPLOYED_VIEWS, FILE, DEPLOYED_VIEWS, DEEPHAVEN,
+            OF_DEEPHAVEN);
+
+    private static ModelContext model(String history) {
+        return Compiler.compileModel("""
+                ###Lakehouse
+                Ingest t::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
+                [ TRADE( ID: BigInt[1], VENUE: Varchar(8), QTY: Double, DAY: StrictDate, SEEN: Timestamp ) pk=[ ID ]; ]
+                Deployment t::On { deploys: [ t::Desk ]; history: t::History keep [ appended: all, milestoned: versions ]; }
+
+                ###DataProduct
+                DataProduct t::Desk
+                {
+                  title: 'Desk'
+                  accessPoints: [
+                    tables ('Its tables') [
+                      trades ('Every trade\\'s row'): LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, VENUE, DAY]))
+                    ]
+                  ]
+                }
+
+                ###Pure
+                Class t::Row { id: Integer[1]; }
+                Class t::Holder { id: Integer[1]; row: t::Row[0..1]; }
+                Class t::Trade { id: Integer[1]; }
+                Class t::SubTrade extends t::Trade { }
+                function t::g(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Desk.trades}# }
+                function t::f(): meta::pure::metamodel::relation::Relation<Any>[1] { t::g() }
+                function t::lit(): meta::pure::metamodel::relation::Relation<Any>[1] { #TDS
+                ID
+                1
+                # }
+
+                ###Mapping
+                Mapping t::ViaFn ( *t::Row: Relation { ~func t::g():Relation<Any>[1] id: ID } )
+                Mapping t::HeldRow
+                (
+                  *t::Holder: Relational { id: [t::DB]HELD.ID }
+                  *t::Row: Relation { ~func t::g():Relation<Any>[1] id: ID }
+                )
+                Mapping t::LitSub
+                (
+                  *t::Trade: Relation { ~func t::lit():Relation<Any>[1] id: ID }
+                  t::SubTrade: Relation { ~func t::g():Relation<Any>[1] id: ID }
+                )
+
+                ###Relational
+                Database t::DB ( Table HELD ( ID BIGINT PRIMARY KEY ) )
+
+                ###Connection
+                RelationalDatabaseConnection t::History { store: t::DB; %s }
+                """.formatted(history));
+    }
+
+    /** The refusal, with {@code token}, reaches whoever asked, in the class no catch of main's takes. */
+    private static void refusedWithItsToken(String token, String shape, Runnable asked) {
+        LiteSwapRefused refused = assertThrows(LiteSwapRefused.class, asked::run, shape);
+        assertTrue(refused.getMessage().contains(token), shape + ": " + refused.getMessage());
+    }
+
+    private static void planned(ModelContext ctx, String query) {
+        Compiler.query(ctx, query).plan("t::On").sql();
+    }
+
+    /** The areas these paths stand on are thrown past every catch: the premise of each assertion below. */
+    @Test
+    void theAreasOnThesePathsAreThrownPastEveryCatch() {
+        assertEquals(List.of(true, true), List.of(LiteSwapRefusal.Area.DEPLOYED_VIEWS.pastEveryCatch(),
+                LiteSwapRefusal.Area.DEEPHAVEN.pastEveryCatch()));
+    }
+
+    /** The shape no catch stands on (the tap's stacks of main's own tests): the access point read by the query itself.
+     *  With NotImplementedException too it ended with its token. */
+    @Test
+    void aQueryThatReadsTheAccessPointItself() {
+        HISTORIES.forEach((history, token) -> refusedWithItsToken(token, "the query reads it: " + history,
+                () -> planned(model(history), "|#P{t::Desk.trades}#->select(~[ID])")));
+    }
+
+    /** {@code UserCallInliner.java:1049} ({@code catch (NotImplementedException)}: "the call stands" un-inlined).
+     *  Measured with NotImplementedException, all three targets, both queries: {@code NotImplementedException: store
+     *  resolution left user call 't::g' uninlined — the call shape is not supported by the resolver yet [at root]}
+     *  ({@code StoreEscapees.check:90}), no token. Flag unset: {@code SELECT .. FROM t__desk.trades AS "t0"} on the
+     *  server and the file. */
+    @Test
+    void aFunctionWhoseBodyReadsTheAccessPoint() {
+        HISTORIES.forEach((history, token) -> {
+            ModelContext ctx = model(history);
+            refusedWithItsToken(token, "|t::g() on " + history, () -> planned(ctx, "|t::g()"));
+            refusedWithItsToken(token, "|t::f() on " + history, () -> planned(ctx, "|t::f()"));
+        });
+    }
+
+    /** {@code GraphEmission.java:1511} ({@code catch (RuntimeException)}: the implicit tree of a class-typed leaf
+     *  "return null"). Measured with NotImplementedException, all three targets: {@code NotImplementedException: graph
+     *  child 'row' of class 't::Holder' has no sub-tree — a class-typed leaf serializes nothing; list its properties},
+     *  no token. Flag unset main refuses the query in other words ({@code MappingResolutionException: property 'row'
+     *  of class 't::Holder' is not mapped in mapping 't::HeldRow'}). */
+    @Test
+    void aGraphLeafOfAClassMappedByAFunctionThatReadsTheAccessPoint() {
+        HISTORIES.forEach((history, token) -> refusedWithItsToken(token, "the leaf row on " + history, () -> planned(
+                model(history), "|t::Holder.all()->graphFetch(#{t::Holder{id, row}}#)->serialize(#{t::Holder{id, row}}#)"
+                        + "->withMapping(t::HeldRow)")));
+    }
+
+    /** {@code ClassSources.java:1786} ({@code catch (RuntimeException)}: "a broken subclass mapping must not poison the
+     *  parent source", {@code continue}). Measured with NotImplementedException: the subclass's refusal was dropped
+     *  there and the query went on to another refusal, {@code HistoryPlanner.landing} ({@code
+     *  ProductStatements.prepared:132}, which every statement planned on a deployment with a history target reaches):
+     *  {@code [landing]} on the server and the file, {@code [deephaven]} on Deephaven. Flag unset: {@code SELECT ..
+     *  FROM (VALUES (1)) ..} on the server and the file. Here the first refusal thrown is the one that arrives. */
+    @Test
+    void aSubclassMappedByAFunctionThatReadsTheAccessPoint() {
+        HISTORIES.forEach((history, token) -> refusedWithItsToken(token, "the parent of t::SubTrade on " + history,
+                () -> planned(model(history), "|t::Trade.all()->project(~[ID: r|$r.id])->withMapping(t::LitSub)")));
+    }
+
+    /** {@code PlanAllocations.java:363} ({@code catch (NotImplementedException)}: the column-lineage handle "has no
+     *  rows"), at the test door, and {@code UserCallInliner.java:1049} there. Measured with NotImplementedException on
+     *  the server and the file, both judges: the lineage body {@code NotImplementedException: class query under
+     *  TypedMap is not resolvable yet (H2 vocabulary)}, the call {@code .. left user call 't::g' uninlined .. [at root
+     *  > TypedNativeCall]}, no token. Flag unset: a test plan for each. On a Deephaven history target neither catch is
+     *  reached under the swap: {@code TestPlanner.plan} asks {@code Databases.dialect} of the runtime first
+     *  ({@code TestPlanner.java:52}), outside every catch. */
+    @Test
+    void theTestDoorsLineageScanAndItsCalls() {
+        String lineage = "{| let p = {|t::Row.all()->project([r|$r.id], ['id'])}.expressionSequence->at(0)"
+                + "->evaluateAndDeactivate()->meta::pure::lineage::scanProperties::scanProperties("
+                + "^meta::pure::functions::collection::List<meta::pure::lineage::scanProperties::PropertyPathNode>(), [], []);"
+                + " let tree = $p.result->meta::pure::lineage::scanProperties::propertyTree::buildPropertyTree();"
+                + " let f = $tree->meta::pure::lineage::scanColumns::scanColumns(t::ViaFn)->removeDuplicates();"
+                + " assertEquals(1, $f->size());}";
+        for (PlanningOptions.JudgeMode judge : List.of(PlanningOptions.JudgeMode.HOST, PlanningOptions.JudgeMode.DATABASE)) {
+            PlanningOptions options = ExecuteOptions.NONE.withJudgeMode(judge).planning();
+            for (String history : List.of(SERVER, FILE)) {
+                ModelContext ctx = model(history);
+                refusedWithItsToken(DEPLOYED_VIEWS, "the lineage scan, " + judge + ", on " + history,
+                        () -> TestPlanner.plan(Compiler.query(ctx, lineage), "t::On", options));
+                refusedWithItsToken(DEPLOYED_VIEWS, "the call, " + judge + ", on " + history,
+                        () -> TestPlanner.plan(Compiler.query(ctx, "{| assertEquals(1, t::g()->size());}"), "t::On", options));
+            }
+            ModelContext onDeephaven = model(DEEPHAVEN);
+            refusedWithItsToken(OF_DEEPHAVEN, "the lineage scan, " + judge + ", on Deephaven",
+                    () -> TestPlanner.plan(Compiler.query(onDeephaven, lineage), "t::On", options));
+        }
+    }
+}
