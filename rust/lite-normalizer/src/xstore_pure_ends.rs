@@ -35,6 +35,12 @@ use crate::view_relation;
 
 use p::ValueSpecification as V;
 
+/// `meta::legend::lite::legacyLocalProperty`, the set-local read's marker this module emits and `rooted_at` reads.
+/// Main at e1ec68ff6f has no `Pure.Lite.LEGACY_LOCAL_PROPERTY` (nor the native), so lite-builtin's vocabulary no longer
+/// holds the name; this module mirrors the pin's `XStorePureEnds` until the normalizer is replayed, and keeps the
+/// literal it wrote (stage R, R3: a compile-through, no behaviour changed).
+pub(crate) const LEGACY_LOCAL_PROPERTY: &str = "meta::legend::lite::legacyLocalProperty";
+
 /// `XStorePureEnds.XEnd` (:61, its never-read `localTypes` dropped): an end's pipeline (none for a Pure end), its
 /// column view (a Relation set, or a Relational set's columns as one), its set id, whether it is Pure, its local
 /// properties, and whether the column view is lossy (a Relational PM it cannot carry).
@@ -377,7 +383,7 @@ fn renamed(
             // NOTE (batch 110 probe): the marker is Any-typed, so an ORDERING comparison over a +prop on this route
             // does not type (lessThan(Any, Integer)); the typed-local read is an open leg of route A
             return Ok(Some(V::AppliedFunction(Arc::new(calls::exact(
-                &j(lite::LEGACY_LOCAL_PROPERTY),
+                &j(LEGACY_LOCAL_PROPERTY),
                 vec![V::Variable(row.clone()), cstring(ap.property.clone())],
             )))));
         }
