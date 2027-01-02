@@ -318,7 +318,8 @@ fn check_service(sv: &ServiceDefinition, model: &ModelIndex) -> Result<(), Throw
     require_mapping(sv.mapping_ref.as_ref(), model)?;
     require_runtime(sv.runtime_ref.as_ref(), model)?;
     if let Some(multi) = &sv.multi_execution {
-        for kx in multi.executions.iter() {
+        // a multi execution with no executions written (main e1ec68ff6f) names none
+        for kx in multi.executions.iter().flat_map(|ks| ks.iter()) {
             require_mapping(kx.mapping.as_ref(), model)?;
             require_runtime(kx.runtime.as_ref(), model)?;
         }
@@ -1507,6 +1508,9 @@ mod tests {
                         root: true,
                         function_fqn: j("a::M1$class$a::NoClass"),
                         primary_key_columns: empty(),
+                        mapped_again: lite_model::linked::empty(),
+                        taken: lite_model::linked::empty(),
+                        through_binding: false,
                     },
                 )),
             ]),
@@ -1520,6 +1524,7 @@ mod tests {
             list(vec![Arc::new(MappingDefinitionAssociationBinding {
                 association_fqn: j("a::NoAssoc"),
                 predicate_function_fqn: j("a::M2$assoc$a::NoAssoc"),
+                ends: lite_model::linked::empty(),
             })]),
             empty(),
         );
@@ -1531,6 +1536,7 @@ mod tests {
                     original_store: j("a::NoDb"),
                     replacement_store: j("a::Db"),
                 })]),
+                names_data_space: false,
             })]),
             empty(),
             empty(),
@@ -1805,6 +1811,9 @@ mod tests {
                 root: true,
                 function_fqn: j(function),
                 primary_key_columns: empty(),
+                mapped_again: lite_model::linked::empty(),
+                taken: lite_model::linked::empty(),
+                through_binding: false,
             },
         ))
     }
@@ -1814,6 +1823,7 @@ mod tests {
         Arc::new(MappingDefinitionAssociationBinding {
             association_fqn: j(association),
             predicate_function_fqn: j(predicate),
+            ends: lite_model::linked::empty(),
         })
     }
 

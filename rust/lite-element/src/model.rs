@@ -642,7 +642,8 @@ impl<'m> Model<'m> {
         let key = PoisonKey::PoisonKeyForClass(Arc::new(PoisonKeyForClass {
             class_fqn: class_fqn.clone(),
         }));
-        self.find_mapping(mapping_fqn)?.facts.poison(&key)
+        // the poison's reason (main e1ec68ff6f holds a Withheld: its reason and, where one is, its catalog feature)
+        self.find_mapping(mapping_fqn)?.facts.poison(&key).map(|w| &w.reason)
     }
 
     /// `mappingSetPoison(mappingFqn, classFqn, setId)` (PMC:552): the set's poison (`PoisonKey.ForSet`).
@@ -651,7 +652,8 @@ impl<'m> Model<'m> {
             class_fqn: class_fqn.clone(),
             set_id: set_id.clone(),
         }));
-        self.find_mapping(mapping_fqn)?.facts.poison(&key)
+        // the poison's reason (main e1ec68ff6f holds a Withheld: its reason and, where one is, its catalog feature)
+        self.find_mapping(mapping_fqn)?.facts.poison(&key).map(|w| &w.reason)
     }
 
     /// `mappingAssociationPoison(mappingFqn, associationFqn)` (PMC:560): the association's poison
@@ -660,7 +662,8 @@ impl<'m> Model<'m> {
         let key = PoisonKey::PoisonKeyForAssociation(Arc::new(PoisonKeyForAssociation {
             association_fqn: association_fqn.clone(),
         }));
-        self.find_mapping(mapping_fqn)?.facts.poison(&key)
+        // the poison's reason (main e1ec68ff6f holds a Withheld: its reason and, where one is, its catalog feature)
+        self.find_mapping(mapping_fqn)?.facts.poison(&key).map(|w| &w.reason)
     }
 
     // ---- P7: the execution elements, and the overlay ----
@@ -1252,6 +1255,8 @@ mod tests {
             elements: parsed.elements.clone(),
             imports: parsed.imports.clone(),
             legacy_surfaces: empty(),
+            expansions: empty(),
+            records: empty(),
         }
     }
 
