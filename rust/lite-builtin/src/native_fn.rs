@@ -382,10 +382,18 @@ family! {
 }
 by_id!(SubtypeForm);
 
+impl SubtypeForm {
+    /// `SubtypeForm.isDowncast` (main e1ec68ff6f): whether `id` declares `subType` or `whenSubType` -- a store reads
+    /// either as the subtype's own columns, absent on a row of another type.
+    pub fn is_downcast(id: Option<&FunctionId>) -> bool {
+        matches!(SubtypeForm::of(id), Some(SubtypeForm::SUB_TYPE | SubtypeForm::WHEN_SUB_TYPE))
+    }
+}
+
 family! {
     /// `NativeFn.ResolverForm`: forms single resolver / checker sites rewrite: tdsContains (EXISTS), variant get,
-    /// alloyConfig, the from() mapping markers, the relational-mapper post-processor, a mapped instance's identity, the
-    /// class writes.
+    /// alloyConfig, an execution environment's get and a data space's, the from() mapping markers, the
+    /// relational-mapper post-processor, a mapped instance's identity, the class writes.
     ResolverForm {
         // (with the compatibility doors' functions beside lite's, `Comparisons::TDS_CONTAINS`: the resolver rewrites
         // each as it rewrites lite's)
@@ -399,6 +407,10 @@ family! {
             GET__VARIANT_0_1__STRING_1, GET__VARIANT_0_1__INTEGER_1),
         ALLOY_CONFIG("meta::pure::graphFetch::execution::alloyConfig",
             ALLOY_CONFIG__4, ALLOY_CONFIG__5, ALLOY_CONFIG__6, ALLOY_CONFIG__7, ALLOY_CONFIG__8),
+        // (main e1ec68ff6f, NativeFn.java:700-703)
+        ENVIRONMENT_GET("meta::legend::service::get",
+            GET__EXECUTION_ENVIRONMENT_1__STRING_1, GET__EXECUTION_ENVIRONMENT_1__STRING_1__STRING_1),
+        DATA_SPACE_GET("meta::pure::metamodel::dataSpace::get", GET__DATA_SPACE_1__STRING_1),
         WITH_MAPPING("meta::pure::mapping::withMapping", WITH_MAPPING),
         WITH_CHAINED_MAPPINGS("meta::pure::mapping::withChainedMappings", WITH_CHAINED_MAPPINGS),
         RELATIONAL_MAPPER_POST_PROCESSOR("meta::pure::alloy::connections::relationalMapperPostProcessor",
@@ -1318,6 +1330,58 @@ mod tests {
             let e = std::panic::catch_unwind(work).expect_err("panics");
             e.downcast_ref::<String>().cloned().unwrap_or_default()
         })
+    }
+
+    /// Main's `NativeFunctionTest.aMemberIsNamedByItsFullNameItsBareNameOrAnyPathEndingInIt` (e1ec68ff6f: main
+    /// rewrote `Member.matches` to build no text; the answers are the ones this port gave).
+    #[test]
+    fn a_member_is_named_by_its_full_name_its_bare_name_or_any_path_ending_in_it() {
+        on_parse_stack(|| {
+            let union = TyperForm::UNION;
+            assert!(union.matches("meta::pure::functions::collection::union"));
+            assert!(union.matches("union"));
+            assert!(union.matches("other::union"));
+            assert!(union.matches("::union"));
+            // the bare name must be a whole segment of the path
+            assert!(!union.matches("reunion"));
+            assert!(!union.matches("other::reunion"));
+            assert!(!union.matches("other:union"));
+            assert!(!union.matches(":union"));
+            assert!(!union.matches("union::other"));
+            assert!(!union.matches("unio"));
+            assert!(!union.matches(""));
+        });
+    }
+
+    /// Main's `NativeFunctionTest.aRowAccessorIsReadFromAFullNameAsFromItsBareName` (e1ec68ff6f: main reads a full
+    /// name's last part in place; the answers are unchanged).
+    #[test]
+    fn a_row_accessor_is_read_from_a_full_name_as_from_its_bare_name() {
+        for &each in RowGetter::VALUES {
+            let property = each.property();
+            assert!(RowGetter::of(Some(property)).is_some());
+            assert_eq!(RowGetter::of(Some(property)), RowGetter::of(Some(&format!("a::b::{property}"))));
+            // only the whole last part names one
+            assert_eq!(
+                RowGetter::of(Some(&format!("x{property}"))),
+                RowGetter::of(Some(&format!("a::x{property}")))
+            );
+        }
+        assert!(RowGetter::of(Some("meta::pure::functions::boolean::equal")).is_none());
+        assert!(RowGetter::of(Some("a::getStrin")).is_none());
+        assert!(RowGetter::of(Some("a::")).is_none());
+        assert!(RowGetter::of(None).is_none());
+    }
+
+    #[test]
+    fn a_downcast_is_sub_type_or_when_sub_type() {
+        on_parse_stack(|| {
+            assert!(SubtypeForm::is_downcast(Some(natives::SUB_TYPE__ANY_m__T_1.id())));
+            assert!(SubtypeForm::is_downcast(Some(natives::WHEN_SUB_TYPE__ANY_MANY__T_1.id())));
+            assert!(!SubtypeForm::is_downcast(Some(natives::INSTANCE_OF__ANY_1__TYPE_1.id())));
+            assert!(!SubtypeForm::is_downcast(Some(natives::CAL_CW.id())));
+            assert!(!SubtypeForm::is_downcast(None));
+        });
     }
 
     #[test]
